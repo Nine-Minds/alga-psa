@@ -17,7 +17,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { syncCollabSnapshot } from '@alga-psa/documents/actions/collaborativeEditingActions';
 
-type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
+type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);

@@ -39,7 +39,7 @@ import { CollaborativeEditor } from '../CollaborativeEditor';
 import type { CollaborativeEditorHandle } from '../CollaborativeEditor';
 import { DocumentEditor, type DocumentEditorController } from '../DocumentEditor';
 import { syncCollabSnapshot } from '../../actions/collaborativeEditingActions';
-import { updateBlockContent } from '../../actions/documentBlockContentActions';
+import { getBlockContent, updateBlockContent } from '../../actions/documentBlockContentActions';
 import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import {
   getArticle,
@@ -123,6 +123,14 @@ export default function KBArticleEditor({
   // Fallback-mode save handle. Saving through DocumentEditor (not by writing
   // its JSON directly) clears its unsaved-changes registration on success.
   const fallbackEditorControllerRef = useRef<DocumentEditorController | null>(null);
+  // Body the fallback editor starts from after a real collab drop: the live
+  // editor's content (or, when that is unavailable, the stored body fetched at
+  // that moment). Never the page-load body, which autosave has since outdated.
+  // `unsaved` is true for live content: its edits may not have reached the
+  // server, so the next Save must write it even if the user types nothing more.
+  const [fallbackSeed, setFallbackSeed] = useState<{ content: unknown; unsaved: boolean } | null>(null);
+  const fallbackSeedUnsavedRef = useRef(false);
+  const enteringFallbackRef = useRef(false);
   // True while the metadata form has unsaved edits. A ref (not state) so
   // loadArticle('refresh') can read it without becoming a dependency, which
   // would re-trigger the initial-load effect.
@@ -241,6 +249,35 @@ export default function KBArticleEditor({
 
   const documentId = article?.document_id;
 
+  // Real loss of the collaborative connection: move to the fallback editor,
+  // seeded from what the user has in front of them.
+  const enterFallbackFromCollab = async (docId: string) => {
+    if (enteringFallbackRef.current) return;
+    enteringFallbackRef.current = true;
+    try {
+      const live = collabEditorRef.current?.getJSON();
+      if (live) {
+        fallbackSeedUnsavedRef.current = true;
+        setFallbackSeed({ content: live, unsaved: true });
+        setIsFallbackMode(true);
+        return;
+      }
+      // No live editor to read: use the stored body as it is now. If that can't
+      // be had either, stay in the collaborative editor rather than show stale text.
+      const stored = await getBlockContent(docId);
+      if (isDocumentActionError(stored)) throw new Error(getErrorMessage(stored));
+      setFallbackSeed({ content: stored ? stored.block_data : null, unsaved: false });
+      setIsFallbackMode(true);
+    } catch (error) {
+      console.error('[KBArticleEditor] Could not seed the fallback editor', error);
+      toast.error(
+        tRef.current('editor.feedback.loadError', { defaultValue: 'Failed to load article' })
+      );
+    } finally {
+      enteringFallbackRef.current = false;
+    }
+  };
+
   // Flush editor content to the server. Throws on failure so saveArticle can
   // abort before touching metadata.
   const flushContent = async (docId: string): Promise<void> => {
@@ -253,8 +290,9 @@ export default function KBArticleEditor({
       // and it loaded cleanly. Otherwise a metadata-only Save would overwrite
       // the stored body with an empty one (failed parse) or the stale page-load
       // copy (collab disconnected into fallback).
-      if (controller.hasUnsavedChanges() && controller.loadedCleanly()) {
+      if ((controller.hasUnsavedChanges() || fallbackSeedUnsavedRef.current) && controller.loadedCleanly()) {
         await controller.save();
+        fallbackSeedUnsavedRef.current = false;
       }
       return;
     }
@@ -545,7 +583,7 @@ export default function KBArticleEditor({
           <DocumentEditor
             documentId={article.document_id}
             userId={userId}
-            initialContent={article.block_data ?? null}
+            initialContent={fallbackSeed ? fallbackSeed.content : article.block_data ?? null}
             imageNamePrefix={article.slug}
             controllerRef={fallbackEditorControllerRef}
             hideSaveButton
@@ -563,10 +601,14 @@ export default function KBArticleEditor({
             imageNamePrefix={article.slug}
             onConnectionStatusChange={(status) => {
               if (status === 'connected') collabConnectedRef.current = true;
-              // The provider reports 'disconnected' before its first connect (it
-              // waits for a room token), so only a drop after connecting means
-              // fallback; a connection that never comes is the timeout's job.
-              if (status === 'disconnected' && collabConnectedRef.current) setIsFallbackMode(true);
+              // 'disconnected' before the first connect just means the provider
+              // is waiting for a room token; a connection that never comes is
+              // the timeout's job. After connecting, CollaborativeEditor reports
+              // planned renewal and brief drops as 'reconnecting' and only
+              // reports 'disconnected' for a real loss.
+              if (status === 'disconnected' && collabConnectedRef.current) {
+                void enterFallbackFromCollab(article.document_id);
+              }
             }}
           />
         )}

@@ -58,7 +58,8 @@
   background: rgb(var(--color-success-500));
 }
 
-.connectionStatus[data-status='connecting'] .statusDot {
+.connectionStatus[data-status='connecting'] .statusDot,
+.connectionStatus[data-status='reconnecting'] .statusDot {
   background: rgb(var(--color-warning-500));
 }
 

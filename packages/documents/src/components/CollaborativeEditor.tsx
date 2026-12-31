@@ -36,7 +36,7 @@ import { handleMarkdownPaste } from './markdownPaste';
 import styles from './CollaborativeEditor.module.css';
 import { getBlockContent, updateBlockContent } from '../actions/documentBlockContentActions';
 import { getDocumentRoomToken } from '../actions/collaborativeEditingActions';
-import { DocumentRoomCredentialDeniedError, startDocumentRoomConnection } from '../lib/documentRoomConnection';
+import { DOCUMENT_ROOM_RECONNECT_GRACE_MS, DocumentRoomCredentialDeniedError, startDocumentRoomConnection } from '../lib/documentRoomConnection';
 import { EditorImage } from '../lib/editorImageExtension';
 import {
   editorImageUploadMessage,
@@ -57,7 +57,14 @@ import {
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);
 
-type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
+/**
+ * 'reconnecting' means a socket that was connected is gone (planned credential
+ * renewal or a brief drop) and is expected back within
+ * DOCUMENT_ROOM_RECONNECT_GRACE_MS. 'disconnected' after a first connection is
+ * a real loss: the grace window ran out, or renewal/credentials failed.
+ */
+export type CollaborativeConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+type ConnectionStatus = CollaborativeConnectionStatus;
 
 type PresenceUser = {
   id: string;
@@ -180,6 +187,13 @@ export function CollaborativeEditor({
   // Parents commonly pass these as inline arrows, so their identity changes on
   // every parent render. Held in refs so the provider effect below can leave
   // them out of its dependency list.
+  // Reconnect-grace bookkeeping (see handleStatus). Refs, not state: the status
+  // handler is registered once per provider.
+  const hasConnectedRef = useRef(false);
+  const connectionLostRef = useRef(false);
+  const reconnectGraceTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const publishStatusRef = useRef<((status: ConnectionStatus) => void) | undefined>(undefined);
+  const clearGraceTimerRef = useRef<(() => void) | undefined>(undefined);
   const onConnectionStatusChangeRef = useRef(onConnectionStatusChange);
   const onSyncStateChangeRef = useRef(onSyncStateChange);
   const onUsersChangeRef = useRef(onUsersChange);
@@ -333,9 +347,44 @@ export function CollaborativeEditor({
       color: userColor,
     });
 
-    const handleStatus = ({ status }: { status: ConnectionStatus }) => {
+    const publishStatus = (status: ConnectionStatus) => {
       setConnectionStatus(status);
       onConnectionStatusChangeRef.current?.(status);
+    };
+    publishStatusRef.current = publishStatus;
+
+    const clearGraceTimer = () => {
+      if (reconnectGraceTimerRef.current) clearTimeout(reconnectGraceTimerRef.current);
+      reconnectGraceTimerRef.current = undefined;
+    };
+    clearGraceTimerRef.current = clearGraceTimer;
+
+    const handleStatus = ({ status }: { status: ConnectionStatus }) => {
+      if (status === 'connected') {
+        hasConnectedRef.current = true;
+        connectionLostRef.current = false;
+        clearGraceTimer();
+        publishStatus(status);
+        return;
+      }
+      // The provider emits 'disconnected' for the planned close during
+      // credential renewal as well as for real drops. After a first connection,
+      // hold that back as 'reconnecting' and only report the loss if the socket
+      // does not return in time. Before the first connection (waiting for a room
+      // token) and after a terminal failure it is reported as it is.
+      if (status === 'disconnected' && hasConnectedRef.current && !connectionLostRef.current) {
+        if (!reconnectGraceTimerRef.current) {
+          publishStatus('reconnecting');
+          reconnectGraceTimerRef.current = setTimeout(() => {
+            reconnectGraceTimerRef.current = undefined;
+            connectionLostRef.current = true;
+            publishStatus('disconnected');
+          }, DOCUMENT_ROOM_RECONNECT_GRACE_MS);
+        }
+        return;
+      }
+      if (status === 'connecting' && reconnectGraceTimerRef.current) return;
+      publishStatus(status);
     };
 
     const handleSynced = ({ state }: { state: boolean }) => {
@@ -360,8 +409,9 @@ export function CollaborativeEditor({
     };
 
     const handleAuthenticationFailed = ({ reason }: { reason: string }) => {
-      setConnectionStatus('disconnected');
-      onConnectionStatusChangeRef.current?.('disconnected');
+      clearGraceTimer();
+      connectionLostRef.current = true;
+      publishStatus('disconnected');
       toast.error(reason);
     };
 
@@ -377,6 +427,7 @@ export function CollaborativeEditor({
     handleAwarenessChange();
 
     return () => {
+      clearGraceTimer();
       provider.off('status', handleStatus);
       provider.off('synced', handleSynced);
       provider.off('unsyncedChanges', handleUnsyncedChanges);
@@ -408,8 +459,9 @@ export function CollaborativeEditor({
         defaultValue: 'Unable to restore collaborative editing. Check your connection and document access, then reload the editor.',
       });
       console.error('[CollaborativeEditor] Failed to restore document room connection:', error);
-      setConnectionStatus('disconnected');
-      onConnectionStatusChangeRef.current?.('disconnected');
+      clearGraceTimerRef.current?.();
+      connectionLostRef.current = true;
+      publishStatusRef.current?.('disconnected');
       toast.error(message);
     };
     const connection = startDocumentRoomConnection(provider, issueToken, reportRenewalFailure);
@@ -511,7 +563,7 @@ export function CollaborativeEditor({
     void initializeFromBlockContent();
   }, [editor, editorReady, provider, ydoc, documentId]);
 
-  const saveStatus = connectionStatus === 'disconnected'
+  const saveStatus = connectionStatus === 'disconnected' || connectionStatus === 'reconnecting'
     ? t('editor.status.offline', { defaultValue: 'Offline — changes will sync when reconnected' })
     : hasUnsyncedChanges
       ? t('common:actions.saving')
@@ -525,6 +577,8 @@ export function CollaborativeEditor({
     ? t('editor.connection.connected', { defaultValue: 'Connected' })
     : connectionStatus === 'connecting'
       ? t('editor.connection.connecting', { defaultValue: 'Connecting' })
+      : connectionStatus === 'reconnecting'
+      ? t('editor.connection.reconnecting', { defaultValue: 'Reconnecting' })
       : t('editor.connection.disconnected', { defaultValue: 'Disconnected' });
 
   return (

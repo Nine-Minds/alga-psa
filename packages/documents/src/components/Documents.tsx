@@ -91,7 +91,7 @@ const DOCUMENT_GRID_PAGE_SIZE_SETTING = 'documents_grid_page_size';
 const DOCUMENT_LIST_PAGE_SIZE_SETTING = 'documents_list_page_size';
 
 type DocumentsNamespace = 'common' | 'features/documents';
-type CollabConnectionStatus = 'connecting' | 'connected' | 'disconnected';
+type CollabConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 type ProseMirrorDoc = { type: 'doc'; content: Record<string, unknown>[] };
 type DocumentContent = PartialBlock[] | ProseMirrorDoc;
 

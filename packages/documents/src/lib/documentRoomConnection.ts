@@ -17,6 +17,13 @@ export class DocumentRoomCredentialDeniedError extends Error {
 
 const RENEWAL_LEAD_MS = 60_000;
 const CLOSE_WAIT_MS = 10_000;
+/**
+ * How long a connected room may stay without a socket before the editor reports
+ * it as lost. Covers the deliberate close during credential renewal (the socket
+ * is closed so the next one authenticates with the new token) and brief network
+ * drops. Renewal that actually fails reports immediately, not after this window.
+ */
+export const DOCUMENT_ROOM_RECONNECT_GRACE_MS = 15_000;
 export const DOCUMENT_ROOM_RETRY_DELAYS_MS = [250, 500, 1_000] as const;
 
 function waitForSocketClose(

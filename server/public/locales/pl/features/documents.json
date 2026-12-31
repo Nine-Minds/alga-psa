@@ -364,6 +364,7 @@
     "connection": {
       "connected": "Połączono",
       "connecting": "Łączenie",
+      "reconnecting": "Ponowne łączenie",
       "disconnected": "Rozłączono",
       "restoreFailed": "Nie udało się przywrócić wspólnej edycji. Sprawdź połączenie i dostęp do dokumentu, a następnie wczytaj edytor ponownie."
     },

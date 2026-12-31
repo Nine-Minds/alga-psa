@@ -123,6 +123,8 @@ describe('CollaborativeEditor provider lifecycle', () => {
     expect(statusHandler).toBeDefined();
     statusHandler!({ status: 'disconnected' });
 
-    expect(statuses.at(-1)).toBe('disconnected');
+    // After a first connection a dropped socket is held as 'reconnecting'
+    // until the grace window runs out (see CollaborativeEditor.reconnect.test).
+    expect(statuses.at(-1)).toBe('reconnecting');
   });
 });
