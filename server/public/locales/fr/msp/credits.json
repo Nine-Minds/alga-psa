@@ -38,6 +38,7 @@
     "edit": "Modifier",
     "expire": "Expirer",
     "addCredit": "Ajouter un crédit",
+    "newCredit": "Nouveau crédit",
     "cancel": "Annuler",
     "viewAllCredits": "Voir tous les crédits",
     "running": "En cours...",
@@ -178,7 +179,6 @@
       "expirationDate": "Date d'expiration (facultatif)"
     },
     "placeholders": {
-      "amount": "Saisissez le montant",
       "description": "Motif du crédit",
       "expirationDate": "Sélectionnez la date d'expiration"
     },

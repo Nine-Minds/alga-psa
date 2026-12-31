@@ -1,8 +1,9 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -257,7 +258,7 @@ const TimePeriodSettings: React.FC<TimePeriodSettingsProps> = ({ permissions }) 
         />
       ) : (
         <SettingsRow>
-          <Button id="add-new-setting-button" onClick={() => setShowNewSettingForm(true)}>{t('timeEntry.timePeriods.addNew')}</Button>
+          <CreateButton id="add-new-setting-button" onClick={() => setShowNewSettingForm(true)} label={t('timeEntry.timePeriods.addNew')} />
         </SettingsRow>
       )}
       {error && (
@@ -284,9 +285,8 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
   const [useEndOfPeriod, setUseEndOfPeriod] = useState<boolean>(newSetting.end_day === END_OF_PERIOD);
   const [useEndOfMonthForYear, setUseEndOfMonthForYear] = useState<boolean>(newSetting.end_day_of_month === END_OF_PERIOD);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setNewSetting({ ...newSetting, [name]: parseInt(value, 10) });
+  const handleNumberChange = (name: string) => (value: number | undefined) => {
+    setNewSetting({ ...newSetting, [name]: value });
   };
 
   const handleEndOfPeriodChange = (checked: boolean) => {
@@ -335,13 +335,13 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
       )}
       <div className="space-y-label">
         <Label htmlFor="frequency">{t('timeEntry.timePeriods.form.frequency')}</Label>
-        <Input
+        <NumericInput
           id="frequency"
           name="frequency"
-          type="number"
+          maxDecimals={0}
           min={1}
           value={newSetting.frequency}
-          onChange={handleInputChange}
+          onChange={handleNumberChange('frequency')}
           placeholder={t('timeEntry.timePeriods.form.frequencyPlaceholder')}
           className={hasAttemptedSubmit && (!newSetting.frequency || newSetting.frequency < 1) ? 'border-red-500' : ''}
         />
@@ -372,14 +372,14 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
                 className={hasAttemptedSubmit && !newSetting.start_day ? 'border-red-500' : ''}
               />
             ) : (
-              <Input
+              <NumericInput
                 id="start_day"
                 name="start_day"
-                type="number"
+                maxDecimals={0}
                 min={1}
                 max={31}
                 value={newSetting.start_day}
-                onChange={handleInputChange}
+                onChange={handleNumberChange('start_day')}
                 placeholder={t('timeEntry.timePeriods.form.startDayPlaceholder')}
                 className={hasAttemptedSubmit && !newSetting.start_day ? 'border-red-500' : ''}
               />
@@ -409,14 +409,14 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
                     className={hasAttemptedSubmit && (newSetting.end_day === undefined || newSetting.end_day === null) ? 'border-red-500' : ''}
                   />
                 ) : (
-                  <Input
+                  <NumericInput
                     id="end_day"
                     name="end_day"
-                    type="number"
+                    maxDecimals={0}
                     min={1}
                     max={31}
-                    value={newSetting.end_day === END_OF_PERIOD ? '' : newSetting.end_day}
-                    onChange={handleInputChange}
+                    value={newSetting.end_day === END_OF_PERIOD ? undefined : newSetting.end_day}
+                    onChange={handleNumberChange('end_day')}
                     placeholder={t('timeEntry.timePeriods.form.endDayPlaceholder')}
                     className={hasAttemptedSubmit && (newSetting.end_day === undefined || newSetting.end_day === null) ? 'border-red-500' : ''}
                   />
@@ -440,14 +440,14 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
 
           <div className="space-y-label">
             <Label htmlFor="start_day_of_month">{t('timeEntry.timePeriods.form.startDayOfMonth')}</Label>
-            <Input
+            <NumericInput
               id="start_day_of_month"
               name="start_day_of_month"
-              type="number"
+              maxDecimals={0}
               min={1}
               max={31}
               value={newSetting.start_day_of_month}
-              onChange={handleInputChange}
+              onChange={handleNumberChange('start_day_of_month')}
               placeholder={t('timeEntry.timePeriods.form.startDayPlaceholder')}
               className={hasAttemptedSubmit && !newSetting.start_day_of_month ? 'border-red-500' : ''}
             />
@@ -475,14 +475,14 @@ const NewTimePeriodSettingForm: React.FC<NewTimePeriodSettingFormProps> = ({ new
             {!useEndOfMonthForYear && (
               <div className="space-y-label">
                 <Label htmlFor="end_day_of_month">{t('timeEntry.timePeriods.form.endDayOfMonth')}</Label>
-                <Input
+                <NumericInput
                   id="end_day_of_month"
                   name="end_day_of_month"
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   max={31}
-                  value={newSetting.end_day_of_month === END_OF_PERIOD ? '' : newSetting.end_day_of_month}
-                  onChange={handleInputChange}
+                  value={newSetting.end_day_of_month === END_OF_PERIOD ? undefined : newSetting.end_day_of_month}
+                  onChange={handleNumberChange('end_day_of_month')}
                   placeholder={t('timeEntry.timePeriods.form.endDayPlaceholder')}
                   className={hasAttemptedSubmit && (newSetting.end_day_of_month === undefined || newSetting.end_day_of_month === null) ? 'border-red-500' : ''}
                 />
@@ -526,9 +526,8 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setEditedSetting({ ...editedSetting, [name]: parseInt(value, 10) });
+  const handleNumberChange = (name: string) => (value: number | undefined) => {
+    setEditedSetting({ ...editedSetting, [name]: value });
   };
 
   const handleEndOfPeriodChange = (checked: boolean) => {
@@ -624,13 +623,13 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
           <div className="space-y-field">
             <div className="space-y-label">
               <Label htmlFor="frequency">{t('timeEntry.timePeriods.form.frequency')}</Label>
-              <Input
+              <NumericInput
                 id="frequency"
                 name="frequency"
-                type="number"
+                maxDecimals={0}
                 min={1}
                 value={editedSetting.frequency}
-                onChange={handleInputChange}
+                onChange={handleNumberChange('frequency')}
                 placeholder={t('timeEntry.timePeriods.form.frequencyPlaceholder')}
                 className={hasAttemptedSubmit && (!editedSetting.frequency || editedSetting.frequency < 1) ? 'border-red-500' : ''}
               />
@@ -661,14 +660,14 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                       className={hasAttemptedSubmit && !editedSetting.start_day ? 'border-red-500' : ''}
                     />
                   ) : (
-                    <Input
+                    <NumericInput
                       id="start_day"
                       name="start_day"
-                      type="number"
+                      maxDecimals={0}
                       min={1}
                       max={31}
                       value={editedSetting.start_day}
-                      onChange={handleInputChange}
+                      onChange={handleNumberChange('start_day')}
                       placeholder={t('timeEntry.timePeriods.form.startDayPlaceholder')}
                       className={hasAttemptedSubmit && !editedSetting.start_day ? 'border-red-500' : ''}
                     />
@@ -698,14 +697,14 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                           className={hasAttemptedSubmit && (editedSetting.end_day === undefined || editedSetting.end_day === null) ? 'border-red-500' : ''}
                         />
                       ) : (
-                        <Input
+                        <NumericInput
                           id="end_day"
                           name="end_day"
-                          type="number"
+                          maxDecimals={0}
                           min={1}
                           max={31}
-                          value={editedSetting.end_day === END_OF_PERIOD ? '' : editedSetting.end_day}
-                          onChange={handleInputChange}
+                          value={editedSetting.end_day === END_OF_PERIOD ? undefined : editedSetting.end_day}
+                          onChange={handleNumberChange('end_day')}
                           placeholder={t('timeEntry.timePeriods.form.endDayPlaceholder')}
                           className={hasAttemptedSubmit && (editedSetting.end_day === undefined || editedSetting.end_day === null) ? 'border-red-500' : ''}
                         />
@@ -729,14 +728,14 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
 
                 <div className="space-y-label">
                   <Label htmlFor="start_day_of_month">{t('timeEntry.timePeriods.form.startDayOfMonth')}</Label>
-                  <Input
+                  <NumericInput
                     id="start_day_of_month"
                     name="start_day_of_month"
-                    type="number"
+                    maxDecimals={0}
                     min={1}
                     max={31}
                     value={editedSetting.start_day_of_month}
-                    onChange={handleInputChange}
+                    onChange={handleNumberChange('start_day_of_month')}
                     placeholder={t('timeEntry.timePeriods.form.startDayPlaceholder')}
                     className={hasAttemptedSubmit && !editedSetting.start_day_of_month ? 'border-red-500' : ''}
                   />
@@ -764,14 +763,14 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                   {!useEndOfMonthForYear && (
                     <div className="space-y-label">
                       <Label htmlFor="end_day_of_month">{t('timeEntry.timePeriods.form.endDayOfMonth')}</Label>
-                      <Input
+                      <NumericInput
                         id="end_day_of_month"
                         name="end_day_of_month"
-                        type="number"
+                        maxDecimals={0}
                         min={1}
                         max={31}
-                        value={editedSetting.end_day_of_month === END_OF_PERIOD ? '' : editedSetting.end_day_of_month}
-                        onChange={handleInputChange}
+                        value={editedSetting.end_day_of_month === END_OF_PERIOD ? undefined : editedSetting.end_day_of_month}
+                        onChange={handleNumberChange('end_day_of_month')}
                         placeholder={t('timeEntry.timePeriods.form.endDayPlaceholder')}
                         className={hasAttemptedSubmit && (editedSetting.end_day_of_month === undefined || editedSetting.end_day_of_month === null) ? 'border-red-500' : ''}
                       />
@@ -791,7 +790,6 @@ const TimePeriodSettingItem: React.FC<TimePeriodSettingItemProps> = ({ setting, 
                 setHasAttemptedSubmit(false);
                 setValidationErrors([]);
               }}
-              className="justify-start"
             />
           </div>
         </form>

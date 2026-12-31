@@ -462,7 +462,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
             />
           </SettingsField>
           <SettingsRow className="items-center">
-            <FormActions id="user-profile" saveId="save-button" mode="edit" onSave={handleSave} className="justify-start" />
+            <FormActions id="user-profile" saveId="save-button" mode="edit" onSave={handleSave} />
             {hasAttemptedSubmit && Object.keys(fieldErrors).some(key => fieldErrors[key]) && (
               <span className="text-destructive text-sm" role="alert">
                 {t('profile.messages.error.fillRequiredFields')}

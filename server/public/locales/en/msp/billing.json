@@ -30,7 +30,6 @@
       "description": "Our revamped billing system is currently in beta. You may encounter issues or incomplete features. We appreciate your patience as we continue to improve the experience."
     },
     "errorPrefix": "Error:",
-    "quoteTemplatesHeading": "Quote templates",
     "tabs": {
       "quotes": "Quotes",
       "quoteLayouts": "Quote layouts",
@@ -143,20 +142,17 @@
     "bucketLoadError": "Bucket balances could not be loaded. Retry to see the current balances.",
     "retryBucketBalances": "Retry bucket balances",
     "bucketHoursOverview": "Bucket hours overview",
-    "usageRecords": "Usage records",
     "actions": {
       "addUsage": "Add usage",
+      "newUsage": "New usage record",
       "updateUsage": "Update usage",
       "edit": "Edit",
-      "delete": "Delete",
-      "resetFilters": "Reset"
+      "delete": "Delete"
     },
     "filters": {
       "client": "Client",
       "service": "Service",
       "clientPlaceholder": "Filter by client",
-      "servicePlaceholder": "Filter by service",
-      "allClients": "All clients",
       "allServices": "All services"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Period usage report",
     "periodAlreadyInvoiced": "This period is already invoiced. Correct it through the invoice adjustment process.",
     "periodFilter": {
-      "notice": "Showing usage for the service period {{start}} to {{end}}",
-      "clear": "Clear"
+      "notice": "Showing usage for the service period {{start}} to {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Accounting exports",
     "description": "Create export batches, validate mappings, and deliver files for manual import into your accounting system.",
     "table": {
       "batch": "Batch",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per {{cycle}} period; monthly value {{billedMonthly}} (authored frequency: {{authoredMonthly}}/month).",
-    "amountDormant": "Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per client billing period.",
+    "amountDormant": "Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per billing period.",
     "amountUnavailable": "Per-period amount unavailable; open the contract line for rate details.",
     "loadError": "Could not load more contract lines. Please try again.",
     "initialLoadError": "Could not load the contract billing frequency audit. Please try again.",
     "title": "Contract lines billing on a different frequency than authored",
-    "description": "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per client billing period while it is active. Open the contract line and either bill it on the contract's own schedule or confirm the rate per client period.",
+    "description": "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per billing period while it is active. The period is the client's, or the billing profile's if it sets its own cycle. Open the contract line and either bill it on the contract's own schedule or confirm the rate per billing period.",
     "row": "{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills once per {{cycle}} period",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: authored {{frequency}}, would bill once per {{cycle}} period",
     "more": "and {{count}} more"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay payments",
-      "description": "Monitor collections, payouts, sync health, and review conflicts, and manage your AlgaPay merchant connection.",
-      "staffDescription": "Monitor AlgaPay collections, payouts, sync health, and reconciliation conflicts."
-    },
     "tabs": {
       "collections": "Collections",
       "payouts": "Payouts",
@@ -1174,15 +1163,7 @@
       "withdrawing": "Withdrawing...",
       "confirmWithdraw": "Confirm withdrawal",
       "filters": {
-        "all": "All",
-        "upcoming": "Upcoming",
-        "processing": "Processing",
-        "settled": "Settled",
-        "failed": "Failed",
-        "returned": "Returned",
-        "disputed": "Disputed",
-        "refunded": "Refunded",
-        "ariaLabel": "Collection status filters"
+        "all": "All"
       },
       "status": {
         "upcoming": "Upcoming",
@@ -1270,7 +1251,7 @@
         "open": "Open",
         "resolved": "Resolved",
         "all": "All",
-        "ariaLabel": "Review queue status filters"
+        "kind": "Conflict type"
       },
       "status": {
         "open": "Open",
@@ -1349,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Search by client, contract, product, or subject...",
-      "statusLabel": "Issue status filter",
-      "severityLabel": "Issue severity filter",
       "openAndAcknowledged": "Open & acknowledged",
       "openOnly": "Open only",
       "acknowledgedOnly": "Acknowledged only",
@@ -1358,7 +1337,9 @@
       "allStatuses": "All statuses",
       "allSeverities": "All severities",
       "blockingHolds": "Blocking holds",
-      "warnings": "Warnings"
+      "warnings": "Warnings",
+      "status": "Status",
+      "severity": "Severity"
     },
     "history": {
       "title": "Issue history",
@@ -1514,7 +1495,6 @@
       "unmappedSubjects": "Unmapped / ambiguous subjects",
       "expectedUnusedCapacity": "Expected unused capacity"
     },
-    "title": "Marketplace billing issue queue",
     "varianceCodes": {
       "expected_pool_residual": "Expected pool residual",
       "expected_contracted_commitment": "Expected contracted commitment",

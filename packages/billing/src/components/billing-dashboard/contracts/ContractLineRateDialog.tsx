@@ -4,11 +4,10 @@ import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
 interface ContractLineRateDialogProps {
   plan: {
@@ -23,7 +22,6 @@ interface ContractLineRateDialogProps {
 
 export function ContractLineRateDialog({ plan, onClose, onSave }: ContractLineRateDialogProps) {
   const { t } = useTranslation('msp/contracts');
-  const { symbol } = useCurrencyFormat();
   const [rate, setRate] = useState<number>(
     plan.rate !== undefined && plan.rate !== null
       ? plan.rate
@@ -87,21 +85,12 @@ export function ContractLineRateDialog({ plan, onClose, onSave }: ContractLineRa
             
             <div>
               <Label htmlFor="custom-rate">{t('contractLineRate.fields.rate', { defaultValue: 'Rate' })}</Label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                <Input
-                  id="custom-rate"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={rate}
-                  onChange={(e) => {
-                    const parsed = parseFloat(e.target.value);
-                    setRate(Number.isNaN(parsed) ? 0 : parsed);
-                  }}
-                  className="pl-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-              </div>
+              <CurrencyInput
+                id="custom-rate"
+                min={0}
+                value={rate}
+                onChange={(value) => setRate(value ?? 0)}
+              />
             </div>
             
           </form>

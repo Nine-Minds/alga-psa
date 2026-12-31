@@ -41,6 +41,11 @@ export function sortActivityResults(
         if (!bHas) return -1;
         return (new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime()) * direction;
       }
+      case 'createdAt': return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * direction;
+      case 'clientName': {
+        if (!a.clientName || !b.clientName) return Number(!a.clientName) - Number(!b.clientName);
+        return compareStrings(a.clientName, b.clientName) * direction;
+      }
       default: return 0;
     }
   });

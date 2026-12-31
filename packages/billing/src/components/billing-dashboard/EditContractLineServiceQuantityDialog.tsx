@@ -7,7 +7,8 @@ import {
   DialogFooter
 } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -47,8 +48,8 @@ export function EditContractLineServiceQuantityDialog({
     }
   }, [isOpen, currentQuantity]);
 
-  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const value = event.target.value;
+  const handleInputChange = (number: number | undefined) => {
+    const value = numberToText(number);
     setQuantity(value);
     // Basic validation on change
     if (value === '') {
@@ -132,15 +133,14 @@ export function EditContractLineServiceQuantityDialog({
             <Label htmlFor="quantity-input" className="text-right">
               {t('editQuantityDialog.fields.quantity', { defaultValue: 'Quantity' })}
             </Label>
-            <Input
+            <NumericInput
               id="quantity-input"
-              type="number"
-              value={quantity}
-              onChange={handleInputChange}
               className={`col-span-3 ${validationError ? 'border-red-500' : ''}`}
-              min="1"
-              step="1"
               disabled={isSaving}
+              maxDecimals={0}
+              min={1}
+              value={textToNumber(quantity)}
+              onChange={handleInputChange}
             />
           </div>
           {validationError && (

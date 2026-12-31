@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Porta",
-        "placeholder": "587"
+        "label": "Porta"
       },
       "username": {
         "label": "Nome utente",
@@ -321,7 +320,7 @@
       "description": "Configura i valori predefiniti per i ticket creati dall'elaborazione delle email"
     },
     "actions": {
-      "addDefaults": "Aggiungi valori predefiniti"
+      "addDefaults": "Nuovi valori predefiniti"
     },
     "form": {
       "editTitle": "Modifica valori predefiniti ticket",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Come funziona",
+      "description": "Quando questi valori predefiniti si applicano a un ticket.",
       "items": {
         "providerReference": "• Ogni provider email può fare riferimento a una configurazione di valori predefiniti ticket",
         "requiredValues": "• Quando un'email crea un ticket, questi valori predefiniti forniscono i campi obbligatori",
@@ -702,10 +702,8 @@
       "startDate": "Data di inizio",
       "endDate": "Data di fine",
       "status": "Stato",
-      "recipient": "Destinatario",
-      "recipientPlaceholder": "Cerca email…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Cerca per destinatario…",
+      "ticket": "Numero ticket",
       "statusOptions": {
         "all": "Tutti",
         "sent": "Inviata",

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { IProject, IStatus } from '@alga-psa/types';
 import { IClientPortalConfig, DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
@@ -65,7 +65,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
   const [selectedStatusId, setSelectedStatusId] = useState<string | null>(null);
   const [taskStatuses, setTaskStatuses] = useState<IStatus[]>([]);
   const [selectedTaskStatuses, setSelectedTaskStatuses] = useState<Array<{ status_id: string; display_order: number }>>([]);
-  const [budgetedHours, setBudgetedHours] = useState<string>('');
+  const [budgetedHours, setBudgetedHours] = useState<number | undefined>(undefined);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [services, setServices] = useState<TimeEntryServiceChoice[]>([]);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -173,7 +173,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
         status: selectedStatusId,
         assigned_to: selectedUserId || null,
         contact_name_id: selectedContactId || null,
-        budgeted_hours: budgetedHours ? Math.round(Number(budgetedHours) * 60) : null,
+        budgeted_hours: budgetedHours === undefined ? null : Math.round(budgetedHours * 60),
         client_portal_config: clientPortalConfig,
         service_id: selectedServiceId
       };
@@ -296,7 +296,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   placeholder={t('quickAdd.statusPlaceholder', 'Select status')}
                   className={hasAttemptedSubmit && !selectedStatusId ? 'ring-1 ring-red-500' : ''}
                   onAddNew={() => setShowQuickAddProjectStatus(true)}
-                  addNewLabel={t('settings.statuses.addStatus', 'Add new status')}
+                  addNewLabel={t('settings.statuses.create_new', 'New status')}
                 />
               </div>
               <div>
@@ -343,27 +343,13 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 <label htmlFor="budgeted_hours" className="block text-sm font-medium text-gray-700 mb-1">
                   {t('quickAdd.budgetedHoursLabel', 'Budgeted hours')}
                 </label>
-                <Input
+                <NumericInput
                   id="budgeted_hours"
                   name="budgeted_hours"
-                  type="number"
+                  min={0}
+                  step={0.25}
                   value={budgetedHours}
-                  onChange={(e) => {
-                    // Prevent 'e' character and only allow numbers and decimal point
-                    const value = e.target.value;
-                    if (value === '' || (/^\d*\.?\d*$/.test(value) && !value.includes('e'))) {
-                      setBudgetedHours(value);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    // Prevent 'e' character from being entered
-                    if (e.key === 'e' || e.key === 'E') {
-                      e.preventDefault();
-                    }
-                  }}
-                  min="0"
-                  step="1"
-                  placeholder={t('quickAdd.budgetedHoursPlaceholder', 'Enter budgeted hours')}
+                  onChange={setBudgetedHours}
                 />
               </div>
               {/* Default service for time entries on this project's tasks */}

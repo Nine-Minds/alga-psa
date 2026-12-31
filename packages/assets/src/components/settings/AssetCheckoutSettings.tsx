@@ -6,7 +6,8 @@ import type { AssetCheckoutSettings as AssetCheckoutSettingsData } from '@alga-p
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SettingsField, SettingsSection, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -251,25 +252,21 @@ export default function AssetCheckoutSettings() {
               defaultValue: 'Leave blank for open-ended checkouts with no default return date.',
             })}
           >
-            <Input
+            <NumericInput
               id="asset-checkout-settings-default-period"
-              type="number"
-              min={1}
-              max={MAX_DEFAULT_CHECKOUT_PERIOD_DAYS}
-              step={1}
               label={t('assets.checkout.defaultPeriodLabel', {
                 defaultValue: 'Default checkout period (days)',
               })}
               placeholder={t('assets.checkout.defaultPeriodPlaceholder', {
                 defaultValue: 'Open-ended',
               })}
-              value={form.defaultCheckoutPeriodDays}
               disabled={disabled}
-              onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  defaultCheckoutPeriodDays: event.target.value,
-                }));
+              maxDecimals={0}
+              min={1}
+              max={MAX_DEFAULT_CHECKOUT_PERIOD_DAYS}
+              value={textToNumber(form.defaultCheckoutPeriodDays)}
+              onChange={(value) => {
+                setForm((prev) => ({ ...prev, defaultCheckoutPeriodDays: numberToText(value) }));
                 setError(null);
               }}
             />
@@ -281,25 +278,21 @@ export default function AssetCheckoutSettings() {
                 'Send check-in reminders this many days before the due date. Leave blank to disable reminders.',
             })}
           >
-            <Input
+            <NumericInput
               id="asset-checkout-settings-reminder-lead"
-              type="number"
-              min={1}
-              max={MAX_REMINDER_LEAD_DAYS}
-              step={1}
               label={t('assets.checkout.reminderLeadLabel', {
                 defaultValue: 'Reminder lead time (days before due)',
               })}
               placeholder={t('assets.checkout.reminderLeadPlaceholder', {
                 defaultValue: 'Disabled',
               })}
-              value={form.reminderLeadDays}
               disabled={disabled}
-              onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  reminderLeadDays: event.target.value,
-                }));
+              maxDecimals={0}
+              min={1}
+              max={MAX_REMINDER_LEAD_DAYS}
+              value={textToNumber(form.reminderLeadDays)}
+              onChange={(value) => {
+                setForm((prev) => ({ ...prev, reminderLeadDays: numberToText(value) }));
                 setError(null);
               }}
             />
@@ -418,7 +411,6 @@ export default function AssetCheckoutSettings() {
           mode="edit"
           isSaving={saving}
           saveDisabled={disabled}
-          className="justify-start"
         />
       </form>
     </SettingsSection>

@@ -22,6 +22,7 @@ import {
   taxCalculationRequestSchema,
   createRecurringTemplateSchema,
   updateRecurringTemplateSchema,
+  billablePeriodsQuerySchema,
   invoicePreviewRequestSchema,
   generateInvoiceSchema
 } from '../schemas/invoiceSchemas';
@@ -250,6 +251,31 @@ export class ApiInvoiceController extends ApiBaseController {
           const invoice = await this.invoiceService.generateManualInvoice(data, apiRequest.context);
           
           return createSuccessResponse(invoice, 201);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  /**
+   * One client's uninvoiced periods with the selectors that preview and generate them
+   */
+  listBillablePeriods() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req);
+
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          const knex = await getConnection(apiRequest.context.tenant);
+          if (!await hasApiContextPermission(apiRequest.context, 'billing', 'read', knex)) {
+            throw new ForbiddenError('Permission denied: Cannot read billing');
+          }
+
+          const query = billablePeriodsQuerySchema.parse(Object.fromEntries(new URL(apiRequest.url).searchParams));
+          const { data, total, blockedPeriods } = await this.invoiceService.listBillablePeriods(query, apiRequest.context);
+
+          return createPaginatedResponse(data, total, query.page, query.limit, { blocked_periods: blockedPeriods });
         });
       } catch (error) {
         return handleApiError(error);

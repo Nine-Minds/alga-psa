@@ -35,7 +35,6 @@
       "advancedSettings": "Avancerade inställningar",
       "edit": "Redigera",
       "delete": "Radera",
-      "addNew": "Lägg till ny skattesats",
       "add": "Lägg till skattesats",
       "update": "Uppdatera skattesats",
       "cancel": "Avbryt"
@@ -54,8 +53,7 @@
       },
       "placeholders": {
         "loadingRegions": "Läser in regioner…",
-        "selectRegion": "Välj skatteregion",
-        "percentage": "Ange procentsats"
+        "selectRegion": "Välj skatteregion"
       },
       "activeHint": "Inaktiva skattesatser används inte när skatt beräknas på fakturor.",
       "regionDescription": "Den här skattesatsen gäller fakturor som beskattas i {{region}}."
@@ -128,7 +126,6 @@
       "enableCompositeMessage": "Markera skattesatsen som sammansatt när du redigerar den för att använda skattekomponenter."
     },
     "brackets": {
-      "intro": "Progressiva skatteskikt tillämpar olika skattesatser på olika delar av ett belopp.",
       "precedence": "När skatteskikt har angetts har de företräde framför den fasta procentsatsen."
     }
   },
@@ -264,13 +261,11 @@
       "configurationType": "Konfigurationstyp",
       "quantity": {
         "label": "Antal",
-        "placeholder": "Ange antal",
         "help": "Antal enheter av den här tjänsten",
         "errorNegative": "Antalet kan inte vara negativt"
       },
       "customRate": {
         "label": "Anpassad taxa",
-        "placeholder": "Ange taxa",
         "placeholderDefault": "Standard: {{rate}}",
         "helpCustom": "Anpassad taxa för den här tjänsten",
         "helpUseDefault": "Lämna tomt för att använda standardtaxan ({{rate}})",
@@ -297,7 +292,6 @@
       },
       "unitRate": {
         "label": "Enhetstaxa",
-        "placeholder": "0,00",
         "help": "Taxa som debiteras för varje användarlicens/enhet under varje tjänsteperiod."
       }
     },
@@ -325,13 +319,11 @@
     "fields": {
       "minimumBillableTime": {
         "label": "Minsta debiterbara tid (minuter)",
-        "placeholder": "15",
         "help": "Minsta tid att debitera (t.ex. 15 minuter)",
         "errorNegative": "Minsta debiterbara tid kan inte vara negativ"
       },
       "roundUpToNearest": {
         "label": "Avrunda uppåt till närmaste (minuter)",
-        "placeholder": "15",
         "help": "Avrunda tidposter uppåt till närmaste tidssteg",
         "errorNegative": "Avrundningsvärdet kan inte vara negativt"
       },
@@ -341,7 +333,6 @@
       },
       "newUserTypeRate": {
         "label": "Taxa",
-        "placeholder": "Ange taxa",
         "errorNegative": "Taxan för användartypen kan inte vara negativ"
       }
     },
@@ -378,7 +369,6 @@
       },
       "minimumUsage": {
         "label": "Minsta förbrukningsnivå",
-        "placeholder": "0",
         "help": "Minimivärde som tillämpas på registrerad förbrukning (0 för inget minimivärde). Det gäller bara när perioden har en förbrukningspost – även ett uttryckligt nollvärde – och skapar aldrig en debitering på egen hand.",
         "errorNegative": "Minsta förbrukning kan inte vara negativ",
         "labelAdditive": "Minimivärde per post",
@@ -422,7 +412,6 @@
     "fields": {
       "totalMinutes": {
         "label": "Totalt antal minuter",
-        "placeholder": "Ange totalt antal timmar",
         "help": "Det totala antalet minuter som ingår i den här avtalsraden för timpotten",
         "errorPositive": "Det totala antalet minuter måste vara större än noll"
       },
@@ -435,7 +424,6 @@
       },
       "overageRate": {
         "label": "Taxa för överförbrukning",
-        "placeholder": "Ange taxa för överförbrukning",
         "help": "Timtaxan som debiteras för timmar utöver timpottens gräns",
         "errorNegative": "Taxan för överförbrukning kan inte vara negativ"
       },

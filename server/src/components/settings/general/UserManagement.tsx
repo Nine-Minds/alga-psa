@@ -71,11 +71,15 @@ import toast from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { IUser, IRole, isLicensedUserType, isClientUserType } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FieldWarnings } from '@alga-psa/ui/components/FieldWarnings';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { Eye, EyeOff } from 'lucide-react';
@@ -128,8 +132,6 @@ const UserManagement = (): React.JSX.Element => {
   const [users, setUsers] = useState<IUser[]>([]);
   const [roles, setRoles] = useState<IRole[]>([]);
   const [contacts, setContacts] = useState<any[]>([]);
-  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('active');
-  const [searchTerm, setSearchTerm] = useState('');
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientClientTypeFilter, setClientClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [loading, setLoading] = useState(true);
@@ -137,8 +139,7 @@ const UserManagement = (): React.JSX.Element => {
   const [showNewUserForm, setShowNewUserForm] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [pwdReq, setPwdReq] = useState({minLength:false,hasUpper:false,hasLower:false,hasNumber:false,hasSpecial:false});
-  const [portalType, setPortalType] = useState<'msp' | 'client'>('msp');
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [portalType, setPortalType] = useAddressView('view', ['msp', 'client']);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
   const [newUser, setNewUser] = useState({ 
@@ -175,6 +176,35 @@ const UserManagement = (): React.JSX.Element => {
   const [pendingInvitations, setPendingInvitations] = useState<PendingUserInvitation[]>([]);
   const [revokingInvitationId, setRevokingInvitationId] = useState<string | null>(null);
   const { isSolo } = useTier();
+
+  const statusFilter = selectFilter({
+    key: 'status',
+    name: t('userDetails.fields.status'),
+    options: [
+      { value: 'all', label: t('users.filter.all') },
+      { value: 'active', label: t('users.filter.active') },
+      { value: 'inactive', label: t('users.filter.inactive') },
+    ],
+    defaultValue: 'active',
+  });
+  const list = useListController({
+    id: 'users',
+    search: { placeholder: t('users.search') },
+    filters: portalType === 'client'
+      ? [statusFilter, clientFilter({ key: 'client', name: t('users.table.client') })]
+      : [statusFilter],
+    rows: users,
+    // `UserList` applies the client: it is the one that loads which client a user belongs to.
+    match: (user, { search, values }) => {
+      if (values.status !== 'all' && Boolean(user.is_inactive) !== (values.status === 'inactive')) return false;
+      const term = search.toLowerCase();
+      const fullName = `${user.first_name || ''} ${user.last_name || ''}`.toLowerCase();
+      return fullName.includes(term) || user.email.toLowerCase().includes(term);
+    },
+  });
+  const { data: _matching, ...listTable } = list.table;
+  const { search: searchTerm, values: { status: filterStatus } } = list.query;
+  const selectedClientId = portalType === 'client' ? list.query.values.client || null : null;
   const soloMspUserLimitReached = portalType === 'msp' && isSolo && (licenseUsage?.used ?? 0) >= 1;
   const soloMspLimitMessage = t('users.messages.error.soloPlanLimit', { defaultValue: 'Solo plan is limited to 1 user. Upgrade to Pro to add more users.' });
   // Seat state as the server's own seat checks answer it, never recomputed here.
@@ -500,18 +530,7 @@ const UserManagement = (): React.JSX.Element => {
     }
   };
 
-  const filteredUsers = users.filter(user => {
-    const isStatusMatch =
-      filterStatus === 'all' ||
-      (filterStatus === 'active' && !user.is_inactive) ||
-      (filterStatus === 'inactive' && user.is_inactive);
-
-    const fullName = `${user.first_name || ''} ${user.last_name || ''}`.toLowerCase();
-    const isNameMatch = fullName.includes(searchTerm.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchTerm.toLowerCase());
-
-    return isStatusMatch && isNameMatch;
-  });
+  const filteredUsers = list.rows;
 
   // MSP staff are the users without a live seat; seat technicians are listed in their own section.
   const seatsSplit = seatsListed && seatListings !== null;
@@ -731,7 +750,7 @@ const UserManagement = (): React.JSX.Element => {
   const handlePortalTypeChange = (type: 'msp' | 'client') => {
     setPortalType(type);
     setShowNewUserForm(false);
-    setSelectedClientId(null);
+    list.setFilter('client', '');
     setNewUser({
       firstName: '',
       lastName: '',
@@ -749,12 +768,6 @@ const UserManagement = (): React.JSX.Element => {
       email: []
     });
   };
-
-  const statusOptions = [
-    { value: 'all', label: t('users.filter.all') },
-    { value: 'active', label: t('users.filter.active') },
-    { value: 'inactive', label: t('users.filter.inactive') }
-  ];
 
   const viewOptions: ViewSwitcherOption<'msp' | 'client'>[] = [
     { value: 'msp', label: t('users.viewSwitcher.msp') },
@@ -1077,13 +1090,12 @@ const UserManagement = (): React.JSX.Element => {
       )}
       {!showNewUserForm && (
         <div className="flex flex-col items-start gap-help">
-          <Button
+          <CreateButton
             id={`create-new-${portalType}-user-btn`}
             onClick={() => setShowNewUserForm(true)}
             disabled={portalType === 'msp' && soloMspUserLimitReached}
-          >
-            {portalType === 'msp' ? t('users.actions.createNewUser') : t('users.actions.createNewClientUser')}
-          </Button>
+            label={portalType === 'msp' ? t('users.actions.createNewUser') : t('users.actions.createNewClientUser')}
+          />
           {portalType === 'msp' && soloMspUserLimitReached && (
             <span className="text-sm text-muted-foreground">
               {soloMspLimitMessage}
@@ -1108,36 +1120,7 @@ const UserManagement = (): React.JSX.Element => {
   // Which users the list shows: search, status and, for portal users, the client.
   const toolbar = (
     <div className="flex flex-wrap items-start justify-between gap-toolbar">
-      <SettingsRow>
-        <SearchInput
-          placeholder={t('users.search')}
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          onClear={() => setSearchTerm('')}
-          containerClassName="p-0"
-          className="w-64"
-        />
-        <CustomSelect
-          value={filterStatus}
-          onValueChange={(value) => setFilterStatus(value as 'all' | 'active' | 'inactive')}
-          options={statusOptions}
-          placeholder={t('users.filter.selectStatus')}
-        />
-        {portalType === 'client' && (
-          <ClientPicker
-            id="user-management-client-filter"
-            searchClients={searchClientsForPicker}
-            selectedClientId={selectedClientId}
-            onSelect={(clientId) => setSelectedClientId(clientId)}
-            filterState={clientFilterState}
-            onFilterStateChange={(state) => setClientFilterState(state)}
-            clientTypeFilter={clientClientTypeFilter}
-            onClientTypeFilterChange={(filter) => setClientClientTypeFilter(filter)}
-            placeholder={t('users.form.fields.selectClient')}
-            fitContent={true}
-          />
-        )}
-      </SettingsRow>
+      <ListFilterToolbar controller={list} className="min-w-0 flex-[1_1_20rem]" />
       {renderCreateUserActions()}
     </div>
   );
@@ -1214,7 +1197,7 @@ const UserManagement = (): React.JSX.Element => {
                             users={staffFilteredUsers}
                             onUpdate={fetchUsers}
                             onDeleteSuccess={handleDeleteSuccess}
-                            selectedClientId={null}
+                            table={listTable}
                           />
                           {seatTechnicianUsers.length > 0 && seatListings && (
                             <SeatTechnicianUsers users={seatTechnicianUsers} listings={seatListings} />
@@ -1304,7 +1287,8 @@ const UserManagement = (): React.JSX.Element => {
                 users={filteredUsers}
                 onUpdate={fetchUsers}
                 onDeleteSuccess={handleDeleteSuccess}
-                selectedClientId={portalType === 'client' ? selectedClientId : null}
+                selectedClientId={selectedClientId}
+                table={listTable}
               />
             )}
             <InvitationValiditySection kind="portal" />

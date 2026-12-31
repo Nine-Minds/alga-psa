@@ -21,6 +21,7 @@ const actions = vi.hoisted(() => ({
   deleteClientContactGroup: vi.fn(),
   addContactToGroup: vi.fn(),
   removeContactFromGroup: vi.fn(),
+  setClientDefaultContactGroup: vi.fn(),
 }));
 vi.mock('../../../actions/contactGroupActions', () => actions);
 
@@ -51,12 +52,12 @@ import ClientContactGroupsTab from './ClientContactGroupsTab';
 
 const named = {
   group_id: 'g-named', name: 'Approvers', description: 'Sign off purchases', limits_portal_visibility: false,
-  ticket_scope: 'client', asset_scope: 'client', project_scope: 'client', service_request_scope: 'contact', boards: [],
+  ticket_scope: 'client', asset_scope: 'client', project_scope: 'client', service_request_scope: 'contact', is_client_default: false, boards: [],
   members: [{ contact_name_id: 'c-dorothy', full_name: 'Dorothy Gale', email: 'dorothy@oz.test', is_inactive: false }],
 };
 const limited = {
   group_id: 'g-limited', name: 'Night shift', description: null, limits_portal_visibility: true,
-  ticket_scope: 'contact', asset_scope: 'client', project_scope: 'client', service_request_scope: 'group',
+  ticket_scope: 'contact', asset_scope: 'client', project_scope: 'client', service_request_scope: 'group', is_client_default: false,
   boards: [{ board_id: 'b-support', board_name: 'Support' }, { board_id: 'b-retired', board_name: 'Retired' }],
   members: [{ contact_name_id: 'c-tin', full_name: 'Tin Man', email: null, is_inactive: false }],
 };
@@ -84,6 +85,7 @@ beforeEach(() => {
   actions.deleteClientContactGroup.mockResolvedValue({ ok: true });
   actions.addContactToGroup.mockResolvedValue({ ok: true });
   actions.removeContactFromGroup.mockResolvedValue({ ok: true });
+  actions.setClientDefaultContactGroup.mockResolvedValue({ group_id: 'g-named' });
 });
 afterEach(cleanup);
 
@@ -314,6 +316,59 @@ describe('ClientContactGroupsTab', () => {
     expect(screen.getAllByRole('button').map((button) => button.id)).toEqual(['client-contact-groups-members-toggle-g-named']);
     expect(screen.queryByLabelText('Add a contact')).toBeNull();
     expect(actions.getClientContactGroupOptions).not.toHaveBeenCalled();
+  });
+
+  describe('default group star', () => {
+    const star = (id: string) => byId(`client-contact-groups-default-${id}`)!;
+    const withDefault = (id: string | null) => [named, limited].map((group) => ({ ...group, is_client_default: group.group_id === id }));
+
+    it('moves to the group that is clicked, and a second click removes it', async () => {
+      const onChanged = vi.fn();
+      actions.listClientContactGroups.mockResolvedValue({ canManage: true, groups: withDefault('g-limited') });
+      render(<ClientContactGroupsTab clientId="client-1" onChanged={onChanged} />);
+      await waitFor(() => expect(star('g-limited')).toHaveAttribute('aria-pressed', 'true'));
+      expect(star('g-named')).toHaveAttribute('aria-pressed', 'false');
+      expect(star('g-named')).toHaveAccessibleName('Default group for new tickets: Approvers');
+
+      actions.listClientContactGroups.mockResolvedValue({ canManage: true, groups: withDefault('g-named') });
+      click('client-contact-groups-default-g-named');
+      await waitFor(() => expect(star('g-named')).toHaveAttribute('aria-pressed', 'true'));
+      expect(actions.setClientDefaultContactGroup).toHaveBeenLastCalledWith('client-1', 'g-named');
+      expect(star('g-limited')).toHaveAttribute('aria-pressed', 'false');
+      expect(onChanged).toHaveBeenCalledTimes(1);
+
+      click('client-contact-groups-default-g-named');
+      await waitFor(() => expect(actions.setClientDefaultContactGroup).toHaveBeenLastCalledWith('client-1', null));
+    });
+
+    it('is only shown, on the default group, to people who may not edit the groups', async () => {
+      actions.listClientContactGroups.mockResolvedValue({ canManage: false, groups: withDefault('g-named') });
+      await renderTab();
+      expect(screen.getByRole('img', { name: 'Default group for new tickets: Approvers' })).toBe(star('g-named'));
+      expect(byId('client-contact-groups-default-g-limited')).toBeNull();
+      fireEvent.click(star('g-named'));
+      expect(actions.setClientDefaultContactGroup).not.toHaveBeenCalled();
+    });
+
+    it('says why a choice was refused and reads again when the details tab changed the default', async () => {
+      actions.setClientDefaultContactGroup.mockResolvedValue({ actionError: 'This contact group no longer exists' });
+      const { rerender } = render(<ClientContactGroupsTab clientId="client-1" revision={0} />);
+      await waitFor(() => expect(star('g-named')).toBeInTheDocument());
+      click('client-contact-groups-default-g-named');
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('This contact group no longer exists'));
+
+      actions.listClientContactGroups.mockResolvedValue({ canManage: true, groups: withDefault('g-limited') });
+      rerender(<ClientContactGroupsTab clientId="client-1" revision={1} />);
+      await waitFor(() => expect(star('g-limited')).toHaveAttribute('aria-pressed', 'true'));
+    });
+
+    it('the delete question says that new tickets lose their group, and does not call the group unused', async () => {
+      actions.getContactGroupDeleteImpact.mockResolvedValue({ limitsPortalVisibility: false, serviceRequestScope: 'contact', members: [], hiddenMemberCount: 0, serviceRequests: [], ticketCount: 0, isClientDefault: true });
+      await renderTab();
+      click('client-contact-groups-delete-g-named');
+      await waitFor(() => expect(byId('client-contact-groups-delete-default')).toHaveTextContent('This is the client’s default group.'));
+      expect(screen.queryByText('Nothing uses this group.')).toBeNull();
+    });
   });
 
   it('shows the reason when the client cannot be read', async () => {

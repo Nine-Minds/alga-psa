@@ -4,6 +4,7 @@ import type {
 } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
 import type { ChatTicketCardContext } from '../teamsPsaData';
 import type { TeamsAllowedAction } from '../teamsShared';
+import { TEAMS_DEFAULT_BRAND } from '../teamsBranding';
 
 /**
  * Adaptive Card builders for Teams bot replies.
@@ -222,6 +223,8 @@ export interface BuildProactiveTicketChannelCardParams {
   openUrl?: string | null;
   idempotencyKey?: string;
   latestActivity?: string | null;
+  /** The tenant's Teams app name. AlgaPSA when left out. */
+  brandName?: string;
 }
 
 function normalizeNonEmpty(value: unknown): string | null {
@@ -650,7 +653,7 @@ export function buildProactiveTicketChannelCard(
 
   const resolvedOpenUrl = resolveHttpUrl(params.openUrl) ?? resolveHttpUrl(payloadTicket.url);
   if (resolvedOpenUrl) {
-    actions.push(buildAdaptiveOpenUrlAction('Open in AlgaPSA', resolvedOpenUrl));
+    actions.push(buildAdaptiveOpenUrlAction(`Open in ${params.brandName ?? TEAMS_DEFAULT_BRAND.appName}`, resolvedOpenUrl));
   }
 
   return {

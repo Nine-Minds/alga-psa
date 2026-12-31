@@ -84,7 +84,7 @@ export function AssetCommandPalette({
   const quickActions: QuickAction[] = useMemo(() => [
     {
       id: 'create-asset',
-      label: t('assetCommandPalette.actions.createAsset.label', { defaultValue: 'Create asset' }),
+      label: t('assetCommandPalette.actions.createAsset.label', { defaultValue: 'New asset' }),
       description: t('assetCommandPalette.actions.createAsset.description', {
         defaultValue: 'Open quick add to register a new asset'
       }),

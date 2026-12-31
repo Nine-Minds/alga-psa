@@ -142,6 +142,92 @@ describe("simulated recurring quantity", () => {
   });
 });
 
+/* --------------------- unit-priced fixed charges ------------------------------ */
+
+type CatalogUnit = { unit_code?: string | null; unit_of_measure?: string | null };
+
+/** One fixed obligation (one contract line) with a charge per member. */
+const mixedLinePeriod = (
+  members: Array<
+    { serviceId: string; basis: "unit" | "bundle" | null | undefined; quantity: number } & CatalogUnit
+  >,
+) =>
+  buildSimulatedPeriod(
+    { window, obligations: [fixedObligation("monthly", { unit: "month", count: 1 })] } as any,
+    {
+      scenario_id: "s",
+      currency_code: "USD",
+      adjustments: [],
+      lines: [
+        {
+          key: "draft-fixed",
+          origin_contract_line_id: null,
+          services: members.map(({ serviceId, unit_code, unit_of_measure }) => ({
+            service_id: serviceId,
+            unit_code,
+            unit_of_measure,
+          })),
+        },
+      ],
+      invoice_schedule: { billing_cycle: "monthly" },
+    } as any,
+    null,
+    { customer: {}, tenantClient: {} } as any,
+    {
+      ...calculation,
+      lines: members.map(({ serviceId, quantity }) => ({
+        ...calculation.lines[0],
+        lineKey: `fixed:L:${serviceId}`,
+        serviceId,
+        quantity,
+      })),
+      sourceCharges: members.map(({ basis, quantity }) => ({
+        type: "fixed",
+        pricing_basis: basis,
+        quantity,
+      })),
+    } as any,
+  );
+
+describe("simulated unit-priced quantity", () => {
+  it.each([
+    ["a known unit", 20, { unit_code: "C62", unit_of_measure: "User" }, "20 users", "C62", "User"],
+    ["a known unit of one", 1, { unit_code: "C62", unit_of_measure: "users" }, "1 user", "C62", "User"],
+    ["a custom unit, as entered", 30, { unit_code: "C62", unit_of_measure: "Endpoint" }, "30 Endpoint", "C62", "Endpoint"],
+    ["a custom unit of one", 1, { unit_code: "C62", unit_of_measure: "Endpoint" }, "1 Endpoint", "C62", "Endpoint"],
+    ["no unit", 20, {}, "20 units", "C62", "Each"],
+    ["no unit, one", 1, { unit_code: null, unit_of_measure: null }, "1 unit", "C62", "Each"],
+  ])("states the count for %s", (_name, quantity, unit, label, code, unitLabel) => {
+    const period = mixedLinePeriod([{ serviceId: "svc", basis: "unit", quantity, ...unit }]);
+    expect(period.lines[0].quantity_label).toBe(label);
+    expect(period.lines[0]).not.toHaveProperty("quantity_period");
+    expect(period.invoice_view_model.items[0]).toMatchObject({
+      quantity,
+      unit_code: code,
+      unit_label: unitLabel,
+    });
+  });
+
+  it("keeps the billed period for bundle and legacy members of a mixed line", () => {
+    const period = mixedLinePeriod([
+      { serviceId: "seats", basis: "unit", quantity: 20, unit_of_measure: "User" },
+      { serviceId: "flat", basis: "bundle", quantity: 1, unit_of_measure: "User" },
+      { serviceId: "legacy", basis: null, quantity: 4 },
+      { serviceId: "fallback", basis: undefined, quantity: 1 },
+    ]);
+    expect(period.lines[0].quantity_label).toBe("20 users");
+    for (const [index, line] of period.lines.entries()) {
+      if (index === 0) continue;
+      expect(line).toMatchObject({
+        quantity_label: "1 month",
+        quantity_period: { unit: "month", count: 1 },
+      });
+      expect(period.invoice_view_model.items[index]).not.toHaveProperty("unit_code");
+      expect(period.invoice_view_model.items[index]).not.toHaveProperty("unit_label");
+    }
+  });
+});
+
 /* ------------------------------ the screen ---------------------------------- */
 
 const invoiceLine = (overrides: Partial<SimulatedInvoiceLine>): SimulatedInvoiceLine => ({

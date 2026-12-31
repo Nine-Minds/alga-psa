@@ -71,6 +71,13 @@ const buildZonedTimeInstant = (
   );
 };
 
+/**
+ * Billable minutes for a new duration. A duration of 0 is a field emptied while typing (it cannot be
+ * saved), so it keeps the billable choice: storing 0 would mark the entry as not billable.
+ */
+const billableMinutesFor = (billableMinutes: number, durationMinutes: number): number =>
+  billableMinutes === 0 || durationMinutes === 0 ? billableMinutes : durationMinutes;
+
 const TimeEntryEditForm = memo(function TimeEntryEditForm({
   id,
   entry,
@@ -255,15 +262,15 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
     };
   }, [periodCatalog, selectedDate, formatDate, t]);
 
-  const validateTimes = useCallback(() => {
-    if (!entry?.start_time || !entry?.end_time) return false;
+  const validateTimes = useCallback((span = entry) => {
+    if (!span?.start_time || !span?.end_time) return false;
     const newErrors = getTimeEntryValidationErrors(
-      { start_time: entry.start_time, end_time: entry.end_time },
+      { start_time: span.start_time, end_time: span.end_time },
       useSubjectZone ? workTimeZone : undefined,
     );
     setValidationErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [entry?.start_time, entry?.end_time, useSubjectZone, workTimeZone]);
+  }, [entry, useSubjectZone, workTimeZone]);
 
   // Get client ID from entry or work item
   useEffect(() => {
@@ -503,7 +510,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
 
     setValidationErrors({});
     if (showErrors) {
-      validateTimes();
+      validateTimes(updatedEntry);
     }
   }, [isEditable, entry, index, markEntryAsDirty, onUpdateEntry, onUpdateTimeInputs, showErrors, updateBillableDuration, validateTimes, useSubjectZone, workTimeZone]);
 
@@ -537,7 +544,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       ? clampDurationToZonedSameDay(startTime, requestedTotalMinutes, workTimeZone as string)
       : clampDurationToSameDay(startTime, requestedTotalMinutes);
 
-    const newBillableDuration = entry.billable_duration === 0 ? 0 : totalMinutes;
+    const newBillableDuration = billableMinutesFor(entry.billable_duration, totalMinutes);
 
     const updatedEntry = markEntryAsDirty({
       ...entry,
@@ -573,7 +580,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       duration: durationError,
     }));
     if (showErrors && !durationError) {
-      validateTimes();
+      validateTimes(updatedEntry);
     }
   }, [durationHours, durationMinutes, entry, index, isEditable, markEntryAsDirty, onUpdateEntry, onUpdateTimeInputs, showErrors, t, validateTimes, useSubjectZone, workTimeZone, formatInputTime]);
 
@@ -761,7 +768,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
               ...entry,
               start_time: formatISO(newStartTime),
               end_time: formatISO(newEndTime),
-              billable_duration: entry.billable_duration === 0 ? 0 : durationMinutes,
+              billable_duration: billableMinutesFor(entry.billable_duration, durationMinutes),
             }));
             onUpdateTimeInputs({
               [`start-${index}`]: formatInputTime(newStartTime),

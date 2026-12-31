@@ -322,6 +322,11 @@ export interface AlgaPaySyncTx extends AlgaPayConnectionTx, Omit<AlgaPaySyncRead
       leaseCutoff: Date;
       operations?: readonly string[];
       excludeCommandIds?: readonly string[];
+      /**
+       * Operations claimed after all others due at the same instant. A read queued with the
+       * mutation it reconciles must observe that mutation's remote result.
+       */
+      lastWhenTiedOperations?: readonly string[];
     },
   ): Promise<AlgapayCommandOutboxRow[]>;
   updateCommand(
@@ -842,6 +847,7 @@ function buildSyncTx(
         query = query.whereNotIn('command_id', [...options.excludeCommandIds]);
       }
 
+      const lastWhenTied = options.lastWhenTiedOperations ?? [];
       const dueRows = (await query
         .andWhere(function whereDueOrExpiredLease() {
           this.where(function whereDuePending() {
@@ -851,6 +857,16 @@ function buildSyncTx(
           });
         })
         .orderBy('next_attempt_at', 'asc')
+        // `created_at` has millisecond precision and `command_id` is random, so neither can order
+        // two commands queued together.
+        .modify((qb) => {
+          if (lastWhenTied.length > 0) {
+            qb.orderByRaw(
+              `CASE WHEN operation IN (${lastWhenTied.map(() => '?').join(', ')}) THEN 1 ELSE 0 END`,
+              [...lastWhenTied],
+            );
+          }
+        })
         .orderBy('created_at', 'asc')
         .orderBy('command_id', 'asc')
         .limit(options.limit)

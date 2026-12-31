@@ -192,25 +192,23 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
           },
         }}
       >
-        <div className="w-full px-4">
-          <ClientDetails
-            client={client}
-            isInDrawer={false}
-            surveySummary={surveySummaryPromise}
-            isAlgaDeskMode={isAlgaDesk}
-            submitServiceRequestHref={submitServiceRequestHrefPromise}
-            initialCanManageEntraSync={canManageEntraPromise}
-            initialHasInventoryRead={hasInventoryReadPromise}
-            initialHasClientAuditsAccess={hasAuditsAccessPromise}
-            initialHuduContext={huduContextPromise}
-            initialCredentialsTierOk={credentialsTierOkPromise}
-            initialCanUpdateClient={canUpdateClientPromise}
-            initialSeatTrialRecovery={seatTrialRecoveryPromise}
-            initialPulse={initialPulse}
-            initialTimeline={initialTimeline}
-            initialSoftware={initialSoftware}
-          />
-        </div>
+        <ClientDetails
+          client={client}
+          isInDrawer={false}
+          surveySummary={surveySummaryPromise}
+          isAlgaDeskMode={isAlgaDesk}
+          submitServiceRequestHref={submitServiceRequestHrefPromise}
+          initialCanManageEntraSync={canManageEntraPromise}
+          initialHasInventoryRead={hasInventoryReadPromise}
+          initialHasClientAuditsAccess={hasAuditsAccessPromise}
+          initialHuduContext={huduContextPromise}
+          initialCredentialsTierOk={credentialsTierOkPromise}
+          initialCanUpdateClient={canUpdateClientPromise}
+          initialSeatTrialRecovery={seatTrialRecoveryPromise}
+          initialPulse={initialPulse}
+          initialTimeline={initialTimeline}
+          initialSoftware={initialSoftware}
+        />
       </AIChatContextBoundary>
     );
   } catch (error) {

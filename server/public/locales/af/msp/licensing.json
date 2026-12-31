@@ -657,7 +657,6 @@
       "client": "Kliënt",
       "empty": "Geen kliënte met gesamentlike IT-bestuur pas by hierdie soektog nie.",
       "loadError": "Die kliënte met gesamentlike IT-bestuur kon nie gelaai word nie.",
-      "search": "Soek kliënte",
       "seats": "Gebruikersplekke",
       "status": "Status",
       "unnamed": "Kliënt",
@@ -1080,7 +1079,6 @@
       "direction": "Volgorde",
       "asc": "Oplopend",
       "desc": "Aflopend",
-      "search": "Soek ondersteuningskaartjies",
       "loadError": "Die ondersteuningskaartjies kon nie gelaai word nie. Verfris om u huidige toegang na te gaan.",
       "counts_one": "{{count}} ondersteuningskaartjie · {{open}} oop · {{closed}} gesluit",
       "counts_other": "{{count}} ondersteuningskaartjies · {{open}} oop · {{closed}} gesluit",
@@ -1130,7 +1128,11 @@
       "searchPlaceholder": "Soek volgens nommer of titel",
       "mspAlsoAssigned": "MSP ook toegewys",
       "unavailableWorkspace": "Onbeskikbare werkruimte",
-      "reset": "Stel terug"
+      "signals": {
+        "escalatedUnassigned": "Geëskaleer, nie toegewys nie",
+        "awaitingReply": "Wag op u antwoord"
+      },
+      "client": "Kliënt"
     },
     "projects": {
       "assignment": {
