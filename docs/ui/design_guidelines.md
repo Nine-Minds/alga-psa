@@ -89,7 +89,7 @@ factor: find the relation in this table and use its step.
 | Card to card in a board column, and small cards stacked as a list | `board-card` | 8 |
 | Paragraph to paragraph in running text | `text` | 12 |
 | A heading in running text to the paragraph above it | `text-head` | 16 |
-| Room round an "empty" message | `p-empty` | 24 |
+| Room round an "empty" message, and round what stands alone in its place: loading, an outcome, a file drop area | `p-empty` | 24 |
 | Top bar height | `min-h-topbar` | 55 |
 | Side menu, one entry to the next: entry 36 and 4 between | `h-nav-item` | 40 |
 

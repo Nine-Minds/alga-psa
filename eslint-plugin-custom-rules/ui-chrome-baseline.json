@@ -97,7 +97,7 @@
     "ui-raw-button": 1
   },
   "ee/server/src/components/billing/MarketplaceBillingIssueQueueTab.tsx": {
-    "ui-list-spacing": 8
+    "ui-list-spacing": 6
   },
   "ee/server/src/components/billing/simulator/AssumptionsPanel.tsx": {
     "ui-page-spacing": 11,
@@ -256,14 +256,13 @@
     "ui-page-spacing": 4
   },
   "ee/server/src/components/marketplace/MarketplacePricingPoliciesPanel.tsx": {
-    "ui-overlay-spacing": 1,
     "ui-page-spacing": 1,
     "ui-settings-spacing": 1,
     "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/marketplace/ProductMarketplacePanel.tsx": {
     "ui-create-button": 1,
-    "ui-overlay-spacing": 3,
+    "ui-overlay-spacing": 1,
     "ui-page-spacing": 6
   },
   "ee/server/src/components/message/Message.tsx": {
@@ -373,7 +372,7 @@
     "ui-settings-spacing": 10
   },
   "ee/server/src/components/settings/integrations/MarketplaceIntegrationSettings.tsx": {
-    "ui-overlay-spacing": 5,
+    "ui-overlay-spacing": 3,
     "ui-settings-spacing": 128
   },
   "ee/server/src/components/settings/integrations/NinjaOneComplianceDashboard.tsx": {
@@ -426,7 +425,7 @@
     "ui-page-spacing": 1
   },
   "ee/server/src/components/settings/integrations/entra/EntraMappingRemapDialog.tsx": {
-    "ui-overlay-spacing": 13
+    "ui-overlay-spacing": 12
   },
   "ee/server/src/components/settings/integrations/entra/EntraMappingUnmapDialog.tsx": {
     "ui-overlay-spacing": 7
@@ -435,7 +434,7 @@
     "ui-page-spacing": 2
   },
   "ee/server/src/components/settings/integrations/entra/EntraSharedDirectoryEditorDialog.tsx": {
-    "ui-overlay-spacing": 9,
+    "ui-overlay-spacing": 8,
     "ui-page-spacing": 5
   },
   "ee/server/src/components/settings/integrations/entra/EntraSyncUserIssueList.tsx": {
@@ -764,27 +763,27 @@
     "ui-page-spacing": 18
   },
   "packages/assets/src/components/checkouts/CheckInDialog.tsx": {
-    "ui-overlay-spacing": 5
+    "ui-overlay-spacing": 4
   },
   "packages/assets/src/components/checkouts/CheckOutDialog.tsx": {
-    "ui-overlay-spacing": 5
+    "ui-overlay-spacing": 4
   },
   "packages/assets/src/components/checkouts/CheckoutHolderChip.tsx": {
     "ui-raw-button": 2
   },
   "packages/assets/src/components/checkouts/CheckoutRequestControls.tsx": {
-    "ui-overlay-spacing": 3,
+    "ui-overlay-spacing": 2,
     "ui-page-spacing": 7
   },
   "packages/assets/src/components/checkouts/EditExpectedCheckinDialog.tsx": {
-    "ui-overlay-spacing": 5
+    "ui-overlay-spacing": 4
   },
   "packages/assets/src/components/checkouts/HolderPicker.tsx": {
     "ui-page-spacing": 9,
     "ui-raw-button": 2
   },
   "packages/assets/src/components/checkouts/MarkAcceptedDialog.tsx": {
-    "ui-overlay-spacing": 3
+    "ui-overlay-spacing": 2
   },
   "packages/assets/src/components/custody/AssetCustodyTimelinePanel.tsx": {
     "ui-page-spacing": 3,
@@ -824,10 +823,10 @@
     "ui-page-spacing": 2
   },
   "packages/assets/src/components/licenses/LicenseFormDialog.tsx": {
-    "ui-overlay-spacing": 6
+    "ui-overlay-spacing": 5
   },
   "packages/assets/src/components/licenses/LicenseSeatCheckInDialog.tsx": {
-    "ui-overlay-spacing": 3
+    "ui-overlay-spacing": 2
   },
   "packages/assets/src/components/licenses/LicensesList.tsx": {
     "ui-list-spacing": 1
@@ -1238,7 +1237,6 @@
     "ui-page-spacing": 3
   },
   "packages/billing/src/components/billing-dashboard/invoicing/AlgaPayDelegationStatusBanner.tsx": {
-    "ui-overlay-spacing": 2,
     "ui-page-spacing": 4
   },
   "packages/billing/src/components/billing-dashboard/invoicing/AlgaPayInvoiceTimelinePanel.tsx": {
@@ -1272,7 +1270,6 @@
     "ui-overlay-spacing": 8
   },
   "packages/billing/src/components/billing-dashboard/payments/AlgaPayCollectionsPanel.tsx": {
-    "ui-overlay-spacing": 1,
     "ui-page-spacing": 5
   },
   "packages/billing/src/components/billing-dashboard/payments/AlgaPayFeeScheduleCard.tsx": {
@@ -1292,10 +1289,9 @@
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/payments/AlgaPayRefundDialog.tsx": {
-    "ui-overlay-spacing": 3
+    "ui-overlay-spacing": 2
   },
   "packages/billing/src/components/billing-dashboard/payments/AlgaPayReviewQueuePanel.tsx": {
-    "ui-overlay-spacing": 1,
     "ui-page-spacing": 6
   },
   "packages/billing/src/components/billing-dashboard/payments/AlgaPaySyncHealthBanner.tsx": {
@@ -2426,7 +2422,7 @@
     "ui-raw-button": 2
   },
   "packages/list-views/src/components/ListViewSaveDialog.tsx": {
-    "ui-overlay-spacing": 2
+    "ui-overlay-spacing": 1
   },
   "packages/marketing/src/components/CampaignsList.tsx": {
     "ui-list-spacing": 2,
@@ -2684,7 +2680,7 @@
     "ui-raw-button": 6
   },
   "packages/projects/src/components/PhaseQuickAdd.tsx": {
-    "ui-overlay-spacing": 4
+    "ui-overlay-spacing": 3
   },
   "packages/projects/src/components/PhaseTaskImportDialog.tsx": {
     "ui-overlay-spacing": 24,
@@ -3220,9 +3216,6 @@
   "packages/tickets/src/components/ticket/CommentTimeLogControl.tsx": {
     "ui-page-spacing": 2
   },
-  "packages/tickets/src/components/ticket/NewTicketConversationDialog.tsx": {
-    "ui-overlay-spacing": 1
-  },
   "packages/tickets/src/components/ticket/OpenerCommentRow.tsx": {
     "ui-page-spacing": 8
   },
@@ -3236,8 +3229,7 @@
     "ui-page-spacing": 2
   },
   "packages/tickets/src/components/ticket/TicketChargeEditDialog.tsx": {
-    "ui-create-button": 1,
-    "ui-overlay-spacing": 1
+    "ui-create-button": 1
   },
   "packages/tickets/src/components/ticket/TicketChargeTable.tsx": {
     "ui-page-spacing": 2
@@ -3473,7 +3465,7 @@
     "ui-page-spacing": 1
   },
   "server/src/app/msp/search/SearchPageClient.tsx": {
-    "ui-list-spacing": 9
+    "ui-list-spacing": 5
   },
   "server/src/app/msp/service-requests/AdvancedFormBehaviorHelp.tsx": {
     "ui-page-spacing": 11

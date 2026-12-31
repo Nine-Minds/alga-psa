@@ -574,7 +574,11 @@ function TemplateLinesBody({
                 return (
                   <div key={service.service_id} className="space-y-field">
                     <div className="grid grid-cols-1 items-start gap-block md:grid-cols-[1fr_120px_180px]">
-                      <div className="pt-block text-sm font-medium">{service.service_name}</div>
+                      <div className="space-y-label">
+                        {/* The empty label line puts the name on the line of the fields beside it. */}
+                        <span aria-hidden="true" className="hidden text-xs md:inline">&nbsp;</span>
+                        <p className="flex min-h-control items-center text-sm font-medium">{service.service_name}</p>
+                      </div>
                       <div className="space-y-label">
                         <Label htmlFor={`tpl-qty-${lineId}-${service.service_id}`} className="text-xs">
                           {t('wizardTemplateLines.quantity', { defaultValue: 'Quantity' })}

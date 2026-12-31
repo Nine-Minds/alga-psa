@@ -152,7 +152,7 @@ export const BoardHeader: React.FC<BoardHeaderProps> = ({
       </div>
 
       {counts && (
-        <div className={`flex shrink-0 items-start ${compact ? 'gap-toolbar' : 'gap-toolbar'}`}>
+        <div className="flex shrink-0 items-start gap-block">
           {counts.map((count) => (
             <div key={count.key} className="text-right">
               <div

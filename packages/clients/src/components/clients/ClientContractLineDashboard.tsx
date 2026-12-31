@@ -474,7 +474,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
            // Render enhanced bucket usage charts in a grid
            <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
             {bucketData.map((bucket) => (
-              <div key={`${bucket.contract_line_id}-${bucket.service_id}`} className="flex flex-col items-center text-center p-empty border rounded-lg">
+              <div key={`${bucket.contract_line_id}-${bucket.service_id}`} className="flex flex-col items-center text-center p-tile border rounded-lg">
                 <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head h-10 flex items-center justify-center">
                   {bucket.display_label || [bucket.contract_line_name, bucket.covers_all_services
                     ? billingT('bucket.allServices', { defaultValue: 'All services' })

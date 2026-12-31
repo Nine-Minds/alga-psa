@@ -375,7 +375,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         </DropdownMenu>
       </div>
 
-      <div className={`${isCompact ? '' : 'mb-1'} w-full px-1 ${zoomLevel <= 15 ? 'mt-block' : zoomLevel <= 30 ? 'mt-block' : 'mt-block'}`}>
+      <div className={`${isCompact ? '' : 'mb-1'} w-full px-1`}>
         <div className="flex items-center gap-toolbar">
           <div
             ref={titleRef}

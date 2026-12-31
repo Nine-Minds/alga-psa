@@ -26,7 +26,7 @@ export default function ReduceLicensesModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-empty max-w-md">
+      <div className="bg-white rounded-lg px-dialog-x py-dialog-y max-w-md">
         <h2 className="text-xl font-semibold mb-title">
           {t('reduceModal.title', { defaultValue: 'Reduce licenses' })}
         </h2>

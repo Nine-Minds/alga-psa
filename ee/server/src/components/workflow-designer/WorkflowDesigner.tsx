@@ -5510,7 +5510,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                 {showSchemaModal && effectivePayloadSchemaRef && createPortal(
                   <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-empty"
+                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-page-edge"
                     role="dialog"
                     aria-modal="true"
                     onMouseDown={(e) => {
@@ -5565,7 +5565,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                 {showTriggerSchemaModal && triggerSchemaModalRef && createPortal(
                   <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-empty"
+                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-page-edge"
                     role="dialog"
                     aria-modal="true"
                     onMouseDown={(e) => {
@@ -5617,7 +5617,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                 {showPublishedContractModal && createPortal(
                   <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-empty"
+                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-page-edge"
                     role="dialog"
                     aria-modal="true"
                     onMouseDown={(e) => {
