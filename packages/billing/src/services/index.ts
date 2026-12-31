@@ -42,6 +42,7 @@ export {
   publishGeneratedDocumentsToClientWithDb,
   type StoredPdfResult,
 } from './pdfGenerationService';
+export { sendDelayedEmail } from './sendDelayedInvoiceEmail';
 export {
   getStoredInvoicePdf,
   InvoicePdfDeliveryError,

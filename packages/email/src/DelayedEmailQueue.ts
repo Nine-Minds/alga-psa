@@ -1,6 +1,7 @@
 import logger from '@alga-psa/core/logger';
 import { BaseEmailParams } from './BaseEmailService';
 import { reviveQueuedAttachmentParams } from './queuedAttachments';
+import { StaticTemplateProcessor } from './templateProcessors';
 
 /**
  * Delayed email entry stored in Redis
@@ -242,9 +243,14 @@ export class DelayedEmailQueue {
     const delay = this.calculateDelayInternal(retryCount);
     const readyAt = now + delay;
 
+    // Persist rendered content, since JSON cannot round-trip a processor's methods.
+    const { templateProcessor, ...message } = params;
+    const queuedParams = templateProcessor instanceof StaticTemplateProcessor
+      ? { ...message, ...await templateProcessor.process({ templateData: params.templateData, tenantId, locale: params.locale }) }
+      : params;
     const entry: DelayedEmailEntry = {
       id,
-      params,
+      params: queuedParams,
       tenantId,
       retryCount,
       originalTimestamp: params._originalTimestamp ?? now,

@@ -747,6 +747,30 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       delay_reason: 'local_rate_limited_queued',
     });
     expect(queuedRow.acknowledged_at).toBeNull();
+
+    const queuedParams = testRuntime.sentEmails.at(-1)!;
+    expect(queuedParams.invoicePdfReservation).toMatchObject({
+      invoiceId: queuedInv.invoiceId,
+      sha256: fixtureHash,
+      attemptId: expect.any(String),
+      localDelivery: { sendReference: queuedRow.send_reference, reportToAlgaPay: true },
+    });
+    const { sendDelayedEmail } = await import('@alga-psa/billing/services');
+    testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+      success: true, queued: false, providerMessageId: 're_local_delayed_ack',
+    });
+    await sendDelayedEmail(tenant, queuedParams as import('@alga-psa/email').BaseEmailParams);
+    expect(await isInvoiceDocumentClientVisible(tenant, queuedInv.invoiceId)).toBe(true);
+    expect(await db('algapay_delivery_records').where({ tenant, delivery_id: queuedRow.delivery_id }).first())
+      .toMatchObject({ status: 'sent', acknowledged_at: expect.any(Date), provider_message_id: 're_local_delayed_ack' });
+    const sends = testRuntime.sentEmails.length;
+    await sendInvoiceEmailAction([queuedInv.invoiceId]);
+    expect(testRuntime.sentEmails).toHaveLength(sends);
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    const delayedRemote = (
+      await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries')
+    ).find((row) => row.send_reference === queuedRow.send_reference);
+    expect(delayedRemote?.status).toBe('sent');
   });
 
   it('T003 authorized remote AlgaPay delivery when local sender absent, disabled PDF sharing refusal, and explicit nonpayment mode', async () => {

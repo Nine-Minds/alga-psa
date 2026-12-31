@@ -86,6 +86,11 @@ export interface BaseEmailParams {
   cc?: string[] | EmailAddress[];
   bcc?: string[] | EmailAddress[];
   attachments?: any[];
+  /** Internal reservation carried through the tenant email retry queue. */
+  invoicePdfReservation?: import('@alga-psa/db').InvoiceDeliveryAttachmentIdentity & {
+    attemptId: string;
+    localDelivery?: { sendReference: string; reportToAlgaPay: boolean };
+  };
   replyTo?: string | EmailAddress;
   templateProcessor?: ITemplateProcessor;
   templateData?: Record<string, any>;

@@ -30,6 +30,9 @@ import { mapDbInvoiceToWasmViewModel } from '../src/lib/adapters/invoiceAdapters
 import { DocumentAssociation } from '@alga-psa/documents/models';
 import { sendInvoiceEmailAction } from '../src/actions/invoiceJobActions';
 import { InvoiceEmailHandler } from '../../../server/src/lib/jobs/handlers/invoiceEmailHandler';
+import { DelayedEmailQueue, type BaseEmailParams } from '@alga-psa/email';
+import { BaseEmailService } from '../../email/src/BaseEmailService';
+import { sendDelayedEmail } from '../src/services/sendDelayedInvoiceEmail';
 import { emailSalesOrderConfirmation } from '../src/actions/salesOrderDocumentActions';
 import { createPDFGenerationService, PDFGenerationService, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, readGeneratedPdfForDelivery } from '../src/services/pdfGenerationService';
 
@@ -912,6 +915,101 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     await publishInvoicePdfAttachment(active.identity);
     expect(await doc()).toMatchObject({ is_client_visible: true, generation_sha256: sha256(active.buffer) });
   }, 45_000);
+
+  it.each(['success', 'refusal', 'requeued', 'uncertain'] as const)(
+    'settles only the correct invoice attachment after a delayed queue round trip (%s)',
+    async (outcome) => {
+      const { options, doc, deliver } = await invoiceDeliveryFixture(`QUEUE-${outcome}`);
+      mockInvoiceDeliveryRender(() => 'Queued invoice attachment');
+      const queue = DelayedEmailQueue.getInstance({ baseDelayMs: 0, checkIntervalMs: 60_000 });
+      const redisUrl = process.env.RENDER_PROVENANCE_REDIS_URL;
+      const redis = redisUrl ? (require('redis') as typeof import('redis')).createClient({ url: redisUrl }) : null;
+      if (redis) await redis.connect();
+      const entries = new Map<string, string>();
+      const ready = new Set<string>();
+      await queue.initialize(async () => redis ?? {
+        get: async (key) => entries.get(key) ?? null,
+        set: async (key, value) => entries.set(key, value),
+        del: async (key) => Number(entries.delete(String(key))),
+        zAdd: async (_key, item) => Number(ready.add(item.value).size > 0),
+        zRem: async (_key, id) => Number(ready.delete(id)),
+        zRangeByScore: async () => [...ready],
+        zCard: async () => ready.size,
+      }, sendDelayedEmail);
+      onTestFinished(async () => {
+        await queue.shutdown();
+        if (redis) await redis.quit();
+      });
+
+      const providerSend = vi.fn(async (_message: unknown) => ({
+        success: outcome === 'success' || outcome === 'requeued',
+        metadata: { definitelyNotSent: outcome === 'refusal', requiresReconciliation: outcome === 'uncertain' },
+        providerId: 'fixture', providerType: 'smtp', sentAt: new Date(),
+      }));
+      class QueueFixtureEmailService extends BaseEmailService {
+        protected getServiceName() { return 'QueueFixtureEmailService'; }
+        protected getFromAddress() { return 'sender@example.test'; }
+        protected async getEmailProvider() {
+          return { providerId: 'fixture', providerType: 'smtp', sendEmail: providerSend } as import('@alga-psa/types').IEmailProvider;
+        }
+        protected override async logEmailSendResult() {}
+      }
+      const email = new QueueFixtureEmailService();
+      let queuedParams: BaseEmailParams | undefined;
+      const requeue = async (params: BaseEmailParams) => {
+        await queue.enqueue(TENANT, params, params._retryCount ?? 0);
+        return { success: true, queued: true };
+      };
+      sendEmail.mockImplementationOnce((params: BaseEmailParams) => {
+        queuedParams = params;
+        return requeue(params);
+      }).mockImplementationOnce((params: BaseEmailParams) =>
+        outcome === 'requeued' ? requeue(params) : email.sendEmail(params),
+      );
+      await expectFailedInvoiceDelivery(
+        { options, doc, deliver }, outcome === 'success' ? 'immediate' : 'background', 'Failed to send invoice email',
+      );
+      const before = await doc();
+      const attemptId = queuedParams?.invoicePdfReservation?.attemptId;
+      const bytes = queuedParams?.attachments?.[0].content as Buffer;
+      expect(before.invoice_delivery_attempts).toEqual([attemptId]);
+      const service = createPDFGenerationService(TENANT);
+      const filed = await service.generateAndStore(options);
+      const overlapping = await prepareInvoicePdfAttachment(TENANT, options.invoiceId, filed);
+      const result = await queue.processReady();
+      expect(result).toBe(1);
+      if (outcome === 'requeued') {
+        expect(providerSend).not.toHaveBeenCalled();
+        expect(await queue.getStats()).toMatchObject({ pendingCount: 1 });
+        expect(sendEmail.mock.calls[1][0].invoicePdfReservation).toEqual(queuedParams?.invoicePdfReservation);
+      } else {
+        expect(providerSend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          subject: expect.stringContaining(options.invoiceNumber),
+          html: expect.stringContaining(options.invoiceNumber),
+          attachments: [expect.objectContaining({ content: bytes })],
+        }), TENANT);
+        expect(await queue.getStats()).toMatchObject({ pendingCount: 0 });
+      }
+      expect(await doc()).toMatchObject({
+        document_id: before.document_id,
+        file_id: before.file_id,
+        generation_sha256: sha256(bytes),
+        is_client_visible: outcome === 'success',
+        invoice_delivery_attempts: outcome === 'success' || outcome === 'refusal'
+          ? [overlapping.attemptId]
+          : [attemptId, overlapping.attemptId],
+      });
+      if (outcome === 'success') {
+        clientViewer = true;
+        expect(await downloadClientInvoicePdf(options.invoiceId)).toMatchObject({ pdfData: Array.from(bytes) });
+      }
+      if (outcome === 'requeued') {
+        sendEmail.mockResolvedValueOnce({ success: false, metadata: { definitelyNotSent: true } });
+        expect(await queue.processReady()).toBe(1);
+        expect(await queue.getStats()).toMatchObject({ pendingCount: 0 });
+      }
+    }, 45_000,
+  );
 
   it.each(['immediate', 'background'] as const)('retains the exact %s invoice attachment during refresh', async (path) => {
     const { options, doc, deliver } = await invoiceDeliveryFixture(path === 'immediate' ? 'RACE-101' : 'RACE-102');

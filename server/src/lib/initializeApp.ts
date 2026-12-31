@@ -329,13 +329,8 @@ export async function initializeApp() {
     // Initialize delayed email queue for rate-limited email retry
     // This is non-critical - if it fails, rate-limited emails will be dropped instead of queued
     try {
-      await DelayedEmailQueue.getInstance().initialize(
-        getRedisClient,
-        async (tenantId: string, params) => {
-          const service = TenantEmailService.getInstance(tenantId);
-          await service.sendEmail(params);
-        }
-      );
+      const { sendDelayedEmail } = await import('@alga-psa/billing/services');
+      await DelayedEmailQueue.getInstance().initialize(getRedisClient, sendDelayedEmail);
       logger.info('Delayed email queue initialized');
     } catch (error) {
       logger.error('Failed to initialize delayed email queue:', error);

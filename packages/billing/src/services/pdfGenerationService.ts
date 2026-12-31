@@ -316,7 +316,7 @@ export async function prepareInvoicePdfAttachment(
   tenant: string,
   invoiceId: string,
   stored: StoredPdfResult,
-): Promise<{ identity: InvoiceDeliveryAttachmentIdentity; buffer: Buffer; release: () => Promise<void> }> {
+): Promise<{ identity: InvoiceDeliveryAttachmentIdentity; attemptId: string; buffer: Buffer; release: () => Promise<void> }> {
   const key = generationKey(tenant, 'invoice', invoiceId, 'invoice', null);
   if (stored.tenant !== tenant || stored.generation_key !== key || !stored.document_id || !stored.generation_sha256) {
     throw new GeneratedPdfIntegrityError();
@@ -340,16 +340,33 @@ export async function prepareInvoicePdfAttachment(
       }
     });
   });
-  const release = () => runWithTenant(tenant, async () => {
+  return { identity, attemptId, buffer, release: () => releaseInvoicePdfAttempt(identity, attemptId) };
+}
+
+export async function releaseInvoicePdfAttempt(identity: InvoiceDeliveryAttachmentIdentity, attemptId: string): Promise<void> {
+  await runWithTenant(identity.tenant, async () => {
     const { knex } = await createTenantKnex();
     await withTransaction(knex, async (trx) => {
-      await lockGeneratedDocumentFiling(trx, key);
+      await lockGeneratedDocumentFiling(trx, identity.generationKey);
       await invoiceAttachmentDocument(trx, identity)
         .whereRaw('?::uuid = ANY(invoice_delivery_attempts)', [attemptId])
         .update({ invoice_delivery_attempts: trx.raw('array_remove(invoice_delivery_attempts, ?::uuid)', [attemptId]) });
     });
   });
-  return { identity, buffer, release };
+}
+
+export async function isInvoicePdfAttemptPending(identity: InvoiceDeliveryAttachmentIdentity, attemptId: string): Promise<boolean> {
+  if (identity.generationKey !== generationKey(identity.tenant, 'invoice', identity.invoiceId, 'invoice', null)) return false;
+  return runWithTenant(identity.tenant, async () => {
+    const { knex } = await createTenantKnex();
+    return Boolean(await invoiceAttachmentDocument(knex, identity)
+      .whereRaw('?::uuid = ANY(invoice_delivery_attempts)', [attemptId])
+      .first('document_id'));
+  });
+}
+
+export function isDefinitivelyUnsent(metadata?: Record<string, unknown>): boolean {
+  return metadata?.definitelyNotSent === true && metadata.requiresReconciliation !== true;
 }
 
 /** Keep the pin unless the transport confirms the message never went out. */
@@ -368,11 +385,10 @@ export async function sendPreparedInvoicePdf(
     result = await send(attachment.buffer);
   } catch (error) {
     const metadata = (error as { metadata?: Record<string, unknown> } | null)?.metadata;
-    if (metadata?.definitelyNotSent === true && metadata.requiresReconciliation !== true) await release();
+    if (isDefinitivelyUnsent(metadata)) await release();
     throw error;
   }
-  if (!result.success && !result.queued && result.metadata?.definitelyNotSent === true &&
-      result.metadata.requiresReconciliation !== true) {
+  if (!result.success && !result.queued && isDefinitivelyUnsent(result.metadata)) {
     await release();
   }
   return result;
@@ -390,8 +406,15 @@ function invoiceAttachmentDocument(conn: Knex | Knex.Transaction, identity: Invo
 }
 
 /** Acknowledge the exact attachment, including replay after a later re-render. */
-export async function publishInvoicePdfAttachment(identity: InvoiceDeliveryAttachmentIdentity): Promise<void> {
-  await publishGeneratedDocumentsToClient(identity.tenant, 'invoice', identity.invoiceId, identity);
+export async function publishInvoicePdfAttachment(identity: InvoiceDeliveryAttachmentIdentity, attemptId?: string): Promise<void> {
+  await runWithTenant(identity.tenant, async () => {
+    const { knex } = await createTenantKnex();
+    const key = generationKey(identity.tenant, 'invoice', identity.invoiceId, 'invoice', null);
+    await withTransaction(knex, async (trx) => {
+      await lockGeneratedDocumentFiling(trx, key);
+      await publishReservedInvoicePdf(trx, identity, key, attemptId);
+    });
+  });
 }
 
 /** A historical local delivery without attachment provenance cannot publish anew. */
@@ -410,6 +433,7 @@ async function publishReservedInvoicePdf(
   trx: Knex.Transaction,
   identity: InvoiceDeliveryAttachmentIdentity,
   key: string,
+  attemptId?: string,
 ): Promise<number> {
   if (identity.generationKey !== key || !PDF_DIGEST.test(identity.sha256)) {
     throw new GeneratedPdfIntegrityError();
@@ -418,7 +442,11 @@ async function publishReservedInvoicePdf(
     .whereRaw('(invoice_delivery_reserved IS TRUE OR cardinality(invoice_delivery_attempts) > 0)')
     .where((document) => document.where({ generation_key: key })
       .orWhere({ generation_key: null, is_client_visible: true }))
-    .update({ is_client_visible: true, invoice_delivery_reserved: true, invoice_delivery_attempts: null });
+    .update({
+      is_client_visible: true,
+      invoice_delivery_reserved: true,
+      ...(attemptId ? { invoice_delivery_attempts: trx.raw('array_remove(invoice_delivery_attempts, ?::uuid)', [attemptId]) } : {}),
+    });
   if (published !== 1) {
     throw new GeneratedPdfIntegrityError(undefined, 'The emailed invoice PDF could not be matched for publication.');
   }

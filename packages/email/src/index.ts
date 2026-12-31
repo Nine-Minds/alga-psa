@@ -40,6 +40,7 @@ export type {
 
 export type {
   EmailAddress,
+  BaseEmailParams,
   EmailSendResult
 } from './BaseEmailService';
 

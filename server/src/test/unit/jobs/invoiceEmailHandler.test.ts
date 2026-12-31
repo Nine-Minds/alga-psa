@@ -51,6 +51,7 @@ vi.mock('@alga-psa/billing/services', async () => ({
   prepareInvoicePdfAttachment: async (tenant: string, invoiceId: string, stored: import('@alga-psa/billing/services').StoredPdfResult) => ({
     buffer: await (await import('../../../../../packages/billing/src/services/pdfGenerationService')).readGeneratedPdfForDelivery(stored),
     identity: { tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id, sha256: stored.generation_sha256 },
+    attemptId: 'fixture-invoice-attempt',
     release: async () => {},
   }),
   sendPreparedInvoicePdf: (...args: Parameters<typeof import('@alga-psa/billing/services').sendPreparedInvoicePdf>) =>
@@ -324,12 +325,13 @@ describe('InvoiceEmailHandler', () => {
       expect(sent()).not.toHaveProperty('cc');
     });
 
-    it('sends the same message as before when nobody is on the list', async () => {
+    it('keeps the message unchanged apart from reservation metadata when nobody is on the list', async () => {
       mocks.resolveInvoiceCopyRecipients.mockResolvedValue({ source: 'client', copies: [] });
       await InvoiceEmailHandler.handle('pg-1', buildJobData());
       expect(Object.keys(sent()).sort()).toEqual([
-        'attachments', 'entityId', 'entityType', 'mailClass', 'senderId', 'templateProcessor', 'tenantId', 'to', 'userId',
+        'attachments', 'entityId', 'entityType', 'invoicePdfReservation', 'mailClass', 'senderId', 'templateProcessor', 'tenantId', 'to', 'userId',
       ]);
+      expect(sent().invoicePdfReservation).toMatchObject({ invoiceId: 'invoice-1', attemptId: 'fixture-invoice-attempt' });
     });
 
     it('does not send to the copies alone when there is no main recipient', async () => {
@@ -390,7 +392,7 @@ describe('InvoiceEmailHandler', () => {
       expect(mocks.generateAndStore.mock.calls[0][0]).not.toHaveProperty('regenerate', true);
       expect(mocks.downloadFile).toHaveBeenCalledWith('file-1');
 
-      expect(mocks.publishGeneratedDocumentsToClient).toHaveBeenCalledWith(expect.objectContaining({ tenant: TENANT, invoiceId: 'invoice-1', fileId: 'file-1' }));
+      expect(mocks.publishGeneratedDocumentsToClient).toHaveBeenCalledWith(expect.objectContaining({ tenant: TENANT, invoiceId: 'invoice-1', fileId: 'file-1' }), 'fixture-invoice-attempt');
       const publishOrder = mocks.publishGeneratedDocumentsToClient.mock.invocationCallOrder[0];
       const sendOrder = mocks.sendInvoiceEmail.mock.invocationCallOrder[0];
       expect(publishOrder).toBeGreaterThan(sendOrder);

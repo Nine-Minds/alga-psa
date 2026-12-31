@@ -530,6 +530,16 @@ export class InvoiceEmailHandler {
             const sendResult = await sendPreparedInvoicePdf(attachment, (buffer) => emailService.sendEmail({
               tenantId,
               mailClass: 'billing',
+              invoicePdfReservation: {
+                ...identity,
+                attemptId: attachment.attemptId,
+                ...(localDeliveryRecord && activeDeliveryPlan ? {
+                  localDelivery: {
+                    sendReference: localDeliveryRecord.send_reference,
+                    reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
+                  },
+                } : {}),
+              },
               senderId: data.senderId,
               to: { email: recipientEmail, name: recipientName },
               ...(cc.length ? { cc } : {}),
@@ -582,7 +592,7 @@ export class InvoiceEmailHandler {
 
             // The invoice has reached the client, so the filed document may now
             // be shown in the client portal.
-            const publicationError = await publishInvoicePdfAttachment(identity).catch((visibilityError) => {
+            const publicationError = await publishInvoicePdfAttachment(identity, attachment.attemptId).catch((visibilityError) => {
               logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
                 tenantId,
                 invoiceId,

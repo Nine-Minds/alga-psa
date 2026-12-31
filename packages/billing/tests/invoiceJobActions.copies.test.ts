@@ -75,6 +75,7 @@ vi.mock('../src/services/pdfGenerationService', async (original) => ({
   prepareInvoicePdfAttachment: async (tenant: string, invoiceId: string, stored: import('@alga-psa/billing/services').StoredPdfResult) => ({
     buffer: await (await original<typeof import('../src/services/pdfGenerationService')>()).readGeneratedPdfForDelivery(stored),
     identity: { tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id, sha256: stored.generation_sha256 },
+    attemptId: 'fixture-invoice-attempt',
     release: async () => {},
   }),
   publishInvoicePdfAttachment: vi.fn(async () => undefined),
@@ -137,13 +138,14 @@ describe('copies of an invoice email', () => {
     expect(sent().cc).toEqual([{ email: 'owner@example.test' }, { email: 'once@example.test' }]);
   });
 
-  it('sends exactly the message it sent before when nobody is on the list', async () => {
+  it('keeps the message unchanged apart from reservation metadata when nobody is on the list', async () => {
     mocks.copies = [];
     const result: any = await sendInvoiceEmailAction(['invoice-1']);
     expect(Object.keys(sent()).sort()).toEqual([
-      'attachments', 'entityId', 'entityType', 'html', 'mailClass', 'senderId', 'subject', 'templateProcessor', 'tenantId',
+      'attachments', 'entityId', 'entityType', 'html', 'invoicePdfReservation', 'mailClass', 'senderId', 'subject', 'templateProcessor', 'tenantId',
       'text', 'to', 'userId',
     ]);
+    expect(sent().invoicePdfReservation).toMatchObject({ invoiceId: 'invoice-1', attemptId: 'fixture-invoice-attempt' });
     expect(sent().to).toEqual({ email: 'billing@example.test', name: 'Billing Contact' });
     expect(Object.keys(result.results[0]).sort()).toEqual(['invoiceNumber', 'recipientEmail', 'success']);
   });

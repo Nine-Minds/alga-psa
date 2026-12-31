@@ -9,6 +9,7 @@ import {
   type AlgapayDeliveryRecordRow,
   type AlgapayInvoiceDelegationRow,
   type AlgapayPreferencesJson,
+  type InvoiceDeliveryAttachmentIdentity,
 } from '@alga-psa/db';
 import type { CreateDeliveryRequest, DeliveryRecord } from '@alga-psa/shared/lib/algapay';
 import {
@@ -707,6 +708,54 @@ export async function finalizeLocalInvoiceDeliveryOutcome(input: {
     }
 
     return { record: updated, command };
+  });
+}
+
+/** A delayed mail already has a create intent, so report its terminal status separately. */
+export async function settleDelayedLocalInvoiceDelivery(
+  knex: Knex,
+  identity: InvoiceDeliveryAttachmentIdentity,
+  queuedRecord: AlgapayDeliveryRecordRow,
+  reportToAlgaPay: boolean,
+  status: 'sent' | 'failed',
+  providerMessageId?: string,
+): Promise<void> {
+  const { tenant, invoiceId } = identity;
+  const store = createKnexAlgaPaySyncStore(knex);
+  await store.connectionTransaction(tenant, queuedRecord.connection_id, async (tx) => {
+    const record = await tx.findDeliveryRecordBySendReference(tenant, queuedRecord.connection_id, queuedRecord.send_reference);
+    if (!record || record.owner !== 'psa' || record.acknowledged_at) return;
+    const now = new Date();
+    await tx.updateDeliveryRecord(tenant, record.connection_id, record.delivery_id, {
+      status,
+      ...(status === 'sent' ? {
+        acknowledged_at: now,
+        invoice_attachment: identity,
+        provider_message_id: providerMessageId ?? record.provider_message_id ?? null,
+        delay_reason: null,
+        bounce_reason: null,
+      } : {}),
+    });
+    if (reportToAlgaPay) {
+      const payload: DeliveryStatusUpdateCommandPayload = {
+        version: 1,
+        invoice_id: invoiceId,
+        delegation_id: record.delegation_id,
+        delivery_id: record.delivery_id,
+        send_reference: record.send_reference,
+        status,
+        occurred_at: now.toISOString(),
+      };
+      await enqueueAlgaPayCommandInTx(tx, {
+        tenant,
+        connectionId: record.connection_id,
+        delegationId: record.delegation_id,
+        operation: ALGAPAY_OPERATION_DELIVERY_STATUS_UPDATE,
+        idempotencyKey: buildAlgaPayDeliveryStatusIdempotencyKey(record.send_reference, status, 'queue'),
+        payload: payload as unknown as Record<string, unknown>,
+        nextAttemptAt: now,
+      });
+    }
   });
 }
 
