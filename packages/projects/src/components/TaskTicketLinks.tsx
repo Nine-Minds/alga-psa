@@ -852,7 +852,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                           {searchTerm && (
                             <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
                               {linkT('searchFilterLabel', 'Search: {{value}}', { value: searchTerm })}
-                              <button onClick={() => removeFilter('search')} className="text-gray-500 hover:text-gray-700">
+                              <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('search')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
                             </span>
@@ -860,7 +860,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                           {selectedCategories.length > 0 && (
                             <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
                               {linkT('categoriesFilterLabel', 'Categories: {{count}}', { count: selectedCategories.length })}
-                              <button onClick={() => removeFilter('category')} className="text-gray-500 hover:text-gray-700">
+                              <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('category')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
                             </span>
@@ -870,7 +870,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                               {linkT('assignedFilterLabel', 'Assigned: {{name}}', {
                                 name: users.find(u => u.user_id === selectedUser)?.first_name || '',
                               })}
-                              <button onClick={() => removeFilter('user')} className="text-gray-500 hover:text-gray-700">
+                              <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('user')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
                             </span>
@@ -880,7 +880,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                               {linkT('boardFilterLabel', 'Board: {{name}}', {
                                 name: boards.find(c => c.board_id === selectedBoard)?.board_name || '',
                               })}
-                              <button onClick={() => removeFilter('board')} className="text-gray-500 hover:text-gray-700">
+                              <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('board')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
                             </span>
@@ -890,7 +890,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                               {linkT('priorityFilterLabel', 'Priority: {{label}}', {
                                 label: priorityOptions.find(p => p.value === selectedPriority)?.label || '',
                               })}
-                              <button onClick={() => removeFilter('priority')} className="text-gray-500 hover:text-gray-700">
+                              <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('priority')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
                             </span>
@@ -900,7 +900,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                               {linkT('statusFilterLabel', 'Status: {{label}}', {
                                 label: statusOptions.find(s => s.value === selectedTicketStatus)?.label || '',
                               })}
-                              <button onClick={() => removeFilter('status')} className="text-gray-500 hover:text-gray-700">
+                              <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('status')} className="text-gray-500 hover:text-gray-700">
                                 <X className="h-3 w-3" />
                               </button>
                             </span>

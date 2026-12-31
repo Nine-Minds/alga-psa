@@ -175,8 +175,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       draggable={false}
-      hideCloseButton
-      title=""
+      title={t('quickAsk.title')}
       id="quick-ask-overlay"
       className={[
         'transition-all duration-200 ease-out',
@@ -192,55 +191,39 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
       }}
     >
       <div className="flex flex-col gap-block">
-        <div className="flex items-center justify-between gap-toolbar">
-          <div className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))]">
-            <Search className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
-            {t('quickAsk.title')}
-          </div>
-          <div className="flex items-center gap-toolbar">
-            <div
+        <div className="flex items-center justify-end gap-toolbar">
+          <div
+            className={[
+              'flex items-center gap-toolbar rounded-md px-2 py-1',
+              yoloEnabled ? 'bg-destructive/10 ring-1 ring-destructive/30' : 'bg-muted ring-1 ring-border',
+            ].join(' ')}
+          >
+            <span
               className={[
-                'flex items-center gap-toolbar rounded-md px-2 py-1',
-                yoloEnabled ? 'bg-destructive/10 ring-1 ring-destructive/30' : 'bg-muted ring-1 ring-border',
+                'text-xs font-bold tracking-wide',
+                yoloEnabled ? 'text-destructive' : 'text-[rgb(var(--color-text-600))]',
               ].join(' ')}
             >
-              <span
-                className={[
-                  'text-xs font-bold tracking-wide',
-                  yoloEnabled ? 'text-destructive' : 'text-[rgb(var(--color-text-600))]',
-                ].join(' ')}
-              >
-                {t('quickAsk.yoloLabel')}
-              </span>
-              <Switch
-                id="quick-ask-yolo"
-                checked={yoloEnabled}
-                onCheckedChange={(checked) => setYoloEnabled(Boolean(checked))}
-                aria-label={t('quickAsk.yoloAriaLabel')}
-              />
-            </div>
-            {expanded ? (
-              <>
-                <Button
-                  id="quick-ask-open-in-sidebar"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleOpenInSidebar}
-                  disabled={!canOpenInSidebar}
-                >
-                  {t('quickAsk.openInSidebar')}
-                </Button>
-                <Button
-                  id="quick-ask-close"
-                  size="sm"
-                  variant="ghost"
-                  onClick={onClose}
-                >
-                  {t('quickAsk.close')}
-                </Button>
-              </>
-            ) : null}
+              {t('quickAsk.yoloLabel')}
+            </span>
+            <Switch
+              id="quick-ask-yolo"
+              checked={yoloEnabled}
+              onCheckedChange={(checked) => setYoloEnabled(Boolean(checked))}
+              aria-label={t('quickAsk.yoloAriaLabel')}
+            />
           </div>
+          {expanded && (
+            <Button
+              id="quick-ask-open-in-sidebar"
+              size="sm"
+              variant="outline"
+              onClick={handleOpenInSidebar}
+              disabled={!canOpenInSidebar}
+            >
+              {t('quickAsk.openInSidebar')}
+            </Button>
+          )}
         </div>
 
         {!expanded ? (

@@ -370,7 +370,7 @@ export default function PrefillFromTicketDialog({
               {searchValue && (
                 <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
                   {t('taskTicketLinks.searchFilterLabel', 'Search: {{value}}', { value: searchValue })}
-                  <button onClick={() => removeFilter('search')} className="text-gray-500 hover:text-gray-700">
+                  <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('search')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
                 </span>
@@ -378,7 +378,7 @@ export default function PrefillFromTicketDialog({
               {selectedCategories.length > 0 && (
                 <span className="inline-flex items-center gap-1 text-sm bg-gray-100 px-2 py-1 rounded">
                   {t('taskTicketLinks.categoriesFilterLabel', 'Categories: {{count}}', { count: selectedCategories.length })}
-                  <button onClick={() => removeFilter('category')} className="text-gray-500 hover:text-gray-700">
+                  <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('category')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
                 </span>
@@ -388,7 +388,7 @@ export default function PrefillFromTicketDialog({
                   {t('taskTicketLinks.assignedFilterLabel', 'Assigned: {{name}}', {
                     name: users.find(u => u.user_id === selectedUser)?.first_name ?? '',
                   })}
-                  <button onClick={() => removeFilter('user')} className="text-gray-500 hover:text-gray-700">
+                  <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('user')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
                 </span>
@@ -398,7 +398,7 @@ export default function PrefillFromTicketDialog({
                   {t('taskTicketLinks.boardFilterLabel', 'Board: {{name}}', {
                     name: boards.find(b => b.board_id === selectedBoard)?.board_name ?? '',
                   })}
-                  <button onClick={() => removeFilter('board')} className="text-gray-500 hover:text-gray-700">
+                  <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('board')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
                 </span>
@@ -408,7 +408,7 @@ export default function PrefillFromTicketDialog({
                   {t('taskTicketLinks.priorityFilterLabel', 'Priority: {{label}}', {
                     label: priorityOptions.find(p => p.value === selectedPriority)?.label ?? '',
                   })}
-                  <button onClick={() => removeFilter('priority')} className="text-gray-500 hover:text-gray-700">
+                  <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('priority')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
                 </span>
@@ -418,7 +418,7 @@ export default function PrefillFromTicketDialog({
                   {t('taskTicketLinks.statusFilterLabel', 'Status: {{label}}', {
                     label: statusOptions.find(s => s.value === selectedTicketStatus)?.label ?? '',
                   })}
-                  <button onClick={() => removeFilter('status')} className="text-gray-500 hover:text-gray-700">
+                  <button type="button" aria-label={t('common:actions.remove', 'Remove')} onClick={() => removeFilter('status')} className="text-gray-500 hover:text-gray-700">
                     <X className="h-3 w-3" />
                   </button>
                 </span>

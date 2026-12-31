@@ -647,6 +647,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
         {error && (
           <Alert variant="destructive" className="mb-block relative" role="alert">
             <button
+              type="button"
               onClick={() => setError(null)}
               className="absolute top-2 right-2 p-1 hover:bg-destructive/20 rounded-full transition-colors"
               aria-label={t('quickAddContact.errors.closeMessage', { defaultValue: 'Close error message' })}

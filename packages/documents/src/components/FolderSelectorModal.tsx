@@ -3,8 +3,8 @@
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { getFolders, createFolder } from '../actions/documentActions';
 import { getDefaultFolders } from '../actions/defaultFolderActions';
@@ -16,7 +16,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Folder, Home, ChevronRight, FolderPlus, X, FolderOpen } from 'lucide-react';
+import { Folder, Home, ChevronRight, FolderOpen } from 'lucide-react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -138,18 +138,13 @@ export default function FolderSelectorModal({
     onClose();
   };
 
+  const folderNameError = !newFolderName.trim()
+    ? tDoc('folderSelector.errors.nameRequired', 'Please enter a folder name')
+    : newFolderName.includes('/')
+      ? tDoc('folderSelector.errors.invalidCharacters', 'Folder name cannot contain "/"')
+      : null;
+
   const handleCreateFolder = async () => {
-    if (!newFolderName.trim()) {
-      setError(tDoc('folderSelector.errors.nameRequired', 'Please enter a folder name'));
-      return;
-    }
-
-    // Validate folder name - no slashes allowed
-    if (newFolderName.includes('/')) {
-      setError(tDoc('folderSelector.errors.invalidCharacters', 'Folder name cannot contain "/"'));
-      return;
-    }
-
     setCreatingFolder(true);
     setError(null);
 
@@ -233,7 +228,17 @@ export default function FolderSelectorModal({
     });
   };
 
-  const footer = (
+  const footer = showNewFolderInput ? (
+    <FormActions
+      id="create-folder-actions"
+      form="folder-selector-modal-form"
+      mode="create"
+      cancelId="cancel-folder-creation-btn"
+      saveId="create-folder-btn"
+      onCancel={handleCancelNewFolder}
+      isSaving={creatingFolder}
+    />
+  ) : (
     <FormActions
       id="folder-selector-modal"
       form="folder-selector-modal-form"
@@ -247,158 +252,113 @@ export default function FolderSelectorModal({
 
   return (
     <Dialog title={title} isOpen={isOpen} onClose={onClose} footer={footer}>
-      <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
-        <Form id="folder-selector-modal-form" onSubmit={() => void (handleConfirm)()}>
-        <DialogHeader>
-
+      <DialogContent>
+        <Form
+          key={showNewFolderInput ? 'create' : 'select'}
+          id="folder-selector-modal-form"
+          onSubmit={showNewFolderInput ? handleCreateFolder : handleConfirm}
+          error={error}
+        >
           <p className="text-sm text-gray-500">{description}</p>
-        </DialogHeader>
-
-        {/* New Folder Creation Section */}
-        {showNewFolderInput ? (
-          <div className="border border-[rgb(var(--color-primary-200))] dark:border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-50))] space-y-block">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))] flex items-center gap-toolbar">
-                <FolderPlus className="w-4 h-4 text-[rgb(var(--color-primary-600))]" />
-                {tDoc('folderSelector.createTitle', 'Create new folder')}
-              </h4>
-              <button
-                id="cancel-new-folder-btn"
-                type="button"
-                onClick={handleCancelNewFolder}
-                className="text-gray-400 hover:text-gray-600"
-                disabled={creatingFolder}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-sm text-gray-600 mb-label">
+          {showNewFolderInput ? (
+            <FormField
+              label={tDoc('folderSelector.createTitle', 'Create new folder')}
+              required
+              error={folderNameError}
+            >
+              <p className="text-sm text-gray-600 mb-label">
                 {tDoc('folderSelector.parentLabel', {
                   folder: newFolderParent || tDoc('folderSelector.rootLabel', '/ (Root)'),
                   defaultValue: `Parent folder: ${newFolderParent || '/ (Root)'}`
                 })}
-              </label>
-            </div>
-
-            <div className="space-y-2">
+              </p>
               <Input
                 id="new-folder-name-input"
                 type="text"
                 placeholder={tDoc('folderSelector.namePlaceholder', 'Enter folder name')}
                 value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleCreateFolder();
-                  } else if (e.key === 'Escape') {
+                onChange={(event) => setNewFolderName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
                     handleCancelNewFolder();
                   }
                 }}
                 disabled={creatingFolder}
-                className="w-full"
                 autoFocus
               />
-              {error && (
-                <p className="text-sm text-red-600">{error}</p>
+            </FormField>
+          ) : (
+            <div className="flex justify-between items-center">
+              {(entityId || entityType) && !getFoldersFn ? (
+                <button
+                  type="button"
+                  onClick={handleToggleShowAll}
+                  disabled={loading}
+                  className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors ${
+                    showAllFolders
+                      ? 'text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-700))] bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-100))]'
+                      : 'text-gray-500 dark:text-[rgb(var(--color-text-400))] hover:text-gray-700 dark:hover:text-[rgb(var(--color-text-600))]'
+                  }`}
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  {showAllFolders
+                    ? tDoc('folderSelector.showEntityFolders', 'Show entity folders')
+                    : tDoc('folderSelector.showAllFolders', 'Show all folders')}
+                </button>
+              ) : (
+                <div />
               )}
-            </div>
-
-            <div className="flex gap-toolbar justify-end">
-              <Button
-                id="cancel-folder-creation-btn"
+              <CreateButton
+                id="new-folder-btn"
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleCancelNewFolder}
-                disabled={creatingFolder}
-              >
-                {tCommon('actions.cancel', 'Cancel')}
-              </Button>
-              <Button
-                id="create-folder-btn"
-                type="button"
-                size="sm"
-                onClick={handleCreateFolder}
-                disabled={creatingFolder || !newFolderName.trim()}
-              >
-                {creatingFolder
-                  ? tDoc('folderSelector.creating', 'Creating...')
-                  : tDoc('folderSelector.createButton', 'Create folder')}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex justify-between items-center">
-            {(entityId || entityType) && !getFoldersFn ? (
-              <button
-                type="button"
-                onClick={handleToggleShowAll}
+                onClick={handleStartNewFolder}
                 disabled={loading}
-                className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors ${
-                  showAllFolders
-                    ? 'text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-700))] bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-100))]'
-                    : 'text-gray-500 dark:text-[rgb(var(--color-text-400))] hover:text-gray-700 dark:hover:text-[rgb(var(--color-text-600))]'
-                }`}
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-                {showAllFolders
-                  ? tDoc('folderSelector.showEntityFolders', 'Show entity folders')
-                  : tDoc('folderSelector.showAllFolders', 'Show all folders')}
-              </button>
-            ) : (
-              <div />
-            )}
-            <CreateButton
-              id="new-folder-btn"
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleStartNewFolder}
-              disabled={loading}
-              label={tDoc('folderSelector.newFolderButton', 'New folder')}
-            />
-          </div>
-        )}
-
-        <div className="flex-1 overflow-y-auto border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-md p-2 space-y-1">
-          {loading ? (
-            <div className="text-center py-empty text-gray-500">
-              {tDoc('folderSelector.loading', 'Loading folders...')}
+                label={tDoc('folderSelector.newFolderButton', 'New folder')}
+              />
             </div>
-          ) : (
-            <>
-              {/* Root option — shown when not scoped to an entity, or when "show all" is active */}
-              {(!entityId || showAllFolders) && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedFolder(null)}
-                  className={`block w-full text-left px-3 py-2 text-sm rounded hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))] ${
-                    selectedFolder === null ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-700))] font-medium border-l-2 border-[rgb(var(--color-primary-500))]' : 'text-gray-700 dark:text-[rgb(var(--color-text-400))]'
-                  }`}
-                >
-                  <div className="flex items-center gap-toolbar">
-                    <Home className="w-4 h-4" />
-                    <span>{tDoc('folderSelector.rootOption', 'Root (no folder)')}</span>
-                  </div>
-                </button>
-              )}
-
-              {/* Folder tree */}
-              {folders.length > 0 ? (
-                renderFolderTree(folders)
-              ) : (
-                <div className="text-center py-empty text-sm text-gray-500">
-                  {tDoc(
-                    'folderSelector.empty',
-                    'No folders available. Documents will be saved to root.'
-                  )}
-                </div>
-              )}
-            </>
           )}
-        </div>
+
+          <div className="flex-1 overflow-y-auto border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-md p-2 space-y-1">
+            {loading ? (
+              <div className="text-center py-empty text-gray-500">
+                {tDoc('folderSelector.loading', 'Loading folders...')}
+              </div>
+            ) : (
+              <>
+                {/* Root option — shown when not scoped to an entity, or when "show all" is active */}
+                {(!entityId || showAllFolders) && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFolder(null)}
+                    className={`block w-full text-left px-3 py-2 text-sm rounded hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))] ${
+                      selectedFolder === null ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-700))] font-medium border-l-2 border-[rgb(var(--color-primary-500))]' : 'text-gray-700 dark:text-[rgb(var(--color-text-400))]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-toolbar">
+                      <Home className="w-4 h-4" />
+                      <span>{tDoc('folderSelector.rootOption', 'Root (no folder)')}</span>
+                    </div>
+                  </button>
+                )}
+
+                {/* Folder tree */}
+                {folders.length > 0 ? (
+                  renderFolderTree(folders)
+                ) : (
+                  <div className="text-center py-empty text-sm text-gray-500">
+                    {tDoc(
+                      'folderSelector.empty',
+                      'No folders available. Documents will be saved to root.'
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
 
         </Form>
       </DialogContent>

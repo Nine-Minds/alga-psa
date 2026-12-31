@@ -60,11 +60,6 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: translate }),
 }));
 
-vi.mock('@alga-psa/ui/components', () => ({
-  Dialog: ({ isOpen, children }: { isOpen?: boolean; children?: React.ReactNode }) =>
-    isOpen ? <div role="dialog">{children}</div> : null,
-}));
-
 const { default: Alert } = await import('./Alert');
 
 afterEach(() => {
@@ -77,7 +72,7 @@ describe('auth Alert close control', () => {
     render(<Alert type="error" title="SSO sign-in failed" message="No match." isOpen />);
 
     expect(screen.getByRole('dialog').textContent).not.toContain('common.close');
-    expect(screen.getAllByLabelText('Close').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
   });
 
   it('still reads as copy before the common namespace loads', () => {
@@ -87,6 +82,6 @@ describe('auth Alert close control', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).not.toContain('common.close');
-    expect(dialog.textContent).toContain('Close');
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
   });
 });
