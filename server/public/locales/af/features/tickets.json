@@ -3613,7 +3613,8 @@
       "entries": {
         "all": "Alle inskrywings",
         "activity": "Slegs aktiwiteit",
-        "comments": "Slegs opmerkings"
+        "comments": "Slegs opmerkings",
+        "sla": "Slegs SLA"
       },
       "entryType": "Tipe",
       "eventType": "Gebeurtenis",
@@ -3874,6 +3875,42 @@
       "reactFailed": "Kon nie die reaksie opdateer nie.",
       "deleteTitle": "Skrap hierdie boodskap?",
       "deleteMessage": "Die boodskap en sy lêers sal verwyder word."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA vir reaksietyd",
+      "resolution": "SLA vir oplossingstyd",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Uitkoms",
+      "at": "Voltooi",
+      "dueAt": "Sperdatum"
+    },
+    "value": {
+      "none": "Nie gestel nie",
+      "met": "Nagekom",
+      "breached": "Nie nagekom nie"
+    },
+    "actor": {
+      "engine": "SLA-monitering",
+      "unknownUser": "’n Gebruiker"
+    },
+    "correction": {
+      "title": "{{actor}} het die {{phase}} reggestel",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Rede: {{reason}}"
+    },
+    "alert": {
+      "breach": "Waarskuwing gestuur: {{phase}} nie nagekom nie",
+      "warning": "Waarskuwing vir {{phase}} gestuur by {{percent}}%",
+      "generic": "Waarskuwing vir {{phase}} gestuur"
+    },
+    "outcome": {
+      "met": "{{phase}} aangeteken as nagekom",
+      "breached": "{{phase}} aangeteken as nie nagekom nie",
+      "recorded": "Uitkoms van {{phase}} aangeteken"
     }
   }
 }
