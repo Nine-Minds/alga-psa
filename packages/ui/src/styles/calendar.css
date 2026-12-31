@@ -496,8 +496,11 @@ button[aria-selected="true"].rdp-day {
 }
 
 /* A narrow field has no room for a whole date, the cross and the icon. The date comes first: the
-   icon wraps onto a second line, which is cut off. A click in the text opens the calendar as well. */
-.dtf-field-date:has(.dtf-field-clear) {
+   icon wraps onto a second line, which is cut off. A click in the text opens the calendar as well.
+   The width asks the neighbours in a row for the room of all three. The field itself follows its
+   container (flex-basis 0), so it still gets narrower in a tight one. */
+.dtf-fields > .dtf-field-date:has(.dtf-field-clear) {
+  width: 9.75rem;
   flex-wrap: wrap;
   overflow: clip;
 }
