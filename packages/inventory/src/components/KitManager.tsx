@@ -282,15 +282,8 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
   };
 
   const handleCreate = async () => {
+    if (creating) return;
     setCreateError(null);
-    if (!createDraft.service_name.trim()) {
-      setCreateError(t('kits.create.validation.nameRequired', { defaultValue: 'Kit name is required.' }));
-      return;
-    }
-    if (!createDraft.custom_service_type_id) {
-      setCreateError(t('kits.create.validation.typeRequired', { defaultValue: 'Product type is required.' }));
-      return;
-    }
     setCreating(true);
     try {
       const fixedPrice = createDraft.kit_pricing_mode === 'fixed'
@@ -850,16 +843,10 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
             saveId="kit-create-submit"
             onCancel={closeCreateDialog}
             isSaving={creating}
-            saveDisabled={serviceTypes.length === 0}
           />
         )}
       >
-        <Form id="kit-manager-form" onSubmit={() => void (handleCreate)()}>
-          {createError && (
-            <Alert variant="destructive">
-              <AlertDescription>{createError}</AlertDescription>
-            </Alert>
-          )}
+        <Form id="kit-manager-form" onSubmit={handleCreate} error={createError}>
           {serviceTypes.length === 0 && (
             <Alert variant="warning">
               <AlertDescription>
@@ -868,7 +855,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
             </Alert>
           )}
           <div className="grid gap-field md:grid-cols-2">
-            <FormField label={t('kits.create.fields.name', { defaultValue: 'Kit name' })} required error={String((createDraft.service_name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+            <FormField label={t('kits.create.fields.name', { defaultValue: 'Kit name' })} required error={createDraft.service_name.trim() ? null : t('kits.create.validation.nameRequired', { defaultValue: 'Kit name is required.' })}>
               <Input
               id="kit-create-name"
               value={createDraft.service_name}
@@ -882,7 +869,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
               onChange={(event) => setCreateDraft((prev) => ({ ...prev, sku: event.target.value }))}
             />
             </FormField>
-            <FormField label={t('kits.create.fields.productType', { defaultValue: 'Product type' })} required error={String((createDraft.custom_service_type_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <FormField label={t('kits.create.fields.productType', { defaultValue: 'Product type' })} required error={createDraft.custom_service_type_id ? null : t('kits.create.validation.typeRequired', { defaultValue: 'Product type is required.' })}>
               <CustomSelect
               id="kit-create-product-type"
               value={createDraft.custom_service_type_id}
@@ -920,7 +907,9 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
             />
             </FormField>
             {createDraft.kit_pricing_mode === 'fixed' ? (
-              <FormField label={t('kits.pricing.kitPriceWithCurrency', { defaultValue: 'Kit price ({{currency}})', currency: createDraft.currency_code || 'USD' })} required>
+              <FormField label={t('kits.pricing.kitPriceWithCurrency', { defaultValue: 'Kit price ({{currency}})', currency: createDraft.currency_code || 'USD' })} required
+                error={Number.isFinite(Number(createDraft.fixed_price)) && Number(createDraft.fixed_price) > 0
+                  ? null : t('kits.pricing.validation.fixedRequired', { defaultValue: 'Fixed kit price must be greater than 0.' })}>
                 <CurrencyInput
                 id="kit-create-fixed-price"
                 currencyCode={createDraft.currency_code || 'USD'}

@@ -12,7 +12,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const PRODUCT_A = 'aaaaaaaa-0000-4000-8000-000000000001';
 const PRODUCT_B = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -27,6 +27,8 @@ const UNIT = '88888888-0000-4000-8000-000000000008';
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), push: vi.fn(), replace: vi.fn() }));
 const actions = vi.hoisted(() => ({
   listInventoryProducts: vi.fn(),
+  receiveStockManual: vi.fn(),
+  submitShortcut: vi.fn(),
   listStockLocations: vi.fn(),
   getStockLevelsForProduct: vi.fn(),
   getPurchaseOrder: vi.fn(),
@@ -53,7 +55,7 @@ vi.mock('../actions', () => ({
   getSalesOrder: (...a: unknown[]) => actions.getSalesOrder(...a),
   listSalesOrderInvoices: (...a: unknown[]) => actions.listSalesOrderInvoices(...a),
   previewBackorder: (...a: unknown[]) => actions.previewBackorder(...a),
-  receiveStockManual: vi.fn(),
+  receiveStockManual: actions.receiveStockManual,
   rebuildStockCaches: vi.fn(),
   listPurchaseOrders: vi.fn(async () => []),
   createPurchaseOrder: vi.fn(),
@@ -95,7 +97,9 @@ vi.mock('@alga-psa/ui/lib', () => ({
 }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   usePageCreateShortcut: () => undefined,
-  useDialogSubmitShortcut: () => undefined,
+  useDialogSubmitShortcut: (submit: () => void, options: { enabled: boolean }) => {
+    if (options.enabled) actions.submitShortcut.mockImplementation(submit);
+  },
 }));
 vi.mock('@alga-psa/ui/hooks', async () => {
   const actual = await vi.importActual<any>('@alga-psa/ui/hooks/useRangeSelection');
@@ -152,7 +156,11 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
 vi.mock('@alga-psa/ui/components/TextArea', () => ({
   TextArea: ({ id, value, onChange }: any) => <textarea id={id} value={value ?? ''} onChange={onChange ?? (() => undefined)} />,
 }));
-vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({ CurrencyInput: () => null }));
+vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({
+  CurrencyInput: ({ id, onChange }: { id: string; onChange: (value: number) => void }) => (
+    <input id={id} aria-label={id} onChange={event => onChange(Number(event.target.value))} />
+  ),
+}));
 vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: ({ children }: any) => <span>{children}</span> }));
@@ -233,6 +241,16 @@ afterEach(cleanup);
 describe('StockOverview product labels', () => {
   const renderStock = () =>
     render(<StockOverview initialProducts={[product(PRODUCT_A, 'UniFi 6 Pro', 'FTS-00064', 7), product(PRODUCT_B, 'PoE injector', 'FTS-00065', 3)] as never} />);
+
+  it('validates receipt quantities and costs through the registered save shortcut', () => {
+    renderStock();
+    fireEvent.click(document.getElementById(`receive-stock-${PRODUCT_A}`)!);
+    fireEvent.change(screen.getByLabelText('receive-stock-unit-cost'), { target: { value: '-1' } });
+    act(() => { actions.submitShortcut(); });
+    expect(screen.getByRole('button', { name: 'Quantity' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Unit cost' })).toBeTruthy();
+    expect(actions.receiveStockManual).not.toHaveBeenCalled();
+  });
 
   it('prints one product from its row, with the on-hand quantity prefilled', async () => {
     renderStock();
