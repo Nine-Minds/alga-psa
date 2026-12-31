@@ -4,7 +4,8 @@
       "profile": "Profil",
       "security": "Sicherheit",
       "sso": "Single Sign-On",
-      "apiKeys": "API & MCP",
+      "apiKeys": "API-Schlüssel",
+      "apiAndMcp": "API & MCP",
       "notifications": "Benachrichtigungen",
       "calendar": "Kalender",
       "keyboardShortcuts": "Tastenkürzel",
@@ -100,6 +101,7 @@
       "userRoles": "Benutzerrollen",
       "policies": "Richtlinien",
       "apiKeys": "API-Schlüssel",
+      "apiAndMcp": "API & MCP",
       "webhooks": "Webhooks",
       "userProvisioning": "Benutzerbereitstellung",
       "servicePrincipals": "Dienstprinzipale"
@@ -901,6 +903,33 @@
         "active": "Im Quellsystem aktiv",
         "inactive": "Im Quellsystem inaktiv"
       }
+    },
+    "mcpConnections": {
+      "title": "Verbundene MCP-Clients",
+      "description": "Die KI-Apps, die Benutzer über MCP mit AlgaPSA verbunden haben. Jede App arbeitet mit den Berechtigungen ihres Inhabers. Das Datum der letzten Aktivität ist ein Näherungswert: Es zeigt, wann die App ihren Zugriff zuletzt erneuert hat.",
+      "searchPlaceholder": "Nach Inhaber oder App suchen",
+      "columns": {
+        "owner": "Inhaber",
+        "app": "App",
+        "host": "Host",
+        "connected": "Verbunden",
+        "lastActive": "Zuletzt aktiv (ca.)",
+        "actions": "Aktionen"
+      },
+      "inactiveOwner": "Inaktiv",
+      "unknownOwner": "Unbekannter Inhaber",
+      "neverActive": "Nie",
+      "empty": "Keine verbundenen Clients.",
+      "disconnect": "Trennen",
+      "subscriptionsLink": "MCP-Abonnements anzeigen",
+      "dialog": {
+        "title": "Client trennen",
+        "message": "„{{app}}“ trennen? Diese Verbindung gehört {{owner}}. Der Zugriff endet sofort und die Ereignisabonnements des Clients werden ebenfalls gelöscht. Für eine erneute Verbindung muss der Inhaber die App wieder autorisieren."
+      },
+      "errors": {
+        "loadFailed": "Verbindungen konnten nicht geladen werden.",
+        "disconnectFailed": "Verbindung konnte nicht getrennt werden."
+      }
     }
   },
   "platformUpdates": {
@@ -981,6 +1010,10 @@
       "invalidExpiration": "Wählen Sie ein gültiges Ablaufdatum für diesen API-Schlüssel.",
       "notFound": "API-Schlüssel nicht gefunden.",
       "rateLimitsPositive": "API-Ratenbegrenzungen müssen positive ganze Zahlen sein."
+    },
+    "mcpConnections": {
+      "internalOnly": "Berechtigung verweigert: Die Verwaltung von MCP-Verbindungen ist internen Benutzern vorbehalten",
+      "notFound": "Verbindung nicht gefunden."
     },
     "webhooks": {
       "invalidInput": "Überprüfen Sie die Webhook-Einstellungen und versuchen Sie es erneut.",

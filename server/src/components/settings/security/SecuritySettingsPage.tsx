@@ -11,6 +11,7 @@ import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useMcpConnectionsAvailable } from '../mcp/useMcpConnectionsAvailable';
 
 function RoleManagementLoading() {
   const { t } = useTranslation('msp/profile');
@@ -53,15 +54,24 @@ const PolicyManagement = dynamic(() => import('@enterprise/components/settings/p
   ssr: false
 });
 
+function useApiKeysTabName(): string {
+  const { t } = useTranslation('msp/profile');
+  return useMcpConnectionsAvailable()
+    ? t('security.tabs.apiAndMcp', { defaultValue: 'API & MCP' })
+    : t('security.tabs.apiKeys', { defaultValue: 'API keys' });
+}
+
 function ApiKeysLoading() {
   const { t } = useTranslation('msp/profile');
-  return <SettingsTabSkeleton title={t('security.tabs.apiKeys', { defaultValue: 'API keys' })} description={t('security.loading.apiKeys', { defaultValue: 'Loading API key configuration...' })} />;
+  return <SettingsTabSkeleton title={useApiKeysTabName()} description={t('security.loading.apiKeys', { defaultValue: 'Loading API key configuration...' })} />;
 }
 
 const AdminApiKeysSetup = dynamic(() => import('./AdminApiKeysSetup'), {
   loading: ApiKeysLoading,
   ssr: false
 });
+
+const AdminMcpConnections = dynamic(() => import('./AdminMcpConnections'), { ssr: false });
 
 function WebhooksLoading() {
   const { t } = useTranslation('msp/profile');
@@ -182,6 +192,8 @@ const SecuritySettingsPage = (): React.JSX.Element => {
   const { t } = useTranslation('msp/profile');
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
+  const showMcpConnections = useMcpConnectionsAvailable();
+  const apiKeysTabName = useApiKeysTabName();
 
   // Determine initial active tab based on URL parameter
   const [activeTab, setActiveTab] = React.useState<string>(() => {
@@ -273,11 +285,14 @@ const SecuritySettingsPage = (): React.JSX.Element => {
     },
     {
       id: 'api-keys',
-      label: t('security.tabs.apiKeys', { defaultValue: 'API keys' }),
+      label: apiKeysTabName,
       content: (
-        <Suspense fallback={<ApiKeysLoading />}>
-          <AdminApiKeysSetup />
-        </Suspense>
+        <SettingsSections>
+          {showMcpConnections && <AdminMcpConnections />}
+          <Suspense fallback={<ApiKeysLoading />}>
+            <AdminApiKeysSetup />
+          </Suspense>
+        </SettingsSections>
       ),
     },
     ...(isEnterpriseEdition

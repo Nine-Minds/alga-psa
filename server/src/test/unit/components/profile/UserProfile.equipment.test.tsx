@@ -218,7 +218,8 @@ describe('UserProfile tab visibility and actions', () => {
     useSearchParamsMock.mockReturnValue(new URLSearchParams('tab=api-keys'));
     const fetch = vi.spyOn(globalThis, 'fetch');
     render(<UserProfile />);
-    expect(await screen.findByRole('tab', { name: 'API & MCP' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('tab', { name: 'API keys' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: 'API & MCP' })).toBeNull();
     expect(screen.getByTestId('api-keys-setup')).toBeInTheDocument();
     expect(document.getElementById('mcp-connected-clients-card')).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
@@ -231,7 +232,7 @@ describe('UserProfile tab visibility and actions', () => {
     const fetch = vi.spyOn(globalThis, 'fetch');
     render(<UserProfile />);
     expect(await screen.findByRole('tab', { name: 'Profile' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('tab', { name: 'API & MCP' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /^API/ })).toBeNull();
     expect(screen.queryByTestId('api-keys-setup')).toBeNull();
     expect(document.getElementById('mcp-connected-clients-card')).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
