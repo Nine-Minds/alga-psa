@@ -1972,6 +1972,7 @@
       "childOpenStatus": "Offen",
       "childClosedStatus": "Geschlossen",
       "closedMasterDialogTitle": "Das Haupt-Ticket dieses Bündels ist geschlossen",
+      "closedMasterChoiceLabel": "Was soll geschehen",
       "closedMasterDialogIntro": "Das Haupt-Ticket ist geschlossen. Wählen Sie, was mit dem Unterticket beim Hinzufügen geschehen soll.",
       "keepClosedLabel": "Hinzufügen und Haupt-Ticket geschlossen lassen",
       "keepClosedHelp": "Das Unterticket bleibt mit eigener SLA-Uhr offen. Das Bündel wird als inkonsistent angezeigt, bis das Unterticket gelöst ist.",

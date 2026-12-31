@@ -2112,6 +2112,7 @@
       "childOpenStatus": "Otwarte",
       "childClosedStatus": "Zamknięte",
       "closedMasterDialogTitle": "Zgłoszenie nadrzędne tego pakietu jest zamknięte",
+      "closedMasterChoiceLabel": "Co powinno się stać",
       "closedMasterDialogIntro": "Zgłoszenie nadrzędne jest zamknięte. Wybierz, co ma się stać ze zgłoszeniem podrzędnym po dodaniu.",
       "keepClosedLabel": "Dodaj i pozostaw zgłoszenie nadrzędne zamknięte",
       "keepClosedHelp": "Zgłoszenie podrzędne pozostaje otwarte z własnym licznikiem SLA. Pakiet będzie oznaczony jako niespójny, dopóki zgłoszenie podrzędne nie zostanie rozwiązane.",

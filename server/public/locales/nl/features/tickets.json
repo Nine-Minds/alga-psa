@@ -2102,6 +2102,7 @@
       "childOpenStatus": "Open",
       "childClosedStatus": "Gesloten",
       "closedMasterDialogTitle": "Het hoofdticket van deze bundel is gesloten",
+      "closedMasterChoiceLabel": "Wat moet er gebeuren",
       "closedMasterDialogIntro": "Het hoofdticket is gesloten. Kies wat er met het onderliggende ticket moet gebeuren wanneer het wordt toegevoegd.",
       "keepClosedLabel": "Toevoegen en hoofdticket gesloten houden",
       "keepClosedHelp": "Het onderliggende ticket blijft open met een eigen SLA-klok. De bundel wordt als inconsistent weergegeven totdat het onderliggende ticket is opgelost.",

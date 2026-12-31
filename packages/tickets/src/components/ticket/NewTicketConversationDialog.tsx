@@ -79,7 +79,6 @@ export function NewTicketConversationDialog({ id, ticketId, audiences, createCon
           cancelId={`${id}-cancel`}
           saveId={`${id}-create`}
           mode="create"
-          saveLabel={t('navigator.create')}
           isSaving={submitting}
           onCancel={onClose}
           form={`${id}-form`}

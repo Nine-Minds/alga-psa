@@ -2102,6 +2102,7 @@
       "childOpenStatus": "Aberto",
       "childClosedStatus": "Fechado",
       "closedMasterDialogTitle": "O ticket principal deste pacote está fechado",
+      "closedMasterChoiceLabel": "O que deve acontecer",
       "closedMasterDialogIntro": "O ticket principal está fechado. Escolha o que deve acontecer com o ticket filho quando ele for adicionado.",
       "keepClosedLabel": "Adicionar e manter o ticket principal fechado",
       "keepClosedHelp": "O ticket filho permanece aberto com o próprio cronômetro de SLA. O pacote será exibido como inconsistente até que o ticket filho seja resolvido.",

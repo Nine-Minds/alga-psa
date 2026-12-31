@@ -2102,6 +2102,7 @@
       "childOpenStatus": "Open",
       "childClosedStatus": "Closed",
       "closedMasterDialogTitle": "This bundle's master is closed",
+      "closedMasterChoiceLabel": "What should happen",
       "closedMasterDialogIntro": "The master is closed. Choose what should happen to the child when it is added.",
       "keepClosedLabel": "Add and keep master closed",
       "keepClosedHelp": "The child stays open with its own SLA clock. The bundle will show as inconsistent until the child is resolved.",

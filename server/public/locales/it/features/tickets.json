@@ -2102,6 +2102,7 @@
       "childOpenStatus": "Aperto",
       "childClosedStatus": "Chiuso",
       "closedMasterDialogTitle": "Il ticket principale di questo gruppo è chiuso",
+      "closedMasterChoiceLabel": "Cosa deve succedere",
       "closedMasterDialogIntro": "Il ticket principale è chiuso. Scegli cosa deve succedere al ticket figlio al momento dell’aggiunta.",
       "keepClosedLabel": "Aggiungi e mantieni chiuso il ticket principale",
       "keepClosedHelp": "Il ticket figlio resta aperto con il proprio orologio SLA. Il gruppo risulterà incoerente finché il ticket figlio non sarà risolto.",

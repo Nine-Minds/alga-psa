@@ -42,6 +42,7 @@ export default function BulkAddTagsDialog({
   const hasTags = trimmedTexts.length > 0;
 
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     if (!hasTags) return;
     await onConfirm(trimmedTexts);
   };
@@ -94,7 +95,7 @@ export default function BulkAddTagsDialog({
           )}
         </div>
         <FormField
-            label={t('bulk.tags.label', 'Tags')}
+            label={t('fields.tags', 'Tags')}
             required
             error={!hasTags ? t('common:form.missing.addTag', { defaultValue: 'Add at least one tag.' }) : null}
           >

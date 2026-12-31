@@ -2102,6 +2102,7 @@
       "childOpenStatus": "Oop",
       "childClosedStatus": "Gesluit",
       "closedMasterDialogTitle": "Hierdie bundel se hoofondersteuningskaartjie is gesluit",
+      "closedMasterChoiceLabel": "Wat moet gebeur",
       "closedMasterDialogIntro": "Die hoofondersteuningskaartjie is gesluit. Kies wat met die ondergeskikte ondersteuningskaartjie moet gebeur wanneer dit bygevoeg word.",
       "keepClosedLabel": "Voeg by en hou die hoofondersteuningskaartjie gesluit",
       "keepClosedHelp": "Die ondergeskikte ondersteuningskaartjie bly oop met sy eie SLA-tydhouer. Die bundel sal as inkonsekwent vertoon word totdat die probleem op die ondergeskikte ondersteuningskaartjie opgelos is.",

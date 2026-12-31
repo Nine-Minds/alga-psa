@@ -48,6 +48,7 @@ export default function BulkSetDueDateDialog({
   }, [isOpen, defaultNotificationSuppression]);
 
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     const options = notificationSuppression.suppressContactNotifications ? notificationSuppression : undefined;
     if (mode === 'clear') {
       await (options ? onConfirm(null, options) : onConfirm(null));
@@ -70,11 +71,7 @@ export default function BulkSetDueDateDialog({
           id="bulk-set-due-date"
           cancelId={`${idPrefix}-cancel`}
           saveId={`${idPrefix}-confirm`}
-          mode="create"
-          saveLabel={t('bulk.dueDate.confirm', {
-            count: ticketCount,
-            defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
-          })}
+          mode="edit"
           isSaving={isSubmitting}
           onCancel={onClose}
           form="bulk-set-due-date-form"

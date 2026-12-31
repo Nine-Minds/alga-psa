@@ -2102,6 +2102,7 @@
       "childOpenStatus": "Ouvert",
       "childClosedStatus": "Clôturé",
       "closedMasterDialogTitle": "Le ticket principal de ce groupe est clôturé",
+      "closedMasterChoiceLabel": "Action à effectuer",
       "closedMasterDialogIntro": "Le ticket principal est clôturé. Choisissez ce qui doit arriver au ticket enfant lors de son ajout.",
       "keepClosedLabel": "Ajouter et laisser le ticket principal clôturé",
       "keepClosedHelp": "Le ticket enfant reste ouvert avec sa propre horloge SLA. Le groupe sera signalé comme incohérent tant que le ticket enfant n’est pas résolu.",

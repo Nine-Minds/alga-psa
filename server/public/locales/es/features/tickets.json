@@ -2102,6 +2102,7 @@
       "childOpenStatus": "Abierto",
       "childClosedStatus": "Cerrado",
       "closedMasterDialogTitle": "El ticket principal de este paquete está cerrado",
+      "closedMasterChoiceLabel": "Qué debe ocurrir",
       "closedMasterDialogIntro": "El ticket principal está cerrado. Elija qué debe ocurrir con el ticket secundario cuando se agregue.",
       "keepClosedLabel": "Agregar y mantener cerrado el ticket principal",
       "keepClosedHelp": "El ticket secundario permanece abierto con su propio reloj de SLA. El paquete se mostrará como inconsistente hasta que se resuelva el ticket secundario.",

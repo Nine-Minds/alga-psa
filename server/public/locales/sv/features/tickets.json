@@ -1972,6 +1972,7 @@
       "childOpenStatus": "Öppet",
       "childClosedStatus": "Stängt",
       "closedMasterDialogTitle": "Gruppens huvudärende är stängt",
+      "closedMasterChoiceLabel": "Vad ska hända",
       "closedMasterDialogIntro": "Huvudärendet är stängt. Välj vad som ska hända med underärendet när det läggs till.",
       "keepClosedLabel": "Lägg till och behåll huvudärendet stängt",
       "keepClosedHelp": "Underärendet förblir öppet med sin egen SLA-klocka. Gruppen visas som inkonsekvent tills underärendet är löst.",

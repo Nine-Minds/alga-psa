@@ -48,6 +48,7 @@ export default function BulkChangePriorityDialog({
   }, [isOpen, defaultNotificationSuppression]);
 
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     if (!priorityId) return;
     const options = notificationSuppression.suppressContactNotifications ? notificationSuppression : undefined;
     await (options ? onConfirm(priorityId, options) : onConfirm(priorityId));
@@ -65,11 +66,7 @@ export default function BulkChangePriorityDialog({
           id="bulk-change-priority"
           cancelId={`${idPrefix}-cancel`}
           saveId={`${idPrefix}-confirm`}
-          mode="create"
-          saveLabel={t('bulk.priority.confirm', {
-            count: ticketCount,
-            defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
-          })}
+          mode="edit"
           isSaving={isSubmitting}
           onCancel={onClose}
           form="bulk-change-priority-form"
