@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignoré",
           "mapped": "Mappé",
+          "connectionLost": "La connexion a été perdue ou a expiré avant la confirmation de cette ligne. Patientez une minute, puis enregistrez à nouveau. Les lignes déjà enregistrées apparaîtront comme mappées.",
           "noResult": "Aucun résultat n'a été renvoyé pour cette ligne.",
           "pending": "En attente",
           "saved": "Enregistré",

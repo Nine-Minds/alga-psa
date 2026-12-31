@@ -435,6 +435,18 @@ const QBO_REMOTE_ENTITY_TYPE: Record<string, string> = {
 };
 
 /**
+ * Entity types whose Item existence checks a bulk save batches up front.
+ * `service_category` also names an Item but keeps the read-by-id: the bulk
+ * screen never sends it, and category results from queries are unchecked.
+ */
+function isQboBatchedItemType(algaEntityType: string): boolean {
+  return algaEntityType === 'service' || algaEntityType === DISCOUNT_MAPPING_ENTITY_TYPE;
+}
+
+/** Ids per item query. `query()` is a GET, so URL length is the practical limit. */
+const QBO_ITEM_QUERY_CHUNK_SIZE = 200;
+
+/**
  * Xero record kind a catalog mapping of the given local entity type must name.
  * Only the entity types the live Xero mapping screen can produce are listed;
  * the stored external id is the human-facing code the exporter consumes
@@ -473,9 +485,17 @@ function isXeroRecordUsable(status: string | undefined): boolean {
  * instead of once per row — Xero rate-limits at 60 calls/minute/org.
  * Rejections are memoised too: a failing catalog fails its rows without
  * being re-hit once per row.
+ *
+ * QuickBooks items are looked up in batched queries before any row transaction
+ * opens (`prefetchQboItems`), so the in-transaction check holds its item lock
+ * without waiting on Intuit.
  */
 interface RemoteCatalogs {
   qboClient(tenant: string, realm: string): Promise<QboClientService>;
+  /** Looks up the ids and remembers each outcome, failures included. Never rejects. */
+  prefetchQboItems(tenant: string, realm: string, ids: string[]): Promise<void>;
+  /** The prefetched outcome, or a live read-by-id for an id that was not prefetched. */
+  qboItemExists(tenant: string, realm: string, id: string): Promise<boolean>;
   qboAstEnabled(tenant: string, realm: string): Promise<boolean>;
   xeroList(
     tenant: string,
@@ -513,9 +533,54 @@ function createRemoteCatalogs(memoize = false): RemoteCatalogs {
     }
     return hit;
   };
+  const qboClient = (tenant: string, realm: string) =>
+    once(JSON.stringify(['qbo', tenant, realm]), () => QboClientService.create(tenant, realm));
+  const qboItems = new Map<string, { exists: boolean } | { error: unknown }>();
+  const qboItemKey = (tenant: string, realm: string, id: string) =>
+    JSON.stringify([tenant, realm, id]);
   return {
-    qboClient: (tenant, realm) =>
-      once(JSON.stringify(['qbo', tenant, realm]), () => QboClientService.create(tenant, realm)),
+    qboClient,
+    prefetchQboItems: async (tenant, realm, ids) => {
+      const queryable: string[] = [];
+      for (const id of new Set(ids)) {
+        // Only numeric ids reach the query text: anything else cannot name an
+        // item, and could rewrite the query or fail its whole chunk.
+        if (/^\d+$/.test(id)) queryable.push(id);
+        else qboItems.set(qboItemKey(tenant, realm, id), { exists: false });
+      }
+
+      let failure: { error: unknown } | undefined;
+      for (let start = 0; start < queryable.length; start += QBO_ITEM_QUERY_CHUNK_SIZE) {
+        const chunk = queryable.slice(start, start + QBO_ITEM_QUERY_CHUNK_SIZE);
+        let found = new Set<string>();
+        if (!failure) {
+          try {
+            const client = await qboClient(tenant, realm);
+            // Queries return active items only unless asked otherwise (a
+            // read-by-id finds inactive ones), and 100 rows unless asked for more.
+            const items = await client.query<{ Id: string }>(
+              `SELECT Id FROM Item WHERE Id IN (${chunk.map((id) => `'${id}'`).join(', ')}) ` +
+                'AND Active IN (true, false) MAXRESULTS 1000'
+            );
+            found = new Set(items.map((item) => String(item.Id)));
+          } catch (error: unknown) {
+            failure = { error };
+          }
+        }
+        for (const id of chunk) {
+          qboItems.set(qboItemKey(tenant, realm, id), failure ?? { exists: found.has(id) });
+        }
+      }
+    },
+    qboItemExists: async (tenant, realm, id) => {
+      const outcome = qboItems.get(qboItemKey(tenant, realm, id));
+      if (!outcome) {
+        const client = await qboClient(tenant, realm);
+        return Boolean(await client.read<unknown>('Item', id));
+      }
+      if ('error' in outcome) throw outcome.error;
+      return outcome.exists;
+    },
     qboAstEnabled: (tenant, realm) =>
       once(JSON.stringify(['qbo-ast', tenant, realm]), async () => {
         const { knex } = await createTenantKnex();
@@ -561,9 +626,12 @@ async function assertQboRemoteEntityExists(
     return;
   }
 
-  const qboClient = await catalogs.qboClient(tenant, realm);
-  const entity = await qboClient.read<unknown>(remoteType, externalEntityId);
-  if (!entity) {
+  const exists = isQboBatchedItemType(algaEntityType)
+    ? await catalogs.qboItemExists(tenant, realm, externalEntityId)
+    : Boolean(
+        await (await catalogs.qboClient(tenant, realm)).read<unknown>(remoteType, externalEntityId)
+      );
+  if (!exists) {
     throw new ExpectedExternalMappingError(
       `QuickBooks ${remoteType} ${externalEntityId} does not exist in the connected company.`
     );
@@ -1320,6 +1388,7 @@ export const createExternalEntityMappings = withAuth(async (
   }
 
   if (rows.length === 0) return [];
+  const startedAt = Date.now();
 
   // The batch shares one realm check per distinct (integration, realm) pair —
   // the UI sends a single pair, so this is one check in practice.
@@ -1344,6 +1413,31 @@ export const createExternalEntityMappings = withAuth(async (
 
   // One snapshot per batch: each client/catalog is fetched at most once.
   const catalogs = createRemoteCatalogs(true);
+
+  // Look up every QuickBooks item now, while no transaction or lock is open.
+  const qboItemIds = new Map<string, string[]>();
+  for (const row of rows) {
+    const realm = row.external_realm_id?.trim();
+    if (
+      row.integration_type !== 'quickbooks_online' ||
+      !isQboBatchedItemType(row.alga_entity_type) ||
+      !row.alga_entity_id ||
+      !row.external_entity_id ||
+      !realm ||
+      realmFailures.has(JSON.stringify([row.integration_type, row.external_realm_id ?? null]))
+    ) {
+      continue;
+    }
+    const ids = qboItemIds.get(realm);
+    if (ids) ids.push(row.external_entity_id);
+    else qboItemIds.set(realm, [row.external_entity_id]);
+  }
+  const prefetchStartedAt = Date.now();
+  for (const [realm, ids] of qboItemIds) {
+    await catalogs.prefetchQboItems(tenant, realm, ids);
+  }
+  const prefetchMs = Date.now() - prefetchStartedAt;
+
   const results: BulkCreateMappingRowResult[] = [];
   for (const row of rows) {
     const key = JSON.stringify([row.integration_type, row.external_realm_id ?? null]);
@@ -1393,6 +1487,12 @@ export const createExternalEntityMappings = withAuth(async (
       });
     }
   }
+  logger.info('Bulk external mapping batch finished', {
+    tenantId: tenant,
+    rowCount: rows.length,
+    prefetchMs,
+    totalMs: Date.now() - startedAt,
+  });
   return results;
 });
 

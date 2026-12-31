@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Genegeerd",
           "mapped": "Gekoppeld",
+          "connectionLost": "De verbinding is verbroken of er is een time-out opgetreden voordat deze rij werd bevestigd. Wacht een minuut en sla dan opnieuw op. Rijen die al zijn opgeslagen, worden als gekoppeld weergegeven.",
           "noResult": "Voor deze rij is geen resultaat teruggegeven.",
           "pending": "In afwachting",
           "saved": "Opgeslagen",

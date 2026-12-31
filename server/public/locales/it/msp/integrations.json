@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignorato",
           "mapped": "Mappato",
+          "connectionLost": "La connessione si è interrotta o è scaduta prima della conferma di questa riga. Attendi un minuto, quindi salva di nuovo. Le righe già salvate risulteranno mappate.",
           "noResult": "Nessun risultato restituito per questa riga.",
           "pending": "In sospeso",
           "saved": "Salvato",

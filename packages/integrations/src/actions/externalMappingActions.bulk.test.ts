@@ -6,6 +6,7 @@
  * handling). The DB-backed counterpart lives in externalMappingActions.db.test.ts.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AUTOMATIC_DISCOUNT_MAPPING_ID, DISCOUNT_MAPPING_ENTITY_TYPE } from '@alga-psa/types';
 
 type Row = Record<string, any>;
 const store = vi.hoisted(() => ({ mappings: [] as Row[], terms: [] as Row[] }));
@@ -15,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   getStoredQboCredentialsMap: vi.fn(),
   qboCreate: vi.fn(),
   qboRead: vi.fn(),
+  qboQuery: vi.fn(),
+  qboAstEnabled: vi.fn(),
   xeroCreate: vi.fn(),
   listItems: vi.fn(),
   listAccounts: vi.fn(),
@@ -33,6 +36,7 @@ vi.mock('../lib/qbo/qboClientService', () => ({
   getStoredQboCredentialsMap: mocks.getStoredQboCredentialsMap,
   QboClientService: { create: mocks.qboCreate },
 }));
+vi.mock('../lib/qbo/qboTaxSettings', () => ({ isQboAutomatedSalesTaxEnabled: mocks.qboAstEnabled }));
 vi.mock('../lib/xero/xeroClientService', () => ({
   getStoredXeroConnections: mocks.getStoredXeroConnections,
   XeroClientService: {
@@ -64,7 +68,10 @@ vi.mock('@alga-psa/db', () => {
       whereIn() { return builder; },
       whereRaw(sql: string, bindings: unknown[] = []) { raws.push({ sql, bindings }); return builder; },
       async first() {
-        if (name === 'service_catalog') return { service_id: 'exists' };
+        if (name === 'service_catalog') {
+          return filters.some((f) => f.service_id === 'svc-unknown') ? undefined : { service_id: 'exists' };
+        }
+        if (name === 'tax_regions') return { region_code: 'exists' };
         if (name === 'tenant_payment_terms') return store.terms.find(term => filters.every(f => matchesAll(term, f)));
         if (flags.notNull) return undefined; // no tombstones in this fake
         return store.mappings.find((m) =>
@@ -115,6 +122,20 @@ const row = (id: string, external: string, kind: 'item' | 'account') => ({
 const call = (rows: any[]) =>
   (createExternalEntityMappings as any)({ user_id: 'u' }, { tenant: 't1' }, rows);
 
+/** A numeric item id the fake company does not have. */
+const MISSING_ITEM = '999';
+const queriedIds = (query: string) => Array.from(query.matchAll(/'(\d+)'/g), (match) => match[1]);
+const qboRow = (id: string, external: string, entityType = 'service') => ({
+  integration_type: 'quickbooks_online',
+  alga_entity_type: entityType,
+  alga_entity_id: id,
+  external_entity_id: external,
+  external_realm_id: 'qbo-realm',
+  metadata: null,
+});
+const itemReads = () => mocks.qboRead.mock.calls.filter(([type]) => type === 'Item');
+const SAVE_FAILED = 'Unable to save mapping. Please try again.';
+
 beforeEach(() => {
   vi.clearAllMocks();
   store.mappings = [];
@@ -137,9 +158,13 @@ beforeEach(() => {
   }));
   mocks.getStoredQboCredentialsMap.mockResolvedValue({ 'qbo-realm': {} });
   mocks.qboRead.mockImplementation(async (_type: string, id: string) =>
-    id === 'missing' ? null : { Id: id }
+    id === MISSING_ITEM ? null : { Id: id }
   );
-  mocks.qboCreate.mockImplementation(async () => ({ read: mocks.qboRead }));
+  mocks.qboQuery.mockImplementation(async (query: string) => queriedIds(query)
+    .filter((id) => id !== MISSING_ITEM)
+    .map((id) => ({ Id: id })));
+  mocks.qboAstEnabled.mockResolvedValue(true);
+  mocks.qboCreate.mockImplementation(async () => ({ read: mocks.qboRead, query: mocks.qboQuery }));
   // Each call gets its own "transaction": the callback's throw is isolated to it.
   mocks.withTransaction.mockImplementation(async (_knex: unknown, cb: any) =>
     cb({ raw: vi.fn(async () => undefined) })
@@ -301,26 +326,135 @@ describe('createExternalEntityMappings', () => {
   });
 
   it('creates the QBO client once per batch and keeps per-row existence errors', async () => {
-    const qbo = (id: string, ext: string) => ({
-      integration_type: 'quickbooks_online',
-      alga_entity_type: 'service',
-      alga_entity_id: id,
-      external_entity_id: ext,
-      external_realm_id: 'qbo-realm',
-      metadata: null,
-    });
-    const results = await call([qbo('s1', '10'), qbo('s2', 'missing'), qbo('s3', '12')]);
+    const results = await call([qboRow('s1', '10'), qboRow('s2', MISSING_ITEM), qboRow('s3', '12')]);
     expect(results.map((r: any) => r.ok)).toEqual([true, false, true]);
-    expect(results[1].error).toMatch(/QuickBooks Item missing does not exist/);
+    expect(results[1].error).toBe('QuickBooks Item 999 does not exist in the connected company.');
     expect(mocks.qboCreate).toHaveBeenCalledTimes(1);
-    expect(mocks.qboRead).toHaveBeenCalledTimes(3);
+    expect(mocks.qboQuery).toHaveBeenCalledTimes(1);
+    expect(itemReads()).toHaveLength(0);
     // Each QBO service row serializes on its own item target before the
     // existence check, so item import never decides over a stale set.
     expect(mocks.lockQboItemTargets.mock.calls.map((c: any[]) => [c[1], c[2]])).toEqual([
       ['t1', [{ realm: 'qbo-realm', itemId: '10' }]],
-      ['t1', [{ realm: 'qbo-realm', itemId: 'missing' }]],
+      ['t1', [{ realm: 'qbo-realm', itemId: MISSING_ITEM }]],
       ['t1', [{ realm: 'qbo-realm', itemId: '12' }]],
     ]);
+  });
+
+  describe('batched QuickBooks item checks', () => {
+    const rows = (count: number) =>
+      Array.from({ length: count }, (_, index) => qboRow(`s${index}`, String(1000 + index)));
+
+    it('checks 63 rows with one query that includes inactive items and a result cap', async () => {
+      const results = await call(rows(63));
+      expect(results.every((r: any) => r.ok)).toBe(true);
+      expect(mocks.qboQuery).toHaveBeenCalledTimes(1);
+      const [query] = mocks.qboQuery.mock.calls[0];
+      expect(query).toMatch(/^SELECT Id FROM Item WHERE Id IN \('1000', '1001', /);
+      expect(query).toMatch(/\) AND Active IN \(true, false\) MAXRESULTS 1000$/);
+      expect(queriedIds(query)).toHaveLength(63);
+      expect(itemReads()).toHaveLength(0);
+    });
+
+    it('creates the client and queries before any transaction or lock', async () => {
+      let openTransactions = 0;
+      mocks.withTransaction.mockImplementation(async (_knex: unknown, cb: any) => {
+        openTransactions += 1;
+        try {
+          return await cb({ raw: vi.fn(async () => undefined) });
+        } finally {
+          openTransactions -= 1;
+        }
+      });
+      const seen: Array<[string, number, number, number]> = [];
+      const observe = (call: string) => seen.push([
+        call, openTransactions, mocks.withTransaction.mock.calls.length, mocks.lockQboItemTargets.mock.calls.length,
+      ]);
+      mocks.qboCreate.mockImplementation(async () => {
+        observe('create');
+        return {
+          read: mocks.qboRead,
+          query: async (query: string) => {
+            observe('query');
+            return queriedIds(query).map((Id) => ({ Id }));
+          },
+        };
+      });
+
+      const results = await call(rows(3));
+
+      expect(results.every((r: any) => r.ok)).toBe(true);
+      expect(seen).toEqual([['create', 0, 0, 0], ['query', 0, 0, 0]]);
+      expect(mocks.lockQboItemTargets).toHaveBeenCalledTimes(3);
+    });
+
+    it('splits 201 distinct ids into two queries and sends repeated ids once', async () => {
+      const distinct = rows(201);
+      const results = await call([...distinct, qboRow('again-1', '1000'), qboRow('again-2', '1200')]);
+      expect(results.every((r: any) => r.ok)).toBe(true);
+      const sent = mocks.qboQuery.mock.calls.map(([query]) => queriedIds(query));
+      expect(sent.map((ids) => ids.length)).toEqual([200, 1]);
+      expect(sent.flat()).toEqual(distinct.map((r) => r.external_entity_id));
+    });
+
+    it('fails only the rows naming a missing or non-numeric item, never sending the latter', async () => {
+      const hostile = "1') OR Active IN (true";
+      const results = await call([
+        qboRow('s1', '10'), qboRow('s2', MISSING_ITEM), qboRow('s3', 'abc'), qboRow('s4', hostile), qboRow('s5', '12'),
+      ]);
+      expect(results.map((r: any) => r.ok)).toEqual([true, false, false, false, true]);
+      expect(results[1].error).toBe('QuickBooks Item 999 does not exist in the connected company.');
+      expect(results[2].error).toBe('QuickBooks Item abc does not exist in the connected company.');
+      expect(results[3].error).toBe(`QuickBooks Item ${hostile} does not exist in the connected company.`);
+      expect(queriedIds(mocks.qboQuery.mock.calls[0][0])).toEqual(['10', MISSING_ITEM, '12']);
+      expect(mocks.qboQuery.mock.calls[0][0]).not.toMatch(/abc|OR/);
+      expect(itemReads()).toHaveLength(0);
+    });
+
+    it.each(['query', 'client creation'])('fails the rows once, writing nothing, when the %s fails', async (failing) => {
+      if (failing === 'query') mocks.qboQuery.mockRejectedValue(new Error('429 Too Many Requests'));
+      else mocks.qboCreate.mockRejectedValue(new Error('token refresh failed'));
+
+      const results = await call(rows(201));
+
+      expect(results).toHaveLength(201);
+      expect(results.every((r: any) => !r.ok && r.error === SAVE_FAILED)).toBe(true);
+      expect(mocks.qboCreate).toHaveBeenCalledTimes(1);
+      expect(mocks.qboQuery).toHaveBeenCalledTimes(failing === 'query' ? 1 : 0);
+      expect(itemReads()).toHaveLength(0);
+      expect(store.mappings).toHaveLength(0);
+    });
+
+    it('reports an unknown local service ahead of its missing item', async () => {
+      const results = await call([qboRow('svc-unknown', MISSING_ITEM)]);
+      expect(results[0].error).toBe('Cannot map service svc-unknown: it does not exist for this tenant.');
+    });
+
+    it('batches discount rows and leaves tax codes and payment terms reading one by one', async () => {
+      mocks.qboRead.mockImplementation(async (type: string, id: string) =>
+        type === 'Term' ? { Type: 'STANDARD', DueDays: 30 } : { Id: id });
+
+      const results = await call([
+        qboRow(AUTOMATIC_DISCOUNT_MAPPING_ID, '50', DISCOUNT_MAPPING_ENTITY_TYPE),
+        qboRow('region-a', '4', 'tax_code'),
+        qboRow('region-b', 'NON', 'tax_code'),
+        qboRow('net_30', '30', 'payment_term'),
+      ]);
+
+      expect(results.map((r: any) => r.ok)).toEqual([true, true, true, true]);
+      expect(mocks.qboQuery).toHaveBeenCalledTimes(1);
+      expect(queriedIds(mocks.qboQuery.mock.calls[0][0])).toEqual(['50']);
+      expect(mocks.qboRead.mock.calls).toEqual([['TaxCode', '4'], ['Term', '30']]);
+      expect(mocks.qboAstEnabled).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps single create on one live read and no query', async () => {
+      const { createExternalEntityMapping } = await import('./externalMappingActions');
+      const result = await (createExternalEntityMapping as any)({ user_id: 'u' }, { tenant: 't1' }, qboRow('s1', '10'));
+      expect(result).toMatchObject({ external_entity_id: '10' });
+      expect(mocks.qboRead.mock.calls).toEqual([['Item', '10']]);
+      expect(mocks.qboQuery).not.toHaveBeenCalled();
+    });
   });
 
   it('does not take the QBO item-target lock for Xero rows', async () => {

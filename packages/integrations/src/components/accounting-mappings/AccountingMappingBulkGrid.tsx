@@ -11,10 +11,10 @@ import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { isSharedMappingTarget, type ColumnDefinition } from '@alga-psa/types';
 import type { ExternalEntityMapping } from '@alga-psa/integrations/actions';
 
+import { bulkSaveErrorMessage } from './bulkSaveErrorMessage';
 import { suggestMappingTargets } from './suggestMappingTargets';
 import type {
   AccountingMappingBulkCreateInput,
@@ -292,7 +292,7 @@ export function AccountingMappingBulkGrid({
     try {
       results = await onSave(inputs);
     } catch (saveError) {
-      const message = getErrorMessage(saveError);
+      const message = bulkSaveErrorMessage(saveError, t);
       results = inputs.map((input) => ({ algaEntityId: input.algaEntityId, ok: false, error: message }));
     } finally {
       setIsSaving(false);
