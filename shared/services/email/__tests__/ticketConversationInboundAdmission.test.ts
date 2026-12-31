@@ -93,6 +93,7 @@ describe('conversation inbound admission', () => {
     { body: { text: '', html: '<div data-alga-reply-token="tc1:forged"></div>' } },
     { inReplyTo: '<external@test> <rfc822:ALGA-TC1.opaque@SENDING.test>' },
     { headers: { References: '<external@test>\r\n<alga-tc1.opaque@untrusted.test>' } },
+  { id: '<alga-tc1.unknown@untrusted.test>' },
   ])('quarantines evidence without a matcher (%j)', async (patch) => {
     expect(await admitTicketConversationInbound({ ...input, emailData: { ...input.emailData, ...patch } })).toEqual(held);
   });
@@ -133,7 +134,7 @@ describe('conversation inbound admission', () => {
       .mockResolvedValueOnce({ outcome: 'quarantined', reason: 'conversation_reply_unserved' });
     registerCapabilityParticipation('ticket-conversations', participate);
     unregister = registerTicketConversationInboundMatcher({ isTenantEligible: eligible, match });
-    const stamped = { ...input, mailbox: { ...input.mailbox, conversationReplyAcceptedAt: new Date() } };
+    const stamped = { ...input, replyToken: 'tc1:example', mailbox: { ...input.mailbox, conversationReplyAcceptedAt: new Date() } };
 
     expect(await admitTicketConversationInbound(stamped)).toEqual(notOurs);
     expect(await admitTicketConversationInbound(stamped)).toEqual({ outcome: 'conversation_accepted' });

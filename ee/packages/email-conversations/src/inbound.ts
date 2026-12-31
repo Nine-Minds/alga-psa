@@ -3,8 +3,8 @@ import type { Knex } from 'knex';
 import { tenantDb, withAdminTransaction } from '@alga-psa/db';
 import type { bindInboundConversationPublisher } from '@alga-psa/conversations/server';
 import { allowsInternalSenderAttribution, senderAuthResultsFromEvidence } from '@alga-psa/shared/lib/email/senderAuthVerification';
-import { parseEmailReply } from '@alga-psa/shared/lib/email/replyParser';
-import { normalizeRfc822MessageId, sha256Hex } from '@alga-psa/shared/services/email/inboundEmailIdentity';
+import { htmlReplyToPlainText, parseEmailReply } from '@alga-psa/shared/lib/email/replyParser';
+import { sha256Hex } from '@alga-psa/shared/services/email/inboundEmailIdentity';
 import { isConversationReference, isRfc822RoutingId, type TicketConversationInboundMatcher } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
 import { addEmailConversationCorrespondents, CHANNELS, mailboxAddress, ROUTES } from './storage';
 
@@ -39,20 +39,13 @@ function replay(receipt: Receipt, digest: string | undefined) {
 export function createInboundMatcher(
   publish: ReturnType<typeof bindInboundConversationPublisher>,
 ): TicketConversationInboundMatcher['match'] {
-  return async ({ tenantId, providerId, mailbox, emailData, tokenCandidates, referenceIds, options }) => {
+  return async ({ tenantId, providerId, emailData, tokenCandidates, referenceIds, messageId, options }) => {
     const hasReservedEvidence = tokenCandidates.length > 0 || referenceIds.some(isConversationReference);
-    if (!hasReservedEvidence && !referenceIds.length && !mailbox.conversationReplyAcceptedAt) {
-      return { outcome: 'not_ours' } as const;
-    }
     if (tokenCandidates.some((token) => !/^tc1:[0-9a-f]{64}$/.test(token))) return invalidEvidence;
-
-    // Legacy Gmail keys queue work by the API ID. Conversation receipts and
-    // References use the RFC Message-ID, including across the durable path.
-    const gmailMessageId = emailData.provider === 'google' && Object.entries(emailData.headers ?? {})
-      .find(([name]) => name.toLowerCase() === 'message-id')?.[1];
-    const messageId = normalizeRfc822MessageId(gmailMessageId || emailData.id);
+    if (messageId && isConversationReference(messageId)) return invalidEvidence;
     const loadDigest = async () => emailData.sourceSha256 ?? await options.loadSourceSha256?.();
     const references = referenceIds.filter(isRfc822RoutingId);
+    const routeIds = isRfc822RoutingId(messageId) ? [...references, messageId] : references;
     const tokenHashes = tokenCandidates.map(sha256Hex);
     const sender = mailboxAddress.safeParse(emailData.from?.email);
     const authResults = sender.success && emailData.senderAuth?.provider === emailData.provider
@@ -69,8 +62,9 @@ export function createInboundMatcher(
       if (prior) return auth ? replay(prior, await loadDigest()) : unauthenticated;
 
       const routes = await db.table<Route>(ROUTES).where({ receiving_provider_id: providerId })
-        .andWhere((query) => query.whereIn('reply_token_hash', tokenHashes).orWhereIn('message_id', references))
+        .andWhere((query) => query.whereIn('reply_token_hash', tokenHashes).orWhereIn('message_id', routeIds))
         .select('conversation_id', 'mailbox_id', 'message_id', 'reply_token_hash', 'token_expires_at');
+      if (routes.some((route) => route.message_id === messageId)) return identityConflict;
       const parents = references.length
         ? await receipts().whereIn('message_id', references).whereNotNull('publication_id')
           .select('conversation_id', 'channel_mailbox_id', 'message_id')
@@ -95,12 +89,8 @@ export function createInboundMatcher(
         conversationId !== target.conversationId || mailboxId !== target.mailboxId)) return invalidEvidence;
       if (!sender.success || !auth) return unauthenticated;
       const digest = await loadDigest();
-      if (!isRfc822RoutingId(messageId) || isConversationReference(messageId) || !digest || !/^[0-9a-f]{64}$/.test(digest)) {
+      if (!isRfc822RoutingId(messageId) || !digest || !/^[0-9a-f]{64}$/.test(digest)) {
         return invalidEvidence;
-      }
-
-      if (await db.table(ROUTES).where({ receiving_provider_id: providerId, message_id: messageId }).first('message_id')) {
-        return identityConflict;
       }
 
       const channelKey = { conversation_id: target.conversationId, mailbox_id: target.mailboxId };
@@ -132,10 +122,12 @@ export function createInboundMatcher(
         return replay(existing, digest);
       }
 
-      // Publish plain text blocks. Quoted token markers are stripped by the
-      // reply parser. Preserve text as text, without interpreting email markup.
-      const body = parseEmailReply(emailData.body).sanitizedText
-        .replace(/tc1:[0-9a-f]{64}/gi, '').replace(/\0|\p{Surrogate}/gu, '').trim();
+      const { sanitizedText, sanitizedHtml } = parseEmailReply({
+        ...emailData.body,
+        text: emailData.body.textDerivedFromHtml ? '' : emailData.body.text,
+      }, {}, { preserveHtmlEntities: true });
+      const clean = (text: string) => text.replace(/tc1:[0-9a-f]{64}/gi, '').replace(/\0|\p{Surrogate}/gu, '').trim();
+      const body = clean(sanitizedText) || (sanitizedHtml ? clean(await htmlReplyToPlainText(sanitizedHtml)) : '');
       const content = JSON.stringify(body.split(/\r?\n/).map((text) => ({
         type: 'paragraph', content: text ? [{ type: 'text', text, styles: {} }] : [],
       })));

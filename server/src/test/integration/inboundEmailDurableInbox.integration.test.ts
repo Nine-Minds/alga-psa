@@ -655,6 +655,13 @@ describeDb('Inbound email durable inbox (integration)', () => {
         expect(ordinary.ticketId).toBe(ticketId);
         expect(isTenantEligible).not.toHaveBeenCalled();
 
+        // Community has the mailbox stamps even when the optional Pro tables
+        // were never installed. Stamps alone cannot strand ordinary mail.
+        await mailboxRow().update({ conversation_routes_issued_at: new Date(), conversation_reply_accepted_at: new Date() });
+        expect((await deliver({ inReplyTo: nativeId, references: [nativeId] }, 'replied')).ticketId).toBe(ticketId);
+        await mailboxRow().update({ conversation_routes_issued_at: null, conversation_reply_accepted_at: null });
+        isTenantEligible.mockClear();
+
         const before = await nativeState();
         const quarantineBefore = await quarantineCount();
         const unmatchedBefore = await quarantineCount({ ticket_id: null, matched_by: null });
@@ -687,24 +694,15 @@ describeDb('Inbound email durable inbox (integration)', () => {
           await hold({ inReplyTo: namedId }, 'reply_to_named_conversation');
         }
 
-        await mailboxRow().update({ conversation_reply_accepted_at: new Date() });
-        await hold({ inReplyTo: nativeId });
-        if (community) {
-          // The same message ID reuses the quarantine row even when the
-          // stamp is the only evidence on the ticket dedupe path.
-          await hold({ references: ['external-reference@example.com'], messageId: ordinaryMessageId });
-        }
-        await mailboxRow().update({ conversation_reply_accepted_at: null });
-
         const after = await nativeState();
         expect(after).toEqual(before);
         const quarantineAfter = await quarantineCount();
-        expect(quarantineAfter - quarantineBefore).toBe(community ? 18 : 9);
-        expect(await quarantineCount({ ticket_id: null, matched_by: null }) - unmatchedBefore).toBe(community ? 17 : 9);
-        const heldDeliveries = community ? 19 : 9;
+        expect(quarantineAfter - quarantineBefore).toBe(community ? 17 : 8);
+        expect(await quarantineCount({ ticket_id: null, matched_by: null }) - unmatchedBefore).toBe(community ? 16 : 8);
+        const heldDeliveries = community ? 17 : 8;
         expect(message.mock.calls.map(([entry]) => entry.outcome)).toEqual(Array(heldDeliveries).fill('quarantined'));
         expect(storageProviderMock.upload.mock.calls.length - sourceWrites).toBe(path === 'durable' ? heldDeliveries : 0);
-        expect(isTenantEligible).toHaveBeenCalledTimes(gate === 'downgraded' ? 9 : 0);
+        expect(isTenantEligible).toHaveBeenCalledTimes(gate === 'downgraded' ? 8 : 0);
         expect(match).not.toHaveBeenCalled();
         console.info('S24 quarantine counts', {
           path, gate,

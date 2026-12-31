@@ -677,7 +677,12 @@ This indicates a problem with the OAuth token saving process.`;
       if (message.data.payload?.parts) {
         extractBody(message.data.payload.parts);
       } else if (message.data.payload?.body?.data) {
-        bodyContent = Buffer.from(message.data.payload.body.data, 'base64').toString();
+        const content = Buffer.from(message.data.payload.body.data, 'base64').toString();
+        if (message.data.payload.mimeType === 'text/html') {
+          htmlContent = content;
+        } else {
+          bodyContent = content;
+        }
       }
 
       // Extract attachments

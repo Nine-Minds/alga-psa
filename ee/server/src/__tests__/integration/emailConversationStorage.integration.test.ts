@@ -14,7 +14,7 @@ import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { tenantDeletionOrder, tenantExportOrder } from '@alga-psa/db/tenantTableManifest';
 import {
   bindReviewedConversationPublisher, createConversation, getConversation, getConversationDraft, getConversationKind, publishConversationDraft,
-  publishConversationMessage, saveConversationDraft, unregisterConversationKind, type ConversationDraftPayload,
+  publishConversationMessage, reconcileConversationMessageEvents, saveConversationDraft, unregisterConversationKind, type ConversationDraftPayload,
 } from '@alga-psa/conversations/server';
 import {
   CONVERSATION_FILE_OWNER_TYPE, conversationFilePath, publicationCopyId, readConversationFile,
@@ -55,6 +55,7 @@ vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => harness.a
 vi.mock('@alga-psa/db', async (load) => ({
   ...await load() as typeof import('@alga-psa/db'),
   getConnection: async () => harness.admin,
+  getAdminConnection: async () => harness.admin,
 }));
 vi.mock('@alga-psa/storage/StorageProviderFactory', async (load) => ({
   ...await load<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
@@ -1895,44 +1896,83 @@ describe('S25 inbound email conversations', () => {
     return { ...f, table, address: provider.mailbox as string, a: await issue(first.conversationId), b: await issue(second.conversationId) };
   }
 
-  type World = Awaited<ReturnType<typeof world>>;
-  type Draft = { id?: string; text?: string; token?: string; references?: string[]; authenticated?: boolean };
+  type Receiver = Pick<Awaited<ReturnType<typeof fixture>>, 'tenant' | 'sender'> & { address: string };
+  type Draft = {
+    id?: string; text?: string; html?: string; token?: string; references?: string[]; inReplyTo?: string;
+    from?: string; authenticated?: boolean; provider?: 'imap' | 'google';
+  };
 
-  async function message(f: World, draft: Draft = {}) {
+  const htmlReply = (token: string) => [
+    '<div dir="ltr"><p>Parts &amp; labour<br>arrive Tuesday.</p>',
+    '<p>Use <strong>part</strong>wise &#60;A&#62; &copy;.</p>',
+    `<div style="display:none" data-alga-reply-token="${token}">Private routing metadata</div>`,
+    `<!-- alga:reply-token: ${token} --></div>`,
+    '<div class="gmail_quote"><div class="gmail_attr">On Mon, Dec 28, 2026 at 1:00 PM Vendor &lt;vendor@example.test&gt; wrote:</div>',
+    '<blockquote class="gmail_quote">The original vendor email</blockquote></div>',
+  ].join('');
+
+  async function expectHtmlPublication(f: Pick<Awaited<ReturnType<typeof world>>, 'table'>,
+    messageId: string, conversationId: string, ticketId: string) {
+    const receipt = await f.table(receipts).where({ message_id: messageId }).first();
+    expect(receipt).toMatchObject({ conversation_id: conversationId, publication_id: expect.any(String) });
+    const publication = await f.table('conversation_message_publications').where({ operation_id: receipt.publication_id }).first();
+    const comment = await f.table('comments').where({ comment_id: publication.comment_id }).first();
+    expect(comment).toMatchObject({ ticket_id: ticketId, is_internal: true });
+    const actual = JSON.parse(comment.note).map((block: { content: { text: string }[] }) => block.content.map(({ text }) => text).join(''));
+    expect(actual).toEqual(['Parts & labour', 'arrive Tuesday.', '', 'Use partwise <A> ©.']);
+    expect(await f.table('comment_threads').where({ thread_id: comment.thread_id }).first('conversation_id'))
+      .toEqual({ conversation_id: conversationId });
+    expect(await f.table('conversation_message_events').where({ comment_id: comment.comment_id }).select('origin'))
+      .toEqual([{ origin: 'external_reply' }]);
+  }
+
+  async function message(f: Receiver, draft: Draft = {}) {
     const id = draft.id ?? `${randomUUID()}@vendor.example.test`;
+    const from = draft.from ?? 'colleague@vendor.example.test';
+    const fromDomain = from.split('@')[1];
+    const authserv = draft.provider === 'google' ? 'mx.google.com' : 'inbound.example.test';
     const rawMime = Buffer.from([
-      'From: New colleague <colleague@vendor.example.test>',
+      `From: <${from}>`,
       `To: <${f.address}>`,
       'Subject: Re: [Ticket #1234]',
       `Message-ID: <${id}>`,
-      ...(draft.authenticated === false ? [] : ['Authentication-Results: inbound.example.test; dmarc=pass header.from=vendor.example.test']),
+      ...(draft.authenticated === false ? [] : [
+        `Authentication-Results: ${authserv}; dkim=pass header.d=${fromDomain}; dmarc=pass header.from=${fromDomain}`,
+      ]),
       ...(draft.references?.length ? [`References: ${draft.references.map((ref) => `<${ref}>`).join(' ')}`] : []),
-      'Content-Type: text/plain; charset=utf-8', '', draft.text ?? 'A new colleague replied.',
+      ...(draft.inReplyTo ? [`In-Reply-To: <${draft.inReplyTo}>`] : []),
+      `Content-Type: ${draft.html === undefined ? 'text/plain' : 'text/html'}; charset=utf-8`,
+      '', draft.html ?? draft.text ?? 'A new colleague replied.',
       ...(draft.token ? ['', `[ALGA-REPLY-TOKEN ${draft.token}]`] : []), '',
     ].join('\r\n'));
     const { emailData } = await parseStagedMimeIntoEmailDetails({
-      tenant: f.tenant, providerId: f.sender.providerId, providerType: 'imap', rawMime,
+      tenant: f.tenant, providerId: f.sender.providerId, providerType: draft.provider ?? 'imap', rawMime,
       imapTrustedAuthservIds: ['inbound.example.test'],
     });
     return { id, rawMime, input: { tenantId: f.tenant, providerId: f.sender.providerId, emailData } };
   }
 
-  async function stage(f: World, msg: Awaited<ReturnType<typeof message>>) {
+  async function stage(f: Receiver, msg: Awaited<ReturnType<typeof message>>) {
+    const provider = msg.input.emailData.provider;
     const key = randomUUID();
     harness.sources.set(key, msg.rawMime);
     const ingress = await upsertIngress(db, {
-      tenant: f.tenant, provider_id: f.sender.providerId, provider_type: 'imap',
+      tenant: f.tenant, provider_id: f.sender.providerId, provider_type: provider,
       ingress_key: key, provider_pointer: { messageId: msg.id },
     });
     return upsertInbox(db, {
-      tenant: f.tenant, provider_id: f.sender.providerId, provider_type: 'imap',
+      tenant: f.tenant, provider_id: f.sender.providerId, provider_type: provider,
       ingress_id: ingress.ingress_id, normalized_message_id: `rfc822:${msg.id}`, provider_message_id: null, rfc_message_id: msg.id,
       source_object_key: key, source_sha256: msg.input.emailData.sourceSha256!, source_size_bytes: msg.rawMime.length,
       source_staged_at: new Date(), envelope: {},
     });
   }
 
-  it('keys legacy Gmail conversation receipts by the Message-ID header and keeps the API ID for the queue', async () => {
+  const dispatch = (f: Receiver, inboxId: string) => processInboundInbox({
+    tenantId: f.tenant, inboxId, owner: randomUUID(), leaseTtlMs: 20_000, mode: 'enforce',
+  });
+
+  it('publishes an HTML-only Gmail reply once across legacy and durable delivery using the RFC identity', async () => {
     const { GmailAdapter } = await import('@alga-psa/shared/services/email/providers/GmailAdapter');
     const f = await world();
     await f.table('email_providers').where({ id: f.sender.providerId }).update({ provider_type: 'google' });
@@ -1944,7 +1984,8 @@ describe('S25 inbound email conversations', () => {
     const nextApiId = '18fb753acc29a4b2';
     const wireId = 'Vendor.First@Vendor.Example.Test';
     const nextWireId = 'Vendor.Second@Vendor.Example.Test';
-    const response = (id: string, headerId: string, reference: string) => ({ data: {
+    const first = await message(f, { id: wireId, html: htmlReply(f.a.token), references: [f.a.alias], provider: 'google' });
+    const response = (id: string, headerId: string, reference: string, html?: string) => ({ data: {
       id, threadId: '18fb753acc29a4b0', labelIds: ['INBOX'],
       payload: {
         headers: [
@@ -1954,25 +1995,37 @@ describe('S25 inbound email conversations', () => {
           { name: 'References', value: `<${reference}>` },
           { name: 'Authentication-Results', value: 'mx.google.com; dmarc=pass header.from=vendor.example.test' },
         ],
-        body: { data: Buffer.from('A Gmail reply').toString('base64url') },
+        mimeType: html ? 'text/html' : 'text/plain',
+        body: { data: Buffer.from(html ?? 'A Gmail reply').toString('base64url') },
       },
     } });
     Object.assign(adapter, { gmail: { users: { messages: {
       get: async ({ id }: { id: string }) => id === apiId
-        ? response(apiId, wireId, f.a.alias) : response(nextApiId, nextWireId, wireId),
+        ? response(apiId, wireId, f.a.alias, htmlReply(f.a.token)) : response(nextApiId, nextWireId, wireId),
     } } } });
 
     const processGmail = async (id: string, digest: string) => {
       const emailData = await adapter.getMessageDetails(id);
       expect(emailData.id).toBe(id);
       expect(emailData.sourceSha256).toBeUndefined();
+      if (id === apiId) expect(emailData.body.text).toBe('');
       const loadSourceSha256 = vi.fn(async () => digest);
       expect(await processInboundEmailInApp({ tenantId: f.tenant, providerId: f.sender.providerId, emailData },
         { loadSourceSha256 })).toEqual(enabled);
       expect(loadSourceSha256).toHaveBeenCalledOnce();
     };
-    await processGmail(apiId, 'a'.repeat(64));
-    await processGmail(apiId, 'a'.repeat(64));
+    const digest = first.input.emailData.sourceSha256!;
+    await processGmail(apiId, digest);
+    await processGmail(apiId, digest);
+    const row = await stage(f, { ...first, id: 'Vendor.First@vendor.example.test' });
+    expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...enabled });
+    await expectHtmlPublication(f, 'Vendor.First@vendor.example.test', f.a.conversationId, f.ticketId);
+    expect(await f.table(receipts)).toHaveLength(1);
+    expect(await f.table('comments')).toHaveLength(1);
+    expect(await f.table('conversation_message_events')).toHaveLength(1);
+    expect(await f.table('conversation_message_publications')).toHaveLength(1);
+    expect(await f.table(correspondents).where({ conversation_id: f.a.conversationId })).toHaveLength(1);
+    expect(harness.publishWorkflow).toHaveBeenCalledOnce();
     await processGmail(nextApiId, 'b'.repeat(64));
     expect(await f.table(receipts).orderBy('message_id').select('message_id', 'conversation_id')).toEqual([
       { message_id: 'Vendor.First@vendor.example.test', conversation_id: f.a.conversationId },
@@ -1981,38 +2034,116 @@ describe('S25 inbound email conversations', () => {
     expect(await f.table('comments')).toHaveLength(2);
   });
 
-  it.each(['unregistered', 'downgraded', 'killed'])(
-    'admits ordinary mail after a send while holding alias-only replies under the %s gate',
-    async (gate) => {
-      const f = await sendFixture();
-      await f.save();
-      const review = await f.prepare();
-      await f.confirm(review);
-      expect(await deliverEmailConversationSend(app, f.tenant, review.operationId, f.storage)).toMatchObject({ status: 'sent' });
-      const provider = await f.table('email_providers').where({ id: f.sender.providerId }).first();
-      expect(provider.conversation_routes_issued_at).toBeInstanceOf(Date);
-      expect(provider.conversation_reply_accepted_at).toBeNull();
-      const issued = await f.table(routes).where({ operation_id: review.operationId, issued: true }).first();
-      const alias = `${randomUUID()}@relay.example.test`;
-      await f.table(routes).insert({ ...issued, message_id: alias, issued: false, reply_token_hash: null, token_expires_at: null });
-      if (gate !== 'unregistered') removeMatcher = registerEmailConversationInboundRuntime();
-      if (gate === 'downgraded') await db('tenants').where({ tenant: f.tenant }).update({ plan: 'essentials' });
-      if (gate === 'killed') vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
-      invalidateCapability('ticket-conversations');
+  describe.each(['legacy', 'durable'] as const)('%s admission after an outbound send', (path) => {
+    it.each(['unregistered', 'downgraded', 'killed', 'eligible'] as const)(
+      'routes customer and vendor mail before and after acceptance under the %s gate',
+      async (gate) => {
+        const f = { ...await sendFixture(), address: 'support@example.test' };
+        await f.save();
+        const review = await f.prepare();
+        await f.confirm(review);
+        expect(await deliverEmailConversationSend(app, f.tenant, review.operationId, f.storage)).toMatchObject({ status: 'sent' });
+        const mailbox = f.table('email_providers').where({ id: f.sender.providerId });
+        expect(await mailbox.clone().first()).toMatchObject({
+          conversation_routes_issued_at: expect.any(Date), conversation_reply_accepted_at: null,
+        });
+        await f.table('imap_email_provider_config').where({ email_provider_id: f.sender.providerId })
+          .update({ trusted_authserv_ids: JSON.stringify(['inbound.example.test']) });
+        const issued = await f.table(routes).where({ operation_id: review.operationId, issued: true }).first();
+        const alias = `${randomUUID()}@relay.example.test`;
+        await f.table(routes).insert({ ...issued, message_id: alias, issued: false, reply_token_hash: null, token_expires_at: null });
 
-      const { emailData } = await parseStagedMimeIntoEmailDetails({
-        tenant: f.tenant, providerId: f.sender.providerId, providerType: 'imap',
-        rawMime: Buffer.from('From: Vendor <vendor@example.test>\r\nMessage-ID: <ordinary@example.test>\r\n\r\nOrdinary mail'),
-      });
-      const admission = {
-        tenantId: f.tenant, providerId: f.sender.providerId, emailData, options: {},
-        mailbox: { address: provider.mailbox, conversationReplyAcceptedAt: null, hasConversationRoutes: true },
-      };
-      expect(await admitTicketConversationInbound(admission)).toEqual({ outcome: 'not_ours' });
-      expect(await admitTicketConversationInbound({ ...admission, emailData: { ...emailData, inReplyTo: `<${alias}>` } }))
-        .toEqual({ outcome: 'quarantined', reason: 'conversation_reply_unserved' });
-    },
-  );
+        const customer = 'customer@example.test';
+        const contact = randomUUID();
+        const nativeId = 'customer-original@example.test';
+        const boardId = randomUUID();
+        const statusId = randomUUID();
+        const priorityId = randomUUID();
+        await f.table('boards').insert({ tenant: f.tenant, board_id: boardId, board_name: 'Customer support' });
+        await f.table('statuses').insert({
+          tenant: f.tenant, status_id: statusId, board_id: boardId, name: 'Open', status_type: 'ticket',
+          is_closed: false, is_default: true, order_number: 10, created_by: f.actor.userId,
+        });
+        await f.table('priorities').insert({
+          tenant: f.tenant, priority_id: priorityId, priority_name: 'Normal', item_type: 'ticket',
+          order_number: 10, created_by: f.actor.userId,
+        });
+        await f.table('contacts').insert({
+          tenant: f.tenant, contact_name_id: contact, client_id: f.clientId, full_name: 'Customer', email: customer,
+        });
+        await f.table('tickets').where({ ticket_id: f.ticketId }).update({
+          board_id: boardId, status_id: statusId, priority_id: priorityId, entered_by: f.actor.userId,
+          contact_name_id: contact, email_metadata: JSON.stringify({ messageId: `<${nativeId}>`, references: [`<${nativeId}>`] }),
+        });
+
+        const setGate = async (state: typeof gate) => {
+          removeMatcher?.();
+          removeMatcher = state === 'unregistered' ? undefined : registerEmailConversationInboundRuntime();
+          await db('tenants').where({ tenant: f.tenant }).update({ plan: state === 'downgraded' ? 'essentials' : 'pro' });
+          vi.stubEnv('FORCE_CAPABILITIES', state === 'killed' ? 'ticket-conversations:off' : '');
+          invalidateCapability('ticket-conversations');
+        };
+        const receive = async (draft: Draft) => {
+          const msg = await message(f, draft);
+          if (path === 'legacy') return processInboundEmailInApp(msg.input);
+          return dispatch(f, (await stage(f, msg)).inbox_id);
+        };
+        const assertCustomer = async () => {
+          const text = `Customer reply ${randomUUID()}`;
+          expect(await receive({ from: customer, references: [nativeId], inReplyTo: nativeId, text }))
+            .toMatchObject({ outcome: 'replied' });
+          const comment = await f.table('comments').whereLike('note', `%${text}%`).first();
+          expect(comment).toMatchObject({ ticket_id: f.ticketId, is_internal: false });
+          expect(await f.table('comment_threads').where({ thread_id: comment.thread_id }).first('conversation_id'))
+            .toEqual({ conversation_id: null });
+          expect(await f.table('tickets')).toHaveLength(1);
+        };
+        const assertVendor = async (draft: Draft, shouldAccept: boolean) => {
+          const id = draft.id ?? `${randomUUID()}@vendor.example.test`;
+          const commentsBefore = await f.table('comments').select('comment_id');
+          const heldBefore = await f.table('inbound_email_quarantine').select('id');
+          const result = await receive({ ...draft, id });
+          if (shouldAccept) {
+            expect(result).toMatchObject(enabled);
+            const receipt = await f.table(receipts).where({ message_id: id }).first();
+            expect(receipt).toMatchObject({ conversation_id: f.conversationId });
+            const publication = await f.table('conversation_message_publications').where({ operation_id: receipt.publication_id }).first();
+            expect(await f.table('comment_threads').where({ thread_id: publication.thread_id }).first('conversation_id'))
+              .toEqual({ conversation_id: f.conversationId });
+          } else {
+            expect(result).toMatchObject({ outcome: 'quarantined', reason: 'conversation_reply_unserved' });
+            expect(await f.table('comments').select('comment_id')).toEqual(commentsBefore);
+            expect(await f.table('inbound_email_quarantine').select('id')).toHaveLength(heldBefore.length + 1);
+            expect(await f.table(receipts).where({ message_id: id }).first()).toBeUndefined();
+          }
+          expect(await f.table('tickets')).toHaveLength(1);
+          return id;
+        };
+
+        await setGate(gate);
+        await assertCustomer();
+        let parent = await assertVendor({ inReplyTo: alias }, gate === 'eligible');
+        if (gate !== 'eligible') {
+          expect(await mailbox.clone().first('conversation_reply_accepted_at')).toEqual({ conversation_reply_accepted_at: null });
+          await setGate('eligible');
+          parent = await assertVendor({ references: [issued.message_id] }, true);
+          await setGate(gate);
+        }
+        expect(await mailbox.first('conversation_reply_accepted_at')).toEqual({ conversation_reply_accepted_at: expect.any(Date) });
+        await assertCustomer();
+        await assertVendor({ references: [parent] }, gate === 'eligible');
+        if (gate !== 'eligible' && path === 'legacy') {
+          const replay = await receive({ id: parent, text: 'Changed replay without routing headers' });
+          expect(replay).toMatchObject({
+            outcome: 'quarantined',
+            reason: 'conversation_reply_unserved',
+          });
+        }
+        expect(await receive({ from: customer, text: 'Unrelated mail without References or In-Reply-To' }))
+          .toMatchObject({ outcome: 'skipped', reason: 'missing_defaults' });
+      },
+    );
+  });
 
   it('T023 accepts token, issued ID, alias, and accepted vendor references in their own conversations', async () => {
     const f = await world();
@@ -2110,18 +2241,16 @@ describe('S25 inbound email conversations', () => {
 
   it('T023/T024 commits durable acceptance and quarantine, and rolls back and retries a failed publication', async () => {
     const f = await world();
-    const msg = await message(f, { token: f.a.token, references: [f.a.issued] });
+    await f.table('email_providers').where({ id: f.sender.providerId }).update({ provider_type: 'google' });
+    const msg = await message(f, { html: htmlReply(f.a.token), references: [f.a.issued], provider: 'google' });
     const row = await stage(f, msg);
-    const dispatch = (inboxId: string) => processInboundInbox({
-      tenantId: f.tenant, inboxId, owner: randomUUID(), leaseTtlMs: 20_000, mode: 'enforce',
-    });
     const inbox = () => f.table('inbound_email_inbox').where({ inbox_id: row.inbox_id });
 
     // A failure after the writer has run must roll back comments, attention, receipts and stamp.
     await db.raw(`ALTER TABLE email_conversation_inbound_receipts ADD CONSTRAINT s25_test_fail
       CHECK (tenant <> '${f.tenant}' OR publication_id IS NULL)`);
     try {
-      expect(await dispatch(row.inbox_id)).toMatchObject({ disposition: 'retry' });
+      expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'retry' });
       expect(await f.table(receipts)).toHaveLength(0);
       expect(await f.table('comments')).toHaveLength(0);
       expect(await f.table('conversation_message_events')).toHaveLength(0);
@@ -2133,15 +2262,23 @@ describe('S25 inbound email conversations', () => {
     }
     await inbox().update({ next_attempt_at: new Date(0) });
     const success = { disposition: 'ack', outcome: 'conversation_accepted' };
-    expect(await dispatch(row.inbox_id)).toMatchObject(success);
-    expect(await dispatch(row.inbox_id)).toMatchObject(success);
+    expect(await dispatch(f, row.inbox_id)).toMatchObject(success);
+    expect(await dispatch(f, row.inbox_id)).toMatchObject(success);
     expect(await f.table(receipts)).toHaveLength(1);
     expect(await f.table('conversation_message_events')).toHaveLength(1);
 
-    const uncertain = await stage(f, await message(f, { token: f.a.token, references: [f.b.issued] }));
+    await expectHtmlPublication(f, msg.id, f.a.conversationId, f.ticketId);
+    expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+    expect(await f.table('conversation_message_publications')).toHaveLength(1);
+    expect(await f.table(correspondents).where({ conversation_id: f.a.conversationId })).toHaveLength(1);
+    await reconcileConversationMessageEvents(db, f.tenant);
+    await reconcileConversationMessageEvents(db, f.tenant);
+    expect(harness.publishWorkflow).toHaveBeenCalledOnce();
+
+    const uncertain = await stage(f, await message(f, { token: f.a.token, references: [f.b.issued], provider: 'google' }));
     const held = { disposition: 'ack', ...invalid };
-    expect(await dispatch(uncertain.inbox_id)).toEqual(held);
-    expect(await dispatch(uncertain.inbox_id)).toEqual(held);
+    expect(await dispatch(f, uncertain.inbox_id)).toEqual(held);
+    expect(await dispatch(f, uncertain.inbox_id)).toEqual(held);
     expect(await f.table('inbound_email_inbox').where({ inbox_id: uncertain.inbox_id }).first()).toMatchObject({
       status: 'skipped', outcome_reason: invalid.reason, attempt_count: 1, last_error: null,
     });

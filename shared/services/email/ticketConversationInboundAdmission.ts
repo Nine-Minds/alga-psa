@@ -1,4 +1,5 @@
 import { isCapabilityServed } from '@alga-psa/core/capability';
+import { getAdminConnection, tenantDb } from '@alga-psa/db';
 import type {
   ProcessInboundEmailInAppInput,
   ProcessInboundEmailInAppOptions,
@@ -31,6 +32,7 @@ const registry = globalThis as typeof globalThis & { [matcherKey]?: TicketConver
 export type TicketConversationMatchInput = AdmissionInput & {
   tokenCandidates: string[];
   referenceIds: string[];
+  messageId: string | null;
 };
 
 export function registerTicketConversationInboundMatcher(registration: TicketConversationInboundMatcher): () => void {
@@ -54,6 +56,24 @@ export function isRfc822RoutingId(id: string | null): id is string {
 
 export function isConversationReference(id: string): boolean {
   return id.toLowerCase().startsWith(TICKET_CONVERSATION_MESSAGE_ID_PREFIX) && id.includes('@');
+}
+
+async function hasRetainedConversationIdentity(input: TicketConversationMatchInput): Promise<boolean> {
+  const { tenantId, providerId, mailbox, options, referenceIds, messageId } = input;
+  const ids = [...new Set([...referenceIds, messageId].filter(isRfc822RoutingId))];
+  if (!ids.length) return false;
+
+  // An edition change can keep the old Pro tables and stamps. A Community
+  // schema can also have a mailbox stamp without either optional table.
+  const connection = options.durableExecution?.trx ?? await getAdminConnection();
+  const db = tenantDb(connection, tenantId);
+  const routes = 'email_conversation_outbound_routes';
+  const receipts = 'email_conversation_inbound_receipts';
+  if (mailbox.hasConversationRoutes && await connection.schema.hasTable(routes)
+    && await db.table(routes).where({ receiving_provider_id: providerId }).whereIn('message_id', ids).first('message_id')) return true;
+
+  return mailbox.conversationReplyAcceptedAt != null && await connection.schema.hasTable(receipts) && Boolean(await db.table(receipts)
+    .where({ provider_id: providerId }).whereIn('message_id', ids).whereNotNull('publication_id').first('message_id'));
 }
 
 // Keep malformed markers as evidence so a valid marker cannot mask one.
@@ -123,19 +143,27 @@ export async function admitTicketConversationInbound(input: AdmissionInput): Pro
     ...await htmlTokens(emailData.body?.html),
     ...(isTicketConversationReplyToken(replyToken) ? [replyToken!.trim()] : []),
   ])];
-  const hasEvidence = mailbox.conversationReplyAcceptedAt != null
-    || (mailbox.hasConversationRoutes && referenceIds.some(isRfc822RoutingId))
-    || tokenCandidates.length > 0 || referenceIds.some(isConversationReference);
+  // Gmail's legacy adapter uses the opaque API ID as emailData.id. The RFC
+  // header is the identity shared with MIME parsing and conversation receipts.
+  const gmailMessageId = emailData.provider === 'google' && Object.entries(emailData.headers ?? {})
+    .find(([name]) => name.toLowerCase() === 'message-id')?.[1];
+  const messageId = normalizeRfc822MessageId(gmailMessageId || emailData.id);
+  const explicitEvidence = tokenCandidates.length > 0 || referenceIds.some(isConversationReference)
+    || (messageId !== null && isConversationReference(messageId));
+  const lookupPossible = (mailbox.hasConversationRoutes || mailbox.conversationReplyAcceptedAt != null)
+    && (referenceIds.some(isRfc822RoutingId) || isRfc822RoutingId(messageId));
+  if (!explicitEvidence && !lookupPossible) return { outcome: 'not_ours' };
 
-  if (!hasEvidence) return { outcome: 'not_ours' };
-
+  const matchInput = { ...input, tokenCandidates, referenceIds, messageId };
   const registered = registry[matcherKey];
   if (!registered
     || !await isCapabilityServed('ticket-conversations', tenantId)
     || !await registered.isTenantEligible(tenantId)) {
-    return { outcome: 'quarantined', reason: 'conversation_reply_unserved' };
+    return explicitEvidence || await hasRetainedConversationIdentity(matchInput)
+      ? { outcome: 'quarantined', reason: 'conversation_reply_unserved' }
+      : { outcome: 'not_ours' };
   }
-  const result = await registered.match({ ...input, tokenCandidates, referenceIds });
+  const result = await registered.match(matchInput);
   switch (result.outcome) {
     case 'not_ours':
     case 'conversation_accepted':

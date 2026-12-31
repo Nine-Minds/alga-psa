@@ -381,6 +381,7 @@ export function mapParsedMimeToEmailMessageDetails(params: {
     body: {
       text: params.parsed.text || '',
       html: params.parsed.html ? String(params.parsed.html) : undefined,
+      ...(params.parsed.headers?.get('content-type')?.value === 'text/html' ? { textDerivedFromHtml: true } : {}),
     },
     attachments: Array.isArray(params.parsed.attachments)
       ? params.parsed.attachments.map((attachment: any, index: number) => {

@@ -327,6 +327,8 @@ describe('hot-path query budget', () => {
         expect(inbound.tables).toContain('email_providers');
         expect(inbound.tables).not.toContain('conversations');
         expect(inbound.tables).not.toContain('inbound_email_quarantine');
+        expect(inbound.tables).not.toContain('email_conversation_outbound_routes');
+        expect(inbound.tables).not.toContain('email_conversation_inbound_receipts');
       }
 
       // The new-table denylist applies to what the scenario actually touched.
