@@ -327,8 +327,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   at once, then each page's own gaps.
 - **Status:** landed in card 1 of the UI tightening series with five screens. 25 settings screens
   and tabs followed, with `SettingsRow` as the one row for controls that stand beside each other, and
-  the `ui-settings-group` ratchet stops new hand-made groups. What is left is under "Visible
-  mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+  the `ui-settings-group` ratchet stops new hand-made groups. The last
+  card moved every other page and overlay, and `ui-page-spacing` and `ui-overlay-spacing` hold what is
+  left. See "Visible mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
 
 ---
 
@@ -374,8 +375,27 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
     record at every scroll position.
   - `ui-record-spacing` finds the pages by the pieces they render, so there is no list of pages.
 - **Axis-2 (how to land):** **staged-migration**, the most used pages first.
-- **Status:** landed for nine pages; the 33 left are listed in
+- **Status:** landed for all 44 pages, listed in
   `docs/plans/2026-12-19-page-chrome-consolidation.md` ("Record pages").
+
+---
+
+## overlay-frame — friction
+
+- **What:** `Dialog` and `Drawer` each had their own padding, title and close button. A drawer had no
+  title bar, so 29 panels drew a heading by hand, and several pushed their first
+  row aside for the close button.
+- **Root cause (wrong layer):** the frame of an overlay was written twice, and the drawer's half stopped
+  at the panel's edge.
+- **Where:** `packages/ui/src/components/overlayFrame.ts`, read by `Dialog.tsx` and `Drawer.tsx`.
+- **Gate:** friction. The rules are settled (`docs/ui/design_guidelines.md#dialogs-and-drawers`).
+- **Decisions:**
+  - A panel that learns its title only after loading renders `DrawerHeader`, which moves into the bar. No
+    title is passed up through the drawer's open call.
+  - The same panel on a page shows the same component as a plain heading row, so no `isInDrawer` branch
+    is needed for the title.
+- **Axis-2 (how to land):** the frame at once for every overlay, then the gaps inside, area by area.
+- **Status:** landed.
 
 ---
 

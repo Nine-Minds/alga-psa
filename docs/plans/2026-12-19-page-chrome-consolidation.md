@@ -822,7 +822,7 @@ data on a screen. The rules and values are in
 | Tables 1 | Which columns stay in a narrow table, and the hidden-columns notice in the header row | Implemented |
 | Tables 2 | Column widths and how spare space is shared | Implemented |
 | Record pages | One arrangement of the first row, sections and side column on nine record pages; the breadcrumb names every one of them | Implemented |
-| Others | Remaining screens, and the burn-down of sizes that screens set themselves | Planned |
+| Others | Every remaining page, dialog, wizard and drawer on the named steps; one frame for overlays; the 33 record pages left | Implemented. The calendars were left alone on purpose |
 
 ### Chosen values
 
@@ -858,8 +858,10 @@ data on a screen. The rules and values are in
 
 | What | Where |
 |---|---|
-| Pages outside the five have the shared controls, cards and page edge, but keep the gaps they set themselves. Pages that add their own `p-6` stand 36 px from the menu | Every other page of the MSP app, the client portal and the public pages, until its card |
-| Drawer padding is 24 px | `Drawer`: the screens inside are laid out for it |
+| The MSP schedule, the dispatch board and the portal's appointment calendar keep every measure they had, outer margins included | Operator, 2026-12-31: the 15 minute steps are on purpose. Dialogs opened from them have the shared frame |
+| Small gaps with a number, 2 to 8 px, inside chips, badges, icon buttons and menu rows | Across the packages, counted by `ui-page-spacing` |
+| The invoice designer and the workflow designer: palettes, canvas, inspector rows | They are tools with a grid of their own. Their outer bars and panels are moved |
+| Some heights are still a sum of guessed pixels (`calc(100vh - …)`) | `Documents` in folder mode, `TaskListView`, `DesignerShell`, `ClientKanbanBoard`, `WorkflowDesigner`, the preview column of the service request editor, `KanbanBoardSkeleton` |
 | About 310 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. About 100 are the 32 px icon button of a table row or a card heading, which has no field beside it. The 32 px ones in a row of controls now take the step |
 | 300 to 400 shared controls and cards set their own padding | Across the packages |
 | 27 `CardContent` elements set `pt-6`, so the card has 24 px above its content and 12 px below. Without a `CardHeader` they need the card step at the top | `git grep -E '<CardContent[^>]*pt-6'`: co-managed, licence, migration, telephony, inbound email and knowledge base screens, among others |
@@ -876,7 +878,7 @@ The rules are in [Record pages](../ui/design_guidelines.md#record-pages). Arrang
 row" was chosen by the operator on 2026-12-30 among three built on the real pages.
 
 44 pages show one record. Two followed the rules before (the ticket and the shared customer ticket),
-nine moved, 33 are left.
+nine moved with the record pages card and 33 with the last card.
 
 | Moved | What changed beside the first row and the gaps |
 |---|---|
@@ -889,16 +891,33 @@ nine moved, 33 are left.
 | Quote | The total stands once, in the side column |
 | Quote template | No list heading above it, no box around the form, its own name as heading |
 
-| Left | Pages |
+The 33 of the last card have `RecordHeading` as their first row, with the back control, the state and
+the buttons in it:
+
+| Area | Pages |
 |---|---|
-| MSP, on `PageHeader` with gaps of their own (12) | Contact activity, project staging, project template, asset edit, site audit, license, knowledge base article, ticket template, recurring ticket, canned response, service request definition, workflow run |
-| MSP, with a header of their own (13) | Contract template, contract line preset, quote awaiting approval, quote layout, invoice layout, document layout, opportunity, equipment sheet, service request form builder, survey template form, time sheet, workflow editor, platform update |
-| Client portal (8) | Ticket, project, quote, appointment request, audit report, service request form, my request, knowledge base article |
+| MSP | Contact activity, project staging, project template, asset edit, site audit, license, knowledge base article, ticket template, recurring ticket, canned response, service request definition, workflow run, contract template, contract line preset, quote layout, invoice layout, document layout, opportunity, equipment sheet, service request form builder, time sheet, workflow editor, platform update |
+| Client portal | Ticket, project, quote, appointment request, service request form, my request, knowledge base article |
+| In the frame of their area, which has the same row | Quote awaiting approval (opens the quote page), portal audit report (report frame), survey template form (a card on the surveys page) |
 
 Not counted: extension pages, records inside settings, report views, the portal's invoice dialog.
 
-`ui-record-spacing` holds what is left on the moved pages: 53 classes in five files, 21 of them on
-the ticket board and 21 in `ClientDetails`, almost all in the heading of the client drawer.
+### After the last card
+
+The inside of the record pages was as roomy as the quote editor in these: quote detail, contract
+template, contract, asset, service request form builder, project template, project staging,
+workflow run, the portal's knowledge base article and appointment request. All ten are moved. One cause
+was shared: the text area had a margin of its own, which doubled the gap under every notes or
+description field. It is gone.
+
+| Rule | Counts classes in | At the start of the card | Now |
+|---|---|---|---|
+| `ui-page-spacing` (new) | Every file without a rule of its own | 15,885 in 1,206 files | 5,978 in 837 files |
+| `ui-overlay-spacing` (new) | Dialogs, wizards, drawers | 4,083 in 329 files | 1,057 in 182 files |
+| `ui-list-spacing` | List pages | 950 in 76 files | 414 in 68 files |
+| `ui-record-spacing` | Record pages; 25 more files count here now | 53 in 5 files | 450 in 30 files |
+
+What is left is 8 px or less for the most part, inside one control or chip.
 
 ### Settings screens and tabs
 

@@ -86,7 +86,7 @@ factor: find the relation in this table and use its step.
 | List row, above and below its text | `list-row` | 8 |
 | Comment author to the text | `comment-name` | 4 |
 | Comment to comment | `comment` | 12 |
-| Card to card in a board column | `board-card` | 8 |
+| Card to card in a board column, and small cards stacked as a list | `board-card` | 8 |
 | Paragraph to paragraph in running text | `text` | 12 |
 | A heading in running text to the paragraph above it | `text-head` | 16 |
 | Room round an "empty" message | `p-empty` | 24 |
@@ -215,7 +215,7 @@ top and bottom, a title bar with a line under it and a pinned row of buttons. `D
 draw it from `packages/ui/src/components/overlayFrame.ts`. A screen inside adds no padding of its own.
 
 - The title is the `title` prop. A panel that knows its title only inside, such as a record opened in
-  a drawer, renders a `DrawerHeader` with `title`, `badges` and `actions`. It takes its place in the
+  a drawer, renders a `DrawerHeader` with `title`, `badges` and `actions`, and `back` or `media` (a logo, a photo) before the title. It takes its place in the
   drawer's title bar, and is a plain heading row anywhere else.
 - Buttons go in the `footer` prop, or in a `DialogFooter` or `DrawerFooter` when they must stand inside
   the `<form>`. None of them needs a wrapper or a margin.
@@ -442,9 +442,9 @@ does, and its name is where a list has its heading. The pieces are in
 | Summary to the tabs, tile to tile, main column to side column | `block` (between tiles set by `BentoBoard`) |
 | Tabs to their content | `head` |
 
-The arrangement was chosen by the operator on real pages on 2026-12-30. Nine pages have it: client,
-contact, contract, project, shared project, asset, invoice panel, quote and quote template. The 33
-others are listed in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+The arrangement was chosen by the operator on real pages on 2026-12-30. Every page that shows
+one record has it since 2026-12-31. The few with a frame of their own, and why, are listed in
+`docs/plans/2026-12-19-page-chrome-consolidation.md`.
 
 ### Tables: which columns stay
 
@@ -834,6 +834,8 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
 | `custom-rules/ui-record-spacing` | In a file that renders `<RecordPage>`, `<RecordHeading>` or `<BentoBoard>`: the same classes. Not inside a dialog, drawer or alert | The named steps, see [Record pages](#record-pages) | same file |
+| `custom-rules/ui-overlay-spacing` | Inside a dialog, wizard, drawer or alert, on every page: the same classes | The frame gives the sides, see [Dialogs and drawers](#dialogs-and-drawers); the gaps inside take the named steps | same file |
+| `custom-rules/ui-page-spacing` | The same classes in every other file. A class is counted by one rule only | The named steps, see [Spacing rules](#spacing-rules) | same file |
 | `custom-rules/ui-settings-spacing` | Inside a `SettingsSection`, its `className` and `actions` included: the same classes. Not inside a dialog, drawer or alert | The named steps, or no class where the group already gives the distance, see [Spacing rules](#spacing-rules) | same file |
 | `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
 | `custom-rules/ui-table-column-kind` | A column of a `DataTable` (an object with a `title` and a `dataIndex`) without a `kind` of its own | The kind, see [Tables: column widths](#tables-column-widths) | none: every occurrence is an error |
