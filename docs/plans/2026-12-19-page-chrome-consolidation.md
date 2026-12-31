@@ -2466,7 +2466,7 @@ series gives them one look and the shared pieces that draw it. The rules are in
 |---|---|---|
 | 1 | Audit, written rules, seven lint rules and a label check. | Implemented |
 | 2 | The shared pieces `FormField`, `Form`, `FormSection` and the editor's look in a field; a far-left place in `FormActions`. Proven on five dialogs: `QuickAddCategory`, `ContractDialog`, `SecretDialog`, `QuickAddTicket` and `QuickAddInteraction`. | Implemented |
-| 3 | Create and edit dialogs: the forms under [Create and edit dialogs](#create-and-edit-dialogs-card-3). | – |
+| 3 | Create and edit dialogs: the forms under [Create and edit dialogs](#create-and-edit-dialogs-card-3). | In progress across all packages. See [current counts](#card-3-progress) |
 | 4 | Full-page and settings forms: the forms under [Full-page and settings forms](#full-page-and-settings-forms-card-4). | – |
 
 Cards 2 to 4 lower the ceilings with `npm run lint:ui-chrome:baseline` and
@@ -2496,6 +2496,10 @@ She added:
 
 Decided on 2026-12-31:
 
+- Small is 448 px for a question or up to three short controls. Ordinary is 768 px
+  for a form or a list of records. Sections use 1,024 px. A shared delete prompt
+  chooses between small and ordinary according to the records it displays.
+- A dialog uses the title bar for its name. A short form needs no second heading.
 - "Create ticket", "Add category" and other names for saving a record become "Save" or "Save
   changes". A button that does something else, such as Send, Import or Convert, keeps its name and
   stands where Save stands. "Create + View ticket" is "Save and open", at the far left.
@@ -2533,7 +2537,6 @@ They show a sketch. The strip of links at the top of each picture is not part of
 |---|---|---|
 | Do wizards and delete confirmations join `FormActions`? | 18 and 31 footers | No. Back and Next, or Delete, are not a Save and Cancel pair. They keep their buttons, at today's count |
 | What heads a drawer? | 28 headings | Hold them at today's count until there is a shared drawer header |
-| Which step does a dialog take that is at neither, such as a short question or a wide table? | 146 are narrower than 768 px, 34 are 896 px or over 1,024 | – |
 | Does the help of a settings field move behind the icon too? | Every `SettingsField` with `help` | Yes, with card 4 |
 
 ### Starting totals for dialogs and forms
@@ -2736,405 +2739,591 @@ The first four go when the viewer gets a look for record pages.
 
 ### Create and edit dialogs (card 3)
 
+#### Card 3 progress
+
+The first columns below preserve the original audit. The last column records the current
+implementation in source order, one line per dialog. **Changed** means this card edited
+the file. **Existing** includes the reference forms from card 2 and untouched components.
+**Form**, **fields** and **actions** indicate shared components. **Controls** means the
+dialog contains inputs without a local field wrapper. A child can supply its own form or
+buttons. **Guard** flags an explicit condition on the primary action, including permission,
+loading and prerequisite checks. **Label** and **heading** flag remaining markup for review.
+These are source counts. A row can cover a form, an import step, a table or a preview.
+
+| Area | Dialogs | Small | Ordinary | Sections | Custom width | Audit files edited |
+|---|---:|---:|---:|---:|---:|---:|
+| Billing | 86 | 9 | 64 | 7 | 6 | 78 of 78 |
+| Tickets | 39 | 12 | 25 | 2 | 0 | 29 of 34 |
+| Clients | 20 | 3 | 11 | 5 | 1 | 17 of 22 |
+| Projects | 38 | 10 | 25 | 2 | 1 | 31 of 34 |
+| Assets | 35 | 15 | 20 | 0 | 0 | 28 of 32 |
+| Inventory | 33 | 0 | 31 | 0 | 2 | 20 of 20 |
+| Scheduling | 11 | 3 | 7 | 1 | 0 | 10 of 10 |
+| Other | 190 | 20 | 142 | 5 | 23 | 121 of 153 |
+| Total | 452 | 72 | 325 | 22 | 33 | 334 of 383 |
+
+The scan found 452 shared dialog tags in 358 application files, including
+the additional rows below. It excludes tests, UI kit examples, the shared implementations
+and the separate agreement dialog component. Each scanned tag supplies a title.
+284 contain a `Form` directly. 39 contain an input with no direct `Form`.
+The remaining raw labels and body headings include group labels, list entries, previews
+and import steps. A field that depends on a choice still mounts only when applicable.
+The table reports source structure. It does not certify that every error, button state
+or dismiss guard works in a running app.
+
+| Exceptions and review points | Reason |
+|---|---|
+| Availability settings | Each tab has its own save action. A fixed height keeps the tabs still while loading a technician. |
+| Stock receipts, stock counts, template status columns | Each row validates independently. Its actions stay next to the row. |
+| Work item picker, calendar connections | Embedded forms own their actions inside the picker or connection flow. |
+| Entra CIPP, mapping and shared directory, Microsoft email setup | Connection tests, link checks and reloads precede the final operation. These flows still use custom controls. |
+| Contact, client, task, ticket and price book imports, migration jobs, export, batch duplicate | File mapping, preview or multi-step actions retain their navigation. |
+| Two-factor prompts, service principal keys, co-managed disclosure | Code verification, key issuance and audience review keep dedicated actions. |
+| Delete status, clear history, remove licenses, revoke auto-pay, secrets | Destructive or revocation prompts keep their safeguards. |
+| Asset assignment | Contact pickers apply changes on selection. Unassign stays separate. |
+| Equipment acceptance, packing, bulk printing and materials | Eligibility and scanning steps depend on the records selected. |
+| Asset schema editor, holder picker, portal configuration and tag picker | These child editors also render outside dialogs. Some still use manual labels. |
+| Guard rows below | Some primary actions still depend on loading, access, available records, import selection or a server preview. Verify that field errors alone never disable Save. |
+
+| Repository ceiling | Before | Current |
+|---|---:|---:|
+| `ui-raw-label` | 703 | 450 |
+| `ui-error-text` | 432 | 365 |
+| `ui-dialog-footer` | 367 | 112 |
+| `ui-dialog-heading` | 160 | 95 |
+| `ui-required-mark` | 63 | 45 |
+| `ui-native-date` | 25 | 16 |
+| `ui-overlay-spacing` | 1003 | 900 |
+| `ui-raw-button` | 573 | 570 |
+| `ui-editor-look` | 6 | 6 |
+| `requiredStar` | 160 | 88 |
+
+Before is the first integration of the shared form and spacing branches at `8228423cb4`.
+The current totals include later upstream merges. Page fields in mixed files and drawer
+headings remain in scope for their own audits. The existing form components own editor
+appearance, pinned summaries and dismiss guards.
+
+#### Project status and confirmation checks
+
+| First browser checks | What to check |
+|---|---|
+| Phase row and Edit project | Open task statuses, change a status and check dismissal with unsaved edits. Both use `ProjectTaskStatusSettings`. |
+| Task status library | Create and edit a status, leave the name empty, follow its summary link, then open Choose icon. |
+| Status columns | Check Delete status with affected tasks, the move target and the confirmation action. The scope chip and column list do not own separate dialog shells. |
+| Template task statuses | Check the replacement action and chooser in `TemplateStatusManager`. |
+| Shared confirmations | Check a plain question and an unblocked delete at 448 px. Affected or blocking records need 768 px, wrapping names and an internally scrolling list. |
+
+No runtime was provided for this pass. The browser pipeline still needs to check light
+and dark themes, a 390 px viewport, a failed save while scrolled, and the X, Escape and
+backdrop guards. The remaining examples are grouped here for comparison.
+
+| Package | Examples |
+|---|---|
+| Billing | Create custom contract line, Add discount |
+| Tickets | Assign selected tickets, Close ticket |
+| Clients | New client |
+| Projects | Add new project |
+| Assets | Quick add asset with automatic and manual tags, then a custom asset type |
+| Inventory | Add purchase order |
+| Scheduling | Schedule entry |
+| Other | New password, Create authorization bundle, portal support ticket |
+
+#### Width and footer exceptions
+
+Custom widths remain on the following tables, previews, editors and multi-step surfaces.
+The compact and expanded Quick Ask overlay uses two widths. The wizard navigation and
+destructive actions retain their own verbs. A wide surface that contains an editable
+form still needs review before its width can be considered final.
+
+| Area | Custom width in source | Dialogs |
+|---|---|---|
+| billing | `max-w-4xl` | `AddContractLinesDialog`, `QuoteDetail #2`, `ServiceSelectionDialog`, `PriceChangeRolloutDialog`, `RateReviewDialog` |
+| client-portal | `max-w-4xl` | `ClientDocumentsPage`, `TicketDetails #2` |
+| clients | `max-w-4xl` | `ContactBentoLayout #1` |
+| ee | `max-w-4xl` | `QuickAskOverlay`, `EntraDiagnosticsDialog`, `EntraSharedDirectoryEditorDialog`, `WorkflowRunDialog`, `ExpressionEditorField`, `InputMappingEditor`, `WorkflowTextTemplateEditor` |
+| ee workflows | `max-w-4xl` | `EventsCatalogV2 #1`, `EventsCatalogV2 #2`, `EventsCatalogV2 #3` |
+| integrations | `max-w-4xl` | `OutboundEmailDiagnosticsDialog` |
+| inventory | `max-w-4xl` | `CycleCountsManager #2`, `SalesOrderDetail #1` |
+| notifications | `max-w-4xl` | `ApplyEmailBrandingDialog #1`, `TemplateVariableReference` |
+| onboarding | `max-w-4xl` | `OnboardingWizard` |
+| projects | `max-w-4xl` | `TemplateCreationWizard` |
+| ee | `max-w-5xl` | `UpdatePatchSection` |
+| server | `max-w-5xl` | `PriceBookImportDialog` |
+| billing | `max-w-6xl` | `ErroredSyncOpsDialog` |
+| documents | `max-w-6xl` | `DocumentStorageCard` |
+| ee | `max-w-6xl` | `XcitiumDeviceBrowser` |
+| notifications | `max-w-6xl` | `EmailTemplates #1` |
+| surveys | `max-w-6xl` | `TemplateList` |
+| notifications | `max-w-[92rem]` | `EmailTemplates #2` |
+
+#### Shared effects outside a single dialog
+
+- Plain shared confirmations open at the small width.
+- Shared delete prompts use ordinary width for lists, where long record names wrap.
+- The custom asset attribute editor also shows shared labels, required marks and field errors when embedded in asset editing.
+- Schedule entry fields use the same controls when the entry opens in a drawer.
+- The task status editor also appears in Edit project.
+- Project template fields that share required label translations use the field mark.
+- Contact details editors use shared labels in their parent forms.
+- Quick Ask uses its title bar and X in both modes.
+- Usage configuration keeps its standalone title and uses the section heading inside a shared form.
+
+New validation and section copy is present in the locale files. German wording and
+product terminology still need human review.
+
+#### Checkbox, radio and typeface handoff
+
+The file scan below uses the initial integration tree. It includes controls and type
+styles outside the dialog in mixed files. The current dialog scan found no literal
+checkbox or radio inputs in the scanned tags. Review identifiers, code, keys, units and
+values separately in the files with remaining monospace. No new lint rule is added here.
+
+| Area | Raw choices before | Monospace before | Monospace inside dialogs now |
+|---|---|---|---|
+| assets | `QuickAddAsset` | `AssetDashboardClient`, `AssociatedAssets`, `QuickAddAsset`, `AssetAuditDetail`, `AssetNumberingSettings`, `AssetTypesManager` | – |
+| auth | – | `PolicyTwoFactorFlow` | `PolicyTwoFactorFlow` |
+| billing | `InvoicePreviewPanel`, `SendInvoiceEmailDialog`, `GrantHourBlockDialog`, `QuickAddProduct`, `ServiceCategoriesSettings`, `ServiceTypeSettings` | `AutomaticInvoices`, `AccountingExportsTab`, `ScheduleTable`, `QuickAddProduct` | `AccountingExportsTab`, `QuickAddProduct` |
+| client-portal | `UserManagementSettings` | `AppointmentsPage` | `AppointmentsPage` |
+| clients | `MergeClientsDialog` | `ClientBillingSchedule` | `ClientBillingSchedule` |
+| ee | – | `CredentialsScreen`, `EntityCredentialsSection`, `ProductMarketplacePanel`, `AccountManagement`, `ExtensionDetailsModal`, `EntraDirectConsentDialog`, `WorkflowDesigner`, `WorkflowRunDialog` | `AccountManagement`, `ExtensionDetailsModal`, `EntraDirectConsentDialog`, `WorkflowDesigner`, `WorkflowRunDialog` |
+| ee calendar | – | `CalendarIntegrationsSettings` | – |
+| ee workflows | – | `EventsCatalogV2` | `EventsCatalogV2` |
+| integrations | `EmailSenderRoutingCards`, `RmmAlertAutomationSettings` | `AccountingMappingDialog`, `GmailDiagnosticsDialog`, `MicrosoftProfileFormDialog` | `AccountingMappingDialog`, `GmailDiagnosticsDialog`, `MicrosoftProfileFormDialog` |
+| inventory | – | `CycleCountsManager`, `ImportOpeningBalances`, `KitManager`, `LoanersManager`, `PurchaseOrdersManager`, `SalesOrderDetail`, `StockUnitsManager`, `TransfersManager`, `UnitHistoryDialog`, `VendorPriceList` | `CycleCountsManager`, `ImportOpeningBalances`, `PurchaseOrdersManager`, `SalesOrderDetail`, `TransfersManager`, `UnitHistoryDialog`, `VendorPriceList` |
+| notifications | – | `EmailTemplates`, `TemplateVariableReference` | `EmailTemplates` |
+| opportunities | – | `TmOnePagerDialog` | `TmOnePagerDialog` |
+| projects | `PhaseTaskImportDialog`, `ProjectMaterialsDrawer` | `ProjectStagingPage` | – |
+| reference-data | `ConflictResolutionDialog` | – | – |
+| server | `InteractionTypeSettings` | `ExternalSystemsSettings`, `AllowedDownloadHostsCard`, `MigrationJobsHome`, `SecretDialog`, `SecretsManagement`, `AdminWebhooksSetup` | `SecretDialog`, `SecretsManagement`, `AdminWebhooksSetup` |
+| tickets | `BulkSetDueDateDialog`, `TicketImportDialog`, `BoardsSettings`, `CategoriesSettings`, `TicketProperties` | `CommentMetadataDebugModal` | `CommentMetadataDebugModal` |
+
+#### Additional dialog files
+
+| Component | Card 3 |
+|---|---|
+| `packages/client-portal/src/components/settings/ClientDetailsSettings.tsx` | Existing<br>ordinary |
+| `packages/client-portal/src/components/tickets/TicketDetails.tsx` | Changed<br>ordinary<br>custom |
+| `packages/clients/src/components/clients/ClientDetails.tsx` | Existing<br>ordinary |
+| `packages/documents/src/components/DocumentStorageCard.tsx` | Changed<br>custom |
+| `ee/server/src/components/chat/Chat.tsx` | Existing<br>ordinary |
+| `ee/server/src/components/settings/extensions/ExtensionDetailsModal.tsx` | Existing<br>ordinary · label |
+| `ee/server/src/components/settings/integrations/NinjaOneIntegrationSettings.tsx` | Changed<br>ordinary |
+| `ee/server/src/components/tickets/SynthesizeConversation.tsx` | Changed<br>ordinary · fields · actions · guard |
+| `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx` | Changed<br>ordinary<br>ordinary<br>ordinary<br>ordinary · form · actions |
+| `packages/ee/src/components/licensing/ReduceLicensesModal.tsx` | Changed<br>small |
+| `packages/integrations/src/components/csv/CSVExportLockResetPanel.tsx` | Changed<br>ordinary · form · actions · guard |
+| `packages/onboarding/src/components/steps/TicketingConfigStep.tsx` | Changed<br>ordinary · heading |
+| `packages/projects/src/components/PhaseListItem.tsx` | Changed<br>ordinary · actions |
+| `packages/projects/src/components/ProjectDetailsEdit.tsx` | Changed<br>small<br>ordinary |
+| `packages/projects/src/components/project-templates/TemplateEditor.tsx` | Changed<br>ordinary |
+| `server/src/components/settings/profile/ApiKeysSetup.tsx` | Existing<br>ordinary |
+| `server/src/components/co-managed/CoManagedRequesterTaskConversation.tsx` | Changed<br>ordinary |
+| `server/src/components/co-managed/CoManagedUpgradePurchase.tsx` | Existing<br>ordinary |
+| `packages/tickets/src/components/ticket/conversation/TicketConversationShareDialog.tsx` | Changed<br>ordinary · form · actions |
+| `packages/tickets/src/components/templates/TicketTemplateEditor.tsx` | Changed<br>ordinary · form · actions |
+
+#### Original audit with current implementation
+
 Dialogs with fields, one row for each file.
 
-| Dialog | Title | Width | Labels | Required | Validation | Footer | Headings | Other fields | Count |
-|---|---|---|---|---|---|---|---|---|---|
-| `assets: AssetAssigneeRow` | Assign this asset | 448 | 1/0/0 | 0/0/0 | toast; Save + Save off | named, Cancel last, sticky | – | – | foot 1 |
-| `assets: AssetDashboardClient` † | Set asset status; Set asset location; Delete selected assets; Assign to contact; Add to group | 448 (2), 512 (3) | 1/0/2 | 0/0/0 | toast; server + Save off | named, sticky (2); delete, sticky; named, Cancel last, sticky; FormActions, sticky | – | – | foot 4, label 2 |
-| `assets: AssetSignedInUserRow` | Map signed-in user to a contact | 448 | 1/0/0 | 0/0/0 | toast; Save | none here | – | – | 0 |
-| `assets: AssociatedAssets` | Add asset | 768 | 0/0/1 | 0/0/0 | toast; Save | named, sticky | – | – | foot 1, label 1 |
-| `assets: audits/AssetAuditDetail` | Complete audit; Cancel audit; Add unexpected asset | 448 (2), 576 | 0/0/0 | 0/0/0 | – | named, body (2); Close only, body | – | – | foot 3 |
-| `assets: audits/StartAuditDialog` | Start site audit | 512 | 1/4/0 | 0/0/0 | – | named, body | – | – | foot 1 |
-| `assets: checkouts/CheckInDialog` | Check in asset | 448 | 4/0/0 | 0/0/0 | toast; Save | named, sticky | – | – | foot 1 |
-| `assets: checkouts/CheckOutDialog` | Transfer asset / Check out asset | 512 | 3/1/0 | 0/0/0 | toast; Save + Save off | named, sticky | – | DatePicker | foot 1 |
-| `assets: checkouts/CheckoutRequestControls` | Reject checkout request | 448 | 1/0/0 | 0/0/0 | toast; server | named, sticky | – | – | foot 1 |
-| `assets: checkouts/EditExpectedCheckinDialog` | Edit expected check-in | 448 | 0/0/0 | 0/0/0 | toast; Save | FormActions, sticky | – | DatePicker | 0 |
-| `assets: checkouts/MarkAcceptedDialog` | Mark checkout accepted | 448 | 1/0/0 | 0/0/0 | toast; Save + Save off | Save, sticky | – | – | foot 1 |
-| `assets: CreateTicketFromAssetButton` | Create ticket from asset | 768 | 6/0/0 | 0/0/0 | toast; server + Save off | named, sticky | – | – | foot 1 |
-| `assets: custody/CustodyDialogs` † | (from data) | 576 | 3/4/0 | 0/0/0 | red border; Save | Save, sticky | – | – | foot 1 |
-| `assets: LabelFirstAssetIntake` | Label-first intake | 768 | 1/0/1 | 0/0/0 | – | named, body | – | – | label 1, foot 1 |
-| `assets: licenses/LicenseFormDialog` | Edit license / Create license | 672 | 13/2/1 | 2/0/0 | – | Save, sticky | – | DatePicker ×2, NumericInput, CurrencyInput | foot 1, label 1 |
-| `assets: licenses/LicenseSeatCheckInDialog` | Check in seat | 448 | 1/0/0 | 0/0/0 | – | named, sticky | – | – | foot 1 |
-| `assets: MaintenanceCommandCenter` † | Select an asset; Skip maintenance | 768 (2) | 0/2/0 | 0/0/0 | toast; server + Save off | Close only, sticky; wizard, sticky | – | – | foot 2 |
-| `assets: MaintenanceCompletionDialog` | Complete maintenance | 768 | 1/2/0 | 0/0/0 | – | named, sticky | – | **browser date** | foot 1, date 1 |
-| `assets: QuickAddAsset` † | Quick add asset | 480 | 1/0/25 | 2/0/10 | red border, box 3, toast; Save + Save off | named, sticky | h3 | CurrencyInput | label 25, foot 1, head 1 |
-| `assets: settings/AssetNumberingSettings` † | Edit client prefix / Add client prefix | 512 | 1/0/1 | 0/0/0 | box 2; Save + Save off | FormActions, sticky | – | – | label 1 |
-| `assets: settings/AssetStatusesManager` | Edit status / Add status | 512 | 0/0/2 | 0/0/0 | toast; Save + Save off | FormActions, sticky | – | – | label 2 |
-| `assets: settings/AssetTypesManager` | Edit asset type / Add asset type; Delete asset type | 672, 768 | 0/3/0 | 0/0/0 | box 3; Save | Save, sticky; delete, sticky | – | NumericInput | foot 2 |
-| `assets: settings/RemoteAccessLinksManager` † | Edit remote access link / Add remote access link | 576 | 0/0/2 | 0/0/0 | toast; Save | FormActions, sticky | – | – | label 2 |
-| `assets: tabs/CreateMaintenanceScheduleDialog` | Edit maintenance schedule / Schedule maintenance | 768 | 1/9/0 | 5/0/12 | box 1; Save | Save, sticky | – | DatePicker, NumericInput | foot 1 |
-| `assets: tabs/EditAssetSoftwareDialog` | Add software / Edit software | 768 | 0/5/0 | 0/0/0 | – | FormActions, sticky | – | DatePicker | 0 |
-| `assets: tabs/RelatedAssetsTab` | Link asset | 768 | 0/0/2 | 0/0/0 | toast; server + Save off | named, sticky | – | – | foot 1, label 2 |
-| `auth: PolicyTwoFactorFlow` | none | 448 | 0/0/0 | 0/0/0 | box 1; server + Save off | named, body | h2 | – | head 1, foot 1 |
-| `auth: settings/policy/RoleManagement` | … (read-only); Create new role; Edit role | 768 (3) | 0/6/2 | 0/0/1 | toast; Save + Save off | none here; named, body; FormActions, body | – | – | label 2 |
-| `auth: TwoFA` | none | 384 | 0/0/0 | 0/0/0 | – | none here | h2 | – | head 1 |
-| `billing: accounting/AccountingExportsTab` | New accounting export; Accounting export batch | 768 (2) | 0/7/0 | 0/0/0 | toast; Save | named, sticky; none here | – | DatePicker ×2 | foot 1 |
-| `billing: accounting/QuickBooksUnmappedItemsDialog` | Unmapped QuickBooks items | 672 | 0/0/0 | 0/0/0 | box 1; typing | Save, sticky | – | – | foot 1 |
-| `billing: AutomaticInvoices` † | Reverse recurring invoice; Invoice preview | 768 (2) | 2/0/0 | 0/0/0 | box 3; Save + Save off | delete, sticky; named, sticky | h4 ×5, h3 | – | head 6, foot 2, err 1 |
-| `billing: contract-lines/ContractLineServiceForm` | Edit service configuration | 896 | 0/0/1 | 0/0/0 | – | none here | – | **browser date** | label 1, date 1 |
-| `billing: contract-lines/EditContractLineServiceQuantityDialog` | Edit service quantity | 768 | 0/0/2 | 0/0/0 | box 1; Save | FormActions, body | – | NumericInput, CurrencyInput | label 2, err 1 |
-| `billing: contract-lines/TemplateLineServiceForm` | Edit service configuration | 672 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | NumericInput | foot 1 |
-| `billing: ContractLineDialog` † | Edit contract line preset / Add contract line preset | 768 | 3/17/0 | 1/0/8 | red border, box 1; Save | Save, sticky | h3 ×5, h4 | NumericInput ×3, CurrencyInput ×3 | foot 1, head 6 |
-| `billing: contracts/AddContractLinesDialog` | Add contract lines from presets | 896 | 0/0/0 | 0/0/0 | box 1; Save | named, sticky | – | – | foot 1 |
-| `billing: contracts/ContractDialog` | Edit contract / New contract | sections | `FormField` | `required` | field, pinned box | FormActions, sticky | `FormSection` | DatePicker ×2, NumericInput ×2, CurrencyInput | 0, done in card 2 |
-| `billing: contracts/ContractDiscounts` | Edit discount / Add discount | 512 | 0/11/0 | 2/0/0 | box 2; Save | FormActions, sticky | – | **browser date** ×2, NumericInput ×2, CurrencyInput | date 2 |
-| `billing: contracts/ContractLineEditDialog` | Edit contract line: … / Unnamed line | 448 | 1/4/0 | 0/0/0 | box 1; Save | FormActions, sticky | h4 ×2 | CurrencyInput | head 2 |
-| `billing: contracts/ContractLineRateDialog` | Set custom rate for … | 448 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | CurrencyInput | foot 1 |
-| `billing: contracts/ContractPlanRateDialog` | Set custom rate for … | 448 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | CurrencyInput | foot 1 |
-| `billing: contracts/ContractWizard` † | Contract created / Edit contract / Create new contract | 896 | 1/0/0 | 0/0/0 | red border, box 1, toast; Save | Close only, sticky | – | – | foot 1, err 1 |
-| `billing: contracts/CreateCustomContractLineDialog` † | Create custom contract line | 768 | 2/20/0 | 1/0/6 | red border, box 2; Save | named, sticky | h3 ×6, h4 | **browser date** ×2, NumericInput ×3, CurrencyInput ×3 | foot 1, head 7, date 2 |
-| `billing: contracts/PricingScheduleDialog` | Edit pricing schedule / Add pricing schedule | 512 | 3/7/0 | 0/5/0 | box 1; Save | Save, sticky | – | DatePicker ×2, NumericInput, CurrencyInput | foot 1, star 5 |
-| `billing: contracts/UsageLegacyTransitionDialog` | Set up recurring seats / Report a period count | 768 | 0/0/1 | 0/0/0 | box 1; server | named, sticky | – | **browser date** | foot 2, label 1, date 1 |
-| `billing: credits/AddCreditButton` | Add credit | 768 | 2/1/0 | 1/1/0 | box 1; Save + Save off | named, body | – | DatePicker, CurrencyInput | star 1, foot 1 |
-| `billing: credits/EditCreditExpirationDialog` | none | 768 | 0/0/0 | 0/0/0 | box 1; Save | FormActions, body | h2 | DatePicker | head 1 |
-| `billing: credits/ExpireCreditDialog` | none | 768 | 0/1/0 | 0/0/0 | box 2; server | delete, body | h2 | – | head 1, foot 1 |
-| `billing: credits/TransferCreditDialog` | none | 768 | 1/2/0 | 1/1/0 | box 1; server + Save off | named, body | h2 | CurrencyInput | head 1, star 1, foot 1 |
-| `billing: EditContractLineServiceQuantityDialog` | Edit quantity for … | 425 | 0/1/0 | 0/0/0 | field 1, box 1; typing + Save + Save off | Save, body | – | NumericInput | err 2, foot 1 |
-| `billing: hour-blocks/AdjustHourBlockDialog` | Adjust remaining hours | 768 | 0/2/0 | 0/0/0 | box 1; Save | named, body | – | NumericInput | foot 1 |
-| `billing: hour-blocks/EditExpirationDialog` | Edit expiration | 768 | 0/1/0 | 0/0/0 | box 1; Save | Save, body | – | DatePicker | foot 1 |
-| `billing: hour-blocks/GrantHourBlockDialog` | Grant hour block | 768 | 0/6/1 | 0/0/0 | box 1; Save + Save off | named, body | – | DatePicker, NumericInput, CurrencyInput | label 1, foot 1 |
-| `billing: hour-blocks/ManuallyExpireHourBlockDialog` | Expire hour block | 768 | 0/1/0 | 0/0/0 | box 1; Save | delete, body | – | – | foot 1 |
-| `billing: hour-blocks/SellHourBlockDialog` | Sell hour block | 768 | 0/6/1 | 0/0/0 | box 1; Save + Save off | named, body | – | DatePicker, NumericInput, CurrencyInput | label 1, foot 1 |
-| `billing: hour-blocks/VoidHourBlockDialog` | Void hour block | 768 | 0/1/0 | 0/0/0 | box 1; Save | delete, body | – | – | foot 1 |
-| `billing: invoicing/AlgaPayDelegationStatusBanner` | Withdraw invoice from AlgaPay; Mark AlgaPay discrepancy reconciled | 448 (2) | 2/0/0 | 0/0/0 | box 1; server + Save off | delete, sticky; Save, sticky | – | – | foot 2 |
-| `billing: invoicing/InvoicePaymentsDialog` † | Payments — … / Payments | 672 | 2/0/0 | 0/0/0 | box 1; server + Save off | Close only, sticky | – | – | foot 1 |
-| `billing: invoicing/InvoicePreviewPanel` † | Apply credit; Use accounting system tax; Void invoice | 768 (3) | 1/0/1 | 0/0/0 | box 5; server + Save off | none here; named, body; delete, body | – | – | foot 2, label 1 |
-| `billing: invoicing/ProjectBillingReviewTab` † | Hold … entries / Hold entry | 768 | 0/0/0 | 0/0/0 | box 1, toast; server + Save off | named, sticky | – | – | foot 1 |
-| `billing: invoicing/RecordPaymentDialog` | Record payment — … / Record payment | 512 | 4/0/2 | 1/0/0 | box 1; Save | named, sticky | – | DatePicker, CurrencyInput | foot 1, label 2 |
-| `billing: invoicing/SendInvoiceEmailDialog` | Send invoice email | 672 | 0/0/4 | 0/0/0 | red border, box 1, toast; server | named, sticky | h3 | – | foot 1, label 4, head 1, err 1 |
-| `billing: payments/AlgaPayCollectionsPanel` | Withdraw invoice from AlgaPay | 448 | 1/0/0 | 1/0/0 | box 1; Save + Save off | delete, sticky | – | – | foot 1 |
-| `billing: payments/AlgaPayRefundDialog` | Issue AlgaPay refund | 512 | 3/0/0 | 2/0/0 | box 1; server | delete, sticky | – | CurrencyInput | foot 1 |
-| `billing: payments/AlgaPayReviewQueuePanel` | Resolve reconciliation conflict | 448 | 1/0/0 | 1/0/0 | box 1; server + Save off | Save, sticky | – | – | foot 1 |
-| `billing: project-billing/BillingSetupWizard` | Enable project billing | 768 | 0/7/0 | 0/0/0 | toast; server | named, sticky | – | CurrencyInput ×2 | foot 1 |
-| `billing: project-billing/ProjectBillingView` | Edit billing terms | 768 | 0/2/0 | 0/0/0 | toast; Save | FormActions, sticky | – | CurrencyInput | 0 |
-| `billing: project-billing/ScheduleEntryDialog` | Edit schedule entry / Add milestone or deposit | 768 | 2/8/0 | 0/0/0 | toast; server | Save, sticky | – | DatePicker, CurrencyInput, NumericInput | foot 1 |
-| `billing: project-billing/ScheduleTable` | Recalculate project total; Hold entry | 768 (2) | 0/1/0 | 0/0/0 | toast; server | named, sticky (2) | – | – | foot 2 |
-| `billing: quotes/QuoteDetail` † | Conversion preview; Quote preview; Approve quote / Request changes | 768 (2), 896 | 0/0/1 | 0/0/0 | red border, box 3; Save + Save off | named, sticky (2); Close only, sticky | h3 ×4, h4 | – | foot 3, head 6, label 1 |
-| `billing: quotes/QuoteForm` † | Send quote to client; Approve quote / Request changes; Conversion preview | 768 (3) | 0/0/18 | 0/0/0 | box 6, toast; Save + Save off | named, sticky (3) | h3 ×4, h4 | rich text, DatePicker ×2 | err 1, label 18, foot 3, head 6 |
-| `billing: quotes/QuoteMarkAcceptedDialog` | Mark quote as accepted | 768 | 0/0/1 | 0/0/0 | – | named, sticky | – | – | foot 1, label 1 |
-| `billing: quotes/QuoteSendDialog` | Send quote to client | 768 | 0/0/4 | 0/0/0 | – | named, sticky | – | – | foot 1, label 4 |
-| `billing: settings/billing/CostRatesSettings` | Cost rate; Worked time exists in this range | 768 (2) | 0/4/0 | 0/0/0 | toast; server + Save off | FormActions, sticky; wizard, sticky | – | DatePicker ×2, CurrencyInput | foot 2 |
-| `billing: settings/billing/PriceChangeRolloutDialog` | Service usage / Price change rollout | 896 | 0/0/1 | 0/0/0 | box 1; server | wizard, sticky | – | DatePicker | foot 1, label 1 |
-| `billing: settings/billing/QuickAddProduct` † | Edit product / Add product | 768 | 1/0/28 | 0/0/6 | box 1, toast; Save | Save, sticky | – | CurrencyInput ×2, NumericInput ×2 | label 28, foot 1, err 1 |
-| `billing: settings/billing/QuickAddService` | Add new service | 550 | 0/9/1 | 2/0/8 | red border, box 3, toast; Save + Save off | Save, sticky | – | CurrencyInput, NumericInput ×2 | foot 1, err 2, label 1 |
-| `billing: settings/billing/RateReviewDialog` † | Rate review | 896 | 0/0/0 | 0/0/0 | box 1; server | named, sticky | – | – | foot 1 |
-| `billing: settings/billing/ServiceCatalogManager` † | Edit service | 768 | 1/0/9 | 1/0/2 | box 2, toast; Save | FormActions, sticky | – | CurrencyInput, NumericInput ×2 | err 2, label 9 |
-| `billing: settings/billing/ServiceCategoriesSettings` | Edit service category / Add service category; Import standard service categories; Resolve import conflicts | 768 (3) | 0/3/3 | 0/0/2 | box 2, toast; Save | Save, sticky; named, sticky (2) | – | NumericInput | foot 3, label 3 |
-| `billing: settings/billing/ServiceTypeSettings` | Edit custom service type / Add custom service type; Import standard service types; Resolve import conflicts | 768 (3) | 0/1/6 | 2/0/5 | red border, box 1, toast; Save | FormActions, sticky; named, sticky (2) | h4 | NumericInput ×2 | label 6, foot 2, head 1 |
-| `billing: settings/tax/CatalogTaxRateBackfill` | Apply default tax rate | 672 | 0/0/1 | 0/0/0 | box 1, toast; server + Save off | named, sticky | – | – | foot 1, label 1 |
-| `billing: settings/tax/TaxComponentEditor` | Edit tax component / Add tax component; Delete tax component | 768 (2) | 0/6/0 | 0/0/5 | field 3, toast; Save | FormActions, body; delete, body | – | DatePicker ×2, NumericInput ×2 | err 3 |
-| `billing: settings/tax/TaxHolidayManager` | Edit tax holiday / Add tax holiday; Delete tax holiday | 768 (2) | 0/3/0 | 0/0/12 | field 3, toast; Save | FormActions, body; delete, body | – | DatePicker ×2 | err 3 |
-| `billing: settings/tax/TaxRateDialog` | Edit tax rate / Add new tax rate | 768 | 0/5/0 | 0/0/8 | red border, box 2; Save | Save, sticky | – | DatePicker ×2, NumericInput | foot 1 |
-| `billing: settings/tax/TaxRegionDialog` | Edit tax region / Add new tax region | 768 | 0/3/0 | 0/0/0 | field 2, toast; Save | FormActions, body | – | – | err 2 |
-| `billing: settings/tax/TaxThresholdEditor` † | Edit tax bracket / Add tax bracket; Delete tax bracket | 768 (2) | 0/4/0 | 0/0/3 | field 3, box 2, toast; Save | FormActions, body; delete, body | – | CurrencyInput, NumericInput ×3 | err 3 |
-| `billing: ticket/QuickInvoiceTicketDialog` | Quick invoice this ticket | 672 | 0/0/3 | 0/0/0 | box 2; Save + Save off | named, Cancel middle, sticky | h3 ×4 | – | foot 1, head 4, label 3 |
-| `billing: UsageTracking` | Edit usage record / Add usage record | 768 | 0/5/1 | 0/1/0 | box 1; Save + Save off | Save, sticky | – | DatePicker, NumericInput | foot 1, label 1, star 1 |
-| `client-portal: appointments/RequestAppointmentModal` † | Edit appointment request / Request appointment | 768 | 2/0/2 | 0/1/0 | box 1; Save + Save off | wizard, sticky | – | – | label 2, star 1, foot 1 |
-| `client-portal: assets/ClientEquipmentPage` | Accept … / Decline … | 768 | 2/0/0 | 0/0/0 | box 2; Save | Save, body | – | – | foot 1 |
-| `client-portal: billing/AlgaPayPaymentMethodsPanel` † | Revoke auto-pay consent; AlgaPay hosted setup link | 448, 512 | 2/1/0 | 0/0/0 | box 1; Save | delete, body; named, body | – | CurrencyInput, NumericInput | foot 2 |
-| `client-portal: billing/QuoteLinkDecisionPanel` † | Reject quote | 768 | 3/0/0 | 1/0/0 | box 2; Save + Save off | named, sticky | – | – | foot 1 |
-| `client-portal: settings/UserManagementSettings` † | Deactivate user and dispose of open work | 512 | 0/6/2 | 0/0/0 | box 1; Save + Save off | delete, sticky | – | – | foot 1, label 2 |
-| `client-portal: tickets/ClientAddTicket` | Create support ticket | 768 | 0/0/0 | 0/0/0 | box 1, toast; Save | named, sticky | – | rich text | foot 1 |
-| `clients: clients/AlgaPayBillingProfileAutopay` † | AlgaPay hosted setup link; Revoke AlgaPay auto-pay consent | 512, 448 | 2/1/0 | 0/0/0 | toast; Save | named, body; delete, body | – | CurrencyInput, NumericInput | foot 2 |
-| `clients: clients/ClientAutopaySettings` † | Card setup link | 512 | 1/0/0 | 0/0/0 | toast; server + Save off | none here | – | – | 0 |
-| `clients: clients/ClientBillingSchedule` | Billing schedule | 768 | 0/0/0 | 0/0/0 | toast; Save | Save, sticky | – | DatePicker ×2 | foot 1 |
-| `clients: clients/ClientContractDialog` | Edit contract assignment / Assign contract to client | 448 | 2/5/0 | 0/0/0 | box 1; Save | Save, sticky | h4 ×2 | DatePicker ×2, NumericInput ×2 | foot 1, head 2 |
-| `clients: clients/ClientLocations` | Edit location / Add new location | 672 | 2/14/0 | 2/3/6 | red border, box 1; Save | Save, sticky | – | – | foot 1, star 3 |
-| `clients: clients/ClientsImportDialog` | Import clients | 1024 | 0/0/0 | 0/0/1 | box 2; typing + Save off | other file, sticky | h3 ×2 | – | foot 1, head 2, err 1 |
-| `clients: clients/contact-groups/ContactGroupFormDialog` | Edit contact group / Create contact group | 768 | 4/3/0 | 1/0/0 | toast; Save + Save off | Save, body | h4 | – | head 1, foot 1 |
-| `clients: clients/MergeClientsDialog` † | Merge a client into this one | 672 | 2/0/4 | 0/0/0 | red border, toast; server + Save off | wizard, Cancel last, body | – | DatePicker | label 4, foot 1 |
-| `clients: clients/QuickAddClient` | Add new client | 768 | 1/14/0 | 0/0/2 | field 9, box 4, toast; leaving + Save + Save off | named, sticky | – | – | foot 1, err 11 |
-| `clients: contacts/ContactsImportDialog` † | Import contacts | 1024 | 0/0/0 | 0/0/4 | box 2; typing + Save off | other file, sticky | h3 ×2 | – | foot 1, head 2, err 1 |
-| `clients: contacts/QuickAddContact` | Add new contact | 768 | 0/6/0 | 2/0/4 | field 4, box 3; leaving + Save | named, sticky | h2, h4 | – | head 2, foot 1, err 4 |
-| `clients: interactions/QuickAddInteraction` | Edit interaction / New interaction | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | rich text, DateTimePicker ×2, NumericInput ×2 | 0, done in card 2 |
-| `documents: FolderManager` | Create new folder | 768 | 0/0/1 | 0/0/0 | – | named, sticky | – | – | foot 1, head 1, label 1 |
-| `documents: FolderSelectorModal` |  | 768 | 0/0/1 | 0/0/0 | box 1, toast; Save + Save off | named, sticky | h4 | – | foot 3, head 2, label 1, err 1 |
-| `documents: kb/KBImportDialog` | Import articles | 512 | 0/0/2 | 0/0/0 | box 1, toast; server | named, Cancel middle, sticky | – | – | foot 1, err 1, label 2 |
-| `documents: ShareLinkDialog` | Share link | 768 | 1/4/0 | 0/0/0 | toast; server + Save off | Close only, body | – | DateTimePicker, NumericInput | foot 1 |
-| `ee workflows: automation-hub/CreateWorkflowDialog` | Create new workflow | 512 | 1/0/1 | 0/0/0 | field 1; Save | named, sticky | – | – | foot 1, err 1, label 1 |
-| `ee workflows: automation-hub/EventsCatalogV2` † | Event details; Payload schema; Metrics · …; Simulate · …; Define custom event | 896 (4), 768 | 9/0/1 | 2/1/0 | box 2, toast; Save + Save off | Close only, sticky (3); named, sticky (2) | – | DateTimePicker, DatePicker ×3, NumericInput | label 1, star 1, foot 5 |
-| `ee workflows: automation-hub/WorkflowScheduleDialog` † | Edit schedule / Create schedule | 1024 | 9/0/7 | 2/5/0 | field 4, box 5; Save | Save, sticky | – | DateTimePicker ×2, DatePicker, TimePicker, NumericInput ×2 | star 5, err 7, label 7, foot 1 |
-| `ee: billing/MarketplaceBillingIssueQueueTab` | Acknowledge billing issue / Resolve billing issue; Map subject — … / Map offer — … / Map subject | 512 (2) | 0/4/0 | 2/0/0 | box 1; Save + Save off | Save, sticky (2) | – | – | foot 2 |
-| `ee: chat/QuickAskOverlay` | (from data) | 896 | 0/0/0 | 0/0/0 | – | named, body | – | – | 0 |
-| `ee: credentials/CredentialFormDialog` † | Edit password / New password | 512 | 1/11/0 | 0/0/0 | box 1; Save + Save off | FormActions, sticky | – | NumericInput | 0 |
-| `ee: credentials/CredentialRestrictDialog` | Password access | 512 | 2/0/0 | 0/0/0 | box 1; Save + Save off | Save, sticky | – | – | foot 1 |
-| `ee: layout/RightSidebarContent` | Rename chat | 448 | 1/0/0 | 0/0/0 | red border, box 1; server | FormActions, sticky | – | – | err 1 |
-| `ee: licensing/ReduceLicensesModal` | Remove licenses | 500 | 0/3/0 | 0/0/0 | red border, box 1, toast; Save + Save off | wizard, sticky | – | NumericInput | foot 1 |
-| `ee: marketplace/MarketplacePricingPoliciesPanel` | New version for … / Create pricing policy | 512 | 1/10/0 | 4/0/0 | box 2, toast; Save | Save, sticky | – | **browser date**, NumericInput, CurrencyInput | foot 1, date 1 |
-| `ee: marketplace/ProductMarketplacePanel` † | Link supplier offer; Record manual wholesale cost — … | 512, 448 | 0/18/0 | 5/0/0 | box 2, toast; Save + Save off | Save, sticky (2) | – | **browser date** ×2, CurrencyInput | date 2, foot 2 |
-| `ee: service-principals/ServicePrincipalDialog` | Edit service principal / New service principal | 768 | 6/2/0 | 1/0/0 | box 1, toast; Save | FormActions, sticky | – | NumericInput ×2 | err 1 |
-| `ee: service-principals/ServicePrincipalKeysDialog` | API keys for … | 768 | 1/0/0 | 0/0/0 | toast; server | none here | – | – | 0 |
-| `ee: settings/account/CancellationFeedbackModal` | Cancel subscription? | 576 | 2/0/0 | 0/0/0 | box 1, toast; Save | delete, sticky | – | – | foot 1 |
-| `ee: settings/integrations/entra/EntraDiagnosticsDialog` † | Entra diagnostics | 896 | 3/0/0 | 0/0/0 | red border, box 1; server | named, sticky | – | – | foot 1, err 1 |
-| `ee: settings/integrations/entra/EntraMappingRemapDialog` | Remap … | 576 | 1/2/0 | 0/0/0 | box 2; Save | named, sticky | – | – | foot 1, err 2 |
-| `ee: settings/integrations/entra/EntraMappingUnmapDialog` | Unmap … | 576 | 1/1/0 | 0/0/0 | box 1; Save | delete, sticky | – | – | foot 1, err 1 |
-| `ee: settings/integrations/entra/EntraSharedDirectoryEditorDialog` † | Manage clients for … | 896 | 0/9/0 | 0/0/0 | box 1; Save + Save off | Save, sticky | – | – | foot 1, err 1 |
-| `ee: settings/integrations/EntraCippConnectDialog` | Reconnect CIPP / Connect CIPP | 768 | 0/6/0 | 0/0/0 | box 2; Save + Save off | named, sticky | – | – | foot 1, head 1 |
-| `ee: settings/integrations/MarketplaceIntegrationSettings` | Add marketplace connection; Add source — … / Add source | 512, 448 | 0/9/0 | 6/0/0 | box 1; Save + Save off | Save, sticky; named, sticky | – | – | foot 2 |
-| `ee: settings/integrations/salesbuildr/SalesbuildrMappingManager` | Link … | 768 | 0/0/0 | 0/0/0 | box 2; Save | Close only, sticky | – | – | foot 1 |
-| `ee: settings/integrations/salesbuildr/SalesbuildrOpportunityConflictDialog` | Review … | 768 | 3/0/0 | 1/0/0 | box 1; server + Save off | named, sticky | – | – | foot 1 |
-| `ee: settings/integrations/UniFiCredentialsPanel` † | Replace key: …; Rename key | 768 (2) | 0/4/3 | 0/0/0 | box 1; server + Save off | named, body (2) | – | – | label 3, foot 2 |
-| `ee: settings/policy/PolicyManagement` † | Create authorization bundle | 512 | 3/0/10 | 0/0/0 | box 1; Save + Save off | named, sticky | – | – | label 10, foot 1 |
-| `ee: workflow-designer/expression-editor/ExpressionEditorField` † | Edit expression | 896 | 0/1/0 | 0/0/0 | box 2; parent | Close only, sticky | – | – | err 2, foot 1 |
-| `ee: workflow-designer/mapping/InputMappingEditor` † | Edit … | 896 | 0/0/0 | 0/0/0 | field 1, box 1; typing + Save | Save, sticky | – | NumericInput | foot 1, err 2 |
-| `ee: workflow-designer/WorkflowRunDialog` † | Run workflow | 896 | 8/0/3 | 2/1/0 | field 1, box 2, toast; Save + Save off | named, sticky | – | DateTimePicker, DatePicker, NumericInput | label 3, star 1, foot 1, err 2 |
-| `ee: workflow-designer/WorkflowRunList` † |  |  | 1/0/0 | 0/0/0 | toast; server + Save off |  | – | – | 0 |
-| `ee: workflow-run-studio/WorkflowRunDetailsPanel` |  |  | 3/0/0 | 0/0/0 | red border, box 10, toast; server |  | – | – | err 10 |
-| `ee: workflows/createFromTicket/CreateWorkflowFromTicketDialog` | Create workflow from ticket | 512 | 6/0/0 | 1/0/0 | box 1; Save | named, sticky | legend | – | foot 1 |
-| `integrations: accounting-mappings/AccountingMappingDialog` | (from data) | 768 | 0/6/0 | 5/0/0 | box 1; Save | Save, sticky | – | – | foot 1, err 1 |
-| `integrations: email/admin/EmailSenderRoutingCards` † | Add sender | 768 | 0/7/1 | 0/0/0 | field 2, box 1; Save + Save off | named, sticky | – | – | foot 1, err 3, label 1 |
-| `integrations: email/admin/OutboundEmailDiagnosticsDialog` | Outbound email diagnostics | 896 | 0/2/0 | 0/0/0 | field 1, box 3; server | Close only, sticky | – | – | foot 1, err 2 |
-| `integrations: settings/integrations/MicrosoftEmailSetupDialog` | Set up Microsoft | 672 | 0/8/0 | 0/0/0 | box 1; server + Save off | wizard, sticky | – | – | foot 1 |
-| `integrations: settings/integrations/MicrosoftProfileFormDialog` | Create Microsoft app registration / Edit Microsoft app registration | 768 | 2/5/0 | 0/0/0 | box 1; Save | Save, sticky | – | – | foot 1 |
-| `integrations: settings/integrations/RmmAlertAutomationSettings` † | (from data) (2) | 672, 576 | 3/25/2 | 0/0/2 | field 1, box 1; Save + Save off | Save, sticky (2) | – | DateTimePicker ×2, TimePicker ×2, NumericInput | foot 2, label 2, err 1 |
-| `integrations: settings/integrations/telephony/ThreecxIntegrationSettings` † | Complete contact from 3CX | 768 | 7/8/0 | 1/0/0 | box 1; Save + Save off | Save, body | – | NumericInput | foot 1 |
-| `inventory: ClientStockPoolsSection` |  |  | 1/0/0 | 1/0/0 | toast; Save |  | – | NumericInput | 0 |
-| `inventory: CycleCountsManager` | Start a cycle count; Count — … / Count | 768, 896 | 3/0/0 | 0/0/0 | toast; Save + Save off | named, body; Close only, body | – | NumericInput | foot 2 |
-| `inventory: ImportOpeningBalances` | Import opening balances | 768 | 2/0/2 | 0/0/0 | box 4, toast; server + Save off | named, sticky | – | – | foot 1, label 2 |
-| `inventory: KitManager` † | Create kit | 768 | 11/0/1 | 6/0/0 | box 2, toast; Save + Save off | Save, sticky | – | NumericInput ×2, CurrencyInput ×2 | foot 1, label 1 |
-| `inventory: LoanersManager` | Loan out a unit; Return loaner; Extend loan | 768 (3) | 3/3/1 | 2/0/0 | toast; server + Save off | Save, body (3) | – | DatePicker ×2 | label 1, foot 3 |
-| `inventory: PoLandedCostDialog` | Landed cost — … / Landed cost | 768 | 4/0/0 | 0/0/0 | toast; server | named, body | – | CurrencyInput | foot 1 |
-| `inventory: PurchaseOrdersManager` | Add purchase order; Receive … / Receive purchase order | 768 (2) | 5/1/1 | 2/0/0 | toast; Save | Save, body; Close only, body | – | DatePicker, NumericInput ×2, CurrencyInput | label 1, foot 2 |
-| `inventory: rma/NewWarrantyClaimDialog` | New warranty claim | 768 | 5/0/1 | 2/0/0 | box 1; Save | Save, body | – | – | label 1, err 1, foot 1 |
-| `inventory: rma/RmaWarrantyPanel` † | (from data) | 768 | 23/0/0 | 8/0/0 | toast; server + Save off | Save, body | – | DatePicker, CurrencyInput | foot 1 |
-| `inventory: RmaManager` | Open RMA; Receive return; Send to vendor; RMA … | 768 (4) | 6/0/0 | 3/0/0 | toast; server | Save, body (3); none here | – | – | foot 3 |
-| `inventory: SalesOrderDetail` | Sales order … / Sales order; Fulfill — … / Fulfill; Confirm vendor shipment — … / Confirm shipment; Create drop-ship PO — … | 896, 768 (3) | 3/0/2 | 0/0/0 | toast; server | named, body (4) | h3 | NumericInput | head 1, foot 4, label 2 |
-| `inventory: SalesOrdersManager` | Add sales order | 768 | 4/1/4 | 0/0/0 | toast; server | FormActions, body | – | DatePicker, NumericInput, CurrencyInput | label 4 |
-| `inventory: StockLocationsManager` | Edit location / Add location; Stock at … / Stock | 768 (2) | 5/0/1 | 1/0/0 | toast; server | Save, body; none here | – | – | label 1, foot 1 |
-| `inventory: StockOverview` † | Receive stock; Stock levels — … | 768 (2) | 5/0/0 | 4/0/0 | field 1, toast; Save | Save, sticky; named, body | – | NumericInput, CurrencyInput | foot 2, err 1 |
-| `inventory: StockUnitsManager` | Restock a returned unit | 768 | 7/0/1 | 3/0/0 | toast; server | Save, body | – | NumericInput, CurrencyInput | label 1, foot 1 |
-| `inventory: TransfersManager` | Dispatch transfer; Van load list | 768 (2) | 4/0/3 | 2/0/2 | toast; server + Save off | Save, body; named, body | – | NumericInput ×2 | label 3, foot 2 |
-| `inventory: VendorBillsManager` | Add vendor bill; Bill … — … / Bill | 768, 672 | 3/0/0 | 1/0/0 | toast; server | Save, body; Close only, body | – | – | foot 2 |
-| `inventory: VendorPriceList` | Price list — … / Price list | 768 | 6/0/0 | 0/0/0 | toast; server | Close only, body | – | CurrencyInput, NumericInput | foot 1 |
-| `inventory: VendorsManager` | Edit vendor / Add vendor | 768 | 6/0/0 | 1/0/0 | toast; server + Save off | FormActions, body | – | – | 0 |
-| `jobs: monitoring/ClearJobHistoryButton` | Clear job history | 768 | 2/0/0 | 0/0/0 | field 1, toast; typing | delete, body | – | NumericInput | foot 1 |
-| `list-views: ListViewSaveDialog` | Save as new view / Manage view | 448 | 2/0/0 | 0/0/0 | field 1; Save | FormActions, sticky | – | – | err 1 |
-| `marketing: CampaignDialog` | Edit campaign / New campaign | 768 | 4/0/0 | 1/0/0 | toast; server + Save off | Save, body | – | DatePicker ×2 | foot 1 |
-| `marketing: CaptureFormDialog` | Edit form / New capture form | 768 | 6/0/0 | 2/0/0 | field 1, toast; server + Save off | Save, body | – | – | foot 1 |
-| `marketing: ChannelDialog` | Edit channel / New channel | 768 | 4/0/0 | 2/0/0 | toast; server + Save off | Save, body | – | – | foot 1 |
-| `marketing: ContentEditorDialog` | Edit content / New content | 672 | 4/0/0 | 1/0/0 | toast; server + Save off | Save, body | – | – | foot 1 |
-| `marketing: CreatePostDialog` | New post | 768 | 3/0/0 | 1/0/0 | toast; server + Save off | named, body | – | DateTimePicker | foot 1 |
-| `marketing: EnrollContactDialog` | Enroll contact | 768 | 1/0/0 | 0/0/0 | toast; server + Save off | named, body | – | – | foot 1 |
-| `marketing: MarkPublishedDialog` | Mark published | 768 | 1/0/0 | 0/0/0 | toast; server | named, body | – | – | foot 1 |
-| `marketing: ReschedulePostDialog` | Reschedule post | 768 | 0/0/0 | 1/0/0 | toast; server + Save off | named, body | – | DateTimePicker | foot 1 |
-| `marketing: SequenceDialog` | Edit sequence / New sequence | 672 | 4/0/0 | 1/0/0 | toast; server + Save off | Save, body | – | NumericInput | foot 1 |
-| `msp-composition: clients/MspClientAssets` | Asset group; New group | 672, 448 | 0/0/2 | 0/0/0 | – | none here; Save, sticky | – | – | foot 1, label 2 |
-| `msp-composition: reports/ScheduleReportDialog` | Edit scheduled report / Schedule this report | 768 | 12/8/0 | 0/0/0 | box 1; Save | Save, sticky | – | TimePicker | foot 2, err 1 |
-| `msp-composition: tickets/ReceiveEquipmentDialog` † | Equipment received | 448 | 1/4/0 | 0/0/0 | – | named, body | – | – | foot 1 |
-| `notifications: settings/ApplyEmailBrandingDialog` | Apply branding to templates; Preview: … | 896, 768 | 3/1/0 | 0/0/0 | red border, box 3; server + Save off | named, sticky; Close only, sticky | – | – | err 3, foot 2 |
-| `notifications: settings/EmailTemplates` | Standard template: …; Edit custom template: … | 1152, 1472 | 0/8/0 | 3/0/0 | red border, box 1; Save | named, sticky; FormActions, sticky | – | – | err 1, foot 1 |
-| `notifications: settings/TemplateVariableReference` | Email template variable reference | 896 | 0/0/0 | 0/0/0 | – | Close only, sticky | – | – | foot 1 |
-| `opportunities: detail/OpportunityDetailHost` | Link an existing quote; Delete opportunity; Mark won | 768 (3) | 0/5/0 | 0/0/0 | toast; server + Save off | named, body (2); delete, body | – | DatePicker | foot 3 |
-| `opportunities: dialogs/CompleteActionDialog` | Done. What happens next? | 768 | 3/0/0 | 2/0/0 | – | wizard, sticky | – | DatePicker | foot 1 |
-| `opportunities: dialogs/CreateOpportunityDialog` | New opportunity | 768 | 3/3/0 | 5/0/0 | – | named, sticky | – | DatePicker ×2 | foot 1 |
-| `opportunities: dialogs/DeclareStageDialog` | Evidence for … / Move to … | 768 | 1/0/0 | 0/0/0 | – | Save, body | – | – | foot 1 |
-| `opportunities: dialogs/DraftEditorDialog` | Follow-up draft | 768 | 3/0/0 | 0/0/0 | toast; server + Save off | named, body | – | – | foot 1 |
-| `opportunities: dialogs/EditOpportunityDialog` | Edit opportunity | 768 | 2/0/0 | 3/0/0 | – | FormActions, body | – | DatePicker ×2 | 0 |
-| `opportunities: dialogs/LoseOpportunityDialog` | Mark lost | 768 | 3/0/0 | 1/0/0 | – | delete, body | – | – | foot 1 |
-| `opportunities: dialogs/StepEditorDialog` | Edit step / Add a step | 768 | 4/4/0 | 1/0/0 | – | FormActions, sticky | – | DateTimePicker, DatePicker | 0 |
-| `projects: BulkAddTagsToTasksDialog` | Add tags to selected tasks | 448 | 0/0/0 | 0/0/0 | box 1; server | named, body | – | – | foot 1 |
-| `projects: BulkAssignDialog` | Assign tasks | 448 | 0/0/0 | 0/0/0 | – | named, body | – | – | foot 1 |
-| `projects: BulkMoveTaskDialog` | Move tasks | 512 | 0/0/0 | 0/0/0 | toast; server + Save off | named, body | – | – | foot 1 |
-| `projects: ConvertAdHocToProjectTaskDialog` | Convert to project task | 512 | 0/0/3 | 0/0/0 | toast; server + Save off | wizard, sticky | – | – | foot 1, label 3 |
-| `projects: CreateTaskFromTicketDialog` | Create task from ticket | 512 | 1/0/3 | 0/0/0 | toast; server + Save off | named, sticky | – | – | foot 1, label 3 |
-| `projects: DuplicateTaskDialog` | Duplicate task | 512 | 0/4/0 | 0/0/0 | toast; server + Save off | named, body | – | – | foot 1 |
-| `projects: LinkTicketToTaskDialog` | Link ticket to task | 512 | 0/0/3 | 0/0/0 | toast; server + Save off | named, body | – | – | label 3, foot 1 |
-| `projects: MoveTaskDialog` | Move task | 512 | 0/0/0 | 0/0/0 | toast; server + Save off | named, body | – | – | foot 1 |
-| `projects: PhaseQuickAdd` | Add phase | 672 | 0/0/3 | 0/0/1 | red border, box 1, toast; Save | FormActions, sticky | – | DatePicker ×2 | label 3 |
-| `projects: PhaseTaskImportDialog` † | Projects | 1024 | 1/0/7 | 0/0/0 | box 7; typing + Save off | other file, sticky | h3 ×4, h4 ×2 | – | foot 1, head 6, err 1, label 7 |
-| `projects: PrefillFromTicketDialog` | Prefill from ticket | 576 | 1/0/5 | 0/0/0 | toast; server + Save off | named, body | – | – | label 5, foot 1 |
-| `projects: project-templates/ApplyTemplateDialog` | Create project from template | 768 | 6/2/5 | 0/0/8 | box 2; Save + Save off | named, sticky | h3 | DatePicker | foot 1, label 5, head 1 |
-| `projects: project-templates/CreateTemplateDialog` | Create template from project | 600 | 6/0/5 | 0/0/4 | toast; Save + Save off | named, sticky | – | – | foot 1, label 5 |
-| `projects: project-templates/TemplateStatusManager` | Task status columns | 512 | 0/0/1 | 0/0/0 | toast; server + Save off | Close only, body | h4 | – | label 1, head 1, foot 1 |
-| `projects: project-templates/TemplateTaskForm` | Edit task / Add task | 672 | 0/11/0 | 0/0/2 | red border, box 1, toast; Save + Save off | Save, sticky | h3 ×2 | rich text, NumericInput ×3 | foot 1, err 1, head 2 |
-| `projects: ProjectMaterialsDrawer` † | Edit product; Review product invoices | 768 (2) | 0/11/1 | 0/0/0 | box 1, toast; Save + Save off | FormActions, sticky; named, Cancel middle, sticky | – | CurrencyInput ×2, NumericInput | err 1, foot 1, label 1 |
-| `projects: ProjectQuickAdd` | Add new project | 600 | 0/0/8 | 0/0/6 | red border, box 1, toast; Save | named, sticky | – | DatePicker ×2, NumericInput | foot 1, label 8 |
-| `projects: ProjectTaskExportDialog` | Projects | 512 | 2/0/0 | 0/0/0 | box 1, toast; server | named, sticky | h3 ×3 | – | foot 1, head 3 |
-| `projects: RemoveTeamDialog` | Switch team assignment / Remove team assignment | 768 | 0/0/1 | 0/0/0 | – | named, sticky | – | – | foot 1, label 1 |
-| `projects: SendStatusUpdateDialog` | Send status update | 672 | 1/0/0 | 0/0/0 | red border, box 1, toast; server + Save off | Save, sticky | h3 | – | foot 1, err 1, head 1 |
-| `projects: settings/projects/TenantProjectTaskStatusSettings` | Edit status / Create status | 768 | 2/0/3 | 1/0/0 | toast; Save + Save off | Save, body | h3, h4 | – | label 3, foot 2, head 2 |
-| `projects: staging/AddClientItemsDialog` | Projects | 768 | 0/5/0 | 0/0/0 | box 1; Save | named, body | – | NumericInput | foot 1 |
-| `projects: staging/BoxFormDialog` | Edit box … / New box | 768 | 0/5/0 | 0/0/0 | box 1; Save | Save, body | – | – | foot 1 |
-| `projects: staging/PackBoxDialog` | Projects | 768 | 0/0/0 | 0/0/0 | box 1; server + Save off | named, body | – | NumericInput | foot 1 |
-| `projects: staging/ProjectStagingPage` † | Change quantity | 768 | 1/0/0 | 0/0/0 | box 1, toast; server + Save off | FormActions, body | – | NumericInput | 0 |
-| `projects: staging/ReserveStagingDialog` | Projects | 768 | 1/7/0 | 0/0/0 | box 2; server + Save off | named, body | – | NumericInput, CurrencyInput | foot 1 |
-| `projects: staging/StagingBulkPrintDialog` | Projects | 768 | 2/2/0 | 0/0/0 | box 1; server | named, body | – | – | foot 1 |
-| `projects: status-columns/DeleteStatusColumnDialog` | Delete status | 384 | 0/0/0 | 0/0/0 | – | delete, body | – | – | foot 1 |
-| `projects: TaskForm` † | Add new task / Edit task; Discard changes | 768 (2) | 1/0/13 | 1/0/1 | red border, box 4, toast; Save + Save off | other file, sticky; none here | – | rich text, DatePicker ×2, NumericInput | label 13 |
-| `projects: TaskTicketLinks` † | Link existing ticket | 576 | 2/0/5 | 0/0/0 | toast; server + Save off | named, sticky | – | – | foot 1, label 5 |
-| `reference-data: dialogs/ConflictResolutionDialog` | Resolve import conflicts | 768 | 0/0/3 | 0/0/0 | – | named, sticky | h3 | NumericInput | foot 1, head 1, label 3 |
-| `reference-data: dialogs/StatusDialog` | Edit status / Add new status | 512 | 2/0/2 | 2/0/0 | toast; server | Save, sticky | – | NumericInput | foot 1, label 2 |
-| `reference-data: settings/PrioritySettings` † | Edit priority / Add new priority; Import standard priorities | 512 (2) | 0/0/4 | 2/0/0 | toast; Save | Save, sticky; named, sticky | – | NumericInput | foot 2, label 4 |
-| `scheduling: schedule/AvailabilitySettings` | Availability settings | 896 | 3/23/0 | 0/0/0 | box 1, toast; Save + Save off | none here | h3 ×7 | TimePicker ×2, NumericInput ×6 | head 7 |
-| `scheduling: schedule/EntryPopup` † | Appointment request / View entry / Edit entry / Schedule … / New entry | 640 | 7/5/8 | 0/0/10 | box 3, toast; Save + Save off | none here | – | DateTimePicker ×2, DatePicker, NumericInput ×2 | label 8, err 1 |
-| `scheduling: schedule/sharing/GroupCalendarDialog` | Manage group calendar / New group calendar | 512 | 0/3/0 | 0/0/0 | box 1; Save | Save, Cancel middle, sticky | – | – | foot 1 |
-| `scheduling: settings/time-entry/TimePeriodForm` | Create new time period / Edit time period; Confirm delete | 768 (2) | 2/2/0 | 0/0/0 | box 1; Save + Save off | Save, Cancel middle, sticky; delete, sticky | – | DatePicker ×2 | foot 2, err 1 |
-| `scheduling: time-management/approvals/ApprovalActions` | Reject time sheet; Request changes | 768 (2) | 1/0/0 | 0/0/0 | – | named, sticky (2) | – | – | foot 2 |
-| `scheduling: time-management/time-entry/time-sheet/AddWorkItemDialog` | Add work item | 768 | 0/0/0 | 0/0/0 | – | none here | – | – | 0 |
-| `server: co-managed/CoManagedAssignmentField` | MSP assignment | 768 | 2/0/0 | 0/0/0 | field 1; server + Save off | Save, Cancel middle, sticky | – | – | foot 1, err 1 |
-| `server: co-managed/CoManagedDelegatedAdministration` | Approve delegated access; (from data) | 768 (2) | 3/2/0 | 0/0/0 | box 1; server + Save off | Save, sticky; FormActions, sticky | – | – | foot 1 |
-| `server: co-managed/CoManagedHandoffDialog` | (from data) | 768 | 1/0/0 | 1/0/0 | box 2; server + Save off | Save, sticky | – | – | foot 1, err 2 |
-| `server: co-managed/CoManagedThreadDisclosure` | Change thread audience | 768 | 1/0/0 | 0/0/0 | field 1; server + Save off | Save, sticky | – | – | foot 1, err 1 |
-| `server: layout/VendorSupportDialog` | Submit a ticket to Nine Minds | 768 | 3/0/0 | 2/0/0 | red border; Save | named, body | – | – | foot 1 |
-| `server: search/CommandPalette` | Command palette | 672 | 0/0/0 | 0/0/0 | – | none here | – | – | 0 |
-| `server: settings/billing/PriceBookImportDialog` | New price book from CSV | 1024 | 0/6/0 | 0/0/0 | box 2; Save + Save off | named, body | h3 | DatePicker | foot 1, head 1 |
-| `server: settings/billing/PriceBooksTab` | Make price book active again | 768 | 0/2/0 | 0/0/0 | box 1, toast; server + Save off | named, body | h3 ×2 | DatePicker | head 2, foot 1 |
-| `server: settings/general/ChecklistTemplatesSettings` † | Duplicate to client; Edit checklist template / Add checklist template | 768 (2) | 1/9/0 | 1/0/0 | box 3, toast; Save + Save off | named, sticky; Save, sticky | – | – | foot 2 |
-| `server: settings/general/ExternalSystemsSettings` | Edit external system / Add external system | 448 | 0/3/0 | 0/0/0 | box 2, toast; Save | FormActions, sticky | – | – | 0 |
-| `server: settings/general/InteractionTypeSettings` | Import standard interaction types; Resolve import conflicts | 768 (2) | 0/0/4 | 0/0/0 | box 1, toast; server | named, sticky (2) | h4 | – | foot 2, label 4, head 1 |
-| `server: settings/general/QuickAddInteractionType` | Edit interaction type / Create interaction type | 576 | 0/3/0 | 0/0/0 | red border, box 1; Save | Save, sticky | h4 | NumericInput | foot 1, head 1 |
-| `server: settings/mcp/AllowedDownloadHostsCard` † | Add allowed download host | 768 | 0/2/0 | 0/0/0 | – | named, body | – | – | foot 1 |
-| `server: settings/migrations/MigrationJobsHome` † | Start a migration / Match columns to fields / Upload migration package | 768 | 0/10/0 | 0/0/0 | box 2; Save + Save off | wizard, body | – | – | foot 1 |
-| `server: settings/migrations/NewExportDialog` | New export | 768 | 0/2/0 | 0/0/0 | box 2; server | named, body | – | – | foot 1 |
-| `server: settings/secrets/SecretDialog` | Edit secret / New secret | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | – | 0, done in card 2 |
-| `server: settings/secrets/SecretsManagement` | Delete secret | 768 | 0/0/1 | 0/0/0 | toast; server + Save off | delete, sticky | – | – | foot 1, label 1 |
-| `server: settings/security/AdminWebhooksSetup` † | Webhook secret; Edit inbound webhook / Create inbound webhook; Send test request; Signing secret; Edit webhook / Create webhook | 768 (4), 672 | 23/0/6 | 5/1/0 | red border, box 5; Save + Save off | Close only, body (2); Save, body (2); named, body | h3 ×7, h4 ×4, h5 ×3 | NumericInput | foot 5, head 14, label 6, star 1, err 1 |
-| `sla: BusinessHoursSettings` | Edit schedule / Create schedule; Add holiday | 768 (2) | 0/8/0 | 0/0/8 | box 2, toast; Save + Save off | Save, body (2) | – | TimePicker ×2, DatePicker | 0 |
-| `tickets: BulkAddTagsDialog` | Add tags to selected tickets | 448 | 0/0/0 | 0/0/0 | box 1; server | named, body | – | – | foot 1 |
-| `tickets: BulkAssignTicketsDialog` | Assign selected tickets | 448 | 0/0/0 | 0/0/0 | box 2; Save | named, body | – | – | foot 1 |
-| `tickets: BulkBundleDialog` | Bundle tickets | 672 | 0/0/1 | 0/0/0 | box 1, toast; server + Save off | named, body | – | – | label 1, foot 1 |
-| `tickets: BulkChangeStatusDialog` | Change status for selected tickets | 448 | 1/1/0 | 1/0/0 | box 1; server | Save, body | – | – | foot 1 |
-| `tickets: BulkHandoffDialog` | Hand to client IT / Hand to MSP | 512 | 2/0/0 | 1/0/0 | box 1, toast; Save + Save off | named, sticky | – | – | foot 1 |
-| `tickets: BulkSetDueDateDialog` | Set due date for selected tickets | 448 | 0/0/2 | 0/0/0 | box 1; server | Save, body | – | – | label 2, foot 1 |
-| `tickets: QuickAddCategory` | New category | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | – | 0, done in card 2 |
-| `tickets: QuickAddTicket` | Duplicate ticket #… / New ticket | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | rich text, DateTimePicker | 0, done in card 2 |
-| `tickets: recurring/AddRecurringClientsDialog` | Add clients | 448 | 0/0/0 | 0/0/0 | box 1; server | Close only, sticky | – | – | foot 1 |
-| `tickets: recurring/RecurringClientOverridesDialog` † | Settings for … | 672 | 1/2/0 | 0/0/0 | box 2; Save + Save off | FormActions, sticky | h3 | – | head 1 |
-| `tickets: settings/BoardsSettings` † | Import standard boards; Resolve import conflicts; ITIL information | 768 (3) | 1/44/3 | 3/1/0 | field 1, box 4, toast; Save + Save off | named, sticky (2); Close only, sticky | h3 ×2, h4 ×5 | NumericInput ×4 | star 1, err 2, foot 3, label 3, head 7 |
-| `tickets: settings/CategoriesSettings` | Copy categories to another board; Edit category; Import standard categories; Resolve import conflicts | 672, 768 (3) | 0/5/6 | 0/0/4 | box 2, toast; Save + Save off | named, sticky (3); Save, sticky | – | NumericInput | foot 4, label 6 |
-| `tickets: ticket/BatchDuplicateTicketDialog` | Duplicate #… for contacts / Duplicate for contacts | 768 | 2/1/0 | 0/0/0 | box 4; Save + Save off | wizard, sticky | h3 | – | foot 1, err 1, head 1 |
-| `tickets: ticket/CommentItem` † | Reschedule comment | 448 | 0/2/0 | 0/0/0 | – | Save, sticky | – | rich text, DateTimePicker | editor 1, foot 1 |
-| `tickets: ticket/NewTicketConversationDialog` | New conversation | 448 | 1/1/0 | 0/0/0 | box 1; Save | named, sticky | – | – | foot 1, err 1 |
-| `tickets: ticket/TicketChargeEditDialog` | Edit ticket charge | 448 | 0/2/0 | 1/0/0 | toast; Save + Save off | FormActions, sticky | – | NumericInput | 0 |
-| `tickets: ticket/TicketDetails` † | Close the ticket now?; Change the ticket contact? / Remove the ticket contact?; This ticket can't be closed yet; none | 768 (3), 512 | 1/2/0 | 0/0/0 | toast; Save + Save off | named, body (2); Save, body; delete, body | h2 ×3 | – | foot 4, head 3 |
-| `tickets: ticket/TicketExternalLinksSection` | Edit external link / Add external link | 512 | 0/4/0 | 0/0/0 | box 2; Save | Save, sticky | – | – | err 2, foot 1 |
-| `tickets: ticket/TicketProperties` † | Switch team assignment / Remove team assignment | 768 | 1/0/4 | 0/0/0 | – | delete, sticky | – | – | foot 1, label 4 |
-| `tickets: ticket/TicketResolutionDialog` | Close ticket | 672 | 1/1/0 | 1/0/0 | – | named, sticky | – | rich text | foot 1 |
-| `tickets: ticket/TicketResponsibilityControl` | Hand to client IT | 512 | 2/0/0 | 1/0/0 | toast; server + Save off | named, sticky | – | – | foot 1 |
-| `tickets: TicketExportDialog` | Export tickets | 512 | 1/0/0 | 0/0/0 | box 1, toast; server | named, sticky | h3 ×2 | – | foot 1, head 2 |
-| `tickets: TicketImportDialog` † | Import tickets | 1024 | 0/0/3 | 0/0/0 | box 5; typing + Save off | wizard, sticky | h3 ×4 | – | label 3, foot 1, head 4, err 1 |
-| `tickets: TicketingDashboard` † | Move selected tickets; Delete selected tickets | 768 (2) | 0/1/0 | 0/0/0 | box 2, toast; Save + Save off | named, sticky; delete, sticky | – | – | foot 2 |
-| `user-activities: MoveToGroupSubmenu` | New group | 768 | 0/0/0 | 0/0/0 | – | named, body | – | – | foot 1 |
+| Dialog | Title | Width | Labels | Required | Validation | Footer | Headings | Other fields | Count | Card 3 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `assets: AssetAssigneeRow` | Assign this asset | 448 | 1/0/0 | 0/0/0 | toast; Save + Save off | named, Cancel last, sticky | – | – | foot 1 | Changed<br>small · fields |
+| `assets: AssetDashboardClient` † | Set asset status; Set asset location; Delete selected assets; Assign to contact; Add to group | 448 (2), 512 (3) | 1/0/2 | 0/0/0 | toast; server + Save off | named, sticky (2); delete, sticky; named, Cancel last, sticky; FormActions, sticky | – | – | foot 4, label 2 | Changed<br>small · form · actions<br>small · form · actions<br>ordinary<br>small · fields<br>small · form · actions |
+| `assets: AssetSignedInUserRow` | Map signed-in user to a contact | 448 | 1/0/0 | 0/0/0 | toast; Save | none here | – | – | 0 | Changed<br>small · fields |
+| `assets: AssociatedAssets` | Add asset | 768 | 0/0/1 | 0/0/0 | toast; Save | named, sticky | – | – | foot 1, label 1 | Changed<br>ordinary · form · actions |
+| `assets: audits/AssetAuditDetail` | Complete audit; Cancel audit; Add unexpected asset | 448 (2), 576 | 0/0/0 | 0/0/0 | – | named, body (2); Close only, body | – | – | foot 3 | Changed<br>small<br>small<br>ordinary |
+| `assets: audits/StartAuditDialog` | Start site audit | 512 | 1/4/0 | 0/0/0 | – | named, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `assets: checkouts/CheckInDialog` | Check in asset | 448 | 4/0/0 | 0/0/0 | toast; Save | named, sticky | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `assets: checkouts/CheckOutDialog` | Transfer asset / Check out asset | 512 | 3/1/0 | 0/0/0 | toast; Save + Save off | named, sticky | – | DatePicker | foot 1 | Changed<br>ordinary · form · actions |
+| `assets: checkouts/CheckoutRequestControls` | Reject checkout request | 448 | 1/0/0 | 0/0/0 | toast; server | named, sticky | – | – | foot 1 | Changed<br>small · form · actions |
+| `assets: checkouts/EditExpectedCheckinDialog` | Edit expected check-in | 448 | 0/0/0 | 0/0/0 | toast; Save | FormActions, sticky | – | DatePicker | 0 | Changed<br>small · form · actions |
+| `assets: checkouts/MarkAcceptedDialog` | Mark checkout accepted | 448 | 1/0/0 | 0/0/0 | toast; Save + Save off | Save, sticky | – | – | foot 1 | Changed<br>small · form · actions |
+| `assets: CreateTicketFromAssetButton` | Create ticket from asset | 768 | 6/0/0 | 0/0/0 | toast; server + Save off | named, sticky | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `assets: custody/CustodyDialogs` † | (from data) | 576 | 3/4/0 | 0/0/0 | red border; Save | Save, sticky | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `assets: LabelFirstAssetIntake` | Label-first intake | 768 | 1/0/1 | 0/0/0 | – | named, body | – | – | label 1, foot 1 | Changed<br>ordinary · form · actions |
+| `assets: licenses/LicenseFormDialog` | Edit license / Create license | 672 | 13/2/1 | 2/0/0 | – | Save, sticky | – | DatePicker ×2, NumericInput, CurrencyInput | foot 1, label 1 | Changed<br>ordinary · form · actions |
+| `assets: licenses/LicenseSeatCheckInDialog` | Check in seat | 448 | 1/0/0 | 0/0/0 | – | named, sticky | – | – | foot 1 | Changed<br>small · form · actions |
+| `assets: MaintenanceCommandCenter` † | Select an asset; Skip maintenance | 768 (2) | 0/2/0 | 0/0/0 | toast; server + Save off | Close only, sticky; wizard, sticky | – | – | foot 2 | Changed<br>ordinary · fields<br>ordinary · form · actions |
+| `assets: MaintenanceCompletionDialog` | Complete maintenance | 768 | 1/2/0 | 0/0/0 | – | named, sticky | – | **browser date** | foot 1, date 1 | Changed<br>ordinary · form · actions |
+| `assets: QuickAddAsset` † | Quick add asset | 480 | 1/0/25 | 2/0/10 | red border, box 3, toast; Save + Save off | named, sticky | h3 | CurrencyInput | label 25, foot 1, head 1 | Changed<br>ordinary · form · actions |
+| `assets: settings/AssetNumberingSettings` † | Edit client prefix / Add client prefix | 512 | 1/0/1 | 0/0/0 | box 2; Save + Save off | FormActions, sticky | – | – | label 1 | Changed<br>small · form · actions |
+| `assets: settings/AssetStatusesManager` | Edit status / Add status | 512 | 0/0/2 | 0/0/0 | toast; Save + Save off | FormActions, sticky | – | – | label 2 | Changed<br>small · form · actions |
+| `assets: settings/AssetTypesManager` | Edit asset type / Add asset type; Delete asset type | 672, 768 | 0/3/0 | 0/0/0 | box 3; Save | Save, sticky; delete, sticky | – | NumericInput | foot 2 | Changed<br>ordinary · form · actions · label<br>ordinary |
+| `assets: settings/RemoteAccessLinksManager` † | Edit remote access link / Add remote access link | 576 | 0/0/2 | 0/0/0 | toast; Save | FormActions, sticky | – | – | label 2 | Changed<br>small · form · actions |
+| `assets: tabs/CreateMaintenanceScheduleDialog` | Edit maintenance schedule / Schedule maintenance | 768 | 1/9/0 | 5/0/12 | box 1; Save | Save, sticky | – | DatePicker, NumericInput | foot 1 | Changed<br>ordinary · form · actions |
+| `assets: tabs/EditAssetSoftwareDialog` | Add software / Edit software | 768 | 0/5/0 | 0/0/0 | – | FormActions, sticky | – | DatePicker | 0 | Changed<br>ordinary · form · actions |
+| `assets: tabs/RelatedAssetsTab` | Link asset | 768 | 0/0/2 | 0/0/0 | toast; server + Save off | named, sticky | – | – | foot 1, label 2 | Changed<br>ordinary · form · actions |
+| `auth: PolicyTwoFactorFlow` | none | 448 | 0/0/0 | 0/0/0 | box 1; server + Save off | named, body | h2 | – | head 1, foot 1 | Changed<br>small · controls |
+| `auth: settings/policy/RoleManagement` | … (read-only); Create new role; Edit role | 768 (3) | 0/6/2 | 0/0/1 | toast; Save + Save off | none here; named, body; FormActions, body | – | – | label 2 | Changed<br>ordinary<br>ordinary · form · actions<br>ordinary · form · actions |
+| `auth: TwoFA` | none | 384 | 0/0/0 | 0/0/0 | – | none here | h2 | – | head 1 | Changed<br>small · controls |
+| `billing: accounting/AccountingExportsTab` | New accounting export; Accounting export batch | 768 (2) | 0/7/0 | 0/0/0 | toast; Save | named, sticky; none here | – | DatePicker ×2 | foot 1 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
+| `billing: accounting/QuickBooksUnmappedItemsDialog` | Unmapped QuickBooks items | 672 | 0/0/0 | 0/0/0 | box 1; typing | Save, sticky | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `billing: AutomaticInvoices` † | Reverse recurring invoice; Invoice preview | 768 (2) | 2/0/0 | 0/0/0 | box 3; Save + Save off | delete, sticky; named, sticky | h4 ×5, h3 | – | head 6, foot 2, err 1 | Changed<br>ordinary<br>ordinary · form · actions · heading |
+| `billing: contract-lines/ContractLineServiceForm` | Edit service configuration | 896 | 0/0/1 | 0/0/0 | – | none here | – | **browser date** | label 1, date 1 | Changed<br>sections · form · actions |
+| `billing: contract-lines/EditContractLineServiceQuantityDialog` | Edit service quantity | 768 | 0/0/2 | 0/0/0 | box 1; Save | FormActions, body | – | NumericInput, CurrencyInput | label 2, err 1 | Changed<br>ordinary · form · actions |
+| `billing: contract-lines/TemplateLineServiceForm` | Edit service configuration | 672 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | NumericInput | foot 1 | Changed<br>ordinary · form · actions |
+| `billing: ContractLineDialog` † | Edit contract line preset / Add contract line preset | 768 | 3/17/0 | 1/0/8 | red border, box 1; Save | Save, sticky | h3 ×5, h4 | NumericInput ×3, CurrencyInput ×3 | foot 1, head 6 | Changed<br>sections · form · actions |
+| `billing: contracts/AddContractLinesDialog` | Add contract lines from presets | 896 | 0/0/0 | 0/0/0 | box 1; Save | named, sticky | – | – | foot 1 | Changed<br>custom · form · actions |
+| `billing: contracts/ContractDialog` | Edit contract / New contract | sections | `FormField` | `required` | field, pinned box | FormActions, sticky | `FormSection` | DatePicker ×2, NumericInput ×2, CurrencyInput | 0, done in card 2 | Changed<br>sections · form · actions |
+| `billing: contracts/ContractDiscounts` | Edit discount / Add discount | 512 | 0/11/0 | 2/0/0 | box 2; Save | FormActions, sticky | – | **browser date** ×2, NumericInput ×2, CurrencyInput | date 2 | Changed<br>ordinary · form · actions |
+| `billing: contracts/ContractLineEditDialog` | Edit contract line: … / Unnamed line | 448 | 1/4/0 | 0/0/0 | box 1; Save | FormActions, sticky | h4 ×2 | CurrencyInput | head 2 | Changed<br>ordinary · form · actions |
+| `billing: contracts/ContractLineRateDialog` | Set custom rate for … | 448 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | CurrencyInput | foot 1 | Changed<br>small · form · actions |
+| `billing: contracts/ContractPlanRateDialog` | Set custom rate for … | 448 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | CurrencyInput | foot 1 | Changed<br>small · form · actions |
+| `billing: contracts/ContractWizard` † | Contract created / Edit contract / Create new contract | 896 | 1/0/0 | 0/0/0 | red border, box 1, toast; Save | Close only, sticky | – | – | foot 1, err 1 | Changed<br>sections · form |
+| `billing: contracts/CreateCustomContractLineDialog` † | Create custom contract line | 768 | 2/20/0 | 1/0/6 | red border, box 2; Save | named, sticky | h3 ×6, h4 | **browser date** ×2, NumericInput ×3, CurrencyInput ×3 | foot 1, head 7, date 2 | Changed<br>sections · form · actions |
+| `billing: contracts/PricingScheduleDialog` | Edit pricing schedule / Add pricing schedule | 512 | 3/7/0 | 0/5/0 | box 1; Save | Save, sticky | – | DatePicker ×2, NumericInput, CurrencyInput | foot 1, star 5 | Changed<br>ordinary · form · actions |
+| `billing: contracts/UsageLegacyTransitionDialog` | Set up recurring seats / Report a period count | 768 | 0/0/1 | 0/0/0 | box 1; server | named, sticky | – | **browser date** | foot 2, label 1, date 1 | Changed<br>ordinary · form · actions |
+| `billing: credits/AddCreditButton` | Add credit | 768 | 2/1/0 | 1/1/0 | box 1; Save + Save off | named, body | – | DatePicker, CurrencyInput | star 1, foot 1 | Changed<br>ordinary · form · actions |
+| `billing: credits/EditCreditExpirationDialog` | none | 768 | 0/0/0 | 0/0/0 | box 1; Save | FormActions, body | h2 | DatePicker | head 1 | Changed<br>ordinary · form · actions |
+| `billing: credits/ExpireCreditDialog` | none | 768 | 0/1/0 | 0/0/0 | box 2; server | delete, body | h2 | – | head 1, foot 1 | Changed<br>ordinary · form |
+| `billing: credits/TransferCreditDialog` | none | 768 | 1/2/0 | 1/1/0 | box 1; server + Save off | named, body | h2 | CurrencyInput | head 1, star 1, foot 1 | Changed<br>ordinary · form · actions |
+| `billing: EditContractLineServiceQuantityDialog` | Edit quantity for … | 425 | 0/1/0 | 0/0/0 | field 1, box 1; typing + Save + Save off | Save, body | – | NumericInput | err 2, foot 1 | Changed<br>small · form · actions |
+| `billing: hour-blocks/AdjustHourBlockDialog` | Adjust remaining hours | 768 | 0/2/0 | 0/0/0 | box 1; Save | named, body | – | NumericInput | foot 1 | Changed<br>ordinary · form · actions |
+| `billing: hour-blocks/EditExpirationDialog` | Edit expiration | 768 | 0/1/0 | 0/0/0 | box 1; Save | Save, body | – | DatePicker | foot 1 | Changed<br>ordinary · form · actions |
+| `billing: hour-blocks/GrantHourBlockDialog` | Grant hour block | 768 | 0/6/1 | 0/0/0 | box 1; Save + Save off | named, body | – | DatePicker, NumericInput, CurrencyInput | label 1, foot 1 | Changed<br>ordinary · form · actions |
+| `billing: hour-blocks/ManuallyExpireHourBlockDialog` | Expire hour block | 768 | 0/1/0 | 0/0/0 | box 1; Save | delete, body | – | – | foot 1 | Changed<br>ordinary · form |
+| `billing: hour-blocks/SellHourBlockDialog` | Sell hour block | 768 | 0/6/1 | 0/0/0 | box 1; Save + Save off | named, body | – | DatePicker, NumericInput, CurrencyInput | label 1, foot 1 | Changed<br>ordinary · form · actions |
+| `billing: hour-blocks/VoidHourBlockDialog` | Void hour block | 768 | 0/1/0 | 0/0/0 | box 1; Save | delete, body | – | – | foot 1 | Changed<br>ordinary · form |
+| `billing: invoicing/AlgaPayDelegationStatusBanner` | Withdraw invoice from AlgaPay; Mark AlgaPay discrepancy reconciled | 448 (2) | 2/0/0 | 0/0/0 | box 1; server + Save off | delete, sticky; Save, sticky | – | – | foot 2 | Changed<br>small · form<br>small · form · actions |
+| `billing: invoicing/InvoicePaymentsDialog` † | Payments — … / Payments | 672 | 2/0/0 | 0/0/0 | box 1; server + Save off | Close only, sticky | – | – | foot 1 | Changed<br>ordinary |
+| `billing: invoicing/InvoicePreviewPanel` † | Apply credit; Use accounting system tax; Void invoice | 768 (3) | 1/0/1 | 0/0/0 | box 5; server + Save off | none here; named, body; delete, body | – | – | foot 2, label 1 | Changed<br>ordinary<br>ordinary · form · actions<br>ordinary · form |
+| `billing: invoicing/ProjectBillingReviewTab` † | Hold … entries / Hold entry | 768 | 0/0/0 | 0/0/0 | box 1, toast; server + Save off | named, sticky | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `billing: invoicing/RecordPaymentDialog` | Record payment — … / Record payment | 512 | 4/0/2 | 1/0/0 | box 1; Save | named, sticky | – | DatePicker, CurrencyInput | foot 1, label 2 | Changed<br>ordinary · form · actions |
+| `billing: invoicing/SendInvoiceEmailDialog` | Send invoice email | 672 | 0/0/4 | 0/0/0 | red border, box 1, toast; server | named, sticky | h3 | – | foot 1, label 4, head 1, err 1 | Changed<br>ordinary · form · actions |
+| `billing: payments/AlgaPayCollectionsPanel` | Withdraw invoice from AlgaPay | 448 | 1/0/0 | 1/0/0 | box 1; Save + Save off | delete, sticky | – | – | foot 1 | Changed<br>small · form |
+| `billing: payments/AlgaPayRefundDialog` | Issue AlgaPay refund | 512 | 3/0/0 | 2/0/0 | box 1; server | delete, sticky | – | CurrencyInput | foot 1 | Changed<br>small · form |
+| `billing: payments/AlgaPayReviewQueuePanel` | Resolve reconciliation conflict | 448 | 1/0/0 | 1/0/0 | box 1; server + Save off | Save, sticky | – | – | foot 1 | Changed<br>small · form · actions |
+| `billing: project-billing/BillingSetupWizard` | Enable project billing | 768 | 0/7/0 | 0/0/0 | toast; server | named, sticky | – | CurrencyInput ×2 | foot 1 | Changed<br>ordinary · form · actions |
+| `billing: project-billing/ProjectBillingView` | Edit billing terms | 768 | 0/2/0 | 0/0/0 | toast; Save | FormActions, sticky | – | CurrencyInput | 0 | Changed<br>ordinary · form · actions |
+| `billing: project-billing/ScheduleEntryDialog` | Edit schedule entry / Add milestone or deposit | 768 | 2/8/0 | 0/0/0 | toast; server | Save, sticky | – | DatePicker, CurrencyInput, NumericInput | foot 1 | Changed<br>ordinary · form · actions |
+| `billing: project-billing/ScheduleTable` | Recalculate project total; Hold entry | 768 (2) | 0/1/0 | 0/0/0 | toast; server | named, sticky (2) | – | – | foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
+| `billing: quotes/QuoteDetail` † | Conversion preview; Quote preview; Approve quote / Request changes | 768 (2), 896 | 0/0/1 | 0/0/0 | red border, box 3; Save + Save off | named, sticky (2); Close only, sticky | h3 ×4, h4 | – | foot 3, head 6, label 1 | Changed<br>ordinary · heading<br>custom<br>ordinary · form · actions |
+| `billing: quotes/QuoteForm` † | Send quote to client; Approve quote / Request changes; Conversion preview | 768 (3) | 0/0/18 | 0/0/0 | box 6, toast; Save + Save off | named, sticky (3) | h3 ×4, h4 | rich text, DatePicker ×2 | err 1, label 18, foot 3, head 6 | Changed<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary · heading |
+| `billing: quotes/QuoteMarkAcceptedDialog` | Mark quote as accepted | 768 | 0/0/1 | 0/0/0 | – | named, sticky | – | – | foot 1, label 1 | Changed<br>ordinary · form · actions |
+| `billing: quotes/QuoteSendDialog` | Send quote to client | 768 | 0/0/4 | 0/0/0 | – | named, sticky | – | – | foot 1, label 4 | Changed<br>ordinary · form · actions |
+| `billing: settings/billing/CostRatesSettings` | Cost rate; Worked time exists in this range | 768 (2) | 0/4/0 | 0/0/0 | toast; server + Save off | FormActions, sticky; wizard, sticky | – | DatePicker ×2, CurrencyInput | foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
+| `billing: settings/billing/PriceChangeRolloutDialog` | Service usage / Price change rollout | 896 | 0/0/1 | 0/0/0 | box 1; server | wizard, sticky | – | DatePicker | foot 1, label 1 | Changed<br>custom · form · actions |
+| `billing: settings/billing/QuickAddProduct` † | Edit product / Add product | 768 | 1/0/28 | 0/0/6 | box 1, toast; Save | Save, sticky | – | CurrencyInput ×2, NumericInput ×2 | label 28, foot 1, err 1 | Changed<br>ordinary · form · actions |
+| `billing: settings/billing/QuickAddService` | Add new service | 550 | 0/9/1 | 2/0/8 | red border, box 3, toast; Save + Save off | Save, sticky | – | CurrencyInput, NumericInput ×2 | foot 1, err 2, label 1 | Changed<br>ordinary · form · actions |
+| `billing: settings/billing/RateReviewDialog` † | Rate review | 896 | 0/0/0 | 0/0/0 | box 1; server | named, sticky | – | – | foot 1 | Changed<br>custom · form · actions |
+| `billing: settings/billing/ServiceCatalogManager` † | Edit service | 768 | 1/0/9 | 1/0/2 | box 2, toast; Save | FormActions, sticky | – | CurrencyInput, NumericInput ×2 | err 2, label 9 | Changed<br>ordinary · form · actions |
+| `billing: settings/billing/ServiceCategoriesSettings` | Edit service category / Add service category; Import standard service categories; Resolve import conflicts | 768 (3) | 0/3/3 | 0/0/2 | box 2, toast; Save | Save, sticky; named, sticky (2) | – | NumericInput | foot 3, label 3 | Changed<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary · form · actions |
+| `billing: settings/billing/ServiceTypeSettings` | Edit custom service type / Add custom service type; Import standard service types; Resolve import conflicts | 768 (3) | 0/1/6 | 2/0/5 | red border, box 1, toast; Save | FormActions, sticky; named, sticky (2) | h4 | NumericInput ×2 | label 6, foot 2, head 1 | Changed<br>ordinary · form · actions<br>ordinary · form · actions · label<br>ordinary · form · actions |
+| `billing: settings/tax/CatalogTaxRateBackfill` | Apply default tax rate | 672 | 0/0/1 | 0/0/0 | box 1, toast; server + Save off | named, sticky | – | – | foot 1, label 1 | Changed<br>ordinary · form · actions |
+| `billing: settings/tax/TaxComponentEditor` | Edit tax component / Add tax component; Delete tax component | 768 (2) | 0/6/0 | 0/0/5 | field 3, toast; Save | FormActions, body; delete, body | – | DatePicker ×2, NumericInput ×2 | err 3 | Changed<br>ordinary · form · actions<br>ordinary |
+| `billing: settings/tax/TaxHolidayManager` | Edit tax holiday / Add tax holiday; Delete tax holiday | 768 (2) | 0/3/0 | 0/0/12 | field 3, toast; Save | FormActions, body; delete, body | – | DatePicker ×2 | err 3 | Changed<br>ordinary · form · actions<br>ordinary |
+| `billing: settings/tax/TaxRateDialog` | Edit tax rate / Add new tax rate | 768 | 0/5/0 | 0/0/8 | red border, box 2; Save | Save, sticky | – | DatePicker ×2, NumericInput | foot 1 | Changed<br>ordinary · form · actions |
+| `billing: settings/tax/TaxRegionDialog` | Edit tax region / Add new tax region | 768 | 0/3/0 | 0/0/0 | field 2, toast; Save | FormActions, body | – | – | err 2 | Changed<br>ordinary · form · actions |
+| `billing: settings/tax/TaxThresholdEditor` † | Edit tax bracket / Add tax bracket; Delete tax bracket | 768 (2) | 0/4/0 | 0/0/3 | field 3, box 2, toast; Save | FormActions, body; delete, body | – | CurrencyInput, NumericInput ×3 | err 3 | Changed<br>ordinary · form · actions<br>ordinary |
+| `billing: ticket/QuickInvoiceTicketDialog` | Quick invoice this ticket | 672 | 0/0/3 | 0/0/0 | box 2; Save + Save off | named, Cancel middle, sticky | h3 ×4 | – | foot 1, head 4, label 3 | Changed<br>sections · form · actions |
+| `billing: UsageTracking` | Edit usage record / Add usage record | 768 | 0/5/1 | 0/1/0 | box 1; Save + Save off | Save, sticky | – | DatePicker, NumericInput | foot 1, label 1, star 1 | Changed<br>ordinary · form · actions |
+| `client-portal: appointments/RequestAppointmentModal` † | Edit appointment request / Request appointment | 768 | 2/0/2 | 0/1/0 | box 1; Save + Save off | wizard, sticky | – | – | label 2, star 1, foot 1 | Changed<br>ordinary |
+| `client-portal: assets/ClientEquipmentPage` | Accept … / Decline … | 768 | 2/0/0 | 0/0/0 | box 2; Save | Save, body | – | – | foot 1 | Changed<br>ordinary · fields |
+| `client-portal: billing/AlgaPayPaymentMethodsPanel` † | Revoke auto-pay consent; AlgaPay hosted setup link | 448, 512 | 2/1/0 | 0/0/0 | box 1; Save | delete, body; named, body | – | CurrencyInput, NumericInput | foot 2 | Changed<br>small<br>small · controls |
+| `client-portal: billing/QuoteLinkDecisionPanel` † | Reject quote | 768 | 3/0/0 | 1/0/0 | box 2; Save + Save off | named, sticky | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `client-portal: settings/UserManagementSettings` † | Deactivate user and dispose of open work | 512 | 0/6/2 | 0/0/0 | box 1; Save + Save off | delete, sticky | – | – | foot 1, label 2 | Changed<br>ordinary · fields · label |
+| `client-portal: tickets/ClientAddTicket` | Create support ticket | 768 | 0/0/0 | 0/0/0 | box 1, toast; Save | named, sticky | – | rich text | foot 1 | Changed<br>ordinary · form · actions |
+| `clients: clients/AlgaPayBillingProfileAutopay` † | AlgaPay hosted setup link; Revoke AlgaPay auto-pay consent | 512, 448 | 2/1/0 | 0/0/0 | toast; Save | named, body; delete, body | – | CurrencyInput, NumericInput | foot 2 | Changed<br>small · controls<br>small |
+| `clients: clients/ClientAutopaySettings` † | Card setup link | 512 | 1/0/0 | 0/0/0 | toast; server + Save off | none here | – | – | 0 | Changed<br>small · controls |
+| `clients: clients/ClientBillingSchedule` | Billing schedule | 768 | 0/0/0 | 0/0/0 | toast; Save | Save, sticky | – | DatePicker ×2 | foot 1 | Changed<br>ordinary · form · actions · guard |
+| `clients: clients/ClientContractDialog` | Edit contract assignment / Assign contract to client | 448 | 2/5/0 | 0/0/0 | box 1; Save | Save, sticky | h4 ×2 | DatePicker ×2, NumericInput ×2 | foot 1, head 2 | Changed<br>sections · form · actions |
+| `clients: clients/ClientLocations` | Edit location / Add new location | 672 | 2/14/0 | 2/3/6 | red border, box 1; Save | Save, sticky | – | – | foot 1, star 3 | Changed<br>ordinary · form · actions |
+| `clients: clients/ClientsImportDialog` | Import clients | 1024 | 0/0/0 | 0/0/1 | box 2; typing + Save off | other file, sticky | h3 ×2 | – | foot 1, head 2, err 1 | Changed<br>sections · controls · heading |
+| `clients: clients/contact-groups/ContactGroupFormDialog` | Edit contact group / Create contact group | 768 | 4/3/0 | 1/0/0 | toast; Save + Save off | Save, body | h4 | – | head 1, foot 1 | Changed<br>ordinary · form · actions |
+| `clients: clients/MergeClientsDialog` † | Merge a client into this one | 672 | 2/0/4 | 0/0/0 | red border, toast; server + Save off | wizard, Cancel last, body | – | DatePicker | label 4, foot 1 | Changed<br>ordinary |
+| `clients: clients/QuickAddClient` | Add new client | 768 | 1/14/0 | 0/0/2 | field 9, box 4, toast; leaving + Save + Save off | named, sticky | – | – | foot 1, err 11 | Changed<br>sections · form · actions |
+| `clients: contacts/ContactsImportDialog` † | Import contacts | 1024 | 0/0/0 | 0/0/4 | box 2; typing + Save off | other file, sticky | h3 ×2 | – | foot 1, head 2, err 1 | Changed<br>sections · controls · heading |
+| `clients: contacts/QuickAddContact` | Add new contact | 768 | 0/6/0 | 2/0/4 | field 4, box 3; leaving + Save | named, sticky | h2, h4 | – | head 2, foot 1, err 4 | Changed<br>sections · form · actions |
+| `clients: interactions/QuickAddInteraction` | Edit interaction / New interaction | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | rich text, DateTimePicker ×2, NumericInput ×2 | 0, done in card 2 | Existing<br>ordinary · form · actions |
+| `documents: FolderManager` | Create new folder | 768 | 0/0/1 | 0/0/0 | – | named, sticky | – | – | foot 1, head 1, label 1 | Changed<br>ordinary · form · actions |
+| `documents: FolderSelectorModal` |  | 768 | 0/0/1 | 0/0/0 | box 1, toast; Save + Save off | named, sticky | h4 | – | foot 3, head 2, label 1, err 1 | Changed<br>ordinary · form · actions |
+| `documents: kb/KBImportDialog` | Import articles | 512 | 0/0/2 | 0/0/0 | box 1, toast; server | named, Cancel middle, sticky | – | – | foot 1, err 1, label 2 | Changed<br>ordinary · fields |
+| `documents: ShareLinkDialog` | Share link | 768 | 1/4/0 | 0/0/0 | toast; server + Save off | Close only, body | – | DateTimePicker, NumericInput | foot 1 | Changed<br>ordinary · form · actions |
+| `ee workflows: automation-hub/CreateWorkflowDialog` | Create new workflow | 512 | 1/0/1 | 0/0/0 | field 1; Save | named, sticky | – | – | foot 1, err 1, label 1 | Changed<br>small · form · actions |
+| `ee workflows: automation-hub/EventsCatalogV2` † | Event details; Payload schema; Metrics · …; Simulate · …; Define custom event | 896 (4), 768 | 9/0/1 | 2/1/0 | box 2, toast; Save + Save off | Close only, sticky (3); named, sticky (2) | – | DateTimePicker, DatePicker ×3, NumericInput | label 1, star 1, foot 5 | Changed<br>custom<br>custom<br>custom · fields<br>ordinary · form · actions · guard<br>ordinary · form · actions |
+| `ee workflows: automation-hub/WorkflowScheduleDialog` † | Edit schedule / Create schedule | 1024 | 9/0/7 | 2/5/0 | field 4, box 5; Save | Save, sticky | – | DateTimePicker ×2, DatePicker, TimePicker, NumericInput ×2 | star 5, err 7, label 7, foot 1 | Changed<br>sections · form · actions |
+| `ee: billing/MarketplaceBillingIssueQueueTab` | Acknowledge billing issue / Resolve billing issue; Map subject — … / Map offer — … / Map subject | 512 (2) | 0/4/0 | 2/0/0 | box 1; Save + Save off | Save, sticky (2) | – | – | foot 2 | Changed<br>small · form · actions<br>small · form · actions |
+| `ee: chat/QuickAskOverlay` | (from data) | 896 | 0/0/0 | 0/0/0 | – | named, body | – | – | 0 | Changed<br>custom · controls |
+| `ee: credentials/CredentialFormDialog` † | Edit password / New password | 512 | 1/11/0 | 0/0/0 | box 1; Save + Save off | FormActions, sticky | – | NumericInput | 0 | Changed<br>ordinary |
+| `ee: credentials/CredentialRestrictDialog` | Password access | 512 | 2/0/0 | 0/0/0 | box 1; Save + Save off | Save, sticky | – | – | foot 1 | Changed<br>ordinary · fields |
+| `ee: layout/RightSidebarContent` | Rename chat | 448 | 1/0/0 | 0/0/0 | red border, box 1; server | FormActions, sticky | – | – | err 1 | Changed<br>small · form · actions |
+| `ee: licensing/ReduceLicensesModal` | Remove licenses | 500 | 0/3/0 | 0/0/0 | red border, box 1, toast; Save + Save off | wizard, sticky | – | NumericInput | foot 1 | Changed<br>small · fields · label |
+| `ee: marketplace/MarketplacePricingPoliciesPanel` | New version for … / Create pricing policy | 512 | 1/10/0 | 4/0/0 | box 2, toast; Save | Save, sticky | – | **browser date**, NumericInput, CurrencyInput | foot 1, date 1 | Changed<br>ordinary · form |
+| `ee: marketplace/ProductMarketplacePanel` † | Link supplier offer; Record manual wholesale cost — … | 512, 448 | 0/18/0 | 5/0/0 | box 2, toast; Save + Save off | Save, sticky (2) | – | **browser date** ×2, CurrencyInput | date 2, foot 2 | Changed<br>ordinary · form<br>ordinary · form · actions |
+| `ee: service-principals/ServicePrincipalDialog` | Edit service principal / New service principal | 768 | 6/2/0 | 1/0/0 | box 1, toast; Save | FormActions, sticky | – | NumericInput ×2 | err 1 | Changed<br>ordinary · form · actions |
+| `ee: service-principals/ServicePrincipalKeysDialog` | API keys for … | 768 | 1/0/0 | 0/0/0 | toast; server | none here | – | – | 0 | Changed<br>ordinary · fields |
+| `ee: settings/account/CancellationFeedbackModal` | Cancel subscription? | 576 | 2/0/0 | 0/0/0 | box 1, toast; Save | delete, sticky | – | – | foot 1 | Changed<br>small · fields |
+| `ee: settings/integrations/entra/EntraDiagnosticsDialog` † | Entra diagnostics | 896 | 3/0/0 | 0/0/0 | red border, box 1; server | named, sticky | – | – | foot 1, err 1 | Changed<br>custom · fields |
+| `ee: settings/integrations/entra/EntraMappingRemapDialog` | Remap … | 576 | 1/2/0 | 0/0/0 | box 2; Save | named, sticky | – | – | foot 1, err 2 | Changed<br>small · fields |
+| `ee: settings/integrations/entra/EntraMappingUnmapDialog` | Unmap … | 576 | 1/1/0 | 0/0/0 | box 1; Save | delete, sticky | – | – | foot 1, err 1 | Changed<br>small · fields |
+| `ee: settings/integrations/entra/EntraSharedDirectoryEditorDialog` † | Manage clients for … | 896 | 0/9/0 | 0/0/0 | box 1; Save + Save off | Save, sticky | – | – | foot 1, err 1 | Changed<br>custom · fields |
+| `ee: settings/integrations/EntraCippConnectDialog` | Reconnect CIPP / Connect CIPP | 768 | 0/6/0 | 0/0/0 | box 2; Save + Save off | named, sticky | – | – | foot 1, head 1 | Changed<br>ordinary · fields |
+| `ee: settings/integrations/MarketplaceIntegrationSettings` | Add marketplace connection; Add source — … / Add source | 512, 448 | 0/9/0 | 6/0/0 | box 1; Save + Save off | Save, sticky; named, sticky | – | – | foot 2 | Changed<br>ordinary · form · actions<br>small · form · actions |
+| `ee: settings/integrations/salesbuildr/SalesbuildrMappingManager` | Link … | 768 | 0/0/0 | 0/0/0 | box 2; Save | Close only, sticky | – | – | foot 1 | Changed<br>ordinary · form |
+| `ee: settings/integrations/salesbuildr/SalesbuildrOpportunityConflictDialog` | Review … | 768 | 3/0/0 | 1/0/0 | box 1; server + Save off | named, sticky | – | – | foot 1 | Changed<br>ordinary · form · actions · guard |
+| `ee: settings/integrations/UniFiCredentialsPanel` † | Replace key: …; Rename key | 768 (2) | 0/4/3 | 0/0/0 | box 1; server + Save off | named, body (2) | – | – | label 3, foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
+| `ee: settings/policy/PolicyManagement` † | Create authorization bundle | 512 | 3/0/10 | 0/0/0 | box 1; Save + Save off | named, sticky | – | – | label 10, foot 1 | Changed<br>ordinary · form · actions |
+| `ee: workflow-designer/expression-editor/ExpressionEditorField` † | Edit expression | 896 | 0/1/0 | 0/0/0 | box 2; parent | Close only, sticky | – | – | err 2, foot 1 | Changed<br>custom |
+| `ee: workflow-designer/mapping/InputMappingEditor` † | Edit … | 896 | 0/0/0 | 0/0/0 | field 1, box 1; typing + Save | Save, sticky | – | NumericInput | foot 1, err 2 | Changed<br>custom · form · actions · guard |
+| `ee: workflow-designer/WorkflowRunDialog` † | Run workflow | 896 | 8/0/3 | 2/1/0 | field 1, box 2, toast; Save + Save off | named, sticky | – | DateTimePicker, DatePicker, NumericInput | label 3, star 1, foot 1, err 2 | Changed<br>custom · fields |
+| `ee: workflow-designer/WorkflowRunList` † |  |  | 1/0/0 | 0/0/0 | toast; server + Save off |  | – | – | 0 | Existing · child |
+| `ee: workflow-run-studio/WorkflowRunDetailsPanel` |  |  | 3/0/0 | 0/0/0 | red border, box 10, toast; server |  | – | – | err 10 | Existing · child |
+| `ee: workflows/createFromTicket/CreateWorkflowFromTicketDialog` | Create workflow from ticket | 512 | 6/0/0 | 1/0/0 | box 1; Save | named, sticky | legend | – | foot 1 | Changed<br>ordinary · form · actions |
+| `integrations: accounting-mappings/AccountingMappingDialog` | (from data) | 768 | 0/6/0 | 5/0/0 | box 1; Save | Save, sticky | – | – | foot 1, err 1 | Changed<br>ordinary · form · actions |
+| `integrations: email/admin/EmailSenderRoutingCards` † | Add sender | 768 | 0/7/1 | 0/0/0 | field 2, box 1; Save + Save off | named, sticky | – | – | foot 1, err 3, label 1 | Changed<br>ordinary · form · actions |
+| `integrations: email/admin/OutboundEmailDiagnosticsDialog` | Outbound email diagnostics | 896 | 0/2/0 | 0/0/0 | field 1, box 3; server | Close only, sticky | – | – | foot 1, err 2 | Changed<br>custom · fields |
+| `integrations: settings/integrations/MicrosoftEmailSetupDialog` | Set up Microsoft | 672 | 0/8/0 | 0/0/0 | box 1; server + Save off | wizard, sticky | – | – | foot 1 | Changed<br>ordinary · fields · label |
+| `integrations: settings/integrations/MicrosoftProfileFormDialog` | Create Microsoft app registration / Edit Microsoft app registration | 768 | 2/5/0 | 0/0/0 | box 1; Save | Save, sticky | – | – | foot 1 | Changed<br>ordinary · form · actions · label |
+| `integrations: settings/integrations/RmmAlertAutomationSettings` † | (from data) (2) | 672, 576 | 3/25/2 | 0/0/2 | field 1, box 1; Save + Save off | Save, sticky (2) | – | DateTimePicker ×2, TimePicker ×2, NumericInput | foot 2, label 2, err 1 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
+| `integrations: settings/integrations/telephony/ThreecxIntegrationSettings` † | Complete contact from 3CX | 768 | 7/8/0 | 1/0/0 | box 1; Save + Save off | Save, body | – | NumericInput | foot 1 | Changed<br>ordinary · form · actions |
+| `inventory: ClientStockPoolsSection` |  |  | 1/0/0 | 1/0/0 | toast; Save |  | – | NumericInput | 0 | Changed · fields |
+| `inventory: CycleCountsManager` | Start a cycle count; Count — … / Count | 768, 896 | 3/0/0 | 0/0/0 | toast; Save + Save off | named, body; Close only, body | – | NumericInput | foot 2 | Changed<br>ordinary · form · actions<br>custom · form · actions · guard |
+| `inventory: ImportOpeningBalances` | Import opening balances | 768 | 2/0/2 | 0/0/0 | box 4, toast; server + Save off | named, sticky | – | – | foot 1, label 2 | Changed<br>ordinary · form · actions · guard · label |
+| `inventory: KitManager` † | Create kit | 768 | 11/0/1 | 6/0/0 | box 2, toast; Save + Save off | Save, sticky | – | NumericInput ×2, CurrencyInput ×2 | foot 1, label 1 | Changed<br>ordinary · form · actions · guard |
+| `inventory: LoanersManager` | Loan out a unit; Return loaner; Extend loan | 768 (3) | 3/3/1 | 2/0/0 | toast; server + Save off | Save, body (3) | – | DatePicker ×2 | label 1, foot 3 | Changed<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary · form · actions |
+| `inventory: PoLandedCostDialog` | Landed cost — … / Landed cost | 768 | 4/0/0 | 0/0/0 | toast; server | named, body | – | CurrencyInput | foot 1 | Changed<br>ordinary · form · actions · guard |
+| `inventory: PurchaseOrdersManager` | Add purchase order; Receive … / Receive purchase order | 768 (2) | 5/1/1 | 2/0/0 | toast; Save | Save, body; Close only, body | – | DatePicker, NumericInput ×2, CurrencyInput | label 1, foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
+| `inventory: rma/NewWarrantyClaimDialog` | New warranty claim | 768 | 5/0/1 | 2/0/0 | box 1; Save | Save, body | – | – | label 1, err 1, foot 1 | Changed<br>ordinary · form · actions |
+| `inventory: rma/RmaWarrantyPanel` † | (from data) | 768 | 23/0/0 | 8/0/0 | toast; server + Save off | Save, body | – | DatePicker, CurrencyInput | foot 1 | Changed<br>ordinary · form · actions |
+| `inventory: RmaManager` | Open RMA; Receive return; Send to vendor; RMA … | 768 (4) | 6/0/0 | 3/0/0 | toast; server | Save, body (3); none here | – | – | foot 3 | Changed<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary |
+| `inventory: SalesOrderDetail` | Sales order … / Sales order; Fulfill — … / Fulfill; Confirm vendor shipment — … / Confirm shipment; Create drop-ship PO — … | 896, 768 (3) | 3/0/2 | 0/0/0 | toast; server | named, body (4) | h3 | NumericInput | head 1, foot 4, label 2 | Changed<br>custom · form · actions · label<br>ordinary · form · actions · label<br>ordinary · form · actions<br>ordinary · form · actions |
+| `inventory: SalesOrdersManager` | Add sales order | 768 | 4/1/4 | 0/0/0 | toast; server | FormActions, body | – | DatePicker, NumericInput, CurrencyInput | label 4 | Changed<br>ordinary · form · actions |
+| `inventory: StockLocationsManager` | Edit location / Add location; Stock at … / Stock | 768 (2) | 5/0/1 | 1/0/0 | toast; server | Save, body; none here | – | – | label 1, foot 1 | Changed<br>ordinary · form · actions<br>ordinary |
+| `inventory: StockOverview` † | Receive stock; Stock levels — … | 768 (2) | 5/0/0 | 4/0/0 | field 1, toast; Save | Save, sticky; named, body | – | NumericInput, CurrencyInput | foot 2, err 1 | Changed<br>ordinary · form · actions<br>ordinary |
+| `inventory: StockUnitsManager` | Restock a returned unit | 768 | 7/0/1 | 3/0/0 | toast; server | Save, body | – | NumericInput, CurrencyInput | label 1, foot 1 | Changed<br>ordinary · form · actions |
+| `inventory: TransfersManager` | Dispatch transfer; Van load list | 768 (2) | 4/0/3 | 2/0/2 | toast; server + Save off | Save, body; named, body | – | NumericInput ×2 | label 3, foot 2 | Changed<br>ordinary · form · actions · label<br>ordinary · form · actions · guard |
+| `inventory: VendorBillsManager` | Add vendor bill; Bill … — … / Bill | 768, 672 | 3/0/0 | 1/0/0 | toast; server | Save, body; Close only, body | – | – | foot 2 | Changed<br>ordinary · form · actions<br>ordinary |
+| `inventory: VendorPriceList` | Price list — … / Price list | 768 | 6/0/0 | 0/0/0 | toast; server | Close only, body | – | CurrencyInput, NumericInput | foot 1 | Changed<br>ordinary · form · actions |
+| `inventory: VendorsManager` | Edit vendor / Add vendor | 768 | 6/0/0 | 1/0/0 | toast; server + Save off | FormActions, body | – | – | 0 | Changed<br>ordinary · form · actions |
+| `jobs: monitoring/ClearJobHistoryButton` | Clear job history | 768 | 2/0/0 | 0/0/0 | field 1, toast; typing | delete, body | – | NumericInput | foot 1 | Changed<br>ordinary · fields |
+| `list-views: ListViewSaveDialog` | Save as new view / Manage view | 448 | 2/0/0 | 0/0/0 | field 1; Save | FormActions, sticky | – | – | err 1 | Changed<br>ordinary · form · actions |
+| `marketing: CampaignDialog` | Edit campaign / New campaign | 768 | 4/0/0 | 1/0/0 | toast; server + Save off | Save, body | – | DatePicker ×2 | foot 1 | Changed<br>ordinary · form · actions |
+| `marketing: CaptureFormDialog` | Edit form / New capture form | 768 | 6/0/0 | 2/0/0 | field 1, toast; server + Save off | Save, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `marketing: ChannelDialog` | Edit channel / New channel | 768 | 4/0/0 | 2/0/0 | toast; server + Save off | Save, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `marketing: ContentEditorDialog` | Edit content / New content | 672 | 4/0/0 | 1/0/0 | toast; server + Save off | Save, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `marketing: CreatePostDialog` | New post | 768 | 3/0/0 | 1/0/0 | toast; server + Save off | named, body | – | DateTimePicker | foot 1 | Changed<br>ordinary · form · actions |
+| `marketing: EnrollContactDialog` | Enroll contact | 768 | 1/0/0 | 0/0/0 | toast; server + Save off | named, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `marketing: MarkPublishedDialog` | Mark published | 768 | 1/0/0 | 0/0/0 | toast; server | named, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `marketing: ReschedulePostDialog` | Reschedule post | 768 | 0/0/0 | 1/0/0 | toast; server + Save off | named, body | – | DateTimePicker | foot 1 | Changed<br>ordinary · form · actions |
+| `marketing: SequenceDialog` | Edit sequence / New sequence | 672 | 4/0/0 | 1/0/0 | toast; server + Save off | Save, body | – | NumericInput | foot 1 | Changed<br>ordinary · form · actions |
+| `msp-composition: clients/MspClientAssets` | Asset group; New group | 672, 448 | 0/0/2 | 0/0/0 | – | none here; Save, sticky | – | – | foot 1, label 2 | Changed<br>ordinary<br>small · form · actions |
+| `msp-composition: reports/ScheduleReportDialog` | Edit scheduled report / Schedule this report | 768 | 12/8/0 | 0/0/0 | box 1; Save | Save, sticky | – | TimePicker | foot 2, err 1 | Changed<br>ordinary · form · actions |
+| `msp-composition: tickets/ReceiveEquipmentDialog` † | Equipment received | 448 | 1/4/0 | 0/0/0 | – | named, body | – | – | foot 1 | Changed<br>ordinary |
+| `notifications: settings/ApplyEmailBrandingDialog` | Apply branding to templates; Preview: … | 896, 768 | 3/1/0 | 0/0/0 | red border, box 3; server + Save off | named, sticky; Close only, sticky | – | – | err 3, foot 2 | Changed<br>custom · fields · label<br>ordinary |
+| `notifications: settings/EmailTemplates` | Standard template: …; Edit custom template: … | 1152, 1472 | 0/8/0 | 3/0/0 | red border, box 1; Save | named, sticky; FormActions, sticky | – | – | err 1, foot 1 | Changed<br>custom · label<br>custom · form · actions · label |
+| `notifications: settings/TemplateVariableReference` | Email template variable reference | 896 | 0/0/0 | 0/0/0 | – | Close only, sticky | – | – | foot 1 | Existing<br>custom · controls |
+| `opportunities: detail/OpportunityDetailHost` | Link an existing quote; Delete opportunity; Mark won | 768 (3) | 0/5/0 | 0/0/0 | toast; server + Save off | named, body (2); delete, body | – | DatePicker | foot 3 | Changed<br>ordinary · form · actions<br>small<br>ordinary · form · actions |
+| `opportunities: dialogs/CompleteActionDialog` | Done. What happens next? | 768 | 3/0/0 | 2/0/0 | – | wizard, sticky | – | DatePicker | foot 1 | Changed<br>ordinary · form · actions |
+| `opportunities: dialogs/CreateOpportunityDialog` | New opportunity | 768 | 3/3/0 | 5/0/0 | – | named, sticky | – | DatePicker ×2 | foot 1 | Changed<br>ordinary · form · actions |
+| `opportunities: dialogs/DeclareStageDialog` | Evidence for … / Move to … | 768 | 1/0/0 | 0/0/0 | – | Save, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `opportunities: dialogs/DraftEditorDialog` | Follow-up draft | 768 | 3/0/0 | 0/0/0 | toast; server + Save off | named, body | – | – | foot 1 | Changed<br>ordinary · form · actions · guard |
+| `opportunities: dialogs/EditOpportunityDialog` | Edit opportunity | 768 | 2/0/0 | 3/0/0 | – | FormActions, body | – | DatePicker ×2 | 0 | Changed<br>ordinary · form · actions |
+| `opportunities: dialogs/LoseOpportunityDialog` | Mark lost | 768 | 3/0/0 | 1/0/0 | – | delete, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `opportunities: dialogs/StepEditorDialog` | Edit step / Add a step | 768 | 4/4/0 | 1/0/0 | – | FormActions, sticky | – | DateTimePicker, DatePicker | 0 | Changed<br>ordinary · form · actions |
+| `projects: BulkAddTagsToTasksDialog` | Add tags to selected tasks | 448 | 0/0/0 | 0/0/0 | box 1; server | named, body | – | – | foot 1 | Changed<br>small · form · actions |
+| `projects: BulkAssignDialog` | Assign tasks | 448 | 0/0/0 | 0/0/0 | – | named, body | – | – | foot 1 | Changed<br>small · form · actions |
+| `projects: BulkMoveTaskDialog` | Move tasks | 512 | 0/0/0 | 0/0/0 | toast; server + Save off | named, body | – | – | foot 1 | Changed<br>small · form · actions |
+| `projects: ConvertAdHocToProjectTaskDialog` | Convert to project task | 512 | 0/0/3 | 0/0/0 | toast; server + Save off | wizard, sticky | – | – | foot 1, label 3 | Changed<br>small · form · actions |
+| `projects: CreateTaskFromTicketDialog` | Create task from ticket | 512 | 1/0/3 | 0/0/0 | toast; server + Save off | named, sticky | – | – | foot 1, label 3 | Changed<br>ordinary · form · actions |
+| `projects: DuplicateTaskDialog` | Duplicate task | 512 | 0/4/0 | 0/0/0 | toast; server + Save off | named, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `projects: LinkTicketToTaskDialog` | Link ticket to task | 512 | 0/0/3 | 0/0/0 | toast; server + Save off | named, body | – | – | label 3, foot 1 | Changed<br>small · form · actions |
+| `projects: MoveTaskDialog` | Move task | 512 | 0/0/0 | 0/0/0 | toast; server + Save off | named, body | – | – | foot 1 | Changed<br>small · form · actions |
+| `projects: PhaseQuickAdd` | Add phase | 672 | 0/0/3 | 0/0/1 | red border, box 1, toast; Save | FormActions, sticky | – | DatePicker ×2 | label 3 | Changed<br>ordinary · form · actions |
+| `projects: PhaseTaskImportDialog` † | Projects | 1024 | 1/0/7 | 0/0/0 | box 7; typing + Save off | other file, sticky | h3 ×4, h4 ×2 | – | foot 1, head 6, err 1, label 7 | Changed<br>sections · controls · label · heading |
+| `projects: PrefillFromTicketDialog` | Prefill from ticket | 576 | 1/0/5 | 0/0/0 | toast; server + Save off | named, body | – | – | label 5, foot 1 | Changed<br>ordinary · form · actions |
+| `projects: project-templates/ApplyTemplateDialog` | Create project from template | 768 | 6/2/5 | 0/0/8 | box 2; Save + Save off | named, sticky | h3 | DatePicker | foot 1, label 5, head 1 | Changed<br>ordinary · form · actions · label · heading |
+| `projects: project-templates/CreateTemplateDialog` | Create template from project | 600 | 6/0/5 | 0/0/4 | toast; Save + Save off | named, sticky | – | – | foot 1, label 5 | Changed<br>ordinary · form · actions · label |
+| `projects: project-templates/TemplateStatusManager` | Task status columns | 512 | 0/0/1 | 0/0/0 | toast; server + Save off | Close only, body | h4 | – | label 1, head 1, foot 1 | Changed<br>ordinary · form · actions · guard |
+| `projects: project-templates/TemplateTaskForm` | Edit task / Add task | 672 | 0/11/0 | 0/0/2 | red border, box 1, toast; Save + Save off | Save, sticky | h3 ×2 | rich text, NumericInput ×3 | foot 1, err 1, head 2 | Changed<br>sections · form · actions |
+| `projects: ProjectMaterialsDrawer` † | Edit product; Review product invoices | 768 (2) | 0/11/1 | 0/0/0 | box 1, toast; Save + Save off | FormActions, sticky; named, Cancel middle, sticky | – | CurrencyInput ×2, NumericInput | err 1, foot 1, label 1 | Changed<br>ordinary · form · actions<br>ordinary · controls · label |
+| `projects: ProjectQuickAdd` | Add new project | 600 | 0/0/8 | 0/0/6 | red border, box 1, toast; Save | named, sticky | – | DatePicker ×2, NumericInput | foot 1, label 8 | Changed<br>ordinary · form · actions |
+| `projects: ProjectTaskExportDialog` | Projects | 512 | 2/0/0 | 0/0/0 | box 1, toast; server | named, sticky | h3 ×3 | – | foot 1, head 3 | Changed<br>ordinary · fields · heading |
+| `projects: RemoveTeamDialog` | Switch team assignment / Remove team assignment | 768 | 0/0/1 | 0/0/0 | – | named, sticky | – | – | foot 1, label 1 | Changed<br>ordinary · form · actions · label |
+| `projects: SendStatusUpdateDialog` | Send status update | 672 | 1/0/0 | 0/0/0 | red border, box 1, toast; server + Save off | Save, sticky | h3 | – | foot 1, err 1, head 1 | Changed<br>ordinary · form · actions · guard |
+| `projects: settings/projects/TenantProjectTaskStatusSettings` | Edit status / Create status | 768 | 2/0/3 | 1/0/0 | toast; Save + Save off | Save, body | h3, h4 | – | label 3, foot 2, head 2 | Changed<br>ordinary · form · actions<br>small |
+| `projects: staging/AddClientItemsDialog` | Projects | 768 | 0/5/0 | 0/0/0 | box 1; Save | named, body | – | NumericInput | foot 1 | Changed<br>ordinary · form · actions |
+| `projects: staging/BoxFormDialog` | Edit box … / New box | 768 | 0/5/0 | 0/0/0 | box 1; Save | Save, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `projects: staging/PackBoxDialog` | Projects | 768 | 0/0/0 | 0/0/0 | box 1; server + Save off | named, body | – | NumericInput | foot 1 | Changed<br>ordinary · form · actions · guard |
+| `projects: staging/ProjectStagingPage` † | Change quantity | 768 | 1/0/0 | 0/0/0 | box 1, toast; server + Save off | FormActions, body | – | NumericInput | 0 | Changed<br>ordinary · form · actions |
+| `projects: staging/ReserveStagingDialog` | Projects | 768 | 1/7/0 | 0/0/0 | box 2; server + Save off | named, body | – | NumericInput, CurrencyInput | foot 1 | Changed<br>ordinary · form · actions |
+| `projects: staging/StagingBulkPrintDialog` | Projects | 768 | 2/2/0 | 0/0/0 | box 1; server | named, body | – | – | foot 1 | Changed<br>ordinary · fields · label |
+| `projects: status-columns/DeleteStatusColumnDialog` | Delete status | 384 | 0/0/0 | 0/0/0 | – | delete, body | – | – | foot 1 | Changed<br>small · fields |
+| `projects: TaskForm` † | Add new task / Edit task; Discard changes | 768 (2) | 1/0/13 | 1/0/1 | red border, box 4, toast; Save + Save off | other file, sticky; none here | – | rich text, DatePicker ×2, NumericInput | label 13 | Changed<br>ordinary<br>small |
+| `projects: TaskTicketLinks` † | Link existing ticket | 576 | 2/0/5 | 0/0/0 | toast; server + Save off | named, sticky | – | – | foot 1, label 5 | Changed<br>ordinary · form · actions |
+| `reference-data: dialogs/ConflictResolutionDialog` | Resolve import conflicts | 768 | 0/0/3 | 0/0/0 | – | named, sticky | h3 | NumericInput | foot 1, head 1, label 3 | Changed<br>ordinary · form · actions · heading |
+| `reference-data: dialogs/StatusDialog` | Edit status / Add new status | 512 | 2/0/2 | 2/0/0 | toast; server | Save, sticky | – | NumericInput | foot 1, label 2 | Changed<br>ordinary · form · actions |
+| `reference-data: settings/PrioritySettings` † | Edit priority / Add new priority; Import standard priorities | 512 (2) | 0/0/4 | 2/0/0 | toast; Save | Save, sticky; named, sticky | – | NumericInput | foot 2, label 4 | Changed<br>ordinary · form · actions<br>ordinary · form · actions · guard · label |
+| `scheduling: schedule/AvailabilitySettings` | Availability settings | 896 | 3/23/0 | 0/0/0 | box 1, toast; Save + Save off | none here | h3 ×7 | TimePicker ×2, NumericInput ×6 | head 7 | Changed<br>sections · form · actions |
+| `scheduling: schedule/EntryPopup` † | Appointment request / View entry / Edit entry / Schedule … / New entry | 640 | 7/5/8 | 0/0/10 | box 3, toast; Save + Save off | none here | – | DateTimePicker ×2, DatePicker, NumericInput ×2 | label 8, err 1 | Changed<br>ordinary |
+| `scheduling: schedule/sharing/GroupCalendarDialog` | Manage group calendar / New group calendar | 512 | 0/3/0 | 0/0/0 | box 1; Save | Save, Cancel middle, sticky | – | – | foot 1 | Changed<br>small · form · actions · guard |
+| `scheduling: settings/time-entry/TimePeriodForm` | Create new time period / Edit time period; Confirm delete | 768 (2) | 2/2/0 | 0/0/0 | box 1; Save + Save off | Save, Cancel middle, sticky; delete, sticky | – | DatePicker ×2 | foot 2, err 1 | Changed<br>ordinary · form<br>small |
+| `scheduling: time-management/approvals/ApprovalActions` | Reject time sheet; Request changes | 768 (2) | 1/0/0 | 0/0/0 | – | named, sticky (2) | – | – | foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
+| `scheduling: time-management/time-entry/time-sheet/AddWorkItemDialog` | Add work item | 768 | 0/0/0 | 0/0/0 | – | none here | – | – | 0 | Changed<br>ordinary |
+| `server: co-managed/CoManagedAssignmentField` | MSP assignment | 768 | 2/0/0 | 0/0/0 | field 1; server + Save off | Save, Cancel middle, sticky | – | – | foot 1, err 1 | Changed<br>ordinary · form · actions · guard |
+| `server: co-managed/CoManagedDelegatedAdministration` | Approve delegated access; (from data) | 768 (2) | 3/2/0 | 0/0/0 | box 1; server + Save off | Save, sticky; FormActions, sticky | – | – | foot 1 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
+| `server: co-managed/CoManagedHandoffDialog` | (from data) | 768 | 1/0/0 | 1/0/0 | box 2; server + Save off | Save, sticky | – | – | foot 1, err 2 | Changed<br>ordinary · form · actions |
+| `server: co-managed/CoManagedThreadDisclosure` | Change thread audience | 768 | 1/0/0 | 0/0/0 | field 1; server + Save off | Save, sticky | – | – | foot 1, err 1 | Changed<br>ordinary · fields |
+| `server: layout/VendorSupportDialog` | Submit a ticket to Nine Minds | 768 | 3/0/0 | 2/0/0 | red border; Save | named, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `server: search/CommandPalette` | Command palette | 672 | 0/0/0 | 0/0/0 | – | none here | – | – | 0 | Changed<br>ordinary · controls |
+| `server: settings/billing/PriceBookImportDialog` | New price book from CSV | 1024 | 0/6/0 | 0/0/0 | box 2; Save + Save off | named, body | h3 | DatePicker | foot 1, head 1 | Changed<br>custom · fields · label · heading |
+| `server: settings/billing/PriceBooksTab` | Make price book active again | 768 | 0/2/0 | 0/0/0 | box 1, toast; server + Save off | named, body | h3 ×2 | DatePicker | head 2, foot 1 | Changed<br>ordinary · form · actions · heading |
+| `server: settings/general/ChecklistTemplatesSettings` † | Duplicate to client; Edit checklist template / Add checklist template | 768 (2) | 1/9/0 | 1/0/0 | box 3, toast; Save + Save off | named, sticky; Save, sticky | – | – | foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions · label |
+| `server: settings/general/ExternalSystemsSettings` | Edit external system / Add external system | 448 | 0/3/0 | 0/0/0 | box 2, toast; Save | FormActions, sticky | – | – | 0 | Changed<br>ordinary · form · actions |
+| `server: settings/general/InteractionTypeSettings` | Import standard interaction types; Resolve import conflicts | 768 (2) | 0/0/4 | 0/0/0 | box 1, toast; server | named, sticky (2) | h4 | – | foot 2, label 4, head 1 | Changed<br>ordinary · form · actions · guard · label<br>ordinary · form · actions |
+| `server: settings/general/QuickAddInteractionType` | Edit interaction type / Create interaction type | 576 | 0/3/0 | 0/0/0 | red border, box 1; Save | Save, sticky | h4 | NumericInput | foot 1, head 1 | Changed<br>ordinary · form · actions · heading |
+| `server: settings/mcp/AllowedDownloadHostsCard` † | Add allowed download host | 768 | 0/2/0 | 0/0/0 | – | named, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
+| `server: settings/migrations/MigrationJobsHome` † | Start a migration / Match columns to fields / Upload migration package | 768 | 0/10/0 | 0/0/0 | box 2; Save + Save off | wizard, body | – | – | foot 1 | Changed<br>ordinary · fields |
+| `server: settings/migrations/NewExportDialog` | New export | 768 | 0/2/0 | 0/0/0 | box 2; server | named, body | – | – | foot 1 | Changed<br>ordinary · fields · label |
+| `server: settings/secrets/SecretDialog` | Edit secret / New secret | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | – | 0, done in card 2 | Existing<br>ordinary · form · actions |
+| `server: settings/secrets/SecretsManagement` | Delete secret | 768 | 0/0/1 | 0/0/0 | toast; server + Save off | delete, sticky | – | – | foot 1, label 1 | Changed<br>ordinary · fields |
+| `server: settings/security/AdminWebhooksSetup` † | Webhook secret; Edit inbound webhook / Create inbound webhook; Send test request; Signing secret; Edit webhook / Create webhook | 768 (4), 672 | 23/0/6 | 5/1/0 | red border, box 5; Save + Save off | Close only, body (2); Save, body (2); named, body | h3 ×7, h4 ×4, h5 ×3 | NumericInput | foot 5, head 14, label 6, star 1, err 1 | Changed<br>ordinary<br>sections · form · actions · label · heading<br>ordinary · form · actions<br>ordinary<br>sections · form · actions |
+| `sla: BusinessHoursSettings` | Edit schedule / Create schedule; Add holiday | 768 (2) | 0/8/0 | 0/0/8 | box 2, toast; Save + Save off | Save, body (2) | – | TimePicker ×2, DatePicker | 0 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
+| `tickets: BulkAddTagsDialog` | Add tags to selected tickets | 448 | 0/0/0 | 0/0/0 | box 1; server | named, body | – | – | foot 1 | Changed<br>small · form · actions |
+| `tickets: BulkAssignTicketsDialog` | Assign selected tickets | 448 | 0/0/0 | 0/0/0 | box 2; Save | named, body | – | – | foot 1 | Changed<br>small · form · actions |
+| `tickets: BulkBundleDialog` | Bundle tickets | 672 | 0/0/1 | 0/0/0 | box 1, toast; server + Save off | named, body | – | – | label 1, foot 1 | Changed<br>ordinary · form · actions · guard |
+| `tickets: BulkChangeStatusDialog` | Change status for selected tickets | 448 | 1/1/0 | 1/0/0 | box 1; server | Save, body | – | – | foot 1 | Changed<br>small · form · actions |
+| `tickets: BulkHandoffDialog` | Hand to client IT / Hand to MSP | 512 | 2/0/0 | 1/0/0 | box 1, toast; Save + Save off | named, sticky | – | – | foot 1 | Changed<br>small · form · actions |
+| `tickets: BulkSetDueDateDialog` | Set due date for selected tickets | 448 | 0/0/2 | 0/0/0 | box 1; server | Save, body | – | – | label 2, foot 1 | Changed<br>small · form · actions |
+| `tickets: QuickAddCategory` | New category | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | – | 0, done in card 2 | Existing<br>ordinary · form · actions |
+| `tickets: QuickAddTicket` | Duplicate ticket #… / New ticket | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | rich text, DateTimePicker | 0, done in card 2 | Existing<br>ordinary · form · actions · guard |
+| `tickets: recurring/AddRecurringClientsDialog` | Add clients | 448 | 0/0/0 | 0/0/0 | box 1; server | Close only, sticky | – | – | foot 1 | Changed<br>small · form |
+| `tickets: recurring/RecurringClientOverridesDialog` † | Settings for … | 672 | 1/2/0 | 0/0/0 | box 2; Save + Save off | FormActions, sticky | h3 | – | head 1 | Changed<br>sections · form · actions |
+| `tickets: settings/BoardsSettings` † | Import standard boards; Resolve import conflicts; ITIL information | 768 (3) | 1/44/3 | 3/1/0 | field 1, box 4, toast; Save + Save off | named, sticky (2); Close only, sticky | h3 ×2, h4 ×5 | NumericInput ×4 | star 1, err 2, foot 3, label 3, head 7 | Changed<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary · heading |
+| `tickets: settings/CategoriesSettings` | Copy categories to another board; Edit category; Import standard categories; Resolve import conflicts | 672, 768 (3) | 0/5/6 | 0/0/4 | box 2, toast; Save + Save off | named, sticky (3); Save, sticky | – | NumericInput | foot 4, label 6 | Changed<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary · form · actions |
+| `tickets: ticket/BatchDuplicateTicketDialog` | Duplicate #… for contacts / Duplicate for contacts | 768 | 2/1/0 | 0/0/0 | box 4; Save + Save off | wizard, sticky | h3 | – | foot 1, err 1, head 1 | Changed<br>ordinary · fields · heading |
+| `tickets: ticket/CommentItem` † | Reschedule comment | 448 | 0/2/0 | 0/0/0 | – | Save, sticky | – | rich text, DateTimePicker | editor 1, foot 1 | Changed<br>small · form · actions |
+| `tickets: ticket/NewTicketConversationDialog` | New conversation | 448 | 1/1/0 | 0/0/0 | box 1; Save | named, sticky | – | – | foot 1, err 1 | Changed<br>small · form · actions |
+| `tickets: ticket/TicketChargeEditDialog` | Edit ticket charge | 448 | 0/2/0 | 1/0/0 | toast; Save + Save off | FormActions, sticky | – | NumericInput | 0 | Changed<br>small · form · actions |
+| `tickets: ticket/TicketDetails` † | Close the ticket now?; Change the ticket contact? / Remove the ticket contact?; This ticket can't be closed yet; none | 768 (3), 512 | 1/2/0 | 0/0/0 | toast; Save + Save off | named, body (2); Save, body; delete, body | h2 ×3 | – | foot 4, head 3 | Changed<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary · form<br>small · form · actions |
+| `tickets: ticket/TicketExternalLinksSection` | Edit external link / Add external link | 512 | 0/4/0 | 0/0/0 | box 2; Save | Save, sticky | – | – | err 2, foot 1 | Changed<br>ordinary · form · actions |
+| `tickets: ticket/TicketProperties` † | Switch team assignment / Remove team assignment | 768 | 1/0/4 | 0/0/0 | – | delete, sticky | – | – | foot 1, label 4 | Changed<br>ordinary · form · actions |
+| `tickets: ticket/TicketResolutionDialog` | Close ticket | 672 | 1/1/0 | 1/0/0 | – | named, sticky | – | rich text | foot 1 | Changed<br>ordinary · form · actions |
+| `tickets: ticket/TicketResponsibilityControl` | Hand to client IT | 512 | 2/0/0 | 1/0/0 | toast; server + Save off | named, sticky | – | – | foot 1 | Changed<br>small · form · actions |
+| `tickets: TicketExportDialog` | Export tickets | 512 | 1/0/0 | 0/0/0 | box 1, toast; server | named, sticky | h3 ×2 | – | foot 1, head 2 | Changed<br>ordinary · form · actions |
+| `tickets: TicketImportDialog` † | Import tickets | 1024 | 0/0/3 | 0/0/0 | box 5; typing + Save off | wizard, sticky | h3 ×4 | – | label 3, foot 1, head 4, err 1 | Changed<br>sections · fields · heading |
+| `tickets: TicketingDashboard` † | Move selected tickets; Delete selected tickets | 768 (2) | 0/1/0 | 0/0/0 | box 2, toast; Save + Save off | named, sticky; delete, sticky | – | – | foot 2 | Changed<br>ordinary · form · actions<br>ordinary |
+| `user-activities: MoveToGroupSubmenu` | New group | 768 | 0/0/0 | 0/0/0 | – | named, body | – | – | foot 1 | Changed<br>small · form · actions |
 
 #### Forms drawn inside a dialog of another file
 
-| Component | Drawn by | Labels | Required | Validation | Headings | Other fields | Count |
-|---|---|---|---|---|---|---|---|
-| `assets: AssetTagScanLookup` | `LabelFirstAssetIntake` | 1/0/0 | 0/0/0 | – | – | – | 0 |
-| `assets: checkouts/HolderPicker` | `CheckOutDialog` | 5/4/0 | 0/0/0 | – | – | – | 0 |
-| `assets: groups/AssetGroupDrawer` | `MspClientAssets` | 2/0/3 | 0/0/0 | toast; server | h3 ×2 | – | label 3 |
-| `assets: settings/AssetTypeSchemaEditor` | `AssetTypesManager` | 1/5/0 | 0/0/0 | – | – | – | 0 |
-| `assets: shared/CustomTypeFieldsPanel` | `QuickAddAsset` | 1/0/1 | 0/0/0 | red border, box 1; parent | – | DatePicker, NumericInput | label 1, err 1 |
-| `billing: contracts/ContractLinePresetPicker` | `AddContractLinesDialog`, `ContractDialog` | 0/10/0 | 0/0/0 | – | – | CurrencyInput ×3, NumericInput ×2 | 0 |
-| `billing: contracts/PrepaidBlockConfigFields` | `CreateCustomContractLineDialog` | 0/11/0 | 0/0/0 | field 1; parent | – | NumericInput ×3, CurrencyInput | err 1 |
-| `billing: contracts/template-wizard/steps/TemplateContractBasicsStep` | `TemplateWizard` | 0/4/0 | 0/0/6 | field 1; parent | h3 | – | err 1 |
-| `billing: contracts/template-wizard/steps/TemplateFixedFeeServicesStep` | `TemplateWizard` | 0/8/0 | 0/0/0 | – | h3 | NumericInput | 0 |
-| `billing: contracts/template-wizard/steps/TemplateHourlyServicesStep` | `TemplateWizard` | 1/4/0 | 0/0/0 | – | h3, h4 | NumericInput ×2 | 0 |
-| `billing: contracts/template-wizard/steps/TemplateProductsStep` | `TemplateWizard` | 0/3/0 | 0/0/0 | – | h3 | NumericInput | 0 |
-| `billing: contracts/template-wizard/steps/TemplateUsageBasedServicesStep` | `TemplateWizard` | 1/3/0 | 0/0/0 | – | h3 | – | 0 |
-| `billing: CreditApplicationUI` | `InvoicePreviewPanel` | 0/2/0 | 0/0/0 | box 1; server + Save off | CardTitle | NumericInput | err 1 |
-| `billing: service-configurations/FixedServiceConfigPanel` | `TemplateLineServiceForm` | 0/4/0 | 0/0/0 | – | h3 | CurrencyInput | 0 |
-| `billing: service-configurations/ServiceConfigurationPanel` | `ContractLineServiceForm` | 1/0/0 | 0/0/0 | box 1; server | – | – | 0 |
-| `billing: TaxCapFields` | `TaxRateDialog` | 0/2/0 | 0/0/0 | field 1; parent | – | CurrencyInput, NumericInput | err 1 |
-| `clients: contacts/ContactEmailAddressesEditor` | `QuickAddClient`, `QuickAddContact` | 1/7/0 | 0/0/0 | box 1; Save | – | – | 0 |
-| `clients: contacts/ContactLocationsEditor` | `QuickAddContact` | 1/0/2 | 0/0/0 | – | – | – | label 2 |
-| `clients: contacts/ContactPhoneNumbersEditor` | `QuickAddClient`, `QuickAddContact` | 1/3/0 | 0/0/0 | box 1; Save | – | – | 0 |
-| `clients: contacts/ContactPortalTab` | `ContactBentoLayout` | 1/5/0 | 0/0/0 | – | CardTitle ×2, h4 ×2 | – | 0 |
-| `clients: interactions/MeetingAttendeesPicker` | `QuickAddInteraction` | `FormField` | – | field | – | – | – | 0, done in card 2 |
-| `ee calendar: calendar/GoogleCalendarProviderForm` | `CalendarIntegrationsSettings` | 0/4/0 | 0/0/6 | field 3, box 3; Save + Save off | CardTitle ×2, h4 | – | err 3 |
-| `ee calendar: calendar/MicrosoftCalendarProviderForm` | `CalendarIntegrationsSettings` | 0/6/0 | 0/0/6 | field 3, box 2; Save + Save off | CardTitle ×2, h4 | – | err 3 |
-| `ee workflows: automation-hub/WorkflowScheduleTimezonePicker` | `WorkflowScheduleDialog` | 2/0/0 | 0/0/0 | – | – | – | 0 |
-| `integrations: settings/integrations/RmmAlertPredicateEditor` | `RmmAlertAutomationSettings` | 0/1/0 | 0/0/0 | – | – | – | 0 |
-| `opportunities: dialogs/OpportunityValueFields` | `CreateOpportunityDialog`, `EditValuesDialog` | 4/0/0 | 0/0/0 | – | – | CurrencyInput ×3 | 0 |
-| `projects: ClientPortalConfigEditor` | `ProjectQuickAdd`, `TemplateEditor` | 0/0/7 | 0/0/0 | – | – | – | label 7 |
-| `projects: settings/projects/ProjectTaskStatusSettings` | `PhaseListItem` | 0/0/2 | 0/0/0 | toast; server | – | – | label 2 |
-| `projects: TicketSelect` | `PrefillFromTicketDialog`, `TaskTicketLinks`, `SeatTechnicianUsers` | 0/0/1 | 0/0/0 | – | – | – | label 1 |
-| `scheduling: time-management/time-entry/time-sheet/WorkItemPicker` | `AddWorkItemDialog` | 3/0/0 | 0/0/0 | field 2, toast; server + Save off | – | DateTimePicker ×2, DatePicker ×2 | err 2 |
-| `server: settings/general/ChecklistRuleMatchers` | `ChecklistTemplatesSettings` | 5/0/1 | 0/0/0 | – | legend | – | label 1 |
-| `server: settings/migrations/MigrationConnectForm` | `MigrationJobsHome` | 1/1/0 | 0/0/0 | – | h4 | NumericInput | 0 |
-| `server: settings/migrations/MigrationRecordTypePicker` | `MigrationJobsHome` | 1/0/0 | 0/0/0 | – | legend | – | 0 |
-| `surveys: templates/TemplateForm` | `TemplateList` | 2/0/1 | 1/0/0 | – | – | – | label 1 |
-| `surveys: triggers/TriggerForm` | `TriggerList` | 3/0/3 | 0/0/0 | box 2; server | – | – | label 3 |
-| `tags: QuickAddTagPicker` | `QuickAddClient`, `QuickAddContact`, `BulkAddTagsToTasksDialog`, `ProjectQuickAdd`, `BulkAddTagsDialog`, `QuickAddTicket` | 0/0/1 | 0/0/0 | – | – | – | label 1 |
-| `tickets: recurring/RecurringFieldGroups` | `RecurringClientOverridesDialog` | 0/6/0 | 0/0/0 | – | – | – | 0 |
-| `tickets: ticket/ClosedMasterChoiceFields` | `BulkBundleDialog`, `TicketDetails` | 0/0/1 | 0/0/0 | – | – | – | label 1 |
-| `tickets: ticket/CommentEmailRecipientsControl` | `TicketResolutionDialog` | 2/0/0 | 0/0/0 | box 2; typing | – | – | err 2 |
-| `tickets: ticket/ExternalLinkFields` | `TicketTemplateEditor`, `TicketExternalLinksSection` | 0/5/0 | 1/0/0 | – | – | – | 0 |
-| `tickets: ticket/TicketContactGroupField` | `QuickAddTicket` | `FormField` | – | – | – | – | – | 0, done in card 2 |
-| `tickets: ticket/TicketNotificationSuppressionControl` | `BulkAssignTicketsDialog`, `BulkChangePriorityDialog`, `BulkChangeStatusDialog`, `BulkSetDueDateDialog`, `TicketingDashboard`, `TicketDetails`, `TicketResolutionDialog` | 2/0/0 | 0/0/0 | – | – | – | 0 |
+| Component | Drawn by | Labels | Required | Validation | Headings | Other fields | Count | Card 3 |
+|---|---|---|---|---|---|---|---|---|
+| `assets: AssetTagScanLookup` | `LabelFirstAssetIntake` | 1/0/0 | 0/0/0 | – | – | – | 0 | Existing · child |
+| `assets: checkouts/HolderPicker` | `CheckOutDialog` | 5/4/0 | 0/0/0 | – | – | – | 0 | Existing · child |
+| `assets: groups/AssetGroupDrawer` | `MspClientAssets` | 2/0/3 | 0/0/0 | toast; server | h3 ×2 | – | label 3 | Existing · child |
+| `assets: settings/AssetTypeSchemaEditor` | `AssetTypesManager` | 1/5/0 | 0/0/0 | – | – | – | 0 | Existing · child |
+| `assets: shared/CustomTypeFieldsPanel` | `QuickAddAsset` | 1/0/1 | 0/0/0 | red border, box 1; parent | – | DatePicker, NumericInput | label 1, err 1 | Changed · fields |
+| `billing: contracts/ContractLinePresetPicker` | `AddContractLinesDialog`, `ContractDialog` | 0/10/0 | 0/0/0 | – | – | CurrencyInput ×3, NumericInput ×2 | 0 | Changed · fields |
+| `billing: contracts/PrepaidBlockConfigFields` | `CreateCustomContractLineDialog` | 0/11/0 | 0/0/0 | field 1; parent | – | NumericInput ×3, CurrencyInput | err 1 | Changed · fields |
+| `billing: contracts/template-wizard/steps/TemplateContractBasicsStep` | `TemplateWizard` | 0/4/0 | 0/0/6 | field 1; parent | h3 | – | err 1 | Changed · fields |
+| `billing: contracts/template-wizard/steps/TemplateFixedFeeServicesStep` | `TemplateWizard` | 0/8/0 | 0/0/0 | – | h3 | NumericInput | 0 | Changed · fields |
+| `billing: contracts/template-wizard/steps/TemplateHourlyServicesStep` | `TemplateWizard` | 1/4/0 | 0/0/0 | – | h3, h4 | NumericInput ×2 | 0 | Changed · fields |
+| `billing: contracts/template-wizard/steps/TemplateProductsStep` | `TemplateWizard` | 0/3/0 | 0/0/0 | – | h3 | NumericInput | 0 | Changed · fields |
+| `billing: contracts/template-wizard/steps/TemplateUsageBasedServicesStep` | `TemplateWizard` | 1/3/0 | 0/0/0 | – | h3 | – | 0 | Changed · fields |
+| `billing: CreditApplicationUI` | `InvoicePreviewPanel` | 0/2/0 | 0/0/0 | box 1; server + Save off | CardTitle | NumericInput | err 1 | Changed · fields |
+| `billing: service-configurations/FixedServiceConfigPanel` | `TemplateLineServiceForm` | 0/4/0 | 0/0/0 | – | h3 | CurrencyInput | 0 | Changed · fields |
+| `billing: service-configurations/ServiceConfigurationPanel` | `ContractLineServiceForm` | 1/0/0 | 0/0/0 | box 1; server | – | – | 0 | Changed · fields |
+| `billing: TaxCapFields` | `TaxRateDialog` | 0/2/0 | 0/0/0 | field 1; parent | – | CurrencyInput, NumericInput | err 1 | Changed · fields |
+| `clients: contacts/ContactEmailAddressesEditor` | `QuickAddClient`, `QuickAddContact` | 1/7/0 | 0/0/0 | box 1; Save | – | – | 0 | Changed · fields |
+| `clients: contacts/ContactLocationsEditor` | `QuickAddContact` | 1/0/2 | 0/0/0 | – | – | – | label 2 | Changed · fields |
+| `clients: contacts/ContactPhoneNumbersEditor` | `QuickAddClient`, `QuickAddContact` | 1/3/0 | 0/0/0 | box 1; Save | – | – | 0 | Changed · fields |
+| `clients: contacts/ContactPortalTab` | `ContactBentoLayout` | 1/5/0 | 0/0/0 | – | CardTitle ×2, h4 ×2 | – | 0 | Existing · child |
+| `clients: interactions/MeetingAttendeesPicker` | `QuickAddInteraction` | `FormField` | – | field | – | – | 0, done in card 2 | Existing · fields |
+| `ee calendar: calendar/GoogleCalendarProviderForm` | `CalendarIntegrationsSettings` | 0/4/0 | 0/0/6 | field 3, box 3; Save + Save off | CardTitle ×2, h4 | – | err 3 | Changed · fields |
+| `ee calendar: calendar/MicrosoftCalendarProviderForm` | `CalendarIntegrationsSettings` | 0/6/0 | 0/0/6 | field 3, box 2; Save + Save off | CardTitle ×2, h4 | – | err 3 | Changed · fields |
+| `ee workflows: automation-hub/WorkflowScheduleTimezonePicker` | `WorkflowScheduleDialog` | 2/0/0 | 0/0/0 | – | – | – | 0 | Existing · child |
+| `integrations: settings/integrations/RmmAlertPredicateEditor` | `RmmAlertAutomationSettings` | 0/1/0 | 0/0/0 | – | – | – | 0 | Existing · child |
+| `opportunities: dialogs/OpportunityValueFields` | `CreateOpportunityDialog`, `EditValuesDialog` | 4/0/0 | 0/0/0 | – | – | CurrencyInput ×3 | 0 | Existing · child |
+| `projects: ClientPortalConfigEditor` | `ProjectQuickAdd`, `TemplateEditor` | 0/0/7 | 0/0/0 | – | – | – | label 7 | Existing · child |
+| `projects: settings/projects/ProjectTaskStatusSettings` | `PhaseListItem` | 0/0/2 | 0/0/0 | toast; server | – | – | label 2 | Changed · fields |
+| `projects: TicketSelect` | `PrefillFromTicketDialog`, `TaskTicketLinks`, `SeatTechnicianUsers` | 0/0/1 | 0/0/0 | – | – | – | label 1 | Existing · child |
+| `scheduling: time-management/time-entry/time-sheet/WorkItemPicker` | `AddWorkItemDialog` | 3/0/0 | 0/0/0 | field 2, toast; server + Save off | – | DateTimePicker ×2, DatePicker ×2 | err 2 | Changed · fields |
+| `server: settings/general/ChecklistRuleMatchers` | `ChecklistTemplatesSettings` | 5/0/1 | 0/0/0 | – | legend | – | label 1 | Existing · child |
+| `server: settings/migrations/MigrationConnectForm` | `MigrationJobsHome` | 1/1/0 | 0/0/0 | – | h4 | NumericInput | 0 | Existing · child |
+| `server: settings/migrations/MigrationRecordTypePicker` | `MigrationJobsHome` | 1/0/0 | 0/0/0 | – | legend | – | 0 | Existing · child |
+| `surveys: templates/TemplateForm` | `TemplateList` | 2/0/1 | 1/0/0 | – | – | – | label 1 | Existing · child |
+| `surveys: triggers/TriggerForm` | `TriggerList` | 3/0/3 | 0/0/0 | box 2; server | – | – | label 3 | Existing · child |
+| `tags: QuickAddTagPicker` | `QuickAddClient`, `QuickAddContact`, `BulkAddTagsToTasksDialog`, `ProjectQuickAdd`, `BulkAddTagsDialog`, `QuickAddTicket` | 0/0/1 | 0/0/0 | – | – | – | label 1 | Existing · child |
+| `tickets: recurring/RecurringFieldGroups` | `RecurringClientOverridesDialog` | 0/6/0 | 0/0/0 | – | – | – | 0 | Changed · fields |
+| `tickets: ticket/ClosedMasterChoiceFields` | `BulkBundleDialog`, `TicketDetails` | 0/0/1 | 0/0/0 | – | – | – | label 1 | Changed · child |
+| `tickets: ticket/CommentEmailRecipientsControl` | `TicketResolutionDialog` | 2/0/0 | 0/0/0 | box 2; typing | – | – | err 2 | Existing · child |
+| `tickets: ticket/ExternalLinkFields` | `TicketTemplateEditor`, `TicketExternalLinksSection` | 0/5/0 | 1/0/0 | – | – | – | 0 | Changed · fields |
+| `tickets: ticket/TicketContactGroupField` | `QuickAddTicket` | `FormField` | – | – | – | – | 0, done in card 2 | Existing · child |
+| `tickets: ticket/TicketNotificationSuppressionControl` | `BulkAssignTicketsDialog`, `BulkChangePriorityDialog`, `BulkChangeStatusDialog`, `BulkSetDueDateDialog`, `TicketingDashboard`, `TicketDetails`, `TicketResolutionDialog` | 2/0/0 | 0/0/0 | – | – | – | 0 | Existing · child |
 
 #### Dialogs without fields
 
 Only their footer, title and headings need work.
 
-| Dialog | Title | Width | Footer | Headings | Count |
-|---|---|---|---|---|---|
-| `assets: AssetCommandPalette` | Command palette | 672 | none here | – | 0 |
-| `auth: Alert` | none | 320 | none here | h3 | head 1 |
-| `auth: SignOutDialog` | Sign out | 768 | named, body | – | foot 1 |
-| `billing: accounting/ErroredSyncOpsDialog` | Errored … sync operations | 1152 | Close only, body | – | foot 1 |
-| `billing: contracts/template-wizard/TemplateWizard` | Create contract template | 896 | other file, sticky | – | foot 1 |
-| `billing: credits/CreditDetailDialog` | none | 768 | none here | h2, h3 | head 2 |
-| `billing: payments/AlgaPayDisconnectDialog` | Disconnect AlgaPay? | 448 | delete, sticky | – | foot 1 |
-| `billing: service-config/ServiceSelectionDialog` | Add services & products to contract line | 896 | named, sticky | – | foot 1, err 1 |
-| `billing: service-configurations/ConfigurationTypeSelector` | Change configuration type? (2) | 768 (2) | named, body (2) | – | foot 2 |
-| `client-portal: account/ServicesSection` | none | 768 | Close only, body | h3, h4 ×2, h5 | err 2, head 4, foot 1 |
-| `client-portal: appointments/AppointmentsPage` | Appointment details | 672 | delete, body | – | foot 1 |
-| `client-portal: assets/ClientDevicesPage` | Asset details | 768 | none here | – | 0 |
-| `client-portal: billing/ContractLineDetailsDialog` | Contract line details | 768 | Close only, sticky | – | foot 1 |
-| `client-portal: billing/CreditsSummaryCard` | Credit history | 768 | none here | – | 0 |
-| `client-portal: billing/InvoiceDetailsDialog` | Invoice details | 768 | named, sticky | – | foot 1, err 1 |
-| `client-portal: billing/QuoteDetailPage` | Accept quote / Reject quote | 768 | named, sticky | – | err 2, foot 1 |
-| `client-portal: documents/ClientDocumentsPage` | View | 896 | named, sticky | – | err 3, foot 1 |
-| `clients: clients/BillingConfiguration` | Error | 768 | Close only, sticky | – | foot 1, err 1 |
-| `clients: clients/ClientQuickView` | Manage locations | 768 | none here | – | 0 |
-| `clients: clients/Clients` | Delete results / Delete selected clients | 768 | delete, body | – | err 1, foot 1 |
-| `clients: contacts/bento/ContactBentoLayout` | Contact documents; Portal access | 896, 768 | none here (2) | – | 0 |
-| `clients: contacts/BulkPortalInvitationDialog` | Resend client portal invitations / Invite contacts to the client portal | 576 | named, Cancel last, body | – | foot 1 |
-| `documents: DocumentSelector` | Configuration error; Select documents | 768 (2) | none here; Save, sticky | – | err 1, foot 1 |
-| `ee calendar: calendar/CalendarIntegrationsSettings` | Add … calendar provider; Edit … calendar provider | 672 (2) | none here (2) | – | 0 |
-| `ee workflows: workflow/ActionButton` | Confirm action | 768 | named, body | – | foot 1 |
-| `ee: credentials/CredentialLinkDialog` | Attach a password | 512 | Close only, sticky | – | foot 1 |
-| `ee: credentials/CredentialsScreen` | History | 512 | none here | – | err 1 |
-| `ee: credentials/EntityCredentialsSection` | (from data) | 768 | none here | – | err 1 |
-| `ee: integrations/hudu/HuduArticlePicker` | Pick a Hudu article | 672 | none here | – | 0 |
-| `ee: licensing/LicensePurchaseForm` | Confirm license update | 768 | Save, sticky | h3 | foot 1, head 1 |
-| `ee: service-principals/ServicePrincipalKeyRevealDialog` | API key generated | 768 | none here | – | 0 |
-| `ee: settings/account/AccountManagement` | … checkout / Add AI Assistant; Disable auto-renew on your Apple subscription first; Upgrade to …; Upgrade to AlgaPSA | 768 (4) | none here (2); wizard, body; named, body | – | foot 4 |
-| `ee: settings/extensions/Extensions` |  | 768 | none here | – | head 1 |
-| `ee: settings/integrations/entra/EntraDirectConsentDialog` | Before you continue to Microsoft | 768 | wizard, sticky | – | foot 1, head 1 |
-| `ee: settings/integrations/XcitiumDeviceBrowser` | Devices — … | 1152 | named, body | – | foot 1 |
-| `ee: workflow-designer/mapping/UpdatePatchSection` | Edit changes | 1024 | Close only, sticky | – | foot 1 |
-| `ee: workflow-designer/mapping/WorkflowTextTemplateEditor` | Edit text | 896 | Close only, sticky | – | foot 1 |
-| `integrations: email/admin/GmailDiagnosticsDialog` | Gmail delivery diagnostics | 768 | Close only, sticky | – | foot 1, err 1 |
-| `integrations: email/admin/Microsoft365DiagnosticsDialog` | Microsoft 365 diagnostics / Diagnostics | 768 | Close only, sticky | – | foot 1, err 1 |
-| `integrations: email/ProviderSetupWizardDialog` | Choose email provider / … configuration | 768 | wizard, sticky | – | foot 1 |
-| `inventory: UnitHistoryDialog` | Unit history / Unit … | 768 | none here | – | err 1 |
-| `onboarding: OnboardingWizard` | Set up AlgaDesk / Setup your system | 896 | other file, sticky | – | foot 1 |
-| `opportunities: detail/OpportunityDocumentsTile` | Documents | 768 | none here | – | 0 |
-| `opportunities: dialogs/EditValuesDialog` | Estimated value | 768 | FormActions, body | – | 0 |
-| `opportunities: suggestions/TmOnePagerDialog` | Time & materials, last 12 months | 768 | named, body | – | 0 |
-| `projects: project-templates/TemplateCreationWizard` | Create new project template | 896 | other file, sticky | – | foot 1 |
-| `scheduling: schedule/ScheduleCalendar` | Busy | 384 | Close only, sticky | – | err 1, foot 1 |
-| `scheduling: schedule/sharing/ShareCalendarDialog` | Share my calendar | 512 | FormActions, sticky | – | 0 |
-| `scheduling: time-management/time-entry/time-sheet/TimeEntryDialog` | Add new time entry for … / Edit time entry for … / View time entry for … | 768 | FormActions, sticky | – | 0 |
-| `server: app/msp/_components/CreateServiceRouteClient` | Add new service | 768 | none here | – | 0 |
-| `server: app/msp/email-logs/EmailLogsClient` | Email log details | 768 | Close only, sticky | – | foot 1, err 1 |
-| `server: co-managed/CoManagedAcceptanceBoundary` | Decline this relationship? | 768 | none here | – | err 1 |
-| `server: co-managed/CoManagedAttachmentRemoval` | Remove attachment | 768 | delete, sticky | – | foot 1, err 1 |
-| `server: co-managed/CoManagedClientRecovery` | Cancel workspace setup? | 768 | none here | – | 0 |
-| `server: co-managed/CoManagedPurchaseReview` | Review co-managed seat purchase; Complete seat purchase | 768 (2) | none here (2) | – | 0 |
-| `server: dashboard/MobileAppCard` | (from data) | 512 | none here | – | 0 |
-| `server: layout/CallInteractionDialog` | Interaction | 512 | named, body | – | foot 1 |
-| `server: settings/general/SeatTechnicianUsers` | Effective access for … | 768 | Close only, sticky | – | foot 1 |
-| `surveys: responses/ResponseDetailModal` | Survey response detail | 576 | none here | – | 0 |
-| `surveys: templates/TemplateList` | Edit survey template / Create survey template | 1152 | none here | – | 0 |
-| `surveys: triggers/TriggerList` | Edit survey trigger / Create survey trigger | 768 | none here | – | 0 |
-| `tickets: BulkChangePriorityDialog` | Change priority for selected tickets | 448 | Save, body | – | foot 1 |
-| `tickets: ticket/bento/DocumentsTile` | none | 768 | none here | – | 0 |
-| `tickets: ticket/bento/SlaClockDetailDialog` | First response deadline / Resolution deadline | 672 | Close only, sticky | – | foot 1 |
-| `tickets: ticket/CommentMetadataDebugModal` | Comment metadata | 672 | Close only, body | h3 ×2 | head 2, foot 1 |
+| Dialog | Title | Width | Footer | Headings | Count | Card 3 |
+|---|---|---|---|---|---|---|
+| `assets: AssetCommandPalette` | Command palette | 672 | none here | – | 0 | Changed<br>ordinary |
+| `auth: Alert` | none | 320 | none here | h3 | head 1 | Changed<br>small |
+| `auth: SignOutDialog` | Sign out | 768 | named, body | – | foot 1 | Existing<br>ordinary |
+| `billing: accounting/ErroredSyncOpsDialog` | Errored … sync operations | 1152 | Close only, body | – | foot 1 | Changed<br>custom |
+| `billing: contracts/template-wizard/TemplateWizard` | Create contract template | 896 | other file, sticky | – | foot 1 | Changed<br>sections · form |
+| `billing: credits/CreditDetailDialog` | none | 768 | none here | h2, h3 | head 2 | Changed<br>ordinary |
+| `billing: payments/AlgaPayDisconnectDialog` | Disconnect AlgaPay? | 448 | delete, sticky | – | foot 1 | Changed<br>small |
+| `billing: service-config/ServiceSelectionDialog` | Add services & products to contract line | 896 | named, sticky | – | foot 1, err 1 | Changed<br>custom · form · actions |
+| `billing: service-configurations/ConfigurationTypeSelector` | Change configuration type? (2) | 768 (2) | named, body (2) | – | foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
+| `client-portal: account/ServicesSection` | none | 768 | Close only, body | h3, h4 ×2, h5 | err 2, head 4, foot 1 | Changed<br>ordinary · heading |
+| `client-portal: appointments/AppointmentsPage` | Appointment details | 672 | delete, body | – | foot 1 | Changed<br>ordinary |
+| `client-portal: assets/ClientDevicesPage` | Asset details | 768 | none here | – | 0 | Existing<br>ordinary |
+| `client-portal: billing/ContractLineDetailsDialog` | Contract line details | 768 | Close only, sticky | – | foot 1 | Changed<br>ordinary |
+| `client-portal: billing/CreditsSummaryCard` | Credit history | 768 | none here | – | 0 | Existing<br>ordinary |
+| `client-portal: billing/InvoiceDetailsDialog` | Invoice details | 768 | named, sticky | – | foot 1, err 1 | Existing<br>ordinary |
+| `client-portal: billing/QuoteDetailPage` | Accept quote / Reject quote | 768 | named, sticky | – | err 2, foot 1 | Existing<br>ordinary |
+| `client-portal: documents/ClientDocumentsPage` | View | 896 | named, sticky | – | err 3, foot 1 | Existing<br>custom |
+| `clients: clients/BillingConfiguration` | Error | 768 | Close only, sticky | – | foot 1, err 1 | Changed<br>ordinary |
+| `clients: clients/ClientQuickView` | Manage locations | 768 | none here | – | 0 | Existing<br>ordinary |
+| `clients: clients/Clients` | Delete results / Delete selected clients | 768 | delete, body | – | err 1, foot 1 | Existing<br>ordinary |
+| `clients: contacts/bento/ContactBentoLayout` | Contact documents; Portal access | 896, 768 | none here (2) | – | 0 | Changed<br>custom<br>ordinary |
+| `clients: contacts/BulkPortalInvitationDialog` | Resend client portal invitations / Invite contacts to the client portal | 576 | named, Cancel last, body | – | foot 1 | Changed<br>ordinary |
+| `documents: DocumentSelector` | Configuration error; Select documents | 768 (2) | none here; Save, sticky | – | err 1, foot 1 | Changed<br>ordinary<br>ordinary · form · actions |
+| `ee calendar: calendar/CalendarIntegrationsSettings` | Add … calendar provider; Edit … calendar provider | 672 (2) | none here (2) | – | 0 | Changed<br>sections<br>sections |
+| `ee workflows: workflow/ActionButton` | Confirm action | 768 | named, body | – | foot 1 | Changed<br>ordinary · form · actions |
+| `ee: credentials/CredentialLinkDialog` | Attach a password | 512 | Close only, sticky | – | foot 1 | Changed<br>small |
+| `ee: credentials/CredentialsScreen` | History | 512 | none here | – | err 1 | Changed<br>ordinary |
+| `ee: credentials/EntityCredentialsSection` | (from data) | 768 | none here | – | err 1 | Changed<br>ordinary |
+| `ee: integrations/hudu/HuduArticlePicker` | Pick a Hudu article | 672 | none here | – | 0 | Changed<br>ordinary |
+| `ee: licensing/LicensePurchaseForm` | Confirm license update | 768 | Save, sticky | h3 | foot 1, head 1 | Changed<br>ordinary · form · actions |
+| `ee: service-principals/ServicePrincipalKeyRevealDialog` | API key generated | 768 | none here | – | 0 | Existing<br>ordinary |
+| `ee: settings/account/AccountManagement` | … checkout / Add AI Assistant; Disable auto-renew on your Apple subscription first; Upgrade to …; Upgrade to AlgaPSA | 768 (4) | none here (2); wizard, body; named, body | – | foot 4 | Changed<br>ordinary<br>ordinary · form · actions · guard<br>ordinary<br>ordinary |
+| `ee: settings/extensions/Extensions` |  | 768 | none here | – | head 1 | Changed<br>ordinary |
+| `ee: settings/integrations/entra/EntraDirectConsentDialog` | Before you continue to Microsoft | 768 | wizard, sticky | – | foot 1, head 1 | Changed<br>ordinary · form · actions |
+| `ee: settings/integrations/XcitiumDeviceBrowser` | Devices — … | 1152 | named, body | – | foot 1 | Existing<br>custom |
+| `ee: workflow-designer/mapping/UpdatePatchSection` | Edit changes | 1024 | Close only, sticky | – | foot 1 | Changed<br>custom |
+| `ee: workflow-designer/mapping/WorkflowTextTemplateEditor` | Edit text | 896 | Close only, sticky | – | foot 1 | Changed<br>custom |
+| `integrations: email/admin/GmailDiagnosticsDialog` | Gmail delivery diagnostics | 768 | Close only, sticky | – | foot 1, err 1 | Existing<br>ordinary |
+| `integrations: email/admin/Microsoft365DiagnosticsDialog` | Microsoft 365 diagnostics / Diagnostics | 768 | Close only, sticky | – | foot 1, err 1 | Existing<br>ordinary |
+| `integrations: email/ProviderSetupWizardDialog` | Choose email provider / … configuration | 768 | wizard, sticky | – | foot 1 | Existing<br>ordinary |
+| `inventory: UnitHistoryDialog` | Unit history / Unit … | 768 | none here | – | err 1 | Changed<br>ordinary |
+| `onboarding: OnboardingWizard` | Set up AlgaDesk / Setup your system | 896 | other file, sticky | – | foot 1 | Existing<br>custom |
+| `opportunities: detail/OpportunityDocumentsTile` | Documents | 768 | none here | – | 0 | Changed<br>ordinary |
+| `opportunities: dialogs/EditValuesDialog` | Estimated value | 768 | FormActions, body | – | 0 | Existing<br>ordinary · actions |
+| `opportunities: suggestions/TmOnePagerDialog` | Time & materials, last 12 months | 768 | named, body | – | 0 | Existing<br>ordinary |
+| `projects: project-templates/TemplateCreationWizard` | Create new project template | 896 | other file, sticky | – | foot 1 | Existing<br>custom |
+| `scheduling: schedule/ScheduleCalendar` | Busy | 384 | Close only, sticky | – | err 1, foot 1 | Changed<br>small |
+| `scheduling: schedule/sharing/ShareCalendarDialog` | Share my calendar | 512 | FormActions, sticky | – | 0 | Changed<br>ordinary · actions · guard |
+| `scheduling: time-management/time-entry/time-sheet/TimeEntryDialog` | Add new time entry for … / Edit time entry for … / View time entry for … | 768 | FormActions, sticky | – | 0 | Changed<br>ordinary · form |
+| `server: app/msp/_components/CreateServiceRouteClient` | Add new service | 768 | none here | – | 0 | Existing<br>ordinary |
+| `server: app/msp/email-logs/EmailLogsClient` | Email log details | 768 | Close only, sticky | – | foot 1, err 1 | Changed<br>ordinary |
+| `server: co-managed/CoManagedAcceptanceBoundary` | Decline this relationship? | 768 | none here | – | err 1 | Existing<br>ordinary |
+| `server: co-managed/CoManagedAttachmentRemoval` | Remove attachment | 768 | delete, sticky | – | foot 1, err 1 | Existing<br>ordinary |
+| `server: co-managed/CoManagedClientRecovery` | Cancel workspace setup? | 768 | none here | – | 0 | Changed<br>ordinary · form · actions |
+| `server: co-managed/CoManagedPurchaseReview` | Review co-managed seat purchase; Complete seat purchase | 768 (2) | none here (2) | – | 0 | Existing<br>ordinary<br>ordinary |
+| `server: dashboard/MobileAppCard` | (from data) | 512 | none here | – | 0 | Changed<br>small |
+| `server: layout/CallInteractionDialog` | Interaction | 512 | named, body | – | foot 1 | Changed<br>ordinary |
+| `server: settings/general/SeatTechnicianUsers` | Effective access for … | 768 | Close only, sticky | – | foot 1 | Changed<br>ordinary |
+| `surveys: responses/ResponseDetailModal` | Survey response detail | 576 | none here | – | 0 | Changed<br>ordinary |
+| `surveys: templates/TemplateList` | Edit survey template / Create survey template | 1152 | none here | – | 0 | Existing<br>custom |
+| `surveys: triggers/TriggerList` | Edit survey trigger / Create survey trigger | 768 | none here | – | 0 | Changed<br>ordinary |
+| `tickets: BulkChangePriorityDialog` | Change priority for selected tickets | 448 | Save, body | – | foot 1 | Changed<br>small · form · actions |
+| `tickets: ticket/bento/DocumentsTile` | none | 768 | none here | – | 0 | Changed<br>ordinary |
+| `tickets: ticket/bento/SlaClockDetailDialog` | First response deadline / Resolution deadline | 672 | Close only, sticky | – | foot 1 | Changed<br>ordinary |
+| `tickets: ticket/CommentMetadataDebugModal` | Comment metadata | 672 | Close only, body | h3 ×2 | head 2, foot 1 | Changed<br>ordinary · heading |
+
 
 ### Full-page and settings forms (card 4)
 
