@@ -2,6 +2,12 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-30 — Invoice and service reads carry empty tax provider fields
+
+**Affected endpoints:** REST reads that return whole invoice or service rows
+
+Schema groundwork for outside tax providers adds `tax_provider` to invoices and `provider_tax_code` to services. Nothing sets them yet, so responses that return whole rows now include `tax_provider: null` or `provider_tax_code: null`. No request accepts them yet.
+
 ## 2026-12-29 — External links are identified by site as well; the lookup can answer `ambiguous_external_link`
 
 **Affected endpoints:** `GET /api/v1/tickets/by-external-link`, `GET /api/v1/tickets`, `POST /api/v1/tickets/{id}/external-links`, `PATCH /api/v1/tickets/{id}/external-links/{linkId}`
