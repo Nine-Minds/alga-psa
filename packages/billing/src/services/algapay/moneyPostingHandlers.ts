@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import {
@@ -120,7 +121,11 @@ interface MoneyExecutionContext {
   /** Event id when invoked from an event handler; null when invoked from snapshot repair. */
   eventId: string | null;
   occurredAt: Date;
-  snapshotGeneratedAt?: string;
+  refundSnapshot?: {
+    generatedAt: string;
+    conflictingRefunds: Set<string>;
+    deferFailureResolution?: (resolve: () => Promise<void>) => void;
+  };
 }
 
 export interface RecordDiscrepancyInput {
@@ -140,6 +145,7 @@ export interface RecordDiscrepancyInput {
   historyAction?: string;
   historyNote?: string;
   historyMetadata?: Record<string, unknown>;
+  refundSnapshotObservation?: string;
 }
 
 // ── Durable Discrepancy Queue Helpers ────────────────────────────────────────
@@ -174,8 +180,8 @@ export async function recordReconciliationDiscrepancyInTx(
     ...(input.historyMetadata ? { metadata: input.historyMetadata } : {}),
   };
 
-  const existingQuery = input.transactionId && input.conflictKind === 'identity' &&
-    safeDedupeKey.startsWith(REFUND_IDENTITY_PREFIX)
+  const isRefundIdentity = input.conflictKind === 'identity' && safeDedupeKey.startsWith(REFUND_IDENTITY_PREFIX);
+  const existingQuery = input.transactionId && isRefundIdentity
     ? refundIdentityDiscrepancies(trx, tenant, connectionId).where({
       transaction_id: input.transactionId, original_transaction_id: input.originalTransactionId ?? null,
     })
@@ -194,12 +200,24 @@ export async function recordReconciliationDiscrepancyInTx(
           typeof h.metadata === 'object' &&
           h.metadata.event_id === input.eventId,
       );
-    const nextHistory = alreadyHasSameEvent ? prevHistory : [...prevHistory, entry];
+    const alreadyHasSnapshotObservation = input.refundSnapshotObservation && prevHistory.some(
+      h => h.action === entry.action && h.metadata?.snapshot_observation === input.refundSnapshotObservation,
+    );
+    const duplicate = input.refundSnapshotObservation ? alreadyHasSnapshotObservation : alreadyHasSameEvent;
+    if (isRefundIdentity && duplicate) return { row: existing, created: false };
+
+    const reopen = isRefundIdentity && existing.status === 'resolved';
+    const nextHistory = duplicate ? prevHistory : [...prevHistory, entry];
     const [updated] = await algapayTables(trx, tenant)
       .reconciliationDiscrepancies()
       .where({ connection_id: connectionId, discrepancy_id: existing.discrepancy_id })
       .update({
         detail: safeDetail,
+        ...(isRefundIdentity && {
+          expected_currency: input.expectedCurrency ?? null,
+          actual_currency: input.actualCurrency ?? null,
+        }),
+        ...(reopen && { status: 'open', resolved_at: null, resolved_by: null }),
         history: JSON.stringify(nextHistory),
         updated_at: now,
       } as never)
@@ -319,17 +337,20 @@ async function resolveVerifiedRefundIdentity(
   if (evidence.status === 'failed') {
     // A replay of the original failure event is not new evidence. A fresh
     // authoritative snapshot must explicitly report the matched failed refund.
-    const detection = normalizeHistory(discrepancy.history).findLast(entry => entry.action === 'detected');
-    if (!ctx.snapshotGeneratedAt || !delegation || !hasCompleteRefundSnapshotRoute(ctx, evidence, delegation) ||
-      !detection ||
-      !(Date.parse(ctx.snapshotGeneratedAt) > Date.parse(detection.at))) return;
+    const detections = normalizeHistory(discrepancy.history).filter(entry => entry.action === 'detected');
+    const latestDetection = detections.at(-1);
+    const generatedAt = ctx.refundSnapshot && Date.parse(ctx.refundSnapshot.generatedAt);
+    if (!generatedAt || !delegation || !hasCompleteRefundSnapshotRoute(ctx, evidence, delegation) ||
+      !latestDetection || !(generatedAt > Date.parse(latestDetection.at)) ||
+      detections.some(entry => typeof entry.metadata?.snapshot_generated_at === 'string' &&
+        generatedAt <= Date.parse(entry.metadata.snapshot_generated_at))) return;
   }
   await resolveLockedReconciliationDiscrepancy(ctx.trx, ctx.tenant, discrepancy, {
     action: REFUND_IDENTITY_VERIFIED,
     note: 'Matched authoritative refund evidence to the original command and settlement.',
     metadata: {
       status: evidence.status, event_id: ctx.eventId, snapshot_reversal_id: evidence.snapshotReversalId,
-      snapshot_generated_at: ctx.snapshotGeneratedAt, allocation_id: evidence.allocationId,
+      snapshot_generated_at: ctx.refundSnapshot?.generatedAt, allocation_id: evidence.allocationId,
     },
   }, ctx.clock());
 }
@@ -2190,8 +2211,20 @@ async function applyRefundEvidence(
         connection_id: connectionId, delegation_id: owner.delegation_id,
       }).first() : undefined;
     if (delegation) await loadLockedInvoiceInTx(trx, tenant, delegation.invoice_id);
+    const dedupeKey = refundIdentityDedupeKey(transactionId, originalTransactionId);
+    const snapshot = ctx.refundSnapshot;
+    snapshot?.conflictingRefunds.add(dedupeKey);
+    // Identify the observation before diagnostics redact IDs. The same
+    // reversal can appear again in a newly generated snapshot.
+    const snapshotObservation = snapshot && incoming.snapshotReversalId
+      ? createHash('sha256').update(JSON.stringify([
+        incoming.snapshotReversalId, ctx.occurredAt.toISOString(), incoming.status,
+        incoming.transactionId, incoming.originalTransactionId, incoming.allocationId,
+        incoming.paymentId, incoming.requestId, incoming.externalReference, incoming.amount, incoming.currency,
+      ])).digest('hex')
+      : undefined;
     await recordBothDiscrepancies(ctx, {
-      dedupeKey: refundIdentityDedupeKey(transactionId, originalTransactionId),
+      dedupeKey,
       conflictKind: 'identity',
       delegationId: delegation?.delegation_id,
       invoiceId: delegation?.invoice_id,
@@ -2199,14 +2232,22 @@ async function applyRefundEvidence(
       transactionId,
       allocationId: failure?.allocationId ?? incoming.allocationId,
       originalTransactionId,
+      expectedCurrency: owner?.currency_code,
+      actualCurrency: incoming.currency,
+      refundSnapshotObservation: snapshotObservation,
       detail,
       historyMetadata: {
+        ...(snapshotObservation && {
+          snapshot_observation: snapshotObservation,
+          snapshot_generated_at: snapshot?.generatedAt,
+        }),
         event_id: ctx.eventId ?? deferred?.eventId,
         bound_to_failed_refund: Boolean(failure),
         observed_transaction_id: sanitizeSyncDetail(incoming.transactionId, 128),
         observed_original_transaction_id: sanitizeSyncDetail(incoming.originalTransactionId, 128),
         observed_allocation_id: sanitizeSyncDetail(incoming.allocationId, 128),
         observed_amount_minor: incoming.amount,
+        observed_currency: sanitizeSyncDetail(incoming.currency, 3),
       },
     });
     return { status: 'quarantined' as const, discrepancyCode: 'refund_identity_conflict', detail };
@@ -2279,6 +2320,9 @@ async function applyRefundEvidence(
           prior?.status !== 'failed' || prior.refund_id !== attempt.remote_ref ||
           prior.transaction_id !== evidence.transactionId || prior.allocation_id !== evidence.allocationId) return conflict();
 
+        ctx.refundSnapshot?.conflictingRefunds.add(refundIdentityDedupeKey(
+          evidence.transactionId, evidence.originalTransactionId,
+        ));
         // Serialize the new hold with credit issuance, which uses the invoice lock.
         await tenantDb(trx, tenant).table('invoices')
           .where({ invoice_id: correlation.delegation.invoice_id }).forUpdate().first('invoice_id');
@@ -2360,6 +2404,19 @@ async function applyRefundEvidence(
       Number(existing.amount_minor) === evidence.amount && existing.currency_code === evidence.currency &&
       existing.metadata?.refund_id === refundId && existing.metadata?.payment_id === evidence.paymentId) {
       const movement = recordedEvidence.contradictory_success as Record<string, unknown> | undefined;
+      const snapshot = ctx.refundSnapshot;
+      if (snapshot?.deferFailureResolution && !movement && evidence.status === 'failed' &&
+        existing.transaction_kind === 'refund_failed' && snapshotReversalId &&
+        (!recordedEvidence.snapshot_reversal_id || recordedEvidence.snapshot_reversal_id === snapshotReversalId)) {
+        const key = refundIdentityDedupeKey(evidence.transactionId, evidence.originalTransactionId);
+        snapshot.deferFailureResolution(async () => {
+          if (snapshot.conflictingRefunds.has(key)) return;
+          await applyRefundEvidence({
+            ...ctx, refundSnapshot: { ...snapshot, deferFailureResolution: undefined },
+          }, incoming);
+        });
+        return { status: 'applied' };
+      }
       if (movement) {
         const priorSnapshot = (evidence.status === 'succeeded' ? movement : recordedEvidence).snapshot_reversal_id;
         if (existing.transaction_kind !== 'refund' || existing.metadata.algapay_adjustment_attempt_id !== match.attempt.attempt_id ||
@@ -2381,7 +2438,7 @@ async function applyRefundEvidence(
         return outcome;
       }
       if (pendingSuccess && evidence.status === 'failed' && existing.transaction_kind === 'refund_failed') {
-        const generatedAt = ctx.snapshotGeneratedAt;
+        const generatedAt = ctx.refundSnapshot?.generatedAt;
         const { requestId, externalReference } = evidence;
         if (snapshotReversalId && recordedEvidence.snapshot_reversal_id &&
           snapshotReversalId !== recordedEvidence.snapshot_reversal_id) return conflict();
@@ -3346,6 +3403,9 @@ export async function reconcileMoneyFromSnapshot(
     return;
   }
 
+  // Evaluate no-effect resolutions against all reversal claims in this snapshot.
+  // Apply them under the same locks once every conflicting refund has been identified.
+  const failureResolutions: Array<() => Promise<void>> = [];
   const baseCtx: Omit<MoneyExecutionContext, 'occurredAt'> = {
     tenant: ctx.tenant,
     connectionId: ctx.connectionId,
@@ -3357,7 +3417,11 @@ export async function reconcileMoneyFromSnapshot(
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),
     recordSnapshotDiscrepancy: ctx.recordDiscrepancy,
-    snapshotGeneratedAt: ctx.snapshot.generated_at,
+    refundSnapshot: {
+      generatedAt: ctx.snapshot.generated_at,
+      conflictingRefunds: new Set(),
+      deferFailureResolution: resolve => { failureResolutions.push(resolve); },
+    },
     eventId: null,
   };
 
@@ -3370,6 +3434,9 @@ export async function reconcileMoneyFromSnapshot(
   // Phase 2: Reconcile reversals (returns, refunds, disputes) referencing original transactions.
   for (const reversal of ctx.snapshot.reversals) {
     await reconcileSnapshotReversal(baseCtx, reversal);
+  }
+  for (const resolve of failureResolutions) {
+    await resolve();
   }
 }
 

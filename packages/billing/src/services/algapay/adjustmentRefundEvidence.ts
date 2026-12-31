@@ -105,15 +105,15 @@ export async function findConflictingFailedRefund(
   const failure = await pay.transactionIdentities().where({
     connection_id: connectionId, transaction_id: prior.transaction_id, transaction_kind: 'refund_failed',
     original_transaction_id: originalTransactionId, delegation_id: command.delegation_id,
-    currency_code: evidence.currency, amount_minor: payload.data.amount,
+    currency_code: payload.data.currency, amount_minor: payload.data.amount,
   }).first();
   if (!failure?.applied_at || failure.metadata?.status !== 'failed' || failure.metadata.refund_id !== attempt.remote_ref ||
     failure.metadata?.payment_id !== evidence.paymentId) return;
 
   // Validate the stored failure against the applied settlement. The normalized
-  // amount and identities are used only to associate the quarantine.
+  // currency, amount and identities are used only to associate the quarantine.
   const correlation = await correlateAdjustmentRefund(trx, tenant, connectionId, {
-    ...evidence, requestId, originalTransactionId, amount: payload.data.amount,
+    ...evidence, requestId, originalTransactionId, amount: payload.data.amount, currency: failure.currency_code,
     transactionId: prior.transaction_id, allocationId: prior.allocation_id,
   }, originalDelegation, externalReferenceResolver);
   if (correlation.kind === 'matched' && correlation.match.attempt.attempt_id === attempt.attempt_id) {
