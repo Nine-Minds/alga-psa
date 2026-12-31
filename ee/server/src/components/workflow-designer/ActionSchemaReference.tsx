@@ -5,7 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Code,
+  Code as CodeIcon,
   Copy,
   Eye,
   EyeOff,
@@ -16,6 +16,7 @@ import { toast } from 'react-hot-toast';
 
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 
 import { getWorkflowSaveAsDisplayPath } from './workflowSaveAsPath';
 
@@ -143,11 +144,11 @@ const SchemaFieldRow: React.FC<{
         <span className="font-medium text-gray-800">{field.name}</span>
         {field.required && <span className="text-destructive">*</span>}
         <span
-          className={`${typeColor} font-mono relative ${hasConstraints || field.defaultValue !== undefined ? 'cursor-help underline decoration-dotted' : ''}`}
+          className={`${typeColor} relative ${hasConstraints || field.defaultValue !== undefined ? 'cursor-help underline decoration-dotted' : ''}`}
           onMouseEnter={() => setShowTooltip(true)}
           onMouseLeave={() => setShowTooltip(false)}
         >
-          {field.type}
+          <Code>{field.type}</Code>
           {showTooltip && constraintLines.length > 0 && (
             <div className="absolute left-0 top-full mt-1 z-50 bg-gray-900 text-white text-[10px] px-2 py-1.5 rounded shadow-lg whitespace-nowrap">
               {constraintLines.map((line, index) => (
@@ -365,7 +366,7 @@ export const ActionSchemaReference: React.FC<{
         <>
           <SchemaReferenceSection
             title={t('schemaReference.inputSchemaTitle', { defaultValue: 'Input schema' })}
-            icon={<Code className="w-3.5 h-3.5 text-gray-500" />}
+            icon={<CodeIcon className="w-3.5 h-3.5 text-gray-500" />}
             fields={inputFields}
             pathPrefix="input"
             defaultExpanded={false}
@@ -395,7 +396,7 @@ export const ActionSchemaReference: React.FC<{
               <Check className="w-3.5 h-3.5 text-success" />
               <span className="text-success">
                 {t('schemaReference.outputAvailablePrefix', { defaultValue: 'Output available at' })}{' '}
-                <code className="bg-success/15 px-1 rounded">${`{${saveAsDisplayPath}}`}</code>
+                <Code boxed className="bg-success/15">${`{${saveAsDisplayPath}}`}</Code>
               </span>
             </div>
           )}
@@ -438,12 +439,12 @@ export const ActionSchemaReference: React.FC<{
           </div>
 
           {showRawSchema && (
-            <div className="text-[10px] font-mono bg-gray-900 text-gray-100 p-2 rounded-md overflow-x-auto">
-              <div className="text-gray-400 mb-fact">{t('schemaReference.rawInputComment', { defaultValue: '// Input schema' })}</div>
-              <pre>{JSON.stringify(action.inputSchema, null, 2)}</pre>
-              <div className="text-gray-400 mt-fact mb-fact">{t('schemaReference.rawOutputComment', { defaultValue: '// Output schema' })}</div>
-              <pre>{JSON.stringify(resolvedOutputSchema, null, 2)}</pre>
-            </div>
+            <CodeBlock className="text-[10px]">
+              <div className="mb-fact text-[rgb(var(--color-text-500))]">{t('schemaReference.rawInputComment', { defaultValue: '// Input schema' })}</div>
+              {JSON.stringify(action.inputSchema, null, 2)}
+              <div className="mb-fact mt-fact text-[rgb(var(--color-text-500))]">{t('schemaReference.rawOutputComment', { defaultValue: '// Output schema' })}</div>
+              {JSON.stringify(resolvedOutputSchema, null, 2)}
+            </CodeBlock>
           )}
         </>
       )}

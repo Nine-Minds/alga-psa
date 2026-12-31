@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import {
   exportWorkflowAuditLogsAction,
   listWorkflowAuditLogsAction,
@@ -176,9 +177,9 @@ const WorkflowDesignerAuditPanel: React.FC<WorkflowDesignerAuditPanelProps> = ({
                       <summary className="cursor-pointer text-[rgb(var(--color-text-500))]">
                         {t('audit.table.columns.details', { defaultValue: 'Details' })}
                       </summary>
-                      <pre className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded bg-[rgb(var(--color-text-900))] p-2 text-[rgb(var(--color-background))]">
+                      <CodeBlock className="mt-1 max-h-32">
                         {truncateJsonPreview(log.details, 600)}
-                      </pre>
+                      </CodeBlock>
                     </details>
                   ) : null}
                 </li>

@@ -112,7 +112,7 @@ export default function AllowedDownloadHostsCard() {
       kind: 'name',
       render: (_v, r) => (
         <span className="flex items-center gap-2">
-          <span className="font-mono text-xs">{r.pattern}</span>
+          <span className="font-identifier text-xs">{r.pattern}</span>
           <Badge variant="default-muted">{t('mcpServer.downloadHosts.builtIn', { defaultValue: 'Built-in' })}</Badge>
         </span>
       ),
@@ -146,7 +146,7 @@ export default function AllowedDownloadHostsCard() {
       title: t('mcpServer.downloadHosts.table.host', { defaultValue: 'Host' }),
       dataIndex: 'hostPattern',
       kind: 'name',
-      render: (_v, r) => <span className="font-mono text-xs">{r.hostPattern}</span>,
+      render: (_v, r) => <span className="font-identifier text-xs">{r.hostPattern}</span>,
     },
     {
       title: t('mcpServer.downloadHosts.table.note', { defaultValue: 'Note' }),

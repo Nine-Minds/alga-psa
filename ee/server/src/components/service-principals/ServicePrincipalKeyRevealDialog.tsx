@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 export interface ServicePrincipalKeyRevealDialogProps {
   /** The plaintext key, shown exactly once. Null/empty keeps the dialog closed. */
@@ -71,7 +72,7 @@ export function ServicePrincipalKeyRevealDialog({ keyValue, rotated, onClose }: 
             </p>
           )}
           <div className="p-tile bg-gray-50 rounded-md">
-            <code className="text-sm break-all" data-testid="service-principal-key-value">{keyValue}</code>
+            <Code className="text-sm break-all" data-testid="service-principal-key-value">{keyValue}</Code>
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
             <Button id="service-principal-key-copy" onClick={handleCopy} className="w-full">
