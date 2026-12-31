@@ -675,3 +675,19 @@ Each package suite used `../../node_modules/.bin/vitest run --maxWorkers=2 --rep
 The edition builds used the preceding verification's commands and CPU settings. Nx prepared all 74 dependency tasks before the sequence. Separate private mounts isolated each output and masked tenant secrets. The app server stayed stopped with no listener on port 3000.
 
 The billing contract rerun used `../../node_modules/.bin/vitest run invoiceEmailBrandLogo.contract.test.ts invoiceJobActions.sender.test.ts --maxWorkers=1` from `packages/billing/`. Commit `5b52c54a8c58e74c680fbd8cca5684350a23263a` changed only the source assertions after the executable revision.
+
+## Delayed invoice email settlement
+
+The review capture at `/tmp/recheckqueue5143-iaz5` exercised the production queue at `f2cfaca23d`. JSON left a plain object in the template-processor slot. The provider received zero calls, and the retry entry was deleted after the pre-dispatch failure.
+
+New queue entries snapshot rendered static content while the processor is callable. Invoice senders include the exact attachment identity and delivery attempt UUID. The delayed worker verifies the tenant, invoice, pending attempt and PDF digest before dispatch. A confirmed success publishes the exact file and retires its attempt atomically. A definitive refusal releases that attempt. Requeueing carries the same identity forward, and an uncertain outcome retains its pin. Other active attempts stay protected even when one copy becomes visible. Locally owned AlgaPay acknowledgements update the original send reference and report the terminal status through the outbox.
+
+Regression cases exercise both invoice send entry points, production queue serialization and processing, the startup callback, the base email service and a controlled provider. They assert the delivered body and attachment, publication after success, release on refusal, and retention on requeueing or uncertainty. Existing queue entries without reservation metadata lack the provenance needed to settle an older pin.
+
+The executable revision is `f5d320a332`. Evidence is under `/tmp/render-repair/delayed-reservation`. The app server remained stopped and the reconciliation hold stayed active.
+
+From `server/`, the database lane ran `../node_modules/.bin/vitest run --project node generatedDocumentProvenance.db.test.ts --maxWorkers=1` with disposable database credentials and `RENDER_PROVENANCE_REDIS_URL` pointing to an isolated Redis instance. The distributed lane also set `TEST_DB_BACKEND=citus`. Both database lanes passed 60 cases. Each exercised the actual Redis queue with a controlled provider.
+
+The focused server command was `../node_modules/.bin/vitest run --project node generatedDocumentFiling.test.ts invoiceJobActions invoiceCalendarDate.test.ts invoiceEmailHandler.test.ts invoiceEmailBrandLogo.contract.test.ts algapayDeliveryHandlers.test.ts client-billing.invoicePdf.test.ts --maxWorkers=1`. It passed 93 tests across nine files. The full email package command, `../../node_modules/.bin/vitest run --maxWorkers=2 --reporter=dot`, passed 656 tests across 62 files. The billing and email workspace typechecks passed with `NODE_OPTIONS=--max-old-space-size=8192`. The server passed `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck`.
+
+The migrated PostgreSQL journey command `../node_modules/.bin/vitest run --project node invoiceEmailPaymentLinks.journey.integration.test.ts algapayInvoiceDelivery.integration.test.ts algapaySyncEngine.integration.test.ts invoiceRenderToDelivery.journey.integration.test.ts --maxWorkers=1` passed 37 tests. The AlgaPay journey confirmed delayed acknowledgement, exact-file publication, a terminal remote status, and no duplicate on acknowledged retry.
