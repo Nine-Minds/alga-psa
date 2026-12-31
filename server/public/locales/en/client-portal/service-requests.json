@@ -92,7 +92,13 @@
     "title": "Your requests"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, submitted {{date}}"
+    "summary": "{{requestName}}, submitted {{date}}",
+    "failedTitle": "Request received, but not processed",
+    "failedBody": "Your request was received and saved, but it could not be processed automatically. Please do not submit it again. Contact your service provider for help.",
+    "pendingTitle": "Request received",
+    "pendingBody": "Your request was received and is still being processed.",
+    "cancelledTitle": "Request cancelled",
+    "cancelledBody": "This request was cancelled and is not being processed. Contact your service provider if you have questions."
   },
   "ticketReference": {
     "label": "Ticket",

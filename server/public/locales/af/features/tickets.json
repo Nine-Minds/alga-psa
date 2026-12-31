@@ -1155,25 +1155,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Voeg ondersteuningskaartjie vinnig by",
+    "dialogTitle": "Nuwe ondersteuningskaartjie",
     "dialogLabel": "Dialoogvenster om ’n ondersteuningskaartjie vinnig by te voeg",
     "formLabel": "Vorm om ’n ondersteuningskaartjie vinnig by te voeg",
-    "requiredFieldsTitle": "Vul die verpligte velde in:",
     "descriptionLabel": "Beskrywing",
-    "clientPlaceholder": "Kies kliënt *",
+    "clientPlaceholder": "Kies kliënt",
     "noContactsForSelectedClient": "Geen kontakpersone vir die gekose kliënt nie",
     "noLocationsForSelectedClient": "Geen liggings vir die gekose kliënt nie",
     "locationNone": "Geen",
     "selectLocation": "Kies ligging",
-    "selectBoard": "Kies bord *",
     "assignedTo": "Toegewys aan",
     "assignToPlaceholder": "Wys toe aan",
     "additionalAgents": "Bykomende agente",
     "additionalAgentsPlaceholder": "Bykomende agente...",
     "selectCategory": "Kies kategorie",
     "selectItilCategory": "Kies ITIL-kategorie",
-    "selectStatus": "Kies status *",
-    "selectPriority": "Kies prioriteit *",
+    "selectPriority": "Kies prioriteit",
     "dueDate": "Sperdatum",
     "selectDate": "Kies datum",
     "timePlaceholder": "Tyd",
@@ -1182,8 +1179,7 @@
     "teamAssignmentFailed": "Die ondersteuningskaartjie is geskep, maar die spantoewysing het misluk.",
     "tagCreationFailed_one": "{{count}} etiket kon nie geskep word nie.",
     "tagCreationFailed_other": "{{count}} etikette kon nie geskep word nie.",
-    "requiredFieldsHeading": "Vul die verpligte velde in:",
-    "titlePlaceholder": "Titel van ondersteuningskaartjie *",
+    "titlePlaceholder": "Titel van ondersteuningskaartjie",
     "descriptionPlaceholder": "Beskrywing",
     "noContactsForClient": "Geen kontakpersone vir die gekose kliënt nie",
     "selectContact": "Kies kontakpersoon",
@@ -1191,15 +1187,13 @@
     "defaultSuffix": "(Verstek)",
     "noLocationsForClient": "Geen liggings vir die gekose kliënt nie",
     "unnamedLocation": "Ligging sonder naam",
-    "boardPlaceholder": "Kies bord *",
+    "boardPlaceholder": "Kies bord",
     "assignTo": "Wys toe aan",
     "addTeamMembers": "Voeg spanlede by",
-    "statusPlaceholder": "Kies status *",
+    "statusPlaceholder": "Kies status",
     "priorityCalculated": "Prioriteit (bereken)",
     "showPriorityMatrix": "Wys ITIL-prioriteitsmatriks",
-    "submit": "Voeg ondersteuningskaartjie by",
-    "submitting": "Voeg tans by...",
-    "createAndView": "Skep en bekyk ondersteuningskaartjie",
+    "saveAndOpen": "Stoor en maak oop",
     "openingTicket": "Maak tans die ondersteuningskaartjie oop…",
     "continueEditing": "Gaan voort met redigering",
     "clipboardDraftMessage": "Hierdie beskrywing bevat geplakte prente wat nog nie by ’n gestoorde ondersteuningskaartjie aangeheg is nie. Wil u voortgaan met redigering of die tydelik gestoorde prente skrap en die venster sluit?",
@@ -1475,7 +1469,7 @@
       "copySuccess": "Kategorieë gekopieer: {{created}}. Reeds bestaande kategorieë oorgeslaan: {{skipped}}.",
       "copyFailed": "Kon nie die kategorieë kopieer nie.",
       "editCategory": "Wysig kategorie",
-      "categoryName": "Kategorienaam *",
+      "categoryName": "Kategorienaam",
       "enterCategoryName": "Voer kategorienaam in",
       "selectBoard": "Kies ’n bord",
       "displayOrder": "Vertoonvolgorde",
@@ -1528,11 +1522,10 @@
       "noBoard": "Geen bord",
       "loadingBoards": "Laai tans borde…",
       "boardRequiredHelp": "Vereis vir kategorieë op die hoogste vlak",
-      "parentCategoryOptional": "Hoofkategorie (opsioneel)",
+      "parentCategory": "Hoofkategorie",
       "selectParentCategory": "Kies hoofkategorie",
       "parentHelpWithBoard": "Kies ’n hoofkategorie om ’n subkategorie te skep of laat die veld leeg vir die hoogste vlak.",
       "parentHelpWithoutBoard": "Kies eers ’n bord of kies ’n hoofkategorie om sy bord te gebruik.",
-      "creating": "Skep tans...",
       "copySourceLabel": "Bronbord",
       "copyTargetLabel": "Teikenbord",
       "copyEmpty": "Geen kategorieë op hierdie bord nie.",
@@ -1807,11 +1800,12 @@
       "statusRequired": "Kies ’n status.",
       "priorityRequired": "Kies ’n prioriteit.",
       "impactRequired": "Kies ’n impakvlak.",
-      "urgencyRequired": "Kies ’n dringendheidsvlak."
+      "urgencyRequired": "Kies ’n dringendheidsvlak.",
+      "titleRequired": "Voer ’n titel in."
     },
     "category": {
-      "nameRequired": "’n Kategorienaam word vereis.",
-      "boardRequiredForTopLevel": "’n Bord word vir kategorieë op die hoogste vlak vereis."
+      "nameRequired": "Voer ’n kategorienaam in.",
+      "boardRequiredForTopLevel": "Kies ’n bord of ’n hoofkategorie."
     },
     "materials": {
       "productRequired": "Kies ’n produk.",
@@ -3613,7 +3607,8 @@
       "entries": {
         "all": "Alle inskrywings",
         "activity": "Slegs aktiwiteit",
-        "comments": "Slegs opmerkings"
+        "comments": "Slegs opmerkings",
+        "sla": "Slegs SLA"
       },
       "entryType": "Tipe",
       "eventType": "Gebeurtenis",
@@ -3874,6 +3869,42 @@
       "reactFailed": "Kon nie die reaksie opdateer nie.",
       "deleteTitle": "Skrap hierdie boodskap?",
       "deleteMessage": "Die boodskap en sy lêers sal verwyder word."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA vir reaksietyd",
+      "resolution": "SLA vir oplossingstyd",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Uitkoms",
+      "at": "Voltooi",
+      "dueAt": "Sperdatum"
+    },
+    "value": {
+      "none": "Nie gestel nie",
+      "met": "Nagekom",
+      "breached": "Nie nagekom nie"
+    },
+    "actor": {
+      "engine": "SLA-monitering",
+      "unknownUser": "’n Gebruiker"
+    },
+    "correction": {
+      "title": "{{actor}} het die {{phase}} reggestel",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Rede: {{reason}}"
+    },
+    "alert": {
+      "breach": "Waarskuwing gestuur: {{phase}} nie nagekom nie",
+      "warning": "Waarskuwing vir {{phase}} gestuur by {{percent}}%",
+      "generic": "Waarskuwing vir {{phase}} gestuur"
+    },
+    "outcome": {
+      "met": "{{phase}} aangeteken as nagekom",
+      "breached": "{{phase}} aangeteken as nie nagekom nie",
+      "recorded": "Uitkoms van {{phase}} aangeteken"
     }
   }
 }

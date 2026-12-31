@@ -24,6 +24,8 @@ export default defineConfig({
     'lib/billing/seatRevisions': 'src/lib/billing/seatRevisions.ts',
     'lib/billing/reconcileContractChangeAdjustments': 'src/lib/billing/reconcileContractChangeAdjustments.ts',
     'lib/billing/billingMutationLock': 'src/lib/billing/billingMutationLock.ts',
+    'lib/tax-provider/operationWorker': 'src/lib/tax-provider/operationWorker.ts',
+    'lib/tax-provider/listOperationsNeedingAttention': 'src/lib/tax-provider/listOperationsNeedingAttention.ts',
     'lib/tax-provider/registerCalculateHandler': 'src/lib/tax-provider/registerCalculateHandler.ts',
     'lib/tax-provider/calculateAfterCommit': 'src/lib/tax-provider/calculateAfterCommit.ts',
     'lib/tax-provider/remarkInvoiceTax': 'src/lib/tax-provider/remarkInvoiceTax.ts',

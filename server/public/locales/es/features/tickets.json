@@ -1155,25 +1155,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Alta rápida de ticket",
+    "dialogTitle": "Nuevo ticket",
     "dialogLabel": "Diálogo de alta rápida de ticket",
     "formLabel": "Formulario de alta rápida de ticket",
-    "requiredFieldsTitle": "Complete los campos obligatorios:",
     "descriptionLabel": "Descripción",
-    "clientPlaceholder": "Seleccione una empresa *",
+    "clientPlaceholder": "Seleccione una empresa",
     "noContactsForSelectedClient": "No hay contactos para la empresa seleccionada",
     "noLocationsForSelectedClient": "No hay ubicaciones para la empresa seleccionada",
     "locationNone": "Ninguna",
     "selectLocation": "Seleccionar ubicación",
-    "selectBoard": "Seleccione un tablero *",
     "assignedTo": "Asignado a",
     "assignToPlaceholder": "Asignar a",
     "additionalAgents": "Agentes adicionales",
     "additionalAgentsPlaceholder": "Agentes adicionales...",
     "selectCategory": "Seleccionar categoría",
     "selectItilCategory": "Seleccionar categoría ITIL",
-    "selectStatus": "Seleccione un estado *",
-    "selectPriority": "Seleccione una prioridad *",
+    "selectPriority": "Seleccione una prioridad",
     "dueDate": "Fecha de vencimiento",
     "selectDate": "Seleccionar fecha",
     "timePlaceholder": "Hora",
@@ -1182,8 +1179,7 @@
     "teamAssignmentFailed": "Se creó el ticket, pero falló la asignación al equipo",
     "tagCreationFailed_one": "No se pudo crear {{count}} etiqueta",
     "tagCreationFailed_other": "No se pudieron crear {{count}} etiquetas",
-    "requiredFieldsHeading": "Complete los campos obligatorios:",
-    "titlePlaceholder": "Título del ticket *",
+    "titlePlaceholder": "Título del ticket",
     "descriptionPlaceholder": "Descripción",
     "noContactsForClient": "No hay contactos para la empresa seleccionada",
     "selectContact": "Seleccionar contacto",
@@ -1191,15 +1187,13 @@
     "defaultSuffix": "(Predeterminado)",
     "noLocationsForClient": "No hay ubicaciones para la empresa seleccionada",
     "unnamedLocation": "Ubicación sin nombre",
-    "boardPlaceholder": "Seleccione un tablero *",
+    "boardPlaceholder": "Seleccione un tablero",
     "assignTo": "Asignar a",
     "addTeamMembers": "Agregar miembros del equipo",
-    "statusPlaceholder": "Seleccione un estado *",
+    "statusPlaceholder": "Seleccione un estado",
     "priorityCalculated": "Prioridad (calculada)",
     "showPriorityMatrix": "Mostrar matriz de prioridad ITIL",
-    "submit": "Agregar ticket",
-    "submitting": "Agregando...",
-    "createAndView": "Crear + ver ticket",
+    "saveAndOpen": "Guardar y abrir",
     "openingTicket": "Abriendo ticket…",
     "continueEditing": "Seguir editando",
     "clipboardDraftMessage": "Esta descripción de alta rápida incluye imágenes pegadas que aún no se han adjuntado a un ticket guardado. ¿Quiere seguir editando o eliminar las imágenes preparadas y cerrar?",
@@ -1475,7 +1469,7 @@
       "copySuccess": "Se copiaron {{created}} categorías; se omitieron {{skipped}} que ya existían.",
       "copyFailed": "No se pudieron copiar las categorías",
       "editCategory": "Editar categoría",
-      "categoryName": "Nombre de categoría *",
+      "categoryName": "Nombre de categoría",
       "enterCategoryName": "Ingresar nombre de categoría",
       "selectBoard": "Seleccione un tablero",
       "displayOrder": "Orden de visualización",
@@ -1528,11 +1522,10 @@
       "noBoard": "Sin tablero",
       "loadingBoards": "Cargando tableros…",
       "boardRequiredHelp": "Obligatorio para categorías de nivel superior",
-      "parentCategoryOptional": "Categoría principal (opcional)",
+      "parentCategory": "Categoría principal",
       "selectParentCategory": "Seleccione la categoría principal",
       "parentHelpWithBoard": "Seleccione una categoría principal para crear una subcategoría o déjelo vacío para el nivel superior",
       "parentHelpWithoutBoard": "Seleccione primero un tablero o elija una categoría principal para heredar su tablero",
-      "creating": "Creando...",
       "copySourceLabel": "Seleccionar tablero de origen",
       "copyTargetLabel": "Seleccionar tablero de destino",
       "copyEmpty": "No hay categorías en este tablero.",
@@ -1802,16 +1795,17 @@
     "selectBoardForImport": "Seleccione un tablero para las categorías importadas",
     "importParentCategoriesRequired": "No se pueden importar subcategorías sin sus categorías principales. Selecciona también: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Seleccione un cliente",
-      "boardRequired": "Seleccione un tablero",
-      "statusRequired": "Seleccione un estado",
-      "priorityRequired": "Seleccione una prioridad",
-      "impactRequired": "Seleccione un impacto",
-      "urgencyRequired": "Seleccione una urgencia"
+      "clientRequired": "Seleccione una empresa.",
+      "boardRequired": "Seleccione un tablero.",
+      "statusRequired": "Seleccione un estado.",
+      "priorityRequired": "Seleccione una prioridad.",
+      "impactRequired": "Seleccione un impacto.",
+      "urgencyRequired": "Seleccione una urgencia.",
+      "titleRequired": "Ingrese un título."
     },
     "category": {
-      "nameRequired": "El nombre de la categoría es obligatorio",
-      "boardRequiredForTopLevel": "El tablero es obligatorio para las categorías de nivel superior"
+      "nameRequired": "Ingrese un nombre de categoría.",
+      "boardRequiredForTopLevel": "Seleccione un tablero o una categoría principal."
     },
     "materials": {
       "productRequired": "Seleccione un producto",
@@ -3613,7 +3607,8 @@
       "entries": {
         "all": "Todas las entradas",
         "activity": "Solo actividad",
-        "comments": "Solo comentarios"
+        "comments": "Solo comentarios",
+        "sla": "Solo SLA"
       },
       "entryType": "Tipo",
       "eventType": "Evento",
@@ -3876,6 +3871,42 @@
       "reactFailed": "No se pudo actualizar la reacción.",
       "deleteTitle": "¿Eliminar este mensaje?",
       "deleteMessage": "Se eliminarán el mensaje y sus archivos."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA de respuesta",
+      "resolution": "SLA de resolución",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Resultado",
+      "at": "Completado",
+      "dueAt": "Vencimiento"
+    },
+    "value": {
+      "none": "Sin definir",
+      "met": "Cumplido",
+      "breached": "Incumplido"
+    },
+    "actor": {
+      "engine": "Supervisión de SLA",
+      "unknownUser": "Un usuario"
+    },
+    "correction": {
+      "title": "{{actor}} corrigió el {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Motivo: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: alerta de incumplimiento enviada",
+      "warning": "{{phase}}: aviso enviado al {{percent}} %",
+      "generic": "{{phase}}: alerta enviada"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrado como cumplido",
+      "breached": "{{phase}}: registrado como incumplido",
+      "recorded": "{{phase}}: resultado registrado"
     }
   }
 }

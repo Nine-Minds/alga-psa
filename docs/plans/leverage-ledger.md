@@ -307,7 +307,13 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Axis-2 (how to land):** **staged-migration** over cards 2 to 4 of "Dialogs and forms" in
   `docs/plans/2026-12-19-page-chrome-consolidation.md`: the pieces first, then create and edit
   dialogs, then page and settings forms.
-- **Status:** extracting. The rules, the counts and the audit are in place. The pieces come with card 2.
+- **Status:** landed as `FormField`, `Form`, `FormSection`, `FormRow` and `Dialog width="sections"` in
+  `packages/ui/src/components`, migration under way. Five dialogs use them; cards 3 and 4 move the
+  rest. The counts are now 703 raw labels, 432 error texts, 63 typed stars and 160 texts that end in
+  "*". A shared control finds its frame through `useFormFieldControl`, so a new one has to call it.
+- **Watch:** `TextArea` and a labelled `CustomSelect` keep a 12 px gap underneath outside the frame.
+  It can go when the last form has moved. `ContactGroupSelect` and `BillingProfilePicker` ask
+  `useInForm` whether to draw the frame; that goes with it.
 
 ---
 
@@ -322,9 +328,10 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   `eslint-plugin-custom-rules/ui-chrome-baseline.json`.
 - **Gate:** pattern. `form-save-actions` settled the row itself; this is its use in dialogs.
 - **Axis-2 (how to land):** **staged-migration.** Card 2 adds the far-left place, cards 3 and 4 move
-  the footers over. Whether wizards, delete confirmations and buttons with a named action join is
-  open, see the tracking document.
-- **Status:** extracting.
+  the footers over. A button with a named action joins when it saves a record. Whether wizards and
+  delete confirmations join is open, see the tracking document.
+- **Status:** `extra` of `FormActions` is the far-left place; five dialogs moved, 346 footers are left.
+  `children`, the old place before Cancel, goes when no screen uses it.
 
 ---
 

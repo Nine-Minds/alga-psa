@@ -1155,25 +1155,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Ajout rapide d'un ticket",
+    "dialogTitle": "Nouveau ticket",
     "dialogLabel": "Boîte de dialogue d'ajout rapide d'un ticket",
     "formLabel": "Formulaire d'ajout rapide d'un ticket",
-    "requiredFieldsTitle": "Veuillez remplir les champs obligatoires :",
     "descriptionLabel": "Description",
-    "clientPlaceholder": "Sélectionner le client *",
+    "clientPlaceholder": "Sélectionner l’entreprise",
     "noContactsForSelectedClient": "Aucun contact pour le client sélectionné",
     "noLocationsForSelectedClient": "Aucun emplacement pour le client sélectionné",
     "locationNone": "Aucun",
     "selectLocation": "Sélectionnez l'emplacement",
-    "selectBoard": "Sélectionner le tableau *",
     "assignedTo": "Attribué à",
     "assignToPlaceholder": "Attribuer à",
     "additionalAgents": "Agents supplémentaires",
     "additionalAgentsPlaceholder": "Agents supplémentaires...",
     "selectCategory": "Sélectionnez la catégorie",
     "selectItilCategory": "Sélectionner la catégorie ITIL",
-    "selectStatus": "Sélectionner le statut *",
-    "selectPriority": "Sélectionner la priorité *",
+    "selectPriority": "Sélectionner la priorité",
     "dueDate": "Date d'échéance",
     "selectDate": "Sélectionnez la date",
     "timePlaceholder": "Heure",
@@ -1182,8 +1179,7 @@
     "teamAssignmentFailed": "Ticket créé mais l'affectation de l'équipe a échoué",
     "tagCreationFailed_one": "{{count}} tag n'a pas pu être créé",
     "tagCreationFailed_other": "{{count}} tags n'ont pas pu être créés",
-    "requiredFieldsHeading": "Veuillez remplir les champs obligatoires :",
-    "titlePlaceholder": "Titre du ticket *",
+    "titlePlaceholder": "Titre du ticket",
     "descriptionPlaceholder": "Description",
     "noContactsForClient": "Aucun contact pour le client sélectionné",
     "selectContact": "Sélectionnez un contact",
@@ -1191,15 +1187,13 @@
     "defaultSuffix": "(Défaut)",
     "noLocationsForClient": "Aucun emplacement pour le client sélectionné",
     "unnamedLocation": "Emplacement sans nom",
-    "boardPlaceholder": "Sélectionnez le tableau *",
+    "boardPlaceholder": "Sélectionnez le tableau",
     "assignTo": "Attribuer à",
     "addTeamMembers": "Ajouter des membres de l'équipe",
-    "statusPlaceholder": "Sélectionnez statut *",
+    "statusPlaceholder": "Sélectionnez statut",
     "priorityCalculated": "Priorité (calculée)",
     "showPriorityMatrix": "Afficher la matrice des priorités ITIL",
-    "submit": "Ajouter un ticket",
-    "submitting": "Ajout...",
-    "createAndView": "Créer + voir le ticket",
+    "saveAndOpen": "Enregistrer et ouvrir",
     "openingTicket": "Ouverture du ticket…",
     "continueEditing": "Continuer la modification",
     "clipboardDraftMessage": "Cette description de création rapide contient des images collées qui n'ont pas encore été jointes à un ticket enregistré. Continuer la modification ou supprimer les images préparées et fermer ?",
@@ -1475,7 +1469,7 @@
       "copySuccess": "{{created}} catégories copiées ; {{skipped}} déjà présentes ignorées.",
       "copyFailed": "Échec de la copie des catégories",
       "editCategory": "Modifier la catégorie",
-      "categoryName": "Nom de la catégorie *",
+      "categoryName": "Nom de la catégorie",
       "enterCategoryName": "Saisissez le nom de la catégorie",
       "selectBoard": "Sélectionnez un tableau",
       "displayOrder": "Ordre d'affichage",
@@ -1528,11 +1522,10 @@
       "noBoard": "Aucun tableau",
       "loadingBoards": "Chargement des tableaux…",
       "boardRequiredHelp": "Requis pour les catégories de niveau supérieur",
-      "parentCategoryOptional": "Catégorie parente (facultatif)",
+      "parentCategory": "Catégorie parente",
       "selectParentCategory": "Sélectionnez une catégorie parente",
       "parentHelpWithBoard": "Sélectionnez une catégorie parente pour créer une sous-catégorie, ou laissez vide pour le niveau supérieur",
       "parentHelpWithoutBoard": "Sélectionnez d'abord un tableau ou choisissez une catégorie parente pour hériter de son tableau",
-      "creating": "Création...",
       "copySourceLabel": "Sélectionner le tableau source",
       "copyTargetLabel": "Sélectionner le tableau cible",
       "copyEmpty": "Aucune catégorie sur ce tableau.",
@@ -1802,16 +1795,17 @@
     "selectBoardForImport": "Veuillez sélectionner un tableau pour les catégories importées",
     "importParentCategoriesRequired": "Impossible d'importer des sous-catégories sans leurs catégories parentes. Veuillez également sélectionner : {{parents}}",
     "quickAdd": {
-      "clientRequired": "Veuillez sélectionner un client",
-      "boardRequired": "Veuillez sélectionner un tableau",
-      "statusRequired": "Veuillez sélectionner un statut",
-      "priorityRequired": "Veuillez sélectionner une priorité",
-      "impactRequired": "Veuillez sélectionner un impact",
-      "urgencyRequired": "Veuillez sélectionner une urgence"
+      "clientRequired": "Sélectionnez une entreprise.",
+      "boardRequired": "Sélectionnez un tableau.",
+      "statusRequired": "Sélectionnez un statut.",
+      "priorityRequired": "Sélectionnez une priorité.",
+      "impactRequired": "Sélectionnez un impact.",
+      "urgencyRequired": "Sélectionnez une urgence.",
+      "titleRequired": "Saisissez un titre."
     },
     "category": {
-      "nameRequired": "Le nom de la catégorie est obligatoire",
-      "boardRequiredForTopLevel": "Un tableau est requis pour les catégories de niveau supérieur"
+      "nameRequired": "Saisissez un nom de catégorie.",
+      "boardRequiredForTopLevel": "Sélectionnez un tableau ou une catégorie parente."
     },
     "materials": {
       "productRequired": "Veuillez sélectionner un produit",
@@ -3613,7 +3607,8 @@
       "entries": {
         "all": "Toutes les entrées",
         "activity": "Activité uniquement",
-        "comments": "Commentaires uniquement"
+        "comments": "Commentaires uniquement",
+        "sla": "SLA uniquement"
       },
       "entryType": "Type",
       "eventType": "Événement",
@@ -3876,6 +3871,42 @@
       "reactFailed": "Impossible de mettre à jour la réaction.",
       "deleteTitle": "Supprimer ce message ?",
       "deleteMessage": "Le message et ses fichiers seront supprimés."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA de réponse",
+      "resolution": "SLA de résolution",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Résultat",
+      "at": "Terminé",
+      "dueAt": "Échéance"
+    },
+    "value": {
+      "none": "Non défini",
+      "met": "Respecté",
+      "breached": "Non respecté"
+    },
+    "actor": {
+      "engine": "Surveillance des SLA",
+      "unknownUser": "Un utilisateur"
+    },
+    "correction": {
+      "title": "{{actor}} a corrigé le {{phase}}",
+      "change": "{{field}} : {{from}} → {{to}}",
+      "reason": "Motif : {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}} : alerte de dépassement envoyée",
+      "warning": "{{phase}} : avertissement envoyé à {{percent}} %",
+      "generic": "{{phase}} : alerte envoyée"
+    },
+    "outcome": {
+      "met": "{{phase}} : enregistré comme respecté",
+      "breached": "{{phase}} : enregistré comme non respecté",
+      "recorded": "{{phase}} : résultat enregistré"
     }
   }
 }
