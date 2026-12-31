@@ -6,9 +6,12 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import {
   getVisiblePublishedServiceRequestDefinitionDetail,
   resolveSubmissionVisibility,
-  toPortalFormView,
+  toPortalFormViewWithEquipment,
+  applyEquipmentFlagToDetail,
   collectSubmissionValidationIssues,
+  resolveLookupOptionsForFields,
   ServiceRequestSubmissionValidationError,
+  type LookupOption,
   type ServiceRequestPortalCatalogItem,
   type ServiceRequestSubmissionAttachmentInput,
   type ServiceRequestPortalFormView,
@@ -31,6 +34,12 @@ import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from '../../../components/service-re
 
 export interface OnBehalfFormView {
   form: ServiceRequestPortalFormView;
+  /**
+   * Server-resolved options for each lookup field, keyed by field key. Scoped to the chosen contact's
+   * client (the requester built by `resolveRequesterForMspSubmission`), never to the technician's own
+   * context; `{}` when the form has none. There is no list-all-contacts action.
+   */
+  lookupOptions: Record<string, LookupOption[]>;
   /** The contact's identity, for `context.*` visibility sources. Never the technician. */
   visibilityContext: { requesterUserId: string | null; clientId: string; contactId: string };
 }
@@ -69,8 +78,15 @@ export const getOnBehalfDefinitionFormAction = withAuth(async (
     definitionId
   );
   if (!detail) return null;
+  const lookupOptions = await resolveLookupOptionsForFields(
+    knex,
+    tenant,
+    (detail.formSchema as { fields?: unknown } | null)?.fields,
+    { clientId: requester.clientId, contactId: requester.contactId }
+  );
   return {
-    form: toPortalFormView(detail),
+    form: await toPortalFormViewWithEquipment(knex, tenant, clientId, detail),
+    lookupOptions,
     visibilityContext: { requesterUserId: requester.requesterUserId, clientId, contactId },
   };
 });
@@ -118,14 +134,16 @@ export const submitOnBehalfServiceRequestAction = withAuth(async (
     try {
       await requireContactInReadScope(trx, tenant, user, contactId);
       const requester = await resolveRequesterForMspSubmission(trx, tenant, clientId, contactId, user.user_id);
-      const detail = await getVisiblePublishedServiceRequestDefinitionDetail(
+      const loadedDetail = await getVisiblePublishedServiceRequestDefinitionDetail(
         trx,
         { tenant, requesterUserId: requester.requesterUserId, clientId, contactId },
         definitionId
       );
-      if (!detail) {
+      if (!loadedDetail) {
         throw new MspSubmissionError('definition_not_visible', 'Service request is not visible to this contact');
       }
+      // With `asset-checkout` off a published Equipment field is not part of the form (S41).
+      const detail = await applyEquipmentFlagToDetail(tenant, loadedDetail);
 
       // LEVERAGE: pattern service-request-formdata-payload — same FormData→payload/upload extraction as client-portal/request-services/[definitionId]/actions.ts; a shared parser would remove the copy.
       const fields = Array.isArray((detail.formSchema as any)?.fields) ? ((detail.formSchema as any).fields as any[]) : [];

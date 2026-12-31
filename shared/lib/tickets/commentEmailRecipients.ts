@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '../commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { CommentEmailRecipient, CommentEmailRecipients } from '@alga-psa/types';
@@ -13,6 +14,7 @@ export {
   CommentEmailRecipientsError,
   MAX_COMMENT_EMAIL_RECIPIENTS,
   normalizeCommentEmailRecipients,
+  readCommentClosesTicket,
   readCommentEmailRecipients,
   stripCommentBccFromMetadata,
   type CommentEmailRecipientsInput,
@@ -155,6 +157,7 @@ export async function getTicketOneOffRecipients(
   const rows = await tenantDb(conn, tenant).table('comments')
     .select('metadata')
     .where({ ticket_id: ticketId })
+    .whereRaw('?', [mainStreamCommentSql(conn as Knex, 'comments')])
     .whereRaw("metadata -> 'email_recipients' IS NOT NULL");
 
   for (const row of rows as any[]) {

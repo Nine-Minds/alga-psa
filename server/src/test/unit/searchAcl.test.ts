@@ -10,6 +10,30 @@ import { filterSearchableTypes } from '@alga-psa/search/runAppSearch';
 
 import { ownershipQuery, withClientPaths } from '../helpers/clientOwnershipKnex';
 
+// The client-scope tests exercise real ownership resolution. Give their reader
+// an existing account, no pending uploads, and an independent document policy.
+const documentPolicy = vi.hoisted(() => vi.fn(
+  async (_trx: unknown, _tenant: string, _principal: unknown, documents: unknown[]) => documents,
+));
+vi.mock('@alga-psa/shared/lib/documentAuthorization', () => ({
+  authorizeAndRedactDocuments: documentPolicy,
+}));
+
+function documentReaderDb(lookup: (table: string) => unknown) {
+  const knex = vi.fn((table: string) => {
+    if (table === 'project_task_description_upload_sessions') return ownershipQuery([]);
+    if (table === 'users') {
+      const query = {
+        where: () => query,
+        first: async () => ({ user_id: '00000000-0000-0000-0000-000000000001', user_type: 'internal', tenant: 'tenant-1' }),
+      };
+      return query;
+    }
+    return lookup(table);
+  });
+  return Object.assign(knex, { transaction: (work: (trx: unknown) => unknown) => work(knex) });
+}
+
 describe('search ACL SQL predicate', () => {
   it('T105 filters required_permission through the user permission set', () => {
     const fragment = aclPredicateSql({
@@ -101,6 +125,9 @@ describe('search ACL SQL predicate', () => {
     expect([...fragment.bindings[5] as string[]].sort()).toEqual(
       [...STRICT_CLIENT_SCOPE_OBJECT_TYPES].sort(),
     );
+    expect(fragment.bindings[5]).toEqual(expect.arrayContaining(
+      ['client', 'contact', 'document', 'interaction', 'service_request_submission', 'ticket', 'ticket_comment', 'time_entry'],
+    ));
     expect(fragment.bindings[5]).toContain('asset');
     expect(fragment.bindings[5]).toContain('invoice');
     expect(fragment.bindings[5]).toContain('invoice_item');
@@ -240,6 +267,7 @@ describe('search ACL SQL predicate', () => {
         select: vi.fn(() => query),
         where: vi.fn(() => query),
         whereNull: vi.fn(() => query),
+        whereRaw: vi.fn(() => query),
         first: vi.fn(() => query),
         andWhere: vi.fn(() => query),
         then: (
@@ -251,12 +279,13 @@ describe('search ACL SQL predicate', () => {
     };
     const commentQuery = makeQuery({ ticket_id: 'ticket-1', is_internal: true });
     const ticketQuery = makeQuery({ ticket_id: 'ticket-1' });
-    const knex = vi.fn((table: string) => {
+    const knex: any = vi.fn((table: string) => {
       if (table === 'comments') return commentQuery;
       if (table === 'tickets') return ticketQuery;
       throw new Error(`Unexpected table ${table}`);
     });
     const rows = [{ type: 'ticket_comment' as const, id: 'comment-1' }];
+    Object.assign(knex, { raw: (sql: string) => sql });
 
     await expect(verifyResultVisibility(
       knex as never,
@@ -278,6 +307,7 @@ describe('search ACL SQL predicate', () => {
       select: vi.fn(() => commentQuery),
       where: vi.fn(() => commentQuery),
       whereNull: vi.fn(() => commentQuery),
+      whereRaw: vi.fn(() => commentQuery),
       first: vi.fn(() => commentQuery),
       andWhere: vi.fn(() => commentQuery),
       then: (
@@ -285,10 +315,11 @@ describe('search ACL SQL predicate', () => {
         reject: (reason?: unknown) => unknown,
       ) => Promise.resolve({ ticket_id: 'ticket-1', is_internal: true }).then(resolve, reject),
     };
-    const knex = vi.fn((table: string) => {
+    const knex: any = vi.fn((table: string) => {
       if (table === 'comments') return commentQuery;
       throw new Error(`Unexpected table ${table}`);
     });
+    Object.assign(knex, { raw: (sql: string) => sql });
 
     await expect(verifyResultVisibility(
       knex as never,
@@ -310,7 +341,7 @@ describe('search ACL SQL predicate', () => {
       const comment = { ticket_id: 'ticket-1', is_internal: false };
       const makeQuery = (row: unknown) => {
         const q: any = {
-          select: () => q, where: () => q, whereNull: () => q, first: () => q, join: () => q, leftJoin: () => q,
+          select: () => q, where: () => q, whereNull: () => q, whereRaw: () => q, first: () => q, join: () => q, leftJoin: () => q,
           then: (res: any, rej: any) => Promise.resolve(row).then(res, rej),
         };
         return q;
@@ -360,6 +391,8 @@ describe('search ACL SQL predicate', () => {
         return query;
       },
       join: () => query,
+      // The main-stream predicate: the fixture rows are all main stream.
+      whereRaw: () => query,
       then: (resolve: (v: unknown) => unknown, reject: (e?: unknown) => unknown) =>
         Promise.resolve(conditions.every((c) => c(row)) ? row : undefined).then(resolve, reject),
     };
@@ -381,6 +414,7 @@ describe('search ACL SQL predicate', () => {
         if (table === 'tickets') return ticketQuery;
         throw new Error(`Unexpected table ${table}`);
       });
+      Object.assign(knex, { raw: (sql: string) => sql });
       return verifyResultVisibility(knex as never, internalUser, [{ type: 'ticket_comment' as const, id: 'comment-1' }]);
     };
 
@@ -465,7 +499,7 @@ describe('search ACL SQL predicate', () => {
       const associationQuery = ownershipQuery(associations.map((a) => ({ key: 'document-1', ...a })));
       const associationLookup = vi.fn(() => associationQuery);
       const associationRoot = { where: vi.fn(() => associationRoot), whereIn: associationLookup };
-      const knex = vi.fn((table: string) => {
+      const knex = documentReaderDb((table: string) => {
         if (table === 'documents') return documentQuery;
         if (table.startsWith('document_associations')) return associationRoot;
         throw new Error(`Unexpected table ${table}`);
@@ -502,6 +536,11 @@ describe('search ACL SQL predicate', () => {
     await expect(visibility([{ discriminator: 'ticket', id: 'ticket-a' }], ['client-a']))
       .resolves.toMatchObject({ visible: [{ type: 'document', id: 'document-1' }] });
 
+    // Matching ownership alone cannot override a denial from document authorization.
+    documentPolicy.mockResolvedValueOnce([]);
+    await expect(visibility([{ discriminator: 'ticket', id: 'ticket-a' }], ['client-a']))
+      .resolves.toMatchObject({ visible: [] });
+
     // Linked to the user's client and another client: ambiguous owner, hidden.
     await expect(visibility(
       [{ discriminator: 'client', id: 'client-a' }, { discriminator: 'client', id: 'client-x' }],
@@ -533,7 +572,7 @@ describe('search ACL SQL predicate', () => {
     const documentQuery = makeQuery({ document_id: 'document-1' });
     const associationQuery = ownershipQuery([{ key: 'document-1', discriminator: 'client', id: 'client-1' }]);
     const associationRoot = { where: vi.fn(() => associationRoot), whereIn: vi.fn(() => associationQuery) };
-    const knex = vi.fn((table: string) => {
+    const knex = documentReaderDb((table: string) => {
       if (table === 'tickets') return ticketQuery;
       if (table === 'documents') return documentQuery;
       if (table.startsWith('document_associations')) return associationRoot;
@@ -576,7 +615,7 @@ describe('search ACL SQL predicate', () => {
     });
     const makeQuery = (row: unknown) => {
       const q: any = {
-        select: () => q, where: () => q, whereNull: () => q, first: () => q, join: () => q, leftJoin: () => q,
+        select: () => q, where: () => q, whereNull: () => q, whereRaw: () => q, first: () => q, join: () => q, leftJoin: () => q,
         then: (res: any, rej: any) => Promise.resolve(row).then(res, rej),
       };
       return q;

@@ -5,6 +5,7 @@ import { IHourBlock } from '@alga-psa/types';
 import { toCalendarDateString, toCalendarDateStringInTimeZone } from '@alga-psa/core';
 import { Temporal } from '@js-temporal/polyfill';
 import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
+import { getDefaultCreditExpirationNotificationDays } from '@alga-psa/shared/billingClients/billingSettingsDefaults';
 
 export interface ExpiringHourBlocksNotificationJobData extends Record<string, unknown> {
   tenantId: string;
@@ -47,15 +48,12 @@ export async function expiringHourBlocksNotificationHandler(
       const defaultSettings = await tenantScopedTable(knex, 'default_billing_settings', tenantId)
         .first();
 
-      if (!defaultSettings || !defaultSettings.credit_expiration_notification_days) {
+      const notificationThresholds: number[] | null | undefined = defaultSettings
+        ? defaultSettings.credit_expiration_notification_days
+        : getDefaultCreditExpirationNotificationDays();
+
+      if (!notificationThresholds || !notificationThresholds.length) {
         console.log('No notification thresholds configured, skipping hour block notifications');
-        return;
-      }
-
-      const notificationThresholds: number[] = defaultSettings.credit_expiration_notification_days;
-
-      if (!notificationThresholds.length) {
-        console.log('Empty notification thresholds array, skipping hour block notifications');
         return;
       }
 

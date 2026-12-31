@@ -1,3 +1,4 @@
+import { globalSlot } from '@alga-psa/core/globalSlot';
 import type { Knex } from 'knex';
 
 /**
@@ -10,8 +11,7 @@ import type { Knex } from 'knex';
  * package registers it here at startup, the way the SLA hooks are registered on `globalThis` from
  * `server/src/lib/initializeApp.ts` (F111 of `ee/plans/2026-11-21-itil-remediation`).
  *
- * LEVERAGE: pattern global-keyed-registry — see `packages/tickets/src/lib/slaIntegrationHooks.ts`;
- * held on `globalThis` because Next builds separate module instances for startup code and for
+ * Held in a `globalSlot` because Next builds separate module instances for startup code and for
  * server actions.
  */
 
@@ -30,12 +30,7 @@ export type BoardCreator = (
   board: BoardCreatorInput
 ) => Promise<Record<string, any>>;
 
-const STORE_KEY = Symbol.for('alga.referenceData.boardCreator');
-
-function store(): { create: BoardCreator | null } {
-  const host = globalThis as unknown as Record<symbol, { create: BoardCreator | null } | undefined>;
-  return (host[STORE_KEY] ??= { create: null });
-}
+const store = globalSlot<{ create: BoardCreator | null }>('alga.referenceData.boardCreator', () => ({ create: null }));
 
 export function registerBoardCreator(create: BoardCreator): void {
   store().create = create;

@@ -12,7 +12,7 @@ describe('timesheet header (static)', () => {
     const src = readRepoFile(
       'packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetHeader.tsx'
     );
-    expect(src).toContain('Time Sheet for');
+    expect(src).toContain('Time sheet for');
     expect(src).toContain('Edited by');
   });
 });

@@ -6,9 +6,15 @@ import { THEME_PAIRS } from '@alga-psa/tenancy/lib/themePairs';
 
 // Buttons
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 // Badge
 import { Badge } from '@alga-psa/ui/components/Badge';
+
+import BackNav from '@alga-psa/ui/components/BackNav';
+
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 // Card
+import { CardColumns } from '@alga-psa/ui/components/CardColumns';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@alga-psa/ui/components/Card';
 // Input
 import { Input } from '@alga-psa/ui/components/Input';
@@ -24,6 +30,13 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 // CustomSelect
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+// DatePicker
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+// SettingsSection
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateFilter, dateRangeFilter, multiSelectFilter, selectFilter, textFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { SettingsFact, SettingsFacts, SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 // Tabs
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
 // Separator
@@ -60,7 +73,7 @@ import { ContentCard } from '@alga-psa/ui/components';
 import {
 
   Sun, Moon, Monitor, ChevronDown, Settings,
-  Plus, Trash2, Edit, Check,
+  Trash2, Edit, Check,
   Inbox, MoreVertical, Copy, Download, Share2,                                                               
   Package, Users, Eye, Star 
 } from 'lucide-react';
@@ -80,6 +93,145 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** The filter row of a list. In a narrow window all filters go behind the Filters button. */
+function ListFilterSample() {
+  const list = useListController({
+    id: 'showcase-list',
+    search: { placeholder: 'Search by recipient' },
+    filters: [
+      textFilter({ key: 'ticket', name: 'Ticket number' }),
+      selectFilter({
+        key: 'status',
+        name: 'Status',
+        options: [
+          { value: 'all', label: 'All' },
+          { value: 'sent', label: 'Sent' },
+          { value: 'failed', label: 'Failed' },
+        ],
+        all: 'all',
+      }),
+      dateFilter({ key: 'from', name: 'Start date' }),
+    ],
+    address: false,
+  });
+  return (
+    <ListFilterToolbar
+      controller={list}
+      afterSearch={<Button id="showcase-list-smart-search" variant="outline" disabled={!list.search?.draft}>Smart search</Button>}
+      end={<Button id="showcase-list-columns" variant="outline">Columns</Button>}
+    />
+  );
+}
+
+/** A list without a search field, with a filter for several values, a period and a switch. */
+function ListFilterSampleWithoutSearch() {
+  const list = useListController({
+    id: 'showcase-list-plain',
+    filters: [
+      multiSelectFilter({
+        key: 'languages',
+        name: 'Languages',
+        options: [
+          { value: 'en', label: 'English' },
+          { value: 'de', label: 'German' },
+          { value: 'fr', label: 'French' },
+        ],
+      }),
+      dateRangeFilter({ key: 'period', name: 'Period' }),
+      toggleFilter({ key: 'archived', name: 'Show archived' }),
+    ],
+    address: false,
+  });
+  return <ListFilterToolbar controller={list} />;
+}
+
+/** The shared controls in the product's one set of sizes. */
+function SizesSample() {
+  const id = 'sizes';
+  const [tab, setTab] = useState('first');
+  return (
+    <div
+      className="min-w-0 space-y-block rounded-lg border border-[rgb(var(--color-border-200))] px-page-edge pb-page-edge pt-page-top"
+    >
+      <div className="flex flex-wrap items-center gap-toolbar">
+        <Button id={`${id}-default`}>Default</Button>
+        <Button id={`${id}-sm`} size="sm" variant="outline">Small</Button>
+        <Button id={`${id}-xs`} size="xs" variant="outline">Extra small</Button>
+        <Button id={`${id}-lg`} size="lg" variant="outline">Large</Button>
+      </div>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="first">First tab</TabsTrigger>
+          <TabsTrigger value="second">Second tab</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <SettingsSections>
+        <SettingsSection title="Section title" description="The description stands at the left when the card is wide enough.">
+          <SettingsField label="Text field" htmlFor={`${id}-input`} help="Help text">
+            <Input id={`${id}-input`} placeholder="Text" containerClassName="mb-0" />
+          </SettingsField>
+          <SettingsField label="Select">
+            <CustomSelect
+              id={`${id}-select`}
+              value="one"
+              onValueChange={() => {}}
+              options={[{ value: 'one', label: 'Option one' }, { value: 'two', label: 'Option two' }]}
+            />
+          </SettingsField>
+          <SettingsField label="Date field" htmlFor={`${id}-date`}>
+            <DatePicker id={`${id}-date`} value={undefined} onChange={() => {}} />
+          </SettingsField>
+          <SettingsSwitchField id={`${id}-switch`} checked onCheckedChange={() => {}} label="Switch" help="Help text" />
+          <SettingsRow>
+            <SettingsField label="Field in a row" htmlFor={`${id}-row-input`}>
+              <Input id={`${id}-row-input`} placeholder="Text" containerClassName="mb-0" />
+            </SettingsField>
+            <Button id={`${id}-row-add`}>Add</Button>
+          </SettingsRow>
+        </SettingsSection>
+        <SettingsSection
+          title="Section with an action"
+          description="The action is for the whole group."
+          actions={<Button id={`${id}-refresh`} variant="outline">Refresh</Button>}
+        >
+          <SettingsFacts>
+            <SettingsFact label="Status">Active</SettingsFact>
+            <SettingsFact label="Last checked">Today</SettingsFact>
+          </SettingsFacts>
+        </SettingsSection>
+        <SettingsSection wide title="Wide section" description="The heading stands above content that needs the full width.">
+          <div className="rounded border border-dashed border-border p-4 text-sm">Table</div>
+        </SettingsSection>
+        <SettingsSection tone="danger" title="Danger section" description="This cannot be undone.">
+          <SettingsRow>
+            <Button id={`${id}-remove`} variant="destructive">Remove</Button>
+          </SettingsRow>
+        </SettingsSection>
+        <SettingsSection
+          wide
+          title="Table in a narrow box"
+          description="The button at the right end of the header row shows the hidden columns. Ignore is marked as never hidden; Status leaves first, then Target."
+        >
+          <div className="max-w-md">
+            <DataTable id={`${id}-narrow-table`} data={narrowRows} columns={narrowColumns} pagination={false} />
+          </div>
+        </SettingsSection>
+      </SettingsSections>
+      <BentoTile id={`${id}-tile`} title="Tile" icon={<Package className="h-4 w-4" />}>
+        <p className="text-sm">Tile content</p>
+      </BentoTile>
+      <CardColumns>
+        {[2, 5, 1, 3, 2, 1].map((lines, index) => (
+          <Card key={index}>
+            <CardContent className="pt-card-y text-sm">
+              {Array.from({ length: lines }, (_, line) => <p key={line}>Card {index + 1}</p>)}
+            </CardContent>
+          </Card>
+        ))}
+      </CardColumns>
+    </div>
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Contrast review
@@ -204,14 +356,66 @@ const demoRows: DemoRow[] = [
 ];
 
 const demoColumns: ColumnDefinition<DemoRow>[] = [
-  { title: 'Ticket', dataIndex: 'id', width: '20%' },
-  { title: 'Title', dataIndex: 'title' },
-  { title: 'Client', dataIndex: 'client', width: '22%' },
+  { title: 'Ticket', dataIndex: 'id', kind: 'identifier' },
+  { title: 'Title', dataIndex: 'title', kind: 'name', keep: 1 },
+  { title: 'Client', dataIndex: 'client', kind: 'text', keep: 3 },
   {
     title: 'Status',
     dataIndex: 'status',
-    width: '16%',
+    kind: 'status',
+    keep: 2,
     render: (value: string) => <Badge variant="default">{value}</Badge>,
+  },
+];
+
+const narrowRows = [
+  { service: 'Managed IT', kind: 'Account', target: '200 - Sales', ignored: false, status: 'Pending' },
+  { service: 'Backup', kind: 'Item', target: 'BKP-01', ignored: true, status: 'Ignored' },
+];
+
+const narrowColumns: ColumnDefinition<(typeof narrowRows)[number]>[] = [
+  { title: 'Service', dataIndex: 'service', kind: 'name' },
+  { title: 'Kind', dataIndex: 'kind', kind: 'text', keep: 1 },
+  { title: 'Target', dataIndex: 'target', kind: 'text', keep: 2 },
+  {
+    title: 'Ignore',
+    dataIndex: 'ignored',
+    kind: 'selection',
+    keep: 'always',
+    render: (value: boolean, row) => (
+      <Checkbox id={`sizes-ignore-${row.service}`} checked={value} onChange={() => {}} aria-label={`Ignore ${row.service}`} />
+    ),
+  },
+  { title: 'Status', dataIndex: 'status', kind: 'status', keep: 3 },
+];
+
+/** One column of each kind: the width comes from the content, inside the limits of the kind. */
+interface KindRow {
+  id: string; name: string; note: string; group: string; code: string; owner: string;
+  status: string; due: string; amount: string; label: string; plan: string;
+}
+const kindRows: KindRow[] = [
+  { id: 'k1', name: 'Quarterly server maintenance', note: 'Patch the hosts, then check the backups of the last week.', group: 'Servers', code: 'TIC-1041', owner: 'Priya Shah', status: 'Open', due: 'Jan 14, 2027', amount: '$1,250.00', label: 'Urgent', plan: 'one' },
+  { id: 'k2', name: 'New laptop', note: 'Same model as before.', group: 'Hardware', code: 'TIC-1042', owner: 'Marcus Reed', status: 'Waiting on client', due: 'Feb 2, 2027', amount: '$980.00', label: 'Order', plan: 'two' },
+];
+const kindColumns: ColumnDefinition<KindRow>[] = [
+  { title: '', dataIndex: 'id', id: 'pick', kind: 'selection', keep: 'always', sortable: false, render: (_v, row) => <Checkbox id={`kind-pick-${row.id}`} aria-label={row.name} containerClassName="mb-0" /> },
+  { title: 'Name', dataIndex: 'name', kind: 'name', keep: 'always' },
+  { title: 'Long text', dataIndex: 'note', kind: 'longText', keep: 9 },
+  { title: 'Text', dataIndex: 'group', kind: 'text', keep: 8 },
+  { title: 'Identifier', dataIndex: 'code', kind: 'identifier', keep: 7 },
+  { title: 'Person', dataIndex: 'owner', kind: 'person', keep: 3 },
+  { title: 'Status', dataIndex: 'status', kind: 'status', keep: 1, render: (v) => <Badge variant="info">{v}</Badge> },
+  { title: 'Date', dataIndex: 'due', kind: 'date', keep: 2 },
+  { title: 'Number', dataIndex: 'amount', kind: 'number', keep: 4 },
+  { title: 'Tags', dataIndex: 'label', kind: 'tags', keep: 6, render: (v) => <Badge variant="secondary">{v}</Badge> },
+  {
+    title: 'Control', dataIndex: 'plan', kind: 'control', keep: 5, sortable: false,
+    render: (v, row) => <CustomSelect id={`kind-plan-${row.id}`} value={v} onValueChange={() => {}} options={[{ value: 'one', label: 'Option one' }, { value: 'two', label: 'Option two' }]} />,
+  },
+  {
+    title: 'Actions', dataIndex: 'id', kind: 'actions', keep: 'always', sortable: false,
+    render: (_v, row) => <Button id={`kind-menu-${row.id}`} variant="ghost" className="h-8 w-8 p-0" aria-label={`Open menu for ${row.name}`}><MoreVertical className="h-4 w-4" /></Button>,
   },
 ];
 
@@ -505,6 +709,43 @@ export default function ComponentShowcasePage() {
         {/* ═══════════════════════════════════════════════════════════════════ */}
         {/* BUTTONS */}
         {/* ═══════════════════════════════════════════════════════════════════ */}
+        <Section title="Page header">
+          <PageHeader title="Tickets" />
+          <PageHeader
+            title="Service requests"
+            subtitle="Forms your clients fill in from the portal."
+            actions={
+              <>
+                <Button id="showcase-header-secondary" variant="outline">Start from example</Button>
+                <CreateButton id="showcase-header-primary" label="New service request" />
+              </>
+            }
+          />
+          <PageHeader
+            back={<BackNav id="showcase-header-back" onBack={() => undefined} backTo="cannedResponses" />}
+            title="Password reset steps"
+            badges={<Badge variant="success">Active</Badge>}
+            actions={<Button id="showcase-header-save">Save</Button>}
+          />
+          <PageHeader
+            back={<BackNav id="showcase-header-long-back" onBack={() => undefined} backTo="assets" />}
+            title="A very long record name that has to wrap instead of pushing the buttons off the screen: Contoso headquarters, second floor printer room"
+            badges={<Badge variant="warning">Paused</Badge>}
+            subtitle="Asset tag: averyveryverylongidentifierwithoutanyspacesthatstillhastofitintothepage"
+            actions={
+              <>
+                <Button id="showcase-header-delete" variant="outline">Delete</Button>
+                <Button id="showcase-header-edit">Edit</Button>
+              </>
+            }
+          />
+        </Section>
+
+        <Section title="List filters">
+          <ListFilterSample />
+          <ListFilterSampleWithoutSearch />
+        </Section>
+
         <Section title="Buttons">
           <SubSection label="Variants">
             <div className="flex flex-wrap items-center gap-3">
@@ -532,7 +773,7 @@ export default function ComponentShowcasePage() {
 
           <SubSection label="With icons">
             <div className="flex flex-wrap items-center gap-3">
-              <Button id="btn-icon-left"><Plus className="h-4 w-4 mr-2" /> Add New</Button>
+              <CreateButton id="btn-icon-left" label="New ticket" />
               <Button id="btn-icon-del" variant="destructive"><Trash2 className="h-4 w-4 mr-2" /> Delete</Button>
               <Button id="btn-icon-edit" variant="outline"><Edit className="h-4 w-4 mr-2" /> Edit</Button>
               <Button id="btn-icon-save" variant="soft"><Check className="h-4 w-4 mr-2" /> Save</Button>
@@ -1109,7 +1350,7 @@ export default function ComponentShowcasePage() {
               title="No tickets found"
               description="There are no tickets matching your current filters. Try adjusting your search criteria."
               icon={<Inbox className="h-6 w-6" />}
-              action={<Button id="empty-action" size="sm"><Plus className="h-4 w-4 mr-1" /> Create Ticket</Button>}
+              action={<CreateButton id="empty-action" size="sm" label="New ticket" />}
             />
           </Card>
         </Section>
@@ -1307,6 +1548,11 @@ export default function ComponentShowcasePage() {
             pagination={false}
             rowClassName={(r) => (r.state === 'selected' ? 'bg-[rgb(var(--color-table-selected))]' : '')}
           />
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
+            One column of each <code>kind</code>. Each is as wide as its content, inside the limits of its
+            kind; text takes the spare room and narrows first, and the table ends where its columns end.
+          </p>
+          <DataTable id="uikit-column-kinds" data={kindRows} columns={kindColumns} pagination={false} />
         </Section>
 
         {/* Everything below exists so the theming work can be inspected in one
@@ -1493,6 +1739,10 @@ export default function ComponentShowcasePage() {
             <div className="text-xs uppercase tracking-wide text-[rgb(var(--color-text-500))] mb-2">TaskFormSkeleton</div>
             <TaskFormSkeleton />
           </div>
+        </Section>
+
+        <Section title="Sizes and spacing">
+          <SizesSample />
         </Section>
 
         <Section title="Contrast Review — clear">

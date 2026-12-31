@@ -355,7 +355,7 @@ export function useInboundEmailView({
       currentView={mode}
       onChange={setMode}
       size="sm"
-      className={cn('w-fit shrink-0', switcherClassName)}
+      className={switcherClassName}
       aria-label={labels.group ?? labels.originalEmail}
       options={[
         {

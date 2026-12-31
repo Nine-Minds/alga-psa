@@ -11,23 +11,26 @@ const state = vi.hoisted(() => ({
 vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: (table: string) => {
-      let entityTypeFilter: string | undefined;
+      let entityTypeFilter: string[] | undefined;
       const rows = () => {
         if (table !== 'document_associations') return Promise.resolve([]);
         return Promise.resolve(
           entityTypeFilter
-            ? state.associations.filter((a) => a.entity_type === entityTypeFilter)
+            ? state.associations.filter((a) => entityTypeFilter!.includes(a.entity_type))
             : state.associations,
         );
       };
       const query: any = {
         where: (arg: unknown) => {
           if (arg && typeof arg === 'object' && 'entity_type' in (arg as Record<string, unknown>)) {
-            entityTypeFilter = String((arg as Record<string, unknown>).entity_type);
+            entityTypeFilter = [String((arg as Record<string, unknown>).entity_type)];
           }
           return query;
         },
-        whereIn: () => query,
+        whereIn: (column: string, values: string[]) => {
+          if (column === 'entity_type') entityTypeFilter = values;
+          return query;
+        },
         orderBy: () => query,
         modify: () => query,
         select: () => query,

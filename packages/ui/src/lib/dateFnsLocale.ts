@@ -8,6 +8,7 @@ import { it } from 'date-fns/locale/it';
 import { pl } from 'date-fns/locale/pl';
 import { pt } from 'date-fns/locale/pt';
 import { sv } from 'date-fns/locale/sv';
+import { af } from 'date-fns/locale/af';
 import type { SupportedLocale } from './i18n/config';
 
 const DATE_FNS_LOCALES: Record<SupportedLocale, Locale> = {
@@ -20,6 +21,7 @@ const DATE_FNS_LOCALES: Record<SupportedLocale, Locale> = {
   pl,
   pt,
   sv,
+  af,
   xx: enUS,
   yy: enUS,
 };

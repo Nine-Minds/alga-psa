@@ -4,7 +4,6 @@ import React, { useMemo } from 'react';
 import { TicketIntegrationProvider } from '@alga-psa/projects/context/TicketIntegrationContext';
 import { ProjectDataSourceProvider } from '@alga-psa/projects/context/ProjectDataSourceContext';
 import { TaskCommentAudienceProvider, type TaskCommentAudienceSlot } from '@alga-psa/projects/context/TaskCommentAudienceContext';
-import { nativeProjectDataSource } from '@alga-psa/projects/lib/nativeProjectDataSource';
 import {
   OPEN_PROJECT_SURFACE,
   isProjectSurfaceOpen,
@@ -14,12 +13,7 @@ import {
 import ProjectPage from '@alga-psa/projects/components/ProjectPage';
 import { CommentAudienceSelect } from '@alga-psa/tickets/components/ticket/CommentAudienceControl';
 import { useTicketIntegrationValue } from './useTicketIntegrationValue';
-import { uploadProjectTaskCommentDocument } from './composedClipboardActions';
-
-const MSP_PROJECT_DATA_SOURCE = Object.freeze({
-  ...nativeProjectDataSource,
-  uploadTaskCommentDocument: uploadProjectTaskCommentDocument,
-});
+import { MSP_PROJECT_DATA_SOURCE } from './MspProjectDataSourceProvider';
 
 /**
  * A task comment by a viewer the server restricts (a seat technician) names who can read it, with the same audience

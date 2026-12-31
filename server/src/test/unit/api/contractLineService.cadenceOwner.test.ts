@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 const withTransaction = vi.fn();
 const syncLinePeriods = vi.fn();
 vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
@@ -69,9 +70,16 @@ vi.mock('@alga-psa/billing/models/contractLineFixedConfig', () => ({
   default: class ContractLineFixedConfig {},
 }));
 
-vi.mock('@alga-psa/billing/services', () => ({
-  ContractLineServiceConfigurationService: class ContractLineServiceConfigurationService {},
-}));
+vi.mock('@alga-psa/billing/services', async () => {
+  const { ContractTemplateLineNotFoundError, ContractTemplateLineValidationError } = await import(
+    '@alga-psa/billing/repositories/contractTemplateLineRepository'
+  );
+  return {
+    ContractLineServiceConfigurationService: class ContractLineServiceConfigurationService {},
+    ContractTemplateLineNotFoundError,
+    ContractTemplateLineValidationError,
+  };
+});
 
 vi.mock('server/src/lib/eventBus/publishers', () => ({
   publishEvent: (...args: any[]) => publishEvent(...args),

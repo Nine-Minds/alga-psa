@@ -80,7 +80,7 @@ export default function MoveTaskDialog({
     <Dialog 
       isOpen={isOpen} 
       onClose={onClose}
-      title={t('dialogs.moveTask.title', 'Move Task')}
+      title={t('dialogs.moveTask.title', 'Move task')}
       className="max-w-lg max-h-[90vh] overflow-y-auto"
     >
       <DialogContent>
@@ -124,7 +124,7 @@ export default function MoveTaskDialog({
           >
             {isSubmitting
               ? t('dialogs.moveTask.moving', 'Moving...')
-              : t('dialogs.moveTask.confirm', 'Confirm Move')}
+              : t('dialogs.moveTask.confirm', 'Confirm move')}
           </Button>
         </div>
       </DialogContent>

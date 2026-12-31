@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const lockTenantBilling = vi.hoisted(() => vi.fn());
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling }));
+
 const state = {
   invoice: {
     invoice_id: 'invoice-1',
@@ -107,6 +110,18 @@ describe('hardDeleteInvoice recurring detail safeguards', () => {
     };
     state.hasCanonicalRecurringDetails = true;
     state.queriedTables = [];
+    lockTenantBilling.mockReset();
+  });
+
+  it('waits for the billing lock before locking rows even without recurring details', async () => {
+    const { deleteInvoiceWithKnex } = await import('../src/actions/invoiceModification.ts');
+    state.hasCanonicalRecurringDetails = false;
+    lockTenantBilling.mockRejectedValueOnce(new Error('billing lock timeout'));
+
+    await expect(deleteInvoiceWithKnex(createMockTrx(), 'tenant-1', 'invoice-1', 'user-1'))
+      .rejects.toThrow('billing lock timeout');
+    expect(lockTenantBilling).toHaveBeenCalledWith(expect.any(Function), 'tenant-1');
+    expect(state.queriedTables).toEqual(['tenant_external_entity_mappings']);
   });
 
   it('T205: blocks hard deletion once canonical recurring detail periods exist on the invoice', async () => {

@@ -39,7 +39,7 @@ vi.mock('@alga-psa/search/index', () => ({
 
 import { visibleCommentsForReader, type SearchAclPrincipal } from '@alga-psa/search/acl';
 import { authorizeDocumentFamily } from '@alga-psa/search/authorizedRelation';
-import { runAppTypeaheadSearch } from '@alga-psa/search/runAppSearch';
+import { runAppTypeahead } from '@alga-psa/search/runAppSearch';
 
 function makeBatchCommentKnex(rows: Array<Record<string, unknown>>) {
   let queryCount = 0;
@@ -204,7 +204,7 @@ describe('authorizedRelation, batched comment visibility, and single-statement t
     });
   });
 
-  it('runAppTypeaheadSearch executes a single runSearchPage statement instead of two concurrent queries', async () => {
+  it('runAppTypeahead executes a single runSearchPage statement instead of two concurrent queries', async () => {
     const acl = {
       userId: 'user-1',
       tenant: 'tenant-1',
@@ -227,7 +227,7 @@ describe('authorizedRelation, batched comment visibility, and single-statement t
     mocks.runSearchPage.mockResolvedValue({ hits: [hit], countsByType: { ticket: 7, document: 2 } });
     mocks.verifyResultVisibility.mockResolvedValue([hit]);
 
-    const res = await runAppTypeaheadSearch(
+    const res = await runAppTypeahead(
       { fake: 'knex' } as any,
       'tenant-1',
       { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' } as any,
@@ -236,7 +236,7 @@ describe('authorizedRelation, batched comment visibility, and single-statement t
 
     expect(mocks.runSearchPage).toHaveBeenCalledTimes(1);
     expect(mocks.runSearchPage).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 5, includeSnippets: false }),
+      expect.objectContaining({ limit: 6, includeSnippets: false }),
     );
     expect(mocks.runSearchTypeaheadQuery).not.toHaveBeenCalled();
     expect(mocks.countSearchMatches).not.toHaveBeenCalled();

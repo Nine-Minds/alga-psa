@@ -54,12 +54,13 @@ import {
   authorizeDocumentsWithRedactions,
   createDocumentRelationshipSqlAdapter,
 } from '@alga-psa/shared/lib/documentAuthorization';
-import { commentAudienceVisibleSql } from '@alga-psa/shared/lib/commentAudience';
+import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import logger from '@alga-psa/core/logger';
 
 import {
   aclPredicateSql,
+  hasBuiltinSearchVisibility,
   restrictedAudienceReader,
   visibleCommentsForReader,
   type SearchAclPrincipal,
@@ -145,6 +146,8 @@ type FamilyPlan =
     };
 
 export interface AuthorizedSearchIndexInput {
+  /** Request-local lookups shared with principal resolution and source read policies. */
+  requestCache?: RequestLocalAuthorizationCache;
   knex: Knex;
   tenant: string;
   query: string;
@@ -167,6 +170,8 @@ export interface AuthorizedSearchIndexInput {
 export interface AuthorizedSearchIndexResult {
   searchIndex: SearchQueryOptions['searchIndex'];
   allowedTypes: SearchObjectType[];
+  /** Types whose record policy `searchIndex` has already applied. */
+  decidedTypes: SearchObjectType[];
 }
 
 function compactJoin(values: Array<string | null | undefined>): string | undefined {
@@ -244,13 +249,14 @@ function subjectRestrictsResource(subject: SearchPolicySubject, resource: string
 }
 
 function hasResourceReadRedactions(
-  subject: AuthorizationSubject,
+  subject: AuthorizationSubject | null,
   rules: readonly BundleNarrowingRule[],
   resourceType: string,
 ): boolean {
   if (rules.some((rule) => rule.resource === resourceType && rule.action === 'read' && (rule.redactedFields?.length ?? 0) > 0)) {
     return true;
   }
+  if (!subject) return false;
   return builtinClosedFields({ subject, resource: { type: resourceType, action: 'read' } }).length > 0;
 }
 
@@ -296,7 +302,9 @@ function determineReplacedTypes(
   }
 
   const allowedSet = new Set(allowedTypes);
-  const pick = (family: readonly SearchObjectType[]) => family.filter((t) => allowedSet.has(t));
+  // A replaced verifier decides its type alone; the built-in relation is not inherited.
+  const pick = (family: readonly SearchObjectType[]) =>
+    family.filter((t) => allowedSet.has(t) && hasBuiltinSearchVisibility(t));
 
   const needTicket =
     acl.isInternal === false
@@ -540,6 +548,7 @@ function ticketSqlAdapter(alias: string): RelationshipSqlAdapter {
     contactColumn: `${alias}.contact_name_id`,
     billingProfileColumn: `${alias}.billing_profile_id`,
     watchListColumn: `${alias}.attributes`,
+    contactGroupColumn: `${alias}.contact_group_id`,
     teamColumn: `${alias}.assigned_team_id`,
     applyAssignedUsers(query, userIds) {
       const ids = Array.from(new Set(userIds.filter((value) => typeof value === 'string' && value.length > 0)));
@@ -554,6 +563,8 @@ function compileTicketScopeOnto(
   scope: TicketReadScope,
   alias: string,
 ): boolean {
+  // Nothing can narrow this reader (the ticket read scope's unrestricted fast path).
+  if (scope.subject === null) return true;
   const builtinRules: RelationshipRule[] =
     scope.contactVisibility === undefined ? [] : [{ template: 'contact_visibility' }];
   const compiled = compileResourceReadAuthorizationSql(builder, {
@@ -612,22 +623,23 @@ function buildTicketSqlBranches(
           this.on('auth_t.tenant', '=', 'auth_c.tenant')
             .andOn('auth_t.ticket_id', '=', 'auth_c.ticket_id');
         })
+        .leftJoin('comment_threads as auth_ct', function joinThread() {
+          this.on('auth_ct.tenant', '=', 'auth_c.tenant')
+            .andOn('auth_ct.thread_id', '=', 'auth_c.thread_id');
+        })
         .where('auth_c.tenant', tenant)
         .where('auth_t.tenant', tenant)
         .where('s.object_type', 'ticket_comment')
         .whereNull('auth_c.deleted_at')
-        .where('auth_c.publish_state', 'published');
+        .where('auth_c.publish_state', 'published')
+        .whereRaw('?', [mainStreamThreadSql(knex, 'auth_ct')]);
 
       if (!acl.isInternal) {
         q.whereRaw('COALESCE(auth_c.is_internal, false) = false');
       }
 
       if (reader !== undefined) {
-        q.leftJoin('comment_threads as auth_ct', function joinThread() {
-          this.on('auth_ct.tenant', '=', 'auth_c.tenant')
-            .andOn('auth_ct.thread_id', '=', 'auth_c.thread_id');
-        })
-          .leftJoin('comments as auth_rc', function joinRootComment() {
+        q.leftJoin('comments as auth_rc', function joinRootComment() {
             this.on('auth_rc.tenant', '=', 'auth_ct.tenant')
               .andOn('auth_rc.comment_id', '=', 'auth_ct.root_comment_id');
           })
@@ -659,12 +671,14 @@ async function planTicketFamily(
   base: SqlRelation,
   subjects: readonly SearchPolicySubject[],
   ticketTypes: readonly SearchObjectType[],
+  requestCache: RequestLocalAuthorizationCache,
 ): Promise<FamilyPlan> {
   if (ticketTypes.length === 0) return { kind: 'empty' };
 
   const scopes = await Promise.all(
-    subjects.map((subjectEntry) =>
-      createTicketReadScope(knex, tenant, subjectEntry.user, new RequestLocalAuthorizationCache()),
+    subjects.map((subjectEntry, index) =>
+      // The request's own cache serves the first subject, so its portal membership loads once.
+      createTicketReadScope(knex, tenant, subjectEntry.user, index === 0 ? requestCache : new RequestLocalAuthorizationCache()),
     ),
   );
 
@@ -703,6 +717,7 @@ interface LiveTicketRow {
   entered_by: string | null;
   assigned_team_id: string | null;
   contact_name_id: string | null;
+  contact_group_id: string | null;
   billing_profile_id: string | null;
   attributes: Record<string, unknown> | null;
   client_name: string | null;
@@ -754,6 +769,7 @@ async function authorizeTicketFamily(
       't.entered_by',
       't.assigned_team_id',
       't.contact_name_id',
+      't.contact_group_id',
       't.billing_profile_id',
       't.attributes',
       'c.client_name',
@@ -780,6 +796,7 @@ async function authorizeTicketFamily(
         if (!readable.has(id)) admittedTicketRedactions.delete(id);
       }
     } else {
+      const subject = scope.subject!;
       const kernel = createAuthorizationKernel({
         builtinProvider: new BuiltinAuthorizationKernelProvider({
           relationshipRules: scope.contactVisibility === undefined ? [] : [{ template: 'contact_visibility' }],
@@ -793,7 +810,7 @@ async function authorizeTicketFamily(
           const ticket = ticketById.get(ticketId);
           if (!ticket) return { ticketId, allowed: false, redactedFields: [] as string[] };
           const decision = await kernel.authorizeResource({
-            subject: scope.subject,
+            subject,
             resource: { type: 'ticket', action: 'read', id: ticketId },
             record: toTicketAuthorizationRecord(ticket as unknown as Partial<ITicket>),
             selectedBoardIds: scope.selectedBoardIds,
@@ -890,7 +907,6 @@ async function authorizeTicketFamily(
     const displayTitle = titleVisible ? projected.title! : (identifier ?? REDACTED_TITLE_PLACEHOLDER);
     const vectorTitle = titleVisible ? projected.title! : (identifier ?? '');
     const subtitle = compactJoin([projected.title, identifier]) ?? null;
-    const commentBodyHidden = isReadFieldHidden(redactedFields, ['comments', 'note', 'body', 'description', 'comments.note']);
 
     out.push({
       object_type: 'ticket_comment',
@@ -898,7 +914,8 @@ async function authorizeTicketFamily(
       title: displayTitle,
       vector_title: vectorTitle,
       subtitle,
-      body: commentBodyHidden ? null : candidate.body,
+      // Comments have no independent field projection: a redacted ticket exposes no comment body.
+      body: null,
       metadata: parseMetadata(candidate.metadata),
       rebuild_vector: true,
     });
@@ -1974,7 +1991,7 @@ export async function buildAuthorizedSearchIndex(
   const maxCandidates = Math.max(batchSize, Math.floor(input.maxFallbackCandidates ?? DEFAULT_MAX_FALLBACK_CANDIDATES));
 
   if (acl.scopeFault || acl.clientAccess?.mode === 'denied' || allowedTypes.length === 0) {
-    return { searchIndex: baseSearchIndex, allowedTypes: [] };
+    return { searchIndex: baseSearchIndex, allowedTypes: [], decidedTypes: [] };
   }
 
   const { replacedTypes, ticketTypes, projectTypes, assetTypes, documentTypes, scheduleTypes } =
@@ -1982,7 +1999,7 @@ export async function buildAuthorizedSearchIndex(
 
   // Fast path: no policy-bearing family needs a canonical authorized relation.
   if (replacedTypes.length === 0) {
-    return { searchIndex: baseSearchIndex, allowedTypes: [...allowedTypes] };
+    return { searchIndex: baseSearchIndex, allowedTypes: [...allowedTypes], decidedTypes: [] };
   }
 
   const subjects = acl.policySubjects ?? [];
@@ -1990,7 +2007,7 @@ export async function buildAuthorizedSearchIndex(
     const base = baseRelationSql(knex, tenant, baseSearchIndex);
 
     const plans = await Promise.all([
-      planTicketFamily(knex, tenant, acl, base, subjects, ticketTypes),
+      planTicketFamily(knex, tenant, acl, base, subjects, ticketTypes, input.requestCache ?? new RequestLocalAuthorizationCache()),
       planProjectFamily(knex, tenant, acl, base, subjects, projectTypes),
       planAssetFamily(knex, tenant, base, subjects, assetTypes),
       planDocumentFamily(knex, tenant, base, subjects, documentTypes),
@@ -2026,7 +2043,7 @@ export async function buildAuthorizedSearchIndex(
 
     const ordinaryTypes = allowedTypes.filter((t) => !replacedTypes.includes(t));
     if (ordinaryTypes.length === 0 && sqlBranches.length === 0 && admittedRows.length === 0) {
-      return { searchIndex: baseSearchIndex, allowedTypes: [] };
+      return { searchIndex: baseSearchIndex, allowedTypes: [], decidedTypes: [] };
     }
 
     const colList = SEARCH_INDEX_COLUMNS.map((c) => `s.${c}`).join(', ');
@@ -2089,6 +2106,7 @@ export async function buildAuthorizedSearchIndex(
         bindings,
       },
       allowedTypes: [...allowedTypes],
+      decidedTypes: replacedTypes,
     };
   } catch (error) {
     // Fail closed on any authorization or rule-load fault: return zero rows rather than raw index data.
@@ -2097,6 +2115,6 @@ export async function buildAuthorizedSearchIndex(
       userId: acl.userId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return { searchIndex: baseSearchIndex, allowedTypes: [] };
+    return { searchIndex: baseSearchIndex, allowedTypes: [], decidedTypes: [] };
   }
 }

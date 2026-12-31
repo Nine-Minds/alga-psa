@@ -4,6 +4,7 @@ import { platformOperatorRows } from './routeTable';
 
 // Identity sources (the only mocks around the real gate).
 vi.mock('@alga-psa/user-composition/actions', async () => (await import('./operatorRouteHarness')).identityMocks().userComposition());
+vi.mock('@alga-psa/users/actions', async () => (await import('./operatorRouteHarness')).identityMocks().users());
 vi.mock('@alga-psa/auth', async () => (await import('./operatorRouteHarness')).identityMocks().auth());
 vi.mock('@/lib/services/apiKeyServiceForApi', async () => (await import('./operatorRouteHarness')).identityMocks().apiKeyService());
 

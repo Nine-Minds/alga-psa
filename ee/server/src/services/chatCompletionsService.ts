@@ -5,6 +5,7 @@ import { v4 as uuid } from 'uuid';
 import { getAssetDetailBundle } from '@alga-psa/assets/actions/assetActions';
 import { isAssetActionError } from '@alga-psa/assets/actions/assetActionErrors';
 import { getClientById, getContactByContactNameId } from '@alga-psa/clients/actions';
+import { paymentTermDisplayName } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { getProject } from '@alga-psa/projects/actions/projectActions';
 import { getTicketById } from '@alga-psa/tickets/actions/ticketActions';
 import { findCommentsByTicketId } from '@alga-psa/tickets/actions/comment-actions/commentActions';
@@ -15,17 +16,10 @@ import {
   ChatApiRegistryEntry,
 } from '../chat/registry/apiRegistry.schema';
 import { runRegistrySearch, type RegistrySearchHit } from '@alga-psa/agent-tooling/registry/searchResult';
-import { verifyResultVisibility } from '@alga-psa/search/acl';
-import { buildAuthorizedSearchIndex } from '@alga-psa/search/authorizedRelation';
-import { filterSearchableTypes, resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
-import {
-  encodeSearchCursor,
-  runSearchPage,
-} from '@alga-psa/search/query';
+import { runAppSearch } from '@alga-psa/search/runAppSearch';
 import { SEARCH_OBJECT_TYPES, type IUserWithRoles, type SearchObjectType } from '@alga-psa/types';
 import { TemporaryApiKeyService } from './temporaryApiKeyService';
 import { parseAssistantContent, ParsedAssistantContent } from '../utils/chatContent';
-import { reprovisionExtension } from '../lib/actions/extensionDomainActions';
 import { toAiCreditsError } from '../lib/aiGateway/errors';
 import {
   resolveChatProvider,
@@ -1231,7 +1225,6 @@ export class ChatCompletionsService {
           typeof value === 'string' && (SEARCH_OBJECT_TYPES as readonly string[]).includes(value),
         )
       : [];
-    const candidateTypes = requestedTypes.length > 0 ? requestedTypes : [...SEARCH_OBJECT_TYPES];
     const limit = Math.max(
       1,
       Math.min(
@@ -1253,47 +1246,28 @@ export class ChatCompletionsService {
           return { error: 'Unable to search business data without a matching authenticated user.' };
         }
 
-        const principal = await resolveSearchPrincipal(knex, tenantId, {
+        // runAppSearch applies the full ticket read policy to rows and counts; querying the
+        // index directly here would carry client and board limits only.
+        const search = await runAppSearch(knex, tenantId, {
           user: currentUser as unknown as IUserWithRoles,
           apiKeyId: context.apiKeyId ?? null,
           viaPrincipalUserId: context.viaPrincipalUserId ?? null,
-        });
-        const permittedTypes = filterSearchableTypes(candidateTypes, principal);
-        const authorized = await buildAuthorizedSearchIndex({
-          knex,
-          tenant: tenantId,
+        }, {
           query,
-          allowedTypes: permittedTypes,
-          acl: principal,
-        });
-
-        const { hits, countsByType } = await runSearchPage({
-          knex,
-          tenant: tenantId,
-          query,
-          allowedTypes: authorized.allowedTypes,
-          limit: limit + 1,
+          types: requestedTypes.length > 0 ? requestedTypes : undefined,
+          limit,
           cursor,
           sort,
-          includeSnippets: true,
-          acl: principal,
-          searchIndex: authorized.searchIndex,
         });
-
-        const visible = await verifyResultVisibility(knex, principal, hits);
-        const pageHits = visible.slice(0, limit);
-        const last = pageHits[pageHits.length - 1];
-        const nextCursor = visible.length > limit && last ? encodeSearchCursor(last) : undefined;
-        const totalCount = Object.values(countsByType).reduce((sum, count) => sum + count, 0);
 
         return {
           query,
           sort,
-          totalCount,
+          totalCount: search.totalCount,
           countsByType: Object.fromEntries(
-            Object.entries(countsByType).filter(([, count]) => typeof count === 'number' && count > 0),
+            Object.entries(search.groups).filter(([, count]) => count > 0),
           ),
-          results: pageHits.map((hit) => ({
+          results: search.results.map((hit) => ({
             id: hit.id,
             type: hit.type,
             parentId: hit.parentId,
@@ -1301,11 +1275,10 @@ export class ChatCompletionsService {
             subtitle: hit.subtitle,
             preview: hit.snippet,
             url: hit.url,
-            updatedAt: hit.updatedAt.toISOString(),
+            updatedAt: hit.updatedAt,
             score: typeof hit.score === 'number' ? Number(hit.score.toFixed(4)) : hit.score,
-            metadata: hit.metadata ?? {},
           })),
-          nextCursor,
+          nextCursor: search.nextCursor,
         };
       });
     } catch (error) {
@@ -2560,7 +2533,11 @@ export class ChatCompletionsService {
             if (client.city || client.state) lines.push(`  city/state: ${[client.city, client.state, client.zip].filter(Boolean).join(', ')}`);
             if (client.country) lines.push(`  country: ${client.country}`);
             if (c.account_manager_full_name) lines.push(`  account_manager: ${c.account_manager_full_name}${client.account_manager_id ? ` (user_id: ${client.account_manager_id})` : ''}`);
-            if (client.payment_terms) lines.push(`  payment_terms: ${client.payment_terms}`);
+            if (client.payment_terms) {
+              const { knex, tenant } = await createTenantKnex();
+              const name = tenant && await paymentTermDisplayName(knex, tenant, client.payment_terms);
+              if (name) lines.push(`  payment_terms: ${name}`);
+            }
             if (client.billing_cycle) lines.push(`  billing_cycle: ${client.billing_cycle}`);
             if (client.tax_region) lines.push(`  tax_region: ${client.tax_region}`);
             if (client.is_tax_exempt) lines.push(`  tax_exempt: true`);

@@ -45,6 +45,7 @@ export interface InsertStripeSubscriptionForTenantInput {
  * (alga-2026-0002926). Must run in the same transaction as the stripe_customers insert.
  * Idempotent for the same tenant; throws if another tenant already holds the id.
  */
+// LEVERAGE: pattern stripe-customer-binding-claim — same claim as ee/server stripeCustomerOwnership.bindStripeCustomerId; temporal-workflows cannot import @ee/lib in production code.
 export async function bindStripeCustomerToTenant(
   trx: Knex.Transaction,
   tenantId: string,
@@ -709,9 +710,13 @@ export async function rollbackTenantInDB(
       const db = tenantDb(trx, tenantId);
       // Delete in proper order to avoid foreign key violations
 
-      // Delete user roles first (references users)
+      // Delete role assignments, grants, permissions and roles (user_roles also references users)
       // Whole-tenant teardown: admitted by the managed-role ownership guard (deletes of this tenant only).
-      await runAsTenantTeardown(tenantId, async () => await db.table('user_roles').delete());
+      await runAsTenantTeardown(tenantId, async () => {
+        for (const table of ['user_roles', 'role_permissions', 'permissions', 'roles']) {
+          await db.table(table).delete();
+        }
+      });
 
       // Delete users (references tenant)
       await db.table('users').delete();

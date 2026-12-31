@@ -326,7 +326,7 @@ describe('TICKET_CREATED coverage across creation sites (integration)', () => {
     });
 
     it('migration entityAppliers create tickets with silentTicketCreation', () => {
-      const src = readSource('server/src/lib/migrations/appliers/entityAppliers.ts');
+      const src = readSource('packages/jobs/src/lib/migrations/apply/entityAppliers.ts');
       expect(src).toMatch(/import \{ silentTicketCreation \} from '@alga-psa\/shared\/lib\/tickets\/ticketLifecycleEvents'/);
       expect(src).toMatch(/TicketModel\.createTicket\([\s\S]{0,800}silentTicketCreation\('[^']+'\)/);
     });

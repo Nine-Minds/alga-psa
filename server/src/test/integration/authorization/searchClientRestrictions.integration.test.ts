@@ -39,7 +39,7 @@ import {
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
 import { createAssetReadContext, filterReadableAssets } from '@alga-psa/authorization/assetReadAuthorization';
-import { resolveClientAccess, resolveSearchPrincipal, runAppSearch, runAppTypeaheadSearch } from '@alga-psa/search/runAppSearch';
+import { resolveClientAccess, resolveSearchPrincipal, runAppSearch, runAppTypeahead } from '@alga-psa/search/runAppSearch';
 import { aclPredicateSql } from '@alga-psa/search/acl';
 import { getIndexer } from '@alga-psa/search';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
@@ -617,7 +617,7 @@ describe('search respects client and board restrictions (T018)', () => {
 
     // 2. Typeahead across ALL 31 types
     const typeaheadRes = await runWithTenant(tenant, () =>
-      runAppTypeaheadSearch(db, tenant, closedTicketUser, { query: closedTerm, types: [...SEARCH_OBJECT_TYPES] }),
+      runAppTypeahead(db, tenant, closedTicketUser, { query: closedTerm, types: [...SEARCH_OBJECT_TYPES] }),
     );
     expect(new Set(typeaheadRes.results.map((r) => r.id))).toEqual(new Set([allowedTicketId, allowedCommentId]));
     expect(typeaheadRes.totalCount).toBe(2);

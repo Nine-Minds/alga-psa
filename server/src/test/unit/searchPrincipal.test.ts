@@ -272,7 +272,7 @@ describe('resolveSearchPrincipal', () => {
     const repoRoot = resolve(__dirname, '../../../..');
     const searchActionsSrc = readFileSync(resolve(repoRoot, 'server/src/lib/actions/searchActions.ts'), 'utf8');
     expect(searchActionsSrc).toContain('runAppSearch');
-    expect(searchActionsSrc).toContain('runAppTypeaheadSearch');
+    expect(searchActionsSrc).toContain('runAppTypeahead');
     expect(searchActionsSrc).not.toContain('resolveSearchAclPrincipal');
 
     const apiControllerSrc = readFileSync(resolve(repoRoot, 'server/src/lib/api/controllers/ApiSearchController.ts'), 'utf8');
@@ -286,8 +286,10 @@ describe('resolveSearchPrincipal', () => {
     expect(projectSmartSrc).toContain('resolveSearchPrincipal');
 
     const chatSrc = readFileSync(resolve(repoRoot, 'ee/server/src/services/chatCompletionsService.ts'), 'utf8');
-    expect(chatSrc).toContain('resolveSearchPrincipal');
-    expect(chatSrc).toContain('buildAuthorizedSearchIndex');
+    // Chat goes through runAppSearch, which builds the principal, with the act-as and API-key context.
+    expect(chatSrc).toContain('runAppSearch(knex, tenantId, {');
+    expect(chatSrc).toContain('viaPrincipalUserId: context.viaPrincipalUserId');
+    expect(chatSrc).not.toContain('runSearchPage');
 
     // F019: verify backfill enqueue path exists for both EE and CE on boot.
     const jobsBootSrc = readFileSync(resolve(repoRoot, 'server/src/lib/jobs/initializeScheduledJobs.ts'), 'utf8');

@@ -12,6 +12,7 @@ const KNOWN_RMM_PROVIDERS = new Set<RmmProvider>([
   'ninjaone',
   'tacticalrmm',
   'xcitium',
+  'action1',
   'tanium',
   'levelio',
   'unifi',

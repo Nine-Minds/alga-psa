@@ -21,7 +21,7 @@ vi.mock('../../../../lib/integrations/xcitium/service', () => ({ buildXcitiumCli
 vi.mock('@alga-psa/db', () => {
   const knex: any = { fn: { now: () => 'now' }, raw: vi.fn() };
   knex.transaction = async (fn: any) => fn(knex);
-  return { createTenantKnex: async () => ({ knex }), tenantDb: (_knex: unknown, tenant: string) => ({ table: (table: string) => {
+  return { createTenantKnex: async () => ({ knex }), registerAfterCommit: vi.fn(), withTransaction: async (conn: any, cb: (tx: any) => Promise<any>) => conn.transaction(cb), tenantDb: (_knex: unknown, tenant: string) => ({ table: (table: string) => {
     h.query(tenant, table);
     const query: any = {
       where: (filter: any) => { h.filters.push({ tenant, table, filter }); return query; },

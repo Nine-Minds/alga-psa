@@ -15,9 +15,9 @@ describe('UserProfile calendar edition contract', () => {
     expect(source).toContain("const CalendarProfileSettings = dynamic(");
     expect(source).toContain("() => import('@alga-psa/ee-calendar/components').then((mod) => mod.CalendarProfileSettings)");
     // Calendar tab availability is derived from the shared edition helper (now
-    // additionally gated off for AlgaDesk).
+    // additionally gated off for AlgaDesk alongside the Equipment tab).
     expect(source).toContain('const isCalendarTabAvailable = isCalendarEnterpriseEdition()');
-    expect(source).toContain('resolveEligibleProfileTab(tabParam, { surfaceKind, isCalendarTabAvailable })');
+    expect(source).toContain('resolveEligibleProfileTab(tabParam, { surfaceKind, isCalendarTabAvailable, isEquipmentTabAvailable })');
     expect(source).toContain('...(isCalendarTabAvailable ? [{');
     // The Calendar tab label is now internationalized.
     expect(source).toContain("label: t('profile.tabs.calendar', { defaultValue: 'Calendar' })");

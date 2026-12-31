@@ -21,8 +21,10 @@ export type ExternalLinkRelationship =
 /**
  * Identity relationships: the Alga entity *is* that external record, so one record maps to at most one
  * entity per level across the tenant. Every other relationship (`reference`) is a citation, unique only
- * per entity. The partial unique indexes in server/migrations/20261109120000_ticket_template_links.cjs
- * express the same split; externalLinkUniquenessRule.contract.test.ts keeps the two in step.
+ * per entity. A record is identified by system, site (`realm`), parent and external id together, so the
+ * same id on two sites is two records. The partial unique indexes in
+ * server/migrations/20261229150000_external_link_identity_includes_realm.cjs express the same rule;
+ * externalLinkUniquenessRule.contract.test.ts keeps the two in step.
  */
 export const EXTERNAL_LINK_IDENTITY_RELATIONSHIPS = ['origin', 'mirror'] as const satisfies readonly ExternalLinkRelationship[];
 
@@ -56,6 +58,10 @@ export interface ExternalSystemDefinition {
   icon: string;
   /** `{realm}` and `{external_id}` placeholders. Absent requires a URL unless allowTextIdentity is set. */
   urlTemplate?: string;
+  /** Other addresses of the same records, recognised when reading the site from a URL; never rendered. */
+  alternateUrlTemplates?: readonly string[];
+  /** How many path segments a realm has, when fixed (`owner/repo` is 2). */
+  realmPathSegments?: number;
   /** Retained identities can remain useful after the source system is retired. */
   allowTextIdentity?: boolean;
   /** Human label for the realm field, e.g. 'Repository', 'Server'. */
@@ -72,6 +78,7 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     label: 'Discord',
     icon: 'MessagesSquare',
     urlTemplate: 'https://discord.com/channels/{realm}/{external_id}',
+    realmPathSegments: 1,
     realmLabel: 'Server',
     originCategory: 'other',
   },
@@ -88,6 +95,9 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     label: 'GitHub',
     icon: 'Github',
     urlTemplate: 'https://github.com/{realm}/issues/{external_id}',
+    // Issues and pull requests share one number sequence per repository.
+    alternateUrlTemplates: ['https://github.com/{realm}/pull/{external_id}'],
+    realmPathSegments: 2,
     realmLabel: 'Repository',
     originCategory: 'other',
   },
@@ -134,7 +144,7 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     icon: 'ArrowLeftRight',
     realmLabel: 'Source system',
     realmLabelKey: 'externalLinks.fields.sourceSystem',
-    originCategory: 'other',
+    originCategory: 'import',
   },
   {
     key: 'generic',
@@ -158,6 +168,7 @@ export interface ITenantExternalSystem {
 export interface PortalTicketExternalLink {
   label: string;
   labelKey?: string;
+  /** The record as shown after a translated label; carries the site when two shared links differ only by it. */
   externalId?: string;
   url: string | null;
 }

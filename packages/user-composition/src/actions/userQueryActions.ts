@@ -1,5 +1,6 @@
 'use server';
 
+
 import User from '@alga-psa/db/models/user';
 import {
   isInteractiveUserType, USER_RESPONSE_FIELD_NAMES, USER_RESPONSE_COLUMNS,
@@ -16,6 +17,7 @@ import { projectedPeopleAsUsers, projectedPeopleForCaller } from '../lib/seatPeo
 import logger from '@alga-psa/core/logger';
 import { getCurrentUser as getAuthenticatedUser, withAuth, withOptionalAuth } from '@alga-psa/auth';
 import { projectCurrentUserForClient } from '../lib/currentUserProjection';
+import { loadAllUserPreferences } from '../lib/renderUserPreferences';
 
 /** Return only public session fields, after explicitly dropping credential material. */
 export async function getCurrentUser(): Promise<PublicUserWithRoles | null> {
@@ -334,7 +336,19 @@ export const getCurrentUserPermissions = withOptionalAuth(async (
       return [];
     }
 
-    const rolesWithPermissions = await getUserRolesWithPermissions(currentUser.user_id);
+    // The caller's own roles: the outer wrapper already authenticated them, so read directly instead of
+    // authenticating a second time through getUserRolesWithPermissions (whose same-user path has no
+    // further permission check either). A read failure is expected-or-rethrown exactly as there.
+    let rolesWithPermissions: IRoleWithPermissions[];
+    try {
+      const { knex } = await createTenantKnex();
+      // One SELECT: no transaction needed around it.
+      rolesWithPermissions = await User.getUserRolesWithPermissions(knex, currentUser.user_id);
+    } catch (error) {
+      logger.error(`Failed to fetch roles with permissions for user with id ${currentUser.user_id}:`, error);
+      if (!isExpectedUserQueryError(error)) throw error;
+      rolesWithPermissions = [];
+    }
 
     // Flatten permissions from all roles and make them unique
     const allPermissions = rolesWithPermissions.reduce((acc, role) => {
@@ -418,15 +432,10 @@ export const getMultipleUsersWithRoles = withAuth(async (
 });
 
 // User Preferences Actions
-export const getUserPreference = withAuth(async (
-  _user,
-  _ctx,
-  userId: string,
-  settingName: string
-): Promise<any> => {
+async function readUserPreference(userId: string, settingName: string): Promise<any> {
   try {
-    const {knex} = await createTenantKnex();
-    const preference = await UserPreferences.get(knex, userId, settingName);
+    const {tenant} = await createTenantKnex();
+    const preference = (await loadAllUserPreferences(tenant, userId)).find((pref) => pref.setting_name === settingName);
     if (!preference?.setting_value) return null;
 
     try {
@@ -443,17 +452,12 @@ export const getUserPreference = withAuth(async (
     }
     throw error;
   }
-});
+}
 
-export const getUserPreferencesBatch = withAuth(async (
-  _user,
-  _ctx,
-  userId: string,
-  settingNames: string[]
-): Promise<Record<string, any>> => {
+async function readUserPreferencesBatch(userId: string, settingNames: string[]): Promise<Record<string, any>> {
   try {
-    const {knex} = await createTenantKnex();
-    const allPrefs = await UserPreferences.getAllForUser(knex, userId);
+    const {tenant} = await createTenantKnex();
+    const allPrefs = await loadAllUserPreferences(tenant, userId);
     const result: Record<string, any> = {};
     const nameSet = new Set(settingNames);
     for (const pref of allPrefs) {
@@ -475,7 +479,36 @@ export const getUserPreferencesBatch = withAuth(async (
     }
     throw error;
   }
-});
+}
+
+export const getUserPreference = withAuth(async (
+  _user,
+  _ctx,
+  userId: string,
+  settingName: string
+): Promise<any> => readUserPreference(userId, settingName));
+
+export const getUserPreferencesBatch = withAuth(async (
+  _user,
+  _ctx,
+  userId: string,
+  settingNames: string[]
+): Promise<Record<string, any>> => readUserPreferencesBatch(userId, settingNames));
+
+// The caller's own preferences. The user comes from the authenticated action itself, so a page
+// bootstrap can start this read alongside its own user lookup instead of after it.
+// LEVERAGE: friction current-user-preference — getUserPreference* take a userId that every page caller resolves first, and it is always their own
+export const getCurrentUserPreference = withAuth(async (
+  user,
+  _ctx,
+  settingName: string
+): Promise<any> => readUserPreference(user.user_id, settingName));
+
+export const getCurrentUserPreferencesBatch = withAuth(async (
+  user,
+  _ctx,
+  settingNames: string[]
+): Promise<Record<string, any>> => readUserPreferencesBatch(user.user_id, settingNames));
 
 export const setUserPreference = withAuth(async (
   _user,

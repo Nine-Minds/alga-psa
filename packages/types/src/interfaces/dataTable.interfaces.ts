@@ -1,5 +1,23 @@
 import { HTMLAttributes, ReactNode } from 'react';
 
+/**
+ * What a table column holds. The kind sets how narrow and how wide the column may get and
+ * whether it takes spare room (COLUMN_KINDS in @alga-psa/ui, docs/ui/design_guidelines.md).
+ */
+export type ColumnKind =
+  | 'selection'
+  | 'actions'
+  | 'name'
+  | 'longText'
+  | 'text'
+  | 'identifier'
+  | 'person'
+  | 'status'
+  | 'date'
+  | 'number'
+  | 'tags'
+  | 'control';
+
 export interface BaseColumnDefinition<T> {
   title: string | ReactNode;
   dataIndex: string | string[];
@@ -8,13 +26,30 @@ export interface BaseColumnDefinition<T> {
    * when two columns read the same field (e.g. an actions column keyed by the row id).
    */
   id?: string;
+  /**
+   * What the column holds. The table measures the content and keeps the width inside the
+   * limits of the kind. Declare it on every column (lint: ui-table-column-kind); the guess for
+   * a column without one is only a fallback.
+   */
+  kind?: ColumnKind;
+  /**
+   * Width in px or rem; wins over the kind. Only for row buttons that need more than the kind
+   * gives, with the reason beside it. No percent (lint: ui-table-column-percent).
+   */
   width?: string;
   /**
-   * Narrowest width (px or rem) the table may give this column when space is short.
-   * Columns that declare one shrink toward it before any column is hidden.
-   * It also replaces the default 96px floor for that column.
+   * Narrowest width (px or rem) the table may give this column when space is short, in place
+   * of the kind's own. A column that declares one shrinks toward it before any column is hidden.
    */
   minWidth?: string;
+  /**
+   * Which columns stay when the table is too narrow for all of them.
+   * `'always'`: never hidden (row actions, selection, the column that names the record).
+   * A number: place in the keep order; 1 stays longest, the highest number leaves first.
+   * Unset: leaves before every numbered column, rightmost first. A selection column, the
+   * first data column and a trailing actions column are kept without a mark.
+   */
+  keep?: 'always' | number;
   /** Optional class for header th */
   headerClassName?: string;
   /** Optional class for body td */
@@ -43,9 +78,15 @@ export interface DataTableProps<T> {
   columns: ColumnDefinition<T>[];
   pagination?: boolean;
   onRowClick?: (record: T) => void;
+  /**
+   * The page, held by the caller (server paging). Leave it out and the table owns page and size:
+   * it goes to page 1 on a size or sort change and never stays past the last row.
+   */
   currentPage?: number;
   onPageChange?: (page: number) => void;
   pageSize?: number;
+  /** A table that owns its page goes to page 1 when this changes, e.g. the filter of the rows. */
+  resetPageKey?: string | number;
   totalItems?: number;
   editableConfig?: EditableConfig;
   /** Custom class name for table rows */
@@ -79,6 +120,10 @@ export interface DataTableProps<T> {
   columnSizing?: Record<string, number>;
   /** Reports every column width change, controlled or not. */
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
+  /** Controlled state of the hidden-columns button ("Show all"). Wins over the saved per-id value while passed. */
+  showAllColumns?: boolean;
+  /** Called when the user clicks the hidden-columns button in the header row. */
+  onShowAllColumnsChange?: (showAll: boolean) => void;
   /**
    * Controlled column visibility by column id. `false` removes the column
    * before the auto-fit runs; columns absent from the map stay visible.
@@ -89,6 +134,11 @@ export interface DataTableProps<T> {
    * the given order, unlisted ones follow in their `columns` order.
    */
   columnOrder?: string[];
+  /**
+   * True while cells of the first rows still wait for data of their own (tags, a sync state).
+   * Column widths are measured from the content once; this says when the content is there.
+   */
+  cellsLoading?: boolean;
   /** Callback invoked when items per page changes */
   onItemsPerPageChange?: (itemsPerPage: number) => void;
   /**

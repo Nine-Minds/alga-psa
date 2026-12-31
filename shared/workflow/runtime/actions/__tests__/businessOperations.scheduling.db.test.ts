@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 import ScheduleEntry from '../../../../models/scheduleEntry';
 
 import { createTestDbConnection, createTenant, createUser, createServiceUser } from './_dbTestUtils';
@@ -20,6 +20,8 @@ const runtimeState = vi.hoisted(() => ({
   db: null as Knex | null,
   tenantId: '',
   actorUserId: '',
+  workflowId: '00000000-0000-4000-8000-0000000000aa',
+  lineage: ['00000000-0000-4000-8000-0000000000bb'] as string[],
   deniedPermissions: new Set<string>(),
   publishedEvents: [] as Array<Record<string, unknown>>,
 }));
@@ -34,11 +36,14 @@ vi.mock('../businessOperations/shared', async (importOriginal) => {
         throw new Error('DB unavailable for test runtime state');
       }
 
-      return runtimeState.db.transaction(async (trx) => {
+      // withTransaction (not a raw db.transaction) so registerAfterCommit hooks flush on commit and drop on rollback.
+      return withTransaction(runtimeState.db, async (trx) => {
         await trx.raw(`select set_config('app.current_tenant', ?, true)`, [runtimeState.tenantId]);
         return fn({
           tenantId: runtimeState.tenantId,
           actorUserId: runtimeState.actorUserId,
+          workflowId: runtimeState.workflowId,
+          lineage: runtimeState.lineage,
           trx,
         });
       });
@@ -731,5 +736,301 @@ describe('scheduling business operation db actions', () => {
     const rows = await tenantTable(db, runtimeState.tenantId, 'schedule_entries')
       .where({ tenant: runtimeState.tenantId, title: 'Denied' });
     expect(rows).toHaveLength(0);
+  });
+
+  describe('SCHEDULE_ENTRY_* events (after commit, workflow provenance)', () => {
+    const scheduleEvents = (type: string) =>
+      runtimeState.publishedEvents.filter((event) => event.eventType === type) as Array<any>;
+    const allScheduleEntryEvents = () =>
+      runtimeState.publishedEvents.filter((event) => String(event.eventType).startsWith('SCHEDULE_ENTRY_'));
+    const noEvents = () =>
+      runtimeState.publishedEvents.filter((event) => /^(SCHEDULE_ENTRY_|APPOINTMENT_)/.test(String(event.eventType)));
+
+    async function technician(label: string): Promise<string> {
+      const id = await createUser(db, runtimeState.tenantId, { email: `${label}-${uuidv4()}@example.com` });
+      await ensureTechnicianRole(db, runtimeState.tenantId, id);
+      return id;
+    }
+
+    function expectProvenance(event: any, runId: string) {
+      expect(event.payload.workflowRunId).toBe(runId);
+      expect(event.payload.workflowLineage).toEqual([...runtimeState.lineage, runtimeState.workflowId]);
+      expect(event.payload.userId).toBe(runtimeState.actorUserId);
+    }
+
+    it('T001: create_entry publishes SCHEDULE_ENTRY_CREATED after commit with assignedUserIds and provenance', async () => {
+      const techA = await technician('ev-a');
+      const techB = await technician('ev-b');
+      const runId = uuidv4();
+
+      const result = await invokeAction('scheduling.create_entry', {
+        assigned_user_ids: [techA, techB],
+        title: 'Event entry',
+        window: { start: '2026-08-01T10:00:00.000Z', end: '2026-08-01T11:00:00.000Z' },
+      }, { runId });
+
+      const created = scheduleEvents('SCHEDULE_ENTRY_CREATED');
+      expect(created).toHaveLength(1);
+      expect(created[0].payload.entryId).toBe(result.entry_id);
+      expect(created[0].payload.changes.assignedUserIds.sort()).toEqual([techA, techB].sort());
+      expect(created[0].payload.changes.after).toMatchObject({
+        id: result.entry_id,
+        title: 'Event entry',
+        status: 'scheduled',
+        workItemId: null,
+        workItemType: 'ad_hoc',
+        isRecurring: false,
+        isPrivate: false,
+      });
+      expect(created[0].idempotencyKey).toBe(`schedule_entry_created:${result.entry_id}`);
+      expectProvenance(created[0], runId);
+      expect(scheduleEvents('SCHEDULE_ENTRY_UPDATED')).toHaveLength(0);
+    });
+
+    it('T001: assign_user publishes SCHEDULE_ENTRY_CREATED after commit', async () => {
+      const tech = await technician('ev-assign');
+      const clientId = uuidv4();
+      const ticketId = uuidv4();
+      const nowIso = new Date().toISOString();
+      await tenantTable(db, runtimeState.tenantId, 'clients').insert({
+        client_id: clientId,
+        client_name: 'Event Client',
+        tenant: runtimeState.tenantId,
+        billing_cycle: 'monthly',
+        is_tax_exempt: false,
+        url: '',
+        created_at: nowIso,
+        updated_at: nowIso,
+      });
+      await tenantTable(db, runtimeState.tenantId, 'tickets').insert({
+        ticket_id: ticketId,
+        tenant: runtimeState.tenantId,
+        ticket_number: `EV-${Date.now()}`,
+        title: 'Ticket for event',
+        client_id: clientId,
+        entered_by: runtimeState.actorUserId,
+      });
+      const runId = uuidv4();
+
+      const result = await invokeAction('scheduling.assign_user', {
+        user_id: tech,
+        link: { type: 'ticket', id: ticketId },
+        window: { start: '2026-08-02T10:00:00.000Z', end: '2026-08-02T11:00:00.000Z' },
+      }, { runId });
+
+      const created = scheduleEvents('SCHEDULE_ENTRY_CREATED');
+      expect(created).toHaveLength(1);
+      expect(created[0].payload.entryId).toBe(result.schedule_event_id);
+      expect(created[0].payload.changes.assignedUserIds).toEqual([tech]);
+      expect(created[0].payload.changes.after.workItemId).toBe(ticketId);
+      expectProvenance(created[0], runId);
+    });
+
+    it('T002: reschedule/cancel/complete publish SCHEDULE_ENTRY_UPDATED with before/after, updateType and provenance', async () => {
+      const tech = await technician('ev-upd');
+      const entryId = await createScheduleEntry(db, runtimeState.tenantId, {
+        scheduledStart: '2026-08-03T10:00:00.000Z',
+        scheduledEnd: '2026-08-03T11:00:00.000Z',
+        assignedUserIds: [tech],
+      });
+      const runId = uuidv4();
+
+      await invokeAction('scheduling.reschedule', {
+        entry_id: entryId,
+        window: { start: '2026-08-03T12:00:00.000Z', end: '2026-08-03T13:00:00.000Z' },
+      }, { runId });
+      await invokeAction('scheduling.cancel', { entry_id: entryId }, { runId });
+      await invokeAction('scheduling.complete', { entry_id: entryId }, { runId });
+
+      const updated = scheduleEvents('SCHEDULE_ENTRY_UPDATED');
+      expect(updated).toHaveLength(3);
+      for (const event of updated) {
+        expect(event.payload.entryId).toBe(entryId);
+        expect(event.payload.changes.updateType).toBe('single');
+        expect(event.payload.changes.before.assignedUserIds).toEqual([tech]);
+        expect(event.payload.changes.after.assignedUserIds).toEqual([tech]);
+        expectProvenance(event, runId);
+      }
+      expect(updated[0].payload.changes.before.scheduledStart).toBe('2026-08-03T10:00:00.000Z');
+      expect(updated[0].payload.changes.after.scheduledStart).toBe('2026-08-03T12:00:00.000Z');
+      expect(updated[1].payload.changes.after.status).toBe('cancelled');
+      expect(updated[2].payload.changes.after.status).toBe('completed');
+      expect(scheduleEvents('SCHEDULE_ENTRY_CREATED')).toHaveLength(0);
+    });
+
+    it('T002: reassign publishes UPDATED with distinct before/after assignees; no-op publishes nothing', async () => {
+      const original = await technician('ev-orig');
+      const replacement = await technician('ev-repl');
+      const entryId = await createScheduleEntry(db, runtimeState.tenantId, {
+        scheduledStart: '2026-08-04T10:00:00.000Z',
+        scheduledEnd: '2026-08-04T11:00:00.000Z',
+        assignedUserIds: [original],
+      });
+
+      const noOp = await invokeAction('scheduling.reassign', {
+        entry_id: entryId,
+        assigned_user_ids: [original],
+        mode: 'replace',
+      });
+      expect(noOp.changed).toBe(false);
+      expect(noEvents()).toHaveLength(0);
+
+      const runId = uuidv4();
+      await invokeAction('scheduling.reassign', {
+        entry_id: entryId,
+        assigned_user_ids: [replacement],
+        mode: 'replace',
+      }, { runId });
+
+      const updated = scheduleEvents('SCHEDULE_ENTRY_UPDATED');
+      expect(updated).toHaveLength(1);
+      expect(updated[0].payload.changes.before.assignedUserIds).toEqual([original]);
+      expect(updated[0].payload.changes.after.assignedUserIds).toEqual([replacement]);
+      expectProvenance(updated[0], runId);
+    });
+
+    it('T002: appointment events are published after commit (queued, not inline)', async () => {
+      const tech = await technician('ev-appt');
+      const entryId = await createScheduleEntry(db, runtimeState.tenantId, {
+        scheduledStart: '2026-08-05T10:00:00.000Z',
+        scheduledEnd: '2026-08-05T11:00:00.000Z',
+        assignedUserIds: [tech],
+      });
+
+      await invokeAction('scheduling.reschedule', {
+        entry_id: entryId,
+        window: { start: '2026-08-05T12:00:00.000Z', end: '2026-08-05T13:00:00.000Z' },
+      });
+
+      const types = runtimeState.publishedEvents.map((event) => event.eventType);
+      expect(types).toContain('APPOINTMENT_RESCHEDULED');
+      expect(types).toContain('SCHEDULE_ENTRY_UPDATED');
+    });
+
+    for (const scope of ['single', 'future'] as const) {
+      it(`T003: recurring ${scope} split publishes UPDATED for the master and CREATED for the new entry`, async () => {
+        const tech = await technician(`ev-rec-${scope}`);
+        const start = new Date('2026-09-10T09:00:00.000Z');
+        const end = new Date('2026-09-10T10:00:00.000Z');
+        const masterId = await createScheduleEntry(db, runtimeState.tenantId, {
+          title: 'Recurring',
+          scheduledStart: start.toISOString(),
+          scheduledEnd: end.toISOString(),
+          assignedUserIds: [tech],
+          isRecurring: true,
+          recurrencePattern: { frequency: 'daily', interval: 1, startDate: start.toISOString() },
+        });
+        const occurrence = new Date(start.getTime() + 2 * 24 * 60 * 60 * 1000);
+        const virtualId = `${masterId}_${occurrence.getTime()}`;
+        const runId = uuidv4();
+
+        const result = await invokeAction('scheduling.cancel', {
+          entry_id: virtualId,
+          recurrence_scope: scope,
+        }, { runId });
+        expect(result.updated_entry_id).not.toBe(masterId);
+
+        const updated = scheduleEvents('SCHEDULE_ENTRY_UPDATED');
+        const created = scheduleEvents('SCHEDULE_ENTRY_CREATED');
+        expect(updated).toHaveLength(1);
+        expect(created).toHaveLength(1);
+        expect(updated[0].payload.entryId).toBe(masterId);
+        expect(updated[0].payload.changes.before.assignedUserIds).toEqual([tech]);
+        expect(updated[0].payload.changes.after.assignedUserIds).toEqual([tech]);
+        expect(updated[0].payload.changes.updateType).toBe(scope);
+        expect(created[0].payload.entryId).toBe(result.updated_entry_id);
+        expect(created[0].payload.changes.assignedUserIds).toEqual([tech]);
+        expect(created[0].payload.changes.after.id).toBe(result.updated_entry_id);
+        expectProvenance(updated[0], runId);
+        expectProvenance(created[0], runId);
+        for (const event of [...updated, ...created]) {
+          expect(event.payload.entryId).not.toContain('_');
+        }
+      });
+    }
+
+    it('T004: rejected or rolled-back actions publish no schedule or appointment events', async () => {
+      const tech = await technician('ev-rb');
+      const entryId = await createScheduleEntry(db, runtimeState.tenantId, {
+        scheduledStart: '2026-08-06T10:00:00.000Z',
+        scheduledEnd: '2026-08-06T11:00:00.000Z',
+        assignedUserIds: [tech],
+      });
+      await createScheduleEntry(db, runtimeState.tenantId, {
+        scheduledStart: '2026-08-06T11:00:00.000Z',
+        scheduledEnd: '2026-08-06T12:00:00.000Z',
+        assignedUserIds: [tech],
+      });
+
+      // Conflict failure.
+      await expect(invokeAction('scheduling.reschedule', {
+        entry_id: entryId,
+        window: { start: '2026-08-06T11:15:00.000Z', end: '2026-08-06T12:15:00.000Z' },
+        conflict_mode: 'fail',
+      })).rejects.toMatchObject({ code: 'CONFLICT' });
+      await expect(invokeAction('scheduling.create_entry', {
+        assigned_user_ids: [tech],
+        title: 'Conflicting',
+        window: { start: '2026-08-06T10:30:00.000Z', end: '2026-08-06T11:30:00.000Z' },
+      })).rejects.toMatchObject({ code: 'CONFLICT' });
+
+      // Permission denied.
+      runtimeState.deniedPermissions.add('user_schedule:update');
+      runtimeState.deniedPermissions.add('user_schedule:create');
+      for (const [id, input] of [
+        ['scheduling.reschedule', { entry_id: entryId, window: { start: '2026-08-07T10:00:00.000Z', end: '2026-08-07T11:00:00.000Z' } }],
+        ['scheduling.reassign', { entry_id: entryId, assigned_user_ids: [tech], no_op_if_already_assigned: false }],
+        ['scheduling.cancel', { entry_id: entryId }],
+        ['scheduling.complete', { entry_id: entryId }],
+        ['scheduling.create_entry', { assigned_user_ids: [tech], title: 'Denied', window: { start: '2026-08-07T10:00:00.000Z', end: '2026-08-07T11:00:00.000Z' } }],
+      ] as Array<[string, Record<string, unknown>]>) {
+        await expect(invokeAction(id, input)).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+      }
+
+      expect(noEvents()).toHaveLength(0);
+      expect(allScheduleEntryEvents()).toHaveLength(0);
+    });
+
+    it('T001: an event-bus failure after commit does not fail the committed action', async () => {
+      const tech = await technician('ev-fail');
+      const publishers = await import('@alga-psa/event-bus/publishers');
+      vi.mocked(publishers.publishWorkflowEvent).mockRejectedValueOnce(new Error('bus down'));
+
+      const result = await invokeAction('scheduling.create_entry', {
+        assigned_user_ids: [tech],
+        title: 'Bus outage',
+        window: { start: '2026-08-08T10:00:00.000Z', end: '2026-08-08T11:00:00.000Z' },
+      });
+
+      const row = await tenantTable(db, runtimeState.tenantId, 'schedule_entries')
+        .where({ tenant: runtimeState.tenantId, entry_id: result.entry_id })
+        .first();
+      expect(row).toBeDefined();
+    });
+
+    it('T005: payloads satisfy the fields calendarSyncSubscriber reads (changes.assignedUserIds; changes.before/after.assignedUserIds)', async () => {
+      const original = await technician('ev-cs-a');
+      const replacement = await technician('ev-cs-b');
+      const created = await invokeAction('scheduling.create_entry', {
+        assigned_user_ids: [original],
+        title: 'Calendar sync shape',
+        window: { start: '2026-08-09T10:00:00.000Z', end: '2026-08-09T11:00:00.000Z' },
+      });
+      await invokeAction('scheduling.reassign', {
+        entry_id: created.entry_id,
+        assigned_user_ids: [replacement],
+        mode: 'replace',
+      });
+
+      // Mirrors the reads in calendarSyncSubscriber (EE) without importing it.
+      const createdChanges = scheduleEvents('SCHEDULE_ENTRY_CREATED')[0].payload.changes;
+      expect((createdChanges?.assignedUserIds || []) as string[]).toEqual([original]);
+
+      const updatedChanges = scheduleEvents('SCHEDULE_ENTRY_UPDATED')[0].payload.changes;
+      const afterIds = (updatedChanges?.after?.assignedUserIds || []) as string[];
+      const beforeIds = (updatedChanges?.before?.assignedUserIds || []) as string[];
+      expect(beforeIds.includes(original) && !afterIds.includes(original)).toBe(true); // unassigned -> removeProviderCopy
+      expect(afterIds.includes(replacement) && !beforeIds.includes(replacement)).toBe(true); // newly assigned -> sync
+    });
   });
 });

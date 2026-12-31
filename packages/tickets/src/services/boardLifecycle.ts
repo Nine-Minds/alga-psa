@@ -273,6 +273,7 @@ export async function createBoardCore(
       inbound_reply_ai_ack_suppression_enabled: boardData.inbound_reply_ai_ack_suppression_enabled,
       enable_live_ticket_timer: resolveBoardStopwatchEnabled(boardData.enable_live_ticket_timer),
       client_portal_visible: boardData.client_portal_visible ?? undefined,
+      use_client_default_contact_group: boardData.use_client_default_contact_group,
       is_pinned: boardData.is_pinned,
     },
     {
@@ -647,8 +648,7 @@ export async function deleteBoardCore(
 
   // 3d. Co-management depends on this board while its relationship is live: the
   // MSP's escalation queue for a customer workspace, or a customer board the MSP
-  // oversees. Deleting it (even with force) would orphan that access. The counters
-  // issue no co-managed query for a tenant that does not participate.
+  // oversees. Deleting it (even with force) would orphan that access.
   const coManagedEscalations = await countLiveCoManagedEscalationsForBoard(trx, { tenant, entityId: boardId });
   if (coManagedEscalations > 0) {
     return {

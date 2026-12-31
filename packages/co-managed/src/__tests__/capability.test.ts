@@ -107,12 +107,13 @@ describe('co-managed capability registration', () => {
   });
 });
 
-describe('admits = flag AND a durable entitlement row', () => {
+describe('admits = a durable entitlement row, with no flag term', () => {
+  // The gate carries no release flag: a registered checker, whatever it answers, is never consulted.
   it.each([
-    { name: 'flag on, entitlement', flagOn: true, entitled: true, expected: true, reason: 'open' },
-    { name: 'flag off, entitlement', flagOn: false, entitled: true, expected: false, reason: 'flag-off' },
-    { name: 'flag on, no entitlement', flagOn: true, entitled: false, expected: false, reason: 'not-eligible' },
-    { name: 'flag off, no entitlement', flagOn: false, entitled: false, expected: false, reason: 'flag-off' },
+    { name: 'entitlement', flagOn: true, entitled: true, expected: true, reason: 'open' },
+    { name: 'entitlement, flag checker answering off', flagOn: false, entitled: true, expected: true, reason: 'open' },
+    { name: 'no entitlement', flagOn: true, entitled: false, expected: false, reason: 'not-eligible' },
+    { name: 'no entitlement, flag checker answering off', flagOn: false, entitled: false, expected: false, reason: 'not-eligible' },
   ])('$name', async ({ flagOn, entitled, expected, reason }) => {
     flag(flagOn);
     if (entitled) store.tables.co_managed_entitlements = [{ tenant: A, source: 'admin_grant' }];
@@ -144,7 +145,7 @@ describe('serves = participation, with no flag term', () => {
     { name: 'sponsor of a relationship', tables: { co_management_relationships: [{ tenant: A, sponsor_tenant: B }] }, tenant: B },
     { name: 'entitlement row', tables: { co_managed_entitlements: [{ tenant: A, source: 'admin_grant' }] }, tenant: A },
     { name: 'co_managed product', tables: { tenants: [{ tenant: A, product_code: 'co_managed' }] }, tenant: A },
-  ])('serves via $name even with the flag off', async ({ tables, tenant }) => {
+  ])('serves via $name', async ({ tables, tenant }) => {
     store.tables = tables;
     expect((await serves(CAP, tenant)).served).toBe(true);
   });
@@ -182,7 +183,7 @@ describe('serves = participation, with no flag term', () => {
 });
 
 describe('FORCE_CAPABILITIES', () => {
-  it('co-managed:on admits and serves with no rows and the flag off', async () => {
+  it('co-managed:on admits and serves with no rows at all', async () => {
     flag(false);
     process.env.FORCE_CAPABILITIES = 'co-managed:on';
     expect(await admits(CAP, A)).toMatchObject({ admitted: true, forced: 'on' });

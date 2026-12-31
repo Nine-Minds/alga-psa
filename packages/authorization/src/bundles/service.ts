@@ -1132,17 +1132,37 @@ export async function resolveBundleNarrowingRulesForEvaluation(
     return emptyRuleSet();
   }
 
-  // Fast path: this request already learned the tenant has no published assignment, so no
-  // subject can have bundle rules. Never taken when retaining locks, and never inferred: only
-  // a probe result the subject resolver cached for this request counts.
+  // This request-local probe proves the tenant has no published assignments.
+  // Locking evaluations bypass it so membership and bundle rows are reloaded under lock.
   if (!options.lock && peekTenantAuthorizationScope(input.requestCache, tenant)?.publishedAssignments === false) {
     return emptyRuleSet();
   }
 
-  const [roleIds, teamIds] = await Promise.all([
-    resolveRoleIdsForUser(knex, tenant, userId, options.lock),
-    resolveTeamIdsForUser(knex, tenant, userId, options.lock),
-  ]);
+  // One request can ask several resource readers (search scopes, origin fields,
+  // ticket records) for the same assignment snapshot. The result contains ALL
+  // resource rules, so share it by subject, never by action. Locking reads must
+  // acquire their own database locks and deliberately bypass this cache.
+  if (!options.lock && input.requestCache) {
+    return input.requestCache.getOrLoad(
+      `bundle-evaluation-rules:${tenant}:${userId}:${input.subject.apiKeyId ?? ''}`,
+      () => resolveBundleNarrowingRulesForEvaluation(knex, { ...input, requestCache: undefined }, options),
+    );
+  }
+
+  const snapshot = input.trustedMembershipSnapshot;
+  const canReuseSnapshot =
+    !options.lock &&
+    snapshot?.complete === true &&
+    snapshot.tenant === tenant &&
+    snapshot.userId === userId &&
+    Array.isArray(snapshot.roleIds) &&
+    Array.isArray(snapshot.teamIds);
+  const [roleIds, teamIds] = canReuseSnapshot
+    ? [[...snapshot.roleIds], [...snapshot.teamIds]]
+    : await Promise.all([
+        resolveRoleIdsForUser(knex, tenant, userId, options.lock),
+        resolveTeamIdsForUser(knex, tenant, userId, options.lock),
+      ]);
 
   const scopedDb = tenantDb(knex, tenant);
   const assignedBundlesQuery = assignedBundlesForSubjectQuery(knex, input.subject, { roleIds, teamIds })

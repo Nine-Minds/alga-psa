@@ -8,12 +8,17 @@ const mocks = vi.hoisted(() => ({
   runSearchQuery: vi.fn(),
   countSearchMatchesByType: vi.fn(),
   encodeSearchCursor: vi.fn(),
+  decodeSearchCursor: vi.fn((cursor: string | undefined) => {
+    if (cursor) throw Object.assign(new Error('invalid cursor'), { code: 'invalid_cursor' });
+    return undefined;
+  }),
   registeredObjectTypes: vi.fn(),
 }));
 
 vi.mock('@alga-psa/search/acl', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/search/acl')>()),
   resolveSearchAclPrincipal: mocks.resolveSearchAclPrincipal,
+  prepareSearchVisibility: async () => undefined,
   verifyResultVisibility: mocks.verifyResultVisibility,
 }));
 
@@ -26,6 +31,7 @@ vi.mock('@alga-psa/search/query', () => ({
   runSearchQuery: mocks.runSearchQuery,
   countSearchMatchesByType: mocks.countSearchMatchesByType,
   encodeSearchCursor: mocks.encodeSearchCursor,
+  decodeSearchCursor: mocks.decodeSearchCursor,
 }));
 
 // An internal user in a tenant whose rules do not narrow search (narrowed users: searchPrincipal.test.ts).
@@ -157,6 +163,7 @@ describe('runAppSearch', () => {
     // limit 1 -> runSearchQuery is asked for limit + 1 = 2; returning 2 signals "more".
     const hits = [hit({ id: 'ticket-1' }), hit({ id: 'ticket-2' })];
     mocks.runSearchQuery.mockResolvedValue(hits);
+    mocks.countSearchMatchesByType.mockResolvedValue({ ticket: 2 });
     mocks.verifyResultVisibility.mockResolvedValue(hits);
 
     const result = await runAppSearch(knex, 'tenant-1', internalUser, {
@@ -167,8 +174,8 @@ describe('runAppSearch', () => {
     expect(result.results).toHaveLength(1);
     expect(result.results[0].id).toBe('ticket-1');
     expect(result.nextCursor).toBe('cursor-token');
-    expect(result.totalCount).toBe(1);
-    expect(result.groups.ticket).toBe(1);
+    expect(result.totalCount).toBe(2);
+    expect(result.groups.ticket).toBe(2);
   });
 
   it('omits nextCursor when the result set fits the page', async () => {

@@ -124,7 +124,7 @@ export function ContractLineFrequencyResolution({
             {selected
               ? t('clientCadenceFrequency.contractCadenceFrequencyUnsupported', {
                   defaultValue:
-                    "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence Owner back to the client's schedule.",
+                    "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence owner back to the client's schedule.",
                   frequency: formatCycle(selected),
                 })
               : t('clientCadenceFrequency.contractCadenceFrequencyRequired', {
@@ -154,7 +154,7 @@ export function ContractLineFrequencyResolution({
       </Label>
       <p className="text-sm text-[rgb(var(--color-text-800))]">
         {t('clientCadenceFrequency.billedPerClientPeriod', {
-          defaultValue: 'Billed once per {{cycle}} client billing period.',
+          defaultValue: 'Billed once per {{cycle}} billing period.',
           cycle: formatCycle(clientBillingCycle),
         })}
       </p>
@@ -164,7 +164,7 @@ export function ContractLineFrequencyResolution({
           {unresolved.status === 'unsupported' || !allowContractCadence ? (
             <p className="text-xs text-[rgb(var(--color-text-500))]">
               {t('clientCadenceFrequency.confirmOnlyOption', {
-                defaultValue: 'Confirm the rate per client period to clear this flag.',
+                defaultValue: 'Confirm the rate per billing period to clear this flag.',
               })}
             </p>
           ) : null}
@@ -203,7 +203,7 @@ export function ContractLineFrequencyResolution({
               {
                 value: 'client-period',
                 label: t('clientCadenceFrequency.confirmPerClientPeriod', {
-                  defaultValue: 'Confirm the rate is per {{cycle}} client billing period',
+                  defaultValue: 'Confirm the rate is per {{cycle}} billing period',
                   cycle: formatCycle(clientBillingCycle),
                 }),
               },

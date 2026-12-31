@@ -13,8 +13,6 @@
       "reactivate": "Återaktivera",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "search": "Sök",
       "select": "Välj",
       "update": "Uppdatera",
@@ -36,10 +34,10 @@
     "description": "Huvudsida för kontakthantering med sökning, filter, listvy och massåtgärder",
     "heading": "Kontakter",
     "sharedMailbox": "Delad brevlåda",
-    "addContact": "+ Lägg till kontakt",
+    "addContact": "Ny kontakt",
     "actions": "Åtgärder",
     "searchPlaceholder": "Sök bland kontakter, anteckningar och interaktioner",
-    "resetFilters": "Återställ",
+    "loadFailed": "Det gick inte att läsa in kontakter.",
     "unknownClient": "Okänd kund",
     "noClient": "Ingen kund",
     "thisContact": "den här kontakten",
@@ -96,11 +94,9 @@
   "contactDetails": {
     "title": "Kontaktuppgifter",
     "description": "Detaljvy för kontakter med flikar, direktredigering, portalåtkomst, taggar och anteckningar",
-    "backToContacts": "Tillbaka till kontakter",
     "inactiveBadge": "inaktiv",
     "actions": {
-      "goToContact": "Gå till kontakt",
-      "saveChanges": "Spara ändringar"
+      "goToContact": "Gå till kontakt"
     },
     "tabs": {
       "details": "Uppgifter",
@@ -197,8 +193,7 @@
       "nameRequired": "Namn krävs",
       "emailRequired": "E-post krävs",
       "invalidEmail": "Ogiltigt format för e-postadress",
-      "processingCsv": "Fel vid bearbetning av CSV-data",
-      "importFailed": "Importen misslyckades"
+      "processingCsv": "Fel vid bearbetning av CSV-data"
     },
     "importOptions": {
       "updateExisting": {
@@ -211,20 +206,16 @@
       }
     },
     "results": {
-      "title": "Importresultat",
       "downloadFailedRecords": "Ladda ner misslyckade poster"
     },
     "table": {
       "status": "Status",
       "name": "Namn",
       "email": "E-post",
-      "message": "Meddelande",
       "exists": "Finns redan",
       "issues": "Problem"
     },
     "tooltips": {
-      "importSuccessful": "Importen lyckades",
-      "importFailed": "Importen misslyckades",
       "validReady": "Giltig – klar för import",
       "invalidHasErrors": "Ogiltig – innehåller fel"
     },
@@ -258,15 +249,6 @@
       "totalRecords": "Totalt antal poster:",
       "valid": "Giltiga:",
       "invalid": "Ogiltiga:"
-    },
-    "importing": {
-      "title": "Importerar kontakter",
-      "processing": "Bearbetar: {{current}} av {{total}}",
-      "currentItem": "Bearbetar nu: {{item}}"
-    },
-    "complete": {
-      "title": "Importen är klar",
-      "successMessage": "Antal importerade kontakter: {{count}}"
     },
     "confirmUpdate": {
       "title": "Uppdatera befintliga kontakter",
@@ -313,11 +295,20 @@
       "customTypeSearchPlaceholder": "Sök efter eller ange en anpassad e-posttyp…",
       "customTypeEmpty": "Inga matchande anpassade e-posttyper.",
       "customTypeUseValue": "Använd ”{{value}}”"
+    },
+    "validation": {
+      "enterEmail": "Ange en e-postadress.",
+      "enterValidEmail": "Ange en giltig e-postadress.",
+      "enterCustomLabel": "Ange en egen e-postetikett.",
+      "useTypePicker": "Använd standardlistan med typer för den här etiketten.",
+      "matchesPrimary": "Den extra e-postadressen får inte vara samma som den primära.",
+      "duplicate": "Extra e-postadresser måste vara unika.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {
     "title": "Telefonnummer",
-    "description": "Redigerare för telefonnummer med typhantering, validering, standardinställningar och stöd för anknytningar",
+    "description": "Lägg till ett eller flera telefonnummer och välj exakt ett standardnummer.",
     "actions": {
       "addPhone": "Lägg till telefonnummer"
     },
@@ -368,7 +359,7 @@
     "boardCount_one": "{{count}} tavla",
     "boardCount_other": "{{count}} tavlor",
     "title": "Portalåtkomst",
-    "description": "Hantering av en kontakts åtkomst till kundportalen, inklusive inbjudningar och rolluppdateringar",
+    "description": "Hantera åtkomst till kundportalen och behörigheter för den här kontakten",
     "loadingDescription": "Läser in portalinformation…",
     "information": "Inbjudningar skickas från din organisations e-postsystem. Svar skickas till e-postadressen för kundens standardplats.",
     "activeAccess": "Portalåtkomst aktiv",
@@ -584,7 +575,7 @@
       "reportsTo": "Rapporterar till:",
       "reportsToPlaceholder": "Ingen chef",
       "reportsToClear": "Rensa",
-      "reportsToHelp": "Måste vara någon hos samma kund. Används för portalsynlighet (”min personal”) för ärenden, enheter och projekt."
+      "reportsToHelp": "Måste vara någon hos samma kund. I portalen kan personen se tjänsteförfrågningar från alla som rapporterar direkt eller indirekt till dem, inklusive svaren. Detta gäller även utan kontaktgrupp. Används också för portalsynlighet (”min personal”) för ärenden, enheter och projekt."
     },
     "loading": {
       "destinations": "Läser in destinationer…"
@@ -661,7 +652,6 @@
       "portalInvitation": "Portalinbjudan"
     },
     "filter": {
-      "show": "Visa:",
       "active": "Aktiva kontakter",
       "inactive": "Inaktiva kontakter",
       "all": "Alla kontakter",
@@ -705,7 +695,7 @@
     "loading": "Kontrollerar vilka som kan bjudas in…",
     "inviteCount": "{{total}} kontakter bjuds in till kundportalen.",
     "skipCount": "{{total}} hoppas över:",
-    "visibilityNote": "Varje inbjudan ger den åtkomst kontakten redan har: {{grouped}} är begränsade till en synlighetsgrupp i portalen, {{full}} får full åtkomst till sin kunds portaldata.",
+    "visibilityNote": "Varje inbjudan ger den åtkomst kontakten redan har: {{grouped}} begränsas av en kontaktgrupp, {{full}} ser alla ärenden, enheter och projekt för sin kund. Tjänsteförfrågningar begränsas till de egna och de från medarbetare som rapporterar till dem, om ingen kontaktgrupp delar fler.",
     "skipReasons": {
       "alreadyHasPortalAccess": "har redan portalåtkomst",
       "missingEmail": "ingen användbar e-postadress",
@@ -795,12 +785,7 @@
       "addTicket": "Lägg till ärende",
       "empty": "Inga ärenden hittades för den här kontakten",
       "filters": {
-        "allAssignees": "Alla ansvariga",
-        "allPriorities": "Alla prioriteter",
-        "categoryPlaceholder": "Filtrera efter kategori",
-        "reset": "Återställ",
-        "searchPlaceholder": "Sök ärenden…",
-        "statusPlaceholder": "Välj status"
+        "searchPlaceholder": "Sök ärenden…"
       },
       "loadMore": {
         "label": "Ladda fler ärenden",
@@ -865,9 +850,9 @@
       "phone": "Telefon",
       "primaryMeta": "primär",
       "noEmails": "Inga e-postadresser",
-      "addEmail": "Lägg till en e-postadress",
+      "addEmail": "Lägg till e-postadress",
       "noPhones": "Inga telefonnummer",
-      "addPhone": "Lägg till ett telefonnummer"
+      "addPhone": "Lägg till telefonnummer"
     },
     "portalChip": {
       "deactivated": "Portal · inaktiverad",
@@ -895,8 +880,7 @@
     },
     "tickets": {
       "title": "Ärenden",
-      "create": "Skapa ärende",
-      "createFirst": "Skapa ett ärende",
+      "create": "Lägg till ärende",
       "empty": "Inga ärenden ännu",
       "fallbackTitle": "Ärende {{number}}"
     },
@@ -911,7 +895,6 @@
     "documents": {
       "title": "Dokument",
       "add": "Lägg till dokument",
-      "addFirst": "Lägg till ett dokument",
       "empty": "Inga dokument ännu",
       "fallbackTitle": "Dokument",
       "dialogTitle": "Kontaktens dokument"
@@ -953,11 +936,11 @@
       "invalidDataFields": "Ogiltiga kontaktuppgifter har angetts. Kontrollera alla fält och försök igen.",
       "bulkEmailExists": "En eller flera kontakter har redan den här e-postadressen",
       "invalidReference": "Ogiltig referens i uppdateringsdata",
-      "visibilityMissingField": "Ett obligatoriskt fält för synlighetsgruppen saknas.",
-      "visibilityMissingFieldNamed": "Ett obligatoriskt fält för synlighetsgruppen saknas: {{field}}.",
-      "visibilityReferenceInvalid": "Den valda kontakten, synlighetsgruppen eller tavlan är inte längre giltig. Ladda om sidan och försök igen.",
-      "visibilityDuplicate": "En synlighetsgrupp med de här uppgifterna finns redan för den här kunden.",
-      "visibilityInvalidData": "Ogiltiga uppgifter för synlighetsgruppen har angetts. Kontrollera gruppuppgifterna och de valda tavlorna.",
+      "visibilityMissingField": "Ett obligatoriskt fält för kontaktgruppen saknas.",
+      "visibilityMissingFieldNamed": "Ett obligatoriskt fält för kontaktgruppen saknas: {{field}}.",
+      "visibilityReferenceInvalid": "Den valda kontakten, kontaktgruppen eller tavlan är inte längre giltig. Ladda om sidan och försök igen.",
+      "visibilityDuplicate": "En kontaktgrupp med de här uppgifterna finns redan för den här kunden.",
+      "visibilityInvalidData": "Ogiltiga uppgifter för kontaktgruppen har angetts. Kontrollera gruppuppgifterna och de valda tavlorna.",
       "groupNameRequired": "Gruppnamn krävs",
       "readPermission": "Åtkomst nekad: Det går inte att läsa kontakter",
       "idRequired": "Kontakt-ID krävs",
@@ -984,13 +967,12 @@
       "validEmailsRequired": "Inga giltiga e-postadresser angavs",
       "checkEmailsFailed": "Ett oväntat fel uppstod när befintliga e-postadresser kontrollerades",
       "portalAdminRequired": "Administratörsåtkomst till kundportalen krävs",
-      "assignedGroupInvalid": "Den tilldelade synlighetsgruppen är ogiltig för den här kontakten",
-      "groupNotFound": "Synlighetsgruppen hittades inte",
+      "assignedGroupInvalid": "Den tilldelade kontaktgruppen är ogiltig för den här kontakten",
+      "groupNotFound": "Kontaktgruppen hittades inte",
       "boardsInvalid": "En eller flera tavlor är ogiltiga för den här organisationen",
-      "groupCreateFailed": "Synlighetsgruppen skapades utan att returnera ett grupp-ID",
-      "groupInUse": "Det går inte att ta bort synlighetsgruppen medan den är tilldelad kontakter",
       "importEmailInvalid": "Ogiltigt e-postformat för kontakten: {{name}}",
       "importClientMissing": "Kunden hittades inte för kontakten: {{name}}",
+      "importClientAmbiguous": "Flera kunder heter {{name}} med olika versaler och gemener",
       "invalidEmailValue": "Ogiltigt e-postformat: {{email}}",
       "invalidData": "Ogiltiga kontaktdata",
       "phoneExtensionInvalid": "Telefon {{index}}: Ange en giltig anknytning",
@@ -1015,6 +997,7 @@
         "readContacts": "Det går inte att läsa kontakter",
         "deleteContacts": "Det går inte att ta bort kontakter",
         "createContacts": "Det går inte att skapa kontakter",
+        "setClientDefaultContact": "Det går inte att ange kundens standardkontakt",
         "updateContacts": "Det går inte att uppdatera kontakter",
         "managePhoneTypes": "Det går inte att hantera telefontyper",
         "updateClientUsers": "Du har inte behörighet att uppdatera kundanvändare",
@@ -1024,57 +1007,32 @@
       "locationClientMismatch": "Den platsen hör till en annan klient.",
       "importLocationUnknown": "Kan inte importera {{name}}: platsen ”{{location}}” finns inte för den klienten",
       "importLocationNoClient": "Kan inte importera {{name}}: platser kräver en klient på samma rad",
+      "importWorkArrangementInvalid": "Arbetsformen måste vara ”on_site”, ”hybrid” eller ”remote”",
+      "importEmailLabelRepeated": "E-posttypen ”{{label}}” förekommer mer än en gång på den här raden",
       "emailInUse": "Den här e-postadressen används redan."
     }
   },
   "portal": {
     "visibilityGroups": {
-      "scopeLabel": "Ärendesynlighet",
-      "scopeClient": "Alla den här kundens ärenden",
-      "scopeContact": "Endast egna ärenden",
-      "scopeClientDescription": "Medlemmar ser alla ärenden för den här kunden på de valda tavlorna.",
-      "scopeContactDescription": "Medlemmar ser ärenden där de är kontakt, ärenden för personer som rapporterar till dem och ärenden de bevakar. Kundadministratörer ser alltid allt på de valda tavlorna, även ärenden utan kontakt.",
-      "assignmentHelp": "Tilldela en grupp för att begränsa tavlor och vad personen ser av ärenden, enheter och projekt, eller behåll full kundåtkomst.",
-      "assetScopeLabel": "Synlighet för enheter",
-      "assetScopeClient": "Alla den här kundens enheter",
-      "assetScopeContact": "Endast egna enheter",
-      "assetScopeClientDescription": "Medlemmar ser alla enheter för den här kunden, även icke tilldelade.",
-      "assetScopeContactDescription": "Medlemmar ser bara enheter som är tilldelade dem eller personer som rapporterar till dem. Icke tilldelade enheter är dolda. Kundadministratörer ser alltid allt.",
-      "projectScopeLabel": "Synlighet för projekt",
-      "projectScopeClient": "Alla den här kundens projekt",
-      "projectScopeContact": "Endast egna projekt",
-      "projectScopeClientDescription": "Medlemmar ser alla projekt för den här kunden.",
-      "projectScopeContactDescription": "Medlemmar ser bara projekt där kontakten är de själva eller någon som rapporterar till dem. Projekt utan kontakt är dolda. Kundadministratörer ser alltid allt.",
-      "scopeSummary": "Ärenden: {{tickets}} · Enheter: {{devices}} · Projekt: {{projects}}",
-      "scopeSummaryAll": "Alla",
-      "scopeSummaryOwn": "Egna",
+      "assignmentHelp": "En grupp kan begränsa vilka tavlor, ärenden, enheter och projekt personen ser i kundportalen och kan dela tjänsteförfrågningar med personen.",
       "managerScopeNote_one": "Deras vy omfattar även poster för {{count}} person som rapporterar till dem.",
       "managerScopeNote_other": "Deras vy omfattar även poster för {{count}} personer som rapporterar till dem.",
       "managerScopeNote_few": "Deras vy omfattar även poster för {{count}} personer som rapporterar till dem.",
       "managerScopeNote_many": "Deras vy omfattar även poster för {{count}} personer som rapporterar till dem.",
-      "assignmentLabel": "Synlighetsgrupp för ärenden",
-      "assignmentPlaceholder": "Välj synlighetstilldelning",
-      "assignmentUpdated": "Kontaktens synlighetstilldelning har uppdaterats",
-      "assignFailed": "Det gick inte att tilldela synlighetsgruppen",
-      "manageLabel": "Synlighetsgrupper för kunden",
-      "manageHelp": "Skapa eller redigera grupper av tavlor och tilldela dem till kontakter.",
-      "nameLabel": "Gruppnamn",
-      "nameRequired": "Synlighetsgruppens namn krävs",
-      "descriptionLabel": "Beskrivning",
-      "descriptionPlaceholder": "Valfri beskrivning",
-      "boardsLabel": "Tavlor",
-      "noBoards": "Inga tillgängliga tavlor",
-      "createGroup": "Skapa grupp",
-      "updateGroup": "Uppdatera grupp",
-      "created": "Synlighetsgruppen har skapats",
-      "updated": "Synlighetsgruppen har uppdaterats",
-      "deleted": "Synlighetsgruppen har raderats",
-      "deleteConfirm": "Vill du radera den här synlighetsgruppen?",
-      "deleteFailed": "Det gick inte att radera synlighetsgruppen",
-      "saveFailed": "Det gick inte att spara synlighetsgruppen",
-      "loadFailed": "Det gick inte att läsa in synlighetsgruppen för redigering",
-      "empty": "Inga synlighetsgrupper ännu",
-      "fullAccess": "Full åtkomst"
+      "assignmentLabel": "Kontaktgrupper",
+      "assignmentUpdated": "Kontaktgrupperna har uppdaterats",
+      "assignFailed": "Det gick inte att ändra kontaktgrupperna",
+      "scopeSummaryGroup": "Gruppens och teamets",
+      "serviceRequestSummary": "Tjänsteförfrågningar: {{serviceRequests}}",
+      "serviceRequestSummaryClient": "Hela företaget",
+      "serviceRequestSummaryContact": "Egna och teamets",
+      "notLimited": "inte begränsad",
+      "manageLink": "Hantera kundens kontaktgrupper",
+      "assignmentRules": "Varje begränsande grupp ger tillgång till sina egna tavlor med sin egen ärendesynlighet, och grupperna läggs ihop. Utan en sådan grupp ser personen alla ärenden, enheter och projekt för den här kunden. Tjänsteförfrågningar begränsas till de egna och de från medarbetare som rapporterar till personen, om ingen grupp delar fler.",
+      "noGroups": "Den här kunden har inga kontaktgrupper ännu.",
+      "scopeSummary": "Ärenden: {{tickets}} · Enheter: {{devices}} · Projekt: {{projects}} · Tjänsteförfrågningar: {{serviceRequests}}",
+      "scopeSummaryAll": "Alla",
+      "scopeSummaryOwn": "Egna"
     }
   },
   "messages": {
@@ -1119,7 +1077,8 @@
     "clientChange": {
       "title": "Byta klient?",
       "message": "Detta tar bort {{count}} platskoppling(ar). Platser hör till en klient och kan därför inte följa kontakten.",
-      "confirm": "Byt klient"
+      "confirm": "Byt klient",
+      "groupsMessage": "Detta tar bort kontakten från dess kontaktgrupper: {{groups}}. Kontaktgrupper hör till en kund och kan därför inte följa kontakten."
     }
   }
 }

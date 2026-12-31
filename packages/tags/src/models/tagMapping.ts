@@ -111,12 +111,15 @@ const TagMapping = {
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     tagged_id: string,
-    tagged_type: TaggedEntityType
+    tagged_type: TaggedEntityType,
+    // Optional read-scope narrowing of the aliased `tm` query; omitted, the SQL is unchanged.
+    narrow?: (query: Knex.QueryBuilder) => void
   ): Promise<ITagWithDefinition[]> => {
     const tags = await aliasedTagMappingsQuery(knexOrTrx, tenant)
       .modify((query) => joinTagDefinitions(query, knexOrTrx, tenant))
       .where('tm.tagged_id', tagged_id)
       .where('tm.tagged_type', tagged_type)
+      .modify((query) => narrow?.(query))
       .select(
         'tm.mapping_id',
         'td.tag_id',
@@ -138,7 +141,9 @@ const TagMapping = {
     knexOrTrx: Knex | Knex.Transaction,
     tenant: string,
     tagged_ids: string[],
-    tagged_type: TaggedEntityType
+    tagged_type: TaggedEntityType,
+    // Optional read-scope narrowing of the aliased `tm` query; omitted, the SQL is unchanged.
+    narrow?: (query: Knex.QueryBuilder) => void
   ): Promise<ITagWithDefinition[]> => {
     if (tagged_ids.length === 0) {
       return [];
@@ -148,6 +153,7 @@ const TagMapping = {
       .modify((query) => joinTagDefinitions(query, knexOrTrx, tenant))
       .whereIn('tm.tagged_id', tagged_ids)
       .where('tm.tagged_type', tagged_type)
+      .modify((query) => narrow?.(query))
       .select(
         'tm.mapping_id',
         'td.tag_id',

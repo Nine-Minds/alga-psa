@@ -156,20 +156,22 @@ export interface ThreadParticipants {
   sponsorTeams: DeliveryRecipient[];
   customerUsers: DeliveryRecipient[];
   requester: DeliveryRecipient | null;
+  /** Members of the ticket's contact group, as `requester_contact`: they read what the requester reads. */
+  groupMembers?: DeliveryRecipient[];
 }
 
 /**
  * Pure audience -> recipients. The audience alone decides reach:
- *   requester            -> requester contact + customer users + sponsor users/teams
- *   shared_it            -> customer users + sponsor users/teams; never the requester
- *   organization_private -> customer-tenant users only; no sponsor tenant, no requester
+ *   requester            -> requester contact + customer users + sponsor users/teams + contact group members
+ *   shared_it            -> customer users + sponsor users/teams; never the requester or a member
+ *   organization_private -> customer-tenant users only; no sponsor tenant, no requester, no member
  */
 export function recipientsForAudience(audience: CommentAudience, p: ThreadParticipants): DeliveryRecipient[] {
   const out: DeliveryRecipient[] = [];
   switch (audience) {
     case 'requester':
       if (p.requester) out.push(p.requester);
-      out.push(...p.customerUsers, ...p.sponsorUsers, ...p.sponsorTeams);
+      out.push(...p.customerUsers, ...p.sponsorUsers, ...p.sponsorTeams, ...(p.groupMembers ?? []));
       break;
     case 'shared_it':
       out.push(...p.customerUsers, ...p.sponsorUsers, ...p.sponsorTeams);
@@ -232,6 +234,7 @@ export const WORKFLOW_TICKET_DERIVED_SOURCES: Readonly<Record<string, readonly s
   category_id: ['category', 'categories'], category_name: ['category_id', 'category', 'categories', 'categories.category_name'],
   subcategory_id: ['subcategory', 'categories'], subcategory_name: ['subcategory_id', 'subcategory', 'categories', 'categories.category_name'],
   assigned_to: ['assignment', 'assignee', 'users'], assigned_to_name: ['assigned_to', 'assignment', 'assignee', 'users', 'users.first_name', 'users.last_name', 'users.username'],
+  assigned_team_id: ['assignment', 'assignee', 'teams'],
   is_closed: ['status_id', 'status', 'statuses'], closed_at: ['status_id', 'status', 'statuses'],
   response_state: ['status_id', 'status', 'statuses'],
   due_date: ['attributes.due_date'], recurrence: ['ticket_origin', 'attributes.due_date'],

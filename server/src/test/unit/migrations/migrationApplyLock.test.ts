@@ -34,7 +34,7 @@ vi.mock('pg', () => ({
     constructor(config: any) { this.config = config; state.clients.push(this); }
   },
 }));
-import { withMigrationApplyLock } from '../../../lib/migrations/migrationApplyLock';
+import { withMigrationApplyLock } from '@alga-psa/jobs/lib/migrations/apply/migrationApplyLock';
 
 const settings = {
   host: 'transaction-pool', port: 6432, user: 'app_user', password: 'synthetic-secret',
@@ -185,5 +185,23 @@ describe('dedicated direct migration lock session', () => {
     await expect(withMigrationApplyLock(knex, 'tenant-a', 'job-a', run)).rejects.toThrow('MIGRATION_DIRECT_DATABASE_REQUIRED');
     expect(state.clients).toHaveLength(0);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+it('fences the native lock session on activity interruption', async () => {
+  const controller = new AbortController();
+  await expect(withMigrationApplyLock(knex, 'tenant-a', 'job-a', async session => {
+    await session.raw('SELECT 1');
+    controller.abort();
+    expect(state.clients[0].end).toHaveBeenCalledOnce();
+    expect(state.owners.size).toBe(0);
+  }, { signal: controller.signal, requireAcquired: true })).rejects.toThrow('Migration activity interrupted');
+  expect(state.clients[0].end).toHaveBeenCalledOnce();
+});
+
+it('does not report a locked native redelivery as successfully completed', async () => {
+  await withMigrationApplyLock(knex, 'tenant-a', 'job-a', async () => {
+    await expect(withMigrationApplyLock(knex, 'tenant-a', 'job-a', async () => {}, { requireAcquired: true }))
+      .rejects.toThrow('Migration lock is still held by another attempt');
   });
 });

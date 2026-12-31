@@ -10,6 +10,7 @@ import { UserSession } from '@alga-psa/db/models/UserSession';
 import { getTenantDisplayNameBySlug, getTenantIdBySlug, isValidTenantSlug } from '@alga-psa/db';
 import { I18nWrapper } from '@alga-psa/tenancy/components';
 import { requestMspSignInLinksAction } from '../../../actions/tenantDiscoveryActions';
+import { resolveSafeCallbackUrl } from '@/lib/auth/safeCallbackUrl';
 import type { Metadata } from 'next';
 import { getServerLocale, getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('auth.msp.signin.title', { defaultValue: 'MSP Sign In' }),
+    title: t('auth.msp.signin.title', { defaultValue: 'MSP sign in' }),
   };
 }
 
@@ -99,7 +100,10 @@ export default async function MspSignInPage({
     // A session for a different organization than the one being signed into is
     // not a reason to skip the form: signing in replaces the session.
     if (!scopedTenantId || session.user.tenant === scopedTenantId) {
-      redirect(callbackUrl);
+      redirect(await resolveSafeCallbackUrl(callbackUrl, {
+        fallback: '/msp/dashboard',
+        tenant: session.user.tenant,
+      }));
     }
   }
   return (

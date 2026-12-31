@@ -200,6 +200,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Novo comentário • {{ticket.title}}';
+SUBJECTS.af = 'Nuwe opmerking • {{ticket.title}}';
 SUBJECTS.sv = 'Ny kommentar • {{ticket.title}}';
 COPY.pt = {
   headerLabel: 'Novo comentário adicionado',
@@ -224,6 +225,30 @@ COPY.pt = {
   textRequester: 'Solicitante',
   textComment: 'Comentário',
   textView: 'Ver ticket',
+};
+COPY.af = {
+  headerLabel: 'Nuwe opmerking bygevoeg',
+  intro: '’n Nuwe opmerking is by ’n ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> gevoeg.',
+  badgePrefix: 'Ondersteuningskaartjie #',
+  priority: 'Prioriteit',
+  status: 'Status',
+  commentBy: 'Opmerking deur',
+  commentByVar: '{{comment.author}}',
+  assignedTo: 'Toegewys aan',
+  requester: 'Versoeker',
+  board: 'Bord',
+  category: 'Kategorie',
+  location: 'Ligging',
+  commentLabel: '&#x1F4AC; Opmerking',
+  commentVar: '{{{comment.content}}}',
+  viewButton: 'Bekyk ondersteuningskaartjie',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Nuwe opmerking bygevoeg',
+  textCommentBy: 'Opmerking deur',
+  textAssigned: 'Toegewys aan',
+  textRequester: 'Versoeker',
+  textComment: 'Opmerking',
+  textView: 'Bekyk ondersteuningskaartjie',
 };
 COPY.sv = {
   headerLabel: 'Ny kommentar tillagd',

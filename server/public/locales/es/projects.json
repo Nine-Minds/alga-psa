@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Permiso denegado: no puede usar estas imágenes en la descripción de la tarea.",
       "createProject": "Permiso denegado: no se puede crear el proyecto",
       "readProject": "Permiso denegado: no se puede leer el proyecto",
       "updateProject": "Permiso denegado: no se puede actualizar el proyecto",

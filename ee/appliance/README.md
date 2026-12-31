@@ -74,7 +74,7 @@ ee/appliance/scripts/reset-appliance-data.sh \
 
 ## Support bundles
 
-Use `ee/appliance/scripts/collect-support-bundle.sh` to export the standard diagnostics package for support. The `--talosconfig` and `--node-ip` flags are optional legacy diagnostics inputs, not required for the supported Ubuntu appliance path.
+Use `ee/appliance/scripts/collect-support-bundle.sh` with a kubeconfig to export Kubernetes diagnostics and workload logs for support.
 
 ```bash
 ee/appliance/scripts/collect-support-bundle.sh \

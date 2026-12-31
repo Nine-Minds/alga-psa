@@ -106,7 +106,7 @@ test.describe('Project Task Status Configuration', () => {
     await page.waitForTimeout(1000);
 
     // Verify Task Statuses section is visible
-    const taskStatusLabel = page.getByText('Task Statuses *');
+    const taskStatusLabel = page.getByText('Task statuses *');
     await expect(taskStatusLabel).toBeVisible();
 
     // Verify collapsed view shows status names separated by ChevronRight icons

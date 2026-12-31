@@ -45,6 +45,7 @@ scripts/dev-install-extension.mjs
 # Next.js
 *.next/
 /server/.next-dev/
+/server/.next-dev-*/
 /out/
 build/
 dist/

@@ -5,12 +5,16 @@ import { tenantDb } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
 import type { IDocument, IUser, IUserWithRoles } from '@alga-psa/types';
 import { authorizeAndRedactDocuments } from '@alga-psa/shared/lib/documentAuthorization';
+import { deniedTaskDescriptionDrafts } from '@alga-psa/shared/lib/taskDescriptionDraftAuthorization';
 import type { Knex } from 'knex';
 import {
   commentAudienceSql,
   commentAudienceVisibleSql,
   isCommentAudience,
   admitCommentAudienceReader,
+  mainStreamCommentCondition,
+  mainStreamCommentSql,
+  mainStreamThreadSql,
 } from '@alga-psa/shared/lib/commentAudience';
 import { contentAudiencesVisibleTo, isContentAudienceVisible, type ContentAudienceReader } from '@alga-psa/shared/lib/contentAudience';
 
@@ -19,12 +23,19 @@ import {
   EXTERNAL_AUDIENCES,
   RequestLocalAuthorizationCache,
   bundleRulesRestrict,
+  clientResolvers,
   type AuthorizationRequestCache,
   type AuthorizationSubject,
   type BundleNarrowingRule,
 } from '@alga-psa/authorization/kernel';
 import { canReadKnowledgeBaseArticle } from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
-import { createTicketReadScope, readableTicketIds, type TicketReadScope } from '@alga-psa/authorization/ticketReadAuthorization';
+import { applyKbArticleClientScopeSql } from '@alga-psa/authorization/knowledgeBaseClientScope';
+import {
+  createTicketReadScope,
+  narrowTicketQueryToReadable,
+  readableTicketIds,
+  type TicketReadScope,
+} from '@alga-psa/authorization/ticketReadAuthorization';
 import { createProjectActionDecider, type ProjectAuthorizationFields, type ProjectReadDecision } from '@alga-psa/authorization/projectReadAuthorization';
 import {
   authorizeAssetsForAction,
@@ -40,6 +51,21 @@ import {
 import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 
 import {
+  createServiceRequestReadScope,
+  projectReadableServiceRequestRows,
+  type ServiceRequestReadScope,
+} from '@alga-psa/authorization/serviceRequestReadAuthorization';
+import {
+  currentServiceRequestIndexRow,
+  prepareServiceRequestSearchAccess,
+  selectServiceRequestSearchContent,
+  SERVICE_REQUEST_SEARCH_TYPE,
+  serviceRequestSearchSource,
+  type ServiceRequestSearchAccess,
+} from './serviceRequestSearchAccess';
+
+import {
+  CLIENT_SCOPE_SOURCES,
   isClientScopedObjectType,
   resolveClientScopes,
   type ClientScopedObjectType,
@@ -125,6 +151,10 @@ export function clientIdsForObjectType(access: ClientAccess | undefined, objectT
 
 export interface SearchAclPrincipal {
   canSearchTicketOrigins?: boolean;
+  /** Source predicates and remaining verifier types resolved once for this request. */
+  sourceVisibility?: SqlFragment;
+  fallbackTypes?: SearchObjectType[];
+  serviceRequestSearch?: ServiceRequestSearchAccess;
   userId: string;
   tenant?: string;
   permissions: string[];
@@ -164,7 +194,14 @@ export type SearchVisibilityVerifier<TRow extends SearchVisibilityRow = SearchVi
   row: TRow,
 ) => Promise<boolean>;
 
-const visibilityVerifiers = new Map<SearchObjectType, SearchVisibilityVerifier>();
+type VisibilityCompiler = (
+  knex: Knex,
+  principal: SearchAclPrincipal,
+  /** True when the pre-ranking authorized relation has already applied this type's record policy. */
+  relationDecided: boolean,
+) => SqlFragment | undefined;
+interface VisibilityRegistration { verifier: SearchVisibilityVerifier; compiler?: VisibilityCompiler }
+const visibilityVerifiers = new Map<SearchObjectType, VisibilityRegistration>();
 const resolvedPolicySubjects = new WeakMap<ClientAccess, SearchPolicySubject>();
 
 interface VerifyCallMemo {
@@ -313,11 +350,42 @@ function kbAudienceIndexSql(user: SearchAclPrincipal): SqlFragment {
   };
 }
 
-export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
+/**
+ * Knowledge base CLIENT-RESTRICTION predicate over the index. An article may be limited to particular
+ * clients (`kb_articles.client_scope`); the indexer stores the scope and the allowed clients in
+ * `metadata`. A reader the kernel narrows to one client (a seat technician) reads an unrestricted
+ * article, or a restricted one that names their client. A restricted row with no stored list is
+ * hidden: an unknown restriction is a closed one.
+ */
+function kbClientScopeIndexSql(user: SearchAclPrincipal): SqlFragment {
+  const reader = restrictedAudienceReader(user);
+  if (reader === undefined) return { sql: 'TRUE', bindings: [] };
+  if (reader?.kind !== 'seat') return { sql: `(object_type <> 'kb_article')`, bindings: [] };
+  return {
+    sql: `(
+      object_type <> 'kb_article'
+      OR metadata->>'client_scope' IS DISTINCT FROM 'restricted'
+      OR (metadata->'restricted_client_ids') @> to_jsonb(?::text)
+    )`,
+    bindings: [reader.clientId],
+  };
+}
+
+export function aclPredicateSql(user: SearchAclPrincipal, serviceRequestIndexProjected = false): SqlFragment {
+  const indexAcl = indexAclPredicateSql(user);
+  const submissionAccess = serviceRequestIndexProjected && user.serviceRequestSearch ? 'TRUE' : 'FALSE';
+  return {
+    sql: `(${indexAcl.sql} AND (s.object_type <> 'service_request_submission' OR (${submissionAccess})))`,
+    bindings: indexAcl.bindings,
+  };
+}
+
+function indexAclPredicateSql(user: SearchAclPrincipal): SqlFragment {
   const clientAccess: ClientAccess = user.scopeFault ? { mode: 'denied' } : (user.clientAccess ?? { mode: 'all' });
   const clientScope = clientScopeSql(clientAccess);
   const commentAudience = commentAudienceIndexSql(user);
   const kbAudience = kbAudienceIndexSql(user);
+  const kbClientScope = kbClientScopeIndexSql(user);
 
   const portalClause = user.isInternal === false
     ? 'NOT (object_type = ANY(?::text[]))'
@@ -345,8 +413,9 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
                       WHERE board_c.tenant = s.tenant
                         AND board_c.ticket_id = board_t.ticket_id
                         AND board_c.comment_id::text = s.object_id
-                    )
-                  )
+                        AND ${mainStreamCommentCondition('board_c')}
+                   )
+                 )
                )
           )
         )`;
@@ -364,6 +433,7 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
         AND ${commentAudience.sql}
         AND ${kbAudience.sql}
         AND ${portalClause}
+        AND ${kbClientScope.sql}
         AND ${boardClause}
       )
     `,
@@ -376,6 +446,7 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
       ...clientScope.bindings,
       ...commentAudience.bindings,
       ...kbAudience.bindings,
+      ...kbClientScope.bindings,
       ...portalBindings,
       ...boardBindings,
     ],
@@ -385,7 +456,8 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
 export async function resolveSearchAclPrincipal(
   knex: Knex,
   user: Pick<IUserWithRoles, 'user_id' | 'user_type' | 'tenant'> & { seat_reader?: boolean | null },
-  clientAccess: ClientAccess,
+  /** Omitted means unrestricted for a staff reader and no client at all for a portal reader. */
+  clientAccess: ClientAccess = isClientUserType(user.user_type) ? { mode: 'scoped', clientIds: [] } : { mode: 'all' },
   /** Shared with `resolveClientAccess` by callers that resolved it first, so its cached tenant probe is reused here instead of repeated. */
   requestCache: AuthorizationRequestCache = new RequestLocalAuthorizationCache(),
 ): Promise<SearchAclPrincipal> {
@@ -437,8 +509,183 @@ export async function resolveSearchAclPrincipal(
 export function registerSearchVisibilityVerifier(
   objectType: SearchObjectType,
   verifier: SearchVisibilityVerifier,
-): void {
-  visibilityVerifiers.set(objectType, verifier);
+  compiler?: VisibilityCompiler,
+): () => void {
+  const previous = visibilityVerifiers.get(objectType);
+  const registration = { verifier, compiler };
+  visibilityVerifiers.set(objectType, registration);
+  return () => {
+    if (visibilityVerifiers.get(objectType) !== registration) return;
+    if (previous) visibilityVerifiers.set(objectType, previous);
+    else visibilityVerifiers.delete(objectType);
+  };
+}
+
+/** The identities whose source policies a row must satisfy: the caller, or both act-as subjects. */
+function subjectIdentities(user: SearchAclPrincipal, identity: IUserWithRoles): IUserWithRoles[] {
+  const subjects = user.policySubjects ?? [];
+  return subjects.length > 1 ? subjects.map((entry) => entry.user) : [identity];
+}
+
+async function ticketSourceFragments(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  tenant: string,
+  identity: IUserWithRoles,
+  requestCache: RequestLocalAuthorizationCache,
+): Promise<Array<readonly [SearchObjectType, SqlFragment]>> {
+  const scope = await createTicketReadScope(knex, tenant, identity, requestCache);
+  const tickets = tenantDb(knex, tenant).table('tickets as t').select('t.ticket_id');
+  await narrowTicketQueryToReadable(knex, scope, tickets, 't');
+  const readable = tickets.toSQL();
+  const ticketSql: SqlFragment = { sql: `EXISTS (SELECT 1 FROM (${readable.sql}) readable WHERE readable.ticket_id = CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END)`, bindings: [...readable.bindings] };
+  const comments = tenantDb(knex, tenant).table('comments as c');
+  const scoped = tenantDb(knex, tenant);
+  scoped.tenantJoin(comments, 'comment_threads as ct', 'ct.thread_id', 'c.thread_id', { type: 'left' });
+  scoped.tenantJoin(comments, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
+  comments.select('c.comment_id').whereRaw("c.comment_id = CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END")
+    .whereNull('c.deleted_at').where('c.publish_state', 'published')
+    .whereRaw('?', [mainStreamThreadSql(knex, 'ct')])
+    .whereIn('c.ticket_id', tickets.clone());
+  const reader = restrictedAudienceReader(user);
+  if (!user.isInternal) comments.where('c.is_internal', false).whereRaw('(?) = ?', [commentAudienceSql(knex, 'ct', 'rc', 'c'), 'requester']);
+  else if (reader !== undefined) {
+    if (reader?.kind !== 'seat') comments.whereRaw('FALSE');
+    else comments.whereRaw('(?) = ANY(?::text[])', [commentAudienceSql(knex, 'ct', 'rc', 'c'), contentAudiencesVisibleTo('seat')]);
+  }
+  const commentSql = comments.toSQL();
+  return [
+    ['ticket', ticketSql],
+    ['ticket_comment', { sql: `EXISTS (${commentSql.sql})`, bindings: [...commentSql.bindings] }],
+  ];
+}
+
+/**
+ * Bind compilation to the active verifier; a replacement without a compiler uses the scan.
+ * `relationDecidedTypes` are the types whose record policy the authorized search relation has
+ * already applied to the rows being searched.
+ */
+export async function prepareSearchVisibility(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  identity: IUserWithRoles,
+  allowedTypes: readonly SearchObjectType[],
+  requestCache: RequestLocalAuthorizationCache = new RequestLocalAuthorizationCache(),
+  relationDecidedTypes: readonly SearchObjectType[] = [],
+): Promise<void> {
+  const fragments: SqlFragment[] = [];
+  user.fallbackTypes = [];
+  for (const [type, registration] of visibilityVerifiers) {
+    if (!allowedTypes.includes(type)) continue;
+    const fragment = registration.compiler?.(knex, user, relationDecidedTypes.includes(type));
+    if (fragment) fragments.push({ sql: `(s.object_type <> ? OR (${fragment.sql}))`, bindings: [type, ...fragment.bindings] });
+    else user.fallbackTypes.push(type);
+  }
+  if (user.tenant && allowedTypes.some(type => type === 'ticket' || type === 'ticket_comment')) {
+    try {
+      const perSubject: Array<Array<readonly [SearchObjectType, SqlFragment]>> = [];
+      for (const [index, subject] of subjectIdentities(user, identity).entries()) {
+        perSubject.push(await ticketSourceFragments(
+          knex, user, user.tenant, subject, index === 0 ? requestCache : new RequestLocalAuthorizationCache(),
+        ));
+      }
+      // A custom registration remains authoritative; these predicates belong only to the built-ins.
+      for (const [type, fragment] of perSubject.flat()) {
+        if (visibilityVerifiers.get(type)?.verifier !== builtinVerifiers.get(type)) continue;
+        fragments.push({ sql: `(s.object_type <> ? OR (${fragment.sql}))`, bindings: [type, ...fragment.bindings] });
+        user.fallbackTypes = user.fallbackTypes.filter(candidate => candidate !== type);
+      }
+    } catch {
+      // A failed policy resolution cannot admit ticket metadata or influence counts.
+      fragments.push({ sql: "s.object_type NOT IN ('ticket', 'ticket_comment')", bindings: [] });
+      user.fallbackTypes = user.fallbackTypes.filter(type => type !== 'ticket' && type !== 'ticket_comment');
+    }
+  }
+  if (allowedTypes.includes(SERVICE_REQUEST_SEARCH_TYPE)) {
+    await prepareSearchServiceRequests(knex, user, identity, requestCache);
+    if (visibilityVerifiers.get(SERVICE_REQUEST_SEARCH_TYPE)?.verifier === verifyServiceRequestSubmission) {
+      user.fallbackTypes = user.fallbackTypes.filter(type => type !== SERVICE_REQUEST_SEARCH_TYPE);
+    }
+  }
+  user.sourceVisibility = { sql: fragments.map(fragment => fragment.sql).join(' AND ') || 'TRUE', bindings: fragments.flatMap(fragment => fragment.bindings) };
+}
+
+function compileRecordVisibilitySql(user: SearchAclPrincipal, onlyType: SearchObjectType): SqlFragment {
+  if (!user.tenant) return { sql: 'FALSE', bindings: [] };
+  const scopedClientIds = clientIdsForObjectType(user.clientAccess, onlyType) ?? undefined;
+  const clientAllowed = (alias: string) => scopedClientIds
+    ? `${alias}.client_id = ANY(?::uuid[])`
+    : 'TRUE';
+  const projectExists = (projectId: string) => `EXISTS (
+    SELECT 1 FROM projects p
+    WHERE p.tenant = ?::uuid AND p.project_id::text = ${projectId}
+      AND ${clientAllowed('p')}
+  )`;
+  const projectJoin = `EXISTS (
+    SELECT 1 FROM projects p
+    WHERE p.tenant = ?::uuid AND p.project_id = pp.project_id
+      AND ${clientAllowed('p')}
+  )`;
+  const assignedUserId = `(CASE
+    WHEN jsonb_typeof(assignee) = 'string' THEN nullif(assignee #>> '{}', '')
+    WHEN jsonb_typeof(assignee) = 'object' THEN CASE
+      WHEN jsonb_typeof(assignee->'user_id') IS NOT NULL AND jsonb_typeof(assignee->'user_id') <> 'null'
+        THEN CASE WHEN jsonb_typeof(assignee->'user_id') = 'string' THEN nullif(assignee->>'user_id', '') END
+      WHEN jsonb_typeof(assignee->'userId') IS NOT NULL AND jsonb_typeof(assignee->'userId') <> 'null'
+        THEN CASE WHEN jsonb_typeof(assignee->'userId') = 'string' THEN nullif(assignee->>'userId', '') END
+      WHEN jsonb_typeof(assignee->'id') = 'string' THEN nullif(assignee->>'id', '')
+    END
+  END)`;
+  const types: Array<{ type: SearchObjectType; sql: string; clientBinding?: boolean }> = [
+    { type: 'project', sql: projectExists('s.object_id'), clientBinding: true },
+    { type: 'project_phase', sql: `EXISTS (
+      SELECT 1 FROM project_phases pp
+      WHERE pp.tenant = ?::uuid AND pp.phase_id::text = s.object_id
+        AND ${projectJoin}
+    )`, clientBinding: true },
+    { type: 'project_task', sql: `EXISTS (
+      SELECT 1 FROM project_tasks pt
+      JOIN project_phases pp ON pp.tenant = pt.tenant AND pp.phase_id = pt.phase_id
+      WHERE pt.tenant = ?::uuid AND pt.task_id::text = s.object_id
+        AND ${projectJoin}
+    )`, clientBinding: true },
+    { type: 'project_task_comment', sql: `EXISTS (
+      SELECT 1 FROM project_task_comments ptc
+      JOIN project_tasks pt ON pt.tenant = ptc.tenant AND pt.task_id = ptc.task_id
+      JOIN project_phases pp ON pp.tenant = pt.tenant AND pp.phase_id = pt.phase_id
+      WHERE ptc.tenant = ?::uuid AND ptc.task_comment_id::text = s.object_id
+        AND ptc.deleted_at IS NULL AND ${projectJoin}
+    )`, clientBinding: true },
+    { type: 'workflow_task', sql: `EXISTS (
+      SELECT 1 FROM workflow_tasks wt
+      WHERE wt.tenant = ?::uuid AND wt.task_id::text = s.object_id
+        AND CASE WHEN jsonb_typeof(wt.assigned_users) = 'array' THEN (
+          jsonb_array_length(wt.assigned_users) = 0 OR NOT EXISTS (
+            SELECT 1 FROM jsonb_array_elements(wt.assigned_users) assignee
+            WHERE ${assignedUserId} IS NOT NULL
+          ) OR EXISTS (
+            SELECT 1 FROM jsonb_array_elements(wt.assigned_users) assignee
+            WHERE ${assignedUserId} = ?
+          )
+        ) ELSE TRUE END
+    )` },
+    { type: 'status', sql: `EXISTS (
+      SELECT 1 FROM statuses st
+      WHERE st.tenant = ?::uuid AND st.name = s.object_id AND st.status_type = 'ticket'
+    )` },
+  ];
+  const bindings: unknown[] = [];
+  const predicates = types.filter(({ type }) => type === onlyType).map(({ type, sql, clientBinding }) => {
+    bindings.push(user.tenant);
+    if (type === 'workflow_task') {
+      bindings.push(user.userId);
+    } else {
+      if (['project_phase', 'project_task', 'project_task_comment'].includes(type)) bindings.push(user.tenant);
+      if (clientBinding && scopedClientIds) bindings.push(scopedClientIds);
+    }
+    return `(${sql})`;
+  });
+  return { sql: predicates[0] ?? 'FALSE', bindings };
 }
 
 /** Returns the set of object types currently registered in the visibility verifier map (for exhaustiveness tests). */
@@ -483,7 +730,7 @@ export async function verifyResultVisibility<TRow extends SearchVisibilityRow>(
         continue;
       }
 
-      if (await verifier(knex, user, row)) {
+      if (await verifier.verifier(knex, user, row)) {
         visibleRows.push(row);
       } else {
         emitAclDrift(row, user);
@@ -590,7 +837,8 @@ export async function visibleCommentsForReader(
     )
     .whereIn('c.comment_id', uniqueIds)
     .whereNull('c.deleted_at')
-    .where('c.publish_state', 'published');
+    .where('c.publish_state', 'published')
+    .whereRaw('?', [mainStreamThreadSql(knex, 'ct')]);
 
   if (!user.isInternal) {
     query.whereRaw('COALESCE(c.is_internal, false) = false');
@@ -652,6 +900,7 @@ export async function commentVisibleToReader(
   const found = await query
     .select('t.client_id', knex.raw('(?) as audience', [commentAudienceSql(knex, 'ct', 'rc', 'c')]) as unknown as string)
     .where('c.comment_id', commentId)
+    .whereRaw('?', [mainStreamThreadSql(knex, 'ct')])
     .first();
   return isCommentAudience(found?.audience)
     && isContentAudienceVisible(found.audience, { tenant: user.tenant, clientId: found.client_id }, reader);
@@ -767,6 +1016,7 @@ const verifyTicketComment: SearchVisibilityVerifier = async (knex, user, row) =>
     .where('comment_id', row.id)
     .whereNull('deleted_at')
     .where('publish_state', 'published')
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
     .first();
   if (!comment) return false;
   if (comment.is_internal && !user.isInternal) return false;
@@ -864,55 +1114,47 @@ const verifyAsset: SearchVisibilityVerifier = async (knex, user, row) => {
   return true;
 };
 
+/** Every subject a row must satisfy: one, or two for act-as. */
+function subjectUserIds(user: SearchAclPrincipal): string[] {
+  return [...new Set([user.userId, ...(user.policySubjects ?? []).map((entry) => entry.user.user_id)])];
+}
+
 const verifyDocument: SearchVisibilityVerifier = async (knex, user, row) => {
-  const document = await tenantScopedRoot<{
-    document_id: string;
-    document_name?: string | null;
-    created_by: string | null;
-    is_client_visible: boolean | null;
-  }>(knex, user, 'documents')
-    .select('document_id', 'document_name', 'created_by', 'is_client_visible')
+  if (!user.tenant) return false;
+  const tenant = user.tenant;
+  const document = await tenantScopedRoot<IDocument>(knex, user, 'documents')
+    .select('*')
     .where('document_id', row.id)
     .first();
   if (!document) return false;
+  for (const userId of subjectUserIds(user)) {
+    if ((await deniedTaskDescriptionDrafts(knex, tenant, userId, [row.id])).has(row.id)) return false;
+  }
   if (!(await clientOwnedRecordVisible(knex, user, 'document', row.id))) return false;
 
-  const subjects = user.policySubjects ?? [];
-  const needsCanonical =
-    restrictedAudienceReader(user) !== undefined
-    || user.isInternal === false
-    || subjects.length > 1
-    || subjects.some(
-      (entry) =>
-        entry.hasPolicyRules
-        && (
-          !entry.rules
-          || entry.rules.length === 0
-          || bundleRulesRestrict([...entry.rules], 'document', 'read')
-          || bundleRulesRestrict([...entry.rules], 'asset', 'read')
-        ),
-    );
-  if (!needsCanonical || !user.tenant) return true;
-
-  const tenant = user.tenant;
-  if (subjects.length > 0) {
-    for (const entry of subjects) {
-      const authorized = await authorizeAndRedactDocuments(
-        knex as Knex.Transaction,
-        tenant,
-        entry.user as unknown as IUser,
-        [document as unknown as IDocument],
-      );
-      if (authorized.length !== 1) return false;
+  // Parent task restrictions also apply to ordinary staff. Load the real actor
+  // so portal identity and project field rules match document serving.
+  const apiKeys = new Map((user.policySubjects ?? []).map((entry) => [
+    entry.user.user_id,
+    entry.user.apiKeyId ?? entry.user.api_key_id ?? null,
+  ]));
+  for (const userId of subjectUserIds(user)) {
+    const principal = await tenantDb(knex, tenant).table('users')
+      .where({ user_id: userId })
+      .first<IUser & { apiKeyId?: string | null; api_key_id?: string | null }>();
+    if (!principal) return false;
+    if (isClientUserType(principal.user_type) && principal.contact_id) {
+      const contact = await tenantDb(knex, tenant).table('contacts')
+        .where({ contact_name_id: principal.contact_id }).first('client_id');
+      principal.clientId = contact?.client_id ?? undefined;
     }
-    return true;
+    const apiKeyId = apiKeys.get(userId);
+    if (apiKeyId) Object.assign(principal, { apiKeyId, api_key_id: apiKeyId });
+    const run = async (trx: Knex.Transaction) =>
+      (await authorizeAndRedactDocuments(trx, tenant, { ...principal, tenant }, [{ ...document }])).length === 1;
+    if (!(await knex.transaction(run))) return false;
   }
-
-  // Fallback for synthetic SearchAclPrincipal (e.g. seat technician unit tests without policySubjects).
-  const principal = { user_id: user.userId, user_type: user.isInternal ? 'internal' : 'client', tenant } as unknown as IUser;
-  const run = async (trx: Knex.Transaction) =>
-    (await authorizeAndRedactDocuments(trx, tenant, principal, [document as unknown as IDocument])).length === 1;
-  return typeof knex.transaction === 'function' ? knex.transaction(run) : run(knex as Knex.Transaction);
+  return true;
 };
 
 const verifyScheduleEntry: SearchVisibilityVerifier = async (knex, user, row) => {
@@ -942,11 +1184,35 @@ const verifyScheduleEntry: SearchVisibilityVerifier = async (knex, user, row) =>
   return true;
 };
 
+/**
+ * A portal reader reads published `client` and `public` articles that are unrestricted or name
+ * their client, decided from the article as stored now. An index row with no source article
+ * carries no policy and keeps the index rules alone.
+ */
+function portalKbArticleQuery(knex: Knex, principal: SearchAclPrincipal, tenant: string): Knex.QueryBuilder {
+  const articles = tenantDb(knex, tenant).table('kb_articles as kb')
+    .select('kb.article_id')
+    .where('kb.status', 'published')
+    .whereIn('kb.audience', [...EXTERNAL_AUDIENCES]);
+  applyKbArticleClientScopeSql(articles, {
+    articleAlias: 'kb',
+    clientIds: principal.clientAccess?.mode === 'scoped' ? [...principal.clientAccess.clientIds] : [],
+    tenant,
+  });
+  return articles;
+}
+
 const verifyKbArticle: SearchVisibilityVerifier = async (knex, user, row) => {
   if (!hasClientAccess(user, 'kb_article', null)) return false;
+  if (user.isInternal === false) {
+    if (!user.tenant) return false;
+    if (!UUID_PATTERN.test(row.id)) return true;
+    const stored = await tenantDb(knex, user.tenant).table('kb_articles').select('article_id').where('article_id', row.id).first();
+    return !stored || Boolean(await portalKbArticleQuery(knex, user, user.tenant).where('kb.article_id', row.id).first());
+  }
   if (!user.tenant || restrictedAudienceReader(user) === undefined) return true;
-  const article = await tenantScopedRoot<{ audience: string | null }>(knex, user, 'kb_articles')
-    .select('audience')
+  const article = await tenantScopedRoot<{ audience: string | null; client_scope: string | null }>(knex, user, 'kb_articles')
+    .select('audience', 'client_scope')
     .where('article_id', row.id)
     .first();
   if (!article) return false;
@@ -954,7 +1220,7 @@ const verifyKbArticle: SearchVisibilityVerifier = async (knex, user, row) => {
     knex,
     user.tenant,
     { user_id: user.userId, user_type: user.isInternal ? 'internal' : 'client' },
-    { article_id: row.id, audience: article.audience },
+    { article_id: row.id, audience: article.audience, client_scope: article.client_scope },
   );
 };
 
@@ -983,6 +1249,74 @@ const verifyStatus: SearchVisibilityVerifier = async (knex, user, row) => {
     .first();
   return Boolean(status);
 };
+
+const submissionReadScopes = new WeakMap<SearchAclPrincipal, Promise<ServiceRequestReadScope[] | null>>();
+
+/** One read scope per subject, or null when any subject's policy does not admit submissions. */
+function getSubmissionReadScopes(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  identity?: IUserWithRoles,
+  requestCache?: AuthorizationRequestCache,
+): Promise<ServiceRequestReadScope[] | null> {
+  const cached = submissionReadScopes.get(user);
+  if (cached) return cached;
+  const pending = (async () => {
+    const tenant = user.tenant;
+    if (!tenant || !user.permissions.includes('service_request:read')) return null;
+    if (identity && identity.tenant !== tenant) return null;
+    const caller = identity ?? user.policySubjects?.[0]?.user ?? await tenantScopedRoot<Pick<IUserWithRoles, 'user_id' | 'user_type' | 'contact_id'>>(
+      knex, user, 'users',
+    ).select('user_id', 'user_type', 'contact_id').where('user_id', user.userId).first();
+    if (!caller || caller.user_id !== user.userId) return null;
+    const others = (user.policySubjects ?? []).slice(1).map((entry) => entry.user);
+    const scopes = [await createServiceRequestReadScope(knex, tenant, caller, { requestCache })];
+    for (const other of others) scopes.push(await createServiceRequestReadScope(knex, tenant, other));
+    return scopes;
+  })();
+  submissionReadScopes.set(user, pending);
+  return pending;
+}
+
+export async function prepareSearchServiceRequests(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  identity: IUserWithRoles,
+  requestCache: AuthorizationRequestCache,
+): Promise<void> {
+  const clientIds = clientIdsForObjectType(user.clientAccess, SERVICE_REQUEST_SEARCH_TYPE);
+  try {
+    const scopes = await getSubmissionReadScopes(knex, user, identity, requestCache);
+    user.serviceRequestSearch = scopes ? prepareServiceRequestSearchAccess(knex, scopes, clientIds) : undefined;
+  } catch {
+    // A failed source/policy resolution closes this type before matching.
+    user.serviceRequestSearch = undefined;
+  }
+}
+
+async function verifyServiceRequestSubmission(knex: Knex, user: SearchAclPrincipal, row: SearchVisibilityRow): Promise<boolean> {
+  try {
+    const scopes = await getSubmissionReadScopes(knex, user);
+    if (!scopes) return false;
+    const tenant = scopes[0].tenant;
+    const source = serviceRequestSearchSource(knex, tenant, clientIdsForObjectType(user.clientAccess, row.type));
+    const acl = indexAclPredicateSql(user);
+    const index = tenantDb(knex, tenant).table('app_search_index as s').select(knex.raw('1'))
+      .where('s.object_type', SERVICE_REQUEST_SEARCH_TYPE)
+      .whereRaw(currentServiceRequestIndexRow('s'))
+      .whereRaw(acl.sql, acl.bindings as Knex.RawBinding[]);
+    const submission = await selectServiceRequestSearchContent(knex, source)
+      .where('submission.submission_id', row.id).whereExists(index).first();
+    if (!submission) return false;
+    for (const scope of scopes) {
+      const [projected] = await projectReadableServiceRequestRows(knex, scope, [submission]);
+      if (!projected?.url || !projected.source_updated_at) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // Populate the verifier map exhaustively from SEARCH_TYPE_POLICY so no SearchObjectType can drift.
 for (const objectType of SEARCH_OBJECT_TYPES) {
@@ -1024,6 +1358,9 @@ for (const objectType of SEARCH_OBJECT_TYPES) {
     case 'status':
       registerSearchVisibilityVerifier(objectType, verifyStatus);
       break;
+    case 'service_request_submission':
+      registerSearchVisibilityVerifier(objectType, verifyServiceRequestSubmission);
+      break;
     case 'clientOwned':
       if (!isClientScopedObjectType(objectType)) {
         throw new Error(`Search object type '${objectType}' has authorize='clientOwned' but is missing from CLIENT_SCOPE_SOURCES`);
@@ -1042,4 +1379,150 @@ for (const objectType of SEARCH_OBJECT_TYPES) {
       throw new Error(`Unhandled search authorizer kind: ${String(exhaustive)}`);
     }
   }
+}
+
+const builtinVerifiers = new Map([...visibilityVerifiers].map(([type, registration]) => [type, registration.verifier]));
+
+/** False once a registration has replaced the built-in verifier, which is then authoritative for the type. */
+export function hasBuiltinSearchVisibility(type: SearchObjectType): boolean {
+  return visibilityVerifiers.get(type)?.verifier === builtinVerifiers.get(type);
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ADMIT_ALL: SqlFragment = { sql: 'TRUE', bindings: [] };
+const DENY_ALL: SqlFragment = { sql: 'FALSE', bindings: [] };
+const INDEX_OBJECT_UUID = "CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END";
+
+/** The index row's source record still exists and, under a client restriction, belongs to an allowed client. */
+function liveSourceSql(
+  knex: Knex,
+  principal: SearchAclPrincipal,
+  table: string,
+  keyColumn: string,
+  clientIds: readonly string[] | null,
+): SqlFragment {
+  if (!principal.tenant) return DENY_ALL;
+  const query = tenantDb(knex, principal.tenant).table(`${table} as owned`)
+    .select('owned.tenant').whereRaw(`?? = ${INDEX_OBJECT_UUID}`, [`owned.${keyColumn}`]);
+  if (clientIds !== null) query.whereIn('owned.client_id', [...clientIds]);
+  const compiled = query.toSQL();
+  return { sql: `EXISTS (${compiled.sql})`, bindings: [...compiled.bindings] };
+}
+
+/** Pending task-description images stay private to their uploader, for every subject. */
+function pendingDraftExclusionSql(knex: Knex, principal: SearchAclPrincipal, tenant: string): SqlFragment {
+  const userIds = subjectUserIds(principal);
+  const sessions = tenantDb(knex, tenant).table('project_task_description_upload_sessions as draft')
+    .select('draft.tenant')
+    .whereRaw('draft.document_ids @> to_jsonb(s.object_id::text)')
+    .where((builder) => {
+      builder.where('draft.state', 'discarded');
+      for (const userId of userIds) builder.orWhereRaw('draft.created_by IS DISTINCT FROM ?::uuid', [userId]);
+    })
+    .toSQL();
+  return { sql: `NOT EXISTS (${sessions.sql})`, bindings: [...sessions.bindings] };
+}
+
+function compileDocumentVisibilitySql(
+  knex: Knex,
+  principal: SearchAclPrincipal,
+  relationDecided: boolean,
+): SqlFragment | undefined {
+  // Seat document reads also require kernel redaction/attached-ticket guards.
+  if (!relationDecided && restrictedAudienceReader(principal) !== undefined) return undefined;
+  if (!principal.tenant) return DENY_ALL;
+  const ids = clientIdsForObjectType(principal.clientAccess, 'document');
+  const document = tenantDb(knex, principal.tenant).table('documents as d')
+    .select('d.document_id').whereRaw(`d.document_id = ${INDEX_OBJECT_UUID}`);
+  let ownership: SqlFragment = ADMIT_ALL;
+  if (ids !== null) {
+    const owner = clientResolvers.clientSql(knex, 'document_entity', {
+      discriminatorRef: 'da.entity_type', idRef: 'da.entity_id', tenantRef: 'da.tenant', tenant: principal.tenant,
+    });
+    if (!owner) return undefined;
+    const associations = tenantDb(knex, principal.tenant).table('document_associations as da')
+      .select('da.document_id', { client_id: owner });
+    // The manifest resolver defines every association's owner. Group that one
+    // uncorrelated relation: exactly one distinct client is required, matching
+    // clientScopeFromClients, regardless of association order or indirect kind.
+    const ownerSql = associations.toSQL();
+    ownership = {
+      sql: `s.object_id IN (
+        WITH document_owners AS MATERIALIZED (${ownerSql.sql})
+        SELECT document_id::text FROM document_owners GROUP BY document_id
+        HAVING count(DISTINCT client_id) = 1 AND min(client_id::text) = ANY(?::text[])
+      )`,
+      bindings: [...ownerSql.bindings, [...ids]],
+    };
+  }
+  const drafts = pendingDraftExclusionSql(knex, principal, principal.tenant);
+  const query = document.toSQL();
+  return {
+    sql: `(EXISTS (${query.sql}) AND ${ownership.sql} AND ${drafts.sql})`,
+    bindings: [...query.bindings, ...ownership.bindings, ...drafts.bindings],
+  };
+}
+
+/**
+ * SQL counterpart of a built-in verifier, or undefined when only the verifier can decide.
+ * Record policy beyond client ownership is applied by the authorized search relation.
+ */
+function defaultCompiler(objectType: SearchObjectType): VisibilityCompiler | undefined {
+  switch (SEARCH_TYPE_POLICY[objectType].authorize) {
+    case 'project':
+    case 'project_phase':
+    case 'project_task':
+    case 'project_task_comment':
+    case 'workflow_task':
+    case 'status':
+      return (_knex, principal) => compileRecordVisibilitySql(principal, objectType);
+    case 'permissionOnly':
+      return (_knex, principal) => (hasClientAccess(principal, objectType, null) ? ADMIT_ALL : DENY_ALL);
+    case 'kb_article':
+      return (knex, principal) => {
+        if (!hasClientAccess(principal, objectType, null)) return DENY_ALL;
+        if (principal.isInternal === false) {
+          if (!principal.tenant) return DENY_ALL;
+          const stored = tenantDb(knex, principal.tenant).table('kb_articles as kb')
+            .select('kb.article_id')
+            .whereRaw(`kb.article_id = ${INDEX_OBJECT_UUID}`)
+            .toSQL();
+          const readable = portalKbArticleQuery(knex, principal, principal.tenant)
+            .whereRaw(`kb.article_id = ${INDEX_OBJECT_UUID}`)
+            .toSQL();
+          return {
+            sql: `(NOT EXISTS (${stored.sql}) OR EXISTS (${readable.sql}))`,
+            bindings: [...stored.bindings, ...readable.bindings],
+          };
+        }
+        return restrictedAudienceReader(principal) === undefined ? ADMIT_ALL : undefined;
+      };
+    case 'asset':
+      return (knex, principal) =>
+        liveSourceSql(knex, principal, 'assets', 'asset_id', clientIdsForObjectType(principal.clientAccess, objectType));
+    case 'schedule_entry':
+      return (knex, principal) => (clientIdsForObjectType(principal.clientAccess, objectType) === null
+        ? liveSourceSql(knex, principal, 'schedule_entries', 'entry_id', null)
+        : undefined);
+    case 'document':
+      return compileDocumentVisibilitySql;
+    case 'clientOwned':
+      return (knex, principal) => {
+        const ids = clientIdsForObjectType(principal.clientAccess, objectType);
+        if (ids === null) return ADMIT_ALL;
+        if (objectType !== 'client' && objectType !== 'contact' && objectType !== 'interaction') return undefined;
+        const source = CLIENT_SCOPE_SOURCES[objectType];
+        return liveSourceSql(knex, principal, source.table, source.keyColumn, ids);
+      };
+    // Tickets take the ticket read policy and submissions their own read scope.
+    case 'ticket':
+    case 'ticket_comment':
+    case 'service_request_submission':
+      return undefined;
+  }
+}
+
+// SQL counterparts are attached to their default registration. Replacements never inherit them.
+for (const [objectType, registration] of visibilityVerifiers) {
+  registration.compiler = defaultCompiler(objectType);
 }

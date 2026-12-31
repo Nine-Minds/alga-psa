@@ -1,3 +1,4 @@
+import type { TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 // LEVERAGE: pattern seam-datasource — project screen now has three adapters (native, co-managed-shared, and the next vertical); the ticket seam (packages/tickets/src/lib/ticketDataSource.ts) is the template.
 import type * as ProjectActions from '../actions/projectActions';
 import type * as ProjectTaskActions from '../actions/projectTaskActions';
@@ -25,6 +26,11 @@ export interface ProjectDataSource {
   readonly kind: ProjectDataSourceKind;
   /** The one project a bound (shared) data source serves; its methods check incoming ids against it. */
   readonly boundProjectId?: string;
+  readonly descriptionUploads?: {
+    upload: (formData: FormData, scope: TaskDescriptionUploadScope & { userId: string }) => Promise<{ success: true; document: IDocument } | { success: false; error: string } | ActionPermissionErrorShape>;
+    discard: (scope: TaskDescriptionUploadScope) => Promise<{ deletedDocumentIds: string[]; failures: Array<{ documentId: string; reason: string }> }>;
+    status: (scope: TaskDescriptionUploadScope) => Promise<{ state: 'open' | 'saved' | 'discarded'; taskId: string | null }>;
+  };
   readonly uploadTaskCommentDocument?: (
     formData: FormData,
     scope: { userId: string; projectTaskId: string },

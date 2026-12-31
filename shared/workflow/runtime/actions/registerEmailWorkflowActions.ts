@@ -20,7 +20,7 @@ import { findOrCreateContactAs } from '../../../models/contactCreateCommand';
 import { loadContactCreateActor, withTenantTransaction } from './businessOperations/shared';
 import { countNonInlineAttachments } from '../../../services/email/countNonInlineAttachments';
 import { extractEmailDomain } from '../../../lib/email/addressUtils';
-import { hasSubstantiveReplyContent, substantiveReplyBody } from '../../../services/email/inboundReplyBody';
+import { hasSubstantiveReplyContent, newTicketBodyForDescription, substantiveReplyBody } from '../../../services/email/inboundReplyBody';
 
 // =============================================================================
 // SHARED OUTPUT SCHEMAS FOR EMAIL ACTIONS
@@ -134,9 +134,21 @@ const inboundTicketDefaultsSchema = z.object({
  * BlockNote conversion is imported lazily: the action registry is loaded by workers that
  * never touch an email body.
  */
-async function buildInboundBodyBlocks(parsedEmail: any, emailData: any): Promise<string> {
+async function buildInboundBodyBlocks(
+  parsedEmail: any,
+  emailData: any,
+  options: { newTicket?: boolean } = {},
+): Promise<string> {
   const { blocksFromEmailBody } = await import('../../../services/email/inboundEmbeddedImageUrlRewrite');
-  const body = substantiveReplyBody(parsedEmail, emailData?.body);
+  let body = substantiveReplyBody(parsedEmail, emailData?.body);
+  if (options.newTicket && hasSubstantiveReplyContent(parsedEmail, emailData?.body)) {
+    // Same gate as the in-app path. The workflow's emailData schema strips the raw MIME and the
+    // archive runs in a separate worker action, so this is normally unconfirmed and stays today's body.
+    const { canArchiveOriginalEmail } = await import('../../../services/email/processInboundEmailArtifacts');
+    body = newTicketBodyForDescription(parsedEmail, emailData?.body, {
+      archiveConfirmed: await canArchiveOriginalEmail(emailData),
+    });
+  }
   return JSON.stringify(await blocksFromEmailBody(body));
 }
 
@@ -595,7 +607,7 @@ export function registerEmailWorkflowActionsV2(): void {
       // One body for the description and the first comment, exactly as the in-app path
       // stores them. The raw text must not come back here either: an empty parsed reply
       // would otherwise put the quoted notification into the description.
-      const bodyBlocks = await buildInboundBodyBlocks(input.parsedEmail, emailData);
+      const bodyBlocks = await buildInboundBodyBlocks(input.parsedEmail, emailData, { newTicket: true });
 
       const ticketResult = await createTicketFromEmail({
         title: emailData.subject,

@@ -12,6 +12,7 @@ export * from './uiSlots';
 export * from './billingJobNames';
 export * from './maintenanceFanoutSchedules';
 export * from './jobScheduleExtensions';
+export * from './scheduleReminderJob';
 export * from './ceMaintenanceSchedules';
 export * from './accountingDiscountMapping';
 export * from './accountingMappingTargetPolicy';

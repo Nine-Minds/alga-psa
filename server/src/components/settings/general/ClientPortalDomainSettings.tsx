@@ -1,10 +1,9 @@
 'use client';
 
 import React, { FormEvent, useCallback, useEffect, useState } from 'react';
-import { AtSign } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -337,140 +336,116 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
   const proxyTargetHost = portalStatus?.domain ?? t('clientPortal.domain.checklist.canonicalHostFallback');
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1.5">
-            <CardTitle>
-              <span className="flex flex-wrap items-center gap-2">
-                <AtSign className="h-5 w-5" />
-                {t('clientPortal.domain.title')}
-                <Badge variant={badge.variant}>{badge.label}</Badge>
-              </span>
-            </CardTitle>
-            <CardDescription>
-              {t('clientPortal.domain.description')}
-              {portalStatus?.mode === 'temporal' && <> {t('clientPortal.domain.hostedTlsNote')}</>}
-              {isDirectMode && <> {t('clientPortal.domain.appliance.tlsNote')}</>}
-            </CardDescription>
-          </div>
-          {headerAction && <div className="shrink-0">{headerAction}</div>}
-        </div>
-      </CardHeader>
-      <CardContent>
+    <>
+      <SettingsSection
+        title={(
+          <span className="flex flex-wrap items-center gap-2">
+            {t('clientPortal.domain.title')}
+            <Badge variant={badge.variant}>{badge.label}</Badge>
+          </span>
+        )}
+        description={(
+          <>
+            {t('clientPortal.domain.description')}
+            {portalStatus?.mode === 'temporal' && <> {t('clientPortal.domain.hostedTlsNote')}</>}
+            {isDirectMode && <> {t('clientPortal.domain.appliance.tlsNote')}</>}
+          </>
+        )}
+        actions={headerAction}
+      >
         {portalError && (
           <Alert
             variant="destructive"
-            className="mb-4"
             data-automation-id="client-portal-domain-error"
           >
             <AlertDescription>{portalError}</AlertDescription>
           </Alert>
         )}
         {portalLoading ? (
-          <div className="space-y-3">
+          <div className="space-y-field">
             <div className="h-5 w-48 animate-pulse rounded skeleton-fill" />
             <div className="h-24 animate-pulse rounded skeleton-fill" />
           </div>
         ) : (
-          <div className="space-y-6">
-            <div className="rounded border border-gray-200 bg-gray-50 p-4">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-2">
-                  <div className="text-sm font-medium text-gray-700">{t('clientPortal.domain.currentStatus')}</div>
-                  <div className="text-sm text-gray-900">
-                    {portalStatus?.domain ? (
-                      <span className="font-semibold">{portalStatus.domain}</span>
-                    ) : (
-                      <span className="text-gray-500">{t('clientPortal.domain.noDomainConfigured')}</span>
-                    )}
-                  </div>
-                  {portalStatus?.domain && (
-                    <p className="text-xs text-gray-600" data-automation-id="client-portal-domain-current-surface">
-                      {t('clientPortal.domain.surface.current', {
-                        value: t(`clientPortal.domain.surface.options.${currentSurface}` as const),
-                      })}
-                    </p>
-                  )}
-                  <p className="text-sm text-gray-600">
-                    {portalStatus?.statusMessage || t('clientPortal.domain.defaultStatusMessage')}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {t('clientPortal.domain.lastChecked', { value: formatTimestamp(portalStatus?.lastCheckedAt) })}
-                  </p>
-                  {editingExistingDomain && (
-                    <Alert variant="warning" showIcon={false} className="text-xs">
-                      <AlertDescription>
-                        {domainTextChanged ? (
-                          <span>
-                            {t('clientPortal.domain.updatingDomainPrefix')}
-                            <strong>{normalizedInput || '—'}</strong>
-                            {t('clientPortal.domain.updatingDomainSuffix')}
-                          </span>
-                        ) : isDirtySurface ? (
-                          <span>{t('clientPortal.domain.surface.updatingSurface')}</span>
-                        ) : (
-                          <span>
-                            {t('clientPortal.domain.editInstructions')}
-                          </span>
-                        )}
-                      </AlertDescription>
-                    </Alert>
+          <>
+            <SettingsField label={t('clientPortal.domain.currentStatus')}>
+              <div className="space-y-fact">
+                <div className="text-sm">
+                  {portalStatus?.domain ? (
+                    <span className="font-semibold">{portalStatus.domain}</span>
+                  ) : (
+                    <span className="text-muted-foreground">{t('clientPortal.domain.noDomainConfigured')}</span>
                   )}
                 </div>
-                <div className="flex gap-2">
-                  <Button
-                    id="client-portal-domain-refresh"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleRefresh}
-                    disabled={submitting || refreshing || retrying}
-                  >
-                    {refreshing ? t('clientPortal.domain.actions.refreshing') : t('clientPortal.domain.actions.refresh')}
-                  </Button>
-                  {isFailureState && (
-                    <Button
-                      id="client-portal-domain-retry"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleRetry}
-                      disabled={submitting || retrying}
-                    >
-                      {retrying ? t('clientPortal.domain.actions.retrying') : t('clientPortal.domain.actions.retry')}
-                    </Button>
-                  )}
-                  {portalStatus?.domain && (
-                    <Button
-                      id="client-portal-domain-remove"
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleDisable}
-                      disabled={submitting}
-                    >
-                      {t('clientPortal.domain.actions.removeDomain')}
-                    </Button>
-                  )}
-                </div>
+                {portalStatus?.domain && (
+                  <p className="text-sm text-muted-foreground" data-automation-id="client-portal-domain-current-surface">
+                    {t('clientPortal.domain.surface.current', {
+                      value: t(`clientPortal.domain.surface.options.${currentSurface}` as const),
+                    })}
+                  </p>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  {portalStatus?.statusMessage || t('clientPortal.domain.defaultStatusMessage')}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {t('clientPortal.domain.lastChecked', { value: formatTimestamp(portalStatus?.lastCheckedAt) })}
+                </p>
+                {editingExistingDomain && (
+                  <Alert variant="warning" showIcon={false} className="text-xs">
+                    <AlertDescription>
+                      {domainTextChanged ? (
+                        <span>
+                          {t('clientPortal.domain.updatingDomainPrefix')}
+                          <strong>{normalizedInput || '—'}</strong>
+                          {t('clientPortal.domain.updatingDomainSuffix')}
+                        </span>
+                      ) : isDirtySurface ? (
+                        <span>{t('clientPortal.domain.surface.updatingSurface')}</span>
+                      ) : (
+                        <span>
+                          {t('clientPortal.domain.editInstructions')}
+                        </span>
+                      )}
+                    </AlertDescription>
+                  </Alert>
+                )}
               </div>
-            </div>
+            </SettingsField>
 
-            <form className="space-y-3" onSubmit={handleDomainSubmit}>
-              <div>
-                <label htmlFor="client-portal-domain-input" className="text-sm font-medium text-gray-700">
-                  {t('clientPortal.domain.form.label')}
-                </label>
-                {isDirectMode ? (
-                  <p className="text-xs text-gray-500">
-                    {t('clientPortal.domain.appliance.helpText')}
-                  </p>
-                ) : (
-                  <p className="text-xs text-gray-500">
+            <SettingsRow>
+              <Button
+                id="client-portal-domain-refresh"
+                variant="outline"
+                onClick={handleRefresh}
+                disabled={submitting || refreshing || retrying}
+              >
+                {refreshing ? t('clientPortal.domain.actions.refreshing') : t('clientPortal.domain.actions.refresh')}
+              </Button>
+              {isFailureState && (
+                <Button
+                  id="client-portal-domain-retry"
+                  variant="outline"
+                  onClick={handleRetry}
+                  disabled={submitting || retrying}
+                >
+                  {retrying ? t('clientPortal.domain.actions.retrying') : t('clientPortal.domain.actions.retry')}
+                </Button>
+              )}
+            </SettingsRow>
+
+            <form className="space-y-field" onSubmit={handleDomainSubmit}>
+              <SettingsField
+                label={t('clientPortal.domain.form.label')}
+                htmlFor="client-portal-domain-input"
+                help={isDirectMode ? t('clientPortal.domain.appliance.helpText') : (
+                  <>
                     {t('clientPortal.domain.form.helpTextPrefix')}
                     <code className="rounded bg-[rgb(var(--color-border-200))] px-1 py-0.5">{portalStatus?.canonicalHost}</code>
                     {t('clientPortal.domain.form.helpTextSuffix')}
-                  </p>
+                  </>
                 )}
-                <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+              >
+                <SettingsRow>
                   <Input
                     id="client-portal-domain-input"
                     value={domainInput}
@@ -484,23 +459,24 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
                     placeholder={t('clientPortal.domain.form.placeholder')}
                     disabled={submitting}
                     autoComplete="off"
+                    containerClassName="min-w-[12rem] flex-1"
                   />
-                    <Button
-                      id="client-portal-domain-submit"
-                      type="submit"
-                      disabled={
-                        submitting
-                        || (!editingExistingDomain && !normalizedInput)
-                        || (editingExistingDomain && !isDirtyDomain)
-                      }
-                    >
-                      {submitting
-                        ? t('clientPortal.domain.actions.submitting')
-                      : editingExistingDomain
-                        ? isDirtyDomain
-                          ? t('clientPortal.domain.actions.updateDomain')
-                          : t('clientPortal.domain.actions.saveDomain')
-                        : t('clientPortal.domain.actions.saveDomain')}
+                  <Button
+                    id="client-portal-domain-submit"
+                    type="submit"
+                    disabled={
+                      submitting
+                      || (!editingExistingDomain && !normalizedInput)
+                      || (editingExistingDomain && !isDirtyDomain)
+                    }
+                  >
+                    {submitting
+                      ? t('clientPortal.domain.actions.submitting')
+                    : editingExistingDomain
+                      ? isDirtyDomain
+                        ? t('clientPortal.domain.actions.updateDomain')
+                        : t('clientPortal.domain.actions.saveDomain')
+                      : t('clientPortal.domain.actions.saveDomain')}
                   </Button>
                   {editingExistingDomain && isDirtyDomain && (
                     <Button
@@ -513,21 +489,25 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
                       {t('clientPortal.domain.actions.cancelEdit')}
                     </Button>
                   )}
-                </div>
-              </div>
-              <div className="max-w-md">
+                </SettingsRow>
+              </SettingsField>
+              <SettingsField
+                help={(
+                  <span data-automation-id="client-portal-domain-surface-help">
+                    {t(`clientPortal.domain.surface.descriptions.${surfaceInput}` as const)}
+                  </span>
+                )}
+              >
                 <CustomSelect
                   id="client-portal-domain-surface"
                   label={t('clientPortal.domain.surface.label')}
+                  containerClassName="mb-0"
                   options={surfaceOptions}
                   value={surfaceInput}
                   onValueChange={(value) => setSurfaceInput(normalizePortalDomainSurface(value))}
                   disabled={submitting}
                 />
-                <p className="mt-1 text-xs text-gray-500" data-automation-id="client-portal-domain-surface-help">
-                  {t(`clientPortal.domain.surface.descriptions.${surfaceInput}` as const)}
-                </p>
-              </div>
+              </SettingsField>
             </form>
 
             {showRedirectUriPanel && (
@@ -577,8 +557,8 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
             )}
 
             {isDirectMode ? (
-              <div className="rounded border border-dashed border-gray-200 bg-white p-4 text-sm text-gray-600">
-                <div className="font-medium text-gray-700">{t('clientPortal.domain.appliance.checklistTitle')}</div>
+              <div className="rounded border border-dashed border-border p-tile text-sm text-muted-foreground">
+                <div className="font-medium text-foreground">{t('clientPortal.domain.appliance.checklistTitle')}</div>
                 <ol className="mt-2 list-decimal space-y-2 pl-4">
                   <li>
                     {t('clientPortal.domain.appliance.step1Prefix')}
@@ -600,8 +580,8 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
                 </a>
               </div>
             ) : (
-              <div className="rounded border border-dashed border-gray-200 bg-white p-4 text-sm text-gray-600">
-                <div className="font-medium text-gray-700">{t('clientPortal.domain.checklist.title')}</div>
+              <div className="rounded border border-dashed border-border p-tile text-sm text-muted-foreground">
+                <div className="font-medium text-foreground">{t('clientPortal.domain.checklist.title')}</div>
                 <ol className="mt-2 list-decimal space-y-2 pl-4">
                   <li>
                     {t('clientPortal.domain.checklist.step1Prefix')}
@@ -615,10 +595,23 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
                 </ol>
               </div>
             )}
-          </div>
+          </>
         )}
-      </CardContent>
-    </Card>
+      </SettingsSection>
+
+      {!portalLoading && portalStatus?.domain && (
+        <SettingsSection tone="danger" title={t('clientPortal.domain.actions.removeDomain')}>
+          <Button
+            id="client-portal-domain-remove"
+            variant="destructive"
+            onClick={handleDisable}
+            disabled={submitting}
+          >
+            {t('clientPortal.domain.actions.removeDomain')}
+          </Button>
+        </SettingsSection>
+      )}
+    </>
   );
 };
 

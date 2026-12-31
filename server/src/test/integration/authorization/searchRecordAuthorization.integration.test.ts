@@ -34,14 +34,14 @@ import {
   unregisterBuiltinRuleResolver,
 } from '@alga-psa/authorization/kernel';
 import { getIndexer } from '@alga-psa/search';
-import { visibleCommentsForReader } from '@alga-psa/search/acl';
+import { prepareSearchVisibility, visibleCommentsForReader } from '@alga-psa/search/acl';
 import { buildAuthorizedSearchIndex } from '@alga-psa/search/authorizedRelation';
 import { runSearchPage } from '@alga-psa/search/query';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import {
   resolveSearchPrincipal,
   runAppSearch,
-  runAppTypeaheadSearch,
+  runAppTypeahead,
   type SearchPrincipalInput,
 } from '@alga-psa/search/runAppSearch';
 import type { IUserWithRoles, SearchObjectType } from '@alga-psa/types';
@@ -355,19 +355,37 @@ describe('search record-level authorization, redaction, portal visibility & REST
       );
       expect(unredactedSearch.results.map((r) => r.id)).toEqual([visibleTicketId]);
 
-      // Searching commonTerm finds ONLY the visible board/client comment (not hidden board/client tickets or comments),
-      // and the returned comment's title/subtitle/snippet NEVER restore the redacted ticket title.
-      const visibleSearch = await runWithTenant(tenant, () =>
+      // A redacted ticket exposes no comment body, so a body term matches nothing for this reader.
+      const bodySearch = await runWithTenant(tenant, () =>
         runAppSearch(db, tenant, tech, { query: commonTerm, types: ['ticket', 'ticket_comment'], limit: 50 }),
       );
-      expect(visibleSearch.results.map((r) => r.id)).toEqual([visibleCommentId]);
-      expect(visibleSearch.groups.ticket).toBe(0);
-      expect(visibleSearch.groups.ticket_comment).toBe(1);
-      expect(visibleSearch.totalCount).toBe(1);
-      for (const row of visibleSearch.results) {
+      expect(bodySearch.results).toEqual([]);
+      expect(bodySearch.totalCount).toBe(0);
+
+      // Positive control: the same client and board scope without redaction finds ONLY the visible comment.
+      const scopedTech = await seedUser('tech-t004-scoped', ALL_MSP_PERMISSIONS);
+      await assignBundle('user', scopedTech.user_id, [
+        { resourceType: 'ticket', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } },
+        { resourceType: 'ticket', templateKey: 'selected_boards', config: { selectedBoardIds: [boardA] } },
+      ]);
+      const scopedSearch = await runWithTenant(tenant, () =>
+        runAppSearch(db, tenant, scopedTech, { query: commonTerm, types: ['ticket', 'ticket_comment'], limit: 50 }),
+      );
+      expect(scopedSearch.results.map((r) => r.id)).toEqual([visibleCommentId]);
+      expect(scopedSearch.groups.ticket).toBe(0);
+      expect(scopedSearch.groups.ticket_comment).toBe(1);
+      expect(scopedSearch.totalCount).toBe(1);
+
+      // The redacting reader still finds the comment row by ticket number, and it NEVER restores the title.
+      const numberSearch = await runWithTenant(tenant, () =>
+        runAppSearch(db, tenant, tech, { query: 'T4-1001', types: ['ticket', 'ticket_comment'], limit: 50 }),
+      );
+      expect(numberSearch.results.map((r) => r.id).sort()).toEqual([visibleTicketId, visibleCommentId].sort());
+      for (const row of numberSearch.results) {
         expect(row.title).not.toContain(redactedTitleSecret);
         expect(row.subtitle ?? '').not.toContain(redactedTitleSecret);
         expect(row.snippet ?? '').not.toContain(redactedTitleSecret);
+        expect(row.snippet ?? '').not.toContain('comment body');
       }
 
       // T013: Zero search.acl_drift telemetry emitted.
@@ -400,9 +418,12 @@ describe('search record-level authorization, redaction, portal visibility & REST
       contact_name_id: ownContactId,
       full_name: 'Portal Own Contact',
       client_id: clientA,
-      portal_visibility_group_id: visGroupId,
       is_client_admin: false,
       contact_kind: 'person',
+    });
+    await insertRow('client_portal_visibility_group_contacts', {
+      group_id: visGroupId,
+      contact_name_id: ownContactId,
     });
     await insertRow('contacts', {
       contact_name_id: otherContactId,
@@ -510,7 +531,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
 
     // Typeahead agrees exactly with full search counts and visibility.
     const typeahead = await runWithTenant(tenant, () =>
-      runAppTypeaheadSearch(db, tenant, portalUser, { query: portalTicketTerm, types: ['ticket', 'ticket_comment'] }),
+      runAppTypeahead(db, tenant, portalUser, { query: portalTicketTerm, types: ['ticket', 'ticket_comment'] }),
     );
     expect(new Set(typeahead.results.map((r) => r.id))).toEqual(new Set([visibleTicket, visibleComment]));
     expect(typeahead.totalCount).toBe(2);
@@ -927,7 +948,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
     // 3. Smart search loads comments bounded by shared principal (ticketB comment excluded for closedUser),
     // and fails closed (returns []) when acting principal is missing/inactive (scope fault).
     const smartCandidates = await runWithTenant(tenant, () =>
-      loadTicketCandidates(db as Knex.Transaction, tenant, closedUser, [ticketA, ticketB]),
+      loadTicketCandidates(db as Knex.Transaction, tenant, closedUser, [ticketA, ticketB], new Map([[ticketA, []], [ticketB, []]])),
     );
     const candA = smartCandidates.find((c) => c.id === ticketA);
     const candB = smartCandidates.find((c) => c.id === ticketB);
@@ -939,7 +960,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
       viaPrincipalUserId: randomUUID(),
     };
     expect(
-      await runWithTenant(tenant, () => loadTicketCandidates(db as Knex.Transaction, tenant, missingViaContext, [ticketA])),
+      await runWithTenant(tenant, () => loadTicketCandidates(db as Knex.Transaction, tenant, missingViaContext, [ticketA], new Map([[ticketA, []]]))),
     ).toEqual([]);
     expect(
       await runWithTenant(tenant, () => loadProjectCandidates(db as Knex.Transaction, tenant, missingViaContext, [projectA])),
@@ -1156,7 +1177,8 @@ describe('search record-level authorization, redaction, portal visibility & REST
     const fallbackAcl = await runWithTenant(tenant, () => resolveSearchPrincipal(db, tenant, portalUser));
     const fallbackCommentQueries: string[] = [];
     const onFallbackQuery = (q: { sql?: string }) => {
-      if (q.sql && q.sql.includes('"comments" as "c"')) fallbackCommentQueries.push(q.sql);
+      // The search statement itself carries the source read policy as a subquery; count only separate lookups.
+      if (q.sql && q.sql.includes('"comments" as "c"') && !q.sql.includes('matched AS NOT MATERIALIZED')) fallbackCommentQueries.push(q.sql);
     };
     db.on('query', onFallbackQuery);
     try {
@@ -1167,6 +1189,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
         allowedTypes: ['ticket_comment'],
         acl: fallbackAcl,
       });
+      await prepareSearchVisibility(db, fallbackAcl, portalUser, authorized.allowedTypes);
       const page = await runSearchPage({
         knex: db,
         tenant,
@@ -1231,7 +1254,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
     db.on('query', onCompiled);
     let page1: Awaited<ReturnType<typeof runAppSearch>>;
     let page2: Awaited<ReturnType<typeof runAppSearch>>;
-    let typeaheadSqlCompiled: Awaited<ReturnType<typeof runAppTypeaheadSearch>>;
+    let typeaheadSqlCompiled: Awaited<ReturnType<typeof runAppTypeahead>>;
     try {
       page1 = await runWithTenant(tenant, () =>
         runAppSearch(db, tenant, tech, { query: term, types: ['ticket'], limit: 4 }),
@@ -1250,7 +1273,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
 
       compiledQueries.length = 0;
       typeaheadSqlCompiled = await runWithTenant(tenant, () =>
-        runAppTypeaheadSearch(db, tenant, tech, { query: term, types: ['ticket'] }),
+        runAppTypeahead(db, tenant, tech, { query: term, types: ['ticket'] }),
       );
     } finally {
       db.off('query', onCompiled);
@@ -1302,6 +1325,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
         mode: 'full',
         candidateBatchSize: 3,
       });
+      await prepareSearchVisibility(db, redactedAcl, redactedTech, authorized.allowedTypes);
       const fullPage = await runSearchPage({
         knex: db,
         tenant,
@@ -1334,7 +1358,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
       // Typeahead on the fallback path executes jsonb_to_recordset in ONE single statement (not two).
       fallbackQueries.length = 0;
       const typeaheadFallback = await runWithTenant(tenant, () =>
-        runAppTypeaheadSearch(db, tenant, redactedTech, { query: 'Alpha Record Client', types: ['ticket'] }),
+        runAppTypeahead(db, tenant, redactedTech, { query: 'Alpha Record Client', types: ['ticket'] }),
       );
       expect(typeaheadFallback.results).toHaveLength(5);
       expect(typeaheadFallback.totalCount).toBe(12);
@@ -1417,7 +1441,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
         expect(fullA.results[0]?.snippet ?? '').toContain(clientABodyToken);
 
         const typeaheadA = await runWithTenant(tenant, () =>
-          runAppTypeaheadSearch(db, tenant, user, { query: clientABodyToken, types: ['document'] }),
+          runAppTypeahead(db, tenant, user, { query: clientABodyToken, types: ['document'] }),
         );
         expect(typeaheadA.results.map((r) => r.id)).toEqual([docAId]);
         expect(typeaheadA.totalCount).toBe(1);
@@ -1435,7 +1459,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
         expect(fullBSecret.totalCount).toBe(0);
 
         const typeaheadBSecret = await runWithTenant(tenant, () =>
-          runAppTypeaheadSearch(db, tenant, user, { query: clientBBodySecret, types: ['document'] }),
+          runAppTypeahead(db, tenant, user, { query: clientBBodySecret, types: ['document'] }),
         );
         expect(typeaheadBSecret.results).toEqual([]);
         expect(typeaheadBSecret.totalCount).toBe(0);
@@ -1453,7 +1477,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
         expect(`${fullBTitle.results[0]?.title} ${fullBTitle.results[0]?.snippet ?? ''}`).not.toContain(clientBBodySecret);
 
         const typeaheadBTitle = await runWithTenant(tenant, () =>
-          runAppTypeaheadSearch(db, tenant, user, { query: clientBTitleToken, types: ['document'] }),
+          runAppTypeahead(db, tenant, user, { query: clientBTitleToken, types: ['document'] }),
         );
         expect(typeaheadBTitle.results.map((r) => r.id)).toEqual([docBId]);
         expect(typeaheadBTitle.totalCount).toBe(1);
@@ -1572,7 +1596,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
     expect(assignedRes.totalCount).toBe(2);
 
     const assignedTypeahead = await runWithTenant(tenant, () =>
-      runAppTypeaheadSearch(db, tenant, assignedTech, { query: term, types: searchTypes }),
+      runAppTypeahead(db, tenant, assignedTech, { query: term, types: searchTypes }),
     );
     expect(new Set(assignedTypeahead.results.map((r) => r.id))).toEqual(
       new Set([assignedBoardATicket, assignedBoardBTicket]),
@@ -1592,7 +1616,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
     expect(boardRes.totalCount).toBe(2);
 
     const boardTypeahead = await runWithTenant(tenant, () =>
-      runAppTypeaheadSearch(db, tenant, boardTech, { query: term, types: searchTypes }),
+      runAppTypeahead(db, tenant, boardTech, { query: term, types: searchTypes }),
     );
     expect(new Set(boardTypeahead.results.map((r) => r.id))).toEqual(
       new Set([assignedBoardATicket, unassignedBoardATicket]),
@@ -1677,7 +1701,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
     expect(res.totalCount).toBe(2);
 
     const typeahead = await runWithTenant(tenant, () =>
-      runAppTypeaheadSearch(db, tenant, reader, { query: term, types: searchTypes }),
+      runAppTypeahead(db, tenant, reader, { query: term, types: searchTypes }),
     );
     expect(new Set(typeahead.results.map((r) => r.id))).toEqual(new Set([articleId, searchableUser.user_id]));
     expect(typeahead.totalCount).toBe(2);
@@ -1829,7 +1853,7 @@ describe('search record-level authorization, redaction, portal visibility & REST
     expect(openPlusClosed.totalCount).toBe(3);
 
     const openPlusClosedTypeahead = await runWithTenant(tenant, () =>
-      runAppTypeaheadSearch(
+      runAppTypeahead(
         db,
         tenant,
         { user: openHuman, viaPrincipalUserId: closedService.user_id },
@@ -1840,5 +1864,193 @@ describe('search record-level authorization, redaction, portal visibility & REST
       new Set([allowedTicketId, unassignedTicketId, articleId]),
     );
     expect(openPlusClosedTypeahead.totalCount).toBe(3);
+  }, HOOK_TIMEOUT);
+
+  // ---------------------------------------------------------------------------
+  // Source read policies and record-level policies hold at the same time.
+  // Each reader below exercises a different evaluation path.
+  // ---------------------------------------------------------------------------
+
+  async function answers(user: IUserWithRoles | SearchPrincipalInput, query: string, types: SearchObjectType[]) {
+    return runWithTenant(tenant, async () => ({
+      full: await runAppSearch(db, tenant, user as IUserWithRoles, { query, types, limit: 50 }),
+      typeahead: await runAppTypeahead(db, tenant, user as IUserWithRoles, { query, types }),
+    }));
+  }
+
+  function expectOnly(answer: Awaited<ReturnType<typeof answers>>, expected: string[]) {
+    for (const page of [answer.full, answer.typeahead]) {
+      expect(page.results.map((r) => r.id).sort()).toEqual([...expected].sort());
+      expect(page.totalCount).toBe(expected.length);
+      expect(Object.values(page.groups).reduce((sum, count) => sum + count, 0)).toBe(expected.length);
+    }
+  }
+
+  async function insertTicket(id: string, clientId: string, title: string, number: string): Promise<void> {
+    await insertRow('tickets', { ticket_id: id, ticket_number: number, title, client_id: clientId, board_id: boardA });
+    await indexEntity('ticket', id);
+  }
+
+  async function insertComment(ticketId: string, text: string, conversationId: string | null = null): Promise<string> {
+    const commentId = randomUUID();
+    const threadId = randomUUID();
+    await insertRow('comment_threads', {
+      thread_id: threadId, ticket_id: ticketId, root_comment_id: commentId, conversation_id: conversationId,
+      is_internal: false, collaboration_audience: 'requester',
+    });
+    await insertRow('comments', {
+      comment_id: commentId, ticket_id: ticketId, thread_id: threadId, user_id: ctx.user.user_id, note: text,
+      is_internal: false, is_resolution: false, is_system_generated: false, publish_state: 'published',
+    });
+    if (!conversationId) {
+      await indexEntity('ticket_comment', commentId);
+      return commentId;
+    }
+    // A stale index row for a named-conversation comment must not be readable either.
+    const ticket = await table('tickets').where({ ticket_id: ticketId }).first<{ client_id: string; title: string }>();
+    await upsertSearchDoc(db, {
+      tenant, objectType: 'ticket_comment', objectId: commentId, parentType: 'ticket', parentId: ticketId,
+      title: ticket!.title, body: text, url: `/msp/tickets/${ticketId}`,
+      acl: { requiredPermission: 'ticket:read', clientScopeId: ticket!.client_id }, sourceUpdatedAt: new Date(),
+    });
+    return commentId;
+  }
+
+  it('keeps named-conversation comments out on the source-policy, SQL-relation and redaction paths', async () => {
+    const term = 'namedconversationtoken';
+    const plain = await seedUser('plain-conv', ALL_MSP_PERMISSIONS);
+    const scoped = await seedUser('scoped-conv', ALL_MSP_PERMISSIONS);
+    const redacted = await seedUser('redacted-conv', ALL_MSP_PERMISSIONS);
+    const ticketId = randomUUID();
+    await insertTicket(ticketId, clientA, `${term} parent`, 'NC-1');
+    const mainComment = await insertComment(ticketId, `${term} mainstream`);
+    const conversationId = randomUUID();
+    await insertRow('conversations', {
+      conversation_id: conversationId, owner_type: 'ticket', owner_id: ticketId, name: 'Vendor thread',
+      kind: 'internal', audience: 'organization_private', created_by: plain.user_id, creation_operation_id: randomUUID(),
+    });
+    await insertComment(ticketId, `${term} sidebar`, conversationId);
+    await assignBundle('user', scoped.user_id, [
+      { resourceType: 'ticket', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } },
+    ]);
+    await assignBundle('user', redacted.user_id, [
+      { resourceType: 'ticket', templateKey: 'selected_clients', constraintKey: 'hide_sensitive_fields',
+        config: { selectedClientIds: [clientA], redactedFields: ['description'] } },
+    ]);
+
+    for (const reader of [plain, scoped]) {
+      expectOnly(await answers(reader, term, ['ticket', 'ticket_comment']), [ticketId, mainComment]);
+      expectOnly(await answers(reader, 'sidebar', ['ticket_comment']), []);
+      expectOnly(await answers(reader, 'mainstream', ['ticket_comment']), [mainComment]);
+    }
+    // The redacting reader matches comments by the ticket title only, never by a body.
+    expectOnly(await answers(redacted, term, ['ticket', 'ticket_comment']), [ticketId, mainComment]);
+    expectOnly(await answers(redacted, 'sidebar', ['ticket_comment']), []);
+    expectOnly(await answers(redacted, 'mainstream', ['ticket_comment']), []);
+  }, HOOK_TIMEOUT);
+
+  it('admits tickets and comments under act-as only when both subjects may read them', async () => {
+    const term = 'actaspairtoken';
+    const effective = await seedUser('actas-effective', ALL_MSP_PERMISSIONS);
+    const via = await seedUser('actas-via', ALL_MSP_PERMISSIONS);
+    const clientC = await createClient(db, tenant, 'Charlie Record Client');
+    const tickets = [randomUUID(), randomUUID(), randomUUID()];
+    const comments: string[] = [];
+    for (const [index, clientId] of [clientA, clientB, clientC].entries()) {
+      await insertTicket(tickets[index]!, clientId, `${term} ticket ${index}`, `AA-${index}`);
+      comments.push(await insertComment(tickets[index]!, `${term} reply ${index}`));
+    }
+    const restrict = (userId: string, clientIds: string[], redactedFields?: string[]) => assignBundle('user', userId, [{
+      resourceType: 'ticket', templateKey: 'selected_clients',
+      ...(redactedFields ? { constraintKey: 'hide_sensitive_fields' } : {}),
+      config: { selectedClientIds: clientIds, ...(redactedFields ? { redactedFields } : {}) },
+    }]);
+    await restrict(effective.user_id, [clientA, clientB]);
+    await restrict(via.user_id, [clientB, clientC]);
+    const types: SearchObjectType[] = ['ticket', 'ticket_comment'];
+
+    expectOnly(await answers(effective, term, types), [tickets[0]!, tickets[1]!, comments[0]!, comments[1]!]);
+    expectOnly(await answers(via, term, types), [tickets[1]!, tickets[2]!, comments[1]!, comments[2]!]);
+    expectOnly(await answers({ user: effective, viaPrincipalUserId: via.user_id }, term, types), [tickets[1]!, comments[1]!]);
+
+    // The same pair on the redaction path: one subject hides a field, so bodies disappear for both.
+    const redactingVia = await seedUser('actas-via-redacting', ALL_MSP_PERMISSIONS);
+    await restrict(redactingVia.user_id, [clientB, clientC], ['description']);
+    expectOnly(
+      await answers({ user: effective, viaPrincipalUserId: redactingVia.user_id }, term, types),
+      [tickets[1]!, comments[1]!],
+    );
+    expectOnly(await answers({ user: effective, viaPrincipalUserId: redactingVia.user_id }, 'reply', types), []);
+  }, HOOK_TIMEOUT);
+
+  async function portalReader(label: string, clientId: string, perms: ReadonlyArray<readonly [string, string]>) {
+    const contactId = randomUUID();
+    await insertRow('contacts', {
+      contact_name_id: contactId, full_name: label, client_id: clientId, is_client_admin: true, contact_kind: 'person',
+    });
+    return seedUser(label, perms, { userType: 'client', clientId, contactId });
+  }
+
+  it('applies the knowledge-base client restriction to portal results, counts and typeahead', async () => {
+    const term = 'kbrestrictiontoken';
+    const reader = await portalReader('portal-kb', clientA, [['kb', 'read'], ['document', 'read']]);
+    const article = async (label: string, restrictedTo: string | null, audience = 'client', status = 'published') => {
+      const documentId = randomUUID();
+      const articleId = randomUUID();
+      await insertRow('documents', {
+        document_id: documentId, document_name: `${term} ${label}`, user_id: ctx.user.user_id,
+        created_by: ctx.user.user_id, is_client_visible: true,
+      });
+      await insertRow('kb_articles', {
+        article_id: articleId, document_id: documentId, slug: `${label}-${articleId}`, audience,
+        status, client_scope: restrictedTo ? 'restricted' : 'all',
+      });
+      if (restrictedTo) await insertRow('kb_article_clients', { article_id: articleId, client_id: restrictedTo });
+      await indexEntity('kb_article', articleId);
+      return articleId;
+    };
+    const open = await article('open', null);
+    const own = await article('own', clientA);
+    await article('foreign', clientB);
+    await article('internal', null, 'internal');
+    await article('unpublished', null, 'client', 'draft');
+
+    expectOnly(await answers(reader, term, ['kb_article']), [open, own]);
+  }, HOOK_TIMEOUT);
+
+  it('keeps another user\'s task-description draft document out of results and counts', async () => {
+    const term = 'taskdraftdocumenttoken';
+    const owner = await seedUser('draft-owner', ALL_MSP_PERMISSIONS);
+    const plain = await seedUser('draft-plain', ALL_MSP_PERMISSIONS);
+    const scoped = await seedUser('draft-scoped', ALL_MSP_PERMISSIONS);
+    const portal = await portalReader('portal-draft', clientA, [['document', 'read']]);
+    const document = async (label: string) => {
+      const documentId = randomUUID();
+      await insertRow('documents', {
+        document_id: documentId, document_name: `${term} ${label}`, user_id: owner.user_id,
+        created_by: owner.user_id, is_client_visible: true,
+      });
+      await insertRow('document_associations', {
+        association_id: randomUUID(), document_id: documentId, entity_type: 'client', entity_id: clientA,
+      });
+      await indexEntity('document', documentId);
+      return documentId;
+    };
+    const saved = await document('saved');
+    const draft = await document('draft');
+    await insertRow('project_task_description_upload_sessions', {
+      session_id: randomUUID(), created_by: owner.user_id, phase_id: randomUUID(), state: 'open',
+      document_ids: JSON.stringify([draft]),
+    });
+    await assignBundle('user', scoped.user_id, [
+      { resourceType: 'document', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } },
+    ]);
+
+    // The owner sees the draft; unrestricted staff (source SQL), restricted staff (record relation)
+    // and portal readers (per-record check) see only the saved document.
+    expectOnly(await answers(owner, term, ['document']), [saved, draft]);
+    for (const reader of [plain, scoped, portal]) {
+      expectOnly(await answers(reader, term, ['document']), [saved]);
+    }
   }, HOOK_TIMEOUT);
 });

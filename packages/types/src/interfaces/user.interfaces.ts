@@ -57,6 +57,8 @@ export interface IRole {
   tenant?: string;
   /** Owning capability key when a capability, not an administrator, controls this role. */
   managed_by?: string | null;
+  /** Immutable key of a built-in system role (e.g. 'msp_admin'); set by migration/tenant creation only. */
+  system_role_key?: string | null;
 }
 
 /**

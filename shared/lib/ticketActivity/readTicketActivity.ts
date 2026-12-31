@@ -18,7 +18,7 @@ import { compareHistoricalTimestamps } from '../tickets/historicalTimestamp';
 import { tenantDb } from '@alga-psa/db';
 import { isCommercialTimeEntry, operationalTimeEntriesOnly } from '@alga-psa/types';
 import { attachViaPrincipalNames } from '../viaPrincipal/viaPrincipalNames';
-import { admitInternalReaderAudienceSql, type InternalReaderAudienceSql, type InternalReaderIdentity } from '../commentAudience';
+import { admitInternalReaderAudienceSql, mainStreamCommentSql, mainStreamThreadCondition, type InternalReaderAudienceSql, type InternalReaderIdentity } from '../commentAudience';
 
 import type {
   TicketActivityChanges,
@@ -104,6 +104,20 @@ function activityVisibleToInternalReaderSql(knex: Knex | Knex.Transaction, audie
   [audience.staff, audience.commentVisible(entityUuid()), audience.documentVisible(entityUuid())]);
 }
 
+/**
+ * Activity rows are about the main stream: an event recorded against a comment of a named
+ * conversation is left out for every reader, staff included. One join, and the
+ * tenant bound as well as correlated, because Citus refuses to plan this beside the seat filter
+ * otherwise.
+ */
+function mainStreamActivitySql(knex: Knex | Knex.Transaction, tenant: string): Knex.Raw {
+  return knex.raw(`(ticket_audit_logs.entity_type <> 'comment' OR NOT EXISTS (SELECT 1 FROM comments ms_c
+      JOIN comment_threads ms_t ON ms_t.tenant = ms_c.tenant AND ms_t.thread_id = ms_c.thread_id
+      WHERE ms_c.tenant = ticket_audit_logs.tenant AND ms_c.tenant = ?
+        AND ms_c.comment_id = CASE WHEN ticket_audit_logs.entity_id ~ ? THEN ticket_audit_logs.entity_id::uuid END
+        AND NOT (${mainStreamThreadCondition('ms_t')})))`, [tenant, UUID_PATTERN]);
+}
+
 function tenantScopedTable(
   conn: Knex | Knex.Transaction,
   table: string,
@@ -112,7 +126,9 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table);
 }
 
-// Return text so pg's timestamp parser cannot truncate PostgreSQL microseconds.
+// Return text under a distinct alias so pg's Date parser cannot truncate
+// PostgreSQL microseconds AND Citus single-table query deparsing does not hit
+// `ORDER BY "<col>" is ambiguous` against `table.*`.
 function timelineTimestamp(conn: Knex | Knex.Transaction, column: string, alias: string): Knex.Raw {
   return conn.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, [column, alias]);
 }
@@ -128,12 +144,13 @@ export async function readTicketActivity(
 
   let q = tenantScopedTable(knex, 'ticket_audit_logs', tenant)
     .where({ ticket_id: ticketId })
-    .select('ticket_audit_logs.*', timelineTimestamp(knex, 'ticket_audit_logs.occurred_at', 'occurred_at'))
+    .select('ticket_audit_logs.*', timelineTimestamp(knex, 'ticket_audit_logs.occurred_at', 'occurred_at_iso'))
     .orderBy([
       { column: 'ticket_audit_logs.occurred_at', order: 'desc' },
       { column: 'audit_id', order: 'desc' },
     ]);
 
+  q = q.whereRaw('?', [mainStreamActivitySql(knex, tenant)]);
   const audience = opts.internalReaderId ? admitInternalReaderAudienceSql(knex, tenant, opts.internalReaderId) : null;
   if (audience) q = q.whereRaw('?', [activityVisibleToInternalReaderSql(knex, audience)]);
   // Read-side filtering also covers existing audit rows and removed links. No
@@ -171,10 +188,12 @@ function normalizeActivityRow(row: Record<string, unknown>): TicketActivityRow {
     actor_reference_id: (row.actor_reference_id as string | null) ?? null,
     actor_organization_name: (row.actor_organization_name as string | null) ?? null,
     source: row.source as string,
-    occurred_at:
-      row.occurred_at instanceof Date
-        ? row.occurred_at.toISOString()
-        : (row.occurred_at as string),
+    occurred_at: (() => {
+      const rawOccurredAt = row.occurred_at_iso ?? row.occurred_at;
+      return rawOccurredAt instanceof Date
+        ? rawOccurredAt.toISOString()
+        : (rawOccurredAt as string);
+    })(),
     changes:
       typeof changes === 'string' ? (JSON.parse(changes) as TicketActivityChanges) : (changes ?? {}),
     details:
@@ -309,7 +328,8 @@ export async function buildUnifiedTicketTimeline(
 
   let commentQuery = tenantScopedTable(knex, 'comments', tenant)
     .where({ ticket_id: ticketId })
-    .select('comments.*', timelineTimestamp(knex, 'comments.created_at', 'created_at'));
+    .whereRaw('?', [mainStreamCommentSql(knex, 'comments')])
+    .select('comments.*', timelineTimestamp(knex, 'comments.created_at', 'created_at_iso'));
   if (!includeInternal) {
     commentQuery = commentQuery.where((qb) =>
       qb.where('is_internal', false).orWhereNull('is_internal'),
@@ -327,15 +347,18 @@ export async function buildUnifiedTicketTimeline(
   }));
 
   const commentEntries: TicketTimelineEntry[] = commentRows.map((row) => {
+    const { created_at_iso: createdAtIso, ...rest } = row;
+    const rawCreatedAt = createdAtIso ?? rest.created_at;
     const createdAt =
-      row.created_at instanceof Date
-        ? row.created_at.toISOString()
-        : (row.created_at as string);
+      rawCreatedAt instanceof Date
+        ? rawCreatedAt.toISOString()
+        : (rawCreatedAt as string);
+    const comment = createdAtIso !== undefined ? { ...rest, created_at: createdAt } : rest;
     return {
       type: 'comment',
       occurredAt: createdAt,
       sortId: (row.comment_id as string) ?? '',
-      comment: row,
+      comment,
     };
   });
 

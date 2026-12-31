@@ -151,6 +151,36 @@ async function addResource(db: Knex, tenantId: string, ticketId: string, assigne
   });
 }
 
+async function createContact(
+  db: Knex,
+  tenantId: string,
+  options: { email?: string | null; full_name?: string | null; is_inactive?: boolean } = {}
+): Promise<string> {
+  const clientId = uuidv4();
+  const contactId = uuidv4();
+  const now = new Date().toISOString();
+  await tenantTable(db, tenantId, 'clients').insert({
+    client_id: clientId,
+    client_name: `Contact Client ${clientId.slice(0, 8)}`,
+    tenant: tenantId,
+    billing_cycle: 'monthly',
+    is_tax_exempt: false,
+    url: '',
+    created_at: now,
+    updated_at: now,
+    is_inactive: false,
+  });
+  await tenantTable(db, tenantId, 'contacts').insert({
+    contact_name_id: contactId,
+    tenant: tenantId,
+    client_id: clientId,
+    full_name: options.full_name === undefined ? 'Test Contact' : options.full_name,
+    email: options.email === undefined ? `contact-${contactId.slice(0, 8)}@example.com` : options.email,
+    is_inactive: options.is_inactive ?? false,
+  });
+  return contactId;
+}
+
 const emails = (list: Array<{ email: string }> | undefined) => (list ?? []).map((r) => r.email);
 
 describe('email.send internal recipients (DB-backed)', () => {
@@ -357,6 +387,77 @@ describe('email.send internal recipients (DB-backed)', () => {
     const ticket = await createTicket(db, tid, runtimeState.actorUserId, lead);
     runtimeState.deniedPermissions.add('ticket:read');
     await expect(sendEmail({ ticket_id: ticket })).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+    expect(runtimeState.sent).toHaveLength(0);
+    await expect(sendEmail({ to: [{ email: 'a@example.com' }] })).resolves.toMatchObject({ status: 'sent' });
+  });
+
+  it('T17: contacts resolves tenant-scoped contact UUIDs into To with display names and case-insensitive deduplication', async () => {
+    const tid = runtimeState.tenantId;
+    const c1 = await createContact(db, tid, { email: 'manager@acme.example', full_name: 'Pat Manager' });
+    const c2 = await createContact(db, tid, { email: 'exec@acme.example', full_name: 'Alex Exec' });
+    const out = await sendEmail({
+      contacts: [c1, c2, c1],
+      cc: [{ email: 'MANAGER@acme.example' }, { email: 'cc@acme.example' }],
+      bcc: [{ email: 'EXEC@acme.example' }, { email: 'bcc@acme.example' }],
+    });
+    expect(out.status).toBe('sent');
+    expect(runtimeState.sent[0].to).toEqual([
+      { email: 'manager@acme.example', name: 'Pat Manager' },
+      { email: 'exec@acme.example', name: 'Alex Exec' },
+    ]);
+    expect(emails(runtimeState.sent[0].cc)).toEqual(['cc@acme.example']);
+    expect(emails(runtimeState.sent[0].bcc)).toEqual(['bcc@acme.example']);
+  });
+
+  it('T18: a contact ID from another tenant or unknown UUID fails with NOT_FOUND before sending', async () => {
+    const other = await createTenant(db, 'Other Tenant');
+    const foreignContact = await createContact(db, other, { email: 'foreign@other.example', full_name: 'Foreign' });
+    await expect(sendEmail({ contacts: [foreignContact] })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      details: { missing_contact_ids: [foreignContact] },
+    });
+    const missing = uuidv4();
+    await expect(sendEmail({ contacts: [missing], to: [{ email: 'safe@acme.example' }] })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      details: { missing_contact_ids: [missing] },
+    });
+    expect(runtimeState.sent).toHaveLength(0);
+  });
+
+  it('T19: inactive and email-less contacts are skipped and honor on_no_recipients error vs skip', async () => {
+    const tid = runtimeState.tenantId;
+    const inactive = await createContact(db, tid, { email: 'inactive@acme.example', is_inactive: true });
+    const noEmail = await createContact(db, tid, { email: '   ' });
+    const active = await createContact(db, tid, { email: 'active@acme.example', full_name: 'Active Contact' });
+
+    // Mixed active + inactive/no-email delivers to active contact.
+    await sendEmail({ contacts: [inactive, noEmail, active] });
+    expect(runtimeState.sent[0].to).toEqual([{ email: 'active@acme.example', name: 'Active Contact' }]);
+    runtimeState.sent.length = 0;
+
+    // Only undeliverable contacts -> NO_RECIPIENTS under default error policy.
+    await expect(sendEmail({ contacts: [inactive, noEmail] })).rejects.toMatchObject({
+      code: 'NO_RECIPIENTS',
+      details: {
+        skipped_contacts: [
+          { contact_id: inactive, reason: 'inactive' },
+          { contact_id: noEmail, reason: 'no_email' },
+        ],
+      },
+    });
+    expect(runtimeState.sent).toHaveLength(0);
+
+    // Under skip policy -> succeeds with status skipped.
+    const skipped = await sendEmail({ contacts: [inactive, noEmail], on_no_recipients: 'skip' });
+    expect(skipped).toMatchObject({ success: true, status: 'skipped', message_id: null });
+    expect(runtimeState.sent).toHaveLength(0);
+  });
+
+  it('T20: contact:read is required only when contacts is set', async () => {
+    const tid = runtimeState.tenantId;
+    const contact = await createContact(db, tid, { email: 'mgr@acme.example' });
+    runtimeState.deniedPermissions.add('contact:read');
+    await expect(sendEmail({ contacts: [contact] })).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
     expect(runtimeState.sent).toHaveLength(0);
     await expect(sendEmail({ to: [{ email: 'a@example.com' }] })).resolves.toMatchObject({ status: 'sent' });
   });

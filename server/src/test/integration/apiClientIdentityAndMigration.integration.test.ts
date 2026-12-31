@@ -57,7 +57,7 @@ async function insertClient(tenantId: string, clientId: string): Promise<void> {
 
 async function insertContact(
   tenantId: string,
-  contact: { contact_name_id: string; client_id: string | null; portal_visibility_group_id?: string | null }
+  contact: { contact_name_id: string; client_id: string | null }
 ): Promise<void> {
   await unscopedRows('contacts').insert({
     tenant: tenantId,
@@ -65,7 +65,6 @@ async function insertContact(
     client_id: contact.client_id,
     full_name: `Contact ${contact.contact_name_id.slice(0, 8)}`,
     email: `contact-${contact.contact_name_id.slice(0, 8)}@example.com`,
-    portal_visibility_group_id: contact.portal_visibility_group_id ?? null,
   });
 }
 

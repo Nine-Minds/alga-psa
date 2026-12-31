@@ -183,7 +183,7 @@ describe('TaskDocumentsSimple document creation', () => {
     const { container } = render(<TaskDocumentsSimple taskId="task-1" onDocumentAdded={onDocumentAdded} />);
     fireEvent.click(container.querySelector('#task-documents-create-new-btn')!);
     fireEvent.click(await screen.findByText('Confirm folder'));
-    fireEvent.change(screen.getByPlaceholderText('Document Name'), { target: { value: 'Task reference' } });
+    fireEvent.change(screen.getByPlaceholderText('Document name'), { target: { value: 'Task reference' } });
     return { container, onDocumentAdded };
   };
 
@@ -193,7 +193,7 @@ describe('TaskDocumentsSimple document creation', () => {
     await waitFor(() => expect(onDocumentAdded).toHaveBeenCalledWith({
       document_id: 'created-document', document_name: 'Task reference', type: 'block',
     }));
-    await waitFor(() => expect(screen.queryByPlaceholderText('Document Name')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByPlaceholderText('Document name')).not.toBeInTheDocument());
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(createBlockDocument).toHaveBeenCalledWith(expect.objectContaining({ entityId: 'task-1', entityType: 'project_task' }));
   });
@@ -201,8 +201,8 @@ describe('TaskDocumentsSimple document creation', () => {
   it('still asks before discarding a new document that has not been saved', async () => {
     const { container } = await openNamedDocument();
     fireEvent.click(container.querySelector('#task-document-cancel-btn')!);
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Unsaved Changes');
-    expect(screen.getByPlaceholderText('Document Name')).toHaveValue('Task reference');
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Unsaved changes');
+    expect(screen.getByPlaceholderText('Document name')).toHaveValue('Task reference');
     expect(createBlockDocument).not.toHaveBeenCalled();
   });
 });

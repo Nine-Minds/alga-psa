@@ -44,6 +44,10 @@ const TEMPLATES = [
         title: 'Cotação {{quoteNumber}} aceita',
         message: '{{clientName}} aceitou a cotação {{quoteNumber}} no valor de {{quoteTotal}}. {{signerSummary}}',
       },
+      af: {
+        title: 'Kwotasie {{quoteNumber}} aanvaar',
+        message: '{{clientName}} het kwotasie {{quoteNumber}} vir {{quoteTotal}} aanvaar. {{signerSummary}}',
+      },
       sv: {
         title: 'Offert {{quoteNumber}} accepterad',
         message: '{{clientName}} accepterade offert {{quoteNumber}} för {{quoteTotal}}. {{signerSummary}}',
@@ -85,6 +89,10 @@ const TEMPLATES = [
       pt: {
         title: 'Cotação {{quoteNumber}} rejeitada',
         message: '{{clientName}} rejeitou a cotação {{quoteNumber}} no valor de {{quoteTotal}}. Motivo: {{rejectionReason}}',
+      },
+      af: {
+        title: 'Kwotasie {{quoteNumber}} verwerp',
+        message: '{{clientName}} het kwotasie {{quoteNumber}} vir {{quoteTotal}} verwerp. Rede: {{rejectionReason}}',
       },
       sv: {
         title: 'Offert {{quoteNumber}} avvisad',

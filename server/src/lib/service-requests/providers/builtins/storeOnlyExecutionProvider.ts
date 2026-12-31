@@ -13,7 +13,7 @@ import type { ServiceRequestExecutionProvider } from '../contracts';
  */
 export const storeOnlyExecutionProvider: ServiceRequestExecutionProvider = {
   key: 'store-only',
-  displayName: 'Store Only',
+  displayName: 'Store only',
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.STORE_ONLY,
   validateConfig() {
     return {

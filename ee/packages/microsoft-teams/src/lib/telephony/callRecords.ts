@@ -150,7 +150,9 @@ export function mapTeamsCallRecordToCanonical(record: GraphCallRecord | null): M
     organizerUserId: record.organizer?.user?.id ?? userIdOf(pstnSession?.callee) ?? null,
     startedAt: record.startDateTime ?? null,
     endedAt: record.endDateTime ?? null,
-    durationSeconds,
+    // A missed call has no talk time, whatever the ring itself took: the
+    // journal must not read as a minute of conversation that never happened.
+    durationSeconds: direction === 'missed' ? 0 : durationSeconds,
     modality,
     raw: record as Record<string, unknown>,
   };

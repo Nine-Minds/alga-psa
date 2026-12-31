@@ -25,7 +25,8 @@ export type SearchTypeAuthorizerKind =
   | 'schedule_entry'
   | 'kb_article'
   | 'workflow_task'
-  | 'status';
+  | 'status'
+  | 'service_request_submission';
 
 export interface SearchTypePortalPolicy {
   /** Whether a client-portal principal may query this object type at all. */
@@ -207,11 +208,11 @@ export const SEARCH_TYPE_POLICY: Readonly<Record<SearchObjectType, SearchTypePol
     authorize: 'permissionOnly',
   },
   service_request_submission: {
-    resource: 'service_request',
+    resource: 'service_request_submission',
     ownership: 'client-owned',
     permission: 'service_request:read',
-    portal: { allowed: true, reason: 'Scoped to own client via strict client_scope_id.' },
-    authorize: 'clientOwned',
+    portal: { allowed: true, reason: 'Authorized via the service request submission read scope (portal visibility + bundle rules + field projection).' },
+    authorize: 'service_request_submission',
   },
   service_request_definition: {
     resource: 'service_request',

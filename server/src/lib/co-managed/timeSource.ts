@@ -7,7 +7,7 @@ import { registerTimeSource } from '@alga-psa/scheduling/lib/timeSource';
 import type { TimeSource, TimeSourceContext, TimeSourceValue } from '@alga-psa/scheduling/lib/timeSource';
 import { timeSheetActionErrorFrom } from '@alga-psa/scheduling/actions/timeSheetActionErrors';
 import { startSession, StopwatchConflictError } from '@alga-psa/scheduling/lib/stopwatch/stopwatchCore';
-import { publishPersistedTimeEntryEvents } from '@alga-psa/scheduling/lib/timeEntryWriteCore';
+import { assertTimeEntryDeletableInTrx, publishPersistedTimeEntryEvents } from '@alga-psa/scheduling/lib/timeEntryWriteCore';
 import {
   CoManagedSharedWorkError, hasEffectiveSharedGrant, isCoManagedUuid, loadCoManagedLocalWorkReference, lockTimeEntryBillingMode, readTimeEntryBillingMode,
   resolveCoManagedTimeWorkItem, retainCoManagedTimeParticipation, withCoManagedCustomerProject, withCoManagedCustomerTicket,
@@ -47,23 +47,34 @@ async function loadUser(db: Knex, tenant: string, userId?: string): Promise<any 
 
 type SaveInput = CoManagedTimeEntryInput & { stopwatch_session_id?: string | null };
 
-/** Customer-side operational admission: the customer's own native work, authorized by customer-local authority. */
+/** Customer-side operational admission: enumerates all live relationships and requires an effective shared grant
+ * inside the admitted customer boundary before returning a hit; otherwise returns null (miss) so native rules apply (F009). */
 async function admitOperational(db: Knex, user: any, tenant: string, entry: SaveInput): Promise<{ name: string | null } | null> {
   if (!['ticket', 'project_task'].includes(entry.work_item_type) || entry.service_id?.trim()) return null;
+  if (!isCoManagedUuid(entry.work_item_id)) return null;
   let actor;
   try { actor = await coManagedBrowserActor(user, tenant); } catch { return null; }
   const kind = entry.work_item_type as 'ticket' | 'project_task';
   const boundary = kind === 'ticket' ? withCoManagedCustomerTicket : withCoManagedCustomerProject;
-  // The customer boundary is keyed by the tenant's own relationship row. A workspace with no live relationship has no
-  // co-managed time to own: native decides. Authority below stays the customer's local RBAC on its own ticket/task.
-  const relationship = await tenantDb(db, tenant).table('co_management_relationships').where({ state: 'active' }).whereNull('ended_at').first('relationship_id');
-  if (!relationship) return null;
-  try {
-    return await boundary(db, actor, { kind, id: entry.work_item_id, tenant, relationshipId: relationship.relationship_id } as any, 'update', async context => ({ name: null as string | null, redacted: context.redactedFields }));
-  } catch (error) {
-    if (error instanceof CoManagedSharedWorkError) return null; // not shared customer work: native decides (and asks for a service)
-    throw error;
+  const relationships = await tenantDb(db, tenant).table('co_management_relationships')
+    .where({ state: 'active' }).whereNull('ended_at').select('relationship_id');
+  for (const { relationship_id: relationshipId } of relationships) {
+    try {
+      const admitted = await boundary(
+        db,
+        actor,
+        { kind, id: entry.work_item_id, tenant, relationshipId } as any,
+        'update',
+        async context => (await hasEffectiveSharedGrant(context.trx, context.resource))
+          ? { name: null as string | null, redacted: context.redactedFields }
+          : null,
+      );
+      if (admitted) return admitted;
+    } catch (error) {
+      if (!(error instanceof CoManagedSharedWorkError)) throw error;
+    }
   }
+  return null;
 }
 
 /**
@@ -174,10 +185,10 @@ export function createCoManagedTimeSource(): TimeSource {
       removeCore: async (trx, ctx, tenant, entryId, options) => {
         if (!isCoManagedUuid(entryId) || !(await participates(tenant))) return COMMANDS_MISS;
         const db = tenantDb(trx, tenant) as any;
-        const row = await db.table('time_entries').where({ entry_id: entryId }).first();
-        if (!row || (row.work_item_type !== COMMERCIAL_WORK && row.billing_mode !== 'operational')) return COMMANDS_MISS;
-        if (options?.guard) await options.guard(row);
-        if (row.invoiced) throw new Error('This time entry has already been invoiced and cannot be modified.');
+        const peek = await db.table('time_entries').where({ entry_id: entryId }).first('work_item_type', 'billing_mode');
+        if (!peek || (peek.work_item_type !== COMMERCIAL_WORK && peek.billing_mode !== 'operational')) return COMMANDS_MISS;
+        // Enforce the exact same shared-core immutable-sheet, approved-entry, and invoiced invariants (F012).
+        const row = await assertTimeEntryDeletableInTrx(trx, tenant, entryId, options);
         // Neither mode ever drew a bucket or an hour block (no client resolves for co_managed, no service for operational),
         // so there is nothing to reverse. The provenance row restricts the entry, so it goes first.
         // write-admission: exempt — provenance row of the entry being removed, deleted inside the admitted removeCore transaction

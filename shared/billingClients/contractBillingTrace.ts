@@ -21,14 +21,13 @@ import {
 import { ensureClientDefaultBillingProfile } from './billingProfiles';
 import { resolveBucketForLine } from './bucketUsageService';
 import { effectiveBillingCadence } from './clientCadenceFrequencyRule';
-import { getClientBillingCycle } from './clientCadenceLineFrequency';
 import {
   buildInvoiceProfileScope,
   describeInvoiceProfileLanding,
   type InvoiceProfileScope,
 } from './invoiceProfileScope';
 import { dueDateForPaymentTerms } from './paymentDueDate';
-import { paymentTermDays, type PaymentTerms } from './paymentPreferences';
+import { paymentTermDays } from './paymentPreferences';
 
 /**
  * Contract billing traceability: which billing profile(s) bill a contract, the
@@ -90,11 +89,6 @@ export interface BuildContractBillingTraceInput {
   currencyCode: string;
   /** `contracts.billing_frequency`; used for cadence only when the contract has no lines. */
   contractBillingFrequency?: string | null;
-  /**
-   * `clients.billing_cycle` of the client being billed. The cadence every
-   * client-cadence line is billed on, whatever its stored frequency says.
-   */
-  clientBillingCycle?: string | null;
   clientDefaultBillingProfileId: string;
   /** `listSeparatelyBillingProfiles` ids for the client (active, `bills_separately`). */
   separatelyBillingProfileIds: string[];
@@ -237,13 +231,6 @@ function requireIdentity(input: Pick<BuildContractBillingTraceInput, 'identities
   return identity;
 }
 
-// The trace's terms vocabulary and the engine's must be the same set, in both
-// directions: a term the engine bills under must be representable here, and the
-// trace must not name a term the engine cannot bill.
-type Equals<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-const TRACE_TERMS_MATCH_ENGINE: Equals<ContractBillingTraceTerms['value'], PaymentTerms> = true;
-void TRACE_TERMS_MATCH_ENGINE;
-
 /** The engine's terms tier, in the trace's vocabulary (`system` is the Net 30 fallback). */
 const TERMS_SOURCE: Record<PaymentTermsSource, ContractBillingTraceTermsSource> = {
   profile: 'profile',
@@ -259,10 +246,13 @@ function buildTerms(identity: EffectiveBillingIdentity, asOf: ISO8601String): Co
   return {
     value: identity.paymentTerms,
     source: TERMS_SOURCE[identity.paymentTermsSource],
-    days: paymentTermDays(identity.paymentTerms),
+    ...(identity.paymentTerm && { name: identity.paymentTerm.name }),
+    days: identity.paymentTerm
+      ? identity.paymentTerm.rule.kind === 'days' ? identity.paymentTerm.rule.days : null
+      : paymentTermDays(identity.paymentTerms),
     dueDateExample: {
       invoiceDate: asOf,
-      dueDate: dueDateForPaymentTerms(asOf, identity.paymentTerms),
+      dueDate: dueDateForPaymentTerms(asOf, identity.paymentTerm?.rule ?? identity.paymentTerms),
     },
   };
 }
@@ -277,14 +267,7 @@ function buildFields(
     key: ContractBillingTraceField['key'],
     value: string | null,
     source: ContractBillingTraceField['source'],
-    applied?: boolean,
-  ): ContractBillingTraceField => ({
-    key,
-    label: ENGLISH_LABELS[key],
-    value,
-    source,
-    ...(applied === undefined ? {} : { applied }),
-  });
+  ): ContractBillingTraceField => ({ key, label: ENGLISH_LABELS[key], value, source });
 
   return [
     field('bill_to', identity.billToName, origin('bill_to_name')),
@@ -298,8 +281,7 @@ function buildFields(
     field('po_number', identity.poNumber, 'profile'),
     field('currency', currencyCode, 'contract'),
     field('cadence', cadence, 'contract'),
-    // Invoice generation never reads the profile billing cycle.
-    field('profile_billing_cycle', identity.billingCycle, origin('billing_cycle'), false),
+    field('profile_billing_cycle', identity.billingCycle, origin('billing_cycle')),
   ];
 }
 
@@ -353,13 +335,17 @@ export function buildContractBillingTrace(input: BuildContractBillingTraceInput)
     const entry = grouped.get(resolved.billingProfileId) ?? { lineCount: 0, source, frequencies: new Set<string>() };
     if (line) {
       entry.lineCount += 1;
-      // The cadence the line is BILLED on: the client's cycle under client
-      // cadence, the stored frequency only when the contract owns the cadence.
+      // The cadence the line is BILLED on: the cycle of the profile whose
+      // invoice carries it (the client's unless that profile sets its own) under
+      // client cadence, the stored frequency only when the contract owns the cadence.
       // Reading the stored column here printed one answer on this panel and
       // another on the same screen's line cards for a legacy mismatch.
       const cadence = effectiveBillingCadence(
         { cadence_owner: line.cadenceOwner, billing_frequency: line.billingFrequency },
-        input.clientBillingCycle,
+        requireIdentity(
+          input,
+          resolveTraceInvoiceLanding(input, resolved.billingProfileId).invoiceProfileId,
+        ).billingCycle,
       );
       if (cadence) entry.frequencies.add(cadence);
     }
@@ -469,9 +455,25 @@ export function buildContractBillingTrace(input: BuildContractBillingTraceInput)
     });
   }
 
+  const profileRef = (billingProfileId: string) => {
+    const { name, isActive, isDefault } = requireProfile(billingProfileId);
+    return { billingProfileId, name, isActive, isDefault };
+  };
   const primary = profiles[0];
   return {
     asOf: input.asOf,
+    lines: resolutions.flatMap(({ line, resolved }) => {
+      if (!line) return [];
+      const landing = resolveTraceInvoiceLanding(input, resolved.billingProfileId);
+      return [{
+        contractLineId: line.contractLineId,
+        contractLineName: line.contractLineName ?? null,
+        billingProfile: profileRef(resolved.billingProfileId),
+        source: resolved.source as ContractBillingTraceProfileSource,
+        invoiceProfile: profileRef(landing.invoiceProfileId),
+        invoiceReason: landing.reason,
+      }];
+    }),
     profiles,
     terms: primary.terms,
     fields: primary.fields,
@@ -537,7 +539,7 @@ export async function loadContractBillingTrace(
   const [lineRows, profileRows] = await Promise.all([
     db
       .table('contract_lines')
-      .where({ contract_id: options.contractId })
+      .where({ contract_id: options.contractId, is_active: true })
       .orderBy('display_order', 'asc')
       .select('contract_line_id', 'contract_line_name', 'billing_profile_id', 'billing_frequency', 'cadence_owner'),
     db
@@ -679,8 +681,6 @@ export async function loadContractBillingTrace(
     asOf,
     currencyCode: contract.currency_code ?? 'USD',
     contractBillingFrequency: contract.billing_frequency ?? null,
-    // Client-cadence lines are billed on this, not on their stored frequency.
-    clientBillingCycle: await getClientBillingCycle(knex, tenant, clientId),
     ...base,
     lines,
     profiles,

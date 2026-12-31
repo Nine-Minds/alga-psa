@@ -276,7 +276,9 @@ describe.each(['REST', 'cached'])('%s team assignment with real close rules', su
       (expectedPrincipal === lead ? [member] : [lead, member]).sort(),
     );
     expect(resources.every(row => row.assigned_to === expectedPrincipal && row.role === 'team_member')).toBe(true);
-    expect(state.events.filter(event => event.eventType === 'TICKET_CLOSED' && event.payload.ticketId === master)).toHaveLength(1);
+    const closes = state.events.filter(event => event.eventType === 'TICKET_CLOSED' && event.payload.ticketId === master);
+    expect(closes).toHaveLength(1);
+    expect(closes[0].payload.changes.status_id).toMatchObject({ new: closedStatus });
   });
 
   it('rolls back the resolved team and resources when another close rule fails', async () => {

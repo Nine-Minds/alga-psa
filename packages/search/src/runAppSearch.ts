@@ -12,6 +12,8 @@ import {
   attachResolvedPolicySubject,
   clientIdsForObjectType,
   resolveSearchAclPrincipal,
+  prepareSearchVisibility,
+  prepareSearchServiceRequests,
   verifyResultVisibility,
   type ClientAccess,
   type SearchAclPrincipal,
@@ -26,17 +28,17 @@ import {
 } from './policy';
 import {
   encodeSearchCursor,
+  decodeSearchCursor,
   runSearchPage,
+  runSearchQuery,
   type SearchIndexHit,
   type SearchQueryOptions,
 } from './query';
 import {
   searchAppResultSchema,
-  searchTypeaheadResultSchema,
   type SearchAppInput,
   type SearchAppResult,
   type SearchResultRow,
-  type SearchTypeaheadResult,
 } from './actions/searchActionShared';
 
 export {
@@ -262,6 +264,12 @@ export function intersectClientAccess(a: ClientAccess, b: ClientAccess): ClientA
   };
 }
 
+/**
+ * Policy lookups that threw while a request's principal was resolved. The principal is
+ * already fail-closed; a search also reports the fault instead of an empty result set.
+ */
+const resolutionFaults = new WeakMap<AuthorizationRequestCache, unknown>();
+
 function failClosedPrincipal(user: Pick<IUserWithRoles, 'user_id' | 'tenant' | 'user_type'>): SearchAclPrincipal {
   return {
     userId: user.user_id,
@@ -283,6 +291,10 @@ function failClosedPrincipal(user: Pick<IUserWithRoles, 'user_id' | 'tenant' | '
  * through the authorization subject resolver and their bundle rules (`resolveReadableScope`).
  * Any scope/rule-load failure fails closed (`{ mode: 'denied' }`) rather than falling back to
  * `{ mode: 'all' }`.
+ *
+ * It carries client and board limits only. Relationship rules (`own`, `assigned`, `managed`,
+ * `same_team`, ...) and contact visibility are not in it, so it is not sufficient to read ticket
+ * rows: `prepareSearchVisibility` applies the ticket read policy.
  *
  * Unrestricted users stay on `{ mode: 'all' }`: in a tenant with no published bundle assignment the
  * cached tenant probe is the only query (no subject load, no rule load, no `clients` scan).
@@ -350,6 +362,7 @@ export async function resolveClientAccess(
 
     return access;
   } catch (error) {
+    if (requestCache) resolutionFaults.set(requestCache, error);
     logger.warn('[SearchACL] Failed to resolve readable scope; failing closed', {
       tenant,
       userId: user.user_id,
@@ -386,6 +399,7 @@ async function resolveSingleSubjectPrincipal(
   try {
     return await resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
   } catch (error) {
+    resolutionFaults.set(requestCache, error);
     logger.warn('[SearchACL] Failed to resolve search ACL principal; failing closed', {
       tenant,
       userId: user.user_id,
@@ -426,7 +440,13 @@ function intersectSearchPrincipals(
 
   // Choose the stricter audienceReader (null > seat > staff/undefined).
   let audienceReader = effective.audienceReader;
-  if (effective.audienceReader === null || via.audienceReader === null) {
+  if (
+    effective.audienceReader === null
+    || via.audienceReader === null
+    || (effective.audienceReader?.kind === 'seat'
+      && via.audienceReader?.kind === 'seat'
+      && effective.audienceReader.clientId !== via.audienceReader.clientId)
+  ) {
     audienceReader = null;
   } else if (via.audienceReader?.kind === 'seat') {
     audienceReader = via.audienceReader;
@@ -447,18 +467,37 @@ function intersectSearchPrincipals(
 
 /**
  * The ONE shared search-principal builder used by every `app_search_index` consumer
- * (`runAppSearch`, `runAppTypeaheadSearch`, REST `ApiSearchController`, smart search, and the
+ * (`runAppSearch`, `runAppTypeahead`, REST `ApiSearchController`, smart search, and the
  * chat search tool).
  *
  * Accepts either a plain `IUserWithRoles` or a full `SearchPrincipalContext` carrying `apiKeyId`
  * and `viaPrincipalUserId`. For act-as requests, intersects BOTH subjects' permissions, row
  * scopes, and canonical policy subjects. Fails closed on any scope or principal load fault.
+ *
+ * Client and board limits are not sufficient to read ticket rows, and the query layer returns none
+ * for this principal as is. A reader of tickets either goes through `runAppSearch`, or calls
+ * `prepareSearchVisibility`, or admits ticket IDs through the ticket read policy itself.
  */
 export async function resolveSearchPrincipal(
   knex: Knex,
   tenant: string,
   userOrContext: SearchPrincipalInput,
+  requestedTypes: readonly SearchObjectType[] = [],
   requestCache: AuthorizationRequestCache = new RequestLocalAuthorizationCache(),
+): Promise<SearchAclPrincipal> {
+  const principal = await resolveCombinedPrincipal(knex, tenant, userOrContext, requestCache);
+  if (requestedTypes.includes('service_request_submission') && !principal.scopeFault) {
+    const { effectiveUser } = normalizePrincipalContext(userOrContext);
+    await prepareSearchServiceRequests(knex, principal, effectiveUser, requestCache);
+  }
+  return principal;
+}
+
+async function resolveCombinedPrincipal(
+  knex: Knex,
+  tenant: string,
+  userOrContext: SearchPrincipalInput,
+  requestCache: AuthorizationRequestCache,
 ): Promise<SearchAclPrincipal> {
   const { effectiveUser, apiKeyId, viaPrincipalUserId, viaPrincipalUser } =
     normalizePrincipalContext(userOrContext);
@@ -478,6 +517,7 @@ export async function resolveSearchPrincipal(
     const viaPrincipal = await resolveSingleSubjectPrincipal(knex, tenant, resolvedViaUser, requestCache);
     return intersectSearchPrincipals(effectivePrincipal, viaPrincipal);
   } catch (error) {
+    resolutionFaults.set(requestCache, error);
     logger.warn('[SearchACL] Failed to resolve acting principal for search; failing closed', {
       tenant,
       userId: effectiveUser.user_id,
@@ -504,13 +544,17 @@ export function toSearchResultRow(
   };
 }
 
+/** The reader's translation for a title a field policy hides; asked for only when a page holds one. */
+export type HiddenTitleLabel = () => Promise<string>;
+
 /**
  * Core full-text search over `app_search_index`, shared by the in-app server action
  * (`searchAppAction`), the public REST endpoint (`GET /api/v1/search`), and chat search.
  *
- * Builds the principal once via `resolveSearchPrincipal`, constructs the pre-ranking authorized
- * & redacted relation via `buildAuthorizedSearchIndex`, executes one page+counts statement via
- * `runSearchPage`, and runs defense-in-depth `verifyResultVisibility`.
+ * Every decision is made before pages, counts and cursors are computed: the principal from
+ * `resolveSearchPrincipal`, the authorized and redacted relation from
+ * `buildAuthorizedSearchIndex`, and the source predicates from `prepareSearchVisibility`.
+ * Types whose verifier cannot compile to SQL are scanned over the whole match set.
  */
 export async function runAppSearch(
   knex: Knex,
@@ -518,10 +562,41 @@ export async function runAppSearch(
   userOrContext: SearchPrincipalInput,
   input: SearchAppInput,
   searchIndex?: SearchQueryOptions['searchIndex'],
+  hiddenTitle?: HiddenTitleLabel,
+): Promise<SearchAppResult> {
+  return runSearch(knex, tenant, userOrContext, input, { searchIndex, includeSnippets: true, mode: 'full' }, hiddenTitle);
+}
+
+/** Typeahead shares admission/counts/cursors and omits snippet work in SQL. */
+export async function runAppTypeahead(
+  knex: Knex,
+  tenant: string,
+  userOrContext: SearchPrincipalInput,
+  input: Pick<SearchAppInput, 'query' | 'types' | 'cursor'>,
+  searchIndex?: SearchQueryOptions['searchIndex'],
+  hiddenTitle?: HiddenTitleLabel,
+): Promise<SearchAppResult> {
+  const page = await runSearch(
+    knex, tenant, userOrContext, { ...input, limit: 5 },
+    { searchIndex, includeSnippets: false, mode: 'typeahead' }, hiddenTitle,
+  );
+  return { ...page, results: page.results.map((result) => ({ ...result, snippet: undefined })) };
+}
+
+async function runSearch(
+  knex: Knex,
+  tenant: string,
+  userOrContext: SearchPrincipalInput,
+  input: SearchAppInput,
+  projection: Pick<SearchQueryOptions, 'searchIndex' | 'includeSnippets'> & { mode: 'full' | 'typeahead' },
+  hiddenTitle?: HiddenTitleLabel,
 ): Promise<SearchAppResult> {
   const limit = normalizeLimit(input.limit);
   const requestedTypes = resolveAllowedTypes(input.types);
-  const acl = await resolveSearchPrincipal(knex, tenant, userOrContext);
+  const rankingAsOf = decodeSearchCursor(input.cursor)?.rankingAsOf ?? new Date().toISOString();
+  const requestCache = new RequestLocalAuthorizationCache();
+  const acl = await resolveSearchPrincipal(knex, tenant, userOrContext, [], requestCache);
+  if (resolutionFaults.has(requestCache)) throw resolutionFaults.get(requestCache);
   const permittedTypes = filterSearchableTypes(requestedTypes, acl);
 
   const authorized = await buildAuthorizedSearchIndex({
@@ -530,24 +605,66 @@ export async function runAppSearch(
     query: input.query,
     allowedTypes: permittedTypes,
     acl,
-    baseSearchIndex: searchIndex,
+    baseSearchIndex: projection.searchIndex,
+    mode: projection.mode,
+    requestCache,
   });
+  const allowedTypes = authorized.allowedTypes;
+  const identity = acl.policySubjects?.[0]?.user ?? normalizePrincipalContext(userOrContext).effectiveUser;
 
-  const { hits, countsByType: typeCounts } = await runSearchPage({
+  await prepareSearchVisibility(knex, acl, identity, allowedTypes, requestCache, authorized.decidedTypes);
+  const options: SearchQueryOptions = {
     knex,
     tenant,
     query: input.query,
-    allowedTypes: authorized.allowedTypes,
+    allowedTypes,
     limit: limit + 1,
     cursor: input.cursor,
     sort: input.sort,
-    includeSnippets: true,
+    includeSnippets: projection.includeSnippets,
     acl,
     searchIndex: authorized.searchIndex,
-  });
-
-  const visibleHits = await verifyResultVisibility(knex, acl, hits);
-  const pageHits = visibleHits.slice(0, limit);
+    rankingAsOf,
+  };
+  let hits: SearchIndexHit[];
+  let typeCounts: Record<SearchObjectType, number>;
+  const fallback = allowedTypes.filter(type => acl.fallbackTypes?.includes(type));
+  if (fallback.length === 0) {
+    ({ hits, countsByType: typeCounts } = await runSearchPage(options));
+  } else {
+    // Source verifiers that cannot compile must decide the complete match set before
+    // visible slots, counts and cursor boundaries are computed. Keep the redacted
+    // searchIndex and fixed ranking timestamp on every batch.
+    const compiledTypes = allowedTypes.filter(type => !fallback.includes(type));
+    const compiled = compiledTypes.length > 0
+      ? await runSearchPage({ ...options, allowedTypes: compiledTypes })
+      : { hits: [], countsByType: {} as Record<SearchObjectType, number> };
+    const admitted: SearchIndexHit[] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const batch = await runSearchQuery({ ...options, allowedTypes: fallback, limit: 100, cursor });
+      admitted.push(...await verifyResultVisibility(knex, acl, batch));
+      if (batch.length < 100) break;
+      cursor = encodeSearchCursor(batch[batch.length - 1], rankingAsOf);
+    }
+    typeCounts = { ...compiled.countsByType };
+    for (const hit of admitted) typeCounts[hit.type] = (typeCounts[hit.type] ?? 0) + 1;
+    const boundary = decodeSearchCursor(input.cursor);
+    const fallbackPage = admitted.filter(hit => !boundary || (input.sort === 'recent'
+      ? hit.updatedAt.toISOString() < boundary.updatedAt || (hit.updatedAt.toISOString() === boundary.updatedAt && hit.id > boundary.objectId)
+      : hit.score < boundary.score || (hit.score === boundary.score && (hit.updatedAt.toISOString() < boundary.updatedAt || (hit.updatedAt.toISOString() === boundary.updatedAt && hit.id > boundary.objectId)))));
+    hits = [...compiled.hits, ...fallbackPage].sort((left, right) =>
+      (input.sort === 'recent' ? 0 : right.score - left.score)
+      || right.updatedAt.getTime() - left.updatedAt.getTime()
+      || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0),
+    ).slice(0, limit + 1);
+  }
+  const visibleHits = hits;
+  let pageHits = visibleHits.slice(0, limit);
+  if (hiddenTitle && pageHits.some(hit => hit.titleHidden)) {
+    const title = await hiddenTitle();
+    pageHits = pageHits.map(hit => hit.titleHidden ? { ...hit, title } : hit);
+  }
   const groups = emptyGroups();
   for (const [type, count] of Object.entries(typeCounts) as Array<[SearchObjectType, number]>) {
     groups[type] = count;
@@ -559,58 +676,8 @@ export async function runAppSearch(
     results: pageHits.map(toSearchResultRow),
     groups,
     totalCount,
-    nextCursor: visibleHits.length > limit && lastHit ? encodeSearchCursor(lastHit) : undefined,
+    nextCursor: visibleHits.length > limit && lastHit ? encodeSearchCursor(lastHit, rankingAsOf) : undefined,
   };
 
   return searchAppResultSchema.parse(result) as SearchAppResult;
-}
-
-/**
- * Core typeahead search over `app_search_index`, sharing the exact same principal builder and
- * pre-ranking authorized relation as `runAppSearch` so typeahead and full search never disagree.
- */
-export async function runAppTypeaheadSearch(
-  knex: Knex,
-  tenant: string,
-  userOrContext: SearchPrincipalInput,
-  input: Pick<SearchAppInput, 'query' | 'types' | 'cursor'>,
-  searchIndex?: SearchQueryOptions['searchIndex'],
-): Promise<SearchTypeaheadResult> {
-  const requestedTypes = resolveAllowedTypes(input.types);
-  const acl = await resolveSearchPrincipal(knex, tenant, userOrContext);
-  const permittedTypes = filterSearchableTypes(requestedTypes, acl);
-
-  const authorized = await buildAuthorizedSearchIndex({
-    knex,
-    tenant,
-    query: input.query,
-    allowedTypes: permittedTypes,
-    acl,
-    baseSearchIndex: searchIndex,
-    mode: 'typeahead',
-  });
-
-  const { hits, countsByType } = await runSearchPage({
-    knex,
-    tenant,
-    query: input.query,
-    allowedTypes: authorized.allowedTypes,
-    limit: 5,
-    cursor: input.cursor,
-    includeSnippets: false,
-    acl,
-    searchIndex: authorized.searchIndex,
-  });
-
-  const visibleHits = await verifyResultVisibility(knex, acl, hits);
-  const totalCount = Object.values(countsByType).reduce((sum, value) => sum + value, 0);
-  const result: SearchTypeaheadResult = {
-    results: visibleHits.slice(0, 5).map((hit) => ({
-      ...toSearchResultRow(hit),
-      snippet: undefined,
-    })),
-    totalCount,
-  };
-
-  return searchTypeaheadResultSchema.parse(result) as SearchTypeaheadResult;
 }

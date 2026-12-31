@@ -65,6 +65,7 @@ const translate = (key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: translate }),
 }));
 
@@ -164,7 +165,7 @@ const renderUsageEditor = async () => {
       onServiceUpdated={vi.fn()}
     />
   );
-  await screen.findByText('Usage-Based Configuration');
+  await screen.findByText('Usage-based configuration');
 };
 
 const radio = (value: string): HTMLInputElement =>

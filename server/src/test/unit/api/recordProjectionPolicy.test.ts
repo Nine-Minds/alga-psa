@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import {
   ASSET_MAINTENANCE_SCHEDULE_SOURCE,
   ASSET_RECORD_SOURCE,
@@ -16,6 +17,19 @@ import {
 } from '@alga-psa/authorization/recordProjectionDescriptors';
 
 describe('source-aware record projection policy', () => {
+  it.each(['start_time', 'time_entries.end_time', 'values.billable_duration'])(
+    'withholds worked hours when %s is hidden', (field) => {
+      const entry = {
+        entry_id: 'entry-1', start_time: '2026-02-01T09:00:00Z', end_time: '2026-02-01T10:30:00Z',
+        billable_duration: 0, duration_hours: 1.5,
+      };
+      expect(projectReadableRecord('time_entry', entry, [])).toEqual(entry);
+      const projected = projectReadableRecord('time_entry', entry, [field]);
+      expect(projected).toHaveProperty('entry_id', entry.entry_id);
+      expect(projected).not.toHaveProperty('duration_hours');
+    },
+  );
+
   it('does not borrow an unrelated assignee decision for a comment author from the same user table', () => {
     const policy = createRecordProjectionPolicy(['tickets.assigned_to'], TICKET_RECORD_SOURCE);
     const author = { comment_id: 'comment-1', user_id: 'author-1', created_by: 'author-1', note: 'Visible note' };
@@ -95,6 +109,62 @@ describe('source-aware record projection policy', () => {
       .toEqual({ ticket_id: 't', attributes: null });
     expect(policy.project({ ticket_id: 't', watchers: ['private@example.test', null, ['private@example.test'], { email: 'private@example.test', entity_id: 'c' }] }, TICKET_RECORD_SOURCE))
       .toEqual({ ticket_id: 't', watchers: [{ entity_id: 'c' }] });
+  });
+
+  it('nulls derived asset owner, holder, and physical_location when their source fields are redacted', () => {
+    const asset = {
+      asset_id: 'asset-1',
+      name: 'Laptop',
+      ownership: 'client',
+      client_id: 'client-1',
+      client_name: 'Acme',
+      owner: { kind: 'client', client_id: 'client-1', name: 'Acme' },
+      holder_kind: 'contact',
+      holder_id: 'contact-1',
+      contact_name_id: 'contact-1',
+      contact_name: 'Jane Doe',
+      holder: { kind: 'contact', id: 'contact-1', name: 'Jane Doe', client_id: 'client-1' },
+      location_id: 'loc-1',
+      location: 'HQ',
+      physical_location: {
+        source: 'custody',
+        custody_id: 'cust-1',
+        custody_state: 'in_office',
+        stock_location_id: 'sl-1',
+        stock_location_name: 'Main Office',
+        bin: 'Shelf B3',
+        location_id: null,
+        location_name: null,
+        label: 'Main Office / Shelf B3',
+      },
+    };
+
+    for (const redaction of ['ownership', 'client_id', 'clients.client_name', 'client_name', 'owner']) {
+      const policy = createRecordProjectionPolicy([redaction], ASSET_RECORD_SOURCE);
+      const projected = policy.project(asset, ASSET_RECORD_SOURCE);
+      expect(projected?.owner, `redaction=${redaction}`).toBeNull();
+      expect(policy.readable('owner', ASSET_RECORD_SOURCE), `redaction=${redaction}`).toBe(false);
+      expect(projected?.holder, `redaction=${redaction}`).toEqual(asset.holder);
+      expect(projected?.physical_location, `redaction=${redaction}`).toEqual(asset.physical_location);
+    }
+
+    for (const redaction of ['holder_kind', 'holder_id', 'contact_name_id', 'contacts.full_name', 'holder']) {
+      const policy = createRecordProjectionPolicy([redaction], ASSET_RECORD_SOURCE);
+      const projected = policy.project(asset, ASSET_RECORD_SOURCE);
+      expect(projected?.holder, `redaction=${redaction}`).toBeNull();
+      expect(policy.readable('holder', ASSET_RECORD_SOURCE), `redaction=${redaction}`).toBe(false);
+      expect(projected?.owner, `redaction=${redaction}`).toEqual(asset.owner);
+      expect(projected?.physical_location, `redaction=${redaction}`).toEqual(asset.physical_location);
+    }
+
+    for (const redaction of ['location_id', 'location', 'asset_custody.bin', 'stock_locations.name', 'physical_location']) {
+      const policy = createRecordProjectionPolicy([redaction], ASSET_RECORD_SOURCE);
+      const projected = policy.project(asset, ASSET_RECORD_SOURCE);
+      expect(projected?.physical_location, `redaction=${redaction}`).toBeNull();
+      expect(policy.readable('physical_location', ASSET_RECORD_SOURCE), `redaction=${redaction}`).toBe(false);
+      expect(projected?.owner, `redaction=${redaction}`).toEqual(asset.owner);
+      expect(projected?.holder, `redaction=${redaction}`).toEqual(asset.holder);
+    }
   });
 
 });

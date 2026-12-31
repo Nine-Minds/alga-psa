@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { isClientUserType, isMspPrincipalUserType, type IUser } from '@alga-psa/types';
@@ -54,6 +55,7 @@ export async function assertContractLineMutationAuthorized(
     return;
   }
 
+  await lockTenantBilling(trx, tenant);
   const contract = await scoped.table('contracts')
     .where({ contract_id: contractId }).forShare().first('contract_id', 'owner_client_id');
   if (!contract) throw new ContractScopeError('Contract not found for the selected tenant.');

@@ -37,7 +37,10 @@ export function registerServiceRequestsV1Routes(
     zOpenApi.object({
       data: zOpenApi.object({
         submissionId: zOpenApi.string().uuid(),
-        executionStatus: zOpenApi.enum(['pending', 'succeeded', 'failed']),
+        // 'cancelled' reaches this endpoint through an idempotent replay: the MSP can
+        // retire a stored submission, and a repeated clientSubmissionKey returns it as it
+        // now stands.
+        executionStatus: zOpenApi.enum(['pending', 'succeeded', 'failed', 'cancelled']),
         ticketId: zOpenApi.string().uuid().nullable(),
       }),
     }),
