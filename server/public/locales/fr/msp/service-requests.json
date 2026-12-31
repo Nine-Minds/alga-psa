@@ -1020,6 +1020,10 @@
     "noAccess": {
       "title": "Vous ne pouvez pas soumettre de demandes de service",
       "description": "Soumettre une demande pour un contact client nécessite l'autorisation de créer des tickets et de consulter les clients et les contacts. Demandez à un administrateur de vous accorder l'accès."
-    }
+    },
+    "failedTitle": "Demande enregistrée, mais le traitement a échoué",
+    "failedBody": "La demande a été enregistrée, mais son traitement a échoué. Consultez les détails de soumission de la demande pour connaître la raison.",
+    "pendingTitle": "Demande enregistrée",
+    "pendingBody": "La demande a été enregistrée et est encore en cours de traitement."
   }
 }

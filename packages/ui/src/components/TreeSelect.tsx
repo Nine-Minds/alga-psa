@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useSyncExternalStore, useRef } from 'react';
+import React, { useState, useEffect, useId, useSyncExternalStore, useRef } from 'react';
 import * as RadixSelect from '@radix-ui/react-select';
 import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useModality } from './ModalityContext';
 import { AutomationProps } from '../ui-reflection/types';
 import { Button } from './Button';
 import { CreateButton } from './CreateButton';
+import { FormFieldBoundary, useFormFieldControl } from './FormFieldContext';
 import Spinner from './Spinner';
 import { useTranslation } from '../lib/i18n/client';
 
@@ -109,6 +110,9 @@ function TreeSelect<T extends string>({
   selectedPath,
 }: TreeSelectProps<T>): React.JSX.Element {
   const { t } = useTranslation();
+  const triggerId = useId();
+  const field = useFormFieldControl(triggerId);
+  const ownLabel = field.inField ? undefined : label;
   const { modal: parentModal } = useModality();
   const isClient = useIsClient();
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
@@ -578,10 +582,10 @@ function TreeSelect<T extends string>({
   // caused by Radix UI's useId() generating different IDs on server vs client
   if (!isClient) {
     return (
-      <div className={label ? 'mb-field' : ''}>
-        {label && (
+      <div className={ownLabel ? 'mb-field' : ''}>
+        {ownLabel && (
           <label className="block text-sm font-medium text-gray-700 mb-label">
-            {label}
+            {ownLabel}
           </label>
         )}
         <div className="relative">
@@ -602,10 +606,10 @@ function TreeSelect<T extends string>({
   }
 
   return (
-    <div className={label ? 'mb-field' : ''}>
-      {label && (
+    <div className={ownLabel ? 'mb-field' : ''}>
+      {ownLabel && (
         <label className="block text-sm font-medium text-gray-700 mb-label">
-          {label}
+          {ownLabel}
         </label>
       )}
       <div className="relative">
@@ -617,6 +621,7 @@ function TreeSelect<T extends string>({
           {...({ modal: isModal } as any)}
         >
           <RadixSelect.Trigger
+            {...(field.inField ? { id: triggerId, 'aria-labelledby': field.labelId, ...field.aria } : {})}
             className={`
               inline-flex items-center justify-between
               border border-border rounded-lg px-3 py-0.5
@@ -655,6 +660,7 @@ function TreeSelect<T extends string>({
             </div>
           </RadixSelect.Trigger>
 
+          <FormFieldBoundary>
           <RadixSelect.Portal>
             <RadixSelect.Content
               className={`overflow-hidden mt-1 z-[60] w-fit min-w-[200px] ${contentClassName}`}
@@ -741,6 +747,7 @@ function TreeSelect<T extends string>({
               )}
             </RadixSelect.Content>
           </RadixSelect.Portal>
+          </FormFieldBoundary>
         </RadixSelect.Root>
       </div>
     </div>
