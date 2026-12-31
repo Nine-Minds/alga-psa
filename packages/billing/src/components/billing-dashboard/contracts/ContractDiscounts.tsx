@@ -400,7 +400,7 @@ function ContractDiscountDialog({
       )}
     >
       <DialogContent>
-        <form id="contract-discount-form" onSubmit={handleSubmit} className="space-y-4">
+        <form id="contract-discount-form" onSubmit={handleSubmit} className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -421,7 +421,7 @@ function ContractDiscountDialog({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="contract-discount-type">
                 {t('contractDiscounts.fields.type', { defaultValue: 'Type' })}
@@ -462,7 +462,7 @@ function ContractDiscountDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="contract-discount-start-date">
                 {t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}
@@ -509,7 +509,7 @@ function ContractDiscountDialog({
             </p>}
           </div>}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="contract-discount-scope">
                 {t('contractDiscounts.fields.scope', { defaultValue: 'Scope' })}
@@ -562,7 +562,7 @@ function ContractDiscountDialog({
             </div>
           )}
 
-          <div className="flex items-center justify-between border-t pt-4">
+          <div className="flex items-center justify-between border-t pt-field">
             <Label htmlFor="contract-discount-active">
               {t('contractDiscounts.fields.active', { defaultValue: 'Active' })}
             </Label>

@@ -1493,7 +1493,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       <BentoTile id="contract-lines-tile">
         <LoadingIndicator
           layout="stacked"
-          className="py-6 text-muted-foreground"
+          className="py-empty text-muted-foreground"
           spinnerProps={{ size: 'md' }}
           text={t('contractLines.loading.contractLines', { defaultValue: 'Loading contract lines' })}
         />
@@ -1578,7 +1578,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         )}
 
         {contractLines.length === 0 && pendingLocationIds.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
+          <div className="text-center py-empty text-muted-foreground">
             <p>{t('contractLines.empty.noneAdded', { defaultValue: 'No contract lines added yet.' })}</p>
             <p className="text-sm mt-help">
               {t('contractLines.empty.selectAbove', { defaultValue: 'Select a contract line above to get started.' })}
@@ -1928,7 +1928,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                   {isExpanded && (
                     <div className="p-card bg-card border-t">
                       {isLoadingServices ? (
-                        <div className="flex items-center justify-center py-8 text-muted-foreground">
+                        <div className="flex items-center justify-center py-empty text-muted-foreground">
                           <LoadingIndicator
                             layout="inline"
                             spinnerProps={{ size: 'sm' }}
@@ -2360,7 +2360,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
                               {/* Fixed contract line - show info message */}
                               {line.contract_line_type === 'Fixed' && !services.some(service => service.service.item_kind === 'product' || service.typeConfig?.pricing_basis === 'unit' || service.configuration.configuration_type === 'Usage') && (
-                                <div className="col-span-2 space-y-head">
+                                <div className="md:col-span-2 space-y-head">
                                   <p className="text-sm text-muted-foreground">
                                     {t('contractLines.configuration.fixedInfo', {
                                       defaultValue: 'Fixed contract lines bill a flat recurring fee regardless of individual service rates.',
@@ -2382,7 +2382,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               )}
 
                               {editingLineId === line.contract_line_id && services.some(service => service.typeConfig?.pricing_basis === 'unit' || service.service.item_kind === 'product' || service.configuration.configuration_type === 'Usage') && (
-                                <div className="col-span-2">
+                                <div className="md:col-span-2">
                                   <Label htmlFor={`quantity-effective-${line.contract_line_id}`}>{t('contractLines.services.semanticsEffectiveFrom', {defaultValue: 'Service pricing and measurement changes effective from'})}</Label>
                                   <Input id={`quantity-effective-${line.contract_line_id}`} type="date" disabled={isSavingLine} value={effectiveBoundary} onChange={event => void handleEffectiveBoundaryChange(line.contract_line_id, event.target.value)} />
                                   <p className="text-sm text-muted-foreground">{t('contractLines.services.prospectiveSemanticsHelp', {defaultValue: 'Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.'})}</p>
@@ -2390,7 +2390,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               )}
                               {/* Usage contract line - show info message */}
                               {line.contract_line_type === 'Usage' && (
-                                <div className="col-span-2">
+                                <div className="md:col-span-2">
                                   <p className="text-sm text-muted-foreground">
                                     {t('contractLines.configuration.usageInfo', {
                                       defaultValue: 'Usage-based contract lines are configured per service with unit rates.',
@@ -2423,7 +2423,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               )}
                             </div>
                             {services.filter(s => s.configuration.configuration_type !== 'Bucket').length === 0 ? (
-                              <div className="text-center py-8 text-muted-foreground bg-muted rounded-lg border border-[rgb(var(--color-border-200))]">
+                              <div className="text-center p-empty text-muted-foreground bg-muted rounded-lg border border-[rgb(var(--color-border-200))]">
                                 <p className="text-sm">
                                   {t('contractLines.services.empty', {
                                     defaultValue: 'No services configured for this contract line.',
@@ -2892,7 +2892,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         isConfirming={isResettingLine}
         title={t('contractLines.actions.resetToStandard', { defaultValue: 'Reset to standard' })}
         message={
-          <div className="space-y-2">
+          <div className="space-y-text">
             <p>
               {t('contractLines.dialogs.confirmResetRate', {
                 defaultValue: 'Reset this line to the standard catalog rate? The stored custom rate will be removed.',

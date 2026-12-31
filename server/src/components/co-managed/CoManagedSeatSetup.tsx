@@ -223,7 +223,7 @@ export default function CoManagedSeatSetup({ clientId, idPrefix, available, purc
   );
 
   return (
-    <form id={`${idPrefix}-seat-setup`} className="space-y-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <form id={`${idPrefix}-seat-setup`} className="space-y-field" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       {error && <Alert variant="destructive"><AlertDescription id={`${idPrefix}-seat-error`}>{error}</AlertDescription></Alert>}
       {purchaseMessage && (phase.kind !== 'idle' || controller.previewProblem !== null) && (
         <Alert variant="destructive">
@@ -232,7 +232,7 @@ export default function CoManagedSeatSetup({ clientId, idPrefix, available, purc
         </Alert>
       )}
       {phase.kind !== 'idle' && intent.current && (
-        <div id={`${idPrefix}-seat-purchase`} role="status" className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-3 text-sm">
+        <div id={`${idPrefix}-seat-purchase`} role="status" className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm">
           <p>{phase.kind === 'waiting'
             ? (phase.exhausted
               ? t('coManaged.seat.purchase.stalled', { defaultValue: 'The new seats have not appeared yet. Check again shortly; you will not be charged twice.' })
@@ -242,7 +242,7 @@ export default function CoManagedSeatSetup({ clientId, idPrefix, available, purc
               : phase.kind === 'review'
                 ? t('coManaged.seat.purchase.review', { defaultValue: 'The pool has too few seats. Review the purchase to allocate {{count}} seats.', count: intent.current.seats })
                 : t('coManaged.seat.purchase.checking', { defaultValue: 'Checking the pool…' })}</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-toolbar">
             {phase.kind === 'waiting' && (
               <Button id={`${idPrefix}-seat-purchase-check`} type="button" variant="outline" disabled={pendingPurchaseBusy} onClick={() => void advance()}>
                 {t('coManaged.seat.purchase.check', { defaultValue: 'Check again' })}
@@ -263,13 +263,13 @@ export default function CoManagedSeatSetup({ clientId, idPrefix, available, purc
           </div>
         </div>
       )}
-      <fieldset disabled={busy || phase.kind !== 'idle'} className="space-y-4">
-        <div className="space-y-2">
+      <fieldset disabled={busy || phase.kind !== 'idle'} className="space-y-field">
+        <div className="space-y-label">
           <Label htmlFor={`${idPrefix}-seat-count`}>{t('coManaged.seat.setup.seats', { defaultValue: 'Number of seats' })}</Label>
           <NumericInput id={`${idPrefix}-seat-count`} required maxDecimals={0} min={1} max={purchaseOpen ? undefined : Math.max(1, available)} value={seats}
             onChange={setSeats} />
         </div>
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label>{t('coManaged.seat.setup.boards', { defaultValue: 'Boards in scope' })}</Label>
           <p className="text-sm text-muted-foreground">{t('coManaged.seat.setup.boardsHint', { defaultValue: 'Technicians see tickets of their company on these boards only.' })}</p>
           <CoManagedSeatBoardPicker idPrefix={idPrefix} boards={boards} value={scope} onChange={setScope} />

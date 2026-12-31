@@ -488,10 +488,10 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
 
   if (compact && !isExpanded) {
     return (
-      <Card className="border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3" data-testid={`${id}-row-${index}`}>
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+      <Card className="border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile" data-testid={`${id}-row-${index}`}>
+        <div className="flex flex-col gap-toolbar lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 space-y-fact">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <span className="chip-primary inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.08em]">
                 {summaryLabel}
               </span>
@@ -504,7 +504,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          <div className="flex flex-wrap items-center gap-toolbar lg:justify-end">
             <RadioGroup
               id={`${id}-default-${index}`}
               name={`${id}-default-email`}
@@ -578,7 +578,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
 
   return (
     <Card className="p-tile" data-testid={`${id}-row-${index}`}>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+      <div className="grid gap-block lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div>
           <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
             {t('contactEmailAddressesEditor.row.title', { number: index + 1, defaultValue: `Additional email ${index + 1}` })}
@@ -587,7 +587,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
             {t('contactEmailAddressesEditor.row.secondaryDescription', { defaultValue: 'Stored as a non-default email address' })}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+        <div className="flex flex-wrap items-center gap-toolbar lg:justify-end">
           <RadioGroup
             id={`${id}-default-expanded-${index}`}
             name={`${id}-default-email`}
@@ -659,7 +659,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
       </div>
 
       <div className="mt-head grid gap-field xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label htmlFor={`${id}-email-${index}`} className="block text-gray-700">
             {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}
           </Label>
@@ -673,7 +673,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
             disabled={disabled}
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label htmlFor={`${id}-type-${index}`} className="block text-gray-700">
             {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}
           </Label>
@@ -696,7 +696,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
             className="rounded-md"
           />
           {typeValue === 'custom' && (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor={`${id}-custom-type-${index}`} className="block text-[rgb(var(--color-text-700))]">
                 {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom email label' })}
               </Label>
@@ -1090,7 +1090,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
 
   return (
     <div ref={containerRef} className="space-y-head">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-field">
         <div>
           <Label className="text-sm font-medium text-gray-900">
             {t('contactEmailAddressesEditor.title', { defaultValue: 'Email addresses' })}
@@ -1111,7 +1111,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
       </div>
 
       <Card className="p-tile" data-testid={`${id}-primary-row`}>
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="grid gap-block lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div>
             <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
               {t('contactEmailAddressesEditor.primary.title', { defaultValue: 'Primary email' })}
@@ -1138,7 +1138,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
         </div>
 
         <div className="mt-head grid gap-field xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor={primaryEmailDomId} className="block text-gray-700">
               {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}
             </Label>
@@ -1164,7 +1164,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
               />
             )}
           </div>
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-primary-type`} className="block text-gray-700">
               {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}
             </Label>
@@ -1177,7 +1177,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
               className="rounded-md"
             />
             {primaryTypeValue === 'custom' && (
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor={`${id}-primary-custom-type`} className="block text-[rgb(var(--color-text-700))]">
                   {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom email label' })}
                 </Label>

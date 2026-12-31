@@ -560,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Reëlitems",
     "actions": {
       "addDiscount": "Voeg afslag by",
       "collapse": "Vou in",
