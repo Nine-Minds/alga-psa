@@ -59,10 +59,18 @@ export function acknowledgedRefundIdentity(payload: RefundCreateCommandPayload, 
   };
 }
 
-/** Stable observation identity across revisions of a snapshot reversal. */
+/** The provider reversal is stable within a tenant and connection, even when a row changes. */
 export function refundSnapshotReversalIdentity(evidence: RefundEvidence) {
-  if (!evidence.snapshotReversalId || !evidence.requestId) return;
-  return createHash('sha256').update(JSON.stringify([
+  if (!evidence.snapshotReversalId) return;
+  return createHash('sha256').update(evidence.snapshotReversalId).digest('hex');
+}
+
+export function matchesRefundSnapshotReversal(identity: unknown, evidence: RefundEvidence) {
+  const stable = refundSnapshotReversalIdentity(evidence);
+  if (!stable || typeof identity !== 'string') return false;
+  if (identity === stable) return true;
+  // Previously persisted reviews used the routed settlement context in their hash.
+  return evidence.requestId !== null && identity === createHash('sha256').update(JSON.stringify([
     evidence.snapshotReversalId, evidence.originalTransactionId, evidence.paymentId,
     evidence.requestId, evidence.amount, evidence.currency,
   ])).digest('hex');
@@ -138,6 +146,10 @@ export async function findConflictingRefundScopes(
         .orWhereRaw("outcome_evidence->>'transaction_id' = ?", [evidence.transactionId])
         .orWhereRaw("outcome_evidence->>'allocation_id' = ?", [evidence.allocationId]);
       if (evidence.refundId) query.orWhere({ remote_ref: evidence.refundId });
+      if (evidence.snapshotReversalId) query.orWhereRaw(
+        "(outcome_evidence->>'snapshot_reversal_id' = ? OR outcome_evidence->'contradictory_success'->>'snapshot_reversal_id' = ?)",
+        [evidence.snapshotReversalId, evidence.snapshotReversalId],
+      );
     }).select('command_id');
   const commands = await pay.commandOutbox()
     .where({ connection_id: connectionId, operation: ALGAPAY_OPERATION_REFUND_CREATE })
@@ -180,7 +192,9 @@ export async function findConflictingRefundScopes(
       unresolved: attempt.state === 'unknown' || attempt.state === 'processing' || Boolean(failure),
       strong: Object.entries(strongAnchors).some(([field, value]) => value && command.payload[field] === value) ||
         prior?.transaction_id === evidence.transactionId || prior?.allocation_id === evidence.allocationId ||
-        (evidence.refundId !== null && attempt.remote_ref === evidence.refundId),
+        (evidence.refundId !== null && attempt.remote_ref === evidence.refundId) ||
+        Boolean(evidence.snapshotReversalId && (prior?.snapshot_reversal_id === evidence.snapshotReversalId ||
+          (prior?.contradictory_success as Record<string, unknown> | undefined)?.snapshot_reversal_id === evidence.snapshotReversalId)),
       // Claiming a lease can precede transport authorization. The attempt's
       // transition out of reserved is committed before the worker may send.
       neverDispatched: attempt.state === 'reserved' && command.attempt_count === 0 &&
@@ -222,6 +236,7 @@ export async function findConflictingRefundScopes(
       acknowledgmentReplayCommandIds: possible.filter(candidate => candidate.mayReplayAcknowledgment)
         .map(candidate => candidate.commandId),
       failureTransactionIds: possible.flatMap(candidate => candidate.failure?.transaction_id ?? []),
+      hasFinancialAnchor: hasAnchor,
       hasUnresolvedAttempt: inScope.some(candidate => candidate.unresolved),
     };
   });

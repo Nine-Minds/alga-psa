@@ -66,7 +66,16 @@ export async function hasUnresolvedRefundIdentity(
   const unresolved = refundIdentityDiscrepancies(trx, tenant, connectionId)
     .where({ original_transaction_id: sourceTransactionId })
     .whereRaw("coalesce(history->-1->>'action', '') <> ?", [REFUND_IDENTITY_VERIFIED]);
-  if (!acknowledgmentReplayCommandId) return Boolean(await unresolved.first('discrepancy_id'));
+  if (!acknowledgmentReplayCommandId) {
+    if (await unresolved.first('discrepancy_id')) return true;
+    // Early success can survive without a review, including observations
+    // written before route-less snapshots were journaled on ingestion.
+    return Boolean(await algapayTables(trx, tenant).transactionIdentities().where({
+      connection_id: connectionId, original_transaction_id: sourceTransactionId, transaction_kind: DEFERRED_REFUND_KIND,
+    }).whereRaw("jsonb_path_exists(metadata->'deferred_refund', ?::jsonpath)",
+      ['$.** ? (@.evidence.status == "succeeded")'])
+      .first('transaction_id'));
+  }
 
   // An unknown command may recover its own acknowledgment. Evidence about
   // any other command or an unassigned conflict still fences transport.

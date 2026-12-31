@@ -194,6 +194,8 @@ A refund acknowledgment confirms acceptance. AlgaPSA keeps the entitlement reser
 
 AlgaPay v1 provides no dedicated refund lookup endpoint and returns no echoed local correlation key. After a lost acknowledgment, the worker can replay the dispatched `POST /v1/refunds` with the persisted idempotency key and payload while an identity review holds new refunds, conversion and release. Authoritative snapshot evidence can also establish the outcome when it independently identifies the original attempt. A plausible match by amount and currency alone leaves the attempt unresolved.
 
+A refund snapshot carries a provider reversal ID that remains the same when the reported transaction, allocation or routing details change. If those details conflict with local evidence, Finance can review the observation without another cash reversal. A newer snapshot that verifies the same reversal against the original refund command can clear its identity hold. Other unresolved observations still block compensation.
+
 A conflicting observation can put several settlements under review. Matched financial evidence resolves the part of the review it covers and preserves the detection history. A linked settlement whose candidate commands were all still unsent can resume once the observation is accounted for. A settlement with a possible payment stays held until evidence covers it. Staff closure alone does not supply that proof.
 
 Abandonment requires a current failed attempt, persisted proof that the effect did not occur, and a finance resolution. If verified cash later moves despite that failure, AlgaPSA records the reversal and opens a reconciliation item for the source settlement. The original failure, release history, and issued credit stay in the ledger.
