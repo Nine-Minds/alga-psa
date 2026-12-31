@@ -14,7 +14,7 @@ const SelectedWorkItem: React.FC<SelectedWorkItemProps> = ({ workItem, onEdit })
   const { t } = useTranslation('msp/time-entry');
   if (!workItem) {
     return (
-      <div className="flex justify-between items-center p-2">
+      <div className="flex justify-between items-center gap-toolbar">
         <span className="font-bold text-[rgb(var(--color-text-900))]">
           {t('selectedWorkItem.adHocNoWorkItem', { defaultValue: 'Ad-hoc entry (no work item)' })}
         </span>
@@ -26,7 +26,7 @@ const SelectedWorkItem: React.FC<SelectedWorkItemProps> = ({ workItem, onEdit })
   }
 
   return (
-    <div className="flex justify-between items-center p-2">
+    <div className="flex justify-between items-center gap-toolbar">
       <div>
         <div className="font-medium">{workItem.name}</div>
         <div className="text-sm text-gray-500 capitalize">{workItem.type.replace('_', ' ')}</div>
