@@ -2181,6 +2181,7 @@
     "cardOnFileLabel": "Sparat kort",
     "cardOnFileHint": "Sparade kort hanteras av kunden i kundportalen.",
     "noCardOnFile": "Inget sparat kort",
+    "cardOnFileStopped": "Kortet kan inte debiteras. Kunden måste lägga till kortet igen eller använda ett annat i kundportalen.",
     "cardType": {
       "card": "Kort",
       "bankAccount": "Bankkonto"

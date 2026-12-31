@@ -1509,6 +1509,8 @@
       "reset": "Begin van voor af",
       "default": "verstek",
       "done": "Invoer voltooi",
+      "doneWithFailures": "Invoer voltooi met foute. Geslaag: {{succeeded}}. Misluk: {{failed}}.",
+      "noneImported": "Invoer het misluk. Geen kliënte is ingevoer nie. Misluk: {{failed}}.",
       "methodAttest": "Die kliënt het herhalende betalings met hierdie betaalmetode gemagtig",
       "alreadyEnrolled": "Reeds ingeskryf",
       "scaRisk": "SCA-risiko: Geen bewys dat die kaart vir gebruik buite ’n sessie gestoor is nie",
