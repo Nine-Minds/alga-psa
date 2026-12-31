@@ -20,7 +20,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
-import GenericDialog from '@alga-psa/ui/components/GenericDialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -714,14 +714,35 @@ export function BusinessHoursSettings() {
       )}
 
       {/* Schedule Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isScheduleDialogOpen}
         onClose={handleCloseScheduleDialog}
         title={editingScheduleId ? t('sla.businessHours.dialog.editTitle', { defaultValue: 'Edit schedule' }) : t('sla.businessHours.dialog.createTitle', { defaultValue: 'Create schedule' })}
-        id="schedule-dialog"
-        maxWidth="max-w-2xl"
+        id="schedule"
+        className="max-w-2xl"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              onClick={handleCloseScheduleDialog}
+              disabled={isSavingSchedule}
+              id="schedule-dialog-cancel"
+            >
+              {t('sla.businessHours.actions.cancel', { defaultValue: 'Cancel' })}
+            </Button>
+            <Button
+              onClick={handleSaveSchedule}
+              disabled={isSavingSchedule}
+              id="schedule-dialog-save"
+            >
+              {isSavingSchedule
+                ? t('common:actions.saving')
+                : (editingScheduleId ? t('sla.businessHours.actions.update', { defaultValue: 'Update' }) : t('sla.businessHours.actions.create', { defaultValue: 'Create' }))}
+            </Button>
+          </>
+        }
       >
-        <div className="space-y-field max-h-[70vh] overflow-y-auto px-1 -mx-1">
+        <div className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -818,36 +839,35 @@ export function BusinessHoursSettings() {
               </div>
             </div>
           )}
+        </div>
+      </Dialog>
 
-          {/* Dialog actions */}
-          <div className="flex justify-end gap-toolbar pt-field border-t">
+      {/* Holiday Dialog */}
+      <Dialog
+        isOpen={isHolidayDialogOpen}
+        onClose={handleCloseHolidayDialog}
+        title={t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
+        id="holiday"
+        className="max-w-md"
+        footer={
+          <>
             <Button
               variant="outline"
-              onClick={handleCloseScheduleDialog}
-              disabled={isSavingSchedule}
-              id="schedule-dialog-cancel"
+              onClick={handleCloseHolidayDialog}
+              disabled={isSavingHoliday}
+              id="holiday-dialog-cancel"
             >
               {t('sla.businessHours.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button
-              onClick={handleSaveSchedule}
-              disabled={isSavingSchedule}
-              id="schedule-dialog-save"
+              onClick={handleSaveHoliday}
+              disabled={isSavingHoliday}
+              id="holiday-dialog-save"
             >
-              {isSavingSchedule
-                ? t('common:actions.saving')
-                : (editingScheduleId ? t('sla.businessHours.actions.update', { defaultValue: 'Update' }) : t('sla.businessHours.actions.create', { defaultValue: 'Create' }))}
+              {isSavingHoliday ? t('sla.businessHours.actions.adding', { defaultValue: 'Adding...' }) : t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
             </Button>
-          </div>
-        </div>
-      </GenericDialog>
-
-      {/* Holiday Dialog */}
-      <GenericDialog
-        isOpen={isHolidayDialogOpen}
-        onClose={handleCloseHolidayDialog}
-        title={t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
-        id="holiday-dialog"
+          </>
+        }
       >
         <div className="space-y-field">
           {/* Holiday Name */}
@@ -890,27 +910,8 @@ export function BusinessHoursSettings() {
             />
             <Label htmlFor="holiday-is-recurring-field">{t('sla.businessHours.fields.isRecurring', { defaultValue: 'Repeats annually' })}</Label>
           </div>
-
-          {/* Dialog actions */}
-          <div className="flex justify-end gap-toolbar pt-field border-t">
-            <Button
-              variant="outline"
-              onClick={handleCloseHolidayDialog}
-              disabled={isSavingHoliday}
-              id="holiday-dialog-cancel"
-            >
-              {t('sla.businessHours.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              onClick={handleSaveHoliday}
-              disabled={isSavingHoliday}
-              id="holiday-dialog-save"
-            >
-              {isSavingHoliday ? t('sla.businessHours.actions.adding', { defaultValue: 'Adding...' }) : t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
-            </Button>
-          </div>
         </div>
-      </GenericDialog>
+      </Dialog>
 
       {/* Delete Schedule Confirmation */}
       <ConfirmationDialog

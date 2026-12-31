@@ -22,7 +22,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
-import GenericDialog from '@alga-psa/ui/components/GenericDialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
   DropdownMenu,
@@ -499,7 +499,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
       )}
 
       {/* Add/Edit Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isDialogOpen}
         onClose={handleCloseDialog}
         title={
@@ -507,7 +507,19 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
             ? t('tax.thresholds.dialog.editTitle', { defaultValue: 'Edit tax bracket' })
             : t('tax.thresholds.dialog.addTitle', { defaultValue: 'Add tax bracket' })
         }
-        id="tax-threshold-dialog"
+        id="tax-threshold"
+        className="max-w-md"
+        footer={
+          <FormActions
+            id="tax-threshold-dialog"
+            cancelId="tax-threshold-dialog-cancel-button"
+            saveId="tax-threshold-dialog-save-button"
+            mode={editingThreshold ? 'edit' : 'create'}
+            isSaving={isSubmitting}
+            onCancel={handleCloseDialog}
+            form="tax-threshold-form"
+          />
+        }
       >
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-threshold-form">
           <div className="grid grid-cols-2 gap-field">
@@ -593,25 +605,34 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
               </p>
             )}
           </div>
-
-          <FormActions
-            id="tax-threshold-dialog"
-            cancelId="tax-threshold-dialog-cancel-button"
-            saveId="tax-threshold-dialog-save-button"
-            mode={editingThreshold ? 'edit' : 'create'}
-            isSaving={isSubmitting}
-            onCancel={handleCloseDialog}
-            className="pt-block"
-          />
         </form>
-      </GenericDialog>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isDeleteDialogOpen}
         onClose={handleCloseDeleteDialog}
         title={t('tax.thresholds.dialog.deleteTitle', { defaultValue: 'Delete tax bracket' })}
-        id="tax-threshold-delete-dialog"
+        id="tax-threshold-delete"
+        className="max-w-md"
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={handleCloseDeleteDialog} id="cancel-delete-tax-threshold-button">
+              {t('tax.thresholds.actions.cancel', { defaultValue: 'Cancel' })}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteThreshold}
+              disabled={isSubmitting}
+              id="confirm-delete-tax-threshold-button"
+            >
+              {isSubmitting
+                ? t('tax.thresholds.actions.deleting', { defaultValue: 'Deleting...' })
+                : t('tax.thresholds.actions.delete', { defaultValue: 'Delete' })}
+            </Button>
+          </>
+        }
       >
         <div>
           <p className="text-sm text-muted-foreground">
@@ -634,24 +655,8 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
               </AlertDescription>
             </Alert>
           )}
-          <div className="flex justify-end space-x-toolbar pt-block">
-            <Button type="button" variant="outline" onClick={handleCloseDeleteDialog} id="cancel-delete-tax-threshold-button">
-              {t('tax.thresholds.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleDeleteThreshold}
-              disabled={isSubmitting}
-              id="confirm-delete-tax-threshold-button"
-            >
-              {isSubmitting
-                ? t('tax.thresholds.actions.deleting', { defaultValue: 'Deleting...' })
-                : t('tax.thresholds.actions.delete', { defaultValue: 'Delete' })}
-            </Button>
-          </div>
         </div>
-      </GenericDialog>
+      </Dialog>
     </div>
   );
 }
