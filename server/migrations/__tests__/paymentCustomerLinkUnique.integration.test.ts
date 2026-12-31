@@ -5,7 +5,7 @@ import { knex as knexFactory, type Knex } from 'knex';
 import { wireLocalTestDbEnv } from '../../test-utils/dbConfig';
 
 // client_payment_customers is a plain table on CE installs, and may be Citus-local or distributed
-// on EE. The Citus shapes only run in the Citus runtime lane; plain Postgres runs the first.
+// on EE. The Citus cases are registered only in the Citus runtime lane: the Postgres lane rejects skipped tests.
 const require = createRequire(import.meta.url);
 const migration = require('../../../ee/server/migrations/20261231120000_unique_payment_customer_link.cjs');
 const TABLE = 'client_payment_customers';
@@ -164,7 +164,7 @@ describe.each(SHAPES)('unique payment customer link migration on a %s table', (s
   }, 120_000);
 });
 
-describe.runIf(isCitus)('unique payment customer link migration with rows left in the coordinator heap', () => {
+if (isCitus) describe('unique payment customer link migration with rows left in the coordinator heap', () => {
   beforeEach(createTable);
   afterEach(async () => { await db.raw(`DROP TABLE IF EXISTS ${TABLE}`); });
 
