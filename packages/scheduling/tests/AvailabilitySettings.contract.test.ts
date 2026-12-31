@@ -38,7 +38,8 @@ describe('AvailabilitySettings UX contracts', () => {
     expect(saveSection).toContain('result.data.length !== 7');
     expect(saveSection.indexOf("setUserHours(authoritative.hours)")).toBeLessThan(saveSection.indexOf("toast.success"));
     expect(saveSection).not.toContain('setUserHours(buildDefaultUserHours())');
-    expect(component).toContain('disabled={isSavingUserHours || !canManageUserHours}');
+    expect(component).toContain("const canSaveHours = activeTab === 'user-hours' && canManageUserHours");
+    expect(component).toContain('isSaving={canSaveHours ? isSavingUserHours : isSavingGeneral}');
   });
 
   it('persists dialog and editor context per browser tab', () => {

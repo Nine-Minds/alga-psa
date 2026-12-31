@@ -52,7 +52,8 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useOptionalI18n: () => null,
   useTranslation: () => ({
-    t: (_key: string, opts?: Record<string, unknown> & { defaultValue?: string }) => {
+    t: (_key: string, opts?: string | (Record<string, unknown> & { defaultValue?: string })) => {
+      if (typeof opts === 'string') return opts;
       const template = (opts?.defaultValue as string) ?? _key;
       // i18next interpolates {{placeholders}} from the same options object.
       return template.replace(/\{\{(\w+)\}\}/g, (match, name: string) =>
@@ -64,12 +65,12 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('lucide-react', () => ({
   Plus: () => null,
   Trash2: () => null,
-  Save: () => null,
+  Info: () => null,
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children, title, className }: any) =>
-    (isOpen ? <div data-testid="availability-dialog" data-dialog-class={className}><h1>{title}</h1>{children}</div> : null),
+  Dialog: ({ isOpen, children, title, className, footer }: any) =>
+    (isOpen ? <div data-testid="availability-dialog" data-dialog-class={className}><h1>{title}</h1>{children}{footer}</div> : null),
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
@@ -110,7 +111,7 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ id, onClick, disabled, children, ...rest }: any) => (
-    <button data-testid={id} id={id} onClick={onClick} disabled={!!disabled} aria-label={rest['aria-label']}>{children}</button>
+    <button type={rest.type ?? 'button'} form={rest.form} data-testid={id} id={id} onClick={onClick} disabled={!!disabled} aria-label={rest['aria-label']}>{children}</button>
   ),
 }));
 
@@ -376,7 +377,7 @@ describe('AvailabilitySettings rendered regressions', () => {
     fireEvent.change(await screen.findByTestId('day-3-end-time'), { target: { value: '16:30' } });
     fireEvent.click(screen.getByTestId('save-user-hours'));
 
-    expect(await screen.findByText('common:actions.saving')).toBeInTheDocument();
+    expect(await screen.findByText('Saving…')).toBeInTheDocument();
     expect(screen.getByTestId('save-user-hours')).toBeDisabled();
     expect(screen.getByTestId('user-hours-selector')).toBeDisabled();
     expect(screen.getByTestId('team-selector')).toBeDisabled();

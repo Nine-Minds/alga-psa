@@ -25,7 +25,8 @@ describe('AvailabilitySettings portal booking contract', () => {
     expect(serviceRulesTab).toContain('id="portal-show-service-rates"');
     expect(serviceRulesTab).toContain('options={portalDefaultServiceOptions}');
     // Saving them writes the general_settings row these three live on.
-    expect(serviceRulesTab).toMatch(/id="save-portal-booking"[\s\S]{0,300}handleSaveGeneralSettings\(/);
+    expect(source).toContain("'save-portal-booking'");
+    expect(serviceRulesTab).toMatch(/id="availability-booking"[\s\S]{0,300}handleSaveGeneralSettings\(/);
     // Clearable: the empty row removes the default again.
     expect(source).toContain("{ value: '', label: t('availabilitySettings.serviceRules.portalDefaultService.none'");
     // They moved off the General tab, so nothing competes across tabs.
