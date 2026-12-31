@@ -1,4 +1,24 @@
 {
+  "synthesis": {
+    "action": "Sintetizza",
+    "description": "Crea una bozza privata dall’intera conversazione {{source}}. Scegli dove rivederla e modificarla.",
+    "ticketDestination": "{{ticket}} · Visibile al cliente dopo l’invio",
+    "generate": "Genera bozza",
+    "replaceAndGenerate": "Sostituisci bozza e genera",
+    "reading": "Verifica della bozza di destinazione…",
+    "generating": "Sintesi dell’intera conversazione…",
+    "savedDraft": "Bozza salvata corrente",
+    "replaceMessage": "La generazione sostituirà questa bozza salvata.",
+    "replaceFiles": "La sostituzione della bozza rimuove i file selezionati.",
+    "replaceReply": "La sostituzione della bozza rimuove il riferimento al messaggio a cui risponde.",
+    "refused": "Non è stato possibile usare l’intera conversazione per questa destinazione. Controlla il pubblico della destinazione o rivedi l’origine.",
+    "unavailable": "La sintesi non è attualmente disponibile. Controlla i tuoi diritti di accesso e le impostazioni IA dell’area di lavoro.",
+    "failed": "Non è stato possibile generare o aprire la bozza. Controlla la bozza di destinazione prima di riprovare.",
+    "discarded": "La conversazione o i diritti di accesso sono cambiati durante la generazione. Rivedi la conversazione e riprova.",
+    "conflict": "La bozza di destinazione è cambiata. Rivedi la versione corrente prima di generare di nuovo.",
+    "editorBusy": "L’editor di destinazione contiene modifiche in sospeso. Chiudi questa finestra, salva o risolvi le modifiche e riprova.",
+    "draftSaved": "Il risultato è stato salvato, ma la bozza o l’editor di destinazione è cambiato. Chiudi questa finestra per continuare a modificare."
+  },
   "sharing": {
     "action": "Condividi",
     "title": "Condividi messaggio",

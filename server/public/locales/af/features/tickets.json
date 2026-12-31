@@ -1,4 +1,24 @@
 {
+  "synthesis": {
+    "action": "Sintetiseer",
+    "description": "Kies waar u ’n private konsep van die hele gesprek {{source}} wil nagaan en wysig.",
+    "ticketDestination": "{{ticket}} · Sigbaar vir die kliënt wanneer dit gestuur word",
+    "generate": "Genereer konsep",
+    "replaceAndGenerate": "Vervang konsep en genereer",
+    "reading": "Kontroleer die konsep by die bestemming…",
+    "generating": "Sintetiseer die hele gesprek…",
+    "savedDraft": "Huidige gestoorde konsep",
+    "replaceMessage": "Generering sal hierdie gestoorde konsep vervang.",
+    "replaceFiles": "Die gekose lêers word verwyder wanneer die konsep vervang word.",
+    "replaceReply": "Die antwoordteiken word verwyder wanneer die konsep vervang word.",
+    "refused": "Die hele gesprek kon nie vir hierdie bestemming gebruik word nie. Kontroleer die bestemming se gehoor of gaan die bron na.",
+    "unavailable": "Sintese is tans nie beskikbaar nie. Kontroleer u toegangsregte en die werkruimte se KI-instellings.",
+    "failed": "Die konsep kon nie gegenereer of oopgemaak word nie. Gaan die konsep by die bestemming na en probeer weer.",
+    "discarded": "Die gesprek of toegang daartoe het tydens generering verander. Gaan dit na en probeer weer.",
+    "conflict": "Die konsep by die bestemming het verander. Gaan die huidige weergawe na voordat jy weer genereer.",
+    "editorBusy": "Die redigeerder by die bestemming het hangende wysigings. Maak hierdie venster toe, stoor of los dié wysigings op en probeer weer.",
+    "draftSaved": "Die resultaat is gestoor, maar die konsep of redigeerder by die bestemming het verander. Maak hierdie venster toe om verder te wysig."
+  },
   "sharing": {
     "action": "Deel",
     "title": "Deel boodskap",

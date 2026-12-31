@@ -1,4 +1,24 @@
 {
+  "synthesis": {
+    "action": "Podsumuj",
+    "description": "Utwórz prywatną wersję roboczą na podstawie całej rozmowy {{source}}. Wybierz miejsce, w którym ją przejrzysz i edytujesz.",
+    "ticketDestination": "{{ticket}} · Po wysłaniu widoczne dla klienta",
+    "generate": "Wygeneruj wersję roboczą",
+    "replaceAndGenerate": "Zastąp wersję roboczą i wygeneruj",
+    "reading": "Sprawdzanie wersji roboczej w miejscu docelowym…",
+    "generating": "Podsumowywanie całej rozmowy…",
+    "savedDraft": "Aktualna zapisana wersja robocza",
+    "replaceMessage": "Wygenerowanie nowej wersji zastąpi tę zapisaną wersję roboczą.",
+    "replaceFiles": "Zastąpienie wersji roboczej usuwa wybór plików.",
+    "replaceReply": "Zastąpienie wersji roboczej usuwa powiązanie z wiadomością, na którą odpowiadasz.",
+    "refused": "Nie udało się użyć całej rozmowy w tym miejscu docelowym. Sprawdź, kto może odczytać treść w miejscu docelowym, lub przejrzyj źródło.",
+    "unavailable": "Podsumowanie jest obecnie niedostępne. Sprawdź swoje uprawnienia dostępu i ustawienia AI w obszarze roboczym.",
+    "failed": "Nie udało się wygenerować lub otworzyć wersji roboczej. Sprawdź wersję roboczą w miejscu docelowym, zanim spróbujesz ponownie.",
+    "discarded": "Podczas generowania zmieniła się rozmowa lub dostęp do niej. Przejrzyj rozmowę i spróbuj ponownie.",
+    "conflict": "Wersja robocza w miejscu docelowym uległa zmianie. Przejrzyj aktualną wersję przed ponownym wygenerowaniem.",
+    "editorBusy": "W edytorze w miejscu docelowym są oczekujące zmiany. Zamknij to okno, zapisz zmiany lub rozwiąż konflikt i spróbuj ponownie.",
+    "draftSaved": "Wynik zapisano, ale wersja robocza lub edytor w miejscu docelowym uległy zmianie. Zamknij to okno, aby kontynuować edycję."
+  },
   "sharing": {
     "action": "Udostępnij",
     "title": "Udostępnij wiadomość",

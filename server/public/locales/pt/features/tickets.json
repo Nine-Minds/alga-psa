@@ -1,4 +1,24 @@
 {
+  "synthesis": {
+    "action": "Sintetizar",
+    "description": "Crie um rascunho privado com base em toda a conversa {{source}}. Escolha onde deseja revisar e editar o rascunho.",
+    "ticketDestination": "{{ticket}} · Visível para o cliente após o envio",
+    "generate": "Gerar rascunho",
+    "replaceAndGenerate": "Substituir rascunho e gerar",
+    "reading": "Verificando o rascunho de destino…",
+    "generating": "Sintetizando toda a conversa…",
+    "savedDraft": "Rascunho salvo atual",
+    "replaceMessage": "A geração substituirá este rascunho salvo.",
+    "replaceFiles": "A substituição do rascunho remove os arquivos selecionados.",
+    "replaceReply": "A substituição do rascunho remove a referência à mensagem respondida.",
+    "refused": "Não foi possível usar toda a conversa para este destino. Verifique o público do destino ou revise a origem.",
+    "unavailable": "A síntese está indisponível no momento. Verifique seu acesso e as configurações de IA do espaço de trabalho.",
+    "failed": "Não foi possível gerar ou abrir o rascunho. Verifique o rascunho de destino antes de tentar novamente.",
+    "discarded": "A conversa ou o acesso a ela mudou durante a geração. Revise a conversa e tente novamente.",
+    "conflict": "O rascunho de destino foi alterado. Revise a versão atual antes de gerar novamente.",
+    "editorBusy": "O editor de destino tem alterações pendentes. Feche esta janela, salve ou resolva as alterações e tente novamente.",
+    "draftSaved": "O resultado foi salvo, mas o rascunho ou o editor de destino mudou. Feche esta janela para continuar editando."
+  },
   "sharing": {
     "action": "Compartilhar",
     "title": "Compartilhar mensagem",

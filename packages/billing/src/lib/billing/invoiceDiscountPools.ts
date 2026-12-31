@@ -101,3 +101,58 @@ export function discountTaxDonorItemId(
   }
   return largest(candidates);
 }
+
+export interface PercentageDiscountSourceRow {
+  item_id: string;
+  net_amount?: number | string | null;
+  is_discount?: boolean | null;
+  discount_type?: string | null;
+  discount_percentage?: number | string | null;
+  applies_to_item_id?: string | null;
+  adjustment_source_kind?: string | null;
+  adjustment_source_id?: string | null;
+}
+
+/**
+ * The current amount (negative minor units) of every manual percentage discount
+ * on an invoice, from the non-discount subtotal or the targeted line. A stored
+ * row can lag behind later line edits.
+ *
+ * Automatic discounts are source-linked settlements: their scope, cap and
+ * per-charge allocation are owned by reconcileAutomaticInvoiceAdjustments, so
+ * they are not recomputed. Legacy/manual percentage discounts carry no source id
+ * and keep the historical whole-invoice/target-item calculation.
+ */
+export function resolvePercentageDiscountAmounts(
+  items: readonly PercentageDiscountSourceRow[],
+): Map<string, number> {
+  const percentageDiscountItems = items.filter(
+    (item) =>
+      item.is_discount === true &&
+      item.adjustment_source_kind !== 'discount' &&
+      item.discount_type === 'percentage' &&
+      item.discount_percentage != null &&
+      !(item.adjustment_source_kind && item.adjustment_source_id),
+  );
+
+  const nonDiscountItems = items.filter((item) => item.is_discount !== true);
+  const subtotal = nonDiscountItems.reduce(
+    (sum, item) => sum + Number(item.net_amount || 0),
+    0,
+  );
+  const nonDiscountAmountsById = new Map(
+    nonDiscountItems.map((item) => [item.item_id, Number(item.net_amount || 0)]),
+  );
+
+  return new Map(
+    percentageDiscountItems.map((discountItem) => {
+      const applicableAmount = discountItem.applies_to_item_id
+        ? (nonDiscountAmountsById.get(discountItem.applies_to_item_id) ?? 0)
+        : subtotal;
+      return [
+        discountItem.item_id,
+        -Math.round((applicableAmount * Number(discountItem.discount_percentage || 0)) / 100),
+      ];
+    }),
+  );
+}
