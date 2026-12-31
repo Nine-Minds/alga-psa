@@ -1,7 +1,7 @@
 {
   "synthesis": {
     "action": "Synthesize",
-    "description": "Create a private draft from the whole {{source}} conversation. Choose where to review and edit it.",
+    "description": "Choose where to review and edit a private draft based on the whole {{source}} conversation.",
     "ticketDestination": "{{ticket}} · Customer-visible when sent",
     "generate": "Generate draft",
     "replaceAndGenerate": "Replace draft and generate",

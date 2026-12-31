@@ -8,6 +8,7 @@ export interface ConversationToolbarProps {
   source: Conversation | null;
   destinations: Conversation[];
   api: TicketNamedConversationMethods;
+  isDestinationOpen: (conversationId: string) => boolean;
   onDialogOpenChange: (open: boolean) => void;
   onPrepared: (conversationId: string | null, navigate: boolean) => void;
 }

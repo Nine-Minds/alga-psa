@@ -150,9 +150,13 @@ export class DraftSession {
   }
 
   /** A persisted draft can be refreshed only while this exact local editor state is still idle. */
-  canRefresh(state: DraftState): boolean {
+  canRefresh(state: DraftState, expectedRevision = this.revision): boolean {
     return this.state === state && state.phase === 'ready' && this.busy === 0 && this.timer === null &&
-      !this.operation && !state.conflict && !state.saveFailed && !this.isUnsaved();
+      this.revision === expectedRevision && !this.operation && !state.conflict && !state.saveFailed && !this.isUnsaved();
+  }
+
+  waitForLoad(): Promise<void> | undefined {
+    if (this.state.phase === 'loading') return this.queue;
   }
 
   adoptPreparedText(draft: ConversationDraft): void {
@@ -535,11 +539,12 @@ export class DraftSession {
 const sessions = new Map<string, DraftSession>();
 
 /** Observe a mounted editor or a session retained by an in-flight save, without creating one. */
-export function observeDraftSession(ticketId: string, conversationId: string) {
+export function observeDraftSession(ticketId: string, conversationId: string, expectedRevision?: number) {
   const key = `${ticketId}:${conversationId}`;
   const session = sessions.get(key);
   const state = session?.getState();
-  const isCurrent = () => sessions.get(key) === session && (!session || Boolean(state && session.canRefresh(state)));
+  const isCurrent = () => sessions.get(key) === session &&
+    (!session || Boolean(state && session.canRefresh(state, expectedRevision)));
   if (!isCurrent()) return null;
   return {
     isCurrent,
@@ -550,6 +555,16 @@ export function observeDraftSession(ticketId: string, conversationId: string) {
       return true;
     },
   };
+}
+
+/** Observe an existing destination after its initial load, while it still holds the reviewed revision. */
+export async function observeOpenDraftSession(ticketId: string, conversationId: string, expectedRevision: number) {
+  const key = `${ticketId}:${conversationId}`;
+  const session = sessions.get(key);
+  if (!session) return null;
+  await session.waitForLoad();
+  if (sessions.get(key) !== session) return null;
+  return observeDraftSession(ticketId, conversationId, expectedRevision);
 }
 
 /** The live session for this conversation, or a new one that loads the stored draft. */

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ConversationDraft } from '@alga-psa/conversations';
 import { ConversationMessageBody } from '@alga-psa/tickets/components/ticket/conversation/ConversationMessageBody';
 import type { ConversationToolbarProps } from '@alga-psa/tickets/components/ticket/conversation/conversationToolbarTypes';
-import { observeDraftSession } from '@alga-psa/tickets/components/ticket/conversation/draftSession';
+import { observeDraftSession, observeOpenDraftSession } from '@alga-psa/tickets/components/ticket/conversation/draftSession';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -23,7 +23,9 @@ export default function SynthesizeConversation(props: ConversationToolbarProps) 
   return <SynthesisAction key={JSON.stringify([props.ticketId, props.source?.conversationId])} {...props} />;
 }
 
-function SynthesisAction({ id, ticketId, source, destinations, api, onPrepared, onDialogOpenChange }: ConversationToolbarProps) {
+function SynthesisAction({
+  id, ticketId, source, destinations, api, isDestinationOpen, onPrepared, onDialogOpenChange,
+}: ConversationToolbarProps) {
   const { t } = useTranslation('features/tickets');
   const [available, setAvailable] = useState(false);
   const [open, setOpen] = useState(false);
@@ -74,13 +76,13 @@ function SynthesisAction({ id, ticketId, source, destinations, api, onPrepared, 
       {open && <SynthesisDialog id={`${actionId}-dialog`} ticketId={ticketId} sourceId={sourceId}
         sourceName={source?.name ?? t('navigator.ticket')} destinations={options} api={api}
         inFlight={inFlight} sourceMounted={sourceMounted} setPending={setPending} onClose={() => setOpen(false)}
-        onUnavailable={() => setAvailable(false)} onPrepared={onPrepared} />}
+        onUnavailable={() => setAvailable(false)} isDestinationOpen={isDestinationOpen} onPrepared={onPrepared} />}
     </>
   );
 }
 
 function SynthesisDialog({
-  id, ticketId, sourceId, sourceName, destinations, api, onClose, onUnavailable, onPrepared, inFlight,
+  id, ticketId, sourceId, sourceName, destinations, api, onClose, onUnavailable, isDestinationOpen, onPrepared, inFlight,
   sourceMounted, setPending,
 }: {
   id: string;
@@ -91,6 +93,7 @@ function SynthesisDialog({
   api: ConversationToolbarProps['api'];
   onClose: () => void;
   onUnavailable: () => void;
+  isDestinationOpen: ConversationToolbarProps['isDestinationOpen'];
   onPrepared: ConversationToolbarProps['onPrepared'];
   inFlight: { current: boolean };
   sourceMounted: { current: boolean };
@@ -127,6 +130,25 @@ function SynthesisDialog({
     return { draft, editor };
   }
 
+  async function refreshNamedDraft(conversationId: string, observed: Observation, generatedRevision: number) {
+    if (sourceMounted.current) {
+      if (!observed.editor?.isCurrent()) return false;
+      const prepared = await readDraft(conversationId);
+      if (sourceMounted.current) {
+        return prepared.revision === generatedRevision && observed.editor.adoptPreparedText(prepared);
+      }
+    }
+
+    // Opening the destination manually unmounts the source toolbar. The new session
+    // can receive the result if it is still on the revision generation replaced.
+    if (!isDestinationOpen(conversationId)) return false;
+    const editor = await observeOpenDraftSession(ticketId, conversationId, observed.draft.revision);
+    if (!editor || !isDestinationOpen(conversationId)) return false;
+    const prepared = await readDraft(conversationId);
+    return isDestinationOpen(conversationId) && prepared.revision === generatedRevision &&
+      editor.adoptPreparedText(prepared);
+  }
+
   async function generate() {
     if (!chosen || inFlight.current) return;
     inFlight.current = true;
@@ -142,7 +164,7 @@ function SynthesisDialog({
         setStatus('editorBusy');
         return;
       }
-      const { draft, editor } = observed;
+      const { draft } = observed;
       if (confirmation && (draft.revision !== confirmation.draft.revision ||
           (confirmation.editor && !confirmation.editor.isCurrent()))) {
         setConfirmation(observed);
@@ -163,12 +185,8 @@ function SynthesisDialog({
         ...(confirmation && draft.payload ? { confirmedReplacementRevision: draft.revision } : {}),
       });
       if (result.status === 'succeeded') {
-        let readyForNavigation = !editor;
-        if (editor && sourceMounted.current && editor.isCurrent()) {
-          const prepared = await readDraft(conversationId);
-          readyForNavigation = sourceMounted.current && prepared.revision === result.draftRevision &&
-            editor.adoptPreparedText(prepared);
-        }
+        const readyForNavigation = conversationId === null ||
+          await refreshNamedDraft(conversationId, observed, result.draftRevision);
         // The saved revision can refresh the destination after the dialog closes.
         // Only an uninterrupted flow may change the selection.
         const navigate = active.current && readyForNavigation;

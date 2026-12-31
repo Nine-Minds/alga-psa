@@ -1,7 +1,7 @@
 {
   "synthesis": {
     "action": "Sintetizar",
-    "description": "Crea un borrador privado a partir de toda la conversación {{source}}. Elige dónde quieres revisarlo y editarlo.",
+    "description": "Elija dónde revisar y editar un borrador privado basado en toda la conversación {{source}}.",
     "ticketDestination": "{{ticket}} · Visible para el cliente si se envía",
     "generate": "Generar borrador",
     "replaceAndGenerate": "Reemplazar borrador y generar",
@@ -11,13 +11,13 @@
     "replaceMessage": "Al generar, se reemplazará este borrador guardado.",
     "replaceFiles": "Al reemplazar el borrador, se quitarán los archivos seleccionados.",
     "replaceReply": "Al reemplazar el borrador, se quitará la referencia al mensaje al que responde.",
-    "refused": "No se pudo usar toda la conversación para este destino. Comprueba la audiencia del destino o revisa el origen.",
-    "unavailable": "La síntesis no está disponible en este momento. Comprueba tu acceso y los ajustes de IA del espacio de trabajo.",
-    "failed": "No se pudo generar o abrir el borrador. Comprueba el borrador de destino antes de volver a intentarlo.",
-    "discarded": "La conversación o su acceso cambiaron durante la generación. Revísala y vuelve a intentarlo.",
-    "conflict": "El borrador de destino cambió. Revisa su estado actual antes de volver a generar.",
-    "editorBusy": "Hay cambios pendientes en el editor de destino. Cierra este diálogo, guarda o resuelve esos cambios y vuelve a intentarlo.",
-    "draftSaved": "El resultado se guardó, pero el borrador o el editor de destino cambió. Cierra este diálogo para seguir editando."
+    "refused": "No se pudo usar toda la conversación para este destino. Compruebe la audiencia del destino o revise el origen.",
+    "unavailable": "La síntesis no está disponible en este momento. Compruebe sus permisos de acceso y los ajustes de IA del espacio de trabajo.",
+    "failed": "No se pudo generar o abrir el borrador. Compruebe el borrador de destino antes de volver a intentarlo.",
+    "discarded": "La conversación o su acceso cambiaron durante la generación. Revise la conversación y vuelva a intentarlo.",
+    "conflict": "El borrador de destino cambió. Revise su estado actual antes de volver a generar.",
+    "editorBusy": "Hay cambios pendientes en el editor de destino. Cierre este diálogo, guarde o resuelva esos cambios y vuelva a intentarlo.",
+    "draftSaved": "El resultado se guardó, pero el borrador o el editor de destino cambió. Cierre este diálogo para seguir editando."
   },
   "sharing": {
     "action": "Compartir",

@@ -224,6 +224,8 @@ function ConversationSurface({
   const unavailable = unavailableTarget === targetKey;
   const currentTarget = useRef(target);
   currentTarget.current = target;
+  const currentCanStart = useRef(canStart);
+  currentCanStart.current = canStart;
   const creationTarget = useRef(target);
   const [attention, setAttention] = useState<ConversationAttention[]>([]);
   const [attentionVersion, setAttentionVersion] = useState(0);
@@ -310,6 +312,8 @@ function ConversationSurface({
           source={current ?? null}
           destinations={rows}
           api={namedConversations}
+          isDestinationOpen={(destination) => alive.current && currentCanStart.current &&
+            currentTarget.current.conversationId === destination}
           onDialogOpenChange={onToolbarDialogOpenChange}
           onPrepared={(destination, navigate) => {
             if (!alive.current) return;

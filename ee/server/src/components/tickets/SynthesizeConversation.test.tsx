@@ -388,6 +388,57 @@ it('delivers a saved draft to the unchanged named editor after dismissal and all
   expect(api.publishTicketConversationDraft).not.toHaveBeenCalled();
 });
 
+it.each([false, true])('refreshes only an unchanged named destination opened after dismissal (edited: %s)', async (edited) => {
+  const pending = deferred<ReturnType<typeof succeeded>>();
+  synthesize.mockReturnValueOnce(pending.promise);
+  render(view());
+  await open();
+  destination(second);
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText('Synthesizing the whole conversation…');
+  dismissProgress();
+  navigate(second);
+  const editor = await namedEditor();
+  expect(editor.value).toBe('');
+  if (edited) fireEvent.change(editor, { target: { value: 'Technician draft' } });
+
+  savePrepared(second, 1, 'Prepared after opening the destination');
+  await act(async () => pending.resolve(succeeded(1)));
+  expect((await namedEditor()).value).toBe(edited ? 'Technician draft' : 'Prepared after opening the destination');
+  expect(screen.queryByRole('dialog', { name: 'Synthesize' })).toBeNull();
+  expect(api.getTicketConversation).toHaveBeenCalledTimes(1);
+  expect(api.publishTicketConversationDraft).not.toHaveBeenCalled();
+});
+
+it('refreshes the manually opened destination if its initial draft read is still pending', async () => {
+  const pending = deferred<ReturnType<typeof succeeded>>();
+  synthesize.mockReturnValueOnce(pending.promise);
+  render(view());
+  await open();
+  destination(second);
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText('Synthesizing the whole conversation…');
+  dismissProgress();
+
+  const initialRead = deferred<Awaited<ReturnType<typeof api.getTicketConversationDraft>>>();
+  const readDraft = api.getTicketConversationDraft.getMockImplementation()!;
+  api.getTicketConversationDraft.mockImplementation((ownerId, conversationId) => {
+    if (conversationId !== second) return readDraft(ownerId, conversationId);
+    api.getTicketConversationDraft.mockImplementation(readDraft);
+    return initialRead.promise;
+  });
+  api.getTicketConversationDraft.mockClear();
+  navigate(second);
+  await waitFor(() => expect(api.getTicketConversationDraft).toHaveBeenCalledWith(ticketId, second));
+
+  savePrepared(second, 1, 'Prepared during initial load');
+  await act(async () => pending.resolve(succeeded(1)));
+  await act(async () => initialRead.resolve({ ok: true, result: { revision: 0, payload: null } }));
+  expect((await namedEditor()).value).toBe('Prepared during initial load');
+  expect(screen.queryByRole('dialog', { name: 'Synthesize' })).toBeNull();
+  expect(api.getTicketConversation).toHaveBeenCalledTimes(1);
+});
+
 it('leaves the named editor alone if the generated draft has already been superseded', async () => {
   const pending = deferred<ReturnType<typeof succeeded>>();
   synthesize.mockReturnValueOnce(pending.promise);
