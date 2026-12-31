@@ -6,14 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   getServices: vi.fn(),
+  createInvoice: vi.fn(),
+  grant: vi.fn(),
   getHourBlockContractCoverage: vi.fn(),
 }));
 
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({ getServices: mocks.getServices }));
 vi.mock('@alga-psa/billing/actions/hourBlockActions', () => ({
   getHourBlockContractCoverage: mocks.getHourBlockContractCoverage,
-  createHourBlockPurchaseInvoice: vi.fn(),
-  grantHourBlock: vi.fn(),
+  createHourBlockPurchaseInvoice: mocks.createInvoice,
+  grantHourBlock: mocks.grant,
 }));
 
 // The real Dialog renders role="dialog"; the overlay dropdown portals into it.
@@ -24,7 +26,7 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
-vi.mock('@alga-psa/ui/components/NumericInput', () => ({ NumericInput: () => null }));
+vi.mock('@alga-psa/ui/components/NumericInput', () => ({ NumericInput: ({ onChange }: any) => <input type="number" onChange={e => onChange(Number(e.target.value))} /> }));
 vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({
   CurrencyInput: ({ id, value }: any) => <input id={id} value={value ?? ''} readOnly />,
 }));
@@ -82,6 +84,27 @@ describe.each(variants)('$name hour block service picker', ({ renderDialog, trig
     fireEvent.click(trigger);
     return { container, trigger };
   }
+
+  it('keeps Service required while loading and clears its error on selection', async () => {
+    let resolveServices!: (value: { services: typeof services }) => void;
+    mocks.getServices.mockReturnValueOnce(new Promise(resolve => { resolveServices = resolve; }));
+    const { container } = renderDialog();
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } });
+    if (triggerId === 'hb-grant-service') {
+      fireEvent.change(screen.getByRole('textbox', { name: /Reason/ }), { target: { value: 'Credit' } });
+    }
+    expect(container.querySelector('#' + triggerId)).toBeNull();
+    fireEvent.submit(container.querySelector('form')!);
+    expect(screen.getByText('Select a service.')).toBeTruthy();
+    expect(mocks.createInvoice).not.toHaveBeenCalled();
+    expect(mocks.grant).not.toHaveBeenCalled();
+
+    await act(async () => resolveServices({ services }));
+    expect(screen.getByText('Select a service.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('combobox', { name: /Service$/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Help Desk' }));
+    expect(screen.queryByText('Select a service.')).toBeNull();
+  });
 
   it('is a combobox tied to the Service label that starts on the placeholder', async () => {
     const { container } = renderDialog();

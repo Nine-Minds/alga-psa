@@ -136,6 +136,7 @@ export function PricingScheduleDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     setError(null);
 
     setIsSaving(true);
@@ -212,86 +213,87 @@ export function PricingScheduleDialog({
     ? money(Math.round(enteredRate * rateMinorUnitFactor), currencyCode)
     : null;
 
+  const title = schedule
+    ? t('pricingSchedules.dialog.title.editPricingSchedule', { defaultValue: 'Edit pricing schedule' })
+    : t('pricingSchedules.dialog.title.addPricingSchedule', { defaultValue: 'New pricing schedule' });
+  const noLinesNotice = eligibleLines.length === 0 && (
+    <Alert variant="warning">
+      <AlertDescription>
+        {unitPricedLineCount > 0
+          ? t('pricingSchedules.dialog.notices.unitPricedExcluded', {
+            defaultValue: 'Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead.',
+          })
+          : t('pricingSchedules.dialog.empty.noEligibleLines', {
+            defaultValue: 'This contract has no fixed-fee line, so a pricing schedule has nothing to reprice.',
+          })}
+      </AlertDescription>
+    </Alert>
+  );
+
+  if (!canSave) {
+    return <Dialog isOpen onClose={onClose} title={title}>{noLinesNotice}</Dialog>;
+  }
+
   return (
     <Dialog
-      isOpen={true}
+      isOpen
       onClose={onClose}
-      title={schedule
-        ? t('pricingSchedules.dialog.title.editPricingSchedule', { defaultValue: 'Edit pricing schedule' })
-        : t('pricingSchedules.dialog.title.addPricingSchedule', { defaultValue: 'New pricing schedule' })}
+      title={title}
       footer={
-        !canSave ? undefined : (
-          <FormActions
-            id="pricing-schedule"
-            cancelId="cancel-pricing-schedule-btn"
-            saveId="save-pricing-schedule-btn"
-            mode={schedule ? 'edit' : 'create'}
-            isSaving={isSaving}
-            onCancel={onClose}
-            form="pricing-schedule-form"
-          />
-        )
+        <FormActions
+          id="pricing-schedule"
+          cancelId="cancel-pricing-schedule-btn"
+          saveId="save-pricing-schedule-btn"
+          mode={schedule ? 'edit' : 'create'}
+          isSaving={isSaving}
+          onCancel={onClose}
+          form="pricing-schedule-form"
+        />
       }
     >
       <Form id="pricing-schedule-form" onSubmit={handleSubmit} error={error}>
-
-        {eligibleLines.length === 0 && (
-          <Alert variant="warning">
-            <AlertDescription>
-              {unitPricedLineCount > 0
-                ? t('pricingSchedules.dialog.notices.unitPricedExcluded', {
-                  defaultValue: 'Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead.',
-                })
-                : t('pricingSchedules.dialog.empty.noEligibleLines', {
-                  defaultValue: 'This contract has no fixed-fee line, so a pricing schedule has nothing to reprice.',
+        {noLinesNotice}
+        <FormField
+          label={t('pricingSchedules.dialog.fields.appliesTo', { defaultValue: 'Applies to' })}
+          required
+          error={!scope && !isWholeContract
+            ? t('pricingSchedules.dialog.validation.scopeRequired', { defaultValue: 'Choose a fixed-fee line for this schedule' })
+            : null}
+        >
+          <div className="space-y-head">
+            <CustomSelect
+              id="pricing-schedule-contract-line"
+              value={scope}
+              onValueChange={setScope}
+              options={scopeOptions}
+              placeholder={isWholeContract
+                ? t('pricingSchedules.dialog.values.wholeContract', { defaultValue: 'Whole contract' })
+                : t('pricingSchedules.dialog.fields.appliesToPlaceholder', {
+                  defaultValue: 'Select a fixed-fee line',
                 })}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {canSave && (
-          <FormField
-            label={t('pricingSchedules.dialog.fields.appliesTo', { defaultValue: 'Applies to' })}
-            required
-            error={!scope && !isWholeContract
-              ? t('pricingSchedules.dialog.validation.scopeRequired', { defaultValue: 'Choose a fixed-fee line for this schedule' })
-              : null}
-          >
-            <div className="space-y-head">
-              <CustomSelect
-                id="pricing-schedule-contract-line"
-                value={scope}
-                onValueChange={setScope}
-                options={scopeOptions}
-                placeholder={isWholeContract
-                  ? t('pricingSchedules.dialog.values.wholeContract', { defaultValue: 'Whole contract' })
-                  : t('pricingSchedules.dialog.fields.appliesToPlaceholder', {
-                    defaultValue: 'Select a fixed-fee line',
-                  })}
-              />
-              {isWholeContract && (
-                <Alert variant="warning">
-                  <AlertDescription>{wholeContractRate && activeBundleFeeLineCount > 1
-                    ? t('pricingSchedules.dialog.notices.wholeContractEffect', {
-                      count: activeBundleFeeLineCount,
-                      amount: wholeContractRate,
-                      defaultValue: 'Whole contract: fallback fee of {{amount}} per active fixed-fee line per billing period ({{count}} lines). Line-specific schedules take precedence.',
-                    })
-                    : t('pricingSchedules.dialog.notices.wholeContract', {
-                      defaultValue: 'Whole contract: fallback schedule for active fixed-fee lines. Line-specific schedules take precedence.',
-                    })}</AlertDescription>
-                </Alert>
-              )}
-              {unitPricedLineCount > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {t('pricingSchedules.dialog.notices.unitPricedExcluded', {
-                    defaultValue: 'Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead.',
-                  }) }
-                </p>
-              )}
-            </div>
-          </FormField>
-        )}
+            />
+            {isWholeContract && (
+              <Alert variant="warning">
+                <AlertDescription>{wholeContractRate && activeBundleFeeLineCount > 1
+                  ? t('pricingSchedules.dialog.notices.wholeContractEffect', {
+                    count: activeBundleFeeLineCount,
+                    amount: wholeContractRate,
+                    defaultValue: 'Whole contract: fallback fee of {{amount}} per active fixed-fee line per billing period ({{count}} lines). Line-specific schedules take precedence.',
+                  })
+                  : t('pricingSchedules.dialog.notices.wholeContract', {
+                    defaultValue: 'Whole contract: fallback schedule for active fixed-fee lines. Line-specific schedules take precedence.',
+                  })}</AlertDescription>
+              </Alert>
+            )}
+            {unitPricedLineCount > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t('pricingSchedules.dialog.notices.unitPricedExcluded', {
+                  defaultValue: 'Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead.',
+                }) }
+              </p>
+            )}
+          </div>
+        </FormField>
 
         <FormField
           label={t('pricingSchedules.dialog.fields.effectiveDate', { defaultValue: 'Effective date' })}

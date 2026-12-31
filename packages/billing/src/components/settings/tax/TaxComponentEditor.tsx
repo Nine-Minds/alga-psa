@@ -598,6 +598,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
 
       {/* Delete Confirmation Dialog */}
       <Dialog
+        width="small"
         isOpen={isDeleteDialogOpen}
         onClose={handleCloseDeleteDialog}
         title={t('tax.components.dialog.deleteTitle', { defaultValue: 'Delete tax component' })}

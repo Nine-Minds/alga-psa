@@ -530,6 +530,7 @@ describe('PricingScheduleDialog scope', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Change the unit price on the line instead/)).toBeInTheDocument();
     expect(document.getElementById('save-pricing-schedule-btn')).toBeNull();
+    expect(screen.getByRole('dialog').querySelector('form')).toBeNull();
   });
 
   it.each([

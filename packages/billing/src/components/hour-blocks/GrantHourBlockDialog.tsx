@@ -211,14 +211,14 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
       }
     >
       <Form id="grant-hour-block-form" onSubmit={() => void handleSubmit()} error={error}>
-        {servicesLoading ? (
-          <Skeleton className="h-control w-full" />
-        ) : (
-          <FormField
-            label={t('sell.serviceLabel', { defaultValue: 'Service' })}
-            required
-            error={!selectedServiceId ? t('sell.serviceRequired', { defaultValue: 'Select a service.' }) : null}
-          >
+        <FormField
+          label={t('sell.serviceLabel', { defaultValue: 'Service' })}
+          required
+          error={!selectedServiceId ? t('sell.serviceRequired', { defaultValue: 'Select a service.' }) : null}
+        >
+          {servicesLoading ? (
+            <Skeleton className="h-control w-full" />
+          ) : (
             <SearchableSelect
               id="hb-grant-service"
               options={serviceOptions}
@@ -229,8 +229,8 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
               emptyMessage={t('sell.serviceNoResults', { defaultValue: 'No services found' })}
               dropdownMode="overlay"
             />
-          </FormField>
-        )}
+          )}
+        </FormField>
 
         <FormRow>
           <FormField

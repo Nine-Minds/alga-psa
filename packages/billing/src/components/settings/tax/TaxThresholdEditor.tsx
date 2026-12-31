@@ -597,6 +597,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
 
       {/* Delete Confirmation Dialog */}
       <Dialog
+        width="small"
         isOpen={isDeleteDialogOpen}
         onClose={handleCloseDeleteDialog}
         title={t('tax.thresholds.dialog.deleteTitle', { defaultValue: 'Delete tax bracket' })}

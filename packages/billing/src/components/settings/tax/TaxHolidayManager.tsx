@@ -520,6 +520,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
 
       {/* Delete Confirmation Dialog */}
       <Dialog
+        width="small"
         isOpen={isDeleteDialogOpen}
         onClose={handleCloseDeleteDialog}
         title={t('tax.holidays.dialog.deleteTitle', { defaultValue: 'Delete tax holiday' })}
