@@ -6,13 +6,11 @@ export const DASHBOARD_ONBOARDING_PROFILE_SECTION = 'dashboard-onboarding';
 export const AVATAR_UPLOAD_PROFILE_SECTION = 'avatar-upload';
 /** Read-only Equipment tab showing open checkouts held by the signed-in MSP user (F060). */
 export const EQUIPMENT_PROFILE_TAB = 'equipment';
-export const MCP_CONNECTIONS_PROFILE_TAB = 'mcp-connections';
 
 interface ProfileTabEligibilityInput {
   /** Principal kind of the signed-in user; absent for an ordinary MSP user. */
   surfaceKind?: string | null;
   isCalendarTabAvailable: boolean;
-  isMcpTabAvailable?: boolean;
   /** False in AlgaDesk, where the assets/equipment module is absent. Defaults to true. */
   isEquipmentTabAvailable?: boolean;
 }
@@ -21,11 +19,9 @@ interface ProfileTabEligibilityInput {
 export function getEligibleProfileTabIds({
   surfaceKind,
   isCalendarTabAvailable,
-  isMcpTabAvailable = false,
   isEquipmentTabAvailable = true,
 }: ProfileTabEligibilityInput): string[] {
   const tabs = getVisibleUserProfileTabs(isCalendarTabAvailable);
-  if (isMcpTabAvailable) tabs.splice(tabs.indexOf('api-keys') + 1, 0, MCP_CONNECTIONS_PROFILE_TAB);
   if (isEquipmentTabAvailable) tabs.push(EQUIPMENT_PROFILE_TAB);
   return surfaceKind ? tabs.filter((tab) => surfaceAllowsProfileSection(surfaceKind, tab)) : tabs;
 }

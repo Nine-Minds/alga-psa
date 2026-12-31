@@ -29,7 +29,7 @@ import ApiKeysSetup from './ApiKeysSetup';
 import KeyboardShortcutsPanel from '@/components/keyboard-shortcuts/KeyboardShortcutsPanel';
 import { isCalendarEnterpriseEdition } from '@alga-psa/integrations/lib/calendarAvailability';
 import { HolderEquipmentSection } from '@alga-psa/assets/components/equipment/HolderEquipmentSection';
-import { getEligibleProfileTabIds, isAvatarUploadEligible, MCP_CONNECTIONS_PROFILE_TAB, resolveEligibleProfileTab } from './profileTabEligibility';
+import { getEligibleProfileTabIds, isAvatarUploadEligible, resolveEligibleProfileTab } from './profileTabEligibility';
 import { useProduct } from '@/context/ProductContext';
 import { toast } from 'react-hot-toast';
 import { translateFieldValidation, validateContactName, validateEmailAddress, validateEmailAddressField, validatePhoneNumberField } from '@alga-psa/validation';
@@ -100,8 +100,8 @@ export default function UserProfile({ userId }: UserProfileProps) {
     surfaceKind,
     isCalendarTabAvailable,
     isEquipmentTabAvailable,
-    isMcpTabAvailable: isPsa && edition === 'enterprise',
   };
+  const showMcpConnections = isPsa && edition === 'enterprise';
   
   const [user, setUser] = useState<IUserWithRoles | null>(null);
   const [loading, setLoading] = useState(true);
@@ -514,13 +514,13 @@ export default function UserProfile({ userId }: UserProfileProps) {
     },
     {
       id: 'api-keys',
-      label: t('profile.tabs.apiKeys', { defaultValue: 'API keys' }),
-      content: <ApiKeysSetup />,
-    },
-    {
-      id: MCP_CONNECTIONS_PROFILE_TAB,
-      label: t('profile.tabs.mcpConnections', { defaultValue: 'MCP connections' }),
-      content: <ConnectedClientsCard />,
+      label: t('profile.tabs.apiKeys', { defaultValue: 'API & MCP' }),
+      content: (
+        <SettingsSections>
+          {showMcpConnections && <ConnectedClientsCard />}
+          <ApiKeysSetup />
+        </SettingsSections>
+      ),
     },
     {
       id: 'notifications',

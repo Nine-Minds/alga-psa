@@ -85,7 +85,7 @@ vi.mock('@alga-psa/auth/components/settings/security/SessionManagement', () => (
 }));
 
 vi.mock('@/components/settings/profile/ApiKeysSetup', () => ({
-  default: () => <div />,
+  default: () => <div data-testid="api-keys-setup" />,
 }));
 
 vi.mock('@/components/keyboard-shortcuts/KeyboardShortcutsPanel', () => ({
@@ -152,18 +152,18 @@ describe('UserProfile tab visibility and actions', () => {
     listOwnMcpSubscriptions.mockResolvedValue([]);
     const pushState = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
     render(<UserProfile />);
-    const tab = await screen.findByRole('tab', { name: 'MCP connections' });
+    const tab = await screen.findByRole('tab', { name: 'API & MCP' });
     expect(fetch).not.toHaveBeenCalled();
     expect(listOwnMcpSubscriptions).not.toHaveBeenCalled();
     await userEvent.setup().click(tab);
-    expect(pushState).toHaveBeenCalledWith({}, '', '/msp/profile?tab=mcp-connections');
+    expect(pushState).toHaveBeenCalledWith({}, '', '/msp/profile?tab=api-keys');
     expect(await screen.findByText('No connected clients.')).toBeInTheDocument();
     expect(listOwnMcpSubscriptions).toHaveBeenCalledTimes(1);
   });
 
   it('opens personal MCP connections without admin requests and refreshes subscriptions on disconnect', async () => {
     useProductMock.mockReturnValue({ isPsa: true, edition: 'enterprise', surfaceKind: null });
-    useSearchParamsMock.mockReturnValue(new URLSearchParams('tab=mcp-connections'));
+    useSearchParamsMock.mockReturnValue(new URLSearchParams('tab=api-keys'));
     const connection = {
       grantId: 'grant-1', clientName: 'My client', clientId: 'https://client.example.org', consentedAt: '2026-12-15',
     };
@@ -175,7 +175,7 @@ describe('UserProfile tab visibility and actions', () => {
       webhookId: 'event-1', eventName: 'ticket.created', url: 'https://client.example.org/events', isActive: true,
     }]).mockResolvedValue([]);
     render(<UserProfile />);
-    expect(await screen.findByRole('tab', { name: 'MCP connections' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('tab', { name: 'API & MCP' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('My client')).toBeInTheDocument();
     expect(await screen.findByText('ticket.created')).toBeInTheDocument();
     const user = userEvent.setup();
@@ -194,17 +194,53 @@ describe('UserProfile tab visibility and actions', () => {
     ]);
   });
 
+  it('shows connected clients above the API keys in the Enterprise PSA', async () => {
+    useProductMock.mockReturnValue({ isPsa: true, edition: 'enterprise', surfaceKind: null });
+    useSearchParamsMock.mockReturnValue(new URLSearchParams('tab=api-keys'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ data: [] }));
+    listOwnMcpSubscriptions.mockResolvedValue([]);
+    render(<UserProfile />);
+    expect(await screen.findByRole('tab', { name: 'API & MCP' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('No connected clients.')).toBeInTheDocument();
+    const clients = document.getElementById('mcp-connected-clients-card')!;
+    const keys = screen.getByTestId('api-keys-setup');
+    expect(clients.compareDocumentPosition(keys) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it.each([
-    { isPsa: true, edition: 'community' },
-    { isPsa: false, edition: 'enterprise' },
-    { isPsa: true, edition: 'enterprise', surfaceKind: CO_MANAGED_SEAT_SURFACE },
-  ])('falls back to Profile for an unavailable MCP tab (%o)', async (product) => {
+    { isPsa: true, isAlgaDesk: false, edition: 'community' },
+    { isPsa: false, isAlgaDesk: true, edition: 'enterprise' },
+  ])('shows only the API keys outside the Enterprise PSA (%o)', async (product) => {
     useProductMock.mockReturnValue(product);
+    useSearchParamsMock.mockReturnValue(new URLSearchParams('tab=api-keys'));
+    const fetch = vi.spyOn(globalThis, 'fetch');
+    render(<UserProfile />);
+    expect(await screen.findByRole('tab', { name: 'API & MCP' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('api-keys-setup')).toBeInTheDocument();
+    expect(document.getElementById('mcp-connected-clients-card')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(listOwnMcpSubscriptions).not.toHaveBeenCalled();
+  });
+
+  it('gives a seat technician neither the API keys nor the connected clients', async () => {
+    useProductMock.mockReturnValue({ isPsa: true, edition: 'enterprise', surfaceKind: CO_MANAGED_SEAT_SURFACE });
+    useSearchParamsMock.mockReturnValue(new URLSearchParams('tab=api-keys'));
+    const fetch = vi.spyOn(globalThis, 'fetch');
+    render(<UserProfile />);
+    expect(await screen.findByRole('tab', { name: 'Profile' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: 'API & MCP' })).toBeNull();
+    expect(screen.queryByTestId('api-keys-setup')).toBeNull();
+    expect(document.getElementById('mcp-connected-clients-card')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(listOwnMcpSubscriptions).not.toHaveBeenCalled();
+  });
+
+  it('falls back to Profile for the removed ?tab=mcp-connections', async () => {
+    useProductMock.mockReturnValue({ isPsa: true, edition: 'enterprise', surfaceKind: null });
     useSearchParamsMock.mockReturnValue(new URLSearchParams('tab=mcp-connections'));
     render(<UserProfile />);
     expect(await screen.findByRole('tab', { name: 'Profile' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('tab', { name: 'MCP connections' })).toBeNull();
-    expect(listOwnMcpSubscriptions).not.toHaveBeenCalled();
   });
 
   it('activates the read-only Equipment tab for an ordinary MSP user and omits the Save button', async () => {
