@@ -401,28 +401,44 @@ async function isFreshRefundIdentitySnapshot(
   ));
 }
 
-function unresolvedRefundScopeHistory(discrepancy: AlgapayReconciliationDiscrepancyRow) {
+function unresolvedRefundDetections(discrepancy: AlgapayReconciliationDiscrepancyRow) {
   const history = normalizeHistory(discrepancy.history);
   return history.slice(history.findLastIndex(entry => entry.action === REFUND_IDENTITY_VERIFIED) + 1)
-    .filter(entry => entry.action === 'detected' && Array.isArray(entry.metadata?.refund_scope_commands));
+    .filter(entry => entry.action === 'detected');
 }
 
 async function resolveVerifiedRefundIdentity(
-  ctx: MoneyExecutionContext, evidence: RefundEvidence, match: MatchedRefund, delegation?: AlgapayInvoiceDelegationRow,
+  ctx: MoneyExecutionContext, evidence: RefundEvidence, match: MatchedRefund,
+  delegation?: AlgapayInvoiceDelegationRow, postedSuccessReplay = false,
 ) {
   const snapshot = ctx.refundSnapshot;
   if (evidence.status === 'failed' && (!snapshot || !delegation || !hasCompleteRefundSnapshotRoute(ctx, evidence, delegation))) return;
+  const commandId = match.attempt.command_id;
+  const refundKey = refundIdentityDedupeKey(evidence.transactionId, evidence.originalTransactionId);
   const discrepancies = await refundIdentityDiscrepancies(ctx.trx, ctx.tenant, ctx.connectionId)
     .where({ original_transaction_id: evidence.originalTransactionId }).forUpdate();
   for (const discrepancy of discrepancies) {
-    const detections = unresolvedRefundScopeHistory(discrepancy);
-    if (detections.length) {
-      const covered = detections.every(({ metadata }) => {
-        const commandIds = metadata!.refund_scope_commands as string[];
+    const detections = unresolvedRefundDetections(discrepancy);
+    const scoped = detections.filter(entry => Array.isArray(entry.metadata?.refund_scope_commands));
+    // Pre-ack observations use a refund-specific key, while an unassigned
+    // settlement review uses a settlement-only key. Independent command
+    // verification can narrow only the observations for this exact refund.
+    const exactRefund = discrepancy.dedupe_key === refundKey &&
+      (discrepancy.transaction_id === null || discrepancy.transaction_id === evidence.transactionId);
+    // Repair older paired reviews on repeat verification of already-posted
+    // cash, while leaving any later identity conflict for Finance to review.
+    if (postedSuccessReplay && (!exactRefund || !scoped.length || scoped.length !== detections.length)) continue;
+    if (scoped.length) {
+      const covered = scoped.every(({ metadata }) => {
+        let commandIds = metadata!.refund_scope_commands as string[];
+        if (exactRefund) {
+          if (!commandId || !commandIds.includes(commandId)) return false;
+          commandIds = [commandId];
+        }
         return evidence.status === 'succeeded'
-          ? commandIds.length === 1 && commandIds[0] === match.attempt.command_id
-          : commandIds.length > 0 && commandIds.every(commandId => {
-            const key = snapshot!.matchedFailures.get(commandId);
+          ? commandIds.length === 1 && commandIds[0] === commandId
+          : commandIds.length > 0 && commandIds.every(candidateId => {
+            const key = snapshot!.matchedFailures.get(candidateId);
             return key !== undefined && !snapshot!.conflictingRefunds.has(key);
           });
       });
@@ -435,6 +451,7 @@ async function resolveVerifiedRefundIdentity(
       action: REFUND_IDENTITY_VERIFIED,
       note: 'Matched authoritative refund evidence to the original command and settlement.',
       metadata: {
+        command_id: commandId,
         status: evidence.status, event_id: ctx.eventId, snapshot_reversal_id: evidence.snapshotReversalId,
         snapshot_generated_at: snapshot?.generatedAt,
         snapshot_high_water_sequence: snapshot?.highWaterSequence,
@@ -2680,6 +2697,9 @@ async function applyRefundEvidence(
           allocation.currency_code !== evidence.currency ||
           (snapshotReversalId && priorSnapshot && priorSnapshot !== snapshotReversalId)) {
           return conflict();
+        }
+        if (evidence.status === 'succeeded') {
+          await resolveVerifiedRefundIdentity(ctx, evidence, match, undefined, true);
         }
         return { status: 'applied' };
       }
