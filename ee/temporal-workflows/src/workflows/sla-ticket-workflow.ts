@@ -410,7 +410,13 @@ export async function slaTicketWorkflow(
   // not carried, so a new run would resume tracking. Callers exit via isDone().
   const rollOver = async (): Promise<void> => {
     await condition(allHandlersFinished);
-    if (useShortHistoryRollover && (cancelled || resolutionCompleted)) {
+    // Runs that predate the short-history patch need a marker of their own,
+    // evaluated only here: a history that already continued as new despite a
+    // cancel or completion has none, so it replays as recorded.
+    if (
+      (cancelled || resolutionCompleted) &&
+      (useShortHistoryRollover || patched('sla-finish-earlier-runs-v1'))
+    ) {
       return;
     }
     log.info('SLA workflow continuing as new', {
@@ -567,6 +573,9 @@ export async function slaTicketWorkflow(
       // cannot repeatedly continue-as-new before making progress.
       if (!useConfiguredEscalationWakePoints && shouldRollOver()) {
         await rollOver();
+        if (isDone(phase.phase)) {
+          break;
+        }
       }
 
       const eventTargetMinutes = (actionPhase === 'response'

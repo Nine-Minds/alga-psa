@@ -1,9 +1,15 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
-import { Worker } from '@temporalio/worker';
+import { Worker, type WorkerOptions } from '@temporalio/worker';
 import { slaTicketWorkflow } from '../sla-ticket-workflow.js';
 import { slaTicketWorkflow as slaTicketWorkflowParent } from './fixtures/sla-ticket-workflow-parent.js';
+
+const currentWorkflowPath = path.resolve(__dirname, '../sla-ticket-workflow.ts');
+// Before the configured escalation wake points; its histories have no patch markers.
+const parentWorkflowPath = path.resolve(__dirname, './fixtures/sla-ticket-workflow-parent.ts');
+// Before the short-history rollover.
+const preShortHistoryWorkflowPath = path.resolve(__dirname, './fixtures/sla-ticket-workflow-pre-short-history.ts');
 
 const schedule24x7 = {
   schedule_id: '24x7',
@@ -26,7 +32,10 @@ const target = {
   is_24x7: true,
 };
 
-async function setupWorkflowTest(activitiesOverrides: Record<string, any> = {}) {
+async function setupWorkflowTest(
+  activitiesOverrides: Record<string, any> = {},
+  workflowsPath = currentWorkflowPath,
+) {
   const env = await TestWorkflowEnvironment.createTimeSkipping();
   const taskQueue = `test-sla-integration-${Date.now()}`;
   const notifications: Array<{
@@ -90,14 +99,20 @@ async function setupWorkflowTest(activitiesOverrides: Record<string, any> = {}) 
     ...activitiesOverrides,
   };
 
-  const worker = await Worker.create({
+  const createWorker = (options: Partial<WorkerOptions> = {}) => Worker.create({
     connection: env.nativeConnection,
     taskQueue,
-    workflowsPath: path.resolve(__dirname, '../sla-ticket-workflow.ts'),
+    workflowsPath,
     activities,
+    ...options,
   });
+  // Created on first use: a task queue takes one worker at a time, and handover
+  // tests run an earlier revision on it first.
+  const worker = {
+    runUntil: async <T>(fn: () => Promise<T>) => (await createWorker()).runUntil(fn),
+  };
 
-  return { env, worker, taskQueue, notifications, escalations, statusUpdates, calculateCalls };
+  return { env, worker, createWorker, taskQueue, notifications, escalations, statusUpdates, calculateCalls };
 }
 
 describe('slaTicketWorkflow integration', () => {
@@ -620,7 +635,7 @@ describe('slaTicketWorkflow integration', () => {
       const parentWorker = await Worker.create({
         connection: env.nativeConnection,
         taskQueue,
-        workflowsPath: path.resolve(__dirname, './fixtures/sla-ticket-workflow-parent.ts'),
+        workflowsPath: parentWorkflowPath,
         activities,
       });
       let legacyHistory: unknown;
@@ -797,6 +812,7 @@ describe('slaTicketWorkflow history rollover', () => {
     ticketId: string,
     signal: 'cancel' | 'completeResolution' | 'completeResponse' | 'resume',
     activityOverrides: (send: () => Promise<void>) => Record<string, any> = () => ({}),
+    workflowsPath = currentWorkflowPath,
   ) {
     let pauseChecks = 0;
     const audits: string[] = [];
@@ -818,7 +834,7 @@ describe('slaTicketWorkflow history rollover', () => {
         audits.push(eventType);
       },
       ...activityOverrides(send),
-    });
+    }, workflowsPath);
     env = setup.env;
     workflowId = `sla-rollover-${ticketId}`;
     const start = () => env.client.workflow.start(slaTicketWorkflow, {
@@ -975,6 +991,162 @@ describe('slaTicketWorkflow history rollover', () => {
       });
       expect(closeChecks).toBe(3);
       expect(sent(setup.notifications)).toEqual(['response:50']);
+    } finally {
+      await env.teardown();
+    }
+  });
+
+  async function historyEvents(env: TestWorkflowEnvironment, workflowId: string, runId?: string) {
+    return (await env.client.workflow.getHandle(workflowId, runId).fetchHistory()).events ?? [];
+  }
+
+  async function patchMarkers(env: TestWorkflowEnvironment, workflowId: string) {
+    return (await historyEvents(env, workflowId)).flatMap((event) => {
+      const data = event.markerRecordedEventAttributes?.details?.['patch-data']?.payloads?.[0]?.data;
+      return data ? [JSON.parse(Buffer.from(data).toString()).id as string] : [];
+    });
+  }
+
+  /**
+   * Runs a worker for an older workflow revision until the history satisfies
+   * `reached`. No cache, so the next worker replays the run from the start.
+   */
+  async function runOnEarlierRevision(
+    env: TestWorkflowEnvironment,
+    workflowId: string,
+    worker: Worker,
+    reached: (events: Awaited<ReturnType<typeof historyEvents>>) => boolean,
+  ) {
+    await worker.runUntil(async () => {
+      await expect.poll(async () => reached(await historyEvents(env, workflowId)), { timeout: 15_000 })
+        .toBe(true);
+    });
+  }
+
+  for (const [signal, audit] of [
+    ['cancel', []],
+    ['completeResolution', ['sla_resolution_completed']],
+  ] as const) {
+    it(`finishes a run started before the short-history patch when ${signal} arrives before its first rollover`, async () => {
+      const test = await signalBeforeRollover(`handover-${signal}`, signal);
+      try {
+        const handle = await test.start();
+        // No activities, so the old revision stops after its first workflow task.
+        await runOnEarlierRevision(
+          test.env,
+          test.workflowId,
+          await test.createWorker({
+            workflowsPath: preShortHistoryWorkflowPath, activities: undefined, maxCachedWorkflows: 0,
+          }),
+          (events) => events.some((event) => event.workflowTaskCompletedEventAttributes),
+        );
+        await test.worker.runUntil(async () => {
+          await handle.signal('pause', { reason: 'awaiting_client' });
+          await handle.result();
+          expect((await runChain(test.env, test.workflowId, handle.firstExecutionRunId)).map((run) => run.status))
+            .toEqual(['COMPLETED']);
+        });
+
+        const markers = await patchMarkers(test.env, test.workflowId);
+        expect(markers).not.toContain('sla-short-history-rollover-v1');
+        expect(markers).toContain('sla-finish-earlier-runs-v1');
+        expect(test.pauseChecks()).toBe(1);
+        expect(test.notifications).toEqual([]);
+        expect(test.audits).toEqual(audit);
+        await Worker.runReplayHistory(
+          { workflowsPath: currentWorkflowPath },
+          await test.env.client.workflow.getHandle(test.workflowId).fetchHistory(),
+          test.workflowId,
+        );
+      } finally {
+        await test.env.teardown();
+      }
+    });
+
+    it(`replays an earlier history that continued as new despite ${signal}`, async () => {
+      const test = await signalBeforeRollover(`lost-${signal}`, signal, () => ({}), preShortHistoryWorkflowPath);
+      try {
+        let handle!: Awaited<ReturnType<typeof test.start>>;
+        await test.worker.runUntil(async () => {
+          handle = await test.start();
+          await handle.signal('pause', { reason: 'awaiting_client' });
+          await handle.result();
+        });
+
+        const events = await historyEvents(test.env, test.workflowId, handle.firstExecutionRunId);
+        expect(events.map((event) => event.workflowExecutionSignaledEventAttributes?.signalName)).toContain(signal);
+        expect(events.at(-1)?.workflowExecutionContinuedAsNewEventAttributes).toBeTruthy();
+        await Worker.runReplayHistory(
+          { workflowsPath: currentWorkflowPath },
+          { events },
+          test.workflowId,
+        );
+      } finally {
+        await test.env.teardown();
+      }
+    });
+  }
+
+  it('schedules nothing more when a run without escalation markers is cancelled at the pre-wake rollover', async () => {
+    let env!: TestWorkflowEnvironment;
+    const workflowId = 'sla-rollover-pre-wake-cancel';
+    const workflow = () => env.client.workflow.getHandle(workflowId);
+    const audits: string[] = [];
+    // True once the workflow has run past the escalation that precedes the
+    // pre-wake check, leaving it waiting there for the audit handler.
+    const escalationProcessed = async () => {
+      const events = await historyEvents(env, workflowId);
+      const scheduled = events.find((event) =>
+        event.activityTaskScheduledEventAttributes?.activityType?.name === 'checkAndEscalate');
+      const completed = events.findIndex((event) =>
+        scheduled && String(event.activityTaskCompletedEventAttributes?.scheduledEventId) === String(scheduled.eventId));
+      return completed >= 0 && events.slice(completed).some((event) => event.workflowTaskCompletedEventAttributes);
+    };
+    let wakeCalculations = 0;
+    const activities = {
+      calculateNextWakeTime: async ({ currentTime, targetMinutes }: { currentTime: string; targetMinutes: number }) => {
+        wakeCalculations += 1;
+        return new Date(new Date(currentTime).getTime() + targetMinutes * MINUTE).toISOString();
+      },
+      sendSlaNotification: async () => {
+        await workflow().signal('completeResponse', { met: true });
+      },
+      recordSlaAuditLog: async ({ eventType }: { eventType: string }) => {
+        await expect.poll(escalationProcessed, { timeout: 15_000 }).toBe(true);
+        await workflow().signal('cancel');
+        audits.push(eventType);
+      },
+      checkAndEscalate: async () => {},
+      completeIfTicketClosed: async () => ({ closed: false, responseMet: null, resolutionMet: null }),
+    };
+    const setup = await setupWorkflowTest(activities);
+    env = setup.env;
+    try {
+      const handle = await env.client.workflow.start(slaTicketWorkflow, {
+        args: [input('ticket-pre-wake', {
+          // No response target, so the old revision goes straight to resolution.
+          policyTargets: [{ ...longTarget, response_time_minutes: null }],
+          // Above the history at the first pre-wake check, below the second.
+          continueAsNewAfterEvents: 20,
+        })],
+        taskQueue: setup.taskQueue,
+        workflowId,
+      });
+      await runOnEarlierRevision(
+        env,
+        workflowId,
+        await setup.createWorker({ workflowsPath: parentWorkflowPath, maxCachedWorkflows: 0 }),
+        (events) => events.some((event) => event.timerStartedEventAttributes),
+      );
+      await setup.worker.runUntil(async () => {
+        await handle.result();
+        expect((await runChain(env, workflowId, handle.firstExecutionRunId)).map((run) => run.status))
+          .toEqual(['COMPLETED']);
+      });
+
+      expect(await patchMarkers(env, workflowId)).toEqual(['sla-finish-earlier-runs-v1']);
+      expect(audits).toEqual(['sla_response_completed']);
+      expect(wakeCalculations).toBe(1);
     } finally {
       await env.teardown();
     }
