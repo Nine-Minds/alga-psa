@@ -37,9 +37,9 @@ import {
 } from 'lucide-react';
 import { CollaborativeEditor } from '../CollaborativeEditor';
 import type { CollaborativeEditorHandle } from '../CollaborativeEditor';
-import { DocumentEditor } from '../DocumentEditor';
+import { DocumentEditor, type DocumentEditorController } from '../DocumentEditor';
 import { syncCollabSnapshot } from '../../actions/collaborativeEditingActions';
-import { updateBlockContent } from '../../actions/documentBlockContentActions';
+import { getBlockContent, updateBlockContent } from '../../actions/documentBlockContentActions';
 import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import {
   getArticle,
@@ -64,6 +64,28 @@ import {
 
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);
+
+// Longest Save waits for the live document to reach the server. Well inside
+// DOCUMENT_ROOM_RECONNECT_GRACE_MS, so a Save never outlasts the reconnect window.
+const COLLAB_SAVE_SYNC_TIMEOUT_MS = 5_000;
+
+// Thrown by flushContent so saveArticle can show a specific toast and still
+// abort before metadata is touched.
+class ContentConflictError extends Error {}
+class ContentNotSyncedError extends Error {}
+
+// Order-independent deep comparison of two stored block bodies (JSON values).
+const canonicalJson = (value: unknown): string =>
+  JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v
+  );
+
+// What the stored body looked like when the fallback editor was seeded after a
+// collab drop. `null` = no check needed (fallback chosen at page load);
+// `unknown` = it could not be fetched, so no later body write can be verified.
+type FallbackBaseline = { blockData: unknown } | 'unknown' | null;
 
 const STATUS_COLORS: Record<ArticleStatus, string> = {
   draft: 'bg-gray-100 text-gray-700',
@@ -109,7 +131,6 @@ export default function KBArticleEditor({
   const [article, setArticle] = useState<IKBArticleWithDocument | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [hasUnsavedMetadata, setHasUnsavedMetadata] = useState(false);
   const [articleTags, setArticleTags] = useState<ITag[]>([]);
   const [isFallbackMode, setIsFallbackMode] = useState(!userName || !tenantId);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -121,12 +142,32 @@ export default function KBArticleEditor({
   // flush + preview refresh.
   const collabEditorRef = useRef<CollaborativeEditorHandle | null>(null);
   const isSavingContentRef = useRef(false);
-  const [isSavingContent, setIsSavingContent] = useState(false);
+  // Fallback-mode save handle. Saving through DocumentEditor (not by writing
+  // its JSON directly) clears its unsaved-changes registration on success.
+  const fallbackEditorControllerRef = useRef<DocumentEditorController | null>(null);
+  // Body the fallback editor starts from after a real collab drop: the live
+  // editor's content (or, when that is unavailable, the stored body fetched at
+  // that moment). Never the page-load body, which autosave has since outdated.
+  // `unsaved` is true for live content: its edits may not have reached the
+  // server, so the next Save must write it even if the user types nothing more.
+  const [fallbackSeed, setFallbackSeed] = useState<{ content: unknown; unsaved: boolean } | null>(null);
+  const fallbackSeedUnsavedRef = useRef(false);
+  const fallbackBaselineRef = useRef<FallbackBaseline>(null);
+  const collabStatusRef = useRef<string>('connecting');
+  const enteringFallbackRef = useRef(false);
+  // True while the metadata form has unsaved edits. A ref (not state) so
+  // loadArticle('refresh') can read it without becoming a dependency, which
+  // would re-trigger the initial-load effect.
+  const hasUnsavedMetadataRef = useRef(false);
 
-  // Auto-fallback if CollaborativeEditor can't connect within 5 seconds
+  // Auto-fallback if CollaborativeEditor can't connect within 2 seconds of
+  // mounting. The clock starts once the article has loaded and the editor is
+  // rendered: article load time is not connection time, and counting it sent
+  // slow page loads to the fallback editor before a connection was attempted.
   const collabConnectedRef = useRef(false);
+  const collabEditorDocumentId = isFallbackMode || isLoading ? null : article?.document_id ?? null;
   useEffect(() => {
-    if (isFallbackMode) return;
+    if (!collabEditorDocumentId) return;
     const timer = setTimeout(() => {
       if (!collabConnectedRef.current) {
         console.warn('[KBArticleEditor] Collab connection timeout, switching to fallback editor');
@@ -134,7 +175,7 @@ export default function KBArticleEditor({
       }
     }, 2000);
     return () => clearTimeout(timer);
-  }, [isFallbackMode]);
+  }, [collabEditorDocumentId]);
 
   // Form state for metadata
   const [title, setTitle] = useState('');
@@ -176,8 +217,10 @@ export default function KBArticleEditor({
     cat.id === categoryId || cat.aliasIds?.includes(categoryId)
   )?.id ?? categoryId;
 
-  const loadArticle = useCallback(async () => {
-    setIsLoading(true);
+  // 'initial' shows the page spinner. 'refresh' updates the article in place and
+  // must never unmount the editor (that would discard unsaved content).
+  const loadArticle = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
+    if (mode === 'initial') setIsLoading(true);
     try {
       const result = await getArticle(articleId);
       if (isDocumentActionError(result)) {
@@ -190,14 +233,17 @@ export default function KBArticleEditor({
         return;
       }
       setArticle(articleData);
-      setTitle(articleData.document_name || '');
-      setSlug(articleData.slug || '');
-      setArticleType(articleData.article_type);
-      setAudience(articleData.audience);
-      setCategoryId(articleData.category_id || '');
-      setReviewCycleDays(articleData.review_cycle_days?.toString() || '');
-      setClientScope(articleData.client_scope === 'restricted' ? 'restricted' : 'all');
-      setRestrictedClientIds(articleData.client_ids ?? []);
+      // A refresh must not clobber metadata edits the user has not saved yet.
+      if (mode === 'initial' || !hasUnsavedMetadataRef.current) {
+        setTitle(articleData.document_name || '');
+        setSlug(articleData.slug || '');
+        setArticleType(articleData.article_type);
+        setAudience(articleData.audience);
+        setCategoryId(articleData.category_id || '');
+        setReviewCycleDays(articleData.review_cycle_days?.toString() || '');
+        setClientScope(articleData.client_scope === 'restricted' ? 'restricted' : 'all');
+        setRestrictedClientIds(articleData.client_ids ?? []);
+      }
 
       // Load tags for the article
       try {
@@ -213,40 +259,188 @@ export default function KBArticleEditor({
     } catch (error) {
       handleError(error, tRef.current('editor.feedback.loadError', { defaultValue: 'Failed to load article' }));
     } finally {
-      setIsLoading(false);
+      if (mode === 'initial') setIsLoading(false);
     }
   }, [articleId]);
 
   useEffect(() => {
-    loadArticle();
+    loadArticle('initial');
   }, [loadArticle]);
 
-  const handleSaveMetadata = async () => {
-    if (!article) return;
+  const handleMetadataChange = () => {
+    hasUnsavedMetadataRef.current = true;
+  };
 
+  const documentId = article?.document_id;
+
+  // Stored body, or `undefined` when it cannot be read.
+  const fetchStoredBody = async (docId: string): Promise<{ blockData: unknown } | undefined> => {
+    try {
+      const stored = await getBlockContent(docId);
+      if (isDocumentActionError(stored)) return undefined;
+      return { blockData: stored ? stored.block_data : null };
+    } catch (error) {
+      console.error('[KBArticleEditor] Could not read the stored body', error);
+      return undefined;
+    }
+  };
+
+  // Real loss of the collaborative connection: move to the fallback editor.
+  // A live document is only trusted once it has synced; before that it may be
+  // empty (refused or dropped before the first sync) and must never be seeded
+  // or saved.
+  const enterFallbackFromCollab = async (docId: string) => {
+    if (enteringFallbackRef.current) return;
+    enteringFallbackRef.current = true;
+    try {
+      const handle = collabEditorRef.current;
+      const live = handle?.hasSynced() ? handle.getJSON() : null;
+      // Read at drop time: edits the server has not acknowledged, and the
+      // stored body as the baseline for the conflict check on a later Save.
+      const unsaved = live && handle ? handle.hasUnsyncedChanges() : false;
+      const baseline = await fetchStoredBody(docId);
+      if (live) {
+        fallbackSeedUnsavedRef.current = unsaved;
+        fallbackBaselineRef.current = baseline ?? 'unknown';
+        setFallbackSeed({ content: live, unsaved });
+        setIsFallbackMode(true);
+        return;
+      }
+      // No synced live editor: use the stored body as it is now. If that can't
+      // be had, stay in the collaborative editor; flushContent refuses to write
+      // from it until it has synced.
+      if (!baseline) throw new Error('Stored body is unavailable');
+      fallbackSeedUnsavedRef.current = false;
+      fallbackBaselineRef.current = baseline;
+      setFallbackSeed({ content: baseline.blockData, unsaved: false });
+      setIsFallbackMode(true);
+    } catch (error) {
+      console.error('[KBArticleEditor] Could not seed the fallback editor', error);
+      toast.error(
+        tRef.current('editor.feedback.loadError', { defaultValue: 'Failed to load article' })
+      );
+    } finally {
+      enteringFallbackRef.current = false;
+    }
+  };
+
+  // Flush editor content to the server. Throws on failure so saveArticle can
+  // abort before touching metadata.
+  const flushContent = async (docId: string): Promise<void> => {
+    if (isFallbackMode) {
+      const controller = fallbackEditorControllerRef.current;
+      if (!controller) {
+        throw new Error('Editor is not ready');
+      }
+      // Write the body only when it is safe: the user edited it in this editor
+      // and it loaded cleanly. Otherwise a metadata-only Save would overwrite
+      // the stored body with an empty one (failed parse) or the stale page-load
+      // copy (collab disconnected into fallback).
+      if ((controller.hasUnsavedChanges() || fallbackSeedUnsavedRef.current) && controller.loadedCleanly()) {
+        // After a collab drop, someone else may have autosaved newer text since
+        // the baseline was taken. Writing now would overwrite it, so refuse.
+        // Autosave lag can make this a false conflict; that is the safe side.
+        const baseline = fallbackBaselineRef.current;
+        if (baseline !== null) {
+          const current = await fetchStoredBody(docId);
+          if (
+            baseline === 'unknown' ||
+            !current ||
+            canonicalJson(current.blockData) !== canonicalJson(baseline.blockData)
+          ) {
+            throw new ContentConflictError('The stored article body changed since the connection was lost');
+          }
+        }
+        await controller.save();
+        fallbackSeedUnsavedRef.current = false;
+        if (baseline !== null) {
+          // The stored body is now what was just written.
+          fallbackBaselineRef.current = (await fetchStoredBody(docId)) ?? 'unknown';
+        }
+      }
+      return;
+    }
+
+    // An unsynced live document may be empty (refused, or dropped before the
+    // first sync). Neither a snapshot nor the editor JSON may be written from it.
+    const handle = collabEditorRef.current;
+    if (!handle) {
+      throw new Error('Editor is not ready');
+    }
+    if (!handle.hasSynced()) {
+      throw new Error('The collaborative document has not synced yet');
+    }
+    // Typing the server has not acknowledged (or a connection that is down)
+    // would be missing from the snapshot, which must not be reported as saved.
+    if (handle.hasUnsyncedChanges() || collabStatusRef.current !== 'connected') {
+      if (!(await handle.waitForSync(COLLAB_SAVE_SYNC_TIMEOUT_MS))) {
+        throw new ContentNotSyncedError('Latest changes have not reached the server yet');
+      }
+    }
+
+    // Live edits are autosaved server-side by the Hocuspocus persistence
+    // extension (~2s debounce + on disconnect); this forces an immediate flush.
+    const result = await syncCollabSnapshot(docId);
+    if (!result || !('success' in result) || !result.success) {
+      // Fallback: write the client-side editor JSON directly (synced, checked above).
+      // LEVERAGE: pattern editor-json-to-block-content — same getJSON -> updateBlockContent shape as DocumentEditor's persistContent and Documents.tsx's fallback save
+      const json = handle.getJSON();
+      if (!json) {
+        const message =
+          result && 'message' in result && result.message
+            ? result.message
+            : tRef.current('editor.feedback.snapshotSyncFailed', { defaultValue: 'Snapshot sync failed' });
+        throw new Error(message);
+      }
+      const contentResult = await updateBlockContent(docId, {
+        block_data: JSON.stringify(json),
+        user_id: userId,
+      });
+      if (isDocumentActionError(contentResult)) {
+        throw new Error(getErrorMessage(contentResult));
+      }
+    }
+  };
+
+  // Single Save: content first, then metadata. Never reloads the article, so the
+  // editor stays mounted and unsaved content cannot be lost.
+  const saveArticle = async () => {
+    if (!article || !documentId || isSavingContentRef.current) return;
+    isSavingContentRef.current = true;
     setIsSaving(true);
     try {
-      const updates: IUpdateArticleInput = {};
+      try {
+        await flushContent(documentId);
+      } catch (error) {
+        console.error('[KBArticleEditor] Content save failed', error);
+        if (error instanceof ContentConflictError) {
+          toast.error(
+            t('editor.feedback.contentConflict', {
+              defaultValue: 'A newer version of this article was saved by someone else. Your text is kept in the editor and has not been saved.',
+            })
+          );
+        } else if (error instanceof ContentNotSyncedError) {
+          toast.error(
+            t('editor.feedback.contentNotSyncedYet', {
+              defaultValue: 'Your latest changes are not saved yet. Try again once the connection is restored.',
+            })
+          );
+        } else {
+          toast.error(
+            t('editor.feedback.contentSaveError', { defaultValue: 'Failed to save article content' })
+          );
+        }
+        return;
+      }
 
-      if (title !== article.document_name) {
-        updates.title = title;
-      }
-      if (slug !== article.slug) {
-        updates.slug = slug;
-      }
-      if (articleType !== article.article_type) {
-        updates.articleType = articleType;
-      }
-      if (audience !== article.audience) {
-        updates.audience = audience;
-      }
-      if ((categoryId || null) !== article.category_id) {
-        updates.categoryId = categoryId || null;
-      }
+      const updates: IUpdateArticleInput = {};
+      if (title !== article.document_name) updates.title = title;
+      if (slug !== article.slug) updates.slug = slug;
+      if (articleType !== article.article_type) updates.articleType = articleType;
+      if (audience !== article.audience) updates.audience = audience;
+      if ((categoryId || null) !== article.category_id) updates.categoryId = categoryId || null;
       const newReviewCycleDays = reviewCycleDays ? parseInt(reviewCycleDays, 10) : null;
-      if (newReviewCycleDays !== article.review_cycle_days) {
-        updates.reviewCycleDays = newReviewCycleDays;
-      }
+      if (newReviewCycleDays !== article.review_cycle_days) updates.reviewCycleDays = newReviewCycleDays;
       // A public article cannot be restricted, so moving to `public` sends the
       // restriction off in the same call rather than letting the server refuse.
       const nextScope: KbArticleClientScopeValue = audience === 'public' ? 'all' : clientScope;
@@ -260,78 +454,36 @@ export default function KBArticleEditor({
         updates.clientIds = nextScope === 'restricted' ? restrictedClientIds : [];
       }
 
-      if (Object.keys(updates).length === 0) {
-        toast.success(t('editor.feedback.noChanges', { defaultValue: 'No changes to save' }));
-        return;
-      }
-
       const result = await updateArticle(article.article_id, updates);
       if (isDocumentActionError(result)) {
         toast.error(t('editor.feedback.saveError', { defaultValue: 'Failed to save article' }));
         return;
       }
-      toast.success(t('editor.feedback.saveSuccess', { defaultValue: 'Article metadata saved' }));
-      setHasUnsavedMetadata(false);
-      // Reload article to get updated data while keeping the editor open.
-      await loadArticle();
+      // updateArticle returns the bare kb_articles row (no document join), so
+      // keep the joined fields (block_data, document_name, ...) from state.
+      setArticle((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...(result as object),
+              // updateArticle does not return client_ids; keep the stored
+              // restriction in step with what was just sent so the next diff is correct.
+              ...(updates.clientScope !== undefined
+                ? { client_scope: updates.clientScope, client_ids: updates.clientIds ?? [] }
+                : {}),
+              document_name: updates.title !== undefined ? updates.title.trim() : prev.document_name,
+            }
+          : prev
+      );
+      hasUnsavedMetadataRef.current = false;
+      toast.success(t('editor.feedback.saveSuccess', { defaultValue: 'Article saved' }));
     } catch (error) {
       handleError(error, t('editor.feedback.saveError', { defaultValue: 'Failed to save article' }));
     } finally {
+      isSavingContentRef.current = false;
       setIsSaving(false);
     }
   };
-
-  const handleMetadataChange = () => {
-    setHasUnsavedMetadata(true);
-  };
-
-  const documentId = article?.document_id;
-
-  // Force an immediate save of the collaborative content. Live edits are
-  // autosaved server-side by the Hocuspocus persistence extension (~2s
-  // debounce + on disconnect); this is an explicit "save now" that also
-  // refreshes the document preview immediately.
-  const saveContent = useCallback(async (): Promise<void> => {
-    if (!documentId || isFallbackMode || isSavingContentRef.current) return;
-    isSavingContentRef.current = true;
-    setIsSavingContent(true);
-    try {
-      const result = await syncCollabSnapshot(documentId);
-      if (!result || !('success' in result) || !result.success) {
-        // Fallback: write the client-side editor JSON directly.
-        const json = collabEditorRef.current?.getJSON();
-        if (!json) {
-          const message =
-            result && 'message' in result && result.message
-              ? result.message
-              : t('editor.feedback.snapshotSyncFailed', { defaultValue: 'Snapshot sync failed' });
-          throw new Error(message);
-        }
-        const contentResult = await updateBlockContent(documentId, {
-          block_data: JSON.stringify(json),
-          user_id: userId,
-        });
-        if (isDocumentActionError(contentResult)) {
-          throw new Error(getErrorMessage(contentResult));
-        }
-      }
-      toast.success(
-        tRef.current('editor.feedback.contentSaveSuccess', {
-          defaultValue: 'Article content saved',
-        })
-      );
-    } catch (error) {
-      handleError(
-        error,
-        tRef.current('editor.feedback.contentSaveError', {
-          defaultValue: 'Failed to save article content',
-        })
-      );
-    } finally {
-      isSavingContentRef.current = false;
-      setIsSavingContent(false);
-    }
-  }, [documentId, isFallbackMode, userId]);
 
   const handleStatusChange = async (newStatus: 'review' | 'published' | 'archived') => {
     if (!article) return;
@@ -357,7 +509,7 @@ export default function KBArticleEditor({
             : t('editor.feedback.archiveSuccess', { defaultValue: 'Article archived' })
         );
       }
-      await loadArticle();
+      await loadArticle('refresh');
     } catch (error) {
       handleError(error, t('editor.feedback.statusChangeError', { defaultValue: 'Failed to change article status' }));
     } finally {
@@ -459,20 +611,18 @@ export default function KBArticleEditor({
                   {t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
                 </Button>
               )}
-              {!isFallbackMode && (
-                <Button
-                  id="kb-editor-save-content"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void saveContent()}
-                  disabled={isSavingContent}
-                >
-                  <Save className="w-4 h-4 mr-2" />
-                  {isSavingContent
-                    ? t('common:actions.saving')
-                    : t('common:actions.saveChanges')}
-                </Button>
-              )}
+              <Button
+                id="kb-editor-save"
+                variant="outline"
+                size="sm"
+                onClick={() => void saveArticle()}
+                disabled={isSaving}
+              >
+                <Save className="w-4 h-4 mr-2" />
+                {isSaving
+                  ? t('common:actions.saving', { defaultValue: 'Saving…' })
+                  : t('common:actions.save', { defaultValue: 'Save' })}
+              </Button>
               {article.status === 'draft' && (
                 <>
                   <Button
@@ -528,8 +678,10 @@ export default function KBArticleEditor({
           <DocumentEditor
             documentId={article.document_id}
             userId={userId}
-            initialContent={article.block_data ?? null}
+            initialContent={fallbackSeed ? fallbackSeed.content : article.block_data ?? null}
             imageNamePrefix={article.slug}
+            controllerRef={fallbackEditorControllerRef}
+            hideSaveButton
           />
         ) : (
           <CollaborativeEditor
@@ -543,11 +695,32 @@ export default function KBArticleEditor({
             initialContent={article.block_data ?? undefined}
             imageNamePrefix={article.slug}
             onConnectionStatusChange={(status) => {
+              collabStatusRef.current = status;
               if (status === 'connected') collabConnectedRef.current = true;
-              if (status === 'disconnected') setIsFallbackMode(true);
+              // 'disconnected' before the first connect just means the provider
+              // is waiting for a room token; a connection that never comes is
+              // the timeout's job. After connecting, CollaborativeEditor reports
+              // planned renewal and brief drops as 'reconnecting' and only
+              // reports 'disconnected' for a real loss.
+              if (status === 'disconnected' && collabConnectedRef.current) {
+                void enterFallbackFromCollab(article.document_id);
+              }
             }}
           />
         )}
+
+        <div className="flex justify-end mt-4">
+          <Button
+            id="kb-editor-save-bottom"
+            onClick={() => void saveArticle()}
+            disabled={isSaving}
+          >
+            <Save className="w-4 h-4 mr-2" />
+            {isSaving
+              ? t('common:actions.saving', { defaultValue: 'Saving…' })
+              : t('common:actions.save', { defaultValue: 'Save' })}
+          </Button>
+        </div>
       </div>
 
       {/* Metadata Sidebar */}
@@ -746,19 +919,6 @@ export default function KBArticleEditor({
                 </p>
               )}
             </div>
-
-            {/* Save Button */}
-            <Button
-              id="kb-editor-save"
-              onClick={handleSaveMetadata}
-              disabled={!hasUnsavedMetadata || isSaving}
-              className="w-full"
-            >
-              <Save className="w-4 h-4 mr-2" />
-              {isSaving
-                ? t('common:actions.saving')
-                : t('editor.actions.saveMetadata', { defaultValue: 'Save metadata' })}
-            </Button>
           </CardContent>
         </Card>
 

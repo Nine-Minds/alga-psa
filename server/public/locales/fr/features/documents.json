@@ -350,6 +350,7 @@
     "connection": {
       "connected": "Connecté",
       "connecting": "Connexion en cours",
+      "reconnecting": "Reconnexion",
       "disconnected": "Déconnecté",
       "restoreFailed": "Impossible de rétablir l’édition collaborative. Vérifiez votre connexion et votre accès au document, puis rechargez l’éditeur."
     },

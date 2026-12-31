@@ -350,6 +350,7 @@
     "connection": {
       "connected": "Ansluten",
       "connecting": "Ansluter",
+      "reconnecting": "Återansluter",
       "disconnected": "Frånkopplad",
       "restoreFailed": "Det gick inte att återställa samarbetsredigeringen. Kontrollera anslutningen och dokumentåtkomsten och läs sedan in redigeraren igen."
     },

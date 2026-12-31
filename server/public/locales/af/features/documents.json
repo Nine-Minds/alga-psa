@@ -350,6 +350,7 @@
     "connection": {
       "connected": "Gekoppel",
       "connecting": "Besig om te koppel",
+      "reconnecting": "Herkonnekteer",
       "disconnected": "Ontkoppel",
       "restoreFailed": "Kon nie gesamentlike redigering herstel nie. Gaan u verbinding en dokumenttoegang na en herlaai dan die redigeerder."
     },

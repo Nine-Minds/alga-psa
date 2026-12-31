@@ -139,16 +139,14 @@
       "submitForReview": "Enviar para revisão",
       "publish": "Publicar",
       "archive": "Arquivo",
-      "delete": "Excluir permanentemente",
-      "saveMetadata": "Salvar metadados"
+      "delete": "Excluir permanentemente"
     },
     "feedback": {
       "permissionDenied": "Permissão negada",
       "notFound": "Artigo não encontrado",
       "loadError": "Falha ao carregar o artigo",
-      "noChanges": "Nenhuma alteração para salvar",
       "saveError": "Falha ao salvar o artigo",
-      "saveSuccess": "Metadados do artigo salvos",
+      "saveSuccess": "Artigo salvo",
       "publishError": "Falha ao publicar o artigo",
       "publishSuccess": "Artigo publicado",
       "statusChangeError": "Falha ao alterar o status do artigo",
@@ -158,7 +156,9 @@
       "deleteSuccess": "Artigo excluído permanentemente",
       "snapshotSyncFailed": "Falha na sincronização do snapshot",
       "contentSaveSuccess": "Conteúdo do artigo salvo",
-      "contentSaveError": "Falha ao salvar o conteúdo do artigo"
+      "contentSaveError": "Falha ao salvar o conteúdo do artigo",
+      "contentConflict": "Outra pessoa guardou uma versão mais recente deste artigo. O seu texto foi mantido no editor e não foi guardado.",
+      "contentNotSyncedYet": "As suas últimas alterações ainda não foram guardadas. Tente novamente quando a ligação for restabelecida."
     },
     "dialogs": {
       "delete": {

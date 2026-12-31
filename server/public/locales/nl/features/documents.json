@@ -350,6 +350,7 @@
     "connection": {
       "connected": "Verbonden",
       "connecting": "Verbinding maken",
+      "reconnecting": "Opnieuw verbinden",
       "disconnected": "Verbinding verbroken",
       "restoreFailed": "Kan gezamenlijk bewerken niet herstellen. Controleer uw verbinding en de toegang tot het document en laad daarna de editor opnieuw."
     },

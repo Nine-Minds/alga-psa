@@ -36,7 +36,7 @@ import { handleMarkdownPaste } from './markdownPaste';
 import styles from './CollaborativeEditor.module.css';
 import { getBlockContent, updateBlockContent } from '../actions/documentBlockContentActions';
 import { getDocumentRoomToken } from '../actions/collaborativeEditingActions';
-import { DocumentRoomCredentialDeniedError, startDocumentRoomConnection } from '../lib/documentRoomConnection';
+import { DOCUMENT_ROOM_RECONNECT_GRACE_MS, DocumentRoomCredentialDeniedError, startDocumentRoomConnection } from '../lib/documentRoomConnection';
 import { EditorImage } from '../lib/editorImageExtension';
 import {
   editorImageUploadMessage,
@@ -57,7 +57,14 @@ import {
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);
 
-type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
+/**
+ * 'reconnecting' means a socket that was connected is gone (planned credential
+ * renewal or a brief drop) and is expected back within
+ * DOCUMENT_ROOM_RECONNECT_GRACE_MS. 'disconnected' after a first connection is
+ * a real loss: the grace window ran out, or renewal/credentials failed.
+ */
+export type CollaborativeConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+type ConnectionStatus = CollaborativeConnectionStatus;
 
 type PresenceUser = {
   id: string;
@@ -67,6 +74,21 @@ type PresenceUser = {
 
 export interface CollaborativeEditorHandle {
   getJSON: () => Record<string, unknown> | null;
+  /**
+   * True once this provider has completed its first `synced` (state true) for
+   * its document and room, and for the rest of that provider's life. Hocuspocus
+   * reports 'connected' on the first message even when that message is a
+   * refusal, so only this proves the live document holds the room's content
+   * rather than an empty, never-synced one.
+   */
+  hasSynced: () => boolean;
+  /** Reads the provider live: local edits the server has not acknowledged yet. */
+  hasUnsyncedChanges: () => boolean;
+  /**
+   * Resolves true once the provider is connected with no unsynced changes,
+   * false if that does not happen within timeoutMs.
+   */
+  waitForSync: (timeoutMs: number) => Promise<boolean>;
 }
 
 interface CollaborativeEditorProps {
@@ -175,11 +197,20 @@ export function CollaborativeEditor({
   const [emojiState, setEmojiState] = useState<EmojiSuggestionState>(null);
   const [mentionState, setMentionState] = useState<MentionSuggestionState>(null);
   const hasInitializedContent = useRef(false);
+  // Latched by the first `synced` (state true); reset per provider (see effect).
+  const hasSyncedRef = useRef(false);
   const initialContentRef = useRef(initialContent);
 
   // Parents commonly pass these as inline arrows, so their identity changes on
   // every parent render. Held in refs so the provider effect below can leave
   // them out of its dependency list.
+  // Reconnect-grace bookkeeping (see handleStatus). Refs, not state: the status
+  // handler is registered once per provider.
+  const hasConnectedRef = useRef(false);
+  const connectionLostRef = useRef(false);
+  const reconnectGraceTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const publishStatusRef = useRef<((status: ConnectionStatus) => void) | undefined>(undefined);
+  const clearGraceTimerRef = useRef<(() => void) | undefined>(undefined);
   const onConnectionStatusChangeRef = useRef(onConnectionStatusChange);
   const onSyncStateChangeRef = useRef(onSyncStateChange);
   const onUsersChangeRef = useRef(onUsersChange);
@@ -321,10 +352,34 @@ export function CollaborativeEditor({
   useEffect(() => {
     if (!editorRef) return;
     editorRef.current = editor && editorReady && !editor.isDestroyed
-      ? { getJSON: () => editor.getJSON() }
+      ? {
+          getJSON: () => editor.getJSON(),
+          hasSynced: () => hasSyncedRef.current,
+          hasUnsyncedChanges: () => provider.hasUnsyncedChanges,
+          waitForSync: (timeoutMs: number) =>
+            new Promise<boolean>((resolve) => {
+              const isSettled = () => provider.status === 'connected' && !provider.hasUnsyncedChanges;
+              if (isSettled()) {
+                resolve(true);
+                return;
+              }
+              const finish = (result: boolean) => {
+                clearTimeout(timer);
+                provider.off('status', check);
+                provider.off('unsyncedChanges', check);
+                resolve(result);
+              };
+              const check = () => {
+                if (isSettled()) finish(true);
+              };
+              const timer = setTimeout(() => finish(false), timeoutMs);
+              provider.on('status', check);
+              provider.on('unsyncedChanges', check);
+            }),
+        }
       : null;
     return () => { if (editorRef) editorRef.current = null; };
-  }, [editor, editorReady, editorRef]);
+  }, [editor, editorReady, editorRef, provider]);
 
   useEffect(() => {
     provider.awareness?.setLocalStateField('user', {
@@ -333,12 +388,51 @@ export function CollaborativeEditor({
       color: userColor,
     });
 
-    const handleStatus = ({ status }: { status: ConnectionStatus }) => {
+    const publishStatus = (status: ConnectionStatus) => {
       setConnectionStatus(status);
       onConnectionStatusChangeRef.current?.(status);
     };
+    publishStatusRef.current = publishStatus;
+
+    const clearGraceTimer = () => {
+      if (reconnectGraceTimerRef.current) clearTimeout(reconnectGraceTimerRef.current);
+      reconnectGraceTimerRef.current = undefined;
+    };
+    clearGraceTimerRef.current = clearGraceTimer;
+
+    const handleStatus = ({ status }: { status: ConnectionStatus }) => {
+      if (status === 'connected') {
+        hasConnectedRef.current = true;
+        connectionLostRef.current = false;
+        clearGraceTimer();
+        publishStatus(status);
+        return;
+      }
+      // The provider emits 'disconnected' for the planned close during
+      // credential renewal as well as for real drops. After a first connection,
+      // hold that back as 'reconnecting' and only report the loss if the socket
+      // does not return in time. Before the first connection (waiting for a room
+      // token) and after a terminal failure it is reported as it is.
+      if (status === 'disconnected' && hasConnectedRef.current && !connectionLostRef.current) {
+        if (!reconnectGraceTimerRef.current) {
+          publishStatus('reconnecting');
+          reconnectGraceTimerRef.current = setTimeout(() => {
+            reconnectGraceTimerRef.current = undefined;
+            connectionLostRef.current = true;
+            publishStatus('disconnected');
+          }, DOCUMENT_ROOM_RECONNECT_GRACE_MS);
+        }
+        return;
+      }
+      if (status === 'connecting' && reconnectGraceTimerRef.current) return;
+      publishStatus(status);
+    };
+
+    // A new provider (document or room changed) has not synced yet.
+    hasSyncedRef.current = false;
 
     const handleSynced = ({ state }: { state: boolean }) => {
+      if (state) hasSyncedRef.current = true;
       setIsSynced(state);
       onSyncStateChangeRef.current?.(state);
     };
@@ -360,8 +454,9 @@ export function CollaborativeEditor({
     };
 
     const handleAuthenticationFailed = ({ reason }: { reason: string }) => {
-      setConnectionStatus('disconnected');
-      onConnectionStatusChangeRef.current?.('disconnected');
+      clearGraceTimer();
+      connectionLostRef.current = true;
+      publishStatus('disconnected');
       toast.error(reason);
     };
 
@@ -377,6 +472,7 @@ export function CollaborativeEditor({
     handleAwarenessChange();
 
     return () => {
+      clearGraceTimer();
       provider.off('status', handleStatus);
       provider.off('synced', handleSynced);
       provider.off('unsyncedChanges', handleUnsyncedChanges);
@@ -408,8 +504,9 @@ export function CollaborativeEditor({
         defaultValue: 'Unable to restore collaborative editing. Check your connection and document access, then reload the editor.',
       });
       console.error('[CollaborativeEditor] Failed to restore document room connection:', error);
-      setConnectionStatus('disconnected');
-      onConnectionStatusChangeRef.current?.('disconnected');
+      clearGraceTimerRef.current?.();
+      connectionLostRef.current = true;
+      publishStatusRef.current?.('disconnected');
       toast.error(message);
     };
     const connection = startDocumentRoomConnection(provider, issueToken, reportRenewalFailure);
@@ -511,7 +608,7 @@ export function CollaborativeEditor({
     void initializeFromBlockContent();
   }, [editor, editorReady, provider, ydoc, documentId]);
 
-  const saveStatus = connectionStatus === 'disconnected'
+  const saveStatus = connectionStatus === 'disconnected' || connectionStatus === 'reconnecting'
     ? t('editor.status.offline', { defaultValue: 'Offline — changes will sync when reconnected' })
     : hasUnsyncedChanges
       ? t('common:actions.saving')
@@ -525,6 +622,8 @@ export function CollaborativeEditor({
     ? t('editor.connection.connected', { defaultValue: 'Connected' })
     : connectionStatus === 'connecting'
       ? t('editor.connection.connecting', { defaultValue: 'Connecting' })
+      : connectionStatus === 'reconnecting'
+      ? t('editor.connection.reconnecting', { defaultValue: 'Reconnecting' })
       : t('editor.connection.disconnected', { defaultValue: 'Disconnected' });
 
   return (

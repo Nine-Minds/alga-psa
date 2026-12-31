@@ -350,6 +350,7 @@
     "connection": {
       "connected": "Connected",
       "connecting": "Connecting",
+      "reconnecting": "Reconnecting",
       "disconnected": "Disconnected",
       "restoreFailed": "Unable to restore collaborative editing. Check your connection and document access, then reload the editor."
     },

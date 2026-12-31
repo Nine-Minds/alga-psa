@@ -139,16 +139,14 @@
       "submitForReview": "Soumettre pour examen",
       "publish": "Publier",
       "archive": "Archiver",
-      "saveMetadata": "Enregistrer les métadonnées",
       "delete": "Supprimer définitivement"
     },
     "feedback": {
       "permissionDenied": "Autorisation refusée",
       "notFound": "Article introuvable",
       "loadError": "Échec du chargement de l'article",
-      "noChanges": "Aucune modification à enregistrer",
       "saveError": "Échec de l'enregistrement de l'article",
-      "saveSuccess": "Métadonnées de l'article enregistrées",
+      "saveSuccess": "Article enregistré",
       "publishError": "Échec de la publication de l'article",
       "publishSuccess": "Article publié",
       "statusChangeError": "Échec de la modification du statut de l'article",
@@ -158,7 +156,9 @@
       "deleteSuccess": "Article supprimé définitivement",
       "snapshotSyncFailed": "Échec de la synchronisation de l’instantané",
       "contentSaveSuccess": "Contenu de l'article enregistré",
-      "contentSaveError": "Échec de l'enregistrement du contenu de l'article"
+      "contentSaveError": "Échec de l'enregistrement du contenu de l'article",
+      "contentConflict": "Une version plus récente de cet article a été enregistrée par quelqu’un d’autre. Votre texte est conservé dans l’éditeur et n’a pas été enregistré.",
+      "contentNotSyncedYet": "Vos dernières modifications ne sont pas encore enregistrées. Réessayez une fois la connexion rétablie."
     },
     "badges": {
       "reviewOverdue": "Examen en retard"
