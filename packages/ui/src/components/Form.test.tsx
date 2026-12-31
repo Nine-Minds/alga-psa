@@ -13,6 +13,9 @@ import { FormField } from './FormField';
 import { initFormTestI18n } from './formTestI18n';
 import { Input } from './Input';
 
+// The server suite mocks `t` without plural forms; the box's wording needs the real one.
+vi.unmock('@alga-psa/ui/lib/i18n/client');
+
 beforeAll(async () => {
   await initFormTestI18n();
   Element.prototype.scrollIntoView = vi.fn();
