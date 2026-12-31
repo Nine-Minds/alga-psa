@@ -213,7 +213,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
         }
         subtitle={
           <>
-            <span className="font-mono break-all">{runId}</span>
+            <span className="font-identifier break-all">{runId}</span>
             {workflowName ? <span> · {workflowName}</span> : null}
           </>
         }

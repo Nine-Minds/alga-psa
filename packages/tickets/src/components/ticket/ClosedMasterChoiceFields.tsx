@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import type { ClosedMasterChoice } from '../../lib/ticketBundlePolicy';
 
 export interface ClosedMasterChoiceFieldsProps {
@@ -49,10 +50,9 @@ export function ClosedMasterChoiceFields({
       htmlFor={`${idPrefix}-${choice}`}
       className="flex cursor-pointer items-start gap-toolbar rounded-md border border-gray-200 p-tile hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
     >
-      <input
+      <Radio
         id={`${idPrefix}-${choice}`}
         name={idPrefix}
-        type="radio"
         className="mt-1"
         value={choice}
         checked={value === choice}

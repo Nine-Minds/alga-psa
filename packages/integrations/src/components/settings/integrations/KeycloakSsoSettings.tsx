@@ -9,6 +9,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import { RefreshCw } from 'lucide-react';
 import {
   clearKeycloakSsoSettings,
@@ -147,9 +148,9 @@ export function KeycloakSsoSettings({ onStatusChange }: KeycloakSsoSettingsProps
             <p>
               {t('integrations.sso.keycloak.setup.redirectUri', { defaultValue: 'Create a confidential OpenID Connect client in your realm and allow this redirect URI:' })}
             </p>
-            <code id="keycloak-sso-redirect-uri" className="block break-all rounded bg-muted px-2 py-1 text-xs">
+            <Code boxed id="keycloak-sso-redirect-uri" className="block break-all text-xs">
               {status?.redirectUri || '…'}
-            </code>
+            </Code>
             <p>
               {isEnterprise
                 ? t('integrations.sso.keycloak.setup.domainsEe', { defaultValue: 'Then claim and verify your staff login domain under Advanced below so sign-in routes emails from that domain to this realm.' })

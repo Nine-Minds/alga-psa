@@ -739,7 +739,7 @@ export function ClientBillingSchedule(props: {
             {preview ? (
               <div className="space-y-fact text-sm text-gray-700">
                 {preview.map((p, idx) => (
-                  <div key={idx} className="font-mono">
+                  <div key={idx} data-automation-id="client-billing-preview-period" className="tabular-nums">
                     {p.periodStartDate.slice(0, 10)} → {p.periodEndDate.slice(0, 10)}
                   </div>
                 ))}

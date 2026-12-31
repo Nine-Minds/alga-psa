@@ -441,7 +441,7 @@ export function AccountingMappingDialog({
                 value={metadataInput}
                 onChange={(event) => setMetadataInput(event.target.value)}
                 placeholder={t('integrations.accounting.dialog.metadataPlaceholder', { defaultValue: 'Optional metadata as JSON' })}
-                className="max-w-none font-mono text-xs leading-5"
+                className="max-w-none font-code text-xs leading-5"
               />
             </div>
           ) : null}

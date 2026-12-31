@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { getDocumentPreview } from '../actions/documentActions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { TextPreview } from '@alga-psa/ui/components/Code';
 
 interface DocumentPreviewProps {
     document: IDocument;
@@ -164,9 +165,9 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
     if ((mime.startsWith('text/') || mime === 'application/json') && preview?.content) {
         return (
             <div className={`h-48 p-tile bg-[rgb(var(--color-border-100))] rounded-md overflow-auto ${className}`}>
-                <pre className="text-sm whitespace-pre-wrap font-mono">
+                <TextPreview mimeType={mime} className="text-sm">
                     {preview.content}
-                </pre>
+                </TextPreview>
             </div>
         );
     }
