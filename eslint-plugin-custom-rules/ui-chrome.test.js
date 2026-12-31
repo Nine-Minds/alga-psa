@@ -69,7 +69,7 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
   { name: 'ui-settings-spacing', rule: uiSettingsSpacing, fixture: 'settings-spacing', count: 7, occurrence: '<SettingsSection><p className="mt-1" /></SettingsSection>' },
   { name: 'ui-table-column-fixed-width', rule: uiTableColumnFixedWidth, fixture: 'table-column', count: 6, occurrence: "{ title: 'Extra', dataIndex: 'x', width: '90px' }" },
-  { name: 'ui-typeface', rule: uiTypeface, fixture: 'typeface', count: 11, occurrence: '<i className="font-mono" />' },
+  { name: 'ui-typeface', rule: uiTypeface, fixture: 'typeface', count: 14, occurrence: '<i className="font-mono" />' },
   { name: 'ui-view-switcher-class', rule: uiViewSwitcherClass, fixture: 'view-switcher-class', count: 10, occurrence: '<ViewSwitcher className="bg-white" />' },
 ]) {
   const filename = path.join(FIXTURES, dir, `${fixture}.fixture.tsx`);
@@ -141,7 +141,7 @@ ruleTester.run('ui-raw-choice has no baseline', uiRawChoice, {
     {
       name: 'reports every occurrence',
       ...fixtureCase('raw-choice'),
-      errors: [5, 6, 7, 8, 9, 10].map((line) => ({ messageId: 'found', line })),
+      errors: [5, 6, 7, 8, 9, 10, 11, 12, 13].map((line) => ({ messageId: 'found', line })),
     },
   ],
 });

@@ -79,6 +79,7 @@ export function Clean({ t, dateNavigator, density, rows, row, id, errors, start,
       <CodeBlock>{JSON.stringify(row)}</CodeBlock>
       <td className="font-identifier">{row.sku}</td>
       <Input id="expression" className={cn('font-code', 'font-medium font-[600] font-sans')} style={{ fontFamily: 'inherit' }} />
+      <input type={`text`} className={`font-code${row.hidden ? ' hidden' : ''}`} style={{ fontFamily: `inherit` }} />
       <p style={{ '--font-mono': 'var(--font-mono)' }}>font-mono</p>
       <CreateButton id="new-ticket" label={t('newTicket')} />
       <Button id="invite-user"><UserPlus /> {t('invite')}</Button>

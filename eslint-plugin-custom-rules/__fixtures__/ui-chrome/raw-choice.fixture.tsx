@@ -8,4 +8,7 @@ export const choices = ({ multiple, setOn }) => [
   <Input type={'radio'} />,
   <input type={multiple ? 'checkbox' : 'radio'} />,
   <input type={(multiple ? 'checkbox' : 'text') as string} />,
+  <input type={`checkbox`} />,
+  <input type="CHECKBOX" />,
+  <Input type={multiple ? `RaDiO` : 'text'} />,
 ];
