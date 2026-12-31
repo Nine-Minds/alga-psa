@@ -45,6 +45,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/client-portal/actions', () => ({
   getClientInvoices: mocks.getClientInvoices,
   downloadClientInvoicePdf: vi.fn(),

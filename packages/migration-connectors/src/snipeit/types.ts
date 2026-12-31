@@ -1,6 +1,7 @@
 /**
- * Snipe-IT v1 REST API shapes for the part-1 migration connector
- * (reference data, hardware with custom fields, open checkouts, and checkout activity log).
+ * Snipe-IT v1 REST API shapes for the migration connector: part 1 (reference
+ * data, hardware with custom fields, open checkouts, checkout activity log) and
+ * part 2 (licenses with seats, accessories, consumables, components).
  */
 
 export const SNIPEIT_PULL_FEEDS = [
@@ -14,6 +15,14 @@ export const SNIPEIT_PULL_FEEDS = [
   'suppliers',
   'hardware',
   'activity',
+  'licenses',
+  'license_seats',
+  'accessories',
+  'accessory_checkouts',
+  'consumables',
+  'consumable_checkouts',
+  'components',
+  'component_assets',
 ] as const;
 
 export type SnipeItFeedName = (typeof SNIPEIT_PULL_FEEDS)[number];
@@ -187,6 +196,111 @@ export interface SnipeItActivityRow {
   log_meta?: Record<string, unknown> | null;
 }
 
+export interface SnipeItLicense {
+  id: number | string;
+  name: string;
+  /** Present only for tokens allowed to view keys. Never copied into an AMP package, log or diagnostic. */
+  product_key?: string | null;
+  /** Set by the puller (which drops `product_key`) when the license had a key. */
+  product_key_withheld?: boolean | null;
+  company?: SnipeItRef | null;
+  manufacturer?: SnipeItRef | null;
+  supplier?: SnipeItRef | null;
+  category?: SnipeItRef | null;
+  seats?: number | string | null;
+  free_seats_count?: number | string | null;
+  license_name?: string | null;
+  license_email?: string | null;
+  purchase_date?: SnipeItDateLike;
+  purchase_cost?: string | number | null;
+  purchase_cost_currency?: string | null;
+  currency?: string | null;
+  order_number?: string | null;
+  purchase_order?: string | null;
+  expiration_date?: SnipeItDateLike;
+  termination_date?: SnipeItDateLike;
+  reassignable?: boolean | number | string | null;
+  notes?: string | null;
+  created_at?: SnipeItDateLike;
+  updated_at?: SnipeItDateLike;
+}
+
+/** One row of `/licenses/{id}/seats`; `license_id` is stamped by the puller. */
+export interface SnipeItLicenseSeat {
+  id: number | string;
+  license_id: number | string;
+  assigned_user?: SnipeItAssignedTo | null;
+  assigned_asset?: SnipeItAssignedTo | null;
+  location?: SnipeItRef | null;
+  last_checkout?: SnipeItDateLike;
+  checkout_at?: SnipeItDateLike;
+  expected_checkin?: SnipeItDateLike;
+  notes?: string | null;
+  created_at?: SnipeItDateLike;
+  updated_at?: SnipeItDateLike;
+}
+
+/** Shared by accessories, consumables and components. */
+export interface SnipeItStockItem {
+  id: number | string;
+  name: string;
+  company?: SnipeItRef | null;
+  manufacturer?: SnipeItRef | null;
+  supplier?: SnipeItRef | null;
+  category?: SnipeItRef | null;
+  location?: SnipeItRef | null;
+  model_number?: string | null;
+  item_no?: string | null;
+  qty?: number | string | null;
+  remaining_qty?: number | string | null;
+  remaining?: number | string | null;
+  order_number?: string | null;
+  purchase_date?: SnipeItDateLike;
+  purchase_cost?: string | number | null;
+  purchase_cost_currency?: string | null;
+  currency?: string | null;
+  notes?: string | null;
+  created_at?: SnipeItDateLike;
+  updated_at?: SnipeItDateLike;
+}
+export type SnipeItAccessory = SnipeItStockItem;
+export type SnipeItConsumable = SnipeItStockItem;
+export type SnipeItComponent = SnipeItStockItem;
+
+/**
+ * One checkout row of `/accessories/{id}/checkedout`, `/consumables/{id}/users`
+ * or `/components/{id}/assets`. Snipe-IT versions differ in how they name the
+ * holder, so the connector accepts `assigned_to`, `assigned_user`, `assigned_asset`,
+ * `user`, `asset`, or the row itself.
+ */
+export interface SnipeItStockCheckoutRow {
+  id?: number | string;
+  accessory_id?: number | string;
+  consumable_id?: number | string;
+  component_id?: number | string;
+  assigned_to?: SnipeItAssignedTo | null;
+  assigned_user?: SnipeItAssignedTo | null;
+  assigned_asset?: SnipeItAssignedTo | null;
+  user?: SnipeItAssignedTo | null;
+  asset?: SnipeItAssignedTo | null;
+  asset_id?: number | string | null;
+  user_id?: number | string | null;
+  name?: string | null;
+  username?: string | null;
+  email?: string | null;
+  qty?: number | string | null;
+  assigned_qty?: number | string | null;
+  note?: string | null;
+  checkout_notes?: string | null;
+  last_checkout?: SnipeItDateLike;
+  expected_checkin?: SnipeItDateLike;
+  created_at?: SnipeItDateLike;
+}
+export type SnipeItAccessoryCheckout = SnipeItStockCheckoutRow;
+export type SnipeItConsumableCheckout = SnipeItStockCheckoutRow;
+export type SnipeItComponentAsset = SnipeItStockCheckoutRow;
+
+/** Part-2 feeds are optional so datasets and dumps saved before they existed still produce packages. */
 export interface SnipeItFeedDataset {
   companies: SnipeItCompany[];
   locations: SnipeItLocation[];
@@ -198,6 +312,14 @@ export interface SnipeItFeedDataset {
   suppliers: SnipeItSupplier[];
   hardware: SnipeItHardware[];
   activity: SnipeItActivityRow[];
+  licenses?: SnipeItLicense[];
+  license_seats?: SnipeItLicenseSeat[];
+  accessories?: SnipeItAccessory[];
+  accessory_checkouts?: SnipeItAccessoryCheckout[];
+  consumables?: SnipeItConsumable[];
+  consumable_checkouts?: SnipeItConsumableCheckout[];
+  components?: SnipeItComponent[];
+  component_assets?: SnipeItComponentAsset[];
 }
 
 export interface SnipeItPullOptions {

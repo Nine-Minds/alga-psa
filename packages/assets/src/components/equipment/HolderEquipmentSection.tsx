@@ -11,7 +11,7 @@ import type {
 } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento';
 import {
   getErrorMessage,
@@ -22,8 +22,11 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getHolderEquipment } from '../../actions/holderEquipmentActions';
 import { AssetDetailDrawerClient } from '../AssetDetailDrawerClient';
 import { useAssetDetailDrawer } from '../shared/useAssetDetailDrawer';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
+import { useAssetTypeLabel } from '../shared/useAssetTypeOptions';
 import { assetStatusLabel } from '../../lib/assetStatus';
+import { CheckoutHolderChip } from '../checkouts/CheckoutHolderChip';
 import { formatLicenseDate, licenseDetailHref } from '../licenses/licenseUiUtils';
 import {
   acceptanceBadgeVariant,
@@ -36,6 +39,8 @@ export interface HolderEquipmentSectionProps {
   holderId: string;
   id?: string;
   title?: string;
+  /** What the list shows, under the title; only the `card` variant has room for it. */
+  description?: string;
   /** Visual container variant matching the host surface. */
   variant?: 'tile' | 'card' | 'embedded';
   /** Show the link to the printable equipment-held sheet (default true). */
@@ -57,6 +62,7 @@ export function HolderEquipmentSection({
   holderId,
   id = `holder-equipment-${holderKind}`,
   title,
+  description,
   variant = 'tile',
   showPrintAction = true,
   formatAssetStatus,
@@ -66,6 +72,10 @@ export function HolderEquipmentSection({
   const { t } = useTranslation('msp/assets');
   const { statuses: assetStatuses } = useAssetStatusRegistry();
   const { openAsset, drawerProps } = useAssetDetailDrawer();
+  // S37 / F025: with `asset-checkout` on, held-asset rows show the shared holder chip.
+  // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
 
   const { data: result, isLoading } = useSWR(
     holderId ? ['holder-equipment', holderKind, holderId] : null,
@@ -80,6 +90,7 @@ export function HolderEquipmentSection({
     result && !permissionDenied && !actionError ? (result as HolderEquipmentResult) : null;
 
   const assets = equipment?.assets ?? [];
+  const typeLabel = useAssetTypeLabel(assets.map((row) => row.asset_type));
   const licenseSeats = equipment?.license_seats ?? [];
   const accessories = equipment?.accessories ?? [];
   const components = equipment?.components ?? [];
@@ -105,10 +116,12 @@ export function HolderEquipmentSection({
   const printAction = showPrintAction && !permissionDenied && !actionError && holderId ? (
     <Button
       id={`${id}-print-sheet`}
-      variant="ghost"
-      size="sm"
+      variant={variant === 'card' ? 'outline' : 'ghost'}
+      size={variant === 'card' ? 'default' : 'sm'}
       asChild
-      className="h-7 px-2 text-xs text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
+      className={variant === 'card'
+        ? undefined
+        : 'h-7 px-2 text-xs text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'}
     >
       <Link href={sheetHref} id={`${id}-print-sheet-link`}>
         <Printer className="h-3.5 w-3.5 mr-1.5" />
@@ -163,6 +176,58 @@ export function HolderEquipmentSection({
                   const acceptanceVariant = acceptanceBadgeVariant(row.acceptance_state);
                   const statusLabel = renderAssetStatus(row);
 
+                  if (assetCheckoutFlag && row.holder_kind && row.holder_id) {
+                    // Flag on: the chip is a link/button itself, so the row cannot be one button.
+                    return (
+                      <div
+                        key={row.checkout_id}
+                        id={`${id}-asset-${row.asset_id}`}
+                        className="flex w-full items-start justify-between gap-3 py-2 text-sm"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              id={`${id}-asset-${row.asset_id}-open`}
+                              type="button"
+                              onClick={() => openAsset(row.asset_id)}
+                              className="truncate text-left font-medium text-[rgb(var(--color-text-800))] hover:underline"
+                            >
+                              {row.asset_name}
+                            </button>
+                            {row.is_overdue && (
+                              <Badge variant="error" size="sm">
+                                {t('holderEquipment.badges.overdue', { defaultValue: 'Overdue' })}
+                              </Badge>
+                            )}
+                            {acceptanceVariant && (
+                              <Badge variant={acceptanceVariant} size="sm">
+                                {acceptanceStateLabel(t, row.acceptance_state)}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+                            <span>{t('holderEquipment.heldBy', { defaultValue: 'Held by' })}</span>
+                            <CheckoutHolderChip
+                              id={`${id}-asset-${row.asset_id}-holder`}
+                              holderKind={row.holder_kind}
+                              holderId={row.holder_id}
+                              holderName={row.holder_name}
+                              holderClientId={row.holder_client_id}
+                            />
+                            {dueDate && (
+                              <span>
+                                {t('holderEquipment.dueDate', { defaultValue: 'Due {{date}}', date: dueDate })}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
+                          {[typeLabel(row.asset_type), row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
+                        </span>
+                      </div>
+                    );
+                  }
+
                   return (
                     <button
                       key={row.checkout_id}
@@ -205,7 +270,7 @@ export function HolderEquipmentSection({
                         )}
                       </div>
                       <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
-                        {[row.asset_type, row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
+                        {[typeLabel(row.asset_type), row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
                       </span>
                     </button>
                   );
@@ -384,18 +449,9 @@ export function HolderEquipmentSection({
 
   if (variant === 'card') {
     return (
-      <Card id={`${id}-card`}>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <HardDrive className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
-              <span>{resolvedTitle}</span>
-            </CardTitle>
-            {printAction}
-          </div>
-        </CardHeader>
-        <CardContent>{content}</CardContent>
-      </Card>
+      <SettingsSection id={`${id}-card`} title={resolvedTitle} description={description} actions={printAction}>
+        {content}
+      </SettingsSection>
     );
   }
 

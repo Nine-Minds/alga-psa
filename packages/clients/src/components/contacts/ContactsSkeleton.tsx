@@ -1,45 +1,31 @@
 import React from 'react';
+import { ListCard, ListCardBody, ListPage, ListToolbarRow, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
 
+const BAR = 'rounded bg-[rgb(var(--color-border-200))]';
+
+/** Stands in for the contact list, on the same pieces, so nothing moves when the list arrives. */
 export default function ContactsSkeleton() {
   return (
-    <div className="p-6">
-      <div className="animate-pulse">
-        {/* Header skeleton */}
-        <div className="flex justify-between items-center mb-4">
-          <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-1/4"></div>
-          <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded w-32"></div>
-        </div>
-        
-        <div className="bg-white dark:bg-gray-900 shadow rounded-lg p-4">
-          {/* Filters skeleton */}
-          <div className="flex justify-between items-center mb-4">
-            <div className="flex items-center gap-4">
-              <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded w-64"></div>
-              <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded w-40"></div>
-              <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded w-40"></div>
-            </div>
-            <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded w-32"></div>
-          </div>
-          
-          {/* Table header skeleton */}
-          <div className="h-12 bg-gray-100 dark:bg-gray-800 rounded w-full mb-2"></div>
-          
-          {/* Table rows skeleton */}
-          {Array(10).fill(0).map((_, i) => (
-            <div key={i} className="h-16 bg-gray-200 dark:bg-gray-700 rounded w-full mb-2"></div>
-          ))}
-          
-          {/* Pagination skeleton */}
-          <div className="flex justify-between items-center mt-4">
-            <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-32"></div>
-            <div className="flex gap-2">
-              <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-8"></div>
-              <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-8"></div>
-              <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-8"></div>
-            </div>
-          </div>
-        </div>
+    <ListPage className="animate-pulse">
+      <div className="mb-page-head flex h-control items-center justify-between">
+        <div className={`h-6 w-1/4 ${BAR}`} />
+        <div className={`h-control w-32 ${BAR}`} />
       </div>
-    </div>
+
+      <ListCard>
+        <ListToolbarSurface>
+          <ListToolbarRow>
+            <div className={`h-control w-64 ${BAR}`} />
+            <div className={`h-control w-40 ${BAR}`} />
+            <div className={`h-control w-40 ${BAR}`} />
+          </ListToolbarRow>
+        </ListToolbarSurface>
+        <ListCardBody>
+          {[...Array(10)].map((_, i) => (
+            <div key={i} className={`h-control ${BAR}`} />
+          ))}
+        </ListCardBody>
+      </ListCard>
+    </ListPage>
   );
 }

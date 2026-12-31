@@ -37,6 +37,7 @@ import { requireWarrantyPermission } from '../warrantyAuthorization';
 import { associateAdvanceReturnWithCustody, lockAdvanceReturnsForEpisode } from './advanceWarrantyAssociation';
 export { resolveCustodyToday } from './today';
 import { locationNames, userNames } from './shared';
+import { getCustodyHistory, type CustodyHistory } from '../custodyHistory';
 export { authorizeCustodyEpisode } from './writeAuthorization';
 
 async function readableCustodyDocuments(
@@ -330,6 +331,18 @@ export async function getAssetCustodyService(
   await assertAssetAuthorized(knex, tenant, ctx, assetId);
   const episodes = await listCustodyEpisodes(knex, tenant, assetId);
   return { open: episodes.find((e) => e.closed_at === null) ?? null, episodes };
+}
+
+/** Chain-of-custody timeline for one asset (S45). Read-only; same asset gate as the other custody reads. */
+export async function getCustodyHistoryService(
+  knex: Knex,
+  tenant: string,
+  user: AssetAuthUser,
+  assetId: string
+): Promise<CustodyHistory> {
+  const ctx = await createAssetReadContext(knex, tenant, user);
+  await assertAssetAuthorized(knex, tenant, ctx, assetId);
+  return getCustodyHistory(knex, tenant, ctx, assetId);
 }
 
 export async function listCustodyEventsService(

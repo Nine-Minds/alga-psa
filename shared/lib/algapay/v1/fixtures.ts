@@ -1,12 +1,13 @@
-import connectionsJson from './fixtures/connections.json';
-import customersJson from './fixtures/customers.json';
-import paymentRequestsJson from './fixtures/payment-requests.json';
-import deliveriesJson from './fixtures/deliveries.json';
-import confirmationsJson from './fixtures/confirmations.json';
-import eventsJson from './fixtures/events.json';
-import snapshotJson from './fixtures/snapshot.json';
-import paymentsPayoutsRefundsJson from './fixtures/payments-payouts-refunds.json';
-import errorsJson from './fixtures/errors.json';
+import connectionsJson from './fixtures/connections.json' with { type: 'json' };
+import customersJson from './fixtures/customers.json' with { type: 'json' };
+import authorizationsJson from './fixtures/authorizations.json' with { type: 'json' };
+import paymentRequestsJson from './fixtures/payment-requests.json' with { type: 'json' };
+import deliveriesJson from './fixtures/deliveries.json' with { type: 'json' };
+import confirmationsJson from './fixtures/confirmations.json' with { type: 'json' };
+import eventsJson from './fixtures/events.json' with { type: 'json' };
+import snapshotJson from './fixtures/snapshot.json' with { type: 'json' };
+import paymentsPayoutsRefundsJson from './fixtures/payments-payouts-refunds.json' with { type: 'json' };
+import errorsJson from './fixtures/errors.json' with { type: 'json' };
 import {
   AlgaPayErrorEnvelopeSchema,
   AlgaPayEventEnvelopeSchema,
@@ -19,6 +20,7 @@ import {
   CreateConnectionRequestSchema,
   CreateConnectionResponseSchema,
   CreateDeliveryRequestSchema,
+  CreatePayerSessionRequestSchema,
   CreatePaymentRequestRequestSchema,
   CreateRefundRequestSchema,
   CustomerSchema,
@@ -29,6 +31,7 @@ import {
   ListPaymentsResponseSchema,
   ListPayoutsResponseSchema,
   PatchPaymentRequestRequestSchema,
+  PayerSessionResponseSchema,
   PaymentRequestSchema,
   PaymentSchema,
   PayoutSchema,
@@ -36,9 +39,12 @@ import {
   RefreshCredentialsRequestSchema,
   RefundSchema,
   RenewPaymentRequestRequestSchema,
+  RevokeAuthorizationRequestSchema,
+  RevokeAuthorizationResponseSchema,
   RevokeConnectionRequestSchema,
   RevokeConnectionResponseSchema,
   SnapshotPageResponseSchema,
+  UpdateDeliveryStatusRequestSchema,
   UpsertCustomerRequestSchema,
   WithdrawPaymentRequestRequestSchema,
 } from './schemas';
@@ -53,6 +59,7 @@ import type {
   CreateConnectionRequest,
   CreateConnectionResponse,
   CreateDeliveryRequest,
+  CreatePayerSessionRequest,
   CreatePaymentRequestRequest,
   CreateRefundRequest,
   Customer,
@@ -63,6 +70,7 @@ import type {
   ListPaymentsResponse,
   ListPayoutsResponse,
   PatchPaymentRequestRequest,
+  PayerSessionResponse,
   Payment,
   PaymentRequest,
   Payout,
@@ -70,9 +78,12 @@ import type {
   RefreshCredentialsRequest,
   Refund,
   RenewPaymentRequestRequest,
+  RevokeAuthorizationRequest,
+  RevokeAuthorizationResponse,
   RevokeConnectionRequest,
   RevokeConnectionResponse,
   SnapshotPageResponse,
+  UpdateDeliveryStatusRequest,
   UpsertCustomerRequest,
   WithdrawPaymentRequestRequest,
 } from './schemas';
@@ -94,8 +105,17 @@ export interface AlgaPayV1FixtureManifest {
     refreshCredentialsRequest: RefreshCredentialsRequest;
     refreshCredentialsResponse: ConnectionCredentials;
     currentResponse: ConnectionCurrent;
+    /** Additive: the same payload once a fee schedule is advertised. */
+    currentWithFeeScheduleResponse: ConnectionCurrent;
     revokeRequest: RevokeConnectionRequest;
+    /** 200 that confirms a revoke (status revoked, revoked_at set, same connection id and environment). */
     revokeResponse: RevokeConnectionResponse;
+    /** Replay or repeat of an already-revoked connection: 200 carrying the ORIGINAL revoked_at. */
+    revokeAlreadyRevokedResponse: RevokeConnectionResponse;
+    /** Negative sample: a schema-valid 200 that is not a confirmation (status active). */
+    revokeNotRevokedResponse: RevokeConnectionResponse;
+    /** Negative sample: a schema-valid 200 for a different connection id. */
+    revokeMismatchedConnectionResponse: RevokeConnectionResponse;
     reauthorizeRequest: ReauthorizeConnectionRequest;
     reauthorizeResponse: CreateConnectionResponse;
   };
@@ -104,6 +124,13 @@ export interface AlgaPayV1FixtureManifest {
     upsertMinimalResponse: Customer;
     upsertConsentedContactRequest: UpsertCustomerRequest;
     upsertConsentedContactResponse: Customer;
+  };
+  authorizations: {
+    createPayerSessionRequest: CreatePayerSessionRequest;
+    createPayerSessionResponse: PayerSessionResponse;
+    revokeAuthorizationRequest: RevokeAuthorizationRequest;
+    revokeAuthorizationResponse: RevokeAuthorizationResponse;
+    revokeAuthorizationAlreadyRevokedResponse: RevokeAuthorizationResponse;
   };
   paymentRequests: {
     createSandboxInvoiceRequest: CreatePaymentRequestRequest;
@@ -130,6 +157,12 @@ export interface AlgaPayV1FixtureManifest {
     createReceiptRequest: CreateDeliveryRequest;
     createReceiptResponse: DeliveryRecord;
     getBySendReferenceResponse: DeliveryRecord;
+    updateStatusDeliveredRequest: UpdateDeliveryStatusRequest;
+    updateStatusDeliveredResponse: DeliveryRecord;
+    updateStatusBouncedRequest: UpdateDeliveryStatusRequest;
+    updateStatusBouncedResponse: DeliveryRecord;
+    updateStatusDelayedRequest: UpdateDeliveryStatusRequest;
+    updateStatusDelayedResponse: DeliveryRecord;
   };
   confirmations: {
     approveRequest: CreateConfirmationRequest;
@@ -200,8 +233,14 @@ export function loadAlgaPayV1Fixtures(): AlgaPayV1FixtureManifest {
       refreshCredentialsRequest: RefreshCredentialsRequestSchema.parse(connectionsJson.refreshCredentialsRequest),
       refreshCredentialsResponse: ConnectionCredentialsSchema.parse(connectionsJson.refreshCredentialsResponse),
       currentResponse: ConnectionCurrentSchema.parse(connectionsJson.currentResponse),
+      currentWithFeeScheduleResponse: ConnectionCurrentSchema.parse(connectionsJson.currentWithFeeScheduleResponse),
       revokeRequest: RevokeConnectionRequestSchema.parse(connectionsJson.revokeRequest),
       revokeResponse: RevokeConnectionResponseSchema.parse(connectionsJson.revokeResponse),
+      revokeAlreadyRevokedResponse: RevokeConnectionResponseSchema.parse(connectionsJson.revokeAlreadyRevokedResponse),
+      revokeNotRevokedResponse: RevokeConnectionResponseSchema.parse(connectionsJson.revokeNotRevokedResponse),
+      revokeMismatchedConnectionResponse: RevokeConnectionResponseSchema.parse(
+        connectionsJson.revokeMismatchedConnectionResponse,
+      ),
       reauthorizeRequest: ReauthorizeConnectionRequestSchema.parse(connectionsJson.reauthorizeRequest),
       reauthorizeResponse: CreateConnectionResponseSchema.parse(connectionsJson.reauthorizeResponse),
     },
@@ -210,6 +249,23 @@ export function loadAlgaPayV1Fixtures(): AlgaPayV1FixtureManifest {
       upsertMinimalResponse: CustomerSchema.parse(customersJson.upsertMinimalResponse),
       upsertConsentedContactRequest: UpsertCustomerRequestSchema.parse(customersJson.upsertConsentedContactRequest),
       upsertConsentedContactResponse: CustomerSchema.parse(customersJson.upsertConsentedContactResponse),
+    },
+    authorizations: {
+      createPayerSessionRequest: CreatePayerSessionRequestSchema.parse(
+        authorizationsJson.createPayerSessionRequest,
+      ),
+      createPayerSessionResponse: PayerSessionResponseSchema.parse(
+        authorizationsJson.createPayerSessionResponse,
+      ),
+      revokeAuthorizationRequest: RevokeAuthorizationRequestSchema.parse(
+        authorizationsJson.revokeAuthorizationRequest,
+      ),
+      revokeAuthorizationResponse: RevokeAuthorizationResponseSchema.parse(
+        authorizationsJson.revokeAuthorizationResponse,
+      ),
+      revokeAuthorizationAlreadyRevokedResponse: RevokeAuthorizationResponseSchema.parse(
+        authorizationsJson.revokeAuthorizationAlreadyRevokedResponse,
+      ),
     },
     paymentRequests: {
       createSandboxInvoiceRequest: CreatePaymentRequestRequestSchema.parse(
@@ -248,6 +304,24 @@ export function loadAlgaPayV1Fixtures(): AlgaPayV1FixtureManifest {
       createReceiptRequest: CreateDeliveryRequestSchema.parse(deliveriesJson.createReceiptRequest),
       createReceiptResponse: DeliveryRecordSchema.parse(deliveriesJson.createReceiptResponse),
       getBySendReferenceResponse: DeliveryRecordSchema.parse(deliveriesJson.getBySendReferenceResponse),
+      updateStatusDeliveredRequest: UpdateDeliveryStatusRequestSchema.parse(
+        deliveriesJson.updateStatusDeliveredRequest,
+      ),
+      updateStatusDeliveredResponse: DeliveryRecordSchema.parse(
+        deliveriesJson.updateStatusDeliveredResponse,
+      ),
+      updateStatusBouncedRequest: UpdateDeliveryStatusRequestSchema.parse(
+        deliveriesJson.updateStatusBouncedRequest,
+      ),
+      updateStatusBouncedResponse: DeliveryRecordSchema.parse(
+        deliveriesJson.updateStatusBouncedResponse,
+      ),
+      updateStatusDelayedRequest: UpdateDeliveryStatusRequestSchema.parse(
+        deliveriesJson.updateStatusDelayedRequest,
+      ),
+      updateStatusDelayedResponse: DeliveryRecordSchema.parse(
+        deliveriesJson.updateStatusDelayedResponse,
+      ),
     },
     confirmations: {
       approveRequest: CreateConfirmationRequestSchema.parse(confirmationsJson.approveRequest),

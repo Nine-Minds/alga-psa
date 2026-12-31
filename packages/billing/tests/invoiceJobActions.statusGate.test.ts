@@ -52,6 +52,10 @@ vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
 vi.mock('@alga-psa/shared/billingClients/clients', () => ({
   getClientById: vi.fn(async () => ({ client_id: 'client-1', client_name: 'Test Client' })),
 }));
+vi.mock('@alga-psa/shared/billingClients/invoiceCopyRecipients', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/shared/billingClients/invoiceCopyRecipients')>()),
+  resolveInvoiceCopyRecipients: vi.fn(async () => ({ source: 'client', copies: [] })),
+}));
 vi.mock('../src/lib/adapters/tenantPartyAdapter', () => ({ fetchTenantParty: vi.fn(async () => ({ name: 'Test MSP' })) }));
 vi.mock('../src/services/invoiceBillingRecipientService', () => ({
   resolveInvoiceBillingRecipient: vi.fn(async () => ({

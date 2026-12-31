@@ -64,6 +64,13 @@ vi.mock('@alga-psa/auth', async (original) => ({
         ...args
       ),
 }));
+// The catalog picker requires an internal user with service/billing read. This suite drives it
+// with the shared portal-style principal above and only asserts price resolution, so grant the
+// commercial read here rather than weakening the guard itself (covered by pickerAuthz tests).
+vi.mock('@alga-psa/auth/lib/commercialAccess', async (original) => ({
+  ...(await original<any>()),
+  hasCommercialReadPermission: async () => true,
+}));
 // The portal billing-read rule lives in billing (shared by the portal read paths and the
 // quote decision service); clientBillingPermissions only re-exports it.
 vi.mock(

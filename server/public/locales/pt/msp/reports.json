@@ -34,7 +34,8 @@
       "billing": "Cobrança",
       "inventory": "Inventário",
       "service": "Níveis de serviço",
-      "sales": "Vendas"
+      "sales": "Vendas",
+      "assets": "Ativos"
     },
     "actions": {
       "viewReport": "Ver relatório",
@@ -42,7 +43,10 @@
       "openReport": "Abrir relatório",
       "popOut": "Abrir em uma nova janela",
       "refresh": "Atualizar",
-      "openOwningScreen": "Abrir na sua própria tela"
+      "openOwningScreen": "Abrir na sua própria tela",
+      "requiresTier": "Requer {{tier}}",
+      "comingSoon": "Em breve",
+      "scheduleReport": "Agendar"
     },
     "errors": {
       "loadReport": "Falha ao carregar o relatório."
@@ -69,10 +73,16 @@
       "selectRange": "Selecione um intervalo de datas",
       "month": "Mês",
       "contractBook": "Carteira de contratos atual, receita no ano até à data",
-      "pipelineSnapshot": "Pipeline aberto agora, ganhos neste trimestre, fechos nos próximos 30 dias"
+      "pipelineSnapshot": "Pipeline aberto agora, ganhos neste trimestre, fechos nos próximos 30 dias",
+      "asOfDate": "Saldos à data escolhida abaixo",
+      "stockOnHandNow": "Existências atuais, valorizadas ao custo",
+      "warrantyAsOfToday": "Todos os dispositivos gerenciados com data de garantia, contados a partir de hoje"
     },
     "units": {
-      "daysWithCount": "{{count}} dias"
+      "daysWithCount": "{{count}} dias",
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Criados",
@@ -80,6 +90,7 @@
       "openNow": "Abertos agora",
       "awaitingCustomer": "Aguardando cliente",
       "awaitingInternal": "Aguardando interno",
+      "noResponseState": "Sem status de resposta",
       "under2Days": "Menos de 2 dias",
       "days2To7": "2 a 7 dias",
       "days8To30": "8 a 30 dias",
@@ -223,6 +234,26 @@
       "opportunityPipeline": {
         "title": "Funil de vendas de oportunidades",
         "description": "Funil de vendas ponderado e previsão por estágio e moeda, com os negócios por trás de cada total."
+      },
+      "arAging": {
+        "title": "Idade de contas a receber",
+        "description": "Saldos de faturas em aberto por cliente, divididos em corrente, 1–30, 31–60, 61–90 e 90+ dias."
+      },
+      "slaBreach": {
+        "title": "Taxa de violação de SLA",
+        "description": "Taxas de violação de resposta e resolução por técnico e por cliente, com os tickets violados por trás de cada taxa."
+      },
+      "inventoryValue": {
+        "title": "Valor do estoque",
+        "description": "Estoque disponível valorizado ao custo, por produto e local, totalizado por moeda."
+      },
+      "warrantyAging": {
+        "title": "Antiguidade das garantias",
+        "description": "Dispositivos gerenciados agrupados pela garantia que ainda têm, de já expirada a 18 meses."
+      },
+      "clientServiceSummary": {
+        "title": "Resumo de serviço do cliente",
+        "description": "Um cliente, um período: tickets, níveis de serviço, horas, saldo pré-pago, projetos e satisfação — pronto para imprimir para uma reunião de revisão."
       }
     },
     "table": {
@@ -302,7 +333,8 @@
       "success": "Sucesso",
       "failed": "Com falha",
       "partial": "Parcial",
-      "processing": "Processamento"
+      "processing": "Processamento",
+      "skipped": "Ignorado"
     },
     "search": {
       "placeholder": "Pesquisar relatórios",
@@ -319,6 +351,124 @@
       "client": "Cliente",
       "pickClient": "Escolha um cliente",
       "chooseClientHint": "Escolha um cliente para comparar a despesa entre os seus perfis de faturação. Apenas os clientes faturados através de mais de um perfil têm algo a comparar."
+    },
+    "badges": {
+      "planned": "Planejado"
+    },
+    "warrantyAging": {
+      "asOf": "Garantia restante em {{date}}",
+      "truncated": "Mostrando os {{count}} que vencem primeiro; os totais acima cobrem todos os dispositivos.",
+      "buckets": {
+        "expired": "Expirada",
+        "d30": "Em até 30 dias",
+        "d60": "Em até 60 dias",
+        "d90": "Em até 90 dias",
+        "y1": "Em até 1 ano",
+        "m18": "Em até 18 meses",
+        "later": "Mais adiante"
+      },
+      "metrics": {
+        "withWarranty": "Dispositivos com garantia",
+        "expired": "Expirada",
+        "within90Days": "Expirada ou em até 90 dias",
+        "clients": "Clientes incluídos"
+      },
+      "sections": {
+        "buckets": "Dispositivos por tempo restante",
+        "devices": "Dispositivos por fim da garantia"
+      },
+      "table": {
+        "device": "Dispositivo",
+        "type": "Tipo",
+        "serial": "Número de série / tag",
+        "location": "Local",
+        "expiry": "Fim da garantia",
+        "daysRemaining": "Dias restantes",
+        "bucket": "Tempo restante",
+        "devices": "Dispositivos"
+      },
+      "assetTypes": {
+        "workstation": "Estação de trabalho",
+        "server": "Servidor",
+        "network_device": "Dispositivo de rede",
+        "mobile_device": "Dispositivo móvel",
+        "printer": "Impressora"
+      }
+    },
+    "serviceSummary": {
+      "printTitle": "Resumo de serviço — {{client}}",
+      "pickClient": "Selecione um cliente",
+      "pickClientHint": "Escolha um cliente para gerar o resumo de serviço.",
+      "bucketLine": "{{used}} de {{purchased}} utilizadas, restam {{remaining}}",
+      "rating": "{{value}} / 5",
+      "sections": {
+        "tickets": "Tickets",
+        "sla": "Níveis de serviço",
+        "hours": "Trabalho realizado",
+        "buckets": "Horas pré-pagas",
+        "projects": "Projetos",
+        "csat": "Satisfação"
+      },
+      "metrics": {
+        "ticketsOpened": "Tickets abertos",
+        "ticketsClosed": "Tickets fechados",
+        "ticketsOpenAtEnd": "Abertos no fim do período",
+        "responseMet": "Resposta cumprida",
+        "resolutionMet": "Resolução cumprida",
+        "avgResponse": "Resposta média",
+        "avgResolution": "Resolução média",
+        "projectsOpen": "Projetos abertos",
+        "projectsCompleted": "Projetos concluídos no período",
+        "csatPeriod": "Satisfação",
+        "csatResponses": "Respostas",
+        "csatAllTime": "Média histórica",
+        "responseRate": "Resposta cumprida (%)",
+        "resolutionRate": "Resolução cumprida (%)",
+        "avgResponseMinutes": "Resposta média (minutos)",
+        "avgResolutionMinutes": "Resolução média (minutos)",
+        "responseMissed": "Resposta não cumprida",
+        "resolutionMissed": "Resolução não cumprida",
+        "targetResponseMinutes": "Objetivo de resposta (minutos)",
+        "targetResolutionMinutes": "Objetivo de resolução (minutos)",
+        "csatResponseRate": "Taxa de resposta (%)"
+      },
+      "table": {
+        "ticketNumber": "Ticket",
+        "title": "Título",
+        "priority": "Prioridade",
+        "status": "Estado",
+        "opened": "Aberto",
+        "closed": "Fechado",
+        "project": "Projeto",
+        "start": "Início",
+        "end": "Prazo",
+        "hoursVsBudget": "Horas / orçamento",
+        "pool": "Pacote pré-pago",
+        "purchased": "Contratadas",
+        "used": "Utilizadas",
+        "rollover": "Transferidas",
+        "remaining": "Restantes",
+        "service": "Serviço",
+        "noService": "Outros trabalhos",
+        "noStatus": "Sem estado",
+        "projectNumber": "Número do projeto",
+        "completedInPeriod": "Concluído no período",
+        "actualHours": "Horas registadas",
+        "budgetedHours": "Horas orçamentadas",
+        "yes": "Sim",
+        "no": "Não"
+      },
+      "empty": {
+        "noBuckets": "Este cliente não tem pacotes de horas pré-pagas."
+      },
+      "omitted": {
+        "permission": "{{section}} não é exibido: o seu perfil não inclui estes dados.",
+        "setting": "{{section}} não é exibido: está desativado para este relatório.",
+        "scope": "{{section}} não é exibido: vê apenas parte dos registos deste cliente."
+      },
+      "incompleteUsage": "Um traço indica que não há dados de utilização suficientes para calcular este valor.",
+      "periodUsageNote": "O consumo refere-se ao período selecionado. As franquias usam a configuração atual do contrato; as horas restantes são calculadas no final do período.",
+      "completionHistoryNote": "As conclusões são contadas a partir das alterações de status registradas. Projetos antigos sem histórico são excluídos da contagem de conclusões."
     }
   },
   "contractReports": {
@@ -402,7 +552,10 @@
       "neverExpires": "Nunca",
       "adhocBlock": "Avulso",
       "remainingValue": "Valor restante",
-      "validFrom": "Válido a partir de"
+      "validFrom": "Válido a partir de",
+      "billingBasis": "Base de faturamento",
+      "fixedOnly": "Fixo",
+      "fixedPlusVariableUsage": "Fixo + utilização variável"
     },
     "statusValues": {
       "active": "Ativo",
@@ -488,10 +641,10 @@
         "uncostedMinutes": "{{hours}} horas sem custo definido",
         "unattributedMinutes": "{{hours}} horas não atribuídas",
         "unapprovedMinutes": "{{hours}} horas não aprovadas incluídas",
-        "zeroDuration": "{{count}} entradas com duração zero",
-        "uncostedMaterials": "{{count}} materiais sem custo definido",
-        "unconvertedRevenue": "{{count}} linhas de receita não convertidas",
-        "materialCurrencyMismatch": "{{count}} divergências de moeda em materiais"
+        "zeroDuration": "{{formattedCount}} entradas com duração zero",
+        "uncostedMaterials": "{{formattedCount}} materiais sem custo definido",
+        "unconvertedRevenue": "{{formattedCount}} linhas de receita não convertidas",
+        "materialCurrencyMismatch": "{{formattedCount}} divergências de moeda em materiais"
       },
       "summary": {
         "revenue": "Receita",
@@ -512,7 +665,12 @@
         "ticketsDescription": "Mão de obra, custo de material, receita atribuída e margem no nível de ticket."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket sem título"
+        "untitledTicket": "Ticket sem título",
+        "noClient": "Sem cliente",
+        "unknownClient": "Cliente desconhecido",
+        "adHocAgreement": "Ad hoc / manual",
+        "unattributedAgreement": "Não atribuído",
+        "unknownAgreement": "Contrato desconhecido"
       }
     },
     "columnsMenu": {
@@ -552,7 +710,8 @@
       "closing": "Saldo final",
       "currencyHeading": "Moeda",
       "noClients": "Nenhum cliente com saldos pré-pagos neste mês.",
-      "tenantTotal": "Total do locatário"
+      "tenantTotal": "Total do locatário",
+      "sectionLabel": "Movimentação em {{currency}}"
     },
     "detail": {
       "credits": "Saldos de crédito",
@@ -592,7 +751,11 @@
       "client": "Cliente",
       "currency": "Moeda"
     },
-    "month": "Mês"
+    "month": "Mês",
+    "printColumns": {
+      "credits": "Créditos: {{column}}",
+      "hours": "Horas: {{column}}"
+    }
   },
   "errors": {
     "report": {
@@ -620,7 +783,283 @@
         "productUnavailable": "Este relatório não está disponível neste espaço de trabalho.",
         "planRequired": "Este relatório não está incluído no seu plano atual.",
         "notPermitted": "Não tem permissão para ver este relatório."
-      }
+      },
+      "tierRequired": "Este relatório requer o plano {{tierLabel}} ou superior."
+    }
+  },
+  "scheduledReports": {
+    "title": "Relatórios agendados",
+    "description": "Relatórios enviados por e-mail em uma cadência. Cada um é executado com o acesso de quem o criou.",
+    "timezoneNote": "Os horários da cadência são do fuso horário do espaço de trabalho; os horários de execução aparecem no seu.",
+    "loading": "Carregando relatórios agendados…",
+    "empty": "Ainda não há nada agendado. Use «Agendar» em um relatório acima.",
+    "never": "—",
+    "nextRun": "Próxima execução",
+    "lastRun": "Última execução",
+    "lastError": "Último erro",
+    "owner": "Proprietário",
+    "recipientSkipped": "Um destinatário foi ignorado: {{reason}}",
+    "recipientFailed": "A entrega a {{email}} falhou: {{reason}}",
+    "sendNowQueued": "O relatório está sendo enviado agora.",
+    "deleteTitle": "Excluir este relatório agendado?",
+    "deleteMessage": "Ele deixará de ser enviado. O histórico de execuções é removido junto.",
+    "defaultName": "Resumo de {{report}}",
+    "status": {
+      "active": "Ativo",
+      "paused": "Em pausa"
+    },
+    "cadence": {
+      "weekly": "Semanal",
+      "monthly": "Mensal"
+    },
+    "cadenceSummary": {
+      "weekly": "Semanalmente na {{day}} às {{time}}",
+      "monthly": "Mensalmente no dia {{day}} às {{time}}"
+    },
+    "monthDay": {
+      "last": "Último dia do mês"
+    },
+    "weekday": {
+      "monday": "Segunda-feira",
+      "tuesday": "Terça-feira",
+      "wednesday": "Quarta-feira",
+      "thursday": "Quinta-feira",
+      "friday": "Sexta-feira",
+      "saturday": "Sábado",
+      "sunday": "Domingo"
+    },
+    "range": {
+      "last7Days": "Últimos 7 dias",
+      "last30Days": "Últimos 30 dias",
+      "last90Days": "Últimos 90 dias",
+      "previousWeek": "Semana anterior",
+      "previousMonth": "Mês anterior",
+      "monthToDate": "Mês até a data"
+    },
+    "window": {
+      "month": "Mês {{month}}"
+    },
+    "formats": {
+      "pdf": "PDF",
+      "csv": "CSV"
+    },
+    "deferredRevenue": {
+      "currencySection": "Evolução ({{currency}})",
+      "closingBalance": "Saldo final ({{currency}})",
+      "spanningPeriods": "Nos períodos de pacotes de horas que abrangem vários meses, o consumo é atribuído ao mês em que o período termina.",
+      "missingLinkage": "Os créditos com movimentos contabilísticos sem ligação a um crédito específico são apresentados com o saldo restante atual."
+    },
+    "dialog": {
+      "createTitle": "Agende este relatório",
+      "editTitle": "Edite o relatório agendado",
+      "description": "O relatório é enviado como anexo e gerado com o seu próprio acesso. Os horários são do fuso do espaço de trabalho."
+    },
+    "fields": {
+      "name": "Nome do agendamento",
+      "cadence": "Cadência",
+      "weekday": "Dia da semana",
+      "monthDay": "Dia do mês",
+      "sendTime": "Horário de envio",
+      "range": "Período abrangido",
+      "noRange": "Este relatório abrange todo o trabalho ativo e não aceita período.",
+      "client": "Cliente",
+      "internalRecipients": "Destinatários internos",
+      "internalRecipientsHint": "Só podem ser adicionados usuários autorizados a ver este relatório.",
+      "noEligibleUsers": "Nenhum usuário deste espaço de trabalho pode receber este relatório.",
+      "contactRecipients": "Contatos do cliente",
+      "noContacts": "Escolha um cliente para selecionar contatos.",
+      "contactsNotAllowed": "Este relatório não pode ser compartilhado com contatos do cliente.",
+      "formats": "Anexos",
+      "includeLink": "Inclua um link para o relatório ao vivo (apenas destinatários internos)",
+      "unavailableRecipient": "Destinatário indisponível ({{id}}) — desmarque para remover"
+    },
+    "actions": {
+      "save": "Salve o agendamento",
+      "sendNow": "Envie agora",
+      "pause": "Pausar",
+      "resume": "Retome",
+      "edit": "Edite",
+      "delete": "Excluir"
+    },
+    "pausedReason": {
+      "manual": "Pausado manualmente",
+      "reportMissing": "Este relatório não pode mais ser enviado por e-mail.",
+      "ownerMissing": "O proprietário deste agendamento não existe mais.",
+      "ownerInactive": "O proprietário deste agendamento foi desativado.",
+      "ownerLostPermission": "O proprietário não tem mais permissão para ler este relatório.",
+      "ownerLostClientAccess": "O proprietário não tem mais acesso aos clientes abrangidos por este relatório.",
+      "tierNotIncluded": "Este relatório não está mais incluído no plano do espaço de trabalho.",
+      "productNotIncluded": "Este relatório não faz mais parte do produto do espaço de trabalho.",
+      "ownerRefusedMidRun": "O relatório não pôde ser executado para o proprietário, então nada foi enviado.",
+      "tooManyFailures": "A entrega falhou muitas vezes seguidas."
+    },
+    "errors": {
+      "loadFailed": "Não foi possível carregar os relatórios agendados.",
+      "saveFailed": "Não foi possível salvar o agendamento.",
+      "recipientRefused": "Um destinatário não pode receber este relatório: {{reason}}",
+      "notOwner": "Só o proprietário do agendamento ou um administrador pode alterá-lo.",
+      "cannotRead": "Você não tem permissão para ver relatórios.",
+      "cannotCreate": "Você não tem permissão para agendar relatórios.",
+      "cannotUpdate": "Você não tem permissão para alterar relatórios agendados.",
+      "cannotDelete": "Você não tem permissão para excluir relatórios agendados.",
+      "notFound": "Esse agendamento não existe mais.",
+      "notAvailable": "Esse agendamento não está disponível para você.",
+      "invalidPayload": "Este agendamento está incompleto: {{detail}}",
+      "unknownReport": "Esse relatório não pode ser agendado.",
+      "rangeNotOffered": "Este relatório não usa intervalo de datas.",
+      "rangeNotAccepted": "Este relatório não oferece esse período.",
+      "clientRequired": "Este relatório trata de um único cliente, então é preciso escolher um cliente.",
+      "clientNotAllowed": "Este relatório abrange todo o espaço de trabalho e não usa cliente.",
+      "invalidFields": "Verifique os campos do agendamento e tente novamente.",
+      "actionFailed": "A ação de agendamento falhou. Tente novamente."
+    },
+    "accessRefusal": {
+      "notInternal": "Relatórios agendados são apenas para usuários internos.",
+      "inactive": "Esse usuário está desativado.",
+      "missingPermission": "Esse usuário não pode ler este relatório.",
+      "productNotIncluded": "Este relatório não faz parte do produto do espaço de trabalho.",
+      "tierNotIncluded": "Este relatório não está incluído no plano do espaço de trabalho.",
+      "clientNotInScope": "Esse cliente está fora do escopo de clientes desse usuário.",
+      "clientNarrowedUser": "Este relatório abrange todo o espaço de trabalho, o que o escopo de clientes desse usuário não faz.",
+      "profilesRequired": "Este relatório requer dois perfis de faturamento ativos."
+    },
+    "recipientRefusal": {
+      "userMissing": "Esse usuário não existe mais.",
+      "userNoEmail": "Esse usuário não tem endereço de e-mail.",
+      "contactMissing": "Esse contato não existe mais.",
+      "contactInactive": "Esse contato está inativo.",
+      "contactEmailChanged": "O endereço de e-mail do contato mudou. Selecione o contato novamente.",
+      "contactNoEmail": "Esse contato não tem endereço de e-mail.",
+      "contactOtherClient": "Esse contato pertence a um cliente diferente do relatório.",
+      "notShareable": "Este relatório não pode ser compartilhado com contatos do cliente.",
+      "financialReport": "Um relatório financeiro nunca é enviado para contatos do cliente.",
+      "notificationDisabled": "Os e-mails de relatórios agendados estão desativados neste espaço de trabalho.",
+      "notificationOptedOut": "Esse destinatário desativou os e-mails de relatórios agendados no perfil.",
+      "sendFailed": "Não foi possível entregar a mensagem."
+    },
+    "runError": {
+      "unknownReport": "Este agendamento indica um relatório que não existe mais ({{reportId}}).",
+      "ownerMissing": "O proprietário deste agendamento não existe mais.",
+      "ownerAccess": "O proprietário do agendamento não pode mais executar este relatório: {{reason}}",
+      "noRunner": "Este relatório ainda não pode ser gerado para e-mail ({{reportId}}).",
+      "reportRefused": "O relatório não pôde ser executado para o proprietário: {{reason}}",
+      "noRecipients": "Nenhum destinatário deste agendamento ainda pode recebê-lo.",
+      "deliveryFailed": "A entrega falhou: {{reason}}",
+      "unknownCause": "nenhum motivo informado",
+      "executionFailed": "Não foi possível entregar o relatório agendado. Tente novamente ou contacte o administrador.",
+      "manualEnqueueFailed": "Não foi possível colocar o relatório na fila. Tente novamente.",
+      "enqueueFailed": "Não foi possível colocar o relatório na fila. A entrega será tentada novamente.",
+      "runMissing": "A execução agendada não foi concluída. É possível que alguns ou todos os destinatários não tenham recebido o relatório."
+    },
+    "rosterScope": {
+      "self": "Este relatório abrange apenas o trabalho do proprietário do agendamento.",
+      "managed": "Este relatório abrange o proprietário do agendamento e as pessoas que ele gerencia."
+    },
+    "filters": {
+      "technicianId": "Técnico",
+      "templateId": "Modelo de inquérito",
+      "compare": "Comparar com o período anterior",
+      "boardIds": "Quadros",
+      "categoryIds": "Categorias",
+      "unavailable": "Opção indisponível ({{id}})"
+    },
+    "amountUnits": "Os montantes são apresentados em unidades monetárias menores (por exemplo, cêntimos).",
+    "labels": {
+      "unknown": "Desconhecido",
+      "noPriority": "Sem prioridade",
+      "unassigned": "Não atribuído",
+      "noService": "Sem serviço",
+      "noWorkType": "Sem tipo de trabalho",
+      "unknownUser": "Usuário desconhecido"
+    },
+    "workTypes": {
+      "ticket": "Chamado",
+      "project_task": "Tarefa do projeto",
+      "non_billable_category": "Categoria não faturável",
+      "ad_hoc": "Avulso",
+      "interaction": "Interação",
+      "appointment_request": "Solicitação de agendamento",
+      "opportunity_step": "Etapa da oportunidade",
+      "co_managed": "Cogerenciamento"
+    }
+  },
+  "arAging": {
+    "title": "Idade de contas a receber",
+    "description": "Saldos de faturas em aberto por cliente, contados a partir da data de vencimento, líquidos de crédito aplicado e pagamentos recebidos. Reembolsos e estornos devolvem o valor ao saldo.",
+    "asOf": "Na data",
+    "asOfNote": "Saldos em {{date}}.",
+    "empty": "Nenhum saldo em aberto nesta data.",
+    "printTable": "Saldos em aberto por cliente",
+    "errors": {
+      "load": "Não foi possível carregar o relatório de idade de contas a receber."
+    },
+    "table": {
+      "client": "Cliente",
+      "currencyHeading": "Moeda",
+      "total": "Total em aberto",
+      "totalsRow": "Total em {{currency}}",
+      "invoices": "Faturas abertas"
+    },
+    "buckets": {
+      "current": "Corrente",
+      "d1To30": "1–30 dias",
+      "d31To60": "31–60 dias",
+      "d61To90": "61–90 dias",
+      "d90Plus": "90+ dias"
+    },
+    "detail": {
+      "invoice": "Fatura",
+      "dueDate": "Vencimento",
+      "bucket": "Idade",
+      "balance": "Saldo",
+      "noDueDate": "Sem data de vencimento"
+    },
+    "csv": {
+      "totalsRow": "Total",
+      "sectionTitle": "Idade de contas a receber ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "Taxa de violação de SLA",
+    "description": "Taxas de violação de resposta e resolução por técnico e por cliente, cada uma sobre os tickets cujo relógio realmente correu.",
+    "notMeasured": "Não medido",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} de {{total}})",
+    "unassigned": "Sem responsável",
+    "noClient": "Sem cliente",
+    "printTable": "Taxa de violação por {{dimension}}",
+    "columns": {
+      "technician": "Técnico",
+      "client": "Cliente",
+      "tickets": "Tickets",
+      "response": "Resposta",
+      "resolution": "Resolução",
+      "responseBreachRate": "Taxa de violação de resposta",
+      "resolutionBreachRate": "Taxa de violação de resolução"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Cliente",
+      "priority": "Prioridade",
+      "breached": "Violado",
+      "truncatedNotice": "A mostrar as {{count}} violações mais recentes — a contagem de tickets ao lado da taxa ainda cobre toda a janela. Reduza o intervalo de datas para ver todas."
+    },
+    "empty": {
+      "noRows": "Nenhum resultado de SLA registrado neste período.",
+      "noBreachedTickets": "Nenhum ticket violado neste período."
+    },
+    "errors": {
+      "load": "Não foi possível carregar o relatório de violação de SLA.",
+      "drill": "Não foi possível carregar os tickets violados."
+    },
+    "csv": {
+      "responseMeasured": "Resposta medida",
+      "responseBreached": "Resposta violada",
+      "responseRate": "% de violação de resposta",
+      "resolutionMeasured": "Resolução medida",
+      "resolutionBreached": "Resolução violada",
+      "resolutionRate": "% de violação de resolução",
+      "totalsRow": "Total"
     }
   }
 }

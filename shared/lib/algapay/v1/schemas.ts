@@ -56,6 +56,7 @@ export type AlgaPayGrant = z.infer<typeof AlgaPayGrantSchema>;
 export const CreateConnectionRequestSchema = z.object({
   installation_reference: OpaqueReferenceSchema,
   tenant_reference: OpaqueReferenceSchema,
+  exchange_challenge: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }).strict();
 export type CreateConnectionRequest = z.infer<typeof CreateConnectionRequestSchema>;
 
@@ -71,6 +72,7 @@ export type CreateConnectionResponse = z.infer<typeof CreateConnectionResponseSc
 
 export const ExchangeConnectionRequestSchema = z.object({
   poll_handle: OpaqueReferenceSchema,
+  exchange_verifier: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
 }).strict();
 export type ExchangeConnectionRequest = z.infer<typeof ExchangeConnectionRequestSchema>;
 
@@ -119,6 +121,28 @@ export const ConnectionHealthSchema = z.object({
 }).strict();
 export type ConnectionHealth = z.infer<typeof ConnectionHealthSchema>;
 
+/**
+ * Fee schedule advertised on the connection (contract v1, additive). Amounts are integer minor units of
+ * `currency`; the card percentage is in basis points (290 = 2.9%). `version` identifies the schedule
+ * revision and `reference` is an opaque handle for it. Absent (omitted or null) before approval completes.
+ */
+export const FeeScheduleSchema = z.object({
+  version: z.string().min(1).max(64),
+  reference: OpaqueReferenceSchema,
+  currency: CurrencyCodeSchema,
+  effective_at: IsoDateTimeSchema,
+  card: z.object({
+    percentage_basis_points: z.number().int().nonnegative().max(10_000),
+    fixed_amount: MinorUnitAmountSchema,
+  }).strict(),
+  ach_debit: z.object({
+    flat_amount: MinorUnitAmountSchema,
+  }).strict(),
+  return_fee: MinorUnitAmountSchema,
+  dispute_fee: MinorUnitAmountSchema,
+}).strict();
+export type FeeSchedule = z.infer<typeof FeeScheduleSchema>;
+
 export const ConnectionCurrentSchema = z.object({
   connection_id: OpaqueReferenceSchema,
   environment: AlgaPayEnvironmentSchema,
@@ -137,6 +161,8 @@ export const ConnectionCurrentSchema = z.object({
   created_at: IsoDateTimeSchema,
   updated_at: IsoDateTimeSchema,
   revoked_at: IsoDateTimeSchema.nullable(),
+  /** Optional so payloads that predate the fee schedule still parse. */
+  fee_schedule: FeeScheduleSchema.nullable().optional(),
 }).strict();
 export type ConnectionCurrent = z.infer<typeof ConnectionCurrentSchema>;
 
@@ -204,11 +230,56 @@ export const CustomerSchema = z.object({
 }).strict();
 export type Customer = z.infer<typeof CustomerSchema>;
 
+// ── Payer Sessions & Authorizations (S13, additive v1) ──────────────────────
+
+export const PayerSessionPurposeSchema = z.enum(['manage_methods', 'autopay_authorization']);
+export type PayerSessionPurpose = z.infer<typeof PayerSessionPurposeSchema>;
+
+export const CreatePayerSessionRequestSchema = z.object({
+  customer_reference: OpaqueReferenceSchema,
+  purpose: PayerSessionPurposeSchema.optional(),
+  allowed_methods: z.array(PaymentMethodTypeSchema).min(1).optional(),
+  currency: CurrencyCodeSchema.optional(),
+  max_amount: PositiveMinorUnitAmountSchema.nullable().optional(),
+}).strict();
+export type CreatePayerSessionRequest = z.infer<typeof CreatePayerSessionRequestSchema>;
+
+export const AuthorizationStatusSchema = z.enum(['active', 'revoked']);
+export type AuthorizationStatus = z.infer<typeof AuthorizationStatusSchema>;
+
+export const AuthorizationSummarySchema = z.object({
+  authorization_reference: OpaqueReferenceSchema,
+  customer_reference: OpaqueReferenceSchema,
+  method: PaymentMethodTypeSchema,
+  masked_label: z.string().min(1).max(120),
+  max_amount: PositiveMinorUnitAmountSchema.nullable(),
+  currency: CurrencyCodeSchema,
+  status: AuthorizationStatusSchema,
+  created_at: IsoDateTimeSchema,
+  updated_at: IsoDateTimeSchema,
+  revoked_at: IsoDateTimeSchema.nullable(),
+  revoked_reason: z.string().min(1).max(500).nullable(),
+}).strict();
+export type AuthorizationSummary = z.infer<typeof AuthorizationSummarySchema>;
+
+export const RevokeAuthorizationRequestSchema = z.object({
+  reason: z.string().min(1).max(500),
+  initiator_reference: OpaqueReferenceSchema.optional(),
+}).strict();
+export type RevokeAuthorizationRequest = z.infer<typeof RevokeAuthorizationRequestSchema>;
+
+export const RevokeAuthorizationResponseSchema = z.object({
+  authorization: AuthorizationSummarySchema,
+}).strict();
+export type RevokeAuthorizationResponse = z.infer<typeof RevokeAuthorizationResponseSchema>;
+
 // ── Payment Requests ─────────────────────────────────────────────────────────
 
 export const PaymentRequestCollectionPolicySchema = z.object({
   mode: CollectionModeSchema,
   authority_until: IsoDateTimeSchema,
+  /** Optional scheduled automatic debit timestamp (additive v1, S13). */
+  scheduled_for: IsoDateTimeSchema.optional(),
 }).strict();
 export type PaymentRequestCollectionPolicy = z.infer<typeof PaymentRequestCollectionPolicySchema>;
 
@@ -257,6 +328,16 @@ export const HostedUrlSchema = z.string().url().refine((raw) => {
   }
   return true;
 }, 'Hosted URL must not include credentials or personal information');
+
+export const PayerSessionResponseSchema = z.object({
+  session_id: OpaqueReferenceSchema,
+  customer_reference: OpaqueReferenceSchema,
+  purpose: PayerSessionPurposeSchema,
+  hosted_url: HostedUrlSchema,
+  expires_at: IsoDateTimeSchema,
+  created_at: IsoDateTimeSchema,
+}).strict();
+export type PayerSessionResponse = z.infer<typeof PayerSessionResponseSchema>;
 
 export const CreatePaymentRequestRequestSchema = z.object({
   external_reference: OpaqueReferenceSchema,
@@ -372,8 +453,19 @@ export const CreateDeliveryRequestSchema = z.object({
   locale: z.string().min(2).max(32).optional(),
   occurred_at: IsoDateTimeSchema.optional(),
   note: z.string().min(1).max(500).optional(),
+  status: z.enum(['queued', 'sent', 'delivered', 'delayed', 'bounced', 'failed']).optional(),
+  bounce_reason: z.string().min(1).max(500).nullable().optional(),
+  delay_reason: z.string().min(1).max(500).nullable().optional(),
 }).strict();
 export type CreateDeliveryRequest = z.infer<typeof CreateDeliveryRequestSchema>;
+
+export const UpdateDeliveryStatusRequestSchema = z.object({
+  status: z.enum(['sent', 'delivered', 'delayed', 'bounced', 'failed']),
+  occurred_at: IsoDateTimeSchema.optional(),
+  bounce_reason: z.string().min(1).max(500).nullable().optional(),
+  delay_reason: z.string().min(1).max(500).nullable().optional(),
+}).strict();
+export type UpdateDeliveryStatusRequest = z.infer<typeof UpdateDeliveryStatusRequestSchema>;
 
 export const DeliveryRecordSchema = z.object({
   delivery_id: OpaqueReferenceSchema,
@@ -760,6 +852,12 @@ export const AlgaPayKnownEventEnvelopeSchema = z.discriminatedUnion('type', [
     ...BaseEventEnvelopeFields,
     schema_version: z.literal(ALGAPAY_SCHEMA_VERSION),
     type: z.literal('delivery.sent'),
+    payload: DeliveryEventPayloadSchema,
+  }).strict(),
+  z.object({
+    ...BaseEventEnvelopeFields,
+    schema_version: z.literal(ALGAPAY_SCHEMA_VERSION),
+    type: z.literal('delivery.delivered'),
     payload: DeliveryEventPayloadSchema,
   }).strict(),
   z.object({

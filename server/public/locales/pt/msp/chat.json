@@ -53,9 +53,7 @@
     "rename": {
       "dialogTitle": "Renomear bate-papo",
       "inputLabel": "Título do bate-papo",
-      "inputPlaceholder": "Insira o título do bate-papo",
-      "cancel": "Cancelar",
-      "save": "Salvar"
+      "inputPlaceholder": "Insira o título do bate-papo"
     }
   },
   "chat": {
@@ -106,7 +104,12 @@
       "autoApprovalEnabled": "Aprovação automática habilitada para solicitações {{method}}.",
       "reviewAndApprove": "Revise e aprove quando estiver pronto.",
       "completedNoDetails": "A ação foi concluída sem detalhes adicionais.",
-      "emDash": "-"
+      "emDash": "-",
+      "bundleTitle_one": "{{count}} chamada somente leitura executada",
+      "bundleTitle_other": "{{count}} chamadas somente leitura executadas",
+      "bundleSummary_one": "{{count}} pesquisa/chamada de API",
+      "bundleSummary_other": "{{count}} pesquisas/chamadas de API",
+      "bundlePreview": "A Alga coletou automaticamente contexto somente leitura. Expanda para inspecionar cada chamada."
     },
     "continuation": {
       "badge": "CONTINUE",
@@ -156,7 +159,24 @@
     "bundleMore": "+{{remaining}} mais"
   },
   "mention": {
-    "noResultsFound": "Nenhum resultado encontrado"
+    "noResultsFound": "Nenhum resultado encontrado",
+    "categories": {
+      "ticket": "Tickets",
+      "client": "Clientes",
+      "contact": "Contatos",
+      "project": "Projetos",
+      "asset": "Ativos",
+      "user": "Usuários"
+    },
+    "searching": "Procurando…",
+    "types": {
+      "ticket": "Ticket",
+      "client": "Cliente",
+      "contact": "Contato",
+      "project": "Projeto",
+      "asset": "Ativo",
+      "user": "Usuário"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} créditos de IA restantes",

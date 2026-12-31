@@ -39,11 +39,11 @@ vi.mock('@alga-psa/tags/actions', () => ({
   isTagActionError: () => false,
 }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
-vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
+vi.mock('@alga-psa/tags/hooks', () => ({ useListTagPermissions: () => ({ permissions: undefined, loading: false }) }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), useFormatters: () => ({ formatDate: String }) };
 });
 
 vi.mock('@alga-psa/ui', () => ({
@@ -58,13 +58,12 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, ...props }: any) => <button type="button" {...props}>{children}</button>,
 }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
-vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</> }));
-vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
-  DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuSeparator: () => null,
-}));
+vi.mock('@alga-psa/ui/components/ShareActionsMenu', () => ({ ShareActionsMenu: () => null }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
+  Group: ({ children }: any) => <>{children}</>,
+  Portal: ({ children }: any) => <>{children}</>,
+  Sub: ({ children }: any) => <>{children}</>,
+  RadioGroup: ({ children }: any) => <>{children}</>,
   Root: ({ children }: any) => <div>{children}</div>,
   Trigger: ({ children }: any) => <>{children}</>,
   Content: ({ children }: any) => <div>{children}</div>,
@@ -83,7 +82,6 @@ vi.mock('@alga-psa/ui/components/PrintOptionsDialog', () => ({
   }),
 }));
 vi.mock('@alga-psa/ui/components/PrintableTable', () => ({ PrintableTable: () => null }));
-vi.mock('@alga-psa/ui/components/SearchInput', () => ({ SearchInput: () => null }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/ClientNameCell', () => ({
@@ -118,8 +116,8 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
     );
   },
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({}) }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({ ...(await original<object>()), useListViews: () => ({ isLoading: false, views: [] }) }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: () => ({ value: 10, setValue: vi.fn() }),
 }));
@@ -129,6 +127,7 @@ vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: hoisted.push, refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock('next/link', () => ({
   default: ({ href, prefetch: _prefetch, children, ...rest }: any) =>
@@ -163,12 +162,13 @@ const dorothy = {
 function seed(contacts: IContact[]): ContactsPageData {
   return {
     page: { contacts, tags: {}, totalCount: contacts.length, page: 1 },
-    query: { status: 'active', sortBy: 'full_name', sortDirection: 'asc', search: '', tags: [], page: 1, pageSize: 10 },
+    query: { status: 'active', sortBy: 'full_name', sortDirection: 'asc', search: '', tags: [], clientIds: [], page: 1, pageSize: 10 },
     pageSize: 10,
     userId: 'user-1',
     listViews: { collection: { views: [], defaultViewId: null, canShare: false }, view: null, invalidView: false },
     live: { filters: { status: 'active' }, sort: { by: 'full_name', direction: 'asc' }, pageSize: 10 },
     tagPermissions: Promise.resolve(undefined),
+    verifiedClientIds: [],
   };
 }
 

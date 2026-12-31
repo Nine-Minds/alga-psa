@@ -4,7 +4,9 @@
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { DataTablePreferencesProvider } from '@alga-psa/ui/components/DataTablePreferences';
 import BoardsSettings from './BoardsSettings';
+import { TICKET_COLUMNS } from '../../lib/ticketColumnCatalog';
 import { toast } from 'react-hot-toast';
 
 const getAllBoardsMock = vi.fn();
@@ -19,6 +21,11 @@ const checkCurrentUserPermissionsMock = vi.fn(async (checks: Array<{ resource: s
   checks.map((c) => ({ ...c, granted: true }))
 );
 const useFeatureFlagMock = vi.fn(() => ({ enabled: false }));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 vi.mock('@alga-psa/tickets/actions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
@@ -47,7 +54,8 @@ const listEmailSendersMock = vi.fn(async () => ({ senders: [], routes: [] }));
 const listSelectableSendersMock = vi.fn(async () => ({ effectiveSenderAddress: 'provider@example.test', effectiveSenderDisplayName: 'Support' }));
 const setEmailSenderRouteMock = vi.fn();
 const clearEmailSenderRouteMock = vi.fn();
-const renderBoardsSettings = () => render(<BoardsSettings listEmailSenders={listEmailSendersMock} listSelectableSenders={listSelectableSendersMock} setEmailSenderRoute={setEmailSenderRouteMock} clearEmailSenderRoute={clearEmailSenderRouteMock} />);
+// The MSP layout always provides the table preferences.
+const renderBoardsSettings = () => render(<DataTablePreferencesProvider pageSizes={{}} onPageSizesChange={() => {}}><BoardsSettings listEmailSenders={listEmailSendersMock} listSelectableSenders={listSelectableSendersMock} setEmailSenderRoute={setEmailSenderRouteMock} clearEmailSenderRoute={clearEmailSenderRouteMock} /></DataTablePreferencesProvider>);
 
 vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
@@ -170,8 +178,10 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: { columns?: number }) => (options?.columns === undefined ? key : `${key}:${options.columns}`),
   }),
 }));
 
@@ -419,6 +429,44 @@ describe('BoardsSettings ticket status copy flow', () => {
         })
       );
     });
+  });
+
+  it('a new board shares new tickets with the client’s default group unless it is switched off', async () => {
+    getBoardTicketStatusesMock.mockResolvedValue([
+      { status_id: 'status-open', name: 'Open', is_closed: false, is_default: true, order_number: 10 },
+      { status_id: 'status-closed', name: 'Closed', is_closed: true, is_default: false, order_number: 20 },
+    ]);
+    renderBoardsSettings();
+    await waitFor(() => expect(document.querySelector('[id^="board-row-"]')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('add-board-button'));
+    fireEvent.change(screen.getByLabelText('ticketing.boards.fields.boardName.label'), { target: { value: 'HR' } });
+    fireEvent.change(screen.getByTestId('copy-ticket-statuses-select'), { target: { value: 'board-source' } });
+    await waitFor(() => expect(getBoardTicketStatusesMock).toHaveBeenCalledWith('board-source'));
+    await waitFor(() => expect(document.getElementById('inline-ticket-status-name-0')).toBeTruthy());
+
+    expandSection('display');
+    const setting = screen.getByTestId('board-use-client-default-contact-group') as HTMLInputElement;
+    expect(setting.checked).toBe(true);
+    fireEvent.click(setting);
+    fireEvent.click(screen.getByTestId('save-board-button'));
+    await waitFor(() => expect(createBoardMock).toHaveBeenCalledWith(expect.objectContaining({ use_client_default_contact_group: false })));
+  });
+
+  it('counts a saved view without the contact group column that an older one still stores', async () => {
+    getAllBoardsMock.mockResolvedValue([
+      {
+        board_id: 'board-source',
+        board_name: 'Support',
+        display_order: 10,
+        is_inactive: false,
+        list_view_settings: { columnVisibility: { contact_group: true } },
+      },
+    ]);
+    renderBoardsSettings();
+    await waitFor(() => expect(document.querySelector('[id^="board-row-"]')).toBeTruthy());
+    fireEvent.click(document.getElementById('board-row-board-source') as HTMLElement);
+    const shown = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && !column.hiddenByDefault).length;
+    expect(await screen.findByText(`ticketing.boards.appearance.summary.columns:${shown}`)).toBeTruthy();
   });
 
   it('replaces copied draft statuses when the source board selection changes', async () => {
@@ -779,7 +827,7 @@ describe('BoardsSettings ticket status copy flow', () => {
     fireEvent.click(screen.getByTestId('board-ticket-email-sender-save'));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The SMTP sender needs confirmation.'));
-    expect(toast.success).not.toHaveBeenCalledWith('Ticket sender saved');
+    expect(toast.success).not.toHaveBeenCalledWith('ticketing.boards.emailSender.saved');
   });
 
   it('keeps the editor open after saving changes to an existing board', async () => {

@@ -23,6 +23,7 @@ describe('assetImportSourceDisplay', () => {
     expect(formatImportSourceSystem('SNIPE-IT')).toBe('Snipe-IT');
     expect(formatImportSourceSystem('connectwise-psa')).toBe('ConnectWise PSA');
     expect(formatImportSourceSystem('nable-msp-manager')).toBe('N-able MSP Manager');
+    expect(formatImportSourceSystem('halopsa')).toBe('HaloPSA');
     expect(formatImportSourceSystem('generic-csv')).toBe('CSV');
     expect(formatImportSourceSystem('alga-psa')).toBe('Alga PSA');
     expect(formatImportSourceSystem(null, 'snipeit:hq')).toBe('Snipe-IT');

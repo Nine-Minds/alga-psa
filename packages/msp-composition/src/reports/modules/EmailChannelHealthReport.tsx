@@ -63,7 +63,7 @@ export default function EmailChannelHealthView({ range, onWindowLoaded }: { rang
     ...bucket,
     label: t(`reportsPage.statusValues.${bucket.label}`, { defaultValue: bucket.label }),
   }));
-  const printTitle = t('reportsPage.reportCatalog.emailChannelHealth.title', { defaultValue: 'Email Channel Health' });
+  const printTitle = t('reportsPage.reportCatalog.emailChannelHealth.title', { defaultValue: 'Email channel health' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   type ChannelRow = (typeof report.channels)[number];
@@ -211,7 +211,7 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
     filename: csvFilename(['email-channel-health', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.emailChannelHealth.title', { defaultValue: 'Email Channel Health' }),
+        title: t('reportsPage.reportCatalog.emailChannelHealth.title', { defaultValue: 'Email channel health' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.activeChannels', { defaultValue: 'Active channels' }), report.summary.activeChannels],
@@ -225,15 +225,15 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
             report.summary.avgProcessingMinutes ?? empty,
           ],
           [
-            t('reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. ticket creation time' }),
+            t('msp/reports:reportsPage.metrics.avgTicketCreationTime', { defaultValue: 'Avg. email-to-ticket time' }),
             report.summary.avgTicketCreationMinutes ?? empty,
           ],
         ],
       },
       {
-        title: t('reportsPage.sections.emailProcessingStatus', { defaultValue: 'Email processing status' }),
+        title: t('msp/reports:reportsPage.sections.emailProcessingStatus', { defaultValue: 'Processing status' }),
         headers: [t('reportsPage.table.label', { defaultValue: 'Label' }), t('reportsPage.table.count', { defaultValue: 'Count' })],
-        rows: report.byStatus.map((bucket) => [bucket.label, bucket.count]),
+        rows: report.byStatus.map((bucket) => [t(`reportsPage.statusValues.${bucket.label}`, { defaultValue: bucket.label }), bucket.count]),
       },
       {
         title: t('reportsPage.sections.emailChannels', { defaultValue: 'Email channels' }),
@@ -249,7 +249,7 @@ export function buildCsv(report: EmailChannelHealthReport, t: TranslateFn): CsvD
         rows: report.channels.map((channel) => [
           channel.mailbox,
           channel.providerName,
-          channel.status,
+          t(`reportsPage.statusValues.${channel.status}`, { defaultValue: channel.status }),
           channel.processedEmails,
           channel.ticketsCreated,
           channel.failedEmails,

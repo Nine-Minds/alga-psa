@@ -32,6 +32,9 @@ type ProjectTaskCommentActionError = ActionMessageError | ActionPermissionError;
 function projectTaskCommentActionErrorFrom(error: unknown): ProjectTaskCommentActionError | null {
   if (error instanceof Error) {
     const message = error.message;
+    if (message.includes('Permission denied') && message.toLowerCase().includes('description image')) {
+      return permissionError(message, 'projects:errors.permissions.descriptionImages');
+    }
     if (message.includes('Permission denied')) {
       return permissionError(message);
     }

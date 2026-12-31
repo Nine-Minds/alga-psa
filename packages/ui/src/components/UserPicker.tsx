@@ -13,6 +13,7 @@ import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndR
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
 import { CommonActions } from '../ui-reflection/actionBuilders';
 import { useTranslation } from '../lib/i18n/client';
+import { cn } from '../lib/utils';
 
 export type GetUserAvatarUrlsBatch = (
   userIds: string[],
@@ -385,7 +386,7 @@ const UserPicker = ({
               className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
               autoComplete="off"
             />
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           </div>
         </div>
 
@@ -447,7 +448,8 @@ const UserPicker = ({
 
   return (
     <div
-      className={`relative inline-block ${buttonWidth === 'full' ? 'w-full' : ''} ${className || ''}`}
+      // `align-top` here and on the trigger: on the text baseline, the picker is a few pixels taller, depending on its content.
+      className={cn('relative inline-block align-top max-w-full', buttonWidth === 'full' ? 'w-full min-w-0' : size !== 'xs' && 'min-w-[150px]', className)}
       ref={containerRef}
     >
       {label && labelStyle !== 'none' && (
@@ -468,25 +470,25 @@ const UserPicker = ({
         disabled={disabled}
         variant="outline"
         data-automation-type={dataAutomationType}
-        className={`inline-flex items-center justify-between rounded-lg font-medium ${
+        className={`inline-flex items-center justify-between rounded-lg align-top font-medium ${
           size === 'xs'
-            ? 'p-1 h-7 text-xs min-w-0 gap-1'
-            : 'p-2 h-10 text-sm'
+            ? 'p-1 h-control-xs text-xs min-w-0 gap-1'
+            : 'px-3 py-0 h-control text-sm'
         } ${
-          buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[150px]'
+          buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[150px] max-w-full'
         } ${triggerClassName}`}
       >
-        <div className={`flex items-center flex-1 ${size === 'xs' ? 'gap-1' : 'gap-2'}`}>
+        <div className={`flex items-center flex-1 min-w-0 ${size === 'xs' ? 'gap-1' : 'gap-2'}`}>
           {currentUser && (
             <UserAvatar
               userId={currentUser.user_id}
               userName={`${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim()}
               avatarUrl={avatarUrls[currentUser.user_id] || null}
-              size={size === 'xs' ? 'xs' : 'sm'}
+              size={size === 'xs' ? 20 : 'xs'}
             />
           )}
           {size !== 'xs' && (
-            <span className={!currentUser ? 'text-gray-400' : ''}>{selectedUserName}</span>
+            <span className={`truncate ${!currentUser ? 'text-gray-400' : ''}`}>{selectedUserName}</span>
           )}
         </div>
         <ChevronDown className={size === 'xs' ? 'w-3 h-3 text-gray-500' : 'w-4 h-4 text-gray-500'} />

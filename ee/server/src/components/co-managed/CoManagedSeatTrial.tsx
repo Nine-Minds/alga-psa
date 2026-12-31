@@ -15,6 +15,8 @@ import CoManagedSeatContactField from '@/components/co-managed/CoManagedSeatCont
 import CoManagedSeatBoardPicker, { type SeatBoardChoice } from '@/components/co-managed/CoManagedSeatBoardPicker';
 import CoManagedPurchaseReview from '@/components/co-managed/CoManagedPurchaseReview';
 import { useCoManagedPurchaseController } from '@/components/co-managed/useCoManagedPurchaseController';
+import { BillingCustomerUnverifiedMessage } from '../licensing/BillingCustomerUnverifiedNotice';
+import { BILLING_CUSTOMER_UNVERIFIED } from '../../lib/billingErrorCodes';
 import { newCoManagedOperationId } from '@/components/co-managed/coManagedOperationId';
 import { getCoManagedSeatAdminOptions } from '@/lib/actions/coManagedSeatActions';
 import type { SeatTrialOffer } from '@/components/co-managed/useSeatTrialOffer';
@@ -77,7 +79,10 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
     setBusy(true); setError(null); setRejection(null);
     try {
       const result = await work();
-      if (isRejected(result)) { setRejection(coManagedSeatMessage(result.errorCode, t, 'trial')); return; }
+      if (isRejected(result)) {
+        setRejection(result.errorCode === BILLING_CUSTOMER_UNVERIFIED ? BILLING_CUSTOMER_UNVERIFIED : coManagedSeatMessage(result.errorCode, t, 'trial'));
+        return;
+      }
       await refresh();
     } catch { setError('actionFailed'); }
     finally { setBusy(false); }
@@ -169,6 +174,7 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
             ? <Button id={prefix + '-use-paid'} disabled={busy} onClick={() => void run(async () => { setUseSpare(false); await applyPaidSeatToTrialAction(pilot.trialId); })}>{t('coManaged.trial.confirmSpareSeat')}</Button>
             : <Button id={prefix + '-review'} disabled={busy} onClick={() => void run(async () => {
               const review = await reviewSeatTrialConversionAction(pilot.trialId);
+              if (isRejected(review)) return review;
               if (review.kind === 'spare') setUseSpare(true);
               else controller.startNewReview(review);
             })}>{t('coManaged.trial.keepSeat')}</Button>}
@@ -186,7 +192,9 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
         <AlertDescription>{notice === 'invitationSent' ? t('coManaged.seat.technicians.sent') : t(`coManaged.trial.notice.${notice}`)}</AlertDescription>
       </Alert>}
       {(error || rejection || controller.error) && <Alert variant="destructive">
-        <AlertDescription>{rejection ?? (error ? t(`coManaged.trial.error.${error}`) : t('coManaged.trial.error.paymentFailed'))}</AlertDescription>
+        <AlertDescription>{rejection === BILLING_CUSTOMER_UNVERIFIED || (!rejection && !error && controller.error === 'customer_unverified')
+          ? <BillingCustomerUnverifiedMessage t={t} linkId={prefix + '-billing-support-link'} />
+          : rejection ?? (error ? t(`coManaged.trial.error.${error}`) : t('coManaged.trial.error.paymentFailed'))}</AlertDescription>
       </Alert>}
     </CardContent>
   </Card>;

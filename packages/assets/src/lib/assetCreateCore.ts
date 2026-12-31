@@ -505,6 +505,8 @@ export async function createAssetInTransaction(
                 name: validatedData.name,
                 status: validatedData.status,
                 ownership,
+                // S41 / F064: never requestable unless the caller says so.
+                requestable: validatedData.requestable === true,
                 location_id: selectedLocation?.location_id ?? null,
                 location: validatedData.location !== undefined && validatedData.location !== ''
                     ? validatedData.location

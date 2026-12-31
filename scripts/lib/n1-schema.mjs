@@ -25,12 +25,19 @@ export async function snapshotSchema(db) {
               JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum) AS columns
       FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace
      WHERE n.nspname = 'public' AND c.contype IN ('p', 'u') ORDER BY 1, 2`);
+  // Only consulted for UNIQUE_REPLACEMENTS: a partial unique index never appears in pg_constraint.
+  const uniqueIndexes = await rows(`
+    SELECT i.indrelid::regclass::text AS "table", idx.relname::text AS name, i.indpred IS NOT NULL AS partial,
+           (SELECT array_agg(a.attname::text ORDER BY k.ord) FROM unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord)
+              JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum) AS columns
+      FROM pg_index i JOIN pg_class idx ON idx.oid = i.indexrelid JOIN pg_namespace n ON n.oid = idx.relnamespace
+     WHERE n.nspname = 'public' AND i.indisunique AND i.indisvalid ORDER BY 1, 2`);
   const enums = await rows(`
     SELECT t.typname AS name, array_agg(e.enumlabel::text ORDER BY e.enumsortorder) AS labels
       FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid JOIN pg_namespace n ON n.oid = t.typnamespace
      WHERE n.nspname = 'public' GROUP BY 1 ORDER BY 1`);
   const ledger = await rows(`SELECT id, name, batch FROM knex_migrations ORDER BY id`);
-  return { tables, columns, uniques, enums, ledger };
+  return { tables, columns, uniques, uniqueIndexes, enums, ledger };
 }
 
 const INT_RANK = { int2: 1, int4: 2, int8: 3 };
@@ -67,6 +74,23 @@ export function narrowing(before, after) {
   if (before.udt === 'text' && ['varchar', 'bpchar'].includes(after.udt)) return `${label(before)} -> ${label(after)} narrows text to a bounded string`;
   return `${label(before)} -> ${label(after)} is a different type`;
 }
+
+/**
+ * Unique constraints that partial unique indexes deliberately replace. A constraint listed here may
+ * go only when every index in `replacedBy` exists afterwards; any other lost constraint still fails.
+ * Remove an entry once the baseline release contains its migration: nothing can match it any more.
+ */
+export const UNIQUE_REPLACEMENTS = Object.freeze([
+  Object.freeze({
+    table: 'extension_registry',
+    columns: ['publisher', 'name'],
+    replacedBy: [
+      { name: 'extension_registry_owner_publisher_name_uidx', columns: ['owner_tenant_id', 'publisher', 'name'] },
+      { name: 'extension_registry_unowned_publisher_name_uidx', columns: ['publisher', 'name'] },
+    ],
+    reason: 'entries are unique per owner; the baseline release has no ON CONFLICT on these columns and only writes rows the second index keeps unique',
+  }),
+]);
 
 /**
  * The N-1 assertions. Returns [{ assertion, subject, message }]; empty means compatible.
@@ -118,9 +142,15 @@ export function assertN1(before, after) {
   // 4. Primary-key / unique constraints survive (matched by columns, so a rename is fine).
   const sig = (u) => `${u.table}(${(u.columns ?? []).join(',')})`;
   const afterSigs = new Set(after.uniques.map(sig));
+  const afterIndexes = new Set((after.uniqueIndexes ?? []).map((i) => `${i.name} ${sig(i)}`));
   for (const u of before.uniques) {
     if (!afterTables.has(u.table)) continue;
-    if (!afterSigs.has(sig(u))) fail('unique-dropped', sig(u), `${u.kind === 'p' ? 'primary key' : 'unique constraint'} ${u.name} on ${sig(u)} no longer exists; old ON CONFLICT targets and lookups depend on it`);
+    if (afterSigs.has(sig(u))) continue;
+    const replacement = u.kind === 'u' ? UNIQUE_REPLACEMENTS.find((r) => sig(r) === sig(u)) : undefined;
+    const missing = replacement?.replacedBy.filter((i) => !afterIndexes.has(`${i.name} ${sig({ table: u.table, columns: i.columns })}`));
+    if (missing?.length === 0) continue;
+    const hint = missing ? ` (its replacement ${missing.map((i) => i.name).join(', ')} is missing)` : '';
+    fail('unique-dropped', sig(u), `${u.kind === 'p' ? 'primary key' : 'unique constraint'} ${u.name} on ${sig(u)} no longer exists; old ON CONFLICT targets and lookups depend on it${hint}`);
   }
   return out;
 }

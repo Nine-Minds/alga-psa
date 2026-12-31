@@ -10,6 +10,7 @@ import { registeredObjectTypes } from './index';
 import {
   resolveSearchAclPrincipal,
   prepareSearchVisibility,
+  prepareSearchServiceRequests,
   verifyResultVisibility,
   SEARCH_TYPE_RESOURCE,
   type ClientAccess,
@@ -123,6 +124,10 @@ export const SEARCH_CLIENT_RESOURCES = [...new Set(Object.values(SEARCH_TYPE_RES
  * The SQL predicate and the per-row visibility verifier both consume this value, so the
  * restriction is enforced in both layers without an `isInternal` shortcut to audit.
  *
+ * It carries client and board limits only. Relationship rules (`own`, `assigned`, `managed`,
+ * `same_team`, ...) and contact visibility are not in it, so it is not sufficient to read ticket
+ * rows: `prepareSearchVisibility` applies the ticket read policy.
+ *
  * Unrestricted users stay on `{ mode: 'all' }`: in a tenant with no published bundle assignment the
  * cached tenant probe is the only query (no subject load, no rule load, no `clients` scan, no
  * UUID array bound into the search query).
@@ -155,18 +160,25 @@ export async function resolveClientAccess(
 
 /**
  * The search principal for `user`, with its client and board restriction resolved by
- * `resolveClientAccess`. Every reader of `app_search_index` outside `runAppSearch` (smart search,
- * the chat search tool) builds its principal here, so none of them can fall back to an
- * unrestricted principal for a narrowed user.
+ * `resolveClientAccess`, for readers of `app_search_index` outside `runAppSearch` (smart search).
+ *
+ * Client and board limits are not sufficient to read ticket rows, and the query layer returns none
+ * for this principal as is. A reader of tickets either goes through `runAppSearch`, or calls
+ * `prepareSearchVisibility`, or admits ticket IDs through the ticket read policy itself.
  */
 export async function resolveSearchPrincipal(
   knex: Knex,
   tenant: string,
   user: IUserWithRoles,
+  requestedTypes: readonly SearchObjectType[] = [],
 ): Promise<SearchAclPrincipal> {
   const requestCache = new RequestLocalAuthorizationCache();
   const clientAccess = await resolveClientAccess(knex, tenant, user, requestCache);
-  return resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
+  const principal = await resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
+  if (requestedTypes.includes('service_request_submission')) {
+    await prepareSearchServiceRequests(knex, principal, user, requestCache);
+  }
+  return principal;
 }
 
 export function toSearchResultRow(
@@ -185,6 +197,9 @@ export function toSearchResultRow(
   };
 }
 
+/** The reader's translation for a title a field policy hides; asked for only when a page holds one. */
+export type HiddenTitleLabel = () => Promise<string>;
+
 /**
  * Core full-text search over `app_search_index`, shared by the in-app server
  * action (`searchAppAction`) and the public REST endpoint (`GET /api/v1/search`).
@@ -201,8 +216,9 @@ export async function runAppSearch(
   user: IUserWithRoles,
   input: SearchAppInput,
   searchIndex?: SearchQueryOptions['searchIndex'],
+  hiddenTitle?: HiddenTitleLabel,
 ): Promise<SearchAppResult> {
-  return runSearch(knex, tenant, user, input, { searchIndex, includeSnippets: true });
+  return runSearch(knex, tenant, user, input, { searchIndex, includeSnippets: true }, hiddenTitle);
 }
 
 /** Typeahead shares admission/counts/cursors and omits snippet work in SQL. */
@@ -212,8 +228,9 @@ export async function runAppTypeahead(
   user: IUserWithRoles,
   input: Pick<SearchAppInput, 'query' | 'types' | 'cursor'>,
   searchIndex?: SearchQueryOptions['searchIndex'],
+  hiddenTitle?: HiddenTitleLabel,
 ): Promise<SearchAppResult> {
-  return runSearch(knex, tenant, user, { ...input, limit: 5 }, { searchIndex, includeSnippets: false });
+  return runSearch(knex, tenant, user, { ...input, limit: 5 }, { searchIndex, includeSnippets: false }, hiddenTitle);
 }
 
 async function runSearch(
@@ -222,6 +239,7 @@ async function runSearch(
   user: IUserWithRoles,
   input: SearchAppInput,
   projection: Pick<SearchQueryOptions, 'searchIndex' | 'includeSnippets'>,
+  hiddenTitle?: HiddenTitleLabel,
 ): Promise<SearchAppResult> {
   const limit = normalizeLimit(input.limit);
   const requestedTypes = resolveAllowedTypes(input.types);
@@ -278,7 +296,11 @@ async function runSearch(
     ).slice(0, limit + 1);
   }
   const visibleHits = hits;
-  const pageHits = visibleHits.slice(0, limit);
+  let pageHits = visibleHits.slice(0, limit);
+  if (hiddenTitle && pageHits.some(hit => hit.titleHidden)) {
+    const title = await hiddenTitle();
+    pageHits = pageHits.map(hit => hit.titleHidden ? { ...hit, title } : hit);
+  }
   const groups = emptyGroups();
   for (const [type, count] of Object.entries(typeCounts) as Array<[SearchObjectType, number]>) {
     groups[type] = count;

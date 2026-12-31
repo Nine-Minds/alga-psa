@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoreVertical, Plus, Trash2 } from 'lucide-react';
+import { MoreVertical, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import type { TFunction } from 'i18next';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
@@ -19,6 +20,7 @@ import {
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import type { ColumnDefinition } from '@alga-psa/types';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import {
   addServiceRequestAnswerMappingRuleAction,
   getServiceRequestAnswerMappingEditorDataAction,
@@ -35,6 +37,8 @@ import type { ServiceRequestAnswerMappingRuleInput } from '../../../lib/service-
  * is the option set, so an out-of-allowlist target is unrepresentable here.
  * Every table cell and select shows a display label — never a raw id.
  */
+
+const EQUIPMENT_CHECKOUT_KIND = 'equipment_checkout';
 
 export interface AnswerMappingQuestion {
   key: string;
@@ -235,9 +239,16 @@ export function AnswerMappingSection({
     [questions]
   );
 
+  // S41 / F066: "Check out to requester" is offered only while `asset-checkout` is on. A rule that
+  // already uses it keeps its label in the table (kindLabel reads the whole catalog).
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   const kindOptions: SelectOption[] = useMemo(
-    () => (data?.targetFieldCatalog ?? []).map((entry) => ({ value: entry.kind, label: entry.kindDisplayName })),
-    [data]
+    () =>
+      (data?.targetFieldCatalog ?? [])
+        .filter((entry) => assetCheckoutEnabled || entry.kind !== EQUIPMENT_CHECKOUT_KIND)
+        .map((entry) => ({ value: entry.kind, label: entry.kindDisplayName })),
+    [data, assetCheckoutEnabled]
   );
 
   const kindLabel = (kind: string) =>
@@ -399,7 +410,7 @@ export function AnswerMappingSection({
         />
       ),
       dataIndex: 'selection',
-      width: '48px',
+      kind: 'selection',
       sortable: false,
       render: (_value: unknown, record) => (
         <Checkbox
@@ -414,21 +425,28 @@ export function AnswerMappingSection({
     {
       title: t('editor.answerMapping.columns.question'),
       dataIndex: 'questionKey',
+      kind: 'name',
       render: (value: string) => questionLabel(value),
     },
     {
       title: t('editor.answerMapping.columns.destination'),
       dataIndex: 'destinationKind',
+      kind: 'text',
+      keep: 2,
       render: (value: string) => kindLabel(value),
     },
     {
       title: t('editor.answerMapping.columns.field'),
       dataIndex: 'targetFieldKey',
+      kind: 'text',
+      keep: 1,
       render: (value: string, record) => fieldLabel(record.destinationKind, value),
     },
     {
       title: t('editor.answerMapping.columns.selector'),
       dataIndex: 'ruleId',
+      kind: 'text',
+      keep: 3,
       sortable: false,
       render: (_value: string, record) => selectorSummary(record),
     },
@@ -437,7 +455,7 @@ export function AnswerMappingSection({
       // DataTable keys columns by dataIndex; a second 'ruleId' column would
       // collide with the selector column and render its cell instead.
       dataIndex: 'actions',
-      width: '72px',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, record) => (
         <DropdownMenu>
@@ -485,16 +503,13 @@ export function AnswerMappingSection({
           <p className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.answerMapping.description')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
+          <CreateButton
             id="service-request-answer-mapping-add-rule"
             variant="outline"
-            className="gap-1.5"
             disabled={questions.length === 0 || loading}
             onClick={() => setForm(emptyForm())}
-          >
-            <Plus className="h-4 w-4" />
-            {t('editor.answerMapping.addRule')}
-          </Button>
+            label={t('editor.answerMapping.addRule')}
+          />
           <Button
             id="service-request-answer-mapping-publish"
             variant="default"

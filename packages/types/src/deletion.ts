@@ -59,4 +59,14 @@ export type EntityDeletionConfig = {
   supportsInactive?: boolean;
   supportsArchive?: boolean;
   tagEntityType?: string;
+  /** Mapping types whose Alga entity IDs are stored as canonical UUID text. */
+  ownedExternalMappingTypes?: readonly string[];
+  /**
+   * Runs in the delete transaction after validation passes and before the entity is deleted.
+   * Returns a refusal to stop the deletion.
+   */
+  beforeDelete?: (
+    trx: Knex.Transaction,
+    options: { tenant: string; entityId: string }
+  ) => Promise<{ code: DeletionBlockCode; message: string } | undefined | void>;
 };

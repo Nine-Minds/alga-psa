@@ -112,7 +112,7 @@ describe('CustomTypeDetailsPanel (T315)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Door Access System Details')).toBeTruthy();
+      expect(screen.getByText('Door Access System details')).toBeTruthy();
     });
 
     // text
@@ -151,11 +151,11 @@ describe('CustomTypeDetailsPanel (T315)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Door Access System Details')).toBeTruthy();
+      expect(screen.getByText('Door Access System details')).toBeTruthy();
     });
     const shell = container.querySelector('section#custom-type-details-card');
     expect(shell).toBeTruthy();
-    expect(shell).toHaveClass('p-4');
+    expect(shell).toHaveClass('p-tile');
     expect(container.querySelector('.bg-white')).toBeNull();
   });
 

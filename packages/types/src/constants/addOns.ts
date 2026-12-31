@@ -48,7 +48,7 @@ export const ADD_ON_DESCRIPTIONS: Record<ADD_ONS, string> = {
   [ADD_ONS.AI_ASSISTANT]:
     'Unlock AI chat, document assistance, sidebar help, and workflow AI tools for your team.',
   [ADD_ONS.ENTERPRISE]:
-    'Activate Microsoft Entra Sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.',
+    'Activate Microsoft Entra sync for tenant discovery, client mapping, contact synchronization, field sync, and reconciliation workflows.',
 } as const;
 
 /**

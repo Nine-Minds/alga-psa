@@ -86,7 +86,6 @@ export const getMicrosoftCalendarSetupStatus = withAuth(async (
       tenant,
       provider: 'microsoft',
       secretProvider,
-      hosted: false,
     });
 
     const profile = await resolveMicrosoftConsumerProfileConfig(tenant, 'calendar');

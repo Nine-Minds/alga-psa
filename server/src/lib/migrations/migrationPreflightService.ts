@@ -1,3 +1,4 @@
+import { operatorExclusions } from '@alga-psa/jobs/lib/migrations/pullReview';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
@@ -14,6 +15,8 @@ import {
 } from './reconciliationEnrichment';
 import {
   MIGRATION_PHASE_ORDER,
+  type MigrationConversionNote,
+  type MigrationPullProgress,
   type MigrationConflictCandidate,
   type MigrationConflictResolution,
   type MigrationMatchKey,
@@ -27,6 +30,24 @@ import {
   type PreflightResult,
   type SetMigrationImporterWinsResult,
 } from './types';
+
+/** Configure and Preflight show the same source counts as the conversion notes. */
+export function selectionPreview(types: readonly string[], progress: MigrationPullProgress | null, notes: MigrationConversionNote[]) {
+  const excludedRecordTypes = operatorExclusions(types, progress);
+  // A rejected conversion returns only validator findings. Recover missing
+  // exclusions from the saved selection, including for older job reports.
+  const missing = excludedRecordTypes.filter(({ type }) => !notes.some(note =>
+    note.code === 'RECORD_TYPE_EXCLUDED' && note.params?.type === type
+  )).map(({ type }) => ({
+    code: 'RECORD_TYPE_EXCLUDED', severity: 'info', message: `${type}: Excluded by operator`, params: { type },
+  }));
+  const conversionNotes = [...missing, ...notes].map(note => {
+    if (note.code !== 'RECORD_TYPE_EXCLUDED') return note;
+    const count = excludedRecordTypes.find(item => item.type === note.params?.type)?.atSource;
+    return count == null ? note : { ...note, params: { ...note.params, atSource: count } };
+  });
+  return { excludedRecordTypes, conversionNotes };
+}
 
 const EDITABLE_PREFLIGHT_STATES = new Set(['needs_configuration', 'ready', 'blocked', 'failed']);
 const DEFAULT_PAGE_LIMIT = 50;
@@ -169,6 +190,20 @@ function buildStagedRecordSummary(
         subtitle: asNonEmptyString(payload.vendor_sku),
       };
     }
+    case 'contracts':
+      return {
+        label: safeNonUuidLabel(asNonEmptyString(payload.name), fallback),
+        subtitle: joinParts([asNonEmptyString(payload.starts_on), asNonEmptyString(payload.ends_on)]),
+      };
+    case 'time_entries':
+      return {
+        // Keep the timestamp separate for formatting in the viewer's locale.
+        label: asNonEmptyString(payload.starts_at) ?? fallback,
+        subtitle: joinParts([
+          asNonEmptyString(payload.technician_name) ?? asNonEmptyString(payload.technician_email),
+          asNonEmptyString(payload.notes),
+        ]),
+      };
     case 'checkouts': {
       const holderName =
         asNonEmptyString(payload.holder_name) ??
@@ -260,6 +295,12 @@ function normalizeLookupEntityType(entityType: string | null | undefined): strin
     case 'ticket':
     case 'tickets':
       return 'ticket';
+    // Import access covers the staged payload only. Live records require separate permissions.
+    case 'contracts':
+    case 'contract':
+    case 'time_entries':
+    case 'time_entry':
+      return null;
     case 'checkout':
     case 'checkouts':
       return 'checkout';
@@ -304,6 +345,8 @@ async function hydrateReferences(
   const documentIds = idsFor('document');
   const ticketIds = idsFor('ticket');
   const checkoutIds = idsFor('checkout');
+  const licenseIds = idsFor('license');
+  const stockLocationIds = idsFor('stock_location');
   const stagedAssetIds = [...requests.stagedAssetIds];
 
   const tasks: Array<Promise<void>> = [];
@@ -428,6 +471,40 @@ async function hydrateReferences(
           byEntityKey.set(`product:${row.service_id}`, {
             displayName: safeNonUuidLabel(row.service_name || row.sku, 'Unnamed product'),
             subtitle: joinParts([row.sku ? `SKU: ${row.sku}` : null, row.product_category]),
+          });
+        }
+      })()
+    );
+  }
+
+  if (licenseIds.length > 0) {
+    tasks.push(
+      (async () => {
+        const rows = await db
+          .table<{ license_id: string; name: string | null; manufacturer: string | null }>('software_licenses')
+          .whereIn('license_id', licenseIds)
+          .select('license_id', 'name', 'manufacturer');
+        for (const row of rows) {
+          byEntityKey.set(`license:${row.license_id}`, {
+            displayName: safeNonUuidLabel(row.name, 'Unnamed license'),
+            subtitle: row.manufacturer,
+          });
+        }
+      })()
+    );
+  }
+
+  if (stockLocationIds.length > 0) {
+    tasks.push(
+      (async () => {
+        const rows = await db
+          .table<{ location_id: string; name: string | null; location_type: string | null }>('stock_locations')
+          .whereIn('location_id', stockLocationIds)
+          .select('location_id', 'name', 'location_type');
+        for (const row of rows) {
+          byEntityKey.set(`stock_location:${row.location_id}`, {
+            displayName: safeNonUuidLabel(row.name, 'Unnamed stock location'),
+            subtitle: row.location_type,
           });
         }
       })()

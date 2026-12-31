@@ -6,7 +6,7 @@ import SubmitOnBehalfPage from './SubmitOnBehalfPage';
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
   return {
-    title: t('msp.serviceRequests.submit.title', { defaultValue: 'Submit Service Request' }),
+    title: t('msp.serviceRequests.submit.title', { defaultValue: 'Submit service request' }),
   };
 }
 

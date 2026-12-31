@@ -1,3 +1,6 @@
+import {
+  fetchZoomArtifacts, downloadZoomAudio, applyZoomVoicemailPolicy, permanentZoomFailure, purgeZoomPendingMedia, retryZoomVoicemailTickets,
+} from './zoomPhoneArtifacts';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import type {
@@ -6,6 +9,7 @@ import type {
   CaptureCallArtifactsDependencies,
 } from '@alga-psa/telephony';
 import type { CallArtifactPayload, TelephonyCallRecordRow } from '@alga-psa/telephony/types';
+import type { OnlineMeetingArtifactFailure } from '@alga-psa/types';
 
 export const TELEPHONY_CALL_ARTIFACT_SWEEP_JOB = 'sweep-telephony-call-artifacts';
 
@@ -14,7 +18,9 @@ export interface TelephonyCallArtifactSweepJobData extends Record<string, unknow
 }
 
 type EeCallArtifactModule = {
-  fetchTeamsCallArtifacts: NonNullable<CaptureCallArtifactsDependencies['fetchArtifacts']>;
+  fetchTeamsCallArtifacts: (
+    input: Parameters<NonNullable<CaptureCallArtifactsDependencies['fetchArtifacts']>>[0],
+  ) => Promise<{ artifacts: CallArtifactPayload[]; failures: OnlineMeetingArtifactFailure[] }>;
   downloadTeamsCallArtifactContent: (params: {
     tenantId: string;
     contentUrl: string;
@@ -146,7 +152,7 @@ async function loadEeYeastarModule(): Promise<EeYeastarRecordingModule | null> {
  * reachable through the PBX's authenticated API, so they are always stored.
  */
 async function loadCaptureSettings(tenantId: string, provider: string): Promise<CallArtifactCaptureSettings> {
-  if (provider === THREECX_PROVIDER || provider === YEASTAR_PROVIDER) {
+  if (provider === THREECX_PROVIDER || provider === YEASTAR_PROVIDER || provider === 'zoom-phone') {
     return { downloadRecordings: true, exposeRecordingsInPortal: false };
   }
   try {
@@ -222,13 +228,37 @@ export async function buildTelephonyCallArtifactDeps(): Promise<CaptureCallArtif
   if (threecx) providerFetchers[THREECX_PROVIDER] = threecxFetcher(threecx);
   if (yeastar) providerFetchers[YEASTAR_PROVIDER] = yeastarFetcher(yeastar);
 
+  // These deps are built once per sweep, so a tenant-wide refusal is logged once
+  // and not once per call.
+  const loggedFailures = new Set<string>();
+
   return {
-    fetchArtifacts: (input) => eeModule.fetchTeamsCallArtifacts(input),
-    providerFetchers: Object.keys(providerFetchers).length > 0 ? providerFetchers : undefined,
+    fetchArtifacts: async (input) => {
+      const { artifacts, failures } = await eeModule.fetchTeamsCallArtifacts(input);
+      for (const failure of failures) {
+        const key = `${input.tenantId}:${failure.code}`;
+        if (loggedFailures.has(key)) continue;
+        loggedFailures.add(key);
+        logger.warn('[Telephony] Teams call artifacts could not be fetched', {
+          tenantId: input.tenantId,
+          reason: failure.code,
+          artifactType: failure.artifactType,
+          error: failure.message,
+        });
+      }
+      return { artifacts, complete: failures.length === 0 };
+    },
+    providerUploadTransactions: {
+      'zoom-phone': async (knex, tenant, run) =>
+        (await import('@alga-psa/storage/fileUploadTransaction')).withFileUploadTransaction(knex, tenant, run),
+    },
+    providerFetchers: { ...providerFetchers, 'zoom-phone': fetchZoomArtifacts },
+    permanentFailure: permanentZoomFailure,
     downloadRecording: async ({ tenantId, call, artifact, actorUserId }) => {
       if (!artifact.contentUrl) {
         return null;
       }
+      if (call.provider === 'zoom-phone') return downloadZoomAudio({ tenantId, call, artifact, actorUserId });
       // Imported here rather than at module scope: this module is pulled in by
       // the call notification handler, which must stay loadable without the
       // storage stack.
@@ -358,6 +388,15 @@ export async function telephonyCallArtifactSweepHandler(
     const { captureCallArtifacts, isCallArtifactFetchDue, listCallsAwaitingArtifacts } =
       await import('@alga-psa/telephony');
 
+    try {
+      await purgeZoomPendingMedia(data.tenantId);
+    } catch (error) {
+      // Cleanup must not stop the sweep for other calls.
+      logger.warn('[Telephony] Pending media cleanup failed', {
+        tenantId: data.tenantId, error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    await retryZoomVoicemailTickets(data.tenantId);
     const now = new Date();
     const pending = await listCallsAwaitingArtifacts({ tenantId: data.tenantId });
     const due = pending.filter((call) => isCallArtifactFetchDue(call, now));
@@ -367,10 +406,15 @@ export async function telephonyCallArtifactSweepHandler(
 
     for (const call of due) {
       try {
-        await captureCallArtifacts(
-          { tenantId: data.tenantId, callRecordId: call.call_record_id },
-          deps,
-        );
+        try {
+          await captureCallArtifacts(
+            { tenantId: data.tenantId, callRecordId: call.call_record_id },
+            deps,
+          );
+        } finally {
+          // Another item may have committed even when a download failed.
+          if (call.provider === 'zoom-phone') await applyZoomVoicemailPolicy(data.tenantId, call.call_record_id);
+        }
       } catch (error) {
         logger.warn('[Telephony] Call artifact capture failed', {
           tenantId: data.tenantId,

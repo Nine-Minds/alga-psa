@@ -441,8 +441,8 @@ describe('client quote billing actions', () => {
     const acceptedQuote = await acceptClientQuote('quote-1', []);
 
     expect(acceptedQuote.status).toBe('accepted');
-    expect(acceptedQuote.accepted_by).toBe('portal-user-1');
-    expect(acceptedQuote.accepted_at).toEqual(expect.any(String));
+    expect(quoteStore['quote-1'].accepted_by).toBe('portal-user-1');
+    expect(quoteStore['quote-1'].accepted_at).toEqual(expect.any(String));
     // Selection persisted for every optional row, then totals recalculated.
     expect(quoteItemUpdateLog).toEqual([
       {
@@ -501,7 +501,7 @@ describe('client quote billing actions', () => {
 
     expect(rejectedQuote.status).toBe('rejected');
     expect(rejectedQuote.rejection_reason).toBe('Budget is not approved yet.');
-    expect(rejectedQuote.rejected_at).toEqual(expect.any(String));
+    expect(quoteStore['quote-1'].rejected_at).toEqual(expect.any(String));
     expect(createQuoteActivityMock).toHaveBeenCalledWith(
       expect.anything(),
       'tenant-1',
@@ -595,15 +595,16 @@ describe('client quote billing actions', () => {
   it('T101: first client quote view stamps viewed_at and logs activity', async () => {
     const { getClientQuoteById } = await import('./client-billing');
 
-    const viewedQuote = await getClientQuoteById('quote-1');
+    await getClientQuoteById('quote-1');
 
-    expect(viewedQuote.viewed_at).toEqual(expect.any(String));
+    const viewedAt = quoteStore['quote-1'].viewed_at;
+    expect(viewedAt).toEqual(expect.any(String));
     expect(recordQuoteLifecycleMock).toHaveBeenCalledOnce();
     // Tenant scoping now lives in the tenantDb facade, so the criteria no longer
     // carries tenant; assert the facade scoped the quotes table to this tenant.
     expect(rawQuoteUpdateLog).toContainEqual({
       criteria: { quote_id: 'quote-1' },
-      payload: { viewed_at: viewedQuote.viewed_at, updated_at: 'db-now', updated_by: 'portal-user-1' },
+      payload: { viewed_at: viewedAt, updated_at: 'db-now', updated_by: 'portal-user-1' },
     });
     expect(tenantScopeLog).toContainEqual({ tenant: 'tenant-1', table: 'quotes' });
     expect(createQuoteActivityMock).toHaveBeenCalledWith(
@@ -620,9 +621,9 @@ describe('client quote billing actions', () => {
     quoteStore['quote-1'].viewed_at = '2026-03-13T10:00:00.000Z';
     const { getClientQuoteById } = await import('./client-billing');
 
-    const viewedQuote = await getClientQuoteById('quote-1');
+    await getClientQuoteById('quote-1');
 
-    expect(viewedQuote.viewed_at).toBe('2026-03-13T10:00:00.000Z');
+    expect(quoteStore['quote-1'].viewed_at).toBe('2026-03-13T10:00:00.000Z');
     expect(recordQuoteLifecycleMock).not.toHaveBeenCalled();
     expect(rawQuoteUpdateLog).toHaveLength(0);
     expect(createQuoteActivityMock).not.toHaveBeenCalled();
@@ -772,5 +773,106 @@ describe('client quote billing actions', () => {
     const result = await downloadClientQuotePdf('quote-1');
 
     expect(result).toEqual({ permissionError: 'Unauthorized', messageKey: 'client-portal:errors.access.unauthorized' });
+  });
+
+  describe('internal data stays on the server', () => {
+    const SECRET = 'must-not-reach-the-browser';
+
+    // Every column the quote rows carry today that is for MSP staff only, plus
+    // one that does not exist yet: a new column must not leak by default.
+    const internalQuoteFields = {
+      internal_notes: SECRET,
+      created_by: SECRET,
+      updated_by: SECRET,
+      accepted_by: SECRET,
+      accepted_by_name: SECRET,
+      opportunity_id: SECRET,
+      converted_contract_id: SECRET,
+      converted_invoice_id: SECRET,
+      template_id: SECRET,
+      some_future_column: SECRET,
+      quote_activities: [{ activity_id: SECRET, description: SECRET, performed_by: SECRET, metadata: { note: SECRET } }],
+      decisions: [{ decision_id: SECRET, signer_email: SECRET }],
+    };
+    const internalItemFields = {
+      cost: 987654,
+      cost_currency: SECRET,
+      created_by: SECRET,
+      updated_by: SECRET,
+      some_future_column: SECRET,
+    };
+
+    beforeEach(() => {
+      const quote = quoteStore['quote-1'];
+      Object.assign(quote, internalQuoteFields, { currency_code: 'USD', client_notes: 'For the client' });
+      quote.quote_items = quote.quote_items.map((item: any) => ({ ...item, ...internalItemFields }));
+    });
+
+    const expectNothingInternal = (payload: unknown) => {
+      const sent = JSON.stringify(payload);
+      expect(sent).not.toContain(SECRET);
+      expect(sent).not.toContain('987654');
+      expect(sent).not.toMatch(/"(cost|cost_currency|internal_notes|created_by|updated_by|accepted_by|quote_activities|decisions|tenant)"/);
+    };
+
+    it.each([
+      ['getClientQuoteById', (actions: any) => actions.getClientQuoteById('quote-1')],
+      ['acceptClientQuote', (actions: any) => actions.acceptClientQuote('quote-1', ['item-optional'])],
+      ['rejectClientQuote', (actions: any) => actions.rejectClientQuote('quote-1', 'Not now')],
+    ])('%s returns only the allow-listed quote and line fields', async (_name, run) => {
+      const payload = await run(await import('./client-billing'));
+
+      expectNothingInternal(payload);
+      expect(payload).toMatchObject({ quote_id: 'quote-1', quote_number: 'Q-0001', client_notes: 'For the client' });
+      const { CLIENT_QUOTE_DETAIL_FIELDS, CLIENT_QUOTE_ITEM_FIELDS } = await import('./clientQuoteProjection');
+      const allowed: string[] = [...CLIENT_QUOTE_DETAIL_FIELDS, 'quote_items'];
+      expect(Object.keys(payload).filter((key) => !allowed.includes(key))).toEqual([]);
+      for (const item of payload.quote_items) {
+        expect(Object.keys(item).filter((key) => !(CLIENT_QUOTE_ITEM_FIELDS as readonly string[]).includes(key))).toEqual([]);
+      }
+    });
+
+    it('getClientQuotes returns only the columns the list and the overview show', async () => {
+      const { getClientQuotes } = await import('./client-billing');
+
+      const quotes: any = await getClientQuotes();
+
+      expectNothingInternal(quotes);
+      expect(quotes[0]).toEqual({
+        quote_id: 'quote-1',
+        quote_number: 'Q-0001',
+        title: 'Managed Services Proposal',
+        status: 'sent',
+        total_amount: 20000,
+        currency_code: 'USD',
+      });
+    });
+
+    it('getLocationsForClientQuote selects named address columns only', async () => {
+      const selected: string[] = [];
+      const trx = buildTrx();
+      const withLocations = (table: string) => {
+        if (table !== 'client_locations') return trx(table);
+        const chain: any = {};
+        chain.select = (...columns: string[]) => {
+          selected.push(...columns);
+          return chain;
+        };
+        chain.where = () => chain;
+        chain.orderBy = () => chain;
+        chain.then = (resolve: (rows: unknown[]) => unknown) => resolve([]);
+        return chain;
+      };
+      withTransactionMock.mockImplementation(async (_db: any, callback: (db: any) => Promise<any>) =>
+        callback(Object.assign(withLocations, { fn: trx.fn })));
+      const { getLocationsForClientQuote } = await import('./client-billing');
+
+      await getLocationsForClientQuote('quote-1');
+
+      expect(selected.sort()).toEqual([
+        'address_line1', 'address_line2', 'address_line3', 'city', 'country_code', 'country_name',
+        'location_id', 'location_name', 'postal_code', 'region_code', 'state_province',
+      ]);
+    });
   });
 });

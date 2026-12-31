@@ -26,9 +26,9 @@ vi.mock('@alga-psa/core/secrets', () => ({
     setTenantSecret: mocks.setTenantSecret,
   }),
 }));
-vi.mock('@alga-psa/core/net/safeFetch', () => ({
-  assertPublicHttpsUrl: vi.fn(async () => undefined),
-  postSafeOutboundForm: mocks.postSafeOutboundForm,
+vi.mock('@alga-psa/shared/services/net/outboundAddressPolicy', () => ({
+  assertSafeOutboundUrl: vi.fn(async () => undefined),
+  postValidatedOutboundForm: mocks.postSafeOutboundForm,
 }));
 vi.mock('@alga-psa/shared/services/email/imapOutboundTarget', async (importOriginal) => ({
   ...await importOriginal<any>(),

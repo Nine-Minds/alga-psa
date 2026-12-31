@@ -187,11 +187,11 @@ describe('CreditsSummaryCard credit history', () => {
     // 'Available Credit' renders even in the loading state, so wait on the
     // summary-driven line instead — it only appears once the credits load.
     expect(await screen.findByText('Prepayment credit')).toBeInTheDocument();
-    expect(screen.getByText('Available Credit')).toBeInTheDocument();
+    expect(screen.getByText('Available credit')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /view history/i }));
 
     expect(await screen.findByText('No credit activity yet')).toBeInTheDocument();
-    expect(screen.getByText('Available Credit')).toBeInTheDocument();
+    expect(screen.getByText('Available credit')).toBeInTheDocument();
   });
 });

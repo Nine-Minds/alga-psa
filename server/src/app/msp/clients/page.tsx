@@ -4,6 +4,7 @@ import { Clients } from '@alga-psa/clients';
 import type { Metadata } from 'next';
 import DirectoryListProviders from '../_components/DirectoryListProviders';
 import { registerSlaIntegration } from '@alga-psa/msp-composition/tickets/registerSlaIntegration';
+import { toListAddress } from '@alga-psa/ui/lib/listAddress';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-async function ClientsContent({ view }: { view?: string }) {
-  const initial = await loadClientsPage(view).catch((error) => {
+async function ClientsContent({ address }: { address: string }) {
+  const initial = await loadClientsPage(address).catch((error) => {
     console.error('Error bootstrapping Clients:', error);
     return undefined;
   });
@@ -29,13 +30,17 @@ async function ClientsContent({ view }: { view?: string }) {
 export default async function ClientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   registerSlaIntegration();
-  const { view } = await searchParams;
+  const address = toListAddress(await searchParams).toString();
   return (
-    <Suspense fallback={<div className="h-10 w-64 animate-pulse rounded bg-[rgb(var(--color-skeleton))]" />}>
-      <ClientsContent view={Array.isArray(view) ? view[0] : view} />
+    <Suspense
+      fallback={
+        <div className="h-control w-64 animate-pulse rounded bg-[rgb(var(--color-skeleton))]" />
+      }
+    >
+      <ClientsContent address={address} />
     </Suspense>
   );
 }

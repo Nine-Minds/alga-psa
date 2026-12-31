@@ -87,6 +87,7 @@ const workspaceAliases = [
 const storageStubAlias = [
   // The ingest error classes are pure (no node builtins); action error mapping needs the real ones.
   { find: /^@alga-psa\/storage\/ingest\/errors$/, replacement: path.resolve(__dirname, '../storage/src/ingest/errors.ts') },
+  { find: /^@alga-psa\/storage\/productArtifacts$/, replacement: path.resolve(__dirname, './tests/stubs/storageProductArtifacts.ts') },
   { find: /^@alga-psa\/storage(\/.*)?$/, replacement: path.resolve(__dirname, './tests/stubs/storage.ts') },
 ];
 
@@ -110,6 +111,7 @@ const nodeAliases = [
   },
   // The ingest error classes are pure (no node builtins); action error mapping needs the real ones.
   { find: /^@alga-psa\/storage\/ingest\/errors$/, replacement: path.resolve(__dirname, '../storage/src/ingest/errors.ts') },
+  { find: /^@alga-psa\/storage\/productArtifacts$/, replacement: path.resolve(__dirname, './tests/stubs/storageProductArtifacts.ts') },
   { find: /^@alga-psa\/storage(\/.*)?$/, replacement: path.resolve(__dirname, './tests/stubs/storage.ts') },
   { find: /^@alga-psa\/shared\/(.*)$/, replacement: `${path.resolve(__dirname, '../../shared')}/$1` },
   { find: /^@shared\/(.*)$/, replacement: `${path.resolve(__dirname, '../../shared')}/$1` },
@@ -167,6 +169,7 @@ export default defineConfig({
             'src/components/Documents.drawer.test.tsx',
             'src/components/Documents.refreshAfterSave.test.tsx',
             'src/components/DocumentsPage.initialization.test.tsx',
+            'src/components/AssociatedEntityPicker.test.tsx',
             'src/components/DocumentStorageCard.preview.test.tsx',
           ],
           setupFiles: [path.resolve(__dirname, './vitest.setup.ts')],

@@ -11,7 +11,7 @@ import {
   rmmAlertRuleActionsSchema,
   type RmmAlertOutboundAdapter,
 } from '@alga-psa/shared/rmm/alerts';
-import { tenantDb } from '@alga-psa/db';
+import { isTenantSuspended, tenantDb } from '@alga-psa/db';
 import { getConnection } from '../../db/db';
 import { getEventBus } from '../index';
 import {
@@ -115,6 +115,7 @@ async function dispatchRmmAlertReset(
   ticketId: string,
   knex: Awaited<ReturnType<typeof getConnection>>
 ): Promise<void> {
+  if (await isTenantSuspended(knex, tenantId)) return;
   const db = tenantDb(knex, tenantId);
 
   const alertsQuery = db.table('rmm_alerts as a')

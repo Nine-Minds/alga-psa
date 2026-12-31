@@ -29,7 +29,6 @@
       "edit": "Modifier",
       "delete": "Supprimer",
       "advancedSettings": "Paramètres avancés",
-      "addNew": "Ajouter un nouveau taux de taxe",
       "add": "Ajouter un taux de taxe",
       "update": "Mettre à jour le taux de taxe",
       "cancel": "Annuler"
@@ -45,8 +44,7 @@
       },
       "placeholders": {
         "loadingRegions": "Chargement des régions...",
-        "selectRegion": "Sélectionnez la région fiscale",
-        "percentage": "Entrez le pourcentage"
+        "selectRegion": "Sélectionnez la région fiscale"
       },
       "addTitle": "Ajouter un nouveau taux de taxe",
       "editTitle": "Modifier le taux de taxe",
@@ -109,9 +107,6 @@
       "inactive": "Inactif",
       "composite": "Composite"
     },
-    "actions": {
-      "back": "Retour aux taux d'imposition"
-    },
     "subtitle": "{{regionCode}} - {{percentage}}%",
     "tabs": {
       "details": "Détails",
@@ -131,7 +126,6 @@
       "enableCompositeMessage": "Pour utiliser des composants fiscaux, marquez ce taux comme composite lors de sa modification."
     },
     "brackets": {
-      "intro": "Les tranches d’imposition progressives appliquent des taux différents à différentes parties d’un montant.",
       "precedence": "Lorsque des tranches sont définies, elles priment sur le taux forfaitaire effectif global."
     }
   },
@@ -251,13 +245,11 @@
     "fields": {
       "quantity": {
         "label": "Quantité",
-        "placeholder": "Entrez la quantité",
         "help": "Nombre d'unités de ce service",
         "errorNegative": "La quantité ne peut pas être négative"
       },
       "customRate": {
         "label": "Tarif personnalisé",
-        "placeholder": "Entrez le taux",
         "placeholderDefault": "Par défaut : {{rate}}",
         "helpCustom": "Tarif personnalisé pour ce service",
         "helpUseDefault": "Laissez vide pour utiliser le taux par défaut ({{rate}})",
@@ -267,7 +259,6 @@
     },
     "actions": {
       "cancel": "Annuler",
-      "saving": "Économie...",
       "save": "Enregistrer la configuration"
     },
     "title": "Configuration des services",
@@ -293,13 +284,11 @@
   "hourlyConfig": {
     "fields": {
       "minimumBillableTime": {
-        "placeholder": "15",
         "label": "Temps facturable minimum (minutes)",
         "help": "Temps minimum de facturation (par exemple, 15 minutes)",
         "errorNegative": "Le temps minimum facturable ne peut pas être négatif"
       },
       "roundUpToNearest": {
-        "placeholder": "15",
         "label": "Arrondir au plus proche (minutes)",
         "help": "Arrondir les entrées de temps à l'incrément le plus proche",
         "errorNegative": "La valeur arrondie ne peut pas être négative"
@@ -310,7 +299,6 @@
       },
       "newUserTypeRate": {
         "label": "Tarif",
-        "placeholder": "Entrez le taux",
         "errorNegative": "Le taux de type d'utilisateur ne peut pas être négatif"
       }
     },
@@ -345,7 +333,6 @@
         "help": "L'unité utilisée pour mesurer l'utilisation (par exemple Go, utilisateur, appareil)"
       },
       "minimumUsage": {
-        "placeholder": "0",
         "label": "Seuil d'utilisation minimum",
         "help": "Plancher appliqué à l'utilisation enregistrée (0 pour aucun minimum). Il ne s'applique que si la période comporte un enregistrement d'utilisation — même un zéro explicite — et ne crée jamais de frais à lui seul.",
         "errorNegative": "L'utilisation minimale ne peut pas être négative",
@@ -396,7 +383,6 @@
       "unlimited": "Illimité"
     },
     "actions": {
-      "saving": "Économie...",
       "addTier": "Ajouter un niveau",
       "save": "Enregistrer les niveaux de tarifs"
     },
@@ -431,7 +417,6 @@
       "save": "Échec de l'enregistrement des paramètres fiscaux"
     },
     "actions": {
-      "saving": "Économie...",
       "save": "Enregistrer les paramètres fiscaux"
     },
     "title": "Paramètres fiscaux",
@@ -448,7 +433,6 @@
       },
       "unitRate": {
         "label": "Tarif unitaire",
-        "placeholder": "0,00",
         "help": "Tarif facturé pour chaque poste/unité à chaque période de service."
       }
     },
@@ -476,7 +460,6 @@
     "fields": {
       "totalMinutes": {
         "label": "Minutes totales",
-        "placeholder": "Entrez le nombre total d'heures",
         "help": "Le nombre total de minutes incluses dans cette ligne de contrat de regroupement",
         "errorPositive": "Le total des minutes doit être supérieur à zéro"
       },
@@ -489,7 +472,6 @@
       },
       "overageRate": {
         "label": "Taux de dépassement",
-        "placeholder": "Saisir le taux de dépassement",
         "help": "Le taux horaire facturé pour les heures consommées au-delà de la limite du forfait d'heures",
         "errorNegative": "Le taux de dépassement ne peut pas être négatif"
       },

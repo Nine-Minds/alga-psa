@@ -22,6 +22,7 @@ const interpolate = (template: string, values: Record<string, unknown> = {}) =>
 const spanish = createInstance();
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: (namespace: string) => ({
     t: (key: string, options?: Record<string, unknown>) =>
       mocks.spanish && namespace === 'features/tickets'
@@ -54,6 +55,7 @@ const mocks = vi.hoisted(() => ({
   importReferenceData: vi.fn(),
   deleteReferenceDataItem: vi.fn(),
   preCheckDeletion: vi.fn(),
+  createBoard: vi.fn(),
   spanish: false,
 }));
 
@@ -71,7 +73,7 @@ vi.mock('@alga-psa/reference-data/actions', () => ({
 }));
 
 vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
-  createBoard: vi.fn(),
+  createBoard: mocks.createBoard,
   updateBoard: vi.fn(),
   deleteBoard: vi.fn(),
 }));
@@ -305,7 +307,7 @@ describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
     expect(table.getAllByText('Network')).toHaveLength(1);
     expect(table.getAllByText('Printer')).toHaveLength(1);
     expect(table.getAllByRole('row')).toHaveLength(4); // header plus three categories
-    expect(screen.getByText('Current Categories (3 total)')).toBeInTheDocument();
+    expect(screen.getByText('Current categories (3 total)')).toBeInTheDocument();
     expect(categories).toEqual(originalCategories); // the wizard still owns every board's copy
   });
 
@@ -320,7 +322,7 @@ describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Categories/ }));
 
     expect(within(screen.getByRole('table')).getAllByText('Hardware')).toHaveLength(3);
-    expect(screen.getByText('Current Categories (3 total)')).toBeInTheDocument();
+    expect(screen.getByText('Current categories (3 total)')).toBeInTheDocument();
     for (const board of ['board-a', 'board-b']) {
       expect(document.getElementById(`remove-category-${board}-custom-button`)).toBeInTheDocument();
     }
@@ -342,7 +344,7 @@ describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
     expect(rows).toHaveLength(3);
     expect(rows[1]).toHaveTextContent('Hardware');
     expect(rows[2]).toHaveTextContent('Printer');
-    expect(screen.getByText('Current Categories (2 total)')).toBeInTheDocument();
+    expect(screen.getByText('Current categories (2 total)')).toBeInTheDocument();
     expect(categories[1].parent_category).toBe('parent-b');
   });
 
@@ -463,4 +465,21 @@ describe('TicketingConfigStep import dialogs (alga-2026-0003385)', () => {
 
     await waitFor(() => expect(importButton).not.toBeDisabled());
   });
+});
+
+it.each([['', 2], ['7', 7]])('a new board whose order is left as "%s" is saved with order %i', async (typed, saved) => {
+  mocks.createBoard.mockReset().mockImplementation(async (board: object) => ({ ...board, board_id: 'board-2' }));
+  await renderStep();
+  if (!document.getElementById('add-board-button')) await userEvent.click(screen.getByRole('button', { name: /Boards/ }));
+  await userEvent.click(document.getElementById('add-board-button')!);
+  await userEvent.type(document.getElementById('new-board-name')!, 'Projects');
+  const order = document.getElementById('new-board-order')!;
+  await userEvent.type(order, '3');
+  await userEvent.clear(order);
+  expect(order).toHaveValue('');
+  if (typed) await userEvent.type(order, typed);
+  await userEvent.tab();
+  expect(order).toHaveValue(typed);
+  await userEvent.click(document.getElementById('save-add-board-form')!);
+  await waitFor(() => expect(mocks.createBoard).toHaveBeenCalledWith(expect.objectContaining({ display_order: saved })));
 });

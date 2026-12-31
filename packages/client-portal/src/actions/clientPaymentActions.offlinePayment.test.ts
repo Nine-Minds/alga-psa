@@ -34,10 +34,14 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: mocks.createTenantKnex,
   withTransaction: async (_knex: unknown, callback: (trx: unknown) => unknown) => callback({}),
   tenantDb: () => ({
+    tenantJoin: () => undefined,
     table: (tableName: string) => {
       const query: any = {
         where: () => query,
-        select: () => query,
+        select: () =>
+          tableName.startsWith('client_portal_user_billing_profiles')
+            ? Promise.resolve([])
+            : query,
         sum: () => query,
         first: async () => tableName === 'contacts'
           ? { client_id: 'client-1' }

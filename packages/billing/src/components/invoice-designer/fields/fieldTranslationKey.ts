@@ -4,3 +4,7 @@
  */
 export const designerFieldTranslationKey = (path: string, part: 'label' | 'description'): string =>
   `designer.fields.${path.replace(/\./g, '_')}.${part}`;
+
+// The catalogs also supply layer names and document text. Only recase English UI fallbacks.
+export const designerLabelFallback = (label: string): string =>
+  label.replace(/\b[A-Z][a-z]+\b/g, (word, offset) => offset === 0 ? word : word.toLowerCase());

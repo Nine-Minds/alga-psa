@@ -46,7 +46,7 @@ const RESOURCE_CATEGORIES: Record<string, 'operational' | 'sales' | 'billing' | 
   vendor: 'accounting', vendor_bill: 'accounting',
 
   account_management: 'settings', co_management: 'settings', email: 'settings', extension: 'settings', import_export: 'settings',
-  inbound_webhook: 'settings', metadata: 'settings', notification: 'settings', priority: 'settings', secrets: 'settings',
+  inbound_webhook: 'settings', mcp_event: 'settings', metadata: 'settings', notification: 'settings', priority: 'settings', secrets: 'settings',
   security_settings: 'settings', settings: 'settings', sla_policy: 'settings', storage: 'settings',
   system_settings: 'settings', ticket_settings: 'settings', user_settings: 'settings', webhook: 'settings', workflow: 'settings',
 
@@ -54,7 +54,7 @@ const RESOURCE_CATEGORIES: Record<string, 'operational' | 'sales' | 'billing' | 
   user_schedule: 'user-administration',
 
   // Not one of the five closed categories, and not seat work either.
-  credential: 'withheld', cycle_count: 'withheld', interaction: 'withheld', inventory: 'withheld', job: 'withheld',
+  asset_checkout: 'withheld', credential: 'withheld', cycle_count: 'withheld', interaction: 'withheld', inventory: 'withheld', job: 'withheld',
   license: 'withheld', list_view: 'withheld', recurring_ticket: 'withheld', reports: 'withheld', rmm: 'withheld',
   stock_location: 'withheld', stock_transfer: 'withheld', technician_dispatch: 'withheld',
   ticket_template: 'withheld', time_period: 'withheld', warranty: 'withheld',

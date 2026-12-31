@@ -4,17 +4,18 @@ import React, { useCallback, useEffect, useState, useTransition } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { getAllContacts } from '@alga-psa/clients/actions';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { lookupClientsByIds } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
 import {
   disconnectUniFiIntegration,
@@ -43,7 +44,7 @@ type MappingRow = {
   metadata?: { hostName?: string; siteId?: string } | null;
 };
 
-export default function UniFiIntegrationSettings() {
+export default function UniFiIntegrationSettings({ onConnectionChange }: { onConnectionChange?: () => void }) {
   const { t } = useTranslation('msp/integrations');
 
   // Keys are write-only and live in UniFiCredentialsPanel; here only labels/statuses are held.
@@ -130,18 +131,14 @@ export default function UniFiIntegrationSettings() {
       setError((prev) => prev || t('integrations.rmm.unifi.errors.loadState', { defaultValue: 'Failed to load UniFi integration state' }));
     } finally {
       if (!background) setIsLoading(false);
+      onConnectionChange?.();
     }
-  }, [t]);
+  }, [t, onConnectionChange]);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
 
-  const statusBadge = reconnectRequired
-    ? <Badge variant="error">{t('integrations.rmm.unifi.status.reconnectRequired', { defaultValue: 'Reconnect required' })}</Badge>
-    : isActive
-      ? <Badge variant="default">{t('integrations.rmm.unifi.status.connected', { defaultValue: 'Connected' })}</Badge>
-      : <Badge variant="outline">{t('integrations.rmm.unifi.status.disconnected', { defaultValue: 'Not connected' })}</Badge>;
   const syncStatusLabel = syncStatus.charAt(0).toUpperCase() + syncStatus.slice(1);
 
   const handleTest = () => {
@@ -279,8 +276,9 @@ export default function UniFiIntegrationSettings() {
 
   const columns: ColumnDefinition<MappingRow>[] = [
     {
-      title: t('integrations.rmm.unifi.mappings.site', { defaultValue: 'UniFi Site' }),
+      title: t('integrations.rmm.unifi.mappings.site', { defaultValue: 'UniFi site' }),
       dataIndex: 'external_organization_id',
+      kind: 'name',
       render: (_v, mapping) => (
         <>
           <div className="font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
@@ -293,6 +291,8 @@ export default function UniFiIntegrationSettings() {
     {
       title: t('integrations.rmm.unifi.mappings.reachedBy', { defaultValue: 'Reached by' }),
       dataIndex: 'metadata',
+      kind: 'text',
+      keep: 3,
       sortable: false,
       render: (_v, mapping) => {
         const hostName = mapping.metadata?.hostName;
@@ -301,8 +301,10 @@ export default function UniFiIntegrationSettings() {
       },
     },
     {
-      title: t('integrations.rmm.unifi.mappings.mappedClient', { defaultValue: 'Mapped Client' }),
+      title: t('integrations.rmm.unifi.mappings.mappedClient', { defaultValue: 'Mapped client' }),
       dataIndex: 'client_id',
+      kind: 'control',
+      keep: 1,
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -319,8 +321,10 @@ export default function UniFiIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.unifi.mappings.defaultContact', { defaultValue: 'Default Contact' }),
+      title: t('integrations.rmm.unifi.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      kind: 'control',
+      keep: 4,
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -336,8 +340,10 @@ export default function UniFiIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.unifi.mappings.autoSync', { defaultValue: 'Auto Sync' }),
+      title: t('integrations.rmm.unifi.mappings.autoSync', { defaultValue: 'Auto sync' }),
       dataIndex: 'auto_sync_assets',
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (_v, mapping) => (
         mapping.auto_sync_assets
@@ -348,7 +354,7 @@ export default function UniFiIntegrationSettings() {
   ];
 
   return (
-    <div className="space-y-6" id="unifi-integration-settings">
+    <div className="space-y-block" id="unifi-integration-settings">
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -369,147 +375,126 @@ export default function UniFiIntegrationSettings() {
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('integrations.rmm.unifi.connection.title', { defaultValue: 'UniFi Connection' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.rmm.unifi.connection.description', {
-              defaultValue: 'Connect with one or more UniFi API keys. A Site Manager key created under Independent reaches your independent consoles; a key created under a fabric reaches only that fabric, so add one key per fabric. Local controller keys work for a controller you can reach directly. Adopted gateways, switches and access points are synced.',
-            })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">
-              {t('integrations.rmm.unifi.status.label', { defaultValue: 'Status: ' })}{statusBadge}
-            </div>
-            <div className="text-sm text-muted-foreground">
-              {syncError
-                ? t('integrations.rmm.unifi.connection.syncLabelWithError', { defaultValue: 'Sync: {{status}} ({{error}})', status: syncStatusLabel, error: syncError })
-                : t('integrations.rmm.unifi.connection.syncLabel', { defaultValue: 'Sync: {{status}}', status: syncStatusLabel })}
-            </div>
-          </div>
+      <SettingsSection
+        wide
+        title={t('integrations.rmm.unifi.connection.title', { defaultValue: 'UniFi connection' })}
+        description={t('integrations.rmm.unifi.connection.description', {
+          defaultValue: 'Connect with one or more UniFi API keys. A Site Manager key created under Independent reaches your independent consoles; a key created under a fabric reaches only that fabric, so add one key per fabric. Local controller keys work for a controller you can reach directly. Adopted gateways, switches and access points are synced.',
+        })}
+      >
+        <UniFiCredentialsPanel
+          items={credentialItems}
+          unreachableConsoles={unreachableConsoles}
+          disabled={isLoading}
+          onChanged={async (message) => {
+            setError(null);
+            setSuccess(message ?? null);
+            await refresh(true);
+          }}
+          onError={(message) => {
+            setSuccess(null);
+            setError(message);
+          }}
+        />
 
-          <UniFiCredentialsPanel
-            items={credentialItems}
-            unreachableConsoles={unreachableConsoles}
-            disabled={isLoading}
-            onChanged={async (message) => {
-              setError(null);
-              setSuccess(message ?? null);
-              await refresh(true);
-            }}
-            onError={(message) => {
-              setSuccess(null);
-              setError(message);
-            }}
-          />
+        <SettingsRow>
+          <Button id="unifi-test-connection" variant="outline" onClick={handleTest} disabled={isTesting || isLoading || !hasApiKey}>
+            {t('integrations.rmm.unifi.actions.testConnection', { defaultValue: 'Re-check all keys' })}
+          </Button>
+          <Button id="unifi-disconnect" variant="outline" onClick={handleDisconnect} disabled={isDisconnecting || isLoading || (!isActive && !hasApiKey)}>
+            {t('integrations.rmm.unifi.actions.disconnect', { defaultValue: 'Disconnect' })}
+          </Button>
+        </SettingsRow>
 
-          <div className="flex flex-wrap gap-2">
-            <Button id="unifi-test-connection" variant="outline" onClick={handleTest} disabled={isTesting || isLoading || !hasApiKey}>
-              {t('integrations.rmm.unifi.actions.testConnection', { defaultValue: 'Re-check all keys' })}
-            </Button>
-            <Button id="unifi-disconnect" variant="outline" onClick={handleDisconnect} disabled={isDisconnecting || isLoading || (!isActive && !hasApiKey)}>
-              {t('integrations.rmm.unifi.actions.disconnect', { defaultValue: 'Disconnect' })}
-            </Button>
-          </div>
-
-          <div className="text-xs text-muted-foreground">
+        <div className="space-y-fact text-sm text-muted-foreground">
+          <p>
+            {syncError
+              ? t('integrations.rmm.unifi.connection.syncLabelWithError', { defaultValue: 'Sync: {{status}} ({{error}})', status: syncStatusLabel, error: syncError })
+              : t('integrations.rmm.unifi.connection.syncLabel', { defaultValue: 'Sync: {{status}}', status: syncStatusLabel })}
+          </p>
+          <p>
             {t('integrations.rmm.unifi.connection.connectedAt', {
               defaultValue: 'Connected: {{time}}',
               time: connectedAt ? new Date(connectedAt).toLocaleString() : t('integrations.rmm.unifi.connection.never', { defaultValue: 'never' }),
             })}
-          </div>
-        </CardContent>
-      </Card>
+          </p>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('integrations.rmm.unifi.sync.title', { defaultValue: 'Sync & Site Mappings' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.rmm.unifi.sync.description', {
-              defaultValue: 'Discover UniFi sites and map each to a client. Devices in unmapped sites are skipped.',
+      <SettingsSection
+        wide
+        title={t('integrations.rmm.unifi.sync.title', { defaultValue: 'Sync & site mappings' })}
+        description={t('integrations.rmm.unifi.sync.description', {
+          defaultValue: 'Discover UniFi sites and map each to a client. Devices in unmapped sites are skipped.',
+        })}
+      >
+        <SettingsRow>
+          <Button id="unifi-sync-sites" onClick={handleSiteSync} disabled={isSiteSyncing || isLoading || !isActive}>
+            {t('integrations.rmm.unifi.actions.discoverSites', { defaultValue: 'Discover sites' })}
+          </Button>
+          <Button
+            id="unifi-sync-devices"
+            variant="outline"
+            onClick={handleDeviceSync}
+            disabled={isDeviceSyncing || isSiteSyncing || isLoading || !isActive}
+          >
+            {t('integrations.rmm.unifi.actions.runDeviceSync', { defaultValue: 'Run device sync' })}
+          </Button>
+        </SettingsRow>
+
+        {summary ? (
+          <div className="text-sm text-muted-foreground">
+            {t('integrations.rmm.unifi.sync.summary', {
+              defaultValue: '{{mappedSites}} mapped sites · {{devices}} devices · {{activeAlerts}} active alerts',
+              mappedSites: summary.mappedSites,
+              devices: summary.devices,
+              activeAlerts: summary.activeAlerts,
             })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            <Button id="unifi-sync-sites" onClick={handleSiteSync} disabled={isSiteSyncing || isLoading || !isActive}>
-              {t('integrations.rmm.unifi.actions.discoverSites', { defaultValue: 'Discover Sites' })}
-            </Button>
-            <Button
-              id="unifi-sync-devices"
-              variant="outline"
-              onClick={handleDeviceSync}
-              disabled={isDeviceSyncing || isSiteSyncing || isLoading || !isActive}
-            >
-              {t('integrations.rmm.unifi.actions.runDeviceSync', { defaultValue: 'Run Device Sync' })}
-            </Button>
           </div>
+        ) : null}
 
-          {summary ? (
-            <div className="text-xs text-muted-foreground">
-              {t('integrations.rmm.unifi.sync.summary', {
-                defaultValue: '{{mappedSites}} mapped sites · {{devices}} devices · {{activeAlerts}} active alerts',
-                mappedSites: summary.mappedSites,
-                devices: summary.devices,
-                activeAlerts: summary.activeAlerts,
-              })}
-            </div>
-          ) : null}
-
-          <div className="overflow-x-auto rounded-md border">
-            <DataTable id="unifi-site-mappings" data={mappings} columns={columns} pagination />
-          </div>
-        </CardContent>
-      </Card>
+        <DataTable id="unifi-site-mappings" data={mappings} columns={columns} pagination />
+      </SettingsSection>
 
       {isActive && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('integrations.rmm.unifi.alerting.title', { defaultValue: 'Offline Alerting' })}</CardTitle>
-            <CardDescription>
-              {t('integrations.rmm.unifi.alerting.description', {
-                defaultValue:
-                  'A device that stays offline longer than the grace period opens an alert, and a ticket when your alert rules say so. The alert resolves when the device comes back online.',
-              })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="max-w-xs space-y-1">
-              <label htmlFor="unifi-grace-minutes" className="text-sm font-medium">
-                {t('integrations.rmm.unifi.alerting.graceMinutes', { defaultValue: 'Offline grace period (minutes)' })}
-              </label>
-              <Input
-                id="unifi-grace-minutes"
-                type="number"
-                min={0}
-                max={1440}
-                value={graceMinutes}
-                onChange={(e) => setGraceMinutes(e.target.value)}
-                disabled={isSavingAlerting}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t('integrations.rmm.unifi.alerting.graceHelp', {
-                  defaultValue: 'How long a device must be continuously offline before an alert is raised. Use 0 to alert immediately.',
-                })}
-              </p>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t('integrations.rmm.unifi.alerting.rulesNote', {
-                defaultValue: 'Ticket creation, priorities and auto-resolve are configured in the alert rules below.',
-              })}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button id="unifi-save-alerting" onClick={handleSaveAlerting} disabled={isSavingAlerting || isLoading}>
-                {t('integrations.rmm.unifi.actions.saveAlerting', { defaultValue: 'Save Alerting Settings' })}
-              </Button>
-              <Button id="unifi-check-offline-now" variant="outline" onClick={handleCheckAlerts} disabled={isCheckingAlerts || isLoading}>
-                {t('integrations.rmm.unifi.actions.checkOfflineNow', { defaultValue: 'Check Offline Devices Now' })}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <SettingsSection
+          title={t('integrations.rmm.unifi.alerting.title', { defaultValue: 'Offline alerting' })}
+          description={t('integrations.rmm.unifi.alerting.description', {
+            defaultValue:
+              'A device that stays offline longer than the grace period opens an alert, and a ticket when your alert rules say so. The alert resolves when the device comes back online.',
+          })}
+        >
+          <SettingsField
+            label={t('integrations.rmm.unifi.alerting.graceMinutes', { defaultValue: 'Offline grace period (minutes)' })}
+            htmlFor="unifi-grace-minutes"
+            help={t('integrations.rmm.unifi.alerting.graceHelp', {
+              defaultValue: 'How long a device must be continuously offline before an alert is raised. Use 0 to alert immediately.',
+            })}
+          >
+            <NumericInput
+              id="unifi-grace-minutes"
+              disabled={isSavingAlerting}
+              maxDecimals={0}
+              min={0}
+              max={1440}
+              value={textToNumber(graceMinutes)}
+              onChange={(value) => setGraceMinutes(numberToText(value))}
+            />
+          </SettingsField>
+          <p className="text-sm text-muted-foreground">
+            {t('integrations.rmm.unifi.alerting.rulesNote', {
+              defaultValue: 'Ticket creation, priorities and auto-resolve are configured in the alert rules below.',
+            })}
+          </p>
+          <SettingsRow>
+            <Button id="unifi-save-alerting" onClick={handleSaveAlerting} disabled={isSavingAlerting || isLoading}>
+              {t('integrations.rmm.unifi.actions.saveAlerting', { defaultValue: 'Save alerting settings' })}
+            </Button>
+            <Button id="unifi-check-offline-now" variant="outline" onClick={handleCheckAlerts} disabled={isCheckingAlerts || isLoading}>
+              {t('integrations.rmm.unifi.actions.checkOfflineNow', { defaultValue: 'Check offline devices now' })}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
       )}
 
       {isActive && (

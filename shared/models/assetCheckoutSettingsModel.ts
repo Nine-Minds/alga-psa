@@ -29,6 +29,7 @@ export const NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS = {
   email_holders_on_checkout: true,
   email_holders_on_checkin: true,
   notify_effective_holder: false,
+  strict_custody: false,
   agreement_text: '',
   agreement_version: 1,
 } as const;
@@ -120,6 +121,7 @@ function mapSettingsRow(tenant: string, row: Record<string, unknown> | undefined
       email_holders_on_checkout: NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.email_holders_on_checkout,
       email_holders_on_checkin: NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.email_holders_on_checkin,
       notify_effective_holder: NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.notify_effective_holder,
+      strict_custody: NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.strict_custody,
       agreement_text: NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.agreement_text,
       agreement_version: NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.agreement_version,
       agreement_text_hash: computeAgreementTextHash(
@@ -143,6 +145,7 @@ function mapSettingsRow(tenant: string, row: Record<string, unknown> | undefined
     email_holders_on_checkout: Boolean(row.email_holders_on_checkout),
     email_holders_on_checkin: Boolean(row.email_holders_on_checkin),
     notify_effective_holder: Boolean(row.notify_effective_holder),
+    strict_custody: row.strict_custody === true,
     agreement_text: agreementText,
     agreement_version: Number.isInteger(agreementVersion) && agreementVersion >= 1 ? agreementVersion : 1,
     agreement_text_hash: computeAgreementTextHash(agreementText),
@@ -302,6 +305,7 @@ export async function updateAssetCheckoutSettings(
           NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.email_holders_on_checkin,
         notify_effective_holder:
           NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.notify_effective_holder,
+        strict_custody: NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.strict_custody,
         agreement_text: NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.agreement_text,
         agreement_version: NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS.agreement_version,
         agreement_updated_at: null,
@@ -363,4 +367,39 @@ export async function updateAssetCheckoutSettings(
 
     return mapSettingsRow(tenant, updated ?? { ...current, ...updateFields });
   });
+}
+
+/**
+ * Whether strict (two-person) custody is on for the tenant. Read-only; a tenant with no
+ * settings row reads `false`.
+ */
+export async function isStrictCustodyEnabled(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+): Promise<boolean> {
+  const row = await tenantDb(conn, tenant)
+    .table(TABLE)
+    .first<{ strict_custody?: unknown } | undefined>('strict_custody');
+  return row?.strict_custody === true;
+}
+
+/**
+ * Sets strict custody for a tenant (tests and later slices; the S27 settings form never calls it).
+ * Seeds the row with defaults when absent and touches only `strict_custody`.
+ */
+export async function setStrictCustody(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  strictCustody: boolean,
+): Promise<boolean> {
+  if (typeof strictCustody !== 'boolean') {
+    throw new AssetCheckoutSettingsValidationError('Strict custody must be a boolean', 'strict_custody');
+  }
+  const now = new Date().toISOString();
+  await tenantDb(conn, tenant)
+    .table(TABLE)
+    .insert({ tenant, strict_custody: strictCustody, created_at: now, updated_at: now })
+    .onConflict('tenant')
+    .merge({ strict_custody: strictCustody, updated_at: now });
+  return strictCustody;
 }

@@ -104,7 +104,7 @@ export async function applyExternalVoidToInvoice(params: ApplyExternalVoidParams
       }
     });
     if (result.ok === false) {
-      return { status: 'blocked', reason: result.error };
+      return { status: 'blocked', reason: result.error, ...(result.code ? { reasonCode: result.code } : {}) };
     }
     return { status: 'applied' };
   });

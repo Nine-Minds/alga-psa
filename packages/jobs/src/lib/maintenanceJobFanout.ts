@@ -25,7 +25,7 @@ import { processRenewalQueueHandler } from './handlers/processRenewalQueueHandle
 import { createDateTriggerScanHandler, type DateWorkflowLauncher } from './handlers/dateTriggerScanHandler';
 import { autoCloseTicketsHandler } from './handlers/autoCloseTicketsHandler';
 import { SEARCH_RECONCILE_JOB_NAME, searchReconcileHandler } from './handlers/searchReconcileHandler';
-import { verifyGoogleCalendarProvisioning } from './handlers/calendarWebhookMaintenanceHandler';
+import { renewMicrosoftCalendarWebhooks, verifyGoogleCalendarProvisioning } from './handlers/calendarWebhookMaintenanceHandler';
 import { renewGoogleGmailWatchSubscriptions } from './handlers/googleGmailWatchRenewalHandler';
 import { renewTeamsMeetingArtifactSubscriptions } from './handlers/teamsMeetingArtifactWebhookHandler';
 import { renewTelephonyCallSubscriptions } from './handlers/telephonyCallNotificationHandler';
@@ -33,9 +33,14 @@ import {
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
   telephonyCallArtifactSweepHandler,
 } from './handlers/telephonyCallArtifactHandler';
+import {
+  recheckDeferredAutoTickets,
+  TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+} from './handlers/telephonyDeferredAutoTicketHandler';
 import { teamsMeetingSweepHandler, TEAMS_MEETING_SWEEP_JOB } from './handlers/teamsMeetingSweepHandler';
 import { reconcileThreecxCallControlHandler, THREECX_CALL_CONTROL_RECONCILE_JOB } from './handlers/threecxCallControlReconcileHandler';
 import { backfillThreecxCdrHandler, THREECX_CDR_BACKFILL_JOB } from './handlers/threecxCdrBackfillHandler';
+import { refreshZoomPhoneExtensions, ZOOM_EXTENSION_REFRESH_JOB } from './handlers/zoomPhoneEventHandler';
 import { reconcileThreecxPhonebookHandler, THREECX_PHONEBOOK_RECONCILE_JOB } from './handlers/threecxPhonebookHandlers';
 import { workflowQuotaResumeScanHandler } from './handlers/workflowQuotaResumeScanHandler';
 import { cleanupTemporaryFormsJob } from './handlers/cleanupTemporaryFormsJob';
@@ -45,6 +50,7 @@ import { inboundEmailRecoveryHandler } from './handlers/inboundEmailRecoveryHand
 import { providerDisconnectRetryHandler } from './handlers/providerDisconnectRetryHandler';
 
 const RENEWAL_HORIZON_DAYS = 90;
+const MICROSOFT_CALENDAR_RENEWAL_LOOKAHEAD_MINUTES = 180;
 let enterpriseDateWorkflowLauncher: DateWorkflowLauncher | undefined;
 
 /** Inject the EE workflow launcher from server startup; this package stays CE-safe. */
@@ -109,6 +115,18 @@ const tenantsWithInboundEmail: TenantSelector = (db) => db
   .where('is_active', true)
   .distinct('tenant');
 
+// Calendar maintenance only has work for tenants that have an active provider of that type.
+// The provider_type values mirror the CalendarProviderType literals in the EE calendar package,
+// which this CE package cannot import.
+const tenantsWithActiveCalendarProvider = (providerType: 'google' | 'microsoft'): TenantSelector => (db) => db
+  .unscoped<{ tenant: string }>('calendar_providers', `maintenance fanout narrows ${providerType} calendar maintenance to tenants with an active ${providerType} calendar provider`)
+  .where('provider_type', providerType)
+  .where('is_active', true)
+  .distinct('tenant');
+
+const tenantsWithActiveGoogleCalendar = tenantsWithActiveCalendarProvider('google');
+const tenantsWithActiveMicrosoftCalendar = tenantsWithActiveCalendarProvider('microsoft');
+
 // 'teams-phone' mirrors TEAMS_PHONE_PROVIDER in @alga-psa/ee-microsoft-teams, which this CE package cannot import.
 const tenantsWithActiveTeamsPhone: TenantSelector = (db) => db
   .unscoped<{ tenant: string }>('telephony_providers', 'maintenance fanout narrows telephony renewals to tenants with an active Teams Phone provider')
@@ -137,10 +155,52 @@ const tenantsWithThreecxPhonebookSync: TenantSelector = (db) => db
   .whereRaw("config->'phonebook'->>'enabled' = 'true'")
   .distinct('tenant');
 
-const tenantsWithPendingCallArtifacts: TenantSelector = (db) => db
-  .unscoped<{ tenant: string }>('telephony_call_records', 'maintenance fanout narrows the call artifact sweep to tenants with calls awaiting artifacts')
-  .where('artifact_status', 'pending')
+// A call whose automatic ticket waits on a technician's claim; without this
+// narrowing the re-check would wake every tenant every five minutes. The same
+// job is what retires and purges the claims themselves, so a tenant with a
+// claim that needs either is woken too — a claim nobody's call ever matched
+// would otherwise keep the caller's number and ids for ever. The interval
+// mirrors CLAIM_RETENTION_DAYS in @alga-psa/telephony.
+const tenantsWithDeferredAutoTickets: TenantSelector = async (db) => {
+  const deferred = await db
+    .unscoped<{ tenant: string }>('telephony_call_records', 'maintenance fanout narrows the deferred auto-ticket re-check to tenants with a deferred call')
+    .where('auto_ticket_state', 'deferred')
+    .distinct('tenant');
+  try {
+    const claims = await db
+      .unscoped<{ tenant: string }>('telephony_call_ticket_claims', 'the deferred auto-ticket sweep also expires and purges call ticket claims')
+      .whereRaw("(status = 'pending' AND expires_at < now()) OR (status <> 'pending' AND updated_at < now() - interval '7 days')")
+      .distinct('tenant');
+    return [...new Map([...deferred, ...claims].map((row) => [row.tenant, row])).values()];
+  } catch {
+    // A missing table (a deployment mid-migration) must not stop the re-check.
+    return deferred;
+  }
+};
+const tenantsWithZoomPhone: TenantSelector = (db) => db
+  .unscoped<{ tenant: string }>('telephony_providers', 'refresh extensions for active Zoom Phone tenants')
+  .where('provider', 'zoom-phone')
+  .where('status', 'active')
   .distinct('tenant');
+
+// The same sweep deletes expired Zoom media, so it also wakes tenants that only
+// have that. The interval mirrors purgeZoomPendingMedia.
+const tenantsWithPendingCallArtifacts: TenantSelector = async (db) => {
+  const calls = await db
+    .unscoped<{ tenant: string }>('telephony_call_records', 'maintenance fanout narrows the call artifact sweep to tenants with calls awaiting artifacts')
+    .whereRaw("artifact_status = 'pending' OR voicemail_ticket_due_at <= now()")
+    .distinct('tenant');
+  try {
+    const expired = await db
+      .unscoped<{ tenant: string }>('zoom_phone_pending_media', 'the call artifact sweep also deletes expired Zoom media')
+      .whereRaw("created_at < now() - interval '7 days'")
+      .distinct('tenant');
+    return [...new Map([...calls, ...expired].map((row) => [row.tenant, row])).values()];
+  } catch {
+    // A missing column (a deployment mid-migration) must not stop the sweep.
+    return calls;
+  }
+};
 
 // The per-tenant handlers are the same functions the CE pg-boss runner invokes
 // per tenant; here a single global run fans them out across all tenants. System
@@ -157,14 +217,19 @@ const MAINTENANCE_JOBS: Record<string, MaintenanceJobDef> = {
   'process-renewal-queue': { scope: 'tenant', run: (tenantId) => processRenewalQueueHandler({ tenantId, horizonDays: RENEWAL_HORIZON_DAYS }) },
   'auto-close-tickets': { scope: 'tenant', run: (tenantId) => autoCloseTicketsHandler({ tenantId }) },
   [SEARCH_RECONCILE_JOB_NAME]: { scope: 'tenant', run: (tenantId) => searchReconcileHandler({ tenantId }) },
-  'verify-google-calendar-pubsub': { scope: 'tenant', run: (tenantId) => verifyGoogleCalendarProvisioning({ tenantId }) },
+  'verify-google-calendar-pubsub': { scope: 'tenant', run: (tenantId) => verifyGoogleCalendarProvisioning({ tenantId }), tenants: tenantsWithActiveGoogleCalendar },
+  // Graph calendar subscriptions last ~60h, so this has to run well inside that. The 180 minute
+  // look-ahead is the handler's default, passed explicitly so the cadence and window read together.
+  'renew-microsoft-calendar-webhooks': { scope: 'tenant', run: (tenantId) => renewMicrosoftCalendarWebhooks({ tenantId, lookAheadMinutes: MICROSOFT_CALENDAR_RENEWAL_LOOKAHEAD_MINUTES }), tenants: tenantsWithActiveMicrosoftCalendar },
   'renew-google-gmail-watch': { scope: 'tenant', run: (tenantId) => renewGoogleGmailWatchSubscriptions({ tenantId }) },
   'renew-teams-meeting-artifact-subscriptions': { scope: 'tenant', run: (tenantId) => renewTeamsMeetingArtifactSubscriptions({ tenantId }), tenants: tenantsWithActiveTeams },
   'renew-telephony-call-subscriptions': { scope: 'tenant', run: (tenantId) => renewTelephonyCallSubscriptions({ tenantId }), tenants: tenantsWithActiveTeamsPhone },
   [TELEPHONY_CALL_ARTIFACT_SWEEP_JOB]: { scope: 'tenant', run: (tenantId) => telephonyCallArtifactSweepHandler({ tenantId }), tenants: tenantsWithPendingCallArtifacts },
+  [TELEPHONY_DEFERRED_AUTO_TICKET_JOB]: { scope: 'tenant', run: (tenantId) => recheckDeferredAutoTickets({ tenantId }), tenants: tenantsWithDeferredAutoTickets },
   [TEAMS_MEETING_SWEEP_JOB]: { scope: 'tenant', run: (tenantId) => teamsMeetingSweepHandler({ tenantId }), tenants: tenantsWithTeamsMaintenance },
   [THREECX_CALL_CONTROL_RECONCILE_JOB]: { scope: 'tenant', run: (tenantId) => reconcileThreecxCallControlHandler({ tenantId }), tenants: tenantsWithActiveThreecx },
   [THREECX_CDR_BACKFILL_JOB]: { scope: 'tenant', run: (tenantId) => backfillThreecxCdrHandler({ tenantId }), tenants: tenantsWithThreecxCdrImport },
+  [ZOOM_EXTENSION_REFRESH_JOB]: { scope: 'tenant', run: refreshZoomPhoneExtensions, tenants: tenantsWithZoomPhone },
   [THREECX_PHONEBOOK_RECONCILE_JOB]: { scope: 'tenant', run: (tenantId) => reconcileThreecxPhonebookHandler({ tenantId }), tenants: tenantsWithThreecxPhonebookSync },
   'workflow-quota-resume-scan': { scope: 'system', run: () => workflowQuotaResumeScanHandler({ tenantId: 'system', batchSize: WORKFLOW_QUOTA_RESUME_BATCH_SIZE }) },
   'cleanup-temporary-workflow-forms': { scope: 'system', run: () => cleanupTemporaryFormsJob() },

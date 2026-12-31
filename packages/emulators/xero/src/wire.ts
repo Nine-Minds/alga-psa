@@ -75,6 +75,20 @@ export function wire(router: Router, core: XeroEmulatorCore, _env: HostEnv): voi
     const xeroTenantId = String(req.headers['xero-tenant-id'] ?? '');
     core.assertConnection(res.locals.access.clientId, xeroTenantId);
     res.locals.xeroTenantId = xeroTenantId;
+    // Inspect what Alga actually sent: method/path/query plus the polling
+    // header and request body, so tests can prove the TaxType/LineAmountTypes
+    // chosen rather than inferring them from DB state.
+    core.recordRequest({
+      method: req.method,
+      path: req.originalUrl,
+      query: Object.fromEntries(
+        Object.entries(req.query).map(([key, value]) => [key, String(value)]),
+      ),
+      ifModifiedSince: req.headers['if-modified-since'] == null
+        ? null
+        : String(req.headers['if-modified-since']),
+      body: req.body ?? null,
+    });
     next();
   });
 
@@ -101,9 +115,30 @@ export function wire(router: Router, core: XeroEmulatorCore, _env: HostEnv): voi
   api.post('/Invoices', upsertInvoices);
   api.put('/Invoices', upsertInvoices);
 
+  // Changed-invoice polling: Xero filters by If-Modified-Since against
+  // UpdatedDateUTC and pages at 100 records. The Alga client treats a full
+  // page as "there may be more".
+  api.get('/Invoices', (req, res) => {
+    const page = req.query.page === undefined ? 1 : Number(req.query.page);
+    const modifiedAfter = req.headers['if-modified-since'] == null
+      ? null
+      : String(req.headers['if-modified-since']);
+    const { invoices } = core.listChangedInvoices(
+      String(res.locals.xeroTenantId),
+      modifiedAfter,
+      Number.isFinite(page) ? page : 1,
+    );
+    res.json({ Invoices: invoices });
+  });
+
   api.get('/Invoices/:invoiceId', (req, res) => {
     res.json({ Invoices: [core.getInvoice(String(res.locals.xeroTenantId), String(req.params.invoiceId))] });
   });
+
+  // The real client's change poll fetches all three feeds; an export-only
+  // journey needs the empty collections to complete a cycle.
+  api.get('/Payments', (_req, res) => res.json({ Payments: [] }));
+  api.get('/CreditNotes', (_req, res) => res.json({ CreditNotes: [] }));
 
   api.get('/Contacts', (req, res) => {
     const where = req.query.where === undefined ? undefined : String(req.query.where);

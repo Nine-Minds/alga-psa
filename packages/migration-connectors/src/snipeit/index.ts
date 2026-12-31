@@ -4,11 +4,19 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
+  AMP_FORMAT_SERIES,
   AMP_FORMAT_VERSION,
   type AmpAssetRecord,
   type AmpCheckoutHolderKind,
   type AmpCheckoutRecord,
   type AmpContactRecord,
+  type AmpEntityType,
+  type AmpExclusionRecord,
+  type AmpLicenseRecord,
+  type AmpProductRecord,
+  type AmpProductStockRecord,
+  type AmpStockLocationRecord,
+  type AmpStockRole,
   type AmpCustomFieldValueRecord,
   type AmpExternalIdentifierRecord,
   type AmpLocationRecord,
@@ -26,6 +34,8 @@ import {
   SNIPEIT_PULL_FEEDS,
   type SnipeItActivityRow,
   type SnipeItCategory,
+  type SnipeItStockCheckoutRow,
+  type SnipeItStockItem,
   type SnipeItCompany,
   type SnipeItFeedDataset,
   type SnipeItFeedName,
@@ -67,7 +77,7 @@ const CONNECTOR_VERSION = '1.0.0';
 export const snipeItDescriptor: AmpConnectorDescriptor = {
   name: CONNECTOR_NAME,
   version: CONNECTOR_VERSION,
-  supportedAmpVersions: '2.1.x',
+  supportedAmpVersions: AMP_FORMAT_SERIES,
   sourceSystem: SOURCE_SYSTEM,
   sourceSystemVersions: 'Snipe-IT REST API v1 (/api/v1/*)',
   entityCoverage: {
@@ -75,10 +85,14 @@ export const snipeItDescriptor: AmpConnectorDescriptor = {
     locations: 'Snipe-IT locations (/api/v1/locations) with company and address fields',
     contacts: 'Snipe-IT client users (/api/v1/users) excluding MSP staff',
     assets: 'Snipe-IT hardware (/api/v1/hardware) enriched with categories, manufacturers, models, status labels, suppliers, and custom fields',
-    checkouts: 'Open hardware checkouts from /api/v1/hardware and checkout activity history from /api/v1/reports/activity?item_type=asset',
+    checkouts: 'Open hardware checkouts from /api/v1/hardware, checkout activity history from /api/v1/reports/activity?item_type=asset, license seat holders from /api/v1/licenses/{id}/seats, and accessory, consumable and component checkouts',
+    licenses: 'Snipe-IT licenses (/api/v1/licenses) with their seat counts, dates and cost',
+    stock_locations: 'One stock location per Snipe-IT location that holds accessories, consumables or components (client-owned when the location has a company)',
+    product_stock: 'Opening on-hand quantity of each accessory (/api/v1/accessories), consumable (/api/v1/consumables) and component (/api/v1/components) at its location',
+    products: 'Snipe-IT accessories, consumables and components as stock-tracked products',
   },
   knownOmissions: [
-    'Licenses, license seats, accessories, consumables, and components are deferred to Snipe-IT connector part 2.',
+    'License product keys are never copied into a package; each licence with a key carries a "secret" exclusion and the key is re-entered through the protected key field.',
     'File attachments and uploaded asset images are not pulled.',
     'Snipe-IT locations missing address line 1, city, or a 2-letter country code are reported in diagnostics instead of blocking unrelated hardware.',
     'Snipe-IT staff users are resolved against existing active MSP users at apply time rather than creating Alga user accounts.',
@@ -103,7 +117,7 @@ interface ProducerDiagnostic {
   severity: 'info' | 'warning';
   code: string;
   message: string;
-  entityType?: 'organizations' | 'locations' | 'contacts' | 'assets' | 'checkouts';
+  entityType?: AmpEntityType;
   entityPackageRecordId?: string;
 }
 
@@ -170,6 +184,17 @@ function normalizeHolderKind(rawType: string | null | undefined): 'user' | 'loca
   return null;
 }
 
+const SNIPEIT_PART2_FEEDS: ReadonlySet<SnipeItFeedName> = new Set<SnipeItFeedName>([
+  'licenses',
+  'license_seats',
+  'accessories',
+  'accessory_checkouts',
+  'consumables',
+  'consumable_checkouts',
+  'components',
+  'component_assets',
+]);
+
 function readJsonFeedRows<T>(raw: unknown, fileLabel: string): T[] {
   if (Array.isArray(raw)) {
     return raw as T[];
@@ -204,12 +229,22 @@ async function loadDatasetFromDir(
     suppliers: [],
     hardware: [],
     activity: [],
+    licenses: [],
+    license_seats: [],
+    accessories: [],
+    accessory_checkouts: [],
+    consumables: [],
+    consumable_checkouts: [],
+    components: [],
+    component_assets: [],
   };
 
   for (const feed of SNIPEIT_PULL_FEEDS) {
     const file = `${feed}.json`;
     const filePath = join(inputDir, file);
     if (!existsSync(filePath)) {
+      // Dumps saved before part 2 legitimately lack the licence and stock feeds.
+      if (SNIPEIT_PART2_FEEDS.has(feed)) continue;
       diagnostics.push({
         severity: 'info',
         code: 'SNIPEIT_OPTIONAL_FEED_ABSENT',
@@ -258,7 +293,7 @@ export async function produceSnipeItAmpFromDataset(
   let cfvSeq = 0;
   let diagSeq = 0;
   const pushExtId = (
-    entityType: 'organizations' | 'locations' | 'contacts' | 'assets' | 'checkouts',
+    entityType: AmpEntityType,
     entityPackageRecordId: string,
     value: string,
   ) => {
@@ -971,6 +1006,451 @@ export async function produceSnipeItAmpFromDataset(
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Part 2: licenses with seats, accessories, consumables and components
+  // ---------------------------------------------------------------------------
+  const licenses: AmpLicenseRecord[] = [];
+  const products: AmpProductRecord[] = [];
+  const stockLocations: AmpStockLocationRecord[] = [];
+  const productStock: AmpProductStockRecord[] = [];
+  const exclusions: AmpExclusionRecord[] = [];
+  let exclSeq = 0;
+
+  const positiveInt = (value: unknown): number | null => {
+    const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : NaN;
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+  };
+  const truthyFlag = (value: unknown, fallback: boolean): boolean => {
+    if (value === null || value === undefined || value === '') return fallback;
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') return value !== 0;
+    return !['0', 'false', 'no'].includes(String(value).trim().toLowerCase());
+  };
+  const moneyFields = (
+    rawCost: string | number | null | undefined,
+    explicitCurrency: string | null,
+    label: string,
+    pkgId: string,
+    entityType: AmpEntityType,
+  ): { minor: number | null; currency: string | null; extension: Record<string, unknown> } => {
+    const parsed = parseSnipeItPurchaseCost(rawCost, explicitCurrency, options.defaultCurrency);
+    if ('reason' in parsed) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'SNIPEIT_PURCHASE_COST_DROPPED',
+        message: `${label}: dropped purchase_cost "${String(rawCost)}" (${parsed.reason}).`,
+        entityType,
+        entityPackageRecordId: pkgId,
+      });
+      return { minor: null, currency: null, extension: {} };
+    }
+    if (!parsed.value) return { minor: null, currency: null, extension: {} };
+    return {
+      minor: parsed.value.minor,
+      currency: parsed.value.currency,
+      extension: parsed.value.assumedCurrency ? { [AMP_ASSUMED_CURRENCY_EXTENSION_KEY]: parsed.value.assumedCurrency } : {},
+    };
+  };
+
+  const userIdsByUsername = new Map<string, string>();
+  const userIdsByEmail = new Map<string, string>();
+  const userIdsByName = new Map<string, string>();
+  for (const user of dataset.users) {
+    const userId = idKey(user.id);
+    if (!userId) continue;
+    const username = decodeSnipeItText(user.username)?.toLowerCase();
+    const email = decodeSnipeItText(user.email)?.toLowerCase();
+    const name = splitName(user).fullName?.toLowerCase();
+    if (username && !userIdsByUsername.has(username)) userIdsByUsername.set(username, userId);
+    if (email && !userIdsByEmail.has(email)) userIdsByEmail.set(email, userId);
+    if (name && !userIdsByName.has(name)) userIdsByName.set(name, userId);
+  }
+  const hardwareIdsByLabel = new Map<string, string | null>();
+  for (const [hwId, hw] of hardwareById) {
+    for (const label of [decodeSnipeItText(hw.name), decodeSnipeItText(hw.asset_tag)]) {
+      const key = label?.toLowerCase();
+      if (!key) continue;
+      hardwareIdsByLabel.set(key, hardwareIdsByLabel.has(key) ? null : hwId);
+    }
+  }
+
+  // 6a. Licenses (+ seat holders as `license` checkouts). Product keys are withheld.
+  const seatsByLicenseId = new Map<string, NonNullable<SnipeItFeedDataset['license_seats']>>();
+  for (const seat of dataset.license_seats ?? []) {
+    const licenseId = idKey(seat.license_id);
+    if (!licenseId) continue;
+    const list = seatsByLicenseId.get(licenseId) ?? [];
+    list.push(seat);
+    seatsByLicenseId.set(licenseId, list);
+  }
+  const licensePkgIdById = new Map<string, string>();
+  for (const license of dataset.licenses ?? []) {
+    const licenseId = idKey(license.id);
+    const name = decodeSnipeItText(license.name);
+    if (!licenseId || !name || licensePkgIdById.has(licenseId)) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'SNIPEIT_LICENSE_SKIPPED',
+        message: `Skipped Snipe-IT license with missing id or name (${String(license.id ?? 'unknown')}).`,
+      });
+      continue;
+    }
+    const pkgId = `snipeit-license-${licenseId}`;
+    licensePkgIdById.set(licenseId, pkgId);
+    const companyId = idKey(license.company?.id);
+    if (companyId && !orgPkgIdByCompanyId.has(companyId)) ensureInlineCompany(license.company);
+    const orgPkgId = companyId ? orgPkgIdByCompanyId.get(companyId) ?? null : null;
+    const seatRows = seatsByLicenseId.get(licenseId) ?? [];
+    const declaredSeats = positiveInt(license.seats);
+    const seatCount = Math.max(declaredSeats ?? 0, seatRows.length, 1);
+    if (!declaredSeats) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'SNIPEIT_LICENSE_SEATS_INFERRED',
+        message: `License "${name}" (#${licenseId}) has no seat count; using ${seatCount}.`,
+        entityType: 'licenses',
+        entityPackageRecordId: pkgId,
+      });
+    }
+    const money = moneyFields(
+      license.purchase_cost,
+      decodeSnipeItText(license.purchase_cost_currency) ?? decodeSnipeItText(license.currency) ?? (companyId ? companyCurrencyById.get(companyId) ?? null : null),
+      `License "${name}" (#${licenseId})`,
+      pkgId,
+      'licenses',
+    );
+    licenses.push({
+      package_record_id: pkgId,
+      source_record_id: licenseId,
+      external_identifier_namespace: namespace,
+      organization_package_record_id: orgPkgId,
+      name,
+      manufacturer: decodeSnipeItText(license.manufacturer?.name),
+      vendor_name: decodeSnipeItText(license.supplier?.name),
+      seats: seatCount,
+      licensed_to_name: decodeSnipeItText(license.license_name),
+      licensed_to_email: decodeSnipeItText(license.license_email),
+      purchase_date: normalizeSnipeItDateOnly(license.purchase_date),
+      purchase_cost_minor: money.minor,
+      purchase_cost_currency: money.currency,
+      order_number: decodeSnipeItText(license.order_number) ?? decodeSnipeItText(license.purchase_order),
+      expiration_date: normalizeSnipeItDateOnly(license.expiration_date),
+      termination_date: normalizeSnipeItDateOnly(license.termination_date),
+      notes: decodeSnipeItText(license.notes),
+      reassignable: truthyFlag(license.reassignable, true) ? 1 : 0,
+      created_at: normalizeSnipeItTimestamp(license.created_at),
+      updated_at: normalizeSnipeItTimestamp(license.updated_at),
+      extension_json: Object.keys(money.extension).length > 0 ? JSON.stringify(money.extension) : null,
+    });
+    pushExtId('licenses', pkgId, licenseId);
+
+    const hasKey = license.product_key_withheld === true
+      || (typeof license.product_key === 'string' && license.product_key.trim().length > 0);
+    if (hasKey) {
+      exclusions.push({
+        package_record_id: `snipeit-excl-${++exclSeq}`,
+        entity_type: 'licenses',
+        entity_package_record_id: pkgId,
+        reason: 'secret',
+        detail: 'The license product key is withheld from the package; re-enter it through the protected product key field.',
+      });
+    }
+
+    for (const seat of seatRows) {
+      const seatId = idKey(seat.id);
+      if (!seatId) continue;
+      const target = seat.assigned_user
+        ? { type: 'user', id: seat.assigned_user.id, inline: seat.assigned_user }
+        : seat.assigned_asset
+          ? { type: 'asset', id: seat.assigned_asset.id, inline: seat.assigned_asset }
+          : null;
+      if (!target) continue; // free seat
+      const holder = resolveHolderFields(target.type, target.id, target.inline);
+      if (!holder || !holder.resolvableForOpen || !['contact', 'user', 'asset'].includes(holder.holderKind)) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'SNIPEIT_SEAT_HOLDER_UNRESOLVED',
+          message: `Skipped seat #${seatId} of license "${name}": its holder (${target.type} #${idKey(target.id) ?? 'unknown'}) could not be resolved to a contact, MSP user or asset.`,
+          entityType: 'licenses',
+          entityPackageRecordId: pkgId,
+        });
+        continue;
+      }
+      const checkoutPkgId = `snipeit-checkout-seat-${licenseId}-${seatId}`;
+      const sourceRecordId = `seat:${licenseId}:${seatId}`;
+      checkouts.push({
+        package_record_id: checkoutPkgId,
+        source_record_id: sourceRecordId,
+        external_identifier_namespace: namespace,
+        item_kind: 'license',
+        item_package_record_id: pkgId,
+        holder_kind: holder.holderKind,
+        holder_contact_package_record_id: holder.contactPkgId ?? null,
+        holder_location_package_record_id: null,
+        holder_asset_package_record_id: holder.assetPkgId ?? null,
+        holder_organization_package_record_id: null,
+        holder_user_email: holder.userEmail ?? null,
+        holder_external_identifier: holder.externalIdentifier ?? null,
+        holder_name: holder.holderName ?? null,
+        quantity: 1,
+        checked_out_at:
+          normalizeSnipeItTimestamp(seat.last_checkout)
+          ?? normalizeSnipeItTimestamp(seat.checkout_at)
+          ?? normalizeSnipeItTimestamp(seat.updated_at)
+          ?? normalizeSnipeItTimestamp(seat.created_at)
+          ?? normalizeSnipeItTimestamp(license.purchase_date)
+          ?? nowFallbackIso,
+        expected_checkin_at: normalizeSnipeItTimestamp(seat.expected_checkin),
+        checked_in_at: null,
+        checkout_note: decodeSnipeItText(seat.notes),
+        checkin_note: null,
+        is_open: 1,
+        stock_location_package_record_id: null,
+      });
+      pushExtId('checkouts', checkoutPkgId, sourceRecordId);
+    }
+  }
+
+  // 6b. Accessories, consumables and components -> products + stock location + product stock
+  const locationById = new Map<string, SnipeItLocation>();
+  for (const loc of dataset.locations) {
+    const locId = idKey(loc.id);
+    if (locId && !locationById.has(locId)) locationById.set(locId, loc);
+  }
+  const stockLocationPkgIdByKey = new Map<string, string>();
+  const stockLocationFor = (
+    item: SnipeItStockItem,
+  ): { pkgId: string; key: string } => {
+    const locId = idKey(item.location?.id);
+    const itemCompanyId = idKey(item.company?.id);
+    if (itemCompanyId && !orgPkgIdByCompanyId.has(itemCompanyId)) ensureInlineCompany(item.company);
+    let companyId: string | null = null;
+    let key: string;
+    let name: string;
+    let locPkgId: string | null = null;
+    if (locId) {
+      const loc = locationById.get(locId);
+      key = `location:${locId}`;
+      name = decodeSnipeItText(loc?.name) ?? decodeSnipeItText(item.location?.name) ?? `Snipe-IT Location #${locId}`;
+      companyId = idKey(loc?.company?.id ?? loc?.company_id);
+      if (!companyId) {
+        const inferred = inferredLocationCompanies.get(locId);
+        // No single-company fallback here: a location with neither its own nor an unambiguous
+        // inferred company is an MSP warehouse, even when the instance has only one company.
+        if (inferred && inferred.size === 1) companyId = [...inferred][0];
+      }
+      locPkgId = locationPkgIdById.get(locId) ?? null;
+    } else {
+      companyId = itemCompanyId;
+      key = `none:${companyId ?? 'msp'}`;
+      name = companyId
+        ? `Snipe-IT stock (${decodeSnipeItText(item.company?.name) ?? `company #${companyId}`})`
+        : 'Snipe-IT stock';
+    }
+    const existing = stockLocationPkgIdByKey.get(key);
+    if (existing) return { pkgId: existing, key };
+    const orgPkgId = companyId ? orgPkgIdByCompanyId.get(companyId) ?? null : null;
+    if (locId && !orgPkgId) {
+      diagnostics.push({
+        severity: 'info',
+        code: 'SNIPEIT_STOCK_LOCATION_NO_CLIENT',
+        message: `Snipe-IT location "${name}" (#${locId}) has no company; its stock lands in an MSP-owned stock location.`,
+        entityType: 'stock_locations',
+        entityPackageRecordId: `snipeit-stockloc-${key.replace(/[^A-Za-z0-9_-]/g, '-')}`,
+      });
+    }
+    const pkgId = `snipeit-stockloc-${key.replace(/[^A-Za-z0-9_-]/g, '-')}`;
+    stockLocationPkgIdByKey.set(key, pkgId);
+    stockLocations.push({
+      package_record_id: pkgId,
+      source_record_id: key,
+      external_identifier_namespace: namespace,
+      organization_package_record_id: orgPkgId,
+      location_package_record_id: orgPkgId ? locPkgId : null,
+      name,
+    });
+    pushExtId('stock_locations', pkgId, key);
+    return { pkgId, key };
+  };
+
+  const resolveStockHolder = (
+    row: SnipeItStockCheckoutRow,
+    defaultType: 'user' | 'asset',
+  ): ReturnType<typeof resolveHolderFields> => {
+    const nested = row.assigned_to ?? row.assigned_user ?? row.user ?? row.assigned_asset ?? row.asset ?? null;
+    if (nested && nested.id !== undefined && nested.id !== null) {
+      const nestedType = nested.type
+        ?? (row.assigned_asset || row.asset ? 'asset' : row.assigned_user || row.user ? 'user' : defaultType);
+      return resolveHolderFields(nestedType, nested.id, nested);
+    }
+    if (defaultType === 'asset') {
+      const direct = idKey(row.asset_id);
+      if (direct) return resolveHolderFields('asset', direct, { name: row.name });
+      const byId = idKey(row.id);
+      const byIdName = byId ? decodeSnipeItText(hardwareById.get(byId)?.name) : null;
+      const rowName = decodeSnipeItText(row.name);
+      if (byId && hardwareById.has(byId) && (!rowName || rowName === byIdName)) {
+        return resolveHolderFields('asset', byId, { name: row.name });
+      }
+      const byLabel = rowName ? hardwareIdsByLabel.get(rowName.toLowerCase()) ?? null : null;
+      return byLabel ? resolveHolderFields('asset', byLabel, { name: row.name }) : null;
+    }
+    const userId = idKey(row.user_id)
+      ?? (decodeSnipeItText(row.username) ? userIdsByUsername.get(decodeSnipeItText(row.username)!.toLowerCase()) ?? null : null)
+      ?? (decodeSnipeItText(row.email) ? userIdsByEmail.get(decodeSnipeItText(row.email)!.toLowerCase()) ?? null : null)
+      ?? (decodeSnipeItText(row.name) ? userIdsByName.get(decodeSnipeItText(row.name)!.toLowerCase()) ?? null : null);
+    return userId ? resolveHolderFields('user', userId, { name: row.name, email: row.email, username: row.username }) : null;
+  };
+
+  const stockKinds: Array<{
+    role: AmpStockRole;
+    prefix: string;
+    items: SnipeItStockItem[];
+    rows: SnipeItStockCheckoutRow[];
+    parentKey: 'accessory_id' | 'consumable_id' | 'component_id';
+    allowed: readonly string[];
+    defaultHolder: 'user' | 'asset';
+  }> = [
+    { role: 'accessory', prefix: 'accessory', items: dataset.accessories ?? [], rows: dataset.accessory_checkouts ?? [], parentKey: 'accessory_id', allowed: ['contact', 'user', 'location', 'client'], defaultHolder: 'user' },
+    { role: 'consumable', prefix: 'consumable', items: dataset.consumables ?? [], rows: dataset.consumable_checkouts ?? [], parentKey: 'consumable_id', allowed: ['contact', 'user', 'location', 'client'], defaultHolder: 'user' },
+    { role: 'component', prefix: 'component', items: dataset.components ?? [], rows: dataset.component_assets ?? [], parentKey: 'component_id', allowed: ['asset'], defaultHolder: 'asset' },
+  ];
+
+  for (const kind of stockKinds) {
+    const rowsByItemId = new Map<string, SnipeItStockCheckoutRow[]>();
+    for (const row of kind.rows) {
+      const parentId = idKey(row[kind.parentKey]);
+      if (!parentId) continue;
+      const list = rowsByItemId.get(parentId) ?? [];
+      list.push(row);
+      rowsByItemId.set(parentId, list);
+    }
+
+    const seenItems = new Set<string>();
+    for (const item of kind.items) {
+      const itemId = idKey(item.id);
+      const name = decodeSnipeItText(item.name);
+      if (!itemId || !name || seenItems.has(itemId)) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'SNIPEIT_STOCK_ITEM_SKIPPED',
+          message: `Skipped Snipe-IT ${kind.role} with missing id or name (${String(item.id ?? 'unknown')}).`,
+        });
+        continue;
+      }
+      seenItems.add(itemId);
+      const productPkgId = `snipeit-${kind.prefix}-${itemId}`;
+      const productSource = `${kind.prefix}:${itemId}`;
+      const companyId = idKey(item.company?.id);
+      const location = stockLocationFor(item);
+
+      const itemCurrency = decodeSnipeItText(item.purchase_cost_currency)
+        ?? decodeSnipeItText(item.currency)
+        ?? (companyId ? companyCurrencyById.get(companyId) ?? null : null);
+      const money = moneyFields(item.purchase_cost, itemCurrency, `${name} (#${itemId})`, productPkgId, 'products');
+      const manufacturerName = decodeSnipeItText(item.manufacturer?.name);
+      const description = [
+        decodeSnipeItText(item.notes),
+        manufacturerName ? `Manufacturer: ${manufacturerName}` : null,
+      ].filter(Boolean).join('\n') || null;
+      products.push({
+        package_record_id: productPkgId,
+        source_record_id: productSource,
+        external_identifier_namespace: namespace,
+        name,
+        sku: decodeSnipeItText(item.model_number) ?? decodeSnipeItText(item.item_no),
+        category_name: decodeSnipeItText(item.category?.name),
+        unit_of_measure: 'each',
+        cost_minor: money.minor,
+        cost_currency: money.currency,
+        description,
+        is_active: 1,
+        created_at: normalizeSnipeItTimestamp(item.created_at),
+        updated_at: normalizeSnipeItTimestamp(item.updated_at),
+        extension_json: Object.keys(money.extension).length > 0 ? JSON.stringify(money.extension) : null,
+      });
+      pushExtId('products', productPkgId, productSource);
+
+      let issuedQuantity = 0;
+      const itemRows = rowsByItemId.get(itemId) ?? [];
+      const defaultCheckedOut = normalizeSnipeItTimestamp(item.updated_at) ?? normalizeSnipeItTimestamp(item.created_at) ?? nowFallbackIso;
+      itemRows.forEach((row, index) => {
+        const holder = resolveStockHolder(row, kind.defaultHolder);
+        const holderLabel = `${kind.role} "${name}" (#${itemId})`;
+        if (!holder || !holder.resolvableForOpen || !kind.allowed.includes(holder.holderKind)) {
+          diagnostics.push({
+            severity: 'warning',
+            code: 'SNIPEIT_STOCK_HOLDER_UNRESOLVED',
+            message: `Skipped a checkout of ${holderLabel}: its holder could not be resolved to ${kind.allowed.join(', ')} in this package.`,
+            entityType: 'checkouts',
+          });
+          return;
+        }
+        const quantity = Math.max(1, positiveInt(row.assigned_qty) ?? positiveInt(row.qty) ?? 1);
+        const checkedOutAt = normalizeSnipeItTimestamp(row.last_checkout)
+          ?? normalizeSnipeItTimestamp(row.created_at)
+          ?? defaultCheckedOut;
+        const pivotId = idKey(row.id);
+        const sourceRecordId = `${kind.prefix}:${itemId}:${pivotId ?? `${holder.holderKind}-${holder.externalIdentifier ?? index}-${checkedOutAt}`}`;
+        const checkoutPkgId = `snipeit-checkout-${kind.prefix}-${itemId}-${pivotId ?? index}`;
+        const isConsumable = kind.role === 'consumable';
+        issuedQuantity += quantity;
+        checkouts.push({
+          package_record_id: checkoutPkgId,
+          source_record_id: sourceRecordId,
+          external_identifier_namespace: namespace,
+          item_kind: 'product',
+          item_package_record_id: productPkgId,
+          holder_kind: holder.holderKind,
+          holder_contact_package_record_id: holder.contactPkgId ?? null,
+          holder_location_package_record_id: holder.locationPkgId ?? null,
+          holder_asset_package_record_id: holder.assetPkgId ?? null,
+          holder_organization_package_record_id: holder.orgPkgId ?? null,
+          holder_user_email: holder.userEmail ?? null,
+          holder_external_identifier: holder.externalIdentifier ?? null,
+          holder_name: holder.holderName ?? null,
+          quantity,
+          checked_out_at: checkedOutAt,
+          expected_checkin_at: isConsumable ? null : normalizeSnipeItTimestamp(row.expected_checkin),
+          // Consumables are issued, never returned: the engine closes them at checkout time.
+          checked_in_at: isConsumable ? checkedOutAt : null,
+          checkout_note: decodeSnipeItText(row.checkout_notes) ?? decodeSnipeItText(row.note),
+          checkin_note: null,
+          is_open: isConsumable ? 0 : 1,
+          stock_location_package_record_id: location.pkgId,
+        });
+        pushExtId('checkouts', checkoutPkgId, sourceRecordId);
+      });
+
+      // On-hand is the source's remaining count plus what the emitted checkouts will draw
+      // back out, so stock never goes negative and ends where Snipe-IT says it is.
+      const total = positiveInt(item.qty);
+      const remaining = positiveInt(item.remaining_qty) ?? positiveInt(item.remaining);
+      let onHand = remaining !== null ? remaining + issuedQuantity : (total ?? 0);
+      if (total !== null && remaining === null && issuedQuantity > total) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'SNIPEIT_STOCK_QUANTITY_RAISED',
+          message: `${kind.role} "${name}" (#${itemId}) lists ${issuedQuantity} checked out of ${total}; opening stock was raised to ${issuedQuantity}.`,
+          entityType: 'product_stock',
+        });
+        onHand = issuedQuantity;
+      }
+      const stockPkgId = `snipeit-stock-${kind.prefix}-${itemId}`;
+      const stockSource = `${kind.prefix}:${itemId}@${location.key}`;
+      productStock.push({
+        package_record_id: stockPkgId,
+        source_record_id: stockSource,
+        external_identifier_namespace: namespace,
+        product_package_record_id: productPkgId,
+        stock_location_package_record_id: location.pkgId,
+        stock_role: kind.role,
+        quantity_on_hand: onHand,
+      });
+      pushExtId('product_stock', stockPkgId, stockSource);
+    }
+  }
+
   const packageDiagnostics: AmpPackageDiagnosticRecord[] = diagnostics.map((diag) => ({
     package_record_id: `snipeit-diag-${++diagSeq}`,
     severity: diag.severity,
@@ -986,6 +1466,11 @@ export async function produceSnipeItAmpFromDataset(
     ...(contacts.length > 0 ? { contacts } : {}),
     ...(assets.length > 0 ? { assets } : {}),
     ...(checkouts.length > 0 ? { checkouts } : {}),
+    ...(licenses.length > 0 ? { licenses } : {}),
+    ...(stockLocations.length > 0 ? { stock_locations: stockLocations } : {}),
+    ...(products.length > 0 ? { products } : {}),
+    ...(productStock.length > 0 ? { product_stock: productStock } : {}),
+    ...(exclusions.length > 0 ? { exclusions } : {}),
     ...(externalIdentifiers.length > 0 ? { external_identifiers: externalIdentifiers } : {}),
     ...(customFieldValues.length > 0 ? { custom_field_values: customFieldValues } : {}),
     ...(packageDiagnostics.length > 0 ? { package_diagnostics: packageDiagnostics } : {}),
@@ -1076,8 +1561,18 @@ export async function pullAndProduceSnipeItAmp(
 export { pullSnipeItFeeds, normalizeSnipeItApiBaseUrl, SnipeItPullError, SNIPEIT_DEFAULT_PAGE_SIZE } from './pull';
 export { SNIPEIT_PULL_FEEDS } from './types';
 export type {
+  SnipeItAccessory,
+  SnipeItAccessoryCheckout,
   SnipeItActivityRow,
   SnipeItCategory,
+  SnipeItComponent,
+  SnipeItComponentAsset,
+  SnipeItConsumable,
+  SnipeItConsumableCheckout,
+  SnipeItLicense,
+  SnipeItLicenseSeat,
+  SnipeItStockCheckoutRow,
+  SnipeItStockItem,
   SnipeItCompany,
   SnipeItFeedDataset,
   SnipeItFeedName,

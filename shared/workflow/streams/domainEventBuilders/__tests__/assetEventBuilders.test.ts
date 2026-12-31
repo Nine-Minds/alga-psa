@@ -13,7 +13,11 @@ import {
   assetUpdatedEventPayloadSchema,
   assetWarrantyExpiringEventPayloadSchema,
   checkoutAcceptedEventPayloadSchema,
+  checkoutApprovedEventPayloadSchema,
+  checkoutCheckinRequestedEventPayloadSchema,
   checkoutDeclinedEventPayloadSchema,
+  checkoutRejectedEventPayloadSchema,
+  checkoutRequestedEventPayloadSchema,
 } from '@alga-psa/event-schemas';
 import {
   buildAssetAssignedPayload,
@@ -24,7 +28,11 @@ import {
   buildAssetUpdatedPayload,
   buildAssetWarrantyExpiringPayload,
   buildCheckoutAcceptedPayload,
+  buildCheckoutApprovedPayload,
+  buildCheckoutCheckinRequestedPayload,
   buildCheckoutDeclinedPayload,
+  buildCheckoutRejectedPayload,
+  buildCheckoutRequestedPayload,
   computeAssetWarrantyExpiring,
 } from '../assetEventBuilders';
 
@@ -299,6 +307,114 @@ describe('assetEventBuilders', () => {
     expect(checkoutDeclinedEventPayloadSchema.safeParse(declined).success).toBe(true);
     expect(CorePayloadSchemas.CHECKOUT_DECLINED.safeParse(declined).success).toBe(true);
     expect(workflowEventPayloadSchemas['payload.CheckoutDeclined.v1'].safeParse(declined).success).toBe(true);
+  });
+
+  it('builds CHECKOUT_REQUESTED, CHECKOUT_APPROVED, and CHECKOUT_REJECTED payloads compatible with registered schemas', () => {
+    const checkoutId = '24f1fbf4-17d6-4bdc-8d4b-0b2a2ff8f26a';
+    const holderUserId = '54f1fbf4-17d6-4bdc-8d4b-0b2a2ff8f26a';
+
+    const requested = buildWorkflowPayload(
+      buildCheckoutRequestedPayload({
+        checkoutId,
+        itemKind: 'asset',
+        itemId: assetId,
+        assetId,
+        clientId,
+        quantity: 1,
+        holderKind: 'user',
+        holderId: holderUserId,
+        holderName: 'Morgan Tech',
+        expectedCheckinAt: '2026-02-01T12:00:00.000Z',
+        source: 'manual',
+        acceptanceState: 'not_required',
+        requestedByUserId: holderUserId,
+        requestedAt: occurredAt,
+        note: 'Need loaner laptop',
+      }),
+      ctx,
+    );
+
+    expect(checkoutRequestedEventPayloadSchema.safeParse(requested).success).toBe(true);
+    expect(CorePayloadSchemas.CHECKOUT_REQUESTED.safeParse(requested).success).toBe(true);
+    expect(workflowEventPayloadSchemas['payload.CheckoutRequested.v1'].safeParse(requested).success).toBe(true);
+
+    const approved = buildWorkflowPayload(
+      buildCheckoutApprovedPayload({
+        checkoutId,
+        itemKind: 'asset',
+        itemId: assetId,
+        assetId,
+        clientId,
+        quantity: 1,
+        holderKind: 'user',
+        holderId: holderUserId,
+        holderName: 'Morgan Tech',
+        expectedCheckinAt: '2026-02-01T12:00:00.000Z',
+        source: 'manual',
+        acceptanceState: 'not_required',
+        requestedByUserId: holderUserId,
+        approvedByUserId: actorUserId,
+        approvedAt: occurredAt,
+        note: 'Approved for field work',
+      }),
+      ctx,
+    );
+
+    expect(checkoutApprovedEventPayloadSchema.safeParse(approved).success).toBe(true);
+    expect(CorePayloadSchemas.CHECKOUT_APPROVED.safeParse(approved).success).toBe(true);
+    expect(workflowEventPayloadSchemas['payload.CheckoutApproved.v1'].safeParse(approved).success).toBe(true);
+
+    const rejected = buildWorkflowPayload(
+      buildCheckoutRejectedPayload({
+        checkoutId,
+        itemKind: 'license',
+        itemId: assetId,
+        assetId: null,
+        clientId,
+        quantity: 1,
+        holderKind: 'user',
+        holderId: holderUserId,
+        holderName: null,
+        source: 'request',
+        requestedByUserId: holderUserId,
+        rejectedByUserId: actorUserId,
+        rejectedAt: occurredAt,
+        rejectionNote: 'Use shared seat instead',
+      }),
+      ctx,
+    );
+
+    expect(rejected).not.toHaveProperty('assetId');
+    expect(rejected).not.toHaveProperty('holderName');
+    expect(checkoutRejectedEventPayloadSchema.safeParse(rejected).success).toBe(true);
+    expect(CorePayloadSchemas.CHECKOUT_REJECTED.safeParse(rejected).success).toBe(true);
+    expect(workflowEventPayloadSchemas['payload.CheckoutRejected.v1'].safeParse(rejected).success).toBe(true);
+
+    const checkinRequested = buildWorkflowPayload(
+      buildCheckoutCheckinRequestedPayload({
+        checkoutId,
+        itemKind: 'asset',
+        itemId: assetId,
+        assetId,
+        clientId,
+        quantity: 1,
+        holderKind: 'user',
+        holderId: holderUserId,
+        holderName: '',
+        source: 'manual',
+        checkinRequestedByUserId: holderUserId,
+        checkinRequestedAt: occurredAt,
+      }),
+      ctx,
+    );
+
+    expect(checkinRequested).toMatchObject({ checkinRequestedByUserId: holderUserId, assetId });
+    expect(checkinRequested).not.toHaveProperty('holderName');
+    expect(checkoutCheckinRequestedEventPayloadSchema.safeParse(checkinRequested).success).toBe(true);
+    expect(CorePayloadSchemas.CHECKOUT_CHECKIN_REQUESTED.safeParse(checkinRequested).success).toBe(true);
+    expect(
+      workflowEventPayloadSchemas['payload.CheckoutCheckinRequested.v1'].safeParse(checkinRequested).success,
+    ).toBe(true);
   });
 });
 

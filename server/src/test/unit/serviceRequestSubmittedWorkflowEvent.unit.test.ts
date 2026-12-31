@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   publishServiceRequestSubmissionSearchEvent: vi.fn(),
   recordServiceRequestSubmissionAudit: vi.fn(),
   publishWorkflowEvent: vi.fn(),
+  findInvalidLookupAnswers: vi.fn(),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -36,6 +37,12 @@ vi.mock('../../lib/service-requests/providers/registry', () => ({
 vi.mock('../../lib/service-requests/searchEvents', () => ({
   publishServiceRequestSubmissionSearchEvent: (...args: unknown[]) =>
     mocks.publishServiceRequestSubmissionSearchEvent(...args),
+}));
+
+// The manager picker is a lookup: its answer is re-checked against the requester's client in the
+// database. The fake knex holds no contacts, so the check itself is stubbed and asserted on.
+vi.mock('../../lib/service-requests/lookupFields', () => ({
+  findInvalidLookupAnswers: (...args: unknown[]) => mocks.findInvalidLookupAnswers(...args),
 }));
 
 vi.mock('../../lib/service-requests/submissionAudit', () => ({
@@ -68,7 +75,13 @@ function makeDefinitionDetail(overrides: Record<string, unknown> = {}) {
     formSchema: {
       fields: [
         { key: 'employee_name', label: 'Employee Name', type: 'text', required: true },
-        { key: 'manager_contact_id', label: 'Manager', type: 'contact-lookup', required: true },
+        {
+          key: 'manager_contact_id',
+          label: 'Manager',
+          type: 'lookup',
+          lookup: { entity: 'contact', scope: 'requester-client' },
+          required: true,
+        },
         {
           key: 'secret_admin_note',
           label: 'Secret Note',
@@ -130,6 +143,7 @@ describe('SERVICE_REQUEST_SUBMITTED workflow event emission', () => {
     mocks.publishServiceRequestSubmissionSearchEvent.mockResolvedValue(undefined);
     mocks.recordServiceRequestSubmissionAudit.mockResolvedValue(undefined);
     mocks.publishWorkflowEvent.mockResolvedValue(undefined);
+    mocks.findInvalidLookupAnswers.mockResolvedValue([]);
   });
 
   it('emits SERVICE_REQUEST_SUBMITTED once after succeeded settlement with visible answers only and valid schema payload', async () => {
@@ -182,6 +196,13 @@ describe('SERVICE_REQUEST_SUBMITTED workflow event emission', () => {
       'search:SERVICE_REQUEST_SUBMISSION_UPDATED',
       'workflow:SERVICE_REQUEST_SUBMITTED',
     ]);
+
+    // The chosen manager is a contact id, validated for the requester's own client before it is stored.
+    expect(mocks.findInvalidLookupAnswers).toHaveBeenCalledTimes(1);
+    const [, lookupTenant, , lookupPayload, lookupRequester] = mocks.findInvalidLookupAnswers.mock.calls[0];
+    expect(lookupTenant).toBe(TENANT_ID);
+    expect(lookupPayload).toMatchObject({ manager_contact_id: MANAGER_CONTACT_ID });
+    expect(lookupRequester).toEqual({ clientId: CLIENT_ID, contactId: CONTACT_ID });
 
     expect(mocks.publishWorkflowEvent).toHaveBeenCalledTimes(1);
     const [params, options] = mocks.publishWorkflowEvent.mock.calls[0];

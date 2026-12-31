@@ -12,6 +12,14 @@ export const SNIPEIT_EXPORT_FILES = [
   'suppliers.json',
   'hardware.json',
   'activity.json',
+  'licenses.json',
+  'license_seats.json',
+  'accessories.json',
+  'accessory_checkouts.json',
+  'consumables.json',
+  'consumable_checkouts.json',
+  'components.json',
+  'component_assets.json',
 ] as const;
 
 export const SNIPEIT_REQUIRED_FILES = ['hardware.json'] as const;

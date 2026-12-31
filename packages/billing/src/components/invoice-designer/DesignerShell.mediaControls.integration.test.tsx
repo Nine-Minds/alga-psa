@@ -28,7 +28,7 @@ vi.mock('./inspector/widgets/DocumentImagePickerWidget', () => ({
 
 import { DesignerShell } from './DesignerShell';
 
-const seedSelectedMediaNode = () => {
+const seedSelectedMediaNode = (node: Record<string, unknown> = {}) => {
   act(() => {
     const store = useInvoiceDesignerStore.getState();
     store.loadWorkspace({
@@ -72,6 +72,7 @@ const seedSelectedMediaNode = () => {
           parentId: 'page-1',
           children: [],
           allowedChildren: [],
+          ...node,
         },
       ],
       snapToGrid: true,
@@ -98,8 +99,8 @@ describe('DesignerShell media controls', () => {
 
     render(<DesignerShell />);
 
-    const containButton = screen.getByRole('button', { name: 'Object Fit: Contain' });
-    const coverButton = screen.getByRole('button', { name: 'Object Fit: Cover' });
+    const containButton = screen.getByRole('button', { name: 'Object fit: Contain' });
+    const coverButton = screen.getByRole('button', { name: 'Object fit: Cover' });
 
     expect(containButton.getAttribute('aria-pressed')).toBe('true');
     expect(coverButton.getAttribute('aria-pressed')).toBe('false');
@@ -110,6 +111,19 @@ describe('DesignerShell media controls', () => {
     expect((mediaNode.props as any)?.style?.objectFit).toBe('cover');
     expect((mediaNode.props as any)?.metadata?.fitMode).toBe('cover');
     expect((mediaNode.props as any)?.metadata?.fit).toBe('cover');
-    expect(screen.getByRole('button', { name: 'Object Fit: Cover' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Object fit: Cover' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('adds an attachment from the create button', () => {
+    seedSelectedMediaNode({ type: 'attachment-list', props: { name: 'Attachments', metadata: { items: [] } } });
+
+    render(<DesignerShell />);
+
+    const button = screen.getByRole('button', { name: 'Add attachment' });
+    expect(button.querySelector('svg.lucide-plus')).toBeTruthy();
+    fireEvent.click(button);
+
+    const node = useInvoiceDesignerStore.getState().nodesById['logo-1'];
+    expect((node.props as any)?.metadata?.items).toHaveLength(1);
   });
 });

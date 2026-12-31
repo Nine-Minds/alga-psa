@@ -29,6 +29,10 @@ export function expectedTargetEntityTypeForStagedEntity(entityType: string): str
       return 'asset';
     case 'products':
       return 'product';
+    case 'licenses':
+      return 'license';
+    case 'stock_locations':
+      return 'stock_location';
     default:
       return null;
   }

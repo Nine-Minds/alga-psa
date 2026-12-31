@@ -158,6 +158,19 @@ const migrationPrepareActivities = proxyActivities<{
   },
 });
 
+// A pull has no total limit of its own (FR25): a 500,000-record account at the
+// rate one real source answered is most of a day, and the idle timeout inside
+// the handler is what ends a pull that has stopped making progress. The
+// activity therefore gets a generous start-to-close and heartbeats with its
+// checkpoint, so a lost worker is noticed in minutes rather than hours and the
+// retry resumes from the last stored batch instead of starting over.
+const MIGRATION_PULL_JOB = 'migration_pull';
+const migrationPullActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
+  startToCloseTimeout: '24h',
+  heartbeatTimeout: '5m',
+  retry: { maximumAttempts: 4, initialInterval: '30s', maximumInterval: '5m', backoffCoefficient: 2 },
+});
+
 // Apply resumes committed records through its identity ledger. Heartbeats
 // detect a lost worker promptly; the workflow budget covers all three attempts.
 const MIGRATION_APPLY_JOB = 'migration_apply';
@@ -165,6 +178,35 @@ const migrationApplyActivities = proxyActivities<Pick<typeof activities, 'execut
   startToCloseTimeout: '4h',
   heartbeatTimeout: '2m',
   retry: { maximumAttempts: 3, initialInterval: '1m', maximumInterval: '2m', backoffCoefficient: 2 },
+});
+
+// A Salesbuildr sync stops itself after 20 minutes and leaves a cursor, so 30
+// is a backstop rather than the limit it normally meets. Cancellation reaches an
+// activity with a heartbeat, and the SDK sends those at most every 80% of the
+// heartbeat timeout, so the timeout is short: 30 seconds stops a cancelled run,
+// and finds a lost worker, within that. The second attempt resumes from the
+// cursor.
+const SALESBUILDR_SYNC_JOB = 'salesbuildr-sync';
+const salesbuildrSyncActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
+  startToCloseTimeout: '30m',
+  heartbeatTimeout: '30s',
+  retry: { maximumAttempts: 2, initialInterval: '30s', maximumInterval: '1m', backoffCoefficient: 2 },
+});
+
+// A tenant export reads one snapshot, copies its files and writes the package
+// in this worker. Two hours is room for the largest package (1 GiB) at a slow
+// store; the heartbeat notices a lost worker long before that. An attempt that
+// was lost starts over from a new snapshot, so three attempts cover an export
+// that meets a rolling deployment twice. Options are not part of a run's
+// history: a run started on the older options replays unchanged.
+const TENANT_EXPORT_JOB = 'tenant_export';
+const tenantExportActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
+  startToCloseTimeout: '2h',
+  heartbeatTimeout: '2m',
+  // A cancelled run stays open until the worker has removed the export's files
+  // and recorded it as cancelled; closing first would leave it `running`.
+  cancellationType: 'WAIT_CANCELLATION_COMPLETED',
+  retry: { maximumAttempts: 3, initialInterval: '30s', maximumInterval: '2m', backoffCoefficient: 2 },
 });
 
 // Define signals
@@ -293,9 +335,15 @@ export async function genericJobWorkflow(
       ? kbArticleImportActivities
       : jobName === MIGRATION_PREPARE_JOB
         ? migrationPrepareActivities
-        : jobName === MIGRATION_APPLY_JOB
-          ? migrationApplyActivities
-          : activities;
+        : jobName === MIGRATION_PULL_JOB
+          ? migrationPullActivities
+          : jobName === MIGRATION_APPLY_JOB
+            ? migrationApplyActivities
+            : jobName === SALESBUILDR_SYNC_JOB
+              ? salesbuildrSyncActivities
+              : jobName === TENANT_EXPORT_JOB
+                ? tenantExportActivities
+                : activities;
     const result = await handlerActivities.executeJobHandler({
       jobId,
       jobName,

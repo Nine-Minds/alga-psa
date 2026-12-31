@@ -19,10 +19,10 @@ import type { ReportModuleProps } from '../reportModules';
  * the hint says so before the first pick and the hosted report says which case it is after one. The
  * report used to simply render nothing there — correct on a billing view, a silent pane here.
  */
-export default function SpendByBillingProfileReport({ range }: ReportModuleProps) {
+export default function SpendByBillingProfileReport({ range, context, onContextChange }: ReportModuleProps) {
   const { t } = useTranslation('msp/reports');
   const hostedRange = useHostedWindow(range);
-  const [clientId, setClientId] = useState<string | null>(null);
+  const [clientId, setClientId] = useState<string | null>(context?.clientId ?? null);
 
   return (
     <div className="space-y-4">
@@ -33,12 +33,13 @@ export default function SpendByBillingProfileReport({ range }: ReportModuleProps
         <ClientPicker
           id="reports-spend-client"
           selectedClientId={clientId}
-          onSelect={setClientId}
+          onSelect={(id) => { setClientId(id); onContextChange?.({ ...context, clientId: id ?? undefined }); }}
           placeholder={t('reportsPage.spendByBillingProfile.pickClient', { defaultValue: 'Choose a client' })}
         />
       </div>
       {clientId ? (
-        <BillingSpendReport clientId={clientId} hostedRange={hostedRange} />
+        <BillingSpendReport clientId={clientId} hostedRange={hostedRange} initialCompare={context?.filters?.compare === true}
+          onCompareChange={(compare) => onContextChange?.({ clientId, filters: { compare } })} />
       ) : (
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('reportsPage.spendByBillingProfile.chooseClientHint', {

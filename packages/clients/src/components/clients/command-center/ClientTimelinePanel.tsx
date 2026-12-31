@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { use, useCallback, useEffect, useRef, useState } from 'react';
 import { listClientTimeline } from '../../../actions/clientTimelineActions';
 import type {
+  ClientTimelinePage,
   ClientTimelineEvent,
   ClientTimelineEventType,
 } from '../../../lib/commandCenterTypes';
@@ -26,10 +27,12 @@ function isReturnedActionError(value: unknown): value is ActionMessageError | Ac
 interface ClientTimelinePanelProps {
   idPrefix: string;
   clientId: string;
-  formatMoney: (cents: number) => string;
+  formatMoney: (cents: number, currency?: string) => string;
   onEventClick: (event: ClientTimelineEvent) => void;
   /** AlgaDesk has no billing/inventory/materials surface: only ticket + interaction lanes. */
   isAlgaDeskMode?: boolean;
+  /** Server-started first page (default filter). When present the mount fetch is skipped. */
+  initial?: Promise<ClientTimelinePage | ActionMessageError | ActionPermissionError>;
   t: TFn;
 }
 
@@ -74,12 +77,17 @@ function relativeTime(iso: string, t: TFn, formatDate: FormatDate): string {
   return formatDate(iso, { year: 'numeric', month: '2-digit', day: '2-digit' });
 }
 
-export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, onEventClick, isAlgaDeskMode = false, t }: ClientTimelinePanelProps) {
-  const [events, setEvents] = useState<ClientTimelineEvent[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, onEventClick, isAlgaDeskMode = false, initial, t }: ClientTimelinePanelProps) {
+  const initialResult = initial ? use(initial) : null;
+  const initialPage = initialResult && !isReturnedActionError(initialResult) ? initialResult : null;
+  const skipFirstLoad = useRef(Boolean(initial));
+  const [events, setEvents] = useState<ClientTimelineEvent[]>(initialPage?.events ?? []);
+  const [nextCursor, setNextCursor] = useState<string | null>(initialPage?.nextCursor ?? null);
   const [filter, setFilter] = useState<FilterKey>('all');
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(!initial);
+  const [error, setError] = useState<string | null>(
+    initialResult && isReturnedActionError(initialResult) ? getErrorMessage(initialResult) : null,
+  );
   const { formatDate } = useFormatters();
 
   const filterTypes = isAlgaDeskMode ? ALGADESK_FILTER_TYPES : FILTER_TYPES;
@@ -110,6 +118,10 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
   }, [clientId, isAlgaDeskMode, t]);
 
   useEffect(() => {
+    if (skipFirstLoad.current) {
+      skipFirstLoad.current = false;
+      return;
+    }
     setEvents([]);
     setNextCursor(null);
     void loadPage(filter, null);
@@ -160,7 +172,7 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
       title={t('clientCommandCenter.cards.timeline', { defaultValue: 'Everything, in order' })}
       className="h-full flex flex-col"
     >
-      <div className="flex flex-wrap gap-1 mb-3" data-print-hide>
+      <div className="mb-head flex flex-wrap gap-1" data-print-hide>
         {filters.map((entry) => (
           <button
             key={entry.key}
@@ -189,7 +201,7 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
       <ul className="relative pl-5 flex-1 overflow-y-auto min-h-0">
         <span className="absolute left-[5px] top-1.5 bottom-1.5 w-0.5 bg-[rgb(var(--color-border-100))]" aria-hidden />
         {events.map((event) => (
-          <li key={event.id} className="relative pb-3.5 text-sm">
+          <li key={event.id} className="relative pb-comment text-sm">
             <span
               className={`absolute -left-5 top-1 w-2.5 h-2.5 rounded-full bg-[rgb(var(--color-card))] border-[3px] ${markerColor[event.type] ?? 'border-primary-200'}`}
               aria-hidden
@@ -205,15 +217,15 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
                 {event.refLabel}
               </button>
               {event.summary ? <span className="text-[rgb(var(--color-text-600))]"> · {event.summary}</span> : null}
-              {event.amountCents != null ? <span className="text-[rgb(var(--color-text-500))]"> · {formatMoney(event.amountCents)}</span> : null}
+              {event.amountCents != null ? <span className="text-[rgb(var(--color-text-500))]"> · {formatMoney(event.amountCents, event.currencyCode)}</span> : null}
             </div>
-            <div className="text-xs text-[rgb(var(--color-text-400))] mt-0.5">{relativeTime(event.occurredAt, t, formatDate)}</div>
+            <div className="text-xs text-[rgb(var(--color-text-400))] mt-title">{relativeTime(event.occurredAt, t, formatDate)}</div>
           </li>
         ))}
       </ul>
 
       {isLoading && (
-        <p id={`${idPrefix}-timeline-loading`} className="text-xs text-[rgb(var(--color-text-400))] py-1">
+        <p id={`${idPrefix}-timeline-loading`} className="text-xs text-[rgb(var(--color-text-400))] pt-head">
           {t('clientCommandCenter.timeline.loading', { defaultValue: 'Loading…' })}
         </p>
       )}
@@ -222,7 +234,7 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
           id={`${idPrefix}-timeline-load-more`}
           type="button"
           onClick={() => void loadPage(filter, nextCursor)}
-          className="mt-1 text-xs font-semibold text-primary-600 hover:text-primary-800 self-start"
+          className="mt-head text-xs font-semibold text-primary-600 hover:text-primary-800 self-start"
         >
           {t('clientCommandCenter.timeline.loadMore', { defaultValue: 'Load more' })}
         </button>

@@ -673,6 +673,7 @@ async function buildFixture(db: Knex, product: Product): Promise<Fixture> {
     provider_type: 'google',
     provider_name: 'Hot Path Inbound Provider',
     mailbox: inboundProviderMailbox,
+    conversation_reply_accepted_at: null,
     is_active: true,
     status: 'connected',
     inbound_ticket_defaults_id: defaultsId,
@@ -935,7 +936,8 @@ const STEPS: Record<StepName, StepFn> = {
   // it (it runs before this function in the real worker), so the provider API
   // call is not exercised. The first email that opens the thread is glue.
   'inbound.replyHandling': async ({ fixture, measure, product }) => {
-    const base = {
+    const { stampSenderAuth } = await import('@alga-psa/shared/lib/email/__tests__/senderAuthFixtures');
+    const base = stampSenderAuth({
       provider: 'google',
       providerId: fixture.inboundProviderId,
       tenant: fixture.tenant,
@@ -946,7 +948,7 @@ const STEPS: Record<StepName, StepFn> = {
       headers: {
         'Authentication-Results': `mx.google.com; dkim=pass header.d=${fixture.contactEmail.split('@')[1]}; spf=pass smtp.mailfrom=${fixture.contactEmail}`,
       },
-    };
+    });
     const first = await product.inbound.processInboundEmailInApp({
       tenantId: fixture.tenant,
       providerId: fixture.inboundProviderId,
@@ -973,11 +975,14 @@ const STEPS: Record<StepName, StepFn> = {
           inReplyTo: fixture.inboundFirstMessageId,
           references: [fixture.inboundFirstMessageId],
           subject: 'Re: Scanner on fire',
-          body: { text: 'Update: the copier is smoking too.' },
+          body: {
+            text: 'Update: the copier is smoking too.',
+            html: '<p><strong>Update:</strong> the copier is smoking too.</p>',
+          },
         } as never,
       }),
     );
-    if (reply.outcome !== 'replied') {
+    if (reply.outcome !== 'replied' || reply.ticketId !== fixture.inboundTicketId) {
       throw new Error(`hot-path scenario: inbound reply was not threaded: ${JSON.stringify(reply)}`);
     }
   },

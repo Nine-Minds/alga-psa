@@ -15,6 +15,7 @@ import {
 } from '@alga-psa/assets/lib/schemas/assetCustody.schema';
 import {
   getAssetCustodyService,
+  getCustodyHistoryService,
   listCustodyEventsService,
   listCustodyQueueService,
   openCustodyService,
@@ -33,6 +34,7 @@ import { getConnection } from '../../db/db';
 import { readAssetGateProjection } from './assetReadGuard';
 import { reprojectUnderDecision, type AuthorizedProjection } from './authorizationKernel';
 import {
+  ASSET_CUSTODY_HISTORY_RESPONSE_SOURCE,
   ASSET_CUSTODY_MUTATION_RESPONSE_SOURCE,
   ASSET_CUSTODY_RESPONSE_SOURCE,
 } from '@alga-psa/authorization/recordProjectionDescriptors';
@@ -137,6 +139,20 @@ export class ApiAssetCustodyController {
         { open: state.open, episodes: state.episodes, events },
         ASSET_CUSTODY_RESPONSE_SOURCE,
       );
+      return data === null ? createErrorResponse('Asset not found', 404, 'NOT_FOUND') : createApiResponse(data);
+    } catch (error) {
+      return this.fail(error);
+    }
+  }
+
+  /** GET /api/v1/assets/{id}/custody-history - one ordered chain-of-custody timeline (S45). Read-only. */
+  async getHistory(req: NextRequest, params: { id: string }): Promise<NextResponse> {
+    const g = await this.guardedAsset(req, params.id, 'read');
+    if ('denied' in g) return g.denied;
+    try {
+      const knex = await getConnection(g.context.tenant);
+      const history = await getCustodyHistoryService(knex, g.context.tenant, this.authUser(g.context), params.id);
+      const data = reprojectUnderDecision(g.projection, history, ASSET_CUSTODY_HISTORY_RESPONSE_SOURCE);
       return data === null ? createErrorResponse('Asset not found', 404, 'NOT_FOUND') : createApiResponse(data);
     } catch (error) {
       return this.fail(error);

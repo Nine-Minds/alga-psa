@@ -9,6 +9,7 @@ const KNOWN_IMPORT_SOURCE_LABELS: Readonly<Record<string, string>> = {
   snipeit: 'Snipe-IT',
   'connectwise-psa': 'ConnectWise PSA',
   'nable-msp-manager': 'N-able MSP Manager',
+  halopsa: 'HaloPSA',
   'generic-csv': 'CSV',
   csv: 'CSV',
   'generic-xlsx': 'XLSX',
