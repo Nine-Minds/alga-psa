@@ -79,7 +79,7 @@ interface LegAmounts {
   discount: number;
 }
 
-interface AllocatedAdjustmentLine extends PriorAdjustmentLine {
+export interface AllocatedAdjustmentLine extends PriorAdjustmentLine {
   source: AdjustmentSourceLine;
   cash: LegAmounts;
   futureCredit: LegAmounts;
@@ -93,7 +93,7 @@ interface AllocatedAdjustmentLine extends PriorAdjustmentLine {
   mapping?: { adjustmentItemId: string; revenueAccountId: string };
 }
 
-interface ResolutionIssue {
+export interface ResolutionIssue {
   code: 'missing_adjustment_item' | 'missing_line_mapping' | 'ambiguous_line_mapping'
     | 'missing_revenue_account' | 'unresolved_tax_treatment';
   lineId?: string;
