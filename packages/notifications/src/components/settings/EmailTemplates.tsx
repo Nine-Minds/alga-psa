@@ -924,9 +924,10 @@ function EditTemplateDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving || !template) return;
     setIsSaving(true);
     try {
-      await updateTenantTemplateAction(template!.id, formData);
+      await updateTenantTemplateAction(template.id, formData);
       // Refresh templates
       const currentTemplates = await getTemplatesAction();
       onTemplatesChange(currentTemplates);
@@ -969,7 +970,7 @@ function EditTemplateDialog({
       mode="edit"
       isSaving={isSaving}
       onCancel={onClose}
-      onSave={() => (document.getElementById('edit-template-form') as HTMLFormElement | null)?.requestSubmit()}
+      form="edit-template-form"
     >
       <Button
         id="send-test-email-edit-btn"
@@ -1029,38 +1030,40 @@ function EditTemplateDialog({
           </div>
 
           <div>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="html-content">{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML content')}</Label>
-              {brandingPalette && (
-                <Button
-                  id="apply-palette-to-template"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={applyPaletteToEditor}
-                >
-                  {t('notifications.emailBranding.actions.applyToTemplate', 'Apply my palette')}
-                </Button>
-              )}
-            </div>
-            <TextArea
-              id="html-content"
-              ref={htmlRef}
-              value={formData.html_content}
-              onFocus={() => { lastFocusedField.current = 'html_content'; }}
-              onChange={(e) => {
-                setFormData(prev => ({ ...prev, html_content: e.target.value }));
-                detectAutocomplete('html_content', e.currentTarget);
-                trackCaret(e.currentTarget);
-              }}
-              onSelect={(event) => trackCaret(event.currentTarget)}
-              onClick={(event) => trackCaret(event.currentTarget)}
-              onScroll={() => setAutocomplete(null)}
-              onKeyDown={(event) => handleAutocompleteKeyDown(event, 'html_content')}
+            <FormField
+              label={t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML content')}
               required
-              rows={18}
-              className="font-mono"
-            />
+              error={formData.html_content ? null : t('common:form.missing.enterValue')}
+            >
+              <TextArea
+                id="html-content"
+                ref={htmlRef}
+                value={formData.html_content}
+                onFocus={() => { lastFocusedField.current = 'html_content'; }}
+                onChange={(e) => {
+                  setFormData(prev => ({ ...prev, html_content: e.target.value }));
+                  detectAutocomplete('html_content', e.currentTarget);
+                  trackCaret(e.currentTarget);
+                }}
+                onSelect={(event) => trackCaret(event.currentTarget)}
+                onClick={(event) => trackCaret(event.currentTarget)}
+                onScroll={() => setAutocomplete(null)}
+                onKeyDown={(event) => handleAutocompleteKeyDown(event, 'html_content')}
+                rows={18}
+                className="font-mono"
+              />
+            </FormField>
+            {brandingPalette && (
+              <Button
+                id="apply-palette-to-template"
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={applyPaletteToEditor}
+              >
+                {t('notifications.emailBranding.actions.applyToTemplate', 'Apply my palette')}
+              </Button>
+            )}
             {autocompleteMenu('html_content')}
             {formData.html_content?.includes(BRAND_LOGO_MARKER) && (
               <p id="inline-logo-hint" className="mt-1 text-xs text-gray-400">
