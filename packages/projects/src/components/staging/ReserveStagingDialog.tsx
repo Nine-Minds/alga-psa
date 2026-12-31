@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -190,12 +192,25 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
     : null;
 
   return (
-    <Dialog id="staging-reserve-dialog" isOpen={isOpen} onClose={onClose} title={st('title', 'Reserve stock')}>
-      <DialogContent className="space-y-field">
+    <Dialog id="staging-reserve-dialog" isOpen={isOpen} onClose={onClose} title={st('title', 'Reserve stock')}
+      footer={
+        <FormActions
+          id="staging-reserve"
+          form="staging-reserve-form"
+          mode="create"
+          cancelId="staging-reserve-cancel"
+          saveId="staging-reserve-submit"
+          saveLabel={st('submit', 'Reserve')}
+          onCancel={onClose}
+          isSaving={isSaving}
+        />
+      }
+    >
+      <Form id="staging-reserve-form" onSubmit={handleReserve} error={error}>
         <p className="text-sm text-muted-foreground">
           {st('intro', 'Reserving holds stock for this project without using it up. Stock is used, and billed, only when you install it.')}
         </p>
-        <FormField label={st('product', 'Product')}>
+        <FormField label={st('product', 'Product')} required error={!productId ? st('selectProduct', 'Choose a product.') : null}>
           <AsyncSearchableSelect
             id="staging-reserve-product"
             value={productId}
@@ -273,7 +288,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
         )}
 
         <FormRow>
-          <FormField label={st('quantity', 'Quantity')}>
+          <FormField label={st('quantity', 'Quantity')} required error={requested === undefined || requested < 1 ? st('quantityMin', 'Quantity must be at least 1.') : null}>
             <NumericInput
               id="staging-reserve-quantity"
               maxDecimals={0}
@@ -328,21 +343,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
             <AlertDescription>{conflictMessage}</AlertDescription>
           </Alert>
         )}
-        {error && (
-          <Alert variant="destructive" id="staging-reserve-error">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-      </DialogContent>
-      <DialogFooter>
-        <Button id="staging-reserve-cancel" variant="outline" onClick={onClose}>
-          {t('common:actions.cancel', 'Cancel')}
-        </Button>
-        <Button id="staging-reserve-submit" onClick={handleReserve} disabled={isSaving || !productId}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-          {st('submit', 'Reserve')}
-        </Button>
-      </DialogFooter>
+      </Form>
     </Dialog>
   );
 }

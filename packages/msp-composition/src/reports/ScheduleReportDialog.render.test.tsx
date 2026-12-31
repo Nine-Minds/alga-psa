@@ -57,13 +57,14 @@ const RECIPIENTS = [
 ];
 
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.clearAllMocks();
   listReportScheduleRecipientOptions.mockResolvedValue(RECIPIENTS);
   listReportScheduleContactOptions.mockResolvedValue([]);
   createReportSchedule.mockResolvedValue({ success: true, scheduleId: 'schedule-1' });
 });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 function open(reportId = 'ticket-workload', extra: Record<string, unknown> = {}) {
   const onSaved = vi.fn();
@@ -112,7 +113,10 @@ describe('ScheduleReportDialog', () => {
     open();
     await waitFor(() => expect(document.getElementById('reports-schedule-save')).toBeTruthy());
     const save = document.getElementById('reports-schedule-save') as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
+    expect(save.disabled).toBe(false);
+    await userEvent.click(save);
+    expect(createReportSchedule).not.toHaveBeenCalled();
+    expect(screen.getByText('common:form.missing.selectItem')).toBeTruthy();
 
     await userEvent.click(document.getElementById('reports-schedule-user-u-1')!);
     await waitFor(() => expect((document.getElementById('reports-schedule-save') as HTMLButtonElement).disabled).toBe(false));

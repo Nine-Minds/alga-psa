@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { MoreVertical, Clock, Calendar, Star } from 'lucide-react';
@@ -721,36 +723,21 @@ export function BusinessHoursSettings() {
         title={editingScheduleId ? t('sla.businessHours.dialog.editTitle', { defaultValue: 'Edit schedule' }) : t('sla.businessHours.dialog.createTitle', { defaultValue: 'Create schedule' })}
         id="schedule"
         footer={
-          <>
-            <Button
-              variant="outline"
-              onClick={handleCloseScheduleDialog}
-              disabled={isSavingSchedule}
-              id="schedule-dialog-cancel"
-            >
-              {t('sla.businessHours.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              onClick={handleSaveSchedule}
-              disabled={isSavingSchedule}
-              id="schedule-dialog-save"
-            >
-              {isSavingSchedule
-                ? t('common:actions.saving')
-                : (editingScheduleId ? t('sla.businessHours.actions.update', { defaultValue: 'Update' }) : t('sla.businessHours.actions.create', { defaultValue: 'Create' }))}
-            </Button>
-          </>
+          <FormActions
+            id="schedule-dialog"
+            form="schedule-dialog-form"
+            mode={editingScheduleId ? 'edit' : 'create'}
+            cancelId="schedule-dialog-cancel"
+            saveId="schedule-dialog-save"
+            onCancel={handleCloseScheduleDialog}
+            isSaving={isSavingSchedule}
+          />
         }
       >
-        <div className="space-y-field">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+        <Form id="schedule-dialog-form" onSubmit={handleSaveSchedule} error={error}>
 
           {/* Schedule Name */}
-          <FormField label={t('sla.businessHours.fields.scheduleName', { defaultValue: 'Schedule name' })} required error={String((scheduleFormData.schedule_name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+          <FormField label={t('sla.businessHours.fields.scheduleName', { defaultValue: 'Schedule name' })} required error={scheduleFormData.schedule_name.trim() ? null : t('sla.businessHours.errors.nameRequired', { defaultValue: 'Schedule name is required' })}>
             <Input
               id="schedule-name-field"
               value={scheduleFormData.schedule_name}
@@ -761,13 +748,12 @@ export function BusinessHoursSettings() {
           </FormField>
 
           {/* Timezone */}
-          <div className="space-y-label">
-            <Label>{t('sla.businessHours.fields.timezone', { defaultValue: 'Timezone *' })}</Label>
+          <FormField label={t('sla.businessHours.fields.timezone', { defaultValue: 'Timezone' })} required>
             <TimezonePicker
               value={scheduleFormData.timezone}
               onValueChange={(value: string) => setScheduleFormData(prev => ({ ...prev, timezone: value }))}
             />
-          </div>
+          </FormField>
 
           {/* Is 24/7 */}
           <FormField layout="inline" label={t('sla.businessHours.fields.is24x7', { defaultValue: '24/7 schedule (always available)' })}>
@@ -836,7 +822,7 @@ export function BusinessHoursSettings() {
               </div>
             </div>
           )}
-        </div>
+        </Form>
       </Dialog>
 
       {/* Holiday Dialog */}
@@ -846,28 +832,20 @@ export function BusinessHoursSettings() {
         title={t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
         id="holiday"
         footer={
-          <>
-            <Button
-              variant="outline"
-              onClick={handleCloseHolidayDialog}
-              disabled={isSavingHoliday}
-              id="holiday-dialog-cancel"
-            >
-              {t('sla.businessHours.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              onClick={handleSaveHoliday}
-              disabled={isSavingHoliday}
-              id="holiday-dialog-save"
-            >
-              {isSavingHoliday ? t('sla.businessHours.actions.adding', { defaultValue: 'Adding...' }) : t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
-            </Button>
-          </>
+          <FormActions
+            id="holiday-dialog"
+            form="holiday-dialog-form"
+            mode="create"
+            cancelId="holiday-dialog-cancel"
+            saveId="holiday-dialog-save"
+            onCancel={handleCloseHolidayDialog}
+            isSaving={isSavingHoliday}
+          />
         }
       >
-        <div className="space-y-field">
+        <Form id="holiday-dialog-form" onSubmit={handleSaveHoliday}>
           {/* Holiday Name */}
-          <FormField label={t('sla.businessHours.fields.holidayName', { defaultValue: 'Holiday name' })} required error={String((holidayFormData.holiday_name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+          <FormField label={t('sla.businessHours.fields.holidayName', { defaultValue: 'Holiday name' })} required error={holidayFormData.holiday_name.trim() ? null : t('sla.messages.holidayNameRequired')}>
             <Input
               id="holiday-name-field"
               value={holidayFormData.holiday_name}
@@ -903,7 +881,7 @@ export function BusinessHoursSettings() {
               disabled={isSavingHoliday}
             />
           </FormField>
-        </div>
+        </Form>
       </Dialog>
 
       {/* Delete Schedule Confirmation */}

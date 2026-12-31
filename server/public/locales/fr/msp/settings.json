@@ -5729,7 +5729,7 @@
       "fields": {
         "scheduleName": "Nom du planning",
         "scheduleNamePlaceholder": "Ex. : Heures ouvrées standard",
-        "timezone": "Fuseau horaire *",
+        "timezone": "Fuseau horaire",
         "is24x7": "Planning 24 h/24, 7 j/7 (toujours disponible)",
         "isDefault": "Définir comme planning par défaut",
         "holidayName": "Nom du jour férié",

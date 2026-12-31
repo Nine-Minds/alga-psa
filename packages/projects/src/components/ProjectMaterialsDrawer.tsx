@@ -1,5 +1,6 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -879,14 +880,13 @@ export default function ProjectMaterialsDrawer({
               saveId={`${id}-save-product-edit`}
               mode="edit"
               isSaving={isSavingEdit}
-              saveDisabled={editDestination === 'schedule_entry' && !editScheduleEntryId}
               onCancel={() => setEditingMaterialId(null)}
-              onSave={handleSaveMaterial}
+              form={`${id}-product-edit-form`}
             />
           )}
         >
           {editingMaterial && (
-            <div className="space-y-field">
+            <Form id={`${id}-product-edit-form`} onSubmit={handleSaveMaterial}>
               <div>
                 <div className="font-medium">{editingMaterial.service_name}</div>
                 <div className="text-sm text-gray-500">
@@ -897,7 +897,7 @@ export default function ProjectMaterialsDrawer({
                 </div>
               </div>
               <div className="space-y-label">
-                <FormField label={materialsT('salePrice', 'Sale price')}>
+                <FormField label={materialsT('salePrice', 'Sale price')} help={materialsT('salePriceOverrideHelp', 'This price applies only to this project product row.')}>
                   <CurrencyInput
                   id={`${id}-edit-sale-price`}
                   currencyCode={editingMaterial.currency_code}
@@ -906,12 +906,9 @@ export default function ProjectMaterialsDrawer({
                   onChange={(amount) => setEditRate(toMinorUnits(amount ?? 0, undefined, editingMaterial.currency_code))}
                 />
                 </FormField>
-                <div className="text-xs text-gray-500">
-                  {materialsT('salePriceOverrideHelp', 'This price applies only to this project product row.')}
-                </div>
               </div>
               <div className="space-y-label">
-                <FormField label={materialsT('invoiceDestination', 'Invoice')}>
+                <FormField label={materialsT('invoiceDestination', 'Invoice')} required={editDestination === 'schedule_entry'} error={editDestination === 'schedule_entry' && !editScheduleEntryId ? t('common:form.missing.selectOption') : null}>
                   <CustomSelect
                   id={`${id}-edit-invoice-destination`}
                   options={billingDestinationOptions}
@@ -926,7 +923,7 @@ export default function ProjectMaterialsDrawer({
                   </div>
                 )}
               </div>
-            </div>
+            </Form>
           )}
         </Dialog>
 

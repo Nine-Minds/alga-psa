@@ -5729,7 +5729,7 @@
       "fields": {
         "scheduleName": "Nome della pianificazione",
         "scheduleNamePlaceholder": "es. Orari di lavoro standard",
-        "timezone": "Fuso orario *",
+        "timezone": "Fuso orario",
         "is24x7": "Pianificazione 24/7 (sempre disponibile)",
         "isDefault": "Imposta come pianificazione predefinita",
         "holidayName": "Nome della festività",

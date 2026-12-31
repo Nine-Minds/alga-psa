@@ -10,6 +10,8 @@
  * someone in front of you that the save would then refuse.
  */
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -286,13 +288,6 @@ export default function ScheduleReportDialog({
   if (!report) return null;
 
   const recipientCount = userIds.length + contactIds.length;
-  const canSave =
-    !saving &&
-    name.trim().length > 0 &&
-    recipientCount > 0 &&
-    (pdf || csv) &&
-    (!report.perClient || Boolean(clientId));
-
   return (
     <Dialog
       id="reports-schedule-dialog"
@@ -304,17 +299,18 @@ export default function ScheduleReportDialog({
           : t('scheduledReports.dialog.createTitle', { defaultValue: 'Schedule this report' })
       }
       footer={
-        <>
-          <Button id="reports-schedule-cancel" variant="outline" onClick={onClose} disabled={saving}>
-            {t('common:actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="reports-schedule-save" onClick={handleSave} disabled={!canSave}>
-            {t('scheduledReports.actions.save', { defaultValue: 'Save schedule' })}
-          </Button>
-        </>
+        <FormActions
+          id="reports-schedule"
+          form="reports-schedule-form"
+          mode={schedule ? 'edit' : 'create'}
+          cancelId="reports-schedule-cancel"
+          saveId="reports-schedule-save"
+          onCancel={onClose}
+          isSaving={saving}
+        />
       }
     >
-      <DialogContent className="space-y-field">
+      <Form id="reports-schedule-form" onSubmit={handleSave} error={error}>
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('scheduledReports.dialog.description', {
             defaultValue:
@@ -322,7 +318,7 @@ export default function ScheduleReportDialog({
           })}
         </p>
 
-        <FormField label={t('scheduledReports.fields.name', { defaultValue: 'Schedule name' })}>
+        <FormField label={t('scheduledReports.fields.name', { defaultValue: 'Schedule name' })} required error={name.trim() ? null : t('common:form.missing.enterName')}>
           <Input
             id="reports-schedule-name"
             value={name}
@@ -433,7 +429,7 @@ export default function ScheduleReportDialog({
         ))}
 
         {report.perClient ? (
-          <FormField label={t('scheduledReports.fields.client', { defaultValue: 'Client' })}>
+          <FormField label={t('scheduledReports.fields.client', { defaultValue: 'Client' })} required error={clientId ? null : t('common:form.missing.selectClient')}>
             <ClientPicker
               id="reports-schedule-client"
               selectedClientId={clientId}
@@ -449,13 +445,14 @@ export default function ScheduleReportDialog({
           </FormField>
         ) : null}
 
-        <div>
-          <Label>{t('scheduledReports.fields.internalRecipients', { defaultValue: 'Internal recipients' })}</Label>
-          <p className="mb-label text-xs text-[rgb(var(--color-text-500))]">
-            {t('scheduledReports.fields.internalRecipientsHint', {
-              defaultValue: 'Only users who are allowed to see this report themselves can be added.',
-            })}
-          </p>
+        <FormField
+          label={t('scheduledReports.fields.internalRecipients', { defaultValue: 'Internal recipients' })}
+          help={t('scheduledReports.fields.internalRecipientsHint', {
+            defaultValue: 'Only users who are allowed to see this report themselves can be added.',
+          })}
+          required={!contactIds.length}
+          error={recipientCount ? null : t('common:form.missing.selectItem')}
+        >
           <div
             id="reports-schedule-users"
             className="max-h-44 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
@@ -478,7 +475,7 @@ export default function ScheduleReportDialog({
               ))
             )}
           </div>
-        </div>
+        </FormField>
 
         {contactsAllowed ? (
           <div>
@@ -535,7 +532,7 @@ export default function ScheduleReportDialog({
         ))}
 
         <div className="space-y-label">
-          <FormField layout="inline" label={t('scheduledReports.fields.formats', { defaultValue: 'Attachments' })}>
+          <FormField layout="inline" label={t('scheduledReports.fields.formats', { defaultValue: 'Attachments' })} required error={pdf || csv ? null : t('common:form.missing.selectItem')}>
             <Checkbox
             id="reports-schedule-format-pdf"
             checked={pdf}
@@ -559,12 +556,7 @@ export default function ScheduleReportDialog({
           />
         </div>
 
-        {error ? (
-          <p id="reports-schedule-error" role="alert" className="text-sm text-[rgb(var(--color-destructive))]">
-            {error}
-          </p>
-        ) : null}
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

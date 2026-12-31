@@ -5759,7 +5759,7 @@
       "fields": {
         "scheduleName": "Nazwa harmonogramu",
         "scheduleNamePlaceholder": "np. Standardowe godziny pracy",
-        "timezone": "Strefa czasowa *",
+        "timezone": "Strefa czasowa",
         "is24x7": "Harmonogram 24/7 (stała dostępność)",
         "isDefault": "Ustaw jako domyślny harmonogram",
         "holidayName": "Nazwa dnia wolnego",

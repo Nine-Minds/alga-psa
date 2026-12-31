@@ -5729,7 +5729,7 @@
       "fields": {
         "scheduleName": "Nombre del horario",
         "scheduleNamePlaceholder": "p. ej., Horario de atención estándar",
-        "timezone": "Zona horaria *",
+        "timezone": "Zona horaria",
         "is24x7": "Horario 24/7 (siempre disponible)",
         "isDefault": "Establecer como horario predeterminado",
         "holidayName": "Nombre del día festivo",

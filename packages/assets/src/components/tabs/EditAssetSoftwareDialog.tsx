@@ -1,5 +1,6 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -161,12 +162,12 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
           mode={mode === 'add' ? 'create' : 'edit'}
           isSaving={isSubmitting}
           onCancel={onClose}
-          onSave={submit}
+          form="asset-software-form"
         />
       }
     >
       <DialogContent>
-        <div className="space-y-field">
+        <Form id="asset-software-form" onSubmit={submit} error={error}>
           {rmmProvider && (
             <p id="asset-software-rmm-notice" className="rounded-md bg-[rgb(var(--color-primary-50))] p-tile text-sm text-[rgb(var(--color-text-700))]">
               {t('softwareInventoryTab.rmmNotice', {
@@ -175,11 +176,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
             </p>
           )}
 
-          <div>
-            {/* Read-only identity is text, not a field, so it carries no htmlFor. */}
-            <Label {...(mode === 'edit' ? {} : { htmlFor: 'asset-software-dialog-name' })}>
-              {t('softwareInventoryTab.table.name', { defaultValue: 'Name' })}
-            </Label>
+          <FormField label={t('softwareInventoryTab.table.name', { defaultValue: 'Name' })} required={mode === 'add'} error={mode === 'add' && !name.trim() ? t('softwareInventoryTab.dialog.errors.nameRequired', { defaultValue: 'A software name is required.' }) : null}>
             {mode === 'edit' ? (
               <p id="asset-software-dialog-name" className="text-sm text-[rgb(var(--color-text-900))]">{entry?.name}</p>
             ) : (
@@ -190,12 +187,9 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
                 maxLength={500}
               />
             )}
-          </div>
+          </FormField>
 
-          <div>
-            <Label {...(mode === 'edit' ? {} : { htmlFor: 'asset-software-dialog-publisher' })}>
-              {t('softwareInventoryTab.table.publisher', { defaultValue: 'Publisher' })}
-            </Label>
+          <FormField label={t('softwareInventoryTab.table.publisher', { defaultValue: 'Publisher' })}>
             {mode === 'edit' ? (
               <p id="asset-software-dialog-publisher" className="text-sm text-[rgb(var(--color-text-900))]">
                 {entry?.publisher || t('softwareInventoryTab.values.unknown', { defaultValue: 'Unknown' })}
@@ -208,7 +202,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
                 maxLength={255}
               />
             )}
-          </div>
+          </FormField>
 
           {mode === 'edit' && (
             <p className="text-xs text-[rgb(var(--color-text-500))]">
@@ -218,10 +212,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
             </p>
           )}
 
-          <div>
-            <Label htmlFor="asset-software-dialog-version">
-              {t('softwareInventoryTab.table.version', { defaultValue: 'Version' })}
-            </Label>
+          <FormField label={t('softwareInventoryTab.table.version', { defaultValue: 'Version' })}>
             <div className="flex items-center gap-toolbar">
               <Input
                 id="asset-software-dialog-version"
@@ -239,7 +230,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
                 {t('softwareInventoryTab.dialog.clear', { defaultValue: 'Clear' })}
               </Button>
             </div>
-          </div>
+          </FormField>
 
           <FormField label={t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' })}>
             <DatePicker
@@ -273,12 +264,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
             </FormField>
           )}
 
-          {error && (
-            <p id="asset-software-dialog-error" role="alert" className="text-sm text-[rgb(var(--badge-danger-text))]">
-              {error}
-            </p>
-          )}
-        </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

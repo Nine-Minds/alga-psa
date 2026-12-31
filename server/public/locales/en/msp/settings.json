@@ -5729,7 +5729,7 @@
       "fields": {
         "scheduleName": "Schedule name",
         "scheduleNamePlaceholder": "e.g., Standard business hours",
-        "timezone": "Timezone *",
+        "timezone": "Timezone",
         "is24x7": "24/7 schedule (always available)",
         "isDefault": "Set as default schedule",
         "holidayName": "Holiday name",

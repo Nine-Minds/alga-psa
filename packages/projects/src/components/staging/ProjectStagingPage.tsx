@@ -1,5 +1,7 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -687,34 +689,37 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
             isOpen={Boolean(editLine)}
             onClose={() => setEditLine(null)}
             title={st('changeQuantity', 'Change quantity')}
-          >
-            <DialogContent className="space-y-label">
-              <p className="text-sm">{editLine ? stagingLineTitle(editLine.line) : ''}</p>
-              <NumericInput
-                id="staging-edit-quantity-input"
-                maxDecimals={0}
-                min={Math.max(1, editLine?.line.packed_quantity ?? 1)}
-                value={editLine?.quantity}
-                onChange={(quantity) => editLine && setEditLine({ ...editLine, quantity })}
-              />
-              <p className="text-xs text-muted-foreground">
-                {st('changeQuantityHint', 'More reserves more stock (if it is free); less gives the difference back. It cannot go below what is packed.')}
-              </p>
-            </DialogContent>
-            <DialogFooter>
+            footer={
               <FormActions
                 id="staging-edit-quantity"
+                form="staging-edit-quantity-form"
                 mode="edit"
-                saveDisabled={busy !== null || !editLine?.quantity}
+                isSaving={busy !== null}
                 onCancel={() => setEditLine(null)}
-                onSave={async () => {
-                  if (!editLine?.quantity) return;
-                  const { line, quantity } = editLine;
-                  setEditLine(null);
-                  await run('adjust', () => adjustProjectStagingLine(projectId, line.staging_line_id, quantity));
-                }}
               />
-            </DialogFooter>
+            }
+          >
+            <Form id="staging-edit-quantity-form" onSubmit={async () => {
+              if (!editLine?.quantity) return;
+              const { line, quantity } = editLine;
+              setEditLine(null);
+              await run('adjust', () => adjustProjectStagingLine(projectId, line.staging_line_id, quantity));
+            }}>
+              <FormField
+                label={editLine ? stagingLineTitle(editLine.line) : st('changeQuantity', 'Change quantity')}
+                required
+                error={editLine?.quantity ? null : t('common:form.missing.enterQuantity')}
+                help={st('changeQuantityHint', 'More reserves more stock (if it is free); less gives the difference back. It cannot go below what is packed.')}
+              >
+                <NumericInput
+                  id="staging-edit-quantity-input"
+                  maxDecimals={0}
+                  min={Math.max(1, editLine?.line.packed_quantity ?? 1)}
+                  value={editLine?.quantity}
+                  onChange={(quantity) => editLine && setEditLine({ ...editLine, quantity })}
+                />
+              </FormField>
+            </Form>
           </Dialog>
         </div>
       </RecordPage>

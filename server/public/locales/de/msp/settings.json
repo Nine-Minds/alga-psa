@@ -5729,7 +5729,7 @@
       "fields": {
         "scheduleName": "Zeitplanname",
         "scheduleNamePlaceholder": "z. B. Reguläre Geschäftszeiten",
-        "timezone": "Zeitzone *",
+        "timezone": "Zeitzone",
         "is24x7": "24/7-Zeitplan (immer verfügbar)",
         "isDefault": "Als Standardzeitplan festlegen",
         "holidayName": "Feiertagsname",

@@ -5729,7 +5729,7 @@
       "fields": {
         "scheduleName": "Skedulenaam",
         "scheduleNamePlaceholder": "bv. Standaardbesigheidsure",
-        "timezone": "Tydsone *",
+        "timezone": "Tydsone",
         "is24x7": "24/7-skedule (altyd beskikbaar)",
         "isDefault": "Stel as verstekskedule in",
         "holidayName": "Naam van vakansiedag",

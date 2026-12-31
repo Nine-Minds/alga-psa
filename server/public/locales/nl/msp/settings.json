@@ -5729,7 +5729,7 @@
       "fields": {
         "scheduleName": "Schemanaam",
         "scheduleNamePlaceholder": "bijv. Standaardkantooruren",
-        "timezone": "Tijdzone *",
+        "timezone": "Tijdzone",
         "is24x7": "24/7-schema (altijd beschikbaar)",
         "isDefault": "Als standaardschema instellen",
         "holidayName": "Naam van de feestdag",

@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Building, CheckCircle, Loader2, Mail, User } from 'lucide-react';
@@ -135,30 +137,19 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
       onClose={onClose}
       title={t('statusUpdate.title', 'Send status update')}
       id="send-status-update-dialog"
-      footer={(
-        <div className="flex justify-end space-x-toolbar">
-          <Button id="send-status-update-cancel" variant="outline" onClick={onClose} disabled={sending}>
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="send-status-update-send"
-            onClick={handleSend}
-            disabled={loading || sending || !recipient?.recipientEmail}
-          >
-            {sending ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />
-                {t('statusUpdate.sending', 'Sending status update...')}
-              </>
-            ) : (
-              <>
-                <Mail className="h-4 w-4 mr-toolbar" />
-                {t('statusUpdate.send', 'Send update')}
-              </>
-            )}
-          </Button>
-        </div>
-      )}
+      footer={
+        <FormActions
+          id="send-status-update"
+          form="send-status-update-form"
+          mode="create"
+          cancelId="send-status-update-cancel"
+          saveId="send-status-update-send"
+          onCancel={onClose}
+          isSaving={sending}
+          saveLabel={t('statusUpdate.send', 'Send update')}
+          saveDisabled={loading || !recipient?.recipientEmail}
+        />
+      }
     >
       {loading ? (
         <div className="flex items-center justify-center py-empty">
@@ -168,7 +159,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
           </span>
         </div>
       ) : (
-        <div className="space-y-field">
+        <Form id="send-status-update-form" onSubmit={handleSend}>
           {error && (
             <div className="border border-destructive/30 bg-destructive/10 rounded-lg p-tile">
               <div className="flex items-center gap-toolbar text-sm text-destructive">
@@ -211,9 +202,9 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
               </div>
 
               <div className="space-y-head">
-                <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+                <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                   {t('statusUpdate.whatTheySee', 'Your customer will see:')}
-                </h3>
+                </p>
                 <ul className="space-y-fact text-sm text-muted-foreground">
                   {visibilitySummary(recipient).map((item, index) => (
                     <li key={index} className="flex items-start gap-1.5">
@@ -249,7 +240,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
               </div>
             </>
           )}
-        </div>
+        </Form>
       )}
     </Dialog>
   );

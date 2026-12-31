@@ -205,7 +205,7 @@
     "addNew": 1,
     "createNew": 5,
     "createA": 1,
-    "requiredStar": 11
+    "requiredStar": 10
   },
   "msp/surveys": {
     "createA": 2

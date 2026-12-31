@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { usePathname } from 'next/navigation';
@@ -118,6 +120,18 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
       isOpen={isOpen}
       onClose={handleClose}
       title={t('header.supportDialog.title', { defaultValue: 'Submit a ticket to Nine Minds' })}
+      footer={!sent && (
+        <FormActions
+          id="vendor-support-actions"
+          form="vendor-support-form"
+          mode="create"
+          cancelId="vendor-support-close"
+          saveId="vendor-support-submit"
+          saveLabel={t('header.supportDialog.submit', { defaultValue: 'Send to Nine Minds' })}
+          isSaving={submitting}
+          onCancel={handleClose}
+        />
+      )}
     >
       <DialogContent>
         {sent ? (
@@ -134,7 +148,7 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
                 })}
           </p>
         ) : (
-          <div className="space-y-field">
+          <Form id="vendor-support-form" onSubmit={handleSubmit}>
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('header.supportDialog.intro', {
                 defaultValue: 'Nine Minds support receives this as a ticket and replies by email.',
@@ -177,7 +191,7 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
                 email: replyEmail,
               })}
             </p>
-          </div>
+          </Form>
         )}
         {errorLabel ? (
           <div className="mt-block rounded-md border border-destructive bg-alert-destructive-bg p-tile text-sm text-[rgb(var(--color-text-800))]">
@@ -194,24 +208,6 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
           </div>
         ) : null}
       </DialogContent>
-      <DialogFooter>
-        <Button id="vendor-support-close" variant="ghost" onClick={handleClose}>
-          {sent
-            ? t('header.supportDialog.close', { defaultValue: 'Close' })
-            : t('header.supportDialog.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-        {sent ? null : (
-          <Button
-            id="vendor-support-submit"
-            disabled={submitting}
-            onClick={() => void handleSubmit()}
-          >
-            {submitting
-              ? t('header.supportDialog.sending', { defaultValue: 'Sending…' })
-              : t('header.supportDialog.submit', { defaultValue: 'Send to Nine Minds' })}
-          </Button>
-        )}
-      </DialogFooter>
     </Dialog>
   );
 };

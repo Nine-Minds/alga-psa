@@ -1,5 +1,7 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { MoreVertical, Trash2 } from 'lucide-react';
@@ -29,6 +31,7 @@ export default function RemoteAccessLinksManager() {
   const [label, setLabel] = useState('');
   const [urlTemplate, setUrlTemplate] = useState('');
   const [deleting, setDeleting] = useState<AssetRemoteAccessLink | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
@@ -61,6 +64,7 @@ export default function RemoteAccessLinksManager() {
   };
 
   const save = async () => {
+    setIsSaving(true);
     try {
       const result = await saveRemoteAccessLink({
         link_id: editing?.link_id,
@@ -75,6 +79,8 @@ export default function RemoteAccessLinksManager() {
       await loadLinks();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('remoteAccess.links.errors.save'));
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -136,27 +142,27 @@ export default function RemoteAccessLinksManager() {
             id="remote-access-link"
             mode={editing ? 'edit' : 'create'}
             onCancel={() => setIsOpen(false)}
-            onSave={() => void save()}
+            form="remote-access-link-form"
+            isSaving={isSaving}
           />
         )}
       >
         <DialogContent>
-          <div className="space-y-field">
-            <label className="block text-sm font-medium" htmlFor="remote-access-link-label">
-              {t('remoteAccess.links.label')}
+          <Form id="remote-access-link-form" onSubmit={save}>
+            <FormField label={t('remoteAccess.links.label')}>
               <Input id="remote-access-link-label" value={label} onChange={(event) => setLabel(event.target.value)} />
-            </label>
-            <label className="block text-sm font-medium" htmlFor="remote-access-link-template">
-              {t('remoteAccess.links.template')}
-              <Input id="remote-access-link-template" value={urlTemplate} onChange={(event) => setUrlTemplate(event.target.value)} />
-            </label>
-            <p className="text-xs text-[rgb(var(--color-text-500))]">{t('remoteAccess.links.tokens', {
+            </FormField>
+            <FormField label={t('remoteAccess.links.template')} help={<>
+              <p>{t('remoteAccess.links.tokens', {
               defaultValue: 'Use {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name}, and {field.<key>} with custom field keys defined in Settings → Assets → Asset types.',
             })}</p>
-            <p className="text-xs text-[rgb(var(--color-text-500))]">{t('remoteAccess.links.ninjaExample', {
+              <p>{t('remoteAccess.links.ninjaExample', {
               defaultValue: 'NinjaOne device dashboard example: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Replace app in the host with your NinjaOne region: app, eu, ca, oc, or us2.',
             })}</p>
-          </div>
+            </>}>
+              <Input id="remote-access-link-template" value={urlTemplate} onChange={(event) => setUrlTemplate(event.target.value)} />
+            </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
       <ConfirmationDialog

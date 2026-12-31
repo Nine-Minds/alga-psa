@@ -5729,7 +5729,7 @@
       "fields": {
         "scheduleName": "Nome da agenda",
         "scheduleNamePlaceholder": "Ex.: Horário comercial padrão",
-        "timezone": "Fuso horário *",
+        "timezone": "Fuso horário",
         "is24x7": "Agenda 24/7 (sempre disponível)",
         "isDefault": "Definir como agenda padrão",
         "holidayName": "Nome do feriado",

@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -85,6 +87,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const [groups, setGroups] = useState<AssetGroup[]>([]);
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [isNewGroupOpen, setIsNewGroupOpen] = useState(false);
+  const [creatingGroup, setCreatingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupKind, setNewGroupKind] = useState<AssetGroupKind>('bundle');
   const [loadError, setLoadError] = useState(false);
@@ -564,42 +567,44 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
 
       <Dialog
         id="client-assets-new-group-dialog"
+        width="small"
         isOpen={isNewGroupOpen}
         onClose={() => setIsNewGroupOpen(false)}
         title={t('clientTabs.assets.groups.newGroup', { defaultValue: 'New group' })}
-        footer={(
-          <div className="flex justify-end gap-toolbar">
-            <Button id="client-assets-new-group-cancel" variant="secondary" onClick={() => setIsNewGroupOpen(false)}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="client-assets-new-group-save"
-              disabled={!newGroupName.trim()}
-              onClick={async () => {
-                const created = await createAssetGroup({ clientId, name: newGroupName, kind: newGroupKind });
-                if (created && 'group_id' in created) {
-                  setIsNewGroupOpen(false);
-                  setNewGroupName('');
-                  await loadGroups();
-                  setOpenGroupId(created.group_id);
-                }
-              }}
-            >
-              {t('common.actions.create', { defaultValue: 'Create' })}
-            </Button>
-          </div>
-        )}
+        footer={
+          <FormActions
+            id="client-assets-new-group"
+            form="client-assets-new-group-form"
+            mode="create"
+            cancelId="client-assets-new-group-cancel"
+            saveId="client-assets-new-group-save"
+            onCancel={() => setIsNewGroupOpen(false)}
+            isSaving={creatingGroup}
+          />
+        }
       >
         <DialogContent>
-          <div className="space-y-field">
-            <label className="block text-sm font-medium" htmlFor="client-assets-new-group-name">
-              {t('clientTabs.assets.groups.name', { defaultValue: 'Name' })}
+          <Form id="client-assets-new-group-form" onSubmit={async () => {
+            setCreatingGroup(true);
+            try {
+              const created = await createAssetGroup({ clientId, name: newGroupName, kind: newGroupKind });
+              if (created && 'group_id' in created) {
+                setIsNewGroupOpen(false);
+                setNewGroupName('');
+                await loadGroups();
+                setOpenGroupId(created.group_id);
+              }
+            } finally {
+              setCreatingGroup(false);
+            }
+          }}>
+            <FormField label={t('clientTabs.assets.groups.name', { defaultValue: 'Name' })} required error={newGroupName.trim() ? null : t('common:form.missing.enterName')}>
               <Input
                 id="client-assets-new-group-name"
                 value={newGroupName}
                 onChange={(event) => setNewGroupName(event.target.value)}
               />
-            </label>
+            </FormField>
             <FormField label={t('clientTabs.assets.groups.kind', { defaultValue: 'Kind' })}>
               <CustomSelect
                 id="client-assets-new-group-kind"
@@ -611,7 +616,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
                 ]}
               />
             </FormField>
-          </div>
+          </Form>
         </DialogContent>
       </Dialog>
 
