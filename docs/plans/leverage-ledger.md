@@ -396,6 +396,8 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
     is needed for the title.
   - A form that is a page and a drawer panel (`AssetForm`) draws its record row only on the page. In
     the drawer its back arrow would lead to the page already open behind it.
+  - The classes stand in a `.ts` file, which Tailwind reads only when `server/tailwind.config.ts` names
+    it. It was missing at first, and the close button stood in the wrong corner.
 - **Axis-2 (how to land):** the frame at once for every overlay, then the gaps inside, area by area.
 - **Status:** landed.
 
