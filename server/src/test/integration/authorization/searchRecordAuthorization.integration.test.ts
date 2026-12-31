@@ -2018,6 +2018,70 @@ describe('search record-level authorization, redaction, portal visibility & REST
     expectOnly(await answers(reader, term, ['kb_article']), [open, own]);
   }, HOOK_TIMEOUT);
 
+  it('requires a live article for portal knowledge-base results, counts and typeahead', async () => {
+    const term = 'kborphantoken';
+    const reader = await portalReader('portal-kb-orphan', clientA, [['kb', 'read'], ['document', 'read']]);
+    const article = async (label: string, audience: string, restrictedTo: string | null) => {
+      const documentId = randomUUID();
+      const articleId = randomUUID();
+      await insertRow('documents', {
+        document_id: documentId, document_name: `${term} ${label}`, user_id: ctx.user.user_id,
+        created_by: ctx.user.user_id, is_client_visible: true,
+      });
+      await insertRow('kb_articles', {
+        article_id: articleId, document_id: documentId, slug: `${label}-${articleId}`, audience,
+        status: 'published', client_scope: restrictedTo ? 'restricted' : 'all',
+      });
+      if (restrictedTo) await insertRow('kb_article_clients', { article_id: articleId, client_id: restrictedTo });
+      await indexEntity('kb_article', articleId);
+      return articleId;
+    };
+    const readable = await article('readable', 'client', null);
+    const gone = [await article('internal', 'internal', null), await article('restricted', 'client', clientB)];
+    await table('kb_article_clients').whereIn('article_id', gone).delete();
+    await table('kb_articles').whereIn('article_id', gone).delete();
+    expect(await table('app_search_index').where({ object_type: 'kb_article' }).whereIn('object_id', gone)).toHaveLength(2);
+
+    expectOnly(await answers(reader, term, ['kb_article']), [readable]);
+  }, HOOK_TIMEOUT);
+
+  it('keeps a call document recorded against a merged client readable to the surviving client only', async () => {
+    const term = 'mergedcalltoken';
+    const survivor = await createClient(db, tenant, 'Surviving Record Client');
+    const merged = await createClient(db, tenant, 'Merged Record Client');
+    await table('clients').where({ client_id: merged }).update({ is_inactive: true, merged_into_client_id: survivor });
+    const perms = [['ticket', 'read'], ['document', 'read']] as const;
+    const reader = await portalReader('portal-merged-call', survivor, perms);
+    const outsider = await portalReader('portal-other-call', clientB, perms);
+    // The ticket-parent check resolves the reader from the stored user row.
+    for (const user of [reader, outsider]) {
+      await table('users').where({ user_id: user.user_id }).update({ contact_id: user.contact_id });
+    }
+
+    const ticketId = randomUUID();
+    await insertTicket(ticketId, survivor, 'Call follow-up', 'MC-1');
+    const callId = randomUUID();
+    const documentId = randomUUID();
+    await insertRow('telephony_call_records', {
+      call_record_id: callId, provider: 'teams', provider_call_id: callId, direction: 'inbound', matched_client_id: merged,
+    });
+    await insertRow('documents', {
+      document_id: documentId, document_name: `${term} transcript`, user_id: ctx.user.user_id,
+      created_by: ctx.user.user_id, is_client_visible: true,
+    });
+    await insertRow('document_associations', {
+      association_id: randomUUID(), document_id: documentId, entity_type: 'ticket', entity_id: ticketId,
+    });
+    await insertRow('telephony_call_artifacts', {
+      artifact_id: randomUUID(), call_record_id: callId, artifact_type: 'transcript',
+      provider_artifact_id: randomUUID(), document_id: documentId,
+    });
+    await indexEntity('document', documentId);
+
+    expectOnly(await answers(reader, term, ['document']), [documentId]);
+    expectOnly(await answers(outsider, term, ['document']), []);
+  }, HOOK_TIMEOUT);
+
   it('keeps another user\'s task-description draft document out of results and counts', async () => {
     const term = 'taskdraftdocumenttoken';
     const owner = await seedUser('draft-owner', ALL_MSP_PERMISSIONS);

@@ -55,10 +55,12 @@ import {
   createDocumentRelationshipSqlAdapter,
 } from '@alga-psa/shared/lib/documentAuthorization';
 import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
+import { loadMergedClients } from '@alga-psa/shared/lib/callClients';
 import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import logger from '@alga-psa/core/logger';
 
 import {
+  INDEX_OBJECT_UUID,
   aclPredicateSql,
   hasBuiltinSearchVisibility,
   restrictedAudienceReader,
@@ -596,7 +598,7 @@ function buildTicketSqlBranches(
     const q = buildBranchFromBase(knex, base)
       .join('tickets as auth_t', function joinTicket() {
         this.on('auth_t.tenant', '=', 's.tenant')
-          .andOn(knex.raw('auth_t.ticket_id::text = s.object_id'));
+          .andOn(knex.raw(`auth_t.ticket_id = ${INDEX_OBJECT_UUID}`));
       })
       .where('auth_t.tenant', tenant)
       .where('s.object_type', 'ticket');
@@ -617,7 +619,7 @@ function buildTicketSqlBranches(
       const q = buildBranchFromBase(knex, base)
         .join('comments as auth_c', function joinComment() {
           this.on('auth_c.tenant', '=', 's.tenant')
-            .andOn(knex.raw('auth_c.comment_id::text = s.object_id'));
+            .andOn(knex.raw(`auth_c.comment_id = ${INDEX_OBJECT_UUID}`));
         })
         .join('tickets as auth_t', function joinCommentTicket() {
           this.on('auth_t.tenant', '=', 'auth_c.tenant')
@@ -976,7 +978,7 @@ function buildProjectSqlBranches(
     const q = buildBranchFromBase(knex, base)
       .join('projects as auth_p', function joinProject() {
         this.on('auth_p.tenant', '=', 's.tenant')
-          .andOn(knex.raw('auth_p.project_id::text = s.object_id'));
+          .andOn(knex.raw(`auth_p.project_id = ${INDEX_OBJECT_UUID}`));
       })
       .where('auth_p.tenant', tenant)
       .where('s.object_type', 'project');
@@ -988,7 +990,7 @@ function buildProjectSqlBranches(
     const q = buildBranchFromBase(knex, base)
       .join('project_phases as auth_ph', function joinPhase() {
         this.on('auth_ph.tenant', '=', 's.tenant')
-          .andOn(knex.raw('auth_ph.phase_id::text = s.object_id'));
+          .andOn(knex.raw(`auth_ph.phase_id = ${INDEX_OBJECT_UUID}`));
       })
       .join('projects as auth_p', function joinPhaseProject() {
         this.on('auth_p.tenant', '=', 'auth_ph.tenant')
@@ -1005,7 +1007,7 @@ function buildProjectSqlBranches(
     const q = buildBranchFromBase(knex, base)
       .join('project_tasks as auth_pt', function joinTask() {
         this.on('auth_pt.tenant', '=', 's.tenant')
-          .andOn(knex.raw('auth_pt.task_id::text = s.object_id'));
+          .andOn(knex.raw(`auth_pt.task_id = ${INDEX_OBJECT_UUID}`));
       })
       .join('project_phases as auth_ph', function joinTaskPhase() {
         this.on('auth_ph.tenant', '=', 'auth_pt.tenant')
@@ -1027,7 +1029,7 @@ function buildProjectSqlBranches(
     const q = buildBranchFromBase(knex, base)
       .join('project_task_comments as auth_ptc', function joinTaskComment() {
         this.on('auth_ptc.tenant', '=', 's.tenant')
-          .andOn(knex.raw('auth_ptc.task_comment_id::text = s.object_id'));
+          .andOn(knex.raw(`auth_ptc.task_comment_id = ${INDEX_OBJECT_UUID}`));
       })
       .join('project_tasks as auth_pt', function joinCommentTask() {
         this.on('auth_pt.tenant', '=', 'auth_ptc.tenant')
@@ -1481,7 +1483,7 @@ function buildAssetSqlBranch(
   const q = buildBranchFromBase(knex, base)
     .join('assets as auth_a', function joinAsset() {
       this.on('auth_a.tenant', '=', 's.tenant')
-        .andOn(knex.raw('auth_a.asset_id::text = s.object_id'));
+        .andOn(knex.raw(`auth_a.asset_id = ${INDEX_OBJECT_UUID}`));
     })
     .where('auth_a.tenant', tenant)
     .where('s.object_type', 'asset');
@@ -1677,6 +1679,14 @@ async function planDocumentFamily(
   let prefilterRelation: SqlRelation | undefined;
   let resolvedPolicies: ResolvedSubjectPolicy[] | undefined;
   try {
+    const mergedClients = await loadMergedClients(tenantDb(knex, tenant));
+    const adapterFor = (user: SearchPolicySubject['user']) => createDocumentRelationshipSqlAdapter({
+      documentAlias: 'auth_d',
+      contactId: user.contact_id,
+      tenant,
+      readerClientIds: user.user_type === 'client' && user.clientId ? [user.clientId] : [],
+      mergedClients,
+    });
     const compiledSubjects = await Promise.all(
       subjects.map(async (entry) => {
         const policy = await resolveSubjectPolicy(knex, tenant, entry, 'document', new RequestLocalAuthorizationCache());
@@ -1696,11 +1706,7 @@ async function planDocumentFamily(
         ctx: {
           subject: policy.subject,
           selectedClientIds: policy.entry.user.clientId ? [policy.entry.user.clientId] : undefined,
-          adapter: createDocumentRelationshipSqlAdapter({
-            documentAlias: 'auth_d',
-            contactId: policy.entry.user.contact_id,
-            tenant,
-          }),
+          adapter: adapterFor(policy.entry.user),
         },
       }).supported,
     );
@@ -1709,7 +1715,7 @@ async function planDocumentFamily(
       const q = buildBranchFromBase(knex, base)
         .join('documents as auth_d', function joinDoc() {
           this.on('auth_d.tenant', '=', 's.tenant')
-            .andOn(knex.raw('auth_d.document_id::text = s.object_id'));
+            .andOn(knex.raw(`auth_d.document_id = ${INDEX_OBJECT_UUID}`));
         })
         .where('auth_d.tenant', tenant)
         .where('s.object_type', 'document');
@@ -1723,11 +1729,7 @@ async function planDocumentFamily(
           ctx: {
             subject: policy.subject,
             selectedClientIds: policy.entry.user.clientId ? [policy.entry.user.clientId] : undefined,
-            adapter: createDocumentRelationshipSqlAdapter({
-              documentAlias: 'auth_d',
-              contactId: policy.entry.user.contact_id,
-              tenant,
-            }),
+            adapter: adapterFor(policy.entry.user),
           },
         });
       }
@@ -1935,7 +1937,7 @@ async function planScheduleFamily(
     const q = buildBranchFromBase(knex, base)
       .join('schedule_entries as auth_se', function joinSchedule() {
         this.on('auth_se.tenant', '=', 's.tenant')
-          .andOn(knex.raw('auth_se.entry_id::text = s.object_id'));
+          .andOn(knex.raw(`auth_se.entry_id = ${INDEX_OBJECT_UUID}`));
       })
       .where('auth_se.tenant', tenant)
       .where('s.object_type', 'schedule_entry');

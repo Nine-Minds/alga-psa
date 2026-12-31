@@ -48,7 +48,8 @@ describe('ticket search client scope (integration)', () => {
   let newerTicketId: string;
   let ownCommentId: string;
   let otherCommentId: string;
-  let tenantWideDocId: string;
+  let tenantWideArticleId: string;
+  let tenantWideDocumentId: string;
   let portalContactId: string;
   const createdTickets: string[] = [];
   const createdComments: string[] = [];
@@ -115,7 +116,13 @@ describe('ticket search client scope (integration)', () => {
     };
     ownCommentId = await mkComment(ownTicketId, `${TERM} own comment`);
     otherCommentId = await mkComment(otherTicketId, `${TERM} other comment`);
-    tenantWideDocId = `scope-test-${uuidv4()}`;
+    tenantWideArticleId = uuidv4();
+    tenantWideDocumentId = uuidv4();
+    const authorId = (await knex('users').where({ tenant }).first('user_id')).user_id;
+    await knex('documents').insert({ tenant, document_id: tenantWideDocumentId, document_name: `${TERM} tenant wide article`,
+      user_id: authorId, created_by: authorId, is_client_visible: true });
+    await knex('kb_articles').insert({ tenant, article_id: tenantWideArticleId, document_id: tenantWideDocumentId,
+      slug: `scope-${tenantWideArticleId}`, audience: 'client', status: 'published', client_scope: 'all' });
 
     await knex('app_search_index').insert([
       legacyDoc('ticket', ownTicketId, `${TERM} own ticket`),
@@ -123,14 +130,16 @@ describe('ticket search client scope (integration)', () => {
       legacyDoc('ticket_comment', ownCommentId, `${TERM} own comment`),
       legacyDoc('ticket_comment', otherCommentId, `${TERM} other comment`),
       // A non-ticket NULL-scope doc: tenant-wide by design, must keep counting for scoped principals.
-      legacyDoc('kb_article', tenantWideDocId, `${TERM} tenant wide article`),
+      legacyDoc('kb_article', tenantWideArticleId, `${TERM} tenant wide article`),
     ]);
   }, 300_000);
 
   afterAll(async () => {
     if (!knex) return;
     await knex('app_search_index').where({ tenant })
-      .whereIn('object_id', [...createdTickets, ...createdComments, tenantWideDocId]).delete().catch(() => undefined);
+      .whereIn('object_id', [...createdTickets, ...createdComments, tenantWideArticleId]).delete().catch(() => undefined);
+    await knex('kb_articles').where({ tenant, article_id: tenantWideArticleId }).delete().catch(() => undefined);
+    await knex('documents').where({ tenant, document_id: tenantWideDocumentId }).delete().catch(() => undefined);
     await knex('comments').where({ tenant }).whereIn('comment_id', createdComments).delete().catch(() => undefined);
     await knex('tickets').where({ tenant }).whereIn('ticket_id', createdTickets).delete().catch(() => undefined);
     await knex('contacts').where({ tenant, contact_name_id: portalContactId }).delete().catch(() => undefined);

@@ -446,8 +446,8 @@ function indexAclPredicateSql(user: SearchAclPrincipal): SqlFragment {
       ...clientScope.bindings,
       ...commentAudience.bindings,
       ...kbAudience.bindings,
-      ...kbClientScope.bindings,
       ...portalBindings,
+      ...kbClientScope.bindings,
       ...boardBindings,
     ],
   };
@@ -1187,7 +1187,7 @@ const verifyScheduleEntry: SearchVisibilityVerifier = async (knex, user, row) =>
 /**
  * A portal reader reads published `client` and `public` articles that are unrestricted or name
  * their client, decided from the article as stored now. An index row with no source article
- * carries no policy and keeps the index rules alone.
+ * is not readable.
  */
 function portalKbArticleQuery(knex: Knex, principal: SearchAclPrincipal, tenant: string): Knex.QueryBuilder {
   const articles = tenantDb(knex, tenant).table('kb_articles as kb')
@@ -1206,9 +1206,8 @@ const verifyKbArticle: SearchVisibilityVerifier = async (knex, user, row) => {
   if (!hasClientAccess(user, 'kb_article', null)) return false;
   if (user.isInternal === false) {
     if (!user.tenant) return false;
-    if (!UUID_PATTERN.test(row.id)) return true;
-    const stored = await tenantDb(knex, user.tenant).table('kb_articles').select('article_id').where('article_id', row.id).first();
-    return !stored || Boolean(await portalKbArticleQuery(knex, user, user.tenant).where('kb.article_id', row.id).first());
+    if (!UUID_PATTERN.test(row.id)) return false;
+    return Boolean(await portalKbArticleQuery(knex, user, user.tenant).where('kb.article_id', row.id).first());
   }
   if (!user.tenant || restrictedAudienceReader(user) === undefined) return true;
   const article = await tenantScopedRoot<{ audience: string | null; client_scope: string | null }>(knex, user, 'kb_articles')
@@ -1391,7 +1390,8 @@ export function hasBuiltinSearchVisibility(type: SearchObjectType): boolean {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ADMIT_ALL: SqlFragment = { sql: 'TRUE', bindings: [] };
 const DENY_ALL: SqlFragment = { sql: 'FALSE', bindings: [] };
-const INDEX_OBJECT_UUID = "CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END";
+/** `s.object_id` as a uuid. Joins cast this side so the source table's id index stays usable. */
+export const INDEX_OBJECT_UUID = "CASE WHEN s.object_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.object_id::uuid END";
 
 /** The index row's source record still exists and, under a client restriction, belongs to an allowed client. */
 function liveSourceSql(
@@ -1483,16 +1483,12 @@ function defaultCompiler(objectType: SearchObjectType): VisibilityCompiler | und
         if (!hasClientAccess(principal, objectType, null)) return DENY_ALL;
         if (principal.isInternal === false) {
           if (!principal.tenant) return DENY_ALL;
-          const stored = tenantDb(knex, principal.tenant).table('kb_articles as kb')
-            .select('kb.article_id')
-            .whereRaw(`kb.article_id = ${INDEX_OBJECT_UUID}`)
-            .toSQL();
           const readable = portalKbArticleQuery(knex, principal, principal.tenant)
             .whereRaw(`kb.article_id = ${INDEX_OBJECT_UUID}`)
             .toSQL();
           return {
-            sql: `(NOT EXISTS (${stored.sql}) OR EXISTS (${readable.sql}))`,
-            bindings: [...stored.bindings, ...readable.bindings],
+            sql: `EXISTS (${readable.sql})`,
+            bindings: [...readable.bindings],
           };
         }
         return restrictedAudienceReader(principal) === undefined ? ADMIT_ALL : undefined;

@@ -968,28 +968,52 @@ describe('production search authorization PostgreSQL benchmark', () => {
         db.removeListener('query', captureVisibilityQuery);
       }
       expect(visibilityQueries.length).toBeGreaterThan(0);
+      // A portal request runs three kinds of statement over associations: the
+      // candidate prefilter (correlated predicates, one probe per candidate),
+      // the canonical check's batch reads, and the combined page/count statement.
+      const isCandidatePrefilter = (sql: string) => /as "auth_d"/i.test(sql);
+      const examined = (node: Record<string, unknown>) => Number(node['Actual Loops']) * (
+        Number(node['Actual Rows'])
+        + Number(node['Rows Removed by Filter'] ?? 0)
+        + Number(node['Rows Removed by Join Filter'] ?? 0));
       const associationPlanEvidence: Array<{ query: string; loops: number; rows: number }> = [];
+      let prefilterStatements = 0;
       for (const [index, query] of visibilityQueries.entries()) {
         const knexSql = query.sql.replace(/\$\d+/g, '?');
         const explained = await db.raw(`EXPLAIN (ANALYZE, FORMAT JSON) ${knexSql}`, query.bindings);
         const root = explained.rows[0]['QUERY PLAN'][0].Plan as Record<string, unknown>;
+        const prefilter = isCandidatePrefilter(query.sql);
+        if (prefilter) prefilterStatements += 1;
+        const associationLoops: number[] = [];
+        let documentRowsExamined = 0;
         const pending = [root];
         while (pending.length) {
           const node = pending.pop()!;
           if (node['Relation Name'] === 'document_associations') {
+            associationLoops.push(Number(node['Actual Loops']));
             associationPlanEvidence.push({
               query: `portal visibility query ${index + 1}`,
               loops: Number(node['Actual Loops']),
               rows: Number(node['Actual Rows']),
             });
           }
+          if (node['Relation Name'] === 'documents') documentRowsExamined += examined(node);
           if (Array.isArray(node.Plans)) pending.push(...node.Plans as Record<string, unknown>[]);
         }
+        const evidence = JSON.stringify({ query: index + 1, associationLoops, documentRowsExamined });
+        if (prefilter) {
+          // The index row is joined to its document by primary key. Casting the
+          // document id instead reads every document once per candidate.
+          expect(documentRowsExamined, evidence).toBeLessThanOrEqual(2 * documentIds.length);
+          expect(Math.max(...associationLoops), evidence).toBeLessThanOrEqual(documentIds.length);
+        } else {
+          // runSearchPage combines the page and count branches in one statement;
+          // each branch scans associations once, as does each batch read.
+          expect(associationLoops.length, evidence).toBe(/counts AS/i.test(query.sql) ? 2 : 1);
+          expect(associationLoops.every((loops) => loops === 1), evidence).toBe(true);
+        }
       }
-      // Portal documents are decided by the canonical per-record check over a SQL
-      // prefilter, so association scans are recorded as evidence rather than asserted
-      // to run once per statement.
-      expect(associationPlanEvidence.length).toBeGreaterThan(0);
+      expect(prefilterStatements).toBe(1);
       console.log(JSON.stringify({ document_visibility_plan_evidence: associationPlanEvidence }));
 
       const scenarios: Array<{ size: typeof sizes[number]; query: string }> = [
@@ -1058,9 +1082,14 @@ describe('production search authorization PostgreSQL benchmark', () => {
               statementCounts.push(statements);
               documentSourceStatements.push(documentReads);
               associationSourceStatements.push(associationReads);
-              if (context.name === 'unrestricted-internal') {
-                expect(documentReads, `${context.name}/${variant}/${scenario.size} document verification SELECTs`).toBe(0);
-                expect(associationReads, `${context.name}/${variant}/${scenario.size} association verification SELECTs`).toBe(0);
+              // Staff are admitted entirely in SQL. Portal requests read each batch of
+              // 100 candidates once: typeahead one batch, full search all of them.
+              const batches = context.name === 'unrestricted-internal' ? 0
+                : variant === 'typeahead' ? 1 : Math.ceil(scenario.size / 100);
+              expect(documentReads, `${context.name}/${variant}/${scenario.size} document verification SELECTs`).toBeLessThanOrEqual(batches);
+              expect(associationReads, `${context.name}/${variant}/${scenario.size} association verification SELECTs`).toBeLessThanOrEqual(3 * batches);
+              if (context.name === 'client-portal-scoped') {
+                expect(statements, `${context.name}/${variant}/${scenario.size} statements`).toBeLessThanOrEqual(30 + 5 * batches);
               }
             }
             expect(new Set(statementCounts).size, `${context.name}/${variant}/${scenario.size} deterministic SQL count`).toBe(1);
@@ -1115,9 +1144,12 @@ describe('production search authorization PostgreSQL benchmark', () => {
         }
       }
 
-      // Portal statement counts grow with the candidate batches the per-record check reads.
-      for (const context of ['unrestricted-internal']) {
-        for (const variant of ['typeahead', 'full']) {
+      // Only portal full search may grow: it reads every candidate in batches.
+      for (const [context, variants] of [
+        ['unrestricted-internal', ['typeahead', 'full']],
+        ['client-portal-scoped', ['typeahead']],
+      ] as const) {
+        for (const variant of variants) {
           const counts = measurements
             .filter((measurement) => measurement.scenario.toString().includes(`${context}-${variant}`))
             .map((measurement) => measurement.median_statements);
