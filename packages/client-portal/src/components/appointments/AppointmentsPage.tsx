@@ -138,7 +138,7 @@ export default function AppointmentsPage() {
     }
 
     return (
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-block flex flex-wrap gap-toolbar">
         {artifacts.map((artifact) => {
           if (artifact.artifact_type === 'transcript' && !artifact.document_id) {
             return null;
@@ -161,9 +161,9 @@ export default function AppointmentsPage() {
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-2" />
+                  <FileText className="h-4 w-4 mr-toolbar" />
                 ) : (
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                 )}
                 {label}
               </a>
@@ -208,7 +208,7 @@ export default function AppointmentsPage() {
               <Calendar className="h-3 w-3" />
               {display}
             </div>
-            <div className="flex items-center gap-1 text-gray-600 mt-1">
+            <div className="flex items-center gap-1 text-gray-600 mt-fact">
               <Clock className="h-3 w-3" />
               {record.requested_duration} {t('table.minutes')}
             </div>
@@ -246,7 +246,7 @@ export default function AppointmentsPage() {
               id={`appointment-row-actions-${value}`}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
               aria-label={t('table.rowActionsLabel', 'Row actions')}
             >
@@ -258,7 +258,7 @@ export default function AppointmentsPage() {
               id={`view-appointment-${value}`}
               onSelect={() => setSelectedAppointment(record)}
             >
-              <Eye className="mr-2 h-4 w-4" />
+              <Eye className="mr-toolbar h-4 w-4" />
               {t('table.viewDetails')}
             </DropdownMenuItem>
             {record.status === 'pending' && (
@@ -270,7 +270,7 @@ export default function AppointmentsPage() {
                     setIsRequestModalOpen(true);
                   }}
                 >
-                  <Pencil className="mr-2 h-4 w-4" />
+                  <Pencil className="mr-toolbar h-4 w-4" />
                   {t('table.edit')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -278,7 +278,7 @@ export default function AppointmentsPage() {
                   onSelect={() => setAppointmentToCancel(value)}
                   className="text-[rgb(var(--color-text-700))]"
                 >
-                  <Trash2 className="mr-2 h-4 w-4" />
+                  <Trash2 className="mr-toolbar h-4 w-4" />
                   {t('table.cancel')}
                 </DropdownMenuItem>
               </>
@@ -293,7 +293,7 @@ export default function AppointmentsPage() {
     return (
       <div className="flex justify-center items-center min-h-[400px]">
         <Spinner size="sm" />
-        <span className="ml-3 text-gray-600">{tCommon('common.loading')}</span>
+        <span className="ml-block text-gray-600">{tCommon('common.loading')}</span>
       </div>
     );
   }
@@ -454,7 +454,7 @@ export default function AppointmentsPage() {
                   </div>
                 </div>
                 {selectedAppointment.status === 'declined' && selectedAppointment.declined_reason && (
-                  <div className="mt-2 text-sm text-red-800">
+                  <div className="mt-fact text-sm text-red-800">
                     <strong>{t('details.reason')}:</strong> {selectedAppointment.declined_reason}
                   </div>
                 )}
@@ -503,7 +503,7 @@ export default function AppointmentsPage() {
                           : t('notAvailable', { defaultValue: 'N/A' });
                       })()}
                     </div>
-                    <div className="text-sm text-gray-600 mt-1">
+                    <div className="text-sm text-gray-600 mt-fact">
                       {selectedAppointment.requested_duration} {t('table.minutes')}
                     </div>
                   </div>
@@ -520,9 +520,9 @@ export default function AppointmentsPage() {
                         id="join-teams-meeting-client-portal-list"
                         type="button"
                         onClick={() => window.open(selectedAppointment.online_meeting_url!, '_blank', 'noopener,noreferrer')}
-                        className="mt-2"
+                        className="mt-head"
                       >
-                        <ExternalLink className="h-4 w-4 mr-2" />
+                        <ExternalLink className="h-4 w-4 mr-toolbar" />
                         {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                       </Button>
                       {renderOnlineMeetingArtifacts(

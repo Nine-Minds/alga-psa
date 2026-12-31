@@ -100,7 +100,7 @@ export default function ProjectPhasesSection({ projectId, showCompletion }: Proj
                 </div>
               )}
             </div>
-            <div className="flex gap-block text-sm text-[rgb(var(--color-text-600))] mt-2">
+            <div className="flex gap-block text-sm text-[rgb(var(--color-text-600))] mt-head">
               {phase.start_date && (
                 <div>
                   <span className="font-medium">{t('startDate', 'Start date')}:</span>{' '}

@@ -170,9 +170,9 @@ export function AppointmentRequestDetailsPage() {
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-2" />
+                  <FileText className="h-4 w-4 mr-toolbar" />
                 ) : (
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                 )}
                 {label}
               </a>
@@ -267,7 +267,7 @@ export function AppointmentRequestDetailsPage() {
                 </span>
               </div>
               {appointment.status === 'declined' && appointment.declined_reason && (
-                <div className="mt-2 text-sm text-red-800">
+                <div className="mt-fact text-sm text-red-800">
                   <strong>{t('details.reason', 'Reason')}:</strong> {appointment.declined_reason}
                 </div>
               )}
@@ -296,7 +296,7 @@ export function AppointmentRequestDetailsPage() {
                   <div className="text-sm text-gray-900">
                     {formatRequestedDateTime(appointment.requested_date, appointment.requested_time, appointment.requester_timezone)}
                   </div>
-                  <div className="text-sm text-gray-600 mt-1 flex items-center gap-1">
+                  <div className="text-sm text-gray-600 mt-fact flex items-center gap-1">
                     <Clock className="h-4 w-4" />
                     {appointment.requested_duration} {t('table.minutes', 'min')}
                   </div>
@@ -314,9 +314,9 @@ export function AppointmentRequestDetailsPage() {
                       id="join-teams-meeting-client-portal"
                       type="button"
                       onClick={() => window.open(appointment.online_meeting_url!, '_blank', 'noopener,noreferrer')}
-                      className="mt-2"
+                      className="mt-head"
                     >
-                      <ExternalLink className="h-4 w-4 mr-2" />
+                      <ExternalLink className="h-4 w-4 mr-toolbar" />
                       {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                     </Button>
                     {renderOnlineMeetingArtifacts()}

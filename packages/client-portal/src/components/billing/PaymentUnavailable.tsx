@@ -99,13 +99,13 @@ export function PaymentUnavailable({ code, invoiceId, retryable }: PaymentUnavai
           <div className="mt-block flex flex-col gap-field">
             {retryable && (
               <Button id="try-again-button" variant="default" onClick={handleTryAgain} disabled={retrying}>
-                <RefreshCw className="h-4 w-4 mr-2" />
+                <RefreshCw className="h-4 w-4 mr-toolbar" />
                 {t('paymentUnavailable.tryAgain', { defaultValue: 'Try again' })}
               </Button>
             )}
             <Button id="back-to-billing-button" variant="soft" asChild>
               <Link href={billingBackUrl(invoiceId)} id="back-to-billing-link">
-                <ArrowLeft className="h-4 w-4 mr-2" />
+                <ArrowLeft className="h-4 w-4 mr-toolbar" />
                 {t('paymentUnavailable.backToBilling', { defaultValue: 'Back to billing' })}
               </Link>
             </Button>

@@ -240,7 +240,7 @@ export default function ServicesSection() {
                       <div>
                         <h5 className="font-medium">{contractLine.name}</h5>
                         <p className="text-sm text-gray-600 mt-title">{contractLine.description}</p>
-                        <div className="mt-2">
+                        <div className="mt-fact">
                           <span className="text-sm font-medium">{contractLine.rate.displayAmount}</span>
                         </div>
                       </div>

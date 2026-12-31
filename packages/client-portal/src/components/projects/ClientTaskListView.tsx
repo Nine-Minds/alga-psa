@@ -401,7 +401,7 @@ export default function ClientTaskListView({
                 className="bg-white hover:bg-gray-50 cursor-pointer transition-colors"
                 onClick={() => togglePhase(phase.phase_id)}
               >
-                <div className="px-3 py-3">
+                <div className="p-tile">
                   <div className="flex items-start gap-toolbar">
                     <div className="pt-0.5 text-gray-400">
                       {isPhaseExpanded ? (
@@ -433,7 +433,7 @@ export default function ClientTaskListView({
 
                           {/* Phase dates - always show if available */}
                           {(phase.start_date || phase.end_date) && (
-                            <div className="flex items-center gap-block mt-2 text-sm text-gray-500">
+                            <div className="flex items-center gap-block mt-fact text-sm text-gray-500">
                               {phase.start_date && (
                                 <span className="flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
@@ -567,7 +567,7 @@ export default function ClientTaskListView({
                                               <div className="text-xs space-y-2">
                                                 {deps.predecessors.length > 0 && (
                                                   <div>
-                                                    <div className="font-medium text-gray-300 mb-1">{t('dependencies.dependsOn', 'Depends on')}:</div>
+                                                    <div className="font-medium text-gray-300 mb-label">{t('dependencies.dependsOn', 'Depends on')}:</div>
                                                     {deps.predecessors.map((d, i) => {
                                                       const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                                                       return (
@@ -583,7 +583,7 @@ export default function ClientTaskListView({
                                                 )}
                                                 {deps.successors.length > 0 && (
                                                   <div>
-                                                    <div className="font-medium text-gray-300 mb-1">{t('dependencies.blocks', 'Blocks')}:</div>
+                                                    <div className="font-medium text-gray-300 mb-label">{t('dependencies.blocks', 'Blocks')}:</div>
                                                     {deps.successors.map((d, i) => {
                                                       const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                                                       return (
@@ -618,7 +618,7 @@ export default function ClientTaskListView({
                                           content={
                                             task.checklist_items && task.checklist_items.length > 0 ? (
                                               <div className="text-xs space-y-fact max-w-xs">
-                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.checklistItems', 'Checklist items')}:</div>
+                                                <div className="font-medium text-gray-300 mb-label">{t('tasks.checklistItems', 'Checklist items')}:</div>
                                                 {task.checklist_items.map((item: { item_name: string; completed: boolean }, i: number) => (
                                                   <div key={i} className="flex items-center gap-1.5">
                                                     <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
@@ -675,7 +675,7 @@ export default function ClientTaskListView({
                                           <Tooltip
                                             content={
                                               <div className="text-xs space-y-fact">
-                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.additionalAgents', 'Additional agents')}:</div>
+                                                <div className="font-medium text-gray-300 mb-label">{t('tasks.additionalAgents', 'Additional agents')}:</div>
                                                 {task.additional_agents.map((agent, i) => (
                                                   <div key={i} className="flex items-center gap-toolbar">
                                                     <UserAvatar

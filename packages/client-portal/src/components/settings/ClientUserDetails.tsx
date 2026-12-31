@@ -483,7 +483,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
         {/* Admin Password Reset Section - shown for users with permission when viewing other users */}
         {canResetPassword && !isOwnProfile && (
           <Card className="mt-block">
-            <div className="p-4">
+            <div className="p-tile">
               <button
                 type="button"
                 onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}

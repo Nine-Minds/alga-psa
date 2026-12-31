@@ -118,8 +118,8 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
               {servicePeriodSummary ? (
                 <div className="mb-block rounded-md bg-slate-50 p-tile text-left">
                   <p className="text-sm font-medium text-slate-900">{t('billing.paymentSuccess.servicePeriod.title', { defaultValue: 'Service period summary' })}</p>
-                  <p className="mt-1 text-sm text-slate-600">{servicePeriodSummary}</p>
-                  <p className="mt-2 text-sm text-slate-600">
+                  <p className="mt-fact text-sm text-slate-600">{servicePeriodSummary}</p>
+                  <p className="mt-fact text-sm text-slate-600">
                     {t('billing.paymentSuccess.servicePeriod.description', { defaultValue: "This summary comes from the invoice's recurring detail periods, not from invoice-header billing dates alone." })}
                   </p>
                 </div>
@@ -158,7 +158,7 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
           <div className="mt-block flex flex-col gap-field">
             <Button id="back-to-billing-button" variant="soft" asChild>
               <Link href="/client-portal/billing" id="back-to-billing-button">
-                <ArrowLeft className="h-4 w-4 mr-2" />
+                <ArrowLeft className="h-4 w-4 mr-toolbar" />
                 {t('billing.paymentSuccess.actions.backToBilling', { defaultValue: 'Back to billing' })}
               </Link>
             </Button>
@@ -169,7 +169,7 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
                   href={`/client-portal/billing/invoices/${invoiceId}`}
                   id="view-invoice-button"
                 >
-                  <FileText className="h-4 w-4 mr-2" />
+                  <FileText className="h-4 w-4 mr-toolbar" />
                   {t('billing.paymentSuccess.actions.viewInvoice', { defaultValue: 'View invoice' })}
                 </Link>
               </Button>

@@ -143,10 +143,10 @@ export default function ClientKBArticleView({
           const headingElements = { 1: 'h1', 2: 'h2', 3: 'h3', 4: 'h4', 5: 'h5', 6: 'h6' } as const;
           const tag = headingElements[level as keyof typeof headingElements] || 'h2';
           const headingClasses: Record<number, string> = {
-            1: 'text-2xl font-bold mb-4 mt-6',
-            2: 'text-xl font-semibold mb-3 mt-5',
-            3: 'text-lg font-medium mb-2 mt-4',
-            4: 'text-base font-medium mb-2 mt-3',
+            1: 'text-2xl font-bold mb-head mt-block',
+            2: 'text-xl font-semibold mb-head mt-block',
+            3: 'text-lg font-medium mb-head mt-block',
+            4: 'text-base font-medium mb-head mt-block',
           };
           const children = node.content?.map((child: any, i: number) => renderText(child, i)) || '';
           return React.createElement(tag, { key, className: headingClasses[level] || headingClasses[2] }, children);
@@ -530,7 +530,7 @@ export default function ClientKBArticleView({
                   disabled={isSubmittingFeedback}
                   className="min-w-24"
                 >
-                  <ThumbsUp className="w-4 h-4 mr-2" />
+                  <ThumbsUp className="w-4 h-4 mr-toolbar" />
                   {t('kb.yes', 'Yes')}
                   <span className="ml-2 text-muted-foreground">
                     ({article.helpful_count})
@@ -543,7 +543,7 @@ export default function ClientKBArticleView({
                   disabled={isSubmittingFeedback}
                   className="min-w-24"
                 >
-                  <ThumbsDown className="w-4 h-4 mr-2" />
+                  <ThumbsDown className="w-4 h-4 mr-toolbar" />
                   {t('kb.no', 'No')}
                   <span className="ml-2 text-muted-foreground">
                     ({article.not_helpful_count})

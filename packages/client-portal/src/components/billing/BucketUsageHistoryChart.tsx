@@ -87,7 +87,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
       </div>
 
       {/* Bar chart */}
-      <div className="space-y-2">
+      <div className="space-y-fact">
         {sortedData.map((period, index) => {
           const percentage = Math.round(period.percentage_used);
           const barColor = percentage >= 90 ? 'bg-destructive' :
@@ -97,7 +97,7 @@ const BucketUsageHistoryChart: React.FC<BucketUsageHistoryChartProps> = React.me
 
           return (
             <div key={`${period.period_start}-${period.period_end}`} className="relative">
-              <div className="flex items-center gap-toolbar mb-1">
+              <div className="flex items-center gap-toolbar mb-fact">
                 <span className="text-xs text-gray-600 w-20">
                   {formatDayMonth(period.period_start)}
                 </span>

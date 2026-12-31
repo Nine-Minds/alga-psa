@@ -472,7 +472,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
           <div className="grid grid-cols-2 gap-block">
             <div>
               <p className="text-sm font-medium text-gray-500">{t('invoice.number', 'Invoice #')}</p>
-              <p className="mt-1 inline-flex items-center gap-toolbar">
+              <p className="mt-fact inline-flex items-center gap-toolbar">
                 {invoice.invoice_number}
                 {(invoice.invoice_type === 'credit_note' || invoice.total < 0) && (
                   <Badge variant="secondary">{t('invoice.creditNote', 'Credit note')}</Badge>
@@ -484,15 +484,15 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
             </div>
             <div>
               <p className="text-sm font-medium text-gray-500">{t('invoice.date', 'Invoice date')}</p>
-              <p className="mt-1">{formatDate(invoice.invoice_date)}</p>
+              <p className="mt-fact">{formatDate(invoice.invoice_date)}</p>
             </div>
             <div>
               <p className="text-sm font-medium text-gray-500">{t('invoice.amount', 'Amount')}</p>
-              <p className="mt-1">{formatCurrency(invoice.total, invoice.currencyCode)}</p>
+              <p className="mt-fact">{formatCurrency(invoice.total, invoice.currencyCode)}</p>
             </div>
             <div>
               <p className="text-sm font-medium text-gray-500">{t('invoice.currency', 'Currency')}</p>
-              <p className="mt-1">{invoice.currencyCode}</p>
+              <p className="mt-fact">{invoice.currencyCode}</p>
             </div>
             <div>
               <p className="text-sm font-medium text-gray-500">{t('invoice.status', 'Status')}</p>
@@ -517,11 +517,11 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
             </div>
             <div>
               <p className="text-sm font-medium text-gray-500">{t('invoice.manualInvoice', 'Manual invoice')}</p>
-              <p className="mt-1">{invoice.is_manual ? tCommon('common.yes', 'Yes') : tCommon('common.no', 'No')}</p>
+              <p className="mt-fact">{invoice.is_manual ? tCommon('common.yes', 'Yes') : tCommon('common.no', 'No')}</p>
             </div>
             <div>
               <p className="text-sm font-medium text-gray-500">{t('invoice.credits', 'Credits')}</p>
-              <p className="mt-1">{formatCurrency(invoice.credit_applied, invoice.currencyCode)}</p>
+              <p className="mt-fact">{formatCurrency(invoice.credit_applied, invoice.currencyCode)}</p>
             </div>
           </div>
 
@@ -565,7 +565,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
                           <div className="text-xs uppercase tracking-wide text-gray-500">
                             {t('invoices.locations.subtotal', { defaultValue: 'Location subtotal' })}
                           </div>
-                          <div className="mt-1 font-semibold">
+                          <div className="mt-label font-semibold">
                             {formatCurrency(subtotal, invoice.currencyCode)}
                           </div>
                         </div>
@@ -746,7 +746,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
   const footer = (
     <div className="flex justify-end space-x-toolbar">
       <Button id="close-invoice-dialog-button" variant="outline" onClick={onClose}>
-        <X className="mr-2 h-4 w-4" />
+        <X className="mr-toolbar h-4 w-4" />
         {tCommon('actions.close', { defaultValue: 'Close' })}
       </Button>
       <Button
@@ -755,7 +755,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         disabled={!invoice || isSendingEmail}
         onClick={handleSendEmail}
       >
-        <Mail className="mr-2 h-4 w-4" />
+        <Mail className="mr-toolbar h-4 w-4" />
         {isSendingEmail ? t('invoice.sending', { defaultValue: 'Sending...' }) : t('invoice.sendEmailShort', { defaultValue: 'Send email' })}
       </Button>
       <Button
@@ -763,7 +763,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         disabled={!invoice || isDownloading}
         onClick={handleDownloadPdf}
       >
-        <Download className="mr-2 h-4 w-4" />
+        <Download className="mr-toolbar h-4 w-4" />
         {isDownloading ? t('invoice.preparing', { defaultValue: 'Preparing...' }) : tCommon('actions.download', { defaultValue: 'Download' })}
       </Button>
     </div>

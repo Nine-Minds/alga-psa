@@ -473,7 +473,7 @@ export function ClientDashboard({
           <div className={`text-xs font-medium uppercase tracking-wider ${heroTextMutedClass}`}>
             {t('dashboard.welcomeBack', 'Welcome back')}
           </div>
-          <h2 className={`mt-1 text-2xl font-semibold ${heroTextClass}`} style={{ color: heroTextColor }}>
+          <h2 className={`mt-label text-2xl font-semibold ${heroTextClass}`} style={{ color: heroTextColor }}>
             {greeting}{firstName ? `, ${firstName}` : ''}! <span aria-hidden>👋</span>
           </h2>
           <p className={`mt-head text-sm ${heroTextSubtleClass}`}>
@@ -659,7 +659,7 @@ export function ClientDashboard({
                       <div className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
                         {appointment.service_name}
                       </div>
-                      <div className="mt-1 flex items-center gap-1 text-xs text-[rgb(var(--color-text-600))]">
+                      <div className="mt-fact flex items-center gap-1 text-xs text-[rgb(var(--color-text-600))]">
                         <Clock className="h-3 w-3" />
                         {dt
                           ? formatDate(dt, { hour: '2-digit', minute: '2-digit' })

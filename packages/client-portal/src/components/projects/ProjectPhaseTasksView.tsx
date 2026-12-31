@@ -287,7 +287,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
                         {/* Phase Dates - only if phases are shown */}
                         {showPhases && (phase.start_date || phase.end_date) && (
-                          <div className="flex items-center gap-block mt-2 text-sm text-gray-500">
+                          <div className="flex items-center gap-block mt-fact text-sm text-gray-500">
                             {phase.start_date && (
                               <span className="flex items-center gap-1">
                                 <Calendar className="w-3.5 h-3.5" />

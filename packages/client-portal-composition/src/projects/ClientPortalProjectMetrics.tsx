@@ -32,8 +32,8 @@ export function ClientPortalProjectMetrics({ projectId, showBudgetHours = false 
   }, [projectId]);
 
   const gridClass = showBudgetHours
-    ? 'grid grid-cols-1 md:grid-cols-2 gap-6 mb-6'
-    : 'grid grid-cols-1 gap-6 mb-6';
+    ? 'grid grid-cols-1 md:grid-cols-2 gap-block mb-block'
+    : 'grid grid-cols-1 gap-block mb-block';
 
   if (loading) {
     return (

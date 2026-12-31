@@ -75,12 +75,12 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           <p className="text-sm font-medium text-gray-500">{t('currentContractLine')}</p>
           {contractLine ? (
             <>
-              <p className="mt-2 text-3xl font-semibold">{contractLine.contract_line_name}</p>
+              <p className="mt-label text-3xl font-semibold">{contractLine.contract_line_name}</p>
               <p className="mt-title text-sm text-gray-500">{formatBilledCadence(t, billedCadence)}</p>
-              <p className="mt-2 text-sm text-gray-500">{cadenceOwnerDescription}</p>
+              <p className="mt-fact text-sm text-gray-500">{cadenceOwnerDescription}</p>
             </>
           ) : !isLoading ? (
-            <p className="mt-2 text-lg text-muted-foreground">{tCommon('common.noData')}</p>
+            <p className="mt-fact text-lg text-muted-foreground">{tCommon('common.noData')}</p>
           ) : (
             <>
               <Skeleton className="mt-2 h-8 w-3/4" />
@@ -151,23 +151,23 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           <p className="text-sm font-medium text-gray-500">{t('nextInvoice')}</p>
           {nextInvoice ? (
             <>
-              <p className="mt-2 text-3xl font-semibold">
+              <p className="mt-label text-3xl font-semibold">
                 {formatCurrency(nextInvoice.total_amount ?? 0, nextInvoice.currencyCode)}
               </p>
               <p className="mt-title text-sm text-gray-500">
                 {nextInvoice.due_date ? t('invoice.dueDateText', { date: formatDate(nextInvoice.due_date) }) : t('invoice.noDueDate')}
               </p>
               {nextInvoiceServicePeriodSummary ? (
-                <p className="mt-2 text-sm text-gray-500">
+                <p className="mt-fact text-sm text-gray-500">
                   {t('invoice.servicePeriod', 'Service period')}: {nextInvoiceServicePeriodSummary}
                 </p>
               ) : nextInvoiceFinancialArtifactSummary ? (
-                <p className="mt-2 text-sm text-gray-500">{nextInvoiceFinancialArtifactSummary}</p>
+                <p className="mt-fact text-sm text-gray-500">{nextInvoiceFinancialArtifactSummary}</p>
               ) : null}
             </>
           ) : invoices.length > 0 ? (
             // All invoices are paid/cancelled
-            <p className="mt-2 text-lg text-gray-500">{t('invoice.allPaid')}</p>
+            <p className="mt-fact text-lg text-gray-500">{t('invoice.allPaid')}</p>
           ) : (
             <>
               <Skeleton className="mt-2 h-8 w-3/4" />
@@ -217,7 +217,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
                 })}
               </p>
               {pendingQuotes[0] && (
-                <p className="mt-2 text-sm text-gray-500 truncate">
+                <p className="mt-fact text-sm text-gray-500 truncate">
                   {pendingQuotes[0].title || pendingQuotes[0].quote_number}
                   {pendingQuotes[0].total_amount != null
                     ? ` — ${formatCurrency(pendingQuotes[0].total_amount, pendingQuotes[0].currency_code || 'USD')}`
@@ -226,7 +226,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
               )}
             </>
           ) : (
-            <p className="mt-2 text-lg text-gray-500">{t('quotes.noPending', 'No pending quotes')}</p>
+            <p className="mt-fact text-lg text-gray-500">{t('quotes.noPending', 'No pending quotes')}</p>
           )}
         </div>
         <ScrollText className="h-5 w-5 text-gray-400" />
@@ -248,7 +248,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
 
   return (
     <>
-      <div id="billing-overview-content" className="space-y-block py-4">
+      <div id="billing-overview-content" className="space-y-block">
         <div className="grid gap-block md:grid-cols-2 lg:grid-cols-3">
           {planCard}
           {invoiceCard}

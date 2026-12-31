@@ -127,12 +127,12 @@ export default function HourBlocksCard() {
                       </p>
                     )}
                     {block.valid_from && (
-                      <p id={`hour-block-valid-from-${block.block_id}`} className="mt-1 text-xs text-gray-500">
+                      <p id={`hour-block-valid-from-${block.block_id}`} className="mt-fact text-xs text-gray-500">
                         {t('hourBlocks.validFrom', { date: formatDate(block.valid_from), defaultValue: 'Valid from {{date}}' })}
                       </p>
                     )}
                     {block.expiration_date && (
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-fact text-xs text-gray-500">
                         {t('hourBlocks.expires', { date: formatDate(block.expiration_date), defaultValue: 'Expires {{date}}' })}
                       </p>
                     )}
@@ -147,7 +147,7 @@ export default function HourBlocksCard() {
               <p className="text-sm font-medium text-gray-500">
                 {t('hourBlocks.recentBurn', 'Recent usage')}
               </p>
-              <ul className="mt-2 space-y-fact">
+              <ul className="mt-head space-y-fact">
                 {burnHistory.slice(0, 5).map((entry) => (
                   <li key={entry.allocation_id} className="flex items-center justify-between gap-toolbar text-sm text-gray-600">
                     <span className="truncate">

@@ -92,7 +92,7 @@ const BucketUsageChart: React.FC<BucketUsageChartProps> = React.memo(({ bucketDa
           </div>
         )}
 
-        <div className="mt-2 flex justify-between items-center mb-1">
+        <div className="mt-fact flex justify-between items-center mb-fact">
           <span className="text-sm font-medium">{t('bucket.usage', 'Usage')}</span>
           <span className={`text-sm font-medium ${meterColors.text}`}>
             {percentage}%

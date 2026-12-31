@@ -142,7 +142,7 @@ export default function ProjectTasksSection({
               {/* Phase Header */}
               <button
                 onClick={() => togglePhase(phase.phase_id)}
-                className="w-full flex items-center justify-between p-3 hover:bg-gray-50 transition-colors"
+                className="w-full flex items-center justify-between p-tile hover:bg-gray-50 transition-colors"
               >
                 <div className="flex items-center gap-toolbar">
                   <svg

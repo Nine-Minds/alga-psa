@@ -172,7 +172,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
               disabled={isExportBlocked || hoursByService.length === 0}
               onClick={handleExportCsv}
             >
-              <Download className="h-4 w-4 mr-2" />
+              <Download className="h-4 w-4 mr-toolbar" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
             <PrintButton
@@ -188,7 +188,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
   ), [dateRange, handleDateRangeChange, handleExportCsv, hoursByService.length, isExportBlocked, t]);
 
   return (
-    <div id="hours-service-content" className="py-4">
+    <div id="hours-service-content">
       {dateFilterCard}
       
       {isHoursLoading ? (

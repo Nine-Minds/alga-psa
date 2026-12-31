@@ -352,7 +352,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
                       {t('quotes.locations.groupHeading', { defaultValue: 'Location' })}
                     </div>
                     {group.location?.location_name ? (
-                      <div className="mt-1 font-medium">{group.location.location_name}</div>
+                      <div className="mt-label font-medium">{group.location.location_name}</div>
                     ) : null}
                     {addressLines.length > 0 ? (
                       <div className="text-xs text-muted-foreground whitespace-pre-line">
@@ -368,7 +368,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
                     <div className="text-xs uppercase tracking-wide text-muted-foreground">
                       {t('quotes.locations.subtotal', { defaultValue: 'Location subtotal' })}
                     </div>
-                    <div className="mt-1 font-semibold">
+                    <div className="mt-label font-semibold">
                       {formatCurrency(subtotal, quote.currency_code)}
                     </div>
                   </div>
@@ -400,19 +400,19 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
         <div className="grid gap-block sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <p className="text-xs font-medium uppercase text-muted-foreground">{t('quotes.detail.quoteDate', { defaultValue: 'Quote date' })}</p>
-            <p className="mt-1 text-sm">{formatDateOnly(quote.quote_date)}</p>
+            <p className="mt-label text-sm">{formatDateOnly(quote.quote_date)}</p>
           </div>
           <div>
             <p className="text-xs font-medium uppercase text-muted-foreground">{t('quotes.detail.validUntil', { defaultValue: 'Valid until' })}</p>
-            <p className="mt-1 text-sm">{formatDateOnly(quote.valid_until)}</p>
+            <p className="mt-label text-sm">{formatDateOnly(quote.valid_until)}</p>
           </div>
           <div>
             <p className="text-xs font-medium uppercase text-muted-foreground">{t('quotes.detail.poNumber', { defaultValue: 'PO number' })}</p>
-            <p className="mt-1 text-sm">{quote.po_number || '—'}</p>
+            <p className="mt-label text-sm">{quote.po_number || '—'}</p>
           </div>
           <div>
             <p className="text-xs font-medium uppercase text-muted-foreground">{t('quotes.detail.total', { defaultValue: 'Total' })}</p>
-            <p className="mt-1 text-lg font-semibold">
+            <p className="mt-label text-lg font-semibold">
               {formatCurrency(totals.totalAmount, quote.currency_code)}
             </p>
           </div>
@@ -517,7 +517,7 @@ export const QuoteDocumentView: React.FC<QuoteDocumentViewProps> = ({
               href={pdfHref}
               className="inline-flex items-center text-sm font-medium text-primary-600 hover:underline"
             >
-              <Download className="mr-2 h-4 w-4" />
+              <Download className="mr-toolbar h-4 w-4" />
               {t('quotes.detail.downloadPdf', { defaultValue: 'Download PDF' })}
             </a>
           )}

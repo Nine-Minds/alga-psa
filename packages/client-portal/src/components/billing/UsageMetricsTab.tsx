@@ -260,7 +260,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
               }
               onClick={handleExportCsv}
             >
-              <Download className="h-4 w-4 mr-2" />
+              <Download className="h-4 w-4 mr-toolbar" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
             <PrintButton
@@ -284,12 +284,12 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
   ]);
 
   return (
-    <div id="usage-metrics-content" className="py-4 space-y-block">
+    <div id="usage-metrics-content" className="space-y-block">
       {/* Bucket Usage History Section */}
       {bucketUsageHistory.length > 0 && (
         <div>
           <div className="flex items-center mb-head">
-            <Clock className="h-5 w-5 text-blue-600 mr-2" />
+            <Clock className="h-5 w-5 text-blue-600 mr-toolbar" />
             <h3 className="text-lg font-medium">{t('billing.usageMetrics.bucketHistoryTitle', { defaultValue: 'Bucket hours usage history' })}</h3>
           </div>
           {isBucketHistoryLoading ? (
@@ -315,7 +315,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
       {/* Usage Metrics Table Section */}
       <div>
         <div className="flex items-center mb-head">
-          <BarChart className="h-5 w-5 text-blue-600 mr-2" />
+          <BarChart className="h-5 w-5 text-blue-600 mr-toolbar" />
           <h3 className="text-lg font-medium">{t('billing.usageMetrics.title', { defaultValue: 'Usage metrics' })}</h3>
         </div>
         {dateFilterCard}

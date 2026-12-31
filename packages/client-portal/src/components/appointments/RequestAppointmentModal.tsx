@@ -473,7 +473,7 @@ export function RequestAppointmentModal({
       return (
         <div className="flex flex-col items-center justify-center py-empty">
           <CheckCircle2 className="h-16 w-16 text-green-500 mb-head" />
-          <p className="text-lg font-medium text-[rgb(var(--color-text-900))] mb-2">{successMessage}</p>
+          <p className="text-lg font-medium text-[rgb(var(--color-text-900))] mb-fact">{successMessage}</p>
           <p className="text-sm text-[rgb(var(--color-text-600))]">
             {isEditMode
               ? t('messages.updateSuccessDetail')
@@ -515,12 +515,12 @@ export function RequestAppointmentModal({
                   <AlertTitle>{selectedService.service_name}</AlertTitle>
                   <AlertDescription>
                     {serviceChosenByMsp && (
-                      <p className="mb-2 font-medium" id="appointment-service-readonly">
+                      <p className="mb-fact font-medium" id="appointment-service-readonly">
                         {t('step1.serviceReadOnlyLabel')}
                       </p>
                     )}
                     {selectedService.description && (
-                      <p className="mb-2">{selectedService.description}</p>
+                      <p className="mb-head">{selectedService.description}</p>
                     )}
                     {selectedService.service_type && (
                       <div className="flex items-center gap-toolbar">
@@ -565,7 +565,7 @@ export function RequestAppointmentModal({
                 </p>
               )}
 
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                 {t('step1.ticketHint')}
               </p>
             </div>
@@ -668,7 +668,7 @@ export function RequestAppointmentModal({
                           <Clock className="h-3 w-3" />
                           {slot.time}
                         </div>
-                        <div className="text-xs mt-1">
+                        <div className="text-xs mt-fact">
                           {slot.duration} {t('step3.minutes')}
                         </div>
                       </button>

@@ -64,7 +64,7 @@ export default function ProjectBillingSummarySection({ projectId }: ProjectBilli
         {/* Schedule */}
         {summary.entries.length > 0 && (
           <div>
-            <p className="text-sm font-medium text-gray-700 mb-2">
+            <p className="text-sm font-medium text-gray-700 mb-head">
               {t('billing.paymentSchedule', 'Payment schedule')}
             </p>
             <ul className="divide-y divide-gray-100 border border-gray-100 rounded-md">

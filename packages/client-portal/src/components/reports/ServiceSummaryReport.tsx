@@ -271,7 +271,7 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
                   {t('reports.serviceSummary.empty.noBuckets', { defaultValue: 'You have no prepaid hour pools.' })}
                 </p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-fact">
                   {report.buckets.map((row) => (
                     <li key={row.bucketKey} className="flex flex-wrap justify-between gap-toolbar text-sm">
                       <span className="text-[rgb(var(--color-text-700))]">

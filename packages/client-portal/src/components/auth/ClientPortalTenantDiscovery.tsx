@@ -82,7 +82,7 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
           </CardHeader>
           <CardContent className="space-y-field">
             <div className="text-sm text-gray-600 text-center">
-              <p className="mb-2">{t('auth.tenantDiscovery.sent.noEmailReceived', "Didn't receive an email?")}</p>
+              <p className="mb-head">{t('auth.tenantDiscovery.sent.noEmailReceived', "Didn't receive an email?")}</p>
               <ul className="list-disc list-inside text-left space-y-fact">
                 <li>{t('auth.tenantDiscovery.sent.checkSpam', 'Check your spam folder')}</li>
                 <li>{t('auth.tenantDiscovery.sent.verifyAddress', 'Verify the email address is correct')}</li>
@@ -142,12 +142,12 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
             >
               {isSubmitting ? (
                 <>
-                  <Mail className="w-4 h-4 mr-2 animate-pulse" />
+                  <Mail className="w-4 h-4 mr-toolbar animate-pulse" />
                   {t('auth.tenantDiscovery.submitting', 'Sending...')}
                 </>
               ) : (
                 <>
-                  <Mail className="w-4 h-4 mr-2" />
+                  <Mail className="w-4 h-4 mr-toolbar" />
                   {t('auth.tenantDiscovery.submit', 'Send login links')}
                 </>
               )}

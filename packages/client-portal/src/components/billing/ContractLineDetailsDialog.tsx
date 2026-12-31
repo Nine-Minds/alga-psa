@@ -68,19 +68,19 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
         <div className="grid grid-cols-2 gap-block">
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.name')}</p>
-            <p className="mt-1">{contractLine.contract_line_name}</p>
+            <p className="mt-fact">{contractLine.contract_line_name}</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.frequency')}</p>
-            <p className="mt-1">{formatBilledCadence(t, billedCadence)}</p>
+            <p className="mt-fact">{formatBilledCadence(t, billedCadence)}</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.startDate')}</p>
-            <p className="mt-1">{formatDate(contractLine.start_date)}</p>
+            <p className="mt-fact">{formatDate(contractLine.start_date)}</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.endDate')}</p>
-            <p className="mt-1">{contractLine.end_date ? formatDate(contractLine.end_date) : t('contractLine.noEndDate')}</p>
+            <p className="mt-fact">{contractLine.end_date ? formatDate(contractLine.end_date) : t('contractLine.noEndDate')}</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.status')}</p>
@@ -90,24 +90,24 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.cadenceOwner', 'Cadence owner')}</p>
-            <p className="mt-1">{cadenceOwnerLabel}</p>
+            <p className="mt-fact">{cadenceOwnerLabel}</p>
           </div>
           {billingTimingLabel ? (
             <div>
               <p className="text-sm font-medium text-gray-500">{t('contractLine.billingTiming', 'Billing timing')}</p>
-              <p className="mt-1">{billingTimingLabel}</p>
+              <p className="mt-fact">{billingTimingLabel}</p>
             </div>
           ) : null}
           {contractLine.custom_rate !== undefined && (
             <div>
               <p className="text-sm font-medium text-gray-500">{t('contractLine.customRate')}</p>
-              <p className="mt-1">{fmt(contractLine.custom_rate, contractLine.currency_code)}</p>
+              <p className="mt-fact">{fmt(contractLine.custom_rate, contractLine.currency_code)}</p>
             </div>
           )}
           {(contractLine.service_category_name || contractLine.service_category) && (
             <div>
               <p className="text-sm font-medium text-gray-500">{t('contractLine.serviceCategory')}</p>
-              <p className="mt-1">{contractLine.service_category_name || contractLine.service_category}</p>
+              <p className="mt-fact">{contractLine.service_category_name || contractLine.service_category}</p>
             </div>
           )}
         </div>
@@ -119,7 +119,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
               expiry: contractLine.end_date ? t('contractLine.expiresOn', { date: formatDate(contractLine.end_date) }) : t('contractLine.noExpiry')
             })}
           </p>
-          <p className="mt-2 text-sm text-gray-500">{cadenceOwnerDescription}</p>
+          <p className="mt-fact text-sm text-gray-500">{cadenceOwnerDescription}</p>
         </div>
       </div>
     );
@@ -152,7 +152,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
       footer={
         <div className="flex justify-end space-x-toolbar">
           <Button id="close-contract-line-dialog-button" variant="outline" onClick={onClose}>
-            <X className="mr-2 h-4 w-4" />
+            <X className="mr-toolbar h-4 w-4" />
             {tCommon('common.close')}
           </Button>
         </div>

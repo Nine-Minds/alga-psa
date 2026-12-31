@@ -561,12 +561,12 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
             <p className="text-sm text-gray-500">
               {t('noDocuments', 'No documents attached')}
             </p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-400 mt-fact">
               {t('uploadHint', 'Upload files to share with this task')}
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-board-card">
             {documents.map((doc) => (
               <DocumentCard key={doc.document_id} doc={doc} showFullDetails={true} />
             ))}

@@ -143,7 +143,7 @@ export function ClientEquipmentPage() {
       kind: 'name',
       render: (_value: string, row: Row) => (
         <div>
-          <div className="flex flex-wrap items-center gap-2 font-medium">
+          <div className="flex flex-wrap items-center gap-toolbar font-medium">
             {row.name}
             {row.is_loaner && <Badge variant="info">{t('equipment.loaner', 'Loaner')}</Badge>}
           </div>
@@ -172,7 +172,7 @@ export function ClientEquipmentPage() {
       kind: 'status',
       keep: 1,
       render: (_value: string | null, row: Row) => (
-        <span className="flex flex-wrap items-center gap-2">
+        <span className="flex flex-wrap items-center gap-toolbar">
           {dueText(row.expected_checkin_at)}
           {row.is_overdue && <Badge variant="error">{t('equipment.overdue', 'Overdue')}</Badge>}
         </span>
@@ -309,7 +309,7 @@ export function ClientEquipmentPage() {
         {deciding && (
           <div className="space-y-field">
             <div>
-              <div className="mb-1 text-sm font-medium">{t('equipment.dialog.agreementLabel', 'Agreement')}</div>
+              <div className="mb-label text-sm font-medium">{t('equipment.dialog.agreementLabel', 'Agreement')}</div>
               <div
                 className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded border border-[rgb(var(--color-border-200))] p-tile text-sm"
                 data-testid="client-portal-equipment-agreement"

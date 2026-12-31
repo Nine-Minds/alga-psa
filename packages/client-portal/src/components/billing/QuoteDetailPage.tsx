@@ -290,7 +290,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
             onClick={() => void handleDownloadPdf()}
             disabled={isDownloadingPdf}
           >
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="mr-toolbar h-4 w-4" />
             {isDownloadingPdf
               ? t('quotes.detail.downloading', { defaultValue: 'Downloading...' })
               : t('quotes.detail.downloadPdf', { defaultValue: 'Download PDF' })}
