@@ -30,7 +30,7 @@ const STEP_MAPPING_TYPES: string[] = Object.values(adjustmentStepMappings);
 
 export type AdjustmentOwnershipClaim = { operationId: string; step: AdjustmentAccountingStep; reference: string };
 
-function referenceStep(reference: string, application: boolean): AdjustmentAccountingStep {
+export function referenceStep(reference: string, application: boolean): AdjustmentAccountingStep {
   if (reference.startsWith('cash-note-refund:')) return 'cash_note_refund';
   if (application) return reference.includes(':') ? 'credit_restoration' : 'credit_application';
   return 'correction';
@@ -496,7 +496,7 @@ export async function filterEchoes(
       if (mappedOwners.length !== matches.length || mappedOwners.some(({ claim }) =>
         claim.operationId !== referenceClaim.operationId || claim.step !== step || claim.reference !== reference)) {
         await review(change, {
-          organisation, conflictingOwners: {
+          organisation, previousVersion: matches.length === 1 ? matches[0].metadata?.syncToken : null, conflictingOwners: {
             mapped: mappedOwners.map(({ owner }) => owner), reference: referenceOwner,
             mappedClaims: mappedOwners.map(({ claim }) => claim), referenceClaim,
           },
