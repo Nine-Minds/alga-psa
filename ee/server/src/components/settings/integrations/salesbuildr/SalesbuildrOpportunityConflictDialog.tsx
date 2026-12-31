@@ -69,7 +69,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
   const complete = open.length > 0 && open.every((entry) => choices[entry.item]) && (!losing || Boolean(lossReason));
 
   async function apply() {
-    if (!view) return;
+    if (!view || !complete || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -131,7 +131,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
           saveLabel={t('integrations.salesbuildr.conflict.apply')}
           onCancel={onClose}
           isSaving={busy}
-          saveDisabled={!complete}
+          saveDisabled={open.length === 0}
         />
       )}
     >
@@ -170,15 +170,16 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
                       </p>
                     )}
                     {needsChoice ? (
-                      <RadioGroup
-                        id={`salesbuildr-conflict-${item}`}
-                        name={`salesbuildr-conflict-${item}`}
-                        label={label}
-                        value={choices[item]}
-                        disabled={busy}
-                        onChange={(value) => setChoices((current) => ({ ...current, [item]: value as SalesbuildrConflictChoice }))}
-                        options={optionsFor(entry)}
-                      />
+                      <FormField label={label} required error={choices[item] ? null : t('common:form.missing.selectOption')}>
+                        <RadioGroup
+                          id={`salesbuildr-conflict-${item}`}
+                          name={`salesbuildr-conflict-${item}`}
+                          value={choices[item]}
+                          disabled={busy}
+                          onChange={(value) => setChoices((current) => ({ ...current, [item]: value as SalesbuildrConflictChoice }))}
+                          options={optionsFor(entry)}
+                        />
+                      </FormField>
                     ) : <p className="text-xs">{t('integrations.salesbuildr.conflict.nothingToDecide')}</p>}
                     {item === 'progress' && losing && (
                       <div className="space-y-field">

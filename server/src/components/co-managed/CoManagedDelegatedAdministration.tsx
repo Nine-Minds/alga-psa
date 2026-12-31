@@ -134,11 +134,17 @@ function ApproveDialog({ relationshipId, revision, operationName, onClose, onDon
   useEffect(() => { void searchCoManagedDelegatedOptionsAction(relationshipId, { kind: 'principal' }).then(r => setPrincipals(r.ok ? r.options : []), () => setPrincipals([])); }, [relationshipId]);
   useEffect(() => { setTarget(''); void searchCoManagedDelegatedOptionsAction(relationshipId, { kind: operation }).then(r => setTargets(r.ok ? r.options : []), () => setTargets([])); }, [relationshipId, operation]);
   const chosen = principals.find(p => `${p.kind}:${p.id}` === principal);
+  const [saving, setSaving] = useState(false);
   const save = async () => {
-    if (!chosen?.kind) return;
-    const result = await saveCoManagedDelegatedGrantAction(relationshipId, revision,
-      { grantId: newCoManagedOperationId(), principalType: chosen.kind, principalId: chosen.id, operation, targetId: target }).catch(() => null);
-    await onDone(result?.ok ? undefined : result?.errorCode ?? 'NOT_AVAILABLE');
+    if (!chosen?.kind || !target || saving) return;
+    setSaving(true);
+    try {
+      const result = await saveCoManagedDelegatedGrantAction(relationshipId, revision,
+        { grantId: newCoManagedOperationId(), principalType: chosen.kind, principalId: chosen.id, operation, targetId: target }).catch(() => null);
+      await onDone(result?.ok ? undefined : result?.errorCode ?? 'NOT_AVAILABLE');
+    } finally {
+      setSaving(false);
+    }
   };
   return <Dialog id="co-managed-delegation-approve-dialog" isOpen onClose={onClose} title={t('coManaged.delegation.approveTitle', { defaultValue: 'Approve delegated access' })}
     footer={<FormActions
@@ -149,18 +155,18 @@ function ApproveDialog({ relationshipId, revision, operationName, onClose, onDon
               saveId="co-managed-delegation-approve-save"
               saveLabel={t('coManaged.delegation.approve', { defaultValue: 'Approve access' })}
               onCancel={onClose}
-              saveDisabled={!chosen || !target}
+              isSaving={saving}
             />}>
     <Form id="co-managed-delegated-administration-form" onSubmit={() => void save()}>
       <FormField label={t('coManaged.delegation.operation', { defaultValue: 'Can edit' })}>
         <CustomSelect id="co-managed-delegation-operation" value={operation}
         options={(['board_settings', 'user_profile'] as const).map(op => ({ value: op, label: operationName(op) }))} onValueChange={v => setOperation(v as Operation)} />
       </FormField>
-      <FormField label={t('coManaged.delegation.technician', { defaultValue: 'Technician' })}>
+      <FormField required error={chosen ? null : t('common:form.missing.selectUser')} label={t('coManaged.delegation.technician', { defaultValue: 'Technician' })}>
         <CustomSelect id="co-managed-delegation-principal" value={principal}
         options={principals.map(p => ({ value: `${p.kind}:${p.id}`, label: p.name }))} onValueChange={setPrincipal} />
       </FormField>
-      <FormField label={t('coManaged.delegation.target', { defaultValue: 'Record' })}>
+      <FormField required error={target ? null : t('common:form.missing.selectOption')} label={t('coManaged.delegation.target', { defaultValue: 'Record' })}>
         <CustomSelect id="co-managed-delegation-target" value={target}
         options={targets.map(p => ({ value: p.id, label: p.name }))} onValueChange={setTarget} />
       </FormField>
@@ -176,32 +182,53 @@ function EditDialog({ relationshipId, grant, operationName, onClose, onDone }: {
   const fields = FIELDS[grant.operation as Operation] ?? [];
   const [draft, setDraft] = useState<Record<string, unknown>>({ ...original });
   const patch = Object.fromEntries(fields.filter(f => draft[f.key] !== original[f.key]).map(f => [f.key, draft[f.key]]));
+  const [saving, setSaving] = useState(false);
   const save = async () => {
-    const result = await executeCoManagedDelegatedCommandAction(relationshipId, {
-      operationId: newCoManagedOperationId(), grantId: grant.grantId, expectedVersion: 'version' in grant ? grant.version : '', patch }).catch(() => null);
-    await onDone(result?.ok ? undefined : result?.errorCode ?? 'NOT_AVAILABLE');
+    if (saving) return;
+    if (!Object.keys(patch).length) {
+      onClose();
+      return;
+    }
+    setSaving(true);
+    try {
+      const result = await executeCoManagedDelegatedCommandAction(relationshipId, {
+        operationId: newCoManagedOperationId(), grantId: grant.grantId, expectedVersion: 'version' in grant ? grant.version : '', patch }).catch(() => null);
+      await onDone(result?.ok ? undefined : result?.errorCode ?? 'NOT_AVAILABLE');
+    } finally {
+      setSaving(false);
+    }
   };
   return <Dialog id="co-managed-delegation-edit-dialog" isOpen onClose={onClose} title={operationName(grant.operation as Operation)} hasUnsavedChanges={Object.keys(patch).length > 0}
     footer={<FormActions
       id="co-managed-delegation-edit"
       mode="edit"
-      saveDisabled={!Object.keys(patch).length}
+      isSaving={saving}
       onCancel={onClose}
-      onSave={() => void save()}
+      form="co-managed-delegation-edit-form"
     />}>
-    <div className="space-y-field">
-      {fields.map(field => field.type === 'boolean'
-        ? <div key={field.key} className="flex items-center gap-toolbar">
-            <FormField layout="inline" label={t(`coManaged.delegation.fields.${field.key}`, { defaultValue: field.label })}>
-              <Switch id={`co-managed-delegation-field-${field.key}`} checked={Boolean(draft[field.key])} onCheckedChange={v => setDraft({ ...draft, [field.key]: v })} />
-            </FormField>
-          </div>
-        : <div key={field.key} className="space-y-label">
-            <FormField label={t(`coManaged.delegation.fields.${field.key}`, { defaultValue: field.label })}>
-              <Input id={`co-managed-delegation-field-${field.key}`} value={String(draft[field.key] ?? '')} maxLength={field.key === 'description' ? 2000 : 200}
-              onChange={event => setDraft({ ...draft, [field.key]: event.target.value })} />
-            </FormField>
-          </div>)}
-    </div>
+    <Form id="co-managed-delegation-edit-form" onSubmit={save}>
+      {fields.map((field) => (
+        <FormField
+          key={field.key}
+          layout={field.type === 'boolean' ? 'inline' : 'stacked'}
+          label={t(`coManaged.delegation.fields.${field.key}`, { defaultValue: field.label })}
+        >
+          {field.type === 'boolean' ? (
+            <Switch
+              id={`co-managed-delegation-field-${field.key}`}
+              checked={Boolean(draft[field.key])}
+              onCheckedChange={(value) => setDraft({ ...draft, [field.key]: value })}
+            />
+          ) : (
+            <Input
+              id={`co-managed-delegation-field-${field.key}`}
+              value={String(draft[field.key] ?? '')}
+              maxLength={field.key === 'description' ? 2000 : 200}
+              onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
+            />
+          )}
+        </FormField>
+      ))}
+    </Form>
   </Dialog>;
 }

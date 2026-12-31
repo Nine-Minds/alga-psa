@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { useEffect, useRef, useState } from 'react';
 import type { CoManagedSharedResource, CoManagedTicketAssignee, CoManagedTicketAssignmentRequest } from '@alga-psa/co-managed';
@@ -121,29 +123,60 @@ function AssignmentDialog({ resource, state, onClose, onSaved, onUnavailable, on
 
   const blocked = busy || loadingChoices || !!pending || error === 'conflict' || error === 'operationConflict';
   const choice = choices.options.find(option => option.id === selected);
-  const unchanged = false; // the reader discloses names only, never the assignee's identity, so there is no current id to compare
-  return <Dialog id="co-ticket-assignment-dialog" isOpen title={t('coManaged.projects.assignment.title')} onClose={() => { if (!inFlight.current) onClose(); }} hideCloseButton={busy}
-    footer={<div className="flex flex-wrap justify-end gap-toolbar">
-      {state.hasAssignment && <Button id="co-ticket-assignment-clear" variant="outline" disabled={blocked} onClick={() => void save(null)}>{t('coManaged.projects.assignment.clear')}</Button>}
-      <Button id="co-ticket-assignment-cancel" variant="outline" disabled={busy} onClick={onClose}>{t('coManaged.ticket.cancel')}</Button>
-      {pending ? <Button id="co-ticket-assignment-retry" disabled={busy} onClick={() => void save(pending.assignee)}>{t('coManaged.ticket.retry')}</Button>
-        : state.canAssign && <Button id="co-ticket-assignment-save" disabled={blocked || !choice || unchanged}
-          onClick={() => { if (choice) void save({ tenant: choice.tenant, kind: choice.kind, id: choice.id }); }}>{t('coManaged.projects.assignment.assign')}</Button>}
-    </div>}>
-    <DialogContent><div className="space-y-field">
-      {state.canAssign && <>
-        <FormField label={t('coManaged.projects.assignment.kind')}>
-          <CustomSelect id="co-ticket-assignment-kind" value={kind} disabled={blocked}
-          options={(['user', 'team'] as const).map(value => ({ value, label: t(`coManaged.projects.assignment.${value}`) }))}
-          onValueChange={value => { setKind(value as 'user' | 'team'); setSelected(''); }} />
-        </FormField>
-        <FormField label={t('coManaged.projects.assignment.assignee')}>
-          <CustomSelect id="co-ticket-assignment-person" value={selected} disabled={blocked}
-          options={choices.options.map(option => ({ value: option.id, label: `${option.name} · ${option.organizationName}` }))} onValueChange={setSelected} />
-        </FormField>
-        {choices.nextAfterId && <Button id="co-ticket-assignment-more" variant="ghost" size="sm" disabled={blocked} onClick={() => void more()}>{t('coManaged.projects.assignment.more')}</Button>}
-      </>}
-      {error && <p role="alert" className="text-sm text-destructive">{t(`coManaged.editor.errors.${error}`)}</p>}
-    </div></DialogContent>
+  const clearOnly = !state.canAssign && state.hasAssignment;
+  return <Dialog
+    id="co-ticket-assignment-dialog"
+    isOpen
+    title={t('coManaged.projects.assignment.title')}
+    onClose={() => { if (!inFlight.current) onClose(); }}
+    hideCloseButton={busy}
+    footer={
+      <FormActions
+        id="co-ticket-assignment-actions"
+        mode="edit"
+        form="co-ticket-assignment-form"
+        cancelId="co-ticket-assignment-cancel"
+        saveId={pending ? 'co-ticket-assignment-retry' : clearOnly ? 'co-ticket-assignment-clear' : 'co-ticket-assignment-save'}
+        saveLabel={pending ? t('coManaged.ticket.retry')
+          : clearOnly ? t('coManaged.projects.assignment.clear') : t('coManaged.projects.assignment.assign')}
+        isSaving={busy}
+        saveDisabled={!pending && (blocked || (!state.canAssign && !clearOnly))}
+        onCancel={onClose}
+        extra={state.hasAssignment && !clearOnly && (
+          <Button id="co-ticket-assignment-clear" variant="outline" disabled={blocked} onClick={() => void save(null)}>
+            {t('coManaged.projects.assignment.clear')}
+          </Button>
+        )}
+      />
+    }
+  >
+    <DialogContent>
+      <Form
+        id="co-ticket-assignment-form"
+        error={error && t(`coManaged.editor.errors.${error}`)}
+        onSubmit={() => {
+          if (pending) void save(pending.assignee);
+          else if (clearOnly && !blocked) void save(null);
+          else if (state.canAssign && !blocked && choice) void save({ tenant: choice.tenant, kind: choice.kind, id: choice.id });
+        }}
+      >
+        {state.canAssign && <>
+          <FormField label={t('coManaged.projects.assignment.kind')}>
+            <CustomSelect id="co-ticket-assignment-kind" value={kind} disabled={blocked}
+            options={(['user', 'team'] as const).map(value => ({ value, label: t(`coManaged.projects.assignment.${value}`) }))}
+            onValueChange={value => { setKind(value as 'user' | 'team'); setSelected(''); }} />
+          </FormField>
+          <FormField
+            label={t('coManaged.projects.assignment.assignee')}
+            required
+            error={pending || choice ? null : t('common:form.missing.selectOption')}
+          >
+            <CustomSelect id="co-ticket-assignment-person" value={selected} disabled={blocked}
+            options={choices.options.map(option => ({ value: option.id, label: `${option.name} · ${option.organizationName}` }))} onValueChange={setSelected} />
+          </FormField>
+          {choices.nextAfterId && <Button id="co-ticket-assignment-more" variant="ghost" size="sm" disabled={blocked} onClick={() => void more()}>{t('coManaged.projects.assignment.more')}</Button>}
+        </>}
+      </Form>
+    </DialogContent>
   </Dialog>;
 }

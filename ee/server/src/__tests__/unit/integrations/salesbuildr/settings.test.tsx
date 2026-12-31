@@ -43,7 +43,7 @@ vi.mock('@alga-psa/ui/components/TextArea', () => ({ TextArea: ({ label, ...prop
 vi.mock('@alga-psa/ui/components/RadioGroup', () => ({ RadioGroup: ({ options, value, onChange, id }: any) => <div>{options.map((option: any) => <label key={option.value}>
   <input type="radio" id={`${id}-${option.value}`} checked={value === option.value} disabled={option.disabled} onChange={() => onChange(option.value)} />{option.label}{option.description}</label>)}</div> }));
 vi.mock('next/link', () => ({ default: ({ children, ...props }: any) => <a {...props}>{children}</a> }));
-vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children, id }: any) => <div role="alert" id={id}>{children}</div>, AlertDescription: ({ children }: any) => <div>{children}</div> }));
+vi.mock('@alga-psa/ui/components/Alert', () => ({ AlertTitle: ({ children }: any) => <div>{children}</div>, Alert: ({ children, id }: any) => <div role="alert" id={id}>{children}</div>, AlertDescription: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ options, value, onValueChange, id, disabled }: any) =>
   <select id={id} value={value} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}><option value="" />{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> }));
 vi.mock('@alga-psa/ui/components/CustomTabs', () => ({ CustomTabs: ({ tabs, value, onTabChange }: any) => <div>
@@ -412,9 +412,15 @@ describe('two-way opportunities', () => {
     expect(byId('salesbuildr-conflict-as-of').textContent).toBe('Salesbuildr values as of T9 Europe/Berlin');
     expect(byId('salesbuildr-conflict-row-progress').textContent).toMatch(/AlgaPSAQualified.*SalesbuildrNegotiation/);
     expect(byId('salesbuildr-conflict-row-value').textContent).toMatch(/USD 100 per month, USD 500 one-time.*USD 100 per month, USD 600 one-time/);
-    expect(apply().disabled).toBe(true);
+    expect(apply().disabled).toBe(false);
+    fireEvent.click(apply());
+    expect(document.querySelectorAll('[data-field-link]')).toHaveLength(2);
+    expect(h.resolveSalesbuildrOpportunityConflict).toHaveBeenCalledTimes(0);
     fireEvent.click(radio('progress-salesbuildr'));
-    expect(apply().disabled).toBe(true);
+    expect(apply().disabled).toBe(false);
+    fireEvent.click(apply());
+    expect(document.querySelectorAll('[data-field-link]')).toHaveLength(1);
+    expect(h.resolveSalesbuildrOpportunityConflict).toHaveBeenCalledTimes(0);
     fireEvent.click(radio('value-alga'));
     fireEvent.click(apply());
     await waitFor(() => expect(h.resolveSalesbuildrOpportunityConflict).toHaveBeenCalledWith({
@@ -437,7 +443,10 @@ describe('two-way opportunities', () => {
     await openDialog(view({ remote: { ...side, status: 'lost', lossNotes: 'Too much tea' }, items: [item('progress'), item('value', { needsChoice: false })] }));
     fireEvent.click(radio('progress-salesbuildr'));
     expect((byId('salesbuildr-conflict-loss-notes') as HTMLTextAreaElement).value).toBe('Too much tea');
-    expect(apply().disabled).toBe(true);
+    expect(apply().disabled).toBe(false);
+    fireEvent.click(apply());
+    expect(document.querySelectorAll('[data-field-link]')).toHaveLength(1);
+    expect(h.resolveSalesbuildrOpportunityConflict).toHaveBeenCalledTimes(0);
     fireEvent.change(byId('salesbuildr-conflict-loss-reason'), { target: { value: 'timing' } });
     fireEvent.click(apply());
     await waitFor(() => expect(h.resolveSalesbuildrOpportunityConflict.mock.calls[0][0].loss).toEqual({ loss_reason: 'timing', loss_notes: 'Too much tea' }));
@@ -459,7 +468,10 @@ describe('two-way opportunities', () => {
     fireEvent.click(apply());
     await waitFor(() => expect(byId('salesbuildr-conflict-changed-again')).toBeTruthy());
     expect(h.getSalesbuildrOpportunityConflict).toHaveBeenCalledTimes(2);
-    expect(apply().disabled).toBe(true);
+    expect(apply().disabled).toBe(false);
+    fireEvent.click(apply());
+    expect(document.querySelectorAll('[data-field-link]')).toHaveLength(1);
+    expect(h.resolveSalesbuildrOpportunityConflict).toHaveBeenCalledTimes(1);
   });
 
   it('shows a choice that is being applied, without offering it again', async () => {

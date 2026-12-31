@@ -4100,10 +4100,6 @@
   "server/src/components/co-managed/CoManagedArchive.tsx": {
     "ui-list-spacing": 5
   },
-  "server/src/components/co-managed/CoManagedAssignmentField.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 1
-  },
   "server/src/components/co-managed/CoManagedAttachmentRemoval.tsx": {
     "ui-dialog-footer": 1,
     "ui-error-text": 1
