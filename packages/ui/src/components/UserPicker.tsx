@@ -93,7 +93,7 @@ const UserPicker = ({
   'data-automation-type': dataAutomationType = 'user-picker'
 }: UserPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
-  const resolvedUnassignedLabel = unassignedLabel ?? t('pickers.notAssigned');
+  const resolvedUnassignedLabel = unassignedLabel ?? t('pickers.notAssigned', 'Not assigned');
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [dropdownPosition, setDropdownPosition] = useState<'bottom' | 'top'>('bottom');
@@ -141,7 +141,7 @@ const UserPicker = ({
   // Calculate selected user name for display
   const selectedUserName = currentUser
     ? `${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim() || t('pickers.unnamedUser')
-    : placeholder ?? t('pickers.notAssigned');
+    : placeholder ?? t('pickers.notAssigned', 'Not assigned');
 
   // Register the main container first, then the trigger button
   // Try to register as a child of client-details if we're in that context
