@@ -98,21 +98,21 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
   return (
     <Dialog isOpen={Boolean(credit)} onClose={onClose}>
       <DialogContent>
-        <h2 className="text-xl font-semibold mb-2">
+        <h2 className="text-xl font-semibold mb-title">
           {t('transferDialog.title', { defaultValue: 'Transfer credit' })}
         </h2>
-        <p className="text-sm text-[rgb(var(--color-text-500))] mb-4">
+        <p className="text-sm text-[rgb(var(--color-text-500))] mb-block">
           {t('transferDialog.description', { defaultValue: 'Move credit from this client to another.' })}
         </p>
 
         {credit && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label className="text-sm font-medium">
                 {t('transferDialog.fields.targetClient', { defaultValue: 'To client' })}{' '}
                 <span className="text-[rgb(var(--color-destructive))]">*</span>
               </Label>
-              <div className="mt-1">
+              <div className="mt-label">
                 <ClientPicker
                   id="transfer-credit-client-picker"
                   selectedClientId={targetClientId}
@@ -141,7 +141,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                 onChange={setAmount}
                 currencyCode={creditCurrency}
               />
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
                 {t('transferDialog.hints.amount', {
                   amount: formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency),
                   defaultValue: 'Up to {{amount}} available',
@@ -158,12 +158,12 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={t('transferDialog.placeholders.reason', { defaultValue: 'Why is this credit being transferred?' })}
-                className="w-full mt-1"
+                className="w-full mt-label"
                 rows={2}
               />
             </div>
 
-            <div className="bg-[rgb(var(--color-border-100))] p-4 rounded-md">
+            <div className="bg-[rgb(var(--color-border-100))] p-tile rounded-md">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <span className="text-[rgb(var(--color-text-500))]">
                   {t('transferDialog.impact.current', { defaultValue: 'Current remaining' })}:

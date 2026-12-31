@@ -39,7 +39,7 @@ export function TicketQuarantineBanner({ ticketId }: { ticketId: string }) {
 
   return (
     <Alert id="ticket-inbound-quarantine-banner" variant="warning" className="mb-page-head">
-      <AlertDescription className="flex flex-wrap items-center gap-2">
+      <AlertDescription className="flex flex-wrap items-center gap-toolbar">
         <span>
           {t('quarantine.banner', {
             count,

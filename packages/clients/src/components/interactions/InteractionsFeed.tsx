@@ -199,8 +199,8 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
       {/* No width cap — the feed renders inside the 92vw focus drawer and
           should spend the width on its rows, not a dead right margin. */}
       <Card className="w-full">
-        <div className="p-6">
-          <div className="flex justify-between items-center mb-4">
+        <div className="p-card">
+          <div className="flex justify-between items-center mb-head">
             <h2 {...titleProps} className="text-2xl font-bold">
               {t('interactions.feed.title', { defaultValue: 'Interactions' })}
             </h2>
@@ -212,11 +212,11 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
               label={t('interactions.feed.addInteraction', { defaultValue: 'Add interaction' })}
             />
           </div>
-          <ListFilterToolbar controller={list} className="mb-4" />
+          <ListFilterToolbar controller={list} className="mb-block" />
         </div>
         <CardContent>
           {loadErrorMessage ? (
-            <div role="alert" className="mb-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <div role="alert" className="mb-block rounded border border-red-200 bg-red-50 p-tile text-sm text-red-700">
               {loadErrorMessage}
             </div>
           ) : null}
@@ -226,7 +226,7 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
               <li 
                 key={interaction.interaction_id} 
                 data-automation-id={`${id}-interaction-${interaction.interaction_id}`}
-                className="flex items-start space-x-3 p-4 hover:bg-gray-50 rounded-lg cursor-pointer border-b border-gray-200 last:border-b-0"
+                className="flex items-start space-x-toolbar p-tile hover:bg-gray-50 rounded-lg cursor-pointer border-b border-gray-200 last:border-b-0"
                 onClick={() => handleInteractionClick(interaction)}
               >
                 <div className="flex-shrink-0">

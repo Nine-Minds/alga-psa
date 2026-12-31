@@ -453,15 +453,15 @@ export function ClientBillingSchedule(props: {
   };
 
   return (
-    <div className="mt-8 border-t pt-6" data-automation-id="client-billing-schedule-section">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+    <div className="mt-field border-t pt-block" data-automation-id="client-billing-schedule-section">
+      <div className="flex items-center justify-between gap-toolbar">
+        <div className="flex items-center gap-toolbar">
           <h3 className="text-lg font-semibold">{t('clientBillingSchedule.title', { defaultValue: 'Billing schedule' })}</h3>
           <Tooltip content={cadenceContext.changeScopeDescription}>
             <Info className="h-4 w-4 text-gray-500" />
           </Tooltip>
         </div>
-	        <div className="flex items-center gap-2">
+	        <div className="flex items-center gap-toolbar">
 	          <Button
 	            id="client-billing-create-next-cycle"
 	            type="button"
@@ -489,10 +489,10 @@ export function ClientBillingSchedule(props: {
 	        </div>
 	      </div>
 
-      <div className="mt-2 text-sm text-gray-600">
+      <div className="mt-help text-sm text-gray-600">
         {loading ? t('clientBillingSchedule.currentScheduleLoading', { defaultValue: 'Loading current schedule...' }) : scheduleSummary}
       </div>
-      <div className="mt-1 text-sm text-gray-500" data-automation-id="client-billing-schedule-description">
+      <div className="mt-fact text-sm text-gray-500" data-automation-id="client-billing-schedule-description">
         {profileCycleNote ?? cadenceContext.scheduleDescription}
       </div>
 
@@ -503,7 +503,7 @@ export function ClientBillingSchedule(props: {
         id="client-billing-schedule-dialog"
         disableFocusTrap
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="client-billing-schedule-close"
               type="button"
@@ -531,7 +531,7 @@ export function ClientBillingSchedule(props: {
           </div>
         }
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <div className="text-sm text-gray-600">
             {t('clientBillingSchedule.billingPeriodsSemantics', {
               defaultValue: 'Billing periods use [start, end) semantics. The end date is the start of the next period.'
@@ -540,13 +540,13 @@ export function ClientBillingSchedule(props: {
 
           {cadenceImpact ? (
             <div
-              className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm"
+              className="rounded-md border border-amber-300 bg-amber-50 p-tile text-sm"
               data-automation-id="client-billing-cadence-impact"
             >
               <div className="font-medium">
                 {t('clientBillingSchedule.impact.title', { defaultValue: 'Review before you apply' })}
               </div>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-gray-700">
+              <ul className="mt-fact list-disc space-y-0.5 pl-5 text-gray-700">
                 <li>
                   {t('clientBillingSchedule.impact.periods', {
                     count: cadenceImpact.unbilledPeriodsToRegenerate,
@@ -605,7 +605,7 @@ export function ClientBillingSchedule(props: {
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle type' })}</div>
             <CustomSelect
               id="client-billing-cycle-type"
@@ -617,7 +617,7 @@ export function ClientBillingSchedule(props: {
           </div>
 
           {(billingCycle === 'monthly') && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <div className="text-sm font-medium">{t('clientBillingSchedule.dayOfMonth', { defaultValue: 'Day of month (1–28)' })}</div>
               <CustomSelect
                 id="client-billing-anchor-day-of-month"
@@ -630,7 +630,7 @@ export function ClientBillingSchedule(props: {
           )}
 
           {(billingCycle === 'weekly') && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <div className="text-sm font-medium">{t('clientBillingSchedule.weekday', { defaultValue: 'Weekday' })}</div>
               <CustomSelect
                 id="client-billing-anchor-weekday"
@@ -659,8 +659,8 @@ export function ClientBillingSchedule(props: {
           )}
 
           {(billingCycle === 'quarterly' || billingCycle === 'semi-annually' || billingCycle === 'annually') && (
-            <div className="space-y-3">
-              <div className="space-y-2">
+            <div className="space-y-block">
+              <div className="space-y-label">
                 <div className="text-sm font-medium">{t('clientBillingSchedule.startMonth', { defaultValue: 'Start month' })}</div>
                 <CustomSelect
                   id="client-billing-anchor-start-month"
@@ -670,7 +670,7 @@ export function ClientBillingSchedule(props: {
                   placeholder={t('clientBillingSchedule.selectMonth', { defaultValue: 'Select month...' })}
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <div className="text-sm font-medium">{t('clientBillingSchedule.dayOfMonth', { defaultValue: 'Day of month (1–28)' })}</div>
                 <CustomSelect
                   id="client-billing-anchor-day-of-month"
@@ -683,7 +683,7 @@ export function ClientBillingSchedule(props: {
             </div>
           )}
 
-          <div className="space-y-2 border-t pt-3">
+          <div className="space-y-2 border-t pt-field">
             <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}</div>
             <DatePicker
               id="client-billing-history-start-date"
@@ -698,7 +698,7 @@ export function ClientBillingSchedule(props: {
               {t('clientBillingSchedule.historyStartHelp', { defaultValue: 'If set, historical client billing cycles are generated from the containing billing-cycle boundary through today.' })}
             </div>
             {bootstrapPreview ? (
-              <div className="space-y-1 text-xs">
+              <div className="space-y-fact text-xs">
                 <div className="text-gray-700">
                   {t('clientBillingSchedule.normalizedHistoryBoundary', {
                     defaultValue: 'Normalized history boundary: {{date}}',
@@ -730,14 +730,14 @@ export function ClientBillingSchedule(props: {
           </div>
 
           <div className="pt-2 border-t">
-            <div className="text-sm font-medium mb-2">{cadenceContext.previewHeading}</div>
+            <div className="text-sm font-medium mb-fact">{cadenceContext.previewHeading}</div>
             {profileCycleNote ? (
-              <div className="mb-2 text-sm text-[rgb(var(--color-text-600))]" data-automation-id="client-billing-preview-profile-cycles">
+              <div className="mb-head text-sm text-[rgb(var(--color-text-600))]" data-automation-id="client-billing-preview-profile-cycles">
                 {profileCycleNote}
               </div>
             ) : null}
             {preview ? (
-              <div className="space-y-1 text-sm text-gray-700">
+              <div className="space-y-fact text-sm text-gray-700">
                 {preview.map((p, idx) => (
                   <div key={idx} className="font-mono">
                     {p.periodStartDate.slice(0, 10)} → {p.periodEndDate.slice(0, 10)}

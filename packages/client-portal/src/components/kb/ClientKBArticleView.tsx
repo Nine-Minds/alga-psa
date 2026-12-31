@@ -27,6 +27,7 @@ import {
 } from '../../actions/client-portal-actions/client-kb';
 import type { IKBArticleWithDocument, ArticleType } from '@alga-psa/types';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 const isReturnedActionError = (
   value: unknown
@@ -133,7 +134,7 @@ export default function ClientKBArticleView({
       switch (node.type) {
         case 'paragraph':
           return (
-            <p key={key} className="mb-4">
+            <p key={key} className="mb-block">
               {node.content?.map((child: any, i: number) => renderText(child, i)) || ''}
             </p>
           );
@@ -142,10 +143,10 @@ export default function ClientKBArticleView({
           const headingElements = { 1: 'h1', 2: 'h2', 3: 'h3', 4: 'h4', 5: 'h5', 6: 'h6' } as const;
           const tag = headingElements[level as keyof typeof headingElements] || 'h2';
           const headingClasses: Record<number, string> = {
-            1: 'text-2xl font-bold mb-4 mt-6',
-            2: 'text-xl font-semibold mb-3 mt-5',
-            3: 'text-lg font-medium mb-2 mt-4',
-            4: 'text-base font-medium mb-2 mt-3',
+            1: 'text-2xl font-bold mb-head mt-block',
+            2: 'text-xl font-semibold mb-head mt-block',
+            3: 'text-lg font-medium mb-head mt-block',
+            4: 'text-base font-medium mb-head mt-block',
           };
           const children = node.content?.map((child: any, i: number) => renderText(child, i)) || '';
           return React.createElement(tag, { key, className: headingClasses[level] || headingClasses[2] }, children);
@@ -153,14 +154,14 @@ export default function ClientKBArticleView({
         case 'bulletList':
         case 'bullet_list':
           return (
-            <ul key={key} className="list-disc list-inside mb-4 space-y-1">
+            <ul key={key} className="list-disc list-inside mb-block space-y-1">
               {node.content?.map((child: any, i: number) => renderNode(child, i)) || null}
             </ul>
           );
         case 'orderedList':
         case 'ordered_list':
           return (
-            <ol key={key} className="list-decimal list-inside mb-4 space-y-1">
+            <ol key={key} className="list-decimal list-inside mb-block space-y-1">
               {node.content?.map((child: any, i: number) => renderNode(child, i)) || null}
             </ol>
           );
@@ -192,7 +193,7 @@ export default function ClientKBArticleView({
           return (
             <blockquote
               key={key}
-              className="border-l-4 border-primary/30 pl-4 italic my-4 text-muted-foreground"
+              className="border-l-4 border-primary/30 pl-4 italic my-block text-muted-foreground"
             >
               {node.content?.map((child: any, i: number) => {
                 // BlockNote format: inline text nodes directly in content
@@ -207,7 +208,7 @@ export default function ClientKBArticleView({
           return (
             <pre
               key={key}
-              className="bg-muted rounded-lg p-4 overflow-x-auto my-4 text-sm font-mono"
+              className="bg-muted rounded-lg p-tile overflow-x-auto my-block text-sm font-mono"
             >
               <code>
                 {node.content?.map((child: any, i: number) => renderText(child, i)) || ''}
@@ -215,7 +216,7 @@ export default function ClientKBArticleView({
             </pre>
           );
         case 'horizontalRule':
-          return <hr key={key} className="my-6 border-t border-border" />;
+          return <hr key={key} className="my-block border-t border-border" />;
         case 'image': {
           // BlockNote shape: props.url / props.caption. ProseMirror: attrs.src / attrs.alt.
           const src = node.props?.url || node.attrs?.src;
@@ -223,7 +224,7 @@ export default function ClientKBArticleView({
           const caption = node.props?.caption || node.attrs?.alt || node.attrs?.title || '';
           const width = node.props?.previewWidth || node.attrs?.width || undefined;
           return (
-            <figure key={key} className="my-4">
+            <figure key={key} className="my-block">
               <img
                 src={src}
                 alt={caption}
@@ -288,7 +289,7 @@ export default function ClientKBArticleView({
           };
 
           return (
-            <div key={key} className="overflow-x-auto my-4">
+            <div key={key} className="overflow-x-auto my-block">
               <table className="border-collapse border border-border w-full text-sm">
                 <tbody>
                   {rows.map((row, ri) => (
@@ -464,12 +465,12 @@ export default function ClientKBArticleView({
 
   if (!article) {
     return (
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-toolbar">
         {onBack && (
           <BackNav id="kb-article-back" onBack={onBack} backTo="articles" />
         )}
-        <div className="flex-1 text-center py-12">
-          <BookOpen className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+        <div className="flex-1 text-center py-empty">
+          <BookOpen className="w-12 h-12 mx-auto mb-head text-muted-foreground opacity-50" />
           <p className="text-muted-foreground">
             {loadError || t('kb.articleNotFound', 'Article not found')}
           </p>
@@ -479,62 +480,49 @@ export default function ClientKBArticleView({
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
-      {/* Article Header */}
-      <Card className="mb-6">
-        <CardContent className="p-6 !pt-6">
-          <div className="flex items-start gap-4">
-            {onBack && (
-              <BackNav id="kb-article-back-mobile" onBack={onBack} backTo="articles" />
+    <RecordPage edge="shell">
+      <RecordHeading
+        back={onBack ? <BackNav id="kb-article-back" onBack={onBack} backTo="articles" /> : undefined}
+        title={article.document_name || article.slug}
+        badges={<Badge variant="secondary">{formatArticleType(article.article_type)}</Badge>}
+        subtitle={(
+          <span className="flex flex-wrap items-center gap-toolbar">
+            <span className="flex items-center gap-1">
+              <Eye className="w-4 h-4" />
+              {article.view_count} {t('kb.views', 'views')}
+            </span>
+            {article.published_at && (
+              <span className="flex items-center gap-1">
+                <Calendar className="w-4 h-4" />
+                {formatDate(article.published_at)}
+              </span>
             )}
-            <div className="flex-shrink-0 p-3 bg-muted rounded-lg">
-              {TYPE_ICONS[article.article_type] || <FileText className="w-6 h-6" />}
-            </div>
-            <div className="flex-1 min-w-0">
-              <h1 className="text-2xl font-bold mb-2">
-                {article.document_name || article.slug}
-              </h1>
-              <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                <Badge variant="secondary">
-                  {formatArticleType(article.article_type)}
-                </Badge>
-                <span className="flex items-center gap-1">
-                  <Eye className="w-4 h-4" />
-                  {article.view_count} {t('kb.views', 'views')}
-                </span>
-                {article.published_at && (
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-4 h-4" />
-                    {formatDate(article.published_at)}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </span>
+        )}
+      />
 
+      <div className="max-w-4xl space-y-block">
       {/* Article Content */}
-      <Card className="mb-6">
-        <CardContent className="p-6 !pt-6">
+      <Card>
+        <CardContent className="!pt-card-y">
           {renderBlockContent((article as any).block_data)}
         </CardContent>
       </Card>
 
       {/* Feedback Section */}
       <Card>
-        <CardContent className="p-6 !pt-6">
+        <CardContent className="!pt-card-y">
           <div className="text-center">
-            <h3 className="text-lg font-medium mb-2">
+            <h3 className="text-lg font-medium mb-head">
               {t('kb.wasHelpful', 'Was this article helpful?')}
             </h3>
             {feedbackSubmitted ? (
-              <div className="flex items-center justify-center gap-2 text-green-600">
+              <div className="flex items-center justify-center gap-toolbar text-green-600">
                 <Check className="w-5 h-5" />
                 <span>{t('kb.feedbackThanks', 'Thank you for your feedback!')}</span>
               </div>
             ) : (
-              <div className="flex items-center justify-center gap-4">
+              <div className="flex items-center justify-center gap-toolbar">
                 <Button
                   id="kb-article-helpful"
                   variant="outline"
@@ -542,7 +530,7 @@ export default function ClientKBArticleView({
                   disabled={isSubmittingFeedback}
                   className="min-w-24"
                 >
-                  <ThumbsUp className="w-4 h-4 mr-2" />
+                  <ThumbsUp className="w-4 h-4 mr-toolbar" />
                   {t('kb.yes', 'Yes')}
                   <span className="ml-2 text-muted-foreground">
                     ({article.helpful_count})
@@ -555,7 +543,7 @@ export default function ClientKBArticleView({
                   disabled={isSubmittingFeedback}
                   className="min-w-24"
                 >
-                  <ThumbsDown className="w-4 h-4 mr-2" />
+                  <ThumbsDown className="w-4 h-4 mr-toolbar" />
                   {t('kb.no', 'No')}
                   <span className="ml-2 text-muted-foreground">
                     ({article.not_helpful_count})
@@ -566,6 +554,7 @@ export default function ClientKBArticleView({
           </div>
         </CardContent>
       </Card>
-    </div>
+      </div>
+    </RecordPage>
   );
 }

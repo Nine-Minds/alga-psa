@@ -6027,13 +6027,19 @@
       "empty": "Geen gekoppelde kliënte nie.",
       "meta": "{{host}} · gekoppel op {{date}}",
       "disconnect": "Ontkoppel",
+      "serverUrl": {
+        "label": "MCP-bedieneradres",
+        "help": "Voeg hierdie adres in u AI-toepassing by om dit te koppel.",
+        "copied": "Adres gekopieer",
+        "copyFailed": "Die adres kon nie gekopieer word nie."
+      },
       "errors": {
         "load": "Verbindings kon nie gelaai word nie.",
         "disconnect": "Ontkoppeling het misluk."
       },
       "dialog": {
         "title": "Ontkoppel kliënt",
-        "message": "Ontkoppel “{{name}}”? Toegang verval onmiddellik en nuwe magtiging is nodig om weer te koppel.",
+        "message": "Ontkoppel “{{name}}”? Toegang verval onmiddellik en die kliënt se gebeurtenisintekeninge word uitgevee. U moet weer magtiging gee om weer te koppel.",
         "confirm": "Ontkoppel",
         "cancel": "Kanselleer"
       }

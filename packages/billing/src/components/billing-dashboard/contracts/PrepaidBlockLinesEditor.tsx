@@ -90,7 +90,7 @@ export function PrepaidBlockLinesEditor({
   };
 
   return (
-    <div id={`${idPrefix}-section`} className="space-y-4">
+    <div id={`${idPrefix}-section`} className="space-y-field">
       <div>
         <h4 className="text-base font-semibold">
           {t('wizardPrepaidBlock.heading', { defaultValue: 'Prepaid block lines' })}
@@ -123,10 +123,10 @@ export function PrepaidBlockLinesEditor({
           <div
             key={lineIndex}
             id={`${linePrefix}-card`}
-            className="space-y-4 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-4"
+            className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 space-y-1">
+            <div className="flex items-start justify-between gap-toolbar">
+              <div className="flex-1 space-y-label">
                 <Label htmlFor={`${linePrefix}-name`}>
                   {t('wizardPrepaidBlock.lineName', { defaultValue: 'Line name (optional)' })}
                 </Label>
@@ -151,8 +151,8 @@ export function PrepaidBlockLinesEditor({
             </div>
 
             {line.services.map((service, serviceIndex) => (
-              <div key={serviceIndex} className="flex items-start gap-3">
-                <div className="flex-1 space-y-1">
+              <div key={serviceIndex} className="flex items-start gap-field">
+                <div className="flex-1 space-y-label">
                   <Label htmlFor={`${linePrefix}-service-${serviceIndex}`}>
                     {t('wizardPrepaidBlock.serviceItem', {
                       defaultValue: 'Service {{index}}',
@@ -170,7 +170,7 @@ export function PrepaidBlockLinesEditor({
                   />
                 </div>
                 {!neutral && (
-                  <div className="w-40 space-y-1">
+                  <div className="w-40 space-y-label">
                     <Label htmlFor={`${linePrefix}-rate-${serviceIndex}`} className="flex items-center gap-1 text-sm">
                       <Coins className="h-3 w-3" />
                       {t('wizardPrepaidBlock.overageRate', { defaultValue: 'Hourly rate' })}

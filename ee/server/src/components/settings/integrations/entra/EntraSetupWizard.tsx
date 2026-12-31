@@ -445,7 +445,7 @@ export function EntraSetupWizard({
         isConfirming={disconnectBusy}
         title={t('integrations.entra.settings.disconnectConfirm.title')}
         message={
-          <div className="space-y-2 text-sm text-muted-foreground">
+          <div className="space-y-text text-sm text-muted-foreground">
             <p>{t('integrations.entra.settings.disconnectConfirm.stops')}</p>
             <p>{t('integrations.entra.settings.disconnectConfirm.keeps')}</p>
             <p>{t('integrations.entra.settings.disconnectConfirm.reconnect')}</p>

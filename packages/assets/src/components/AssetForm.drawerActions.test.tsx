@@ -61,6 +61,7 @@ vi.mock('../actions/assetStatusActions', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: mockRouterBack }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -211,6 +212,7 @@ describe('AssetForm actions in a drawer', () => {
     expect(document.getElementById('form-actions')).not.toBeNull();
     expect(document.getElementById('save-button')).not.toBeNull();
     expect(document.getElementById('cancel-button')).not.toBeNull();
+    expect(document.getElementById('asset-form-back')).not.toBeNull();
   });
 
   it('drops the trailing action row when the drawer owns the buttons', async () => {
@@ -220,6 +222,8 @@ describe('AssetForm actions in a drawer', () => {
     expect(document.getElementById('form-actions')).toBeNull();
     expect(document.getElementById('save-button')).toBeNull();
     expect(document.getElementById('cancel-button')).toBeNull();
+    // The drawer's title bar names the form; a back arrow here would lead to the page behind it.
+    expect(document.getElementById('asset-form-back')).toBeNull();
     // The footer button submits by name, so the id has to stay.
     expect(document.getElementById('asset-edit-form')?.tagName).toBe('FORM');
   });

@@ -62,9 +62,9 @@ export default function TicketChargeEditDialog({
         }}
       />}>
       <DialogContent>
-        <form id={`${id}-form`} onSubmit={(event) => void save(event)} className="mt-2 space-y-3">
+        <form id={`${id}-form`} onSubmit={(event) => void save(event)} className="space-y-field">
           <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Button id={`${id}-decrease-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || value <= 1}
               aria-label={t('fixedFeeServices.decreaseQuantity')} onClick={() => setValue((value ?? 1) - 1)}><Minus className="h-4 w-4" /></Button>
             <NumericInput id={`${id}-quantity-input`} maxDecimals={0} min={1} max={2147483647} required value={value}

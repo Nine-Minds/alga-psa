@@ -101,7 +101,7 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
           const dotClass = isFailed ? 'bg-red-500' : 'bg-emerald-500';
           const label = v ? v : '—';
           return (
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-toolbar">
               <span className={`h-2 w-2 rounded-full ${dotClass}`} aria-hidden="true" />
               <span className="capitalize">{label}</span>
             </span>
@@ -136,7 +136,7 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
       )}
 
       {hasMore && !isLoading && (
-        <div className="mt-4 flex justify-center">
+        <div className="mt-block flex justify-center">
           <Button id={`${id}-load-more`} variant="outline" onClick={() => setLimit((prev) => prev + LOAD_MORE_STEP)}>
             {t('emailNotifications.loadMore', 'Load more')}
           </Button>
@@ -148,7 +148,7 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
   return (
     <ReflectionContainer id={id} label={t('emailNotifications.title', 'Email notifications')}>
       {variant === 'flat' ? (
-        <div className="space-y-4">{content}</div>
+        <div className="space-y-block">{content}</div>
       ) : (
         <ContentCard
           id={id}

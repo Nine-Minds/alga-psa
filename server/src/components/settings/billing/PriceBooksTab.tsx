@@ -8,7 +8,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -227,7 +227,7 @@ export default function PriceBooksTab({
 
       <Dialog id="price-book-reactivate-dialog" isOpen={reactivate !== null} onClose={() => { reactivateRequestId.current += 1; setReactivatePending(false); setReactivatePreviewKey(null); setReactivate(null); }} title={t('priceBooks.reactivate.title', { defaultValue: 'Make price book active again' })}>
         {reactivate && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-muted-foreground">{t('priceBooks.reactivate.help', { defaultValue: 'This creates a new price book with the rates of "{{name}}". The original is not changed.', name: reactivate.book.name })}</p>
             <div>
               <Label htmlFor="price-book-reactivate-name">{t('priceBooks.reactivate.name', { defaultValue: 'New price book name' })}</Label>
@@ -240,7 +240,7 @@ export default function PriceBooksTab({
             {reactivatePending && <p id="price-book-reactivate-preview-pending" className="text-sm text-muted-foreground">{t('priceBooks.reactivate.previewPending', { defaultValue: 'Updating impact preview…' })}</p>}
             {!reactivatePending && !reactivate.preview && <p id="price-book-reactivate-preview-failed" className="text-sm text-destructive">{t('priceBooks.reactivate.previewFailed', { defaultValue: 'Impact preview is unavailable. Change the date to try again.' })}</p>}
             {reactivate.preview && reactivatePreviewKey === `${reactivate.book.price_book_id}|${iso(reactivate.date)}` && (
-              <div id="price-book-reactivate-impact" className="space-y-3 text-sm">
+              <div id="price-book-reactivate-impact" className="space-y-block text-sm">
                 {(reactivate.preview.conflicts?.length ?? 0) > 0 && (
                   <Alert id="price-book-reactivate-conflicts" variant="destructive">
                     <AlertDescription>
@@ -248,14 +248,14 @@ export default function PriceBooksTab({
                     </AlertDescription>
                   </Alert>
                 )}
-                <section id="price-book-reactivate-items" className="space-y-1">
+                <section id="price-book-reactivate-items" className="space-y-fact">
                   <h3 className="font-medium">{t('priceBooks.reactivate.items.title', { defaultValue: 'Restored rates by item and currency' })}</h3>
                   {(reactivate.preview.items?.length ?? 0) > 0
                     ? <DataTable id="price-book-reactivate-items-table" data={reactivate.preview.items} columns={reactivationItemColumns} pagination pageSize={10} />
                     : <p className="text-muted-foreground">{t('priceBooks.reactivate.items.empty', { defaultValue: 'This price book restores no rates.' })}</p>}
                 </section>
                 {(['willChange', 'custom', 'unreviewed', 'excluded'] as const).map((key) => (
-                  <section key={key} id={`price-book-reactivate-${key}`} className="space-y-1">
+                  <section key={key} id={`price-book-reactivate-${key}`} className="space-y-fact">
                     <h3 className="font-medium">{t(`priceBooks.reactivate.sections.${key}`, { defaultValue: { willChange: 'Will change', custom: 'Keep custom price', unreviewed: 'Not yet reviewed', excluded: 'Excluded' }[key] })} ({reactivate.preview!.impact[key].length})</h3>
                     {reactivate.preview!.impact[key].length > 0 && <DataTable id={`price-book-reactivate-${key}-table`} data={reactivate.preview!.impact[key]} columns={reactivationImpactColumns} pagination pageSize={5} />}
                   </section>
@@ -265,10 +265,10 @@ export default function PriceBooksTab({
                 ))}
               </div>
             )}
-            <div className="flex justify-end gap-2">
+            <DialogFooter>
               <Button id="price-book-reactivate-cancel" variant="outline" onClick={() => setReactivate(null)}>{t('priceBooks.import.cancel', { defaultValue: 'Cancel' })}</Button>
               <Button id="price-book-reactivate-confirm" onClick={confirmReactivate} disabled={!reactivate.name.trim() || reactivatePending || !reactivate.preview || (reactivate.preview.conflicts?.length ?? 0) > 0 || reactivatePreviewKey !== `${reactivate.book.price_book_id}|${iso(reactivate.date)}`}>{t('priceBooks.reactivate.confirm', { defaultValue: 'Create price book' })}</Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>

@@ -153,7 +153,7 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
 
   if (loading) {
     return (
-      <LoadingIndicator className="py-8" layout="stacked" text={t('inboundDefaults.loading', { defaultValue: 'Loading ticket defaults...' })} spinnerProps={{ size: 'md' }} />
+      <LoadingIndicator className="py-empty" layout="stacked" text={t('inboundDefaults.loading', { defaultValue: 'Loading ticket defaults...' })} spinnerProps={{ size: 'md' }} />
     );
   }
 

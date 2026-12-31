@@ -195,8 +195,8 @@ export default function TicketFixedFeeServicesCard({
       count={entries.length} defaultExpanded={entries.length > 0}
       addButton={readOnly || showForm ? undefined : { id: `${id}-add-button`, label: t('fixedFeeServices.add'), onClick: () => setShowForm(true) }}>
       {showForm && !readOnly && (
-        <div className="mb-4 space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-          <div className="space-y-2">
+        <div className="mb-field space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-service-select-trigger`}>{t('fixedFeeServices.service')}</Label>
             <AsyncSearchableSelect id={`${id}-service-select`} value={serviceId} selectedLabel={serviceLabel || undefined}
               triggerId={`${id}-service-select-trigger`}
@@ -206,15 +206,15 @@ export default function TicketFixedFeeServicesCard({
                 id={`${id}-category-filter`} value={categoryId} onChange={setCategoryId}
                 loadCategories={loadCategories} />} />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-currency-select`}>{t('fixedFeeServices.currency')}</Label>
             <CustomSelect id={`${id}-currency-select`} value={currency} onValueChange={setCurrency}
               options={prices.map((row) => ({ value: row.currency_code, label: `${row.currency_code} - ${money(Number(row.rate), row.currency_code)}` }))}
               disabled={saving || prices.length === 0} />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Button id={`${id}-decrease-button`} variant="outline" className="h-control w-control shrink-0 p-0" aria-label={t('fixedFeeServices.decreaseQuantity')}
                 disabled={saving || !validQuantity || quantity <= 1} onClick={() => setQuantity((quantity ?? 1) - 1)}><Minus className="h-4 w-4" /></Button>
               <NumericInput id={`${id}-quantity-input`} className="min-w-0" maxDecimals={0} min={1} max={2147483647} value={quantity}
@@ -223,26 +223,26 @@ export default function TicketFixedFeeServicesCard({
                 disabled={saving || !validQuantity || quantity >= 2147483647} onClick={() => setQuantity((quantity ?? 0) + 1)}><Plus className="h-4 w-4" /></Button>
             </div>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label>{t('fixedFeeServices.total')}</Label>
             <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
               {price && validQuantity ? money(Number(price.rate) * quantity, currency) : '-'}
             </div>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-description-input`}>{t('fixedFeeServices.description')}</Label>
             <Input id={`${id}-description-input`} value={description} maxLength={2000}
               disabled={saving} onChange={(event) => setDescription(event.target.value)} />
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id={`${id}-cancel-button`} size="sm" variant="outline" disabled={saving} onClick={reset}>{t('actions.cancel')}</Button>
             <Button id={`${id}-save-button`} size="sm" disabled={saving || !serviceId || !price || !validQuantity} onClick={() => void save()}>{t('fixedFeeServices.add')}</Button>
           </div>
         </div>
       )}
       {error && <p role="alert" className="rounded border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-2 text-sm text-[rgb(var(--badge-error-text))]">{error}</p>}
-      {loading ? <p role="status" className="animate-pulse rounded bg-[rgb(var(--color-border-100))] py-8 text-center text-sm">{t('fixedFeeServices.loading')}</p> : entries.length === 0 ? (
-        <p className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]">{t('fixedFeeServices.empty')}</p>
+      {loading ? <p role="status" className="animate-pulse rounded bg-[rgb(var(--color-border-100))] p-empty text-center text-sm">{t('fixedFeeServices.loading')}</p> : entries.length === 0 ? (
+        <p className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]">{t('fixedFeeServices.empty')}</p>
       ) : (
         <TicketChargeTable itemLabel={t('fixedFeeServices.service')} money={money}
           rows={entries.map((entry) => ({
@@ -250,12 +250,12 @@ export default function TicketFixedFeeServicesCard({
             quantity: entry.quantity, rate: Number(entry.rate), currency: entry.currency_code, billed: entry.is_billed,
             actions: !readOnly && !entry.is_billed ? <>
                 <Button {...withDataAutomationId({ id: `ticket-fixed-fee-${entry.entry_id}-edit-button` })}
-                  variant="ghost" size="sm" className="h-8 w-8 shrink-0 p-0" disabled={saving}
+                  variant="ghost" size="sm" className="h-control w-control shrink-0 p-0" disabled={saving}
                   aria-label={t('chargeEdit.edit')} data-entry-id={entry.entry_id}
                   onClick={() => setEditingEntry(entry)}><Pencil className="h-4 w-4" /></Button>
                 <Button {...withDataAutomationId({ id: `ticket-fixed-fee-${entry.entry_id}-remove-button` })}
                   variant="ghost" size="sm"
-                  className="h-8 w-8 shrink-0 p-0 text-[rgb(var(--badge-error-text))] hover:bg-[rgb(var(--badge-error-bg))] hover:text-[rgb(var(--badge-error-text))]"
+                  className="h-control w-control shrink-0 p-0 text-[rgb(var(--badge-error-text))] hover:bg-[rgb(var(--badge-error-bg))] hover:text-[rgb(var(--badge-error-text))]"
                   disabled={saving} data-entry-id={entry.entry_id} aria-label={t('fixedFeeServices.remove')}
                   onClick={() => setDeleteEntry(entry)}><Trash2 className="h-4 w-4" /></Button>
               </> : undefined,

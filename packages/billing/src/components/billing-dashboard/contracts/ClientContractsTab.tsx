@@ -396,7 +396,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
         const hasName = typeof value === 'string' && value.trim().length > 0;
         const isSystemManagedDefault = record.is_system_managed_default === true;
         return (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <span>{hasName ? value : t('contractsList.empty.dash', { defaultValue: '—' })}</span>
             {isSystemManagedDefault ? (
               <>
@@ -498,7 +498,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                 <Button
                   id="contract-actions-menu"
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">
@@ -923,7 +923,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                 id={`upcoming-renewals-row-actions-${row.client_contract_id}`}
                 variant="ghost"
                 size="sm"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 data-testid="upcoming-renewals-row-actions-trigger"
                 disabled={isPending}
               >
@@ -1178,7 +1178,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
                   id="quick-add-contract-button"
                   variant="outline"
                 >
-                  <Plus className="mr-2 h-4 w-4" />
+                  <Plus className="mr-toolbar h-4 w-4" />
                   {t('contractsList.actions.quickAdd', { defaultValue: 'Quick add' })}
                 </Button>
               }
