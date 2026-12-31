@@ -176,7 +176,10 @@
     "showingOfTotal": "〖Şħȯẇīƞɠ {{shown}} ȯƒ {{total}} — ŧẏƥḗ ŧȯ ƞȧřřȯẇ ···················〗",
     "selected": "〖Şḗŀḗƈŧḗḓ ····〗",
     "selectedOption": "〖Şḗŀḗƈŧḗḓ {{label}} ········〗",
-    "useCustomValue": "〖Ŭşḗ \"{{value}}\" ······〗"
+    "useCustomValue": "〖Ŭşḗ \"{{value}}\" ······〗",
+    "attention_one": "〖{{count}} ƒīḗŀḓ ƞḗḗḓş ȧŧŧḗƞŧīȯƞ ·············〗",
+    "attention_other": "〖{{count}} ƒīḗŀḓş ƞḗḗḓ ȧŧŧḗƞŧīȯƞ ·············〗",
+    "helpFor": "〖Ħḗŀƥ ƒȯř {{label}} ········〗"
   },
   "pickers": {
     "addNewClient": "〖Ƞḗẇ ƈŀīḗƞŧ ····〗",

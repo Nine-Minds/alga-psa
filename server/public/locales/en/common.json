@@ -176,7 +176,10 @@
     "showingOfTotal": "Showing {{shown}} of {{total}} — type to narrow",
     "selected": "Selected",
     "selectedOption": "Selected {{label}}",
-    "useCustomValue": "Use \"{{value}}\""
+    "useCustomValue": "Use \"{{value}}\"",
+    "attention_one": "{{count}} field needs attention",
+    "attention_other": "{{count}} fields need attention",
+    "helpFor": "Help for {{label}}"
   },
   "pickers": {
     "addNewClient": "New client",

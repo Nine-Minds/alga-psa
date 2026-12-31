@@ -14,6 +14,7 @@ import { useRadixEscapeOwner } from '../keyboard-shortcuts';
 import { editorPopupOwnsEscape } from '../keyboard-shortcuts/editable';
 import { DismissGuardProvider, useDismissGuard } from './DismissGuard';
 import { useTranslation } from '../lib/i18n/client';
+import { OverlayFormScope } from './FormContext';
 import {
   OVERLAY_BODY,
   OVERLAY_CLOSE,
@@ -211,7 +212,7 @@ const Drawer = ({
                     padding. Without a title bar the content starts under the close button. */}
                 <div className={`${OVERLAY_BODY} overflow-y-auto ${hasBar || hideCloseButton ? '' : 'pt-8'}`}>
                   <DismissGuardProvider value={dismissGuard.registry}>
-                    {children}
+                    <OverlayFormScope>{children}</OverlayFormScope>
                   </DismissGuardProvider>
                 </div>
               </DrawerBarContext.Provider>

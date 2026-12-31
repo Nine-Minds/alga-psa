@@ -1573,7 +1573,10 @@
     "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen",
     "selected": "Geselecteerd",
     "selectedOption": "{{label}} geselecteerd",
-    "useCustomValue": "Gebruik \"{{value}}\""
+    "useCustomValue": "Gebruik \"{{value}}\"",
+    "attention_one": "{{count}} veld vraagt aandacht",
+    "attention_other": "{{count}} velden vragen aandacht",
+    "helpFor": "Hulp bij {{label}}"
   },
   "pickers": {
     "addNewClient": "Nieuwe klant",
