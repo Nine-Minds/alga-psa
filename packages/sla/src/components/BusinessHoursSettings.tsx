@@ -260,6 +260,7 @@ export function BusinessHoursSettings() {
   // Save schedule
   const handleSaveSchedule = async () => {
     // Validation
+    if (isSavingSchedule) return;
     if (!scheduleFormData.schedule_name.trim()) {
       setError(t('sla.businessHours.errors.nameRequired', { defaultValue: 'Schedule name is required' }));
       return;
@@ -384,6 +385,7 @@ export function BusinessHoursSettings() {
   };
 
   const handleSaveHoliday = async () => {
+    if (isSavingHoliday) return;
     if (!selectedSchedule) return;
 
     if (!holidayFormData.holiday_name.trim()) {

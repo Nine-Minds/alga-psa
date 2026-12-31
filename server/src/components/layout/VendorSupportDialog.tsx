@@ -84,6 +84,7 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
   };
 
   const handleSubmit = async () => {
+    if (submitting) return;
     setSubmitting(true);
     setError(null);
 

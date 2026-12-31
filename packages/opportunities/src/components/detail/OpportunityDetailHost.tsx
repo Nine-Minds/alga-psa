@@ -369,7 +369,7 @@ export function OpportunityDetailHost({
         <Form
           id="opportunity-link-quote-form"
           onSubmit={async () => {
-            if (!selectedQuoteId) return;
+            if (linkingQuote || !linkableQuotes.some(quote => quote.quote_id === selectedQuoteId)) return;
             setLinkingQuote(true);
             try {
               await linkQuoteToOpportunity(detail.opportunity_id, selectedQuoteId);
@@ -524,6 +524,7 @@ export function OpportunityDetailHost({
         <Form
           id="opportunity-win-form"
           onSubmit={async () => {
+            if (winning) return;
             setWinning(true);
             try {
               await run(

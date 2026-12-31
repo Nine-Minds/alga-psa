@@ -48,6 +48,7 @@ export function LoseOpportunityDialog({
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
+    if (saving) return;
     if (!reason) return;
     setSaving(true);
     try {

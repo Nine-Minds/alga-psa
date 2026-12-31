@@ -61,6 +61,7 @@ export function EditOpportunityDialog({
   const valid = title.trim().length > 0 && nextAction.trim().length > 0 && due != null;
 
   const submit = async () => {
+    if (saving) return;
     if (!valid || !due) return;
     setSaving(true);
     try {

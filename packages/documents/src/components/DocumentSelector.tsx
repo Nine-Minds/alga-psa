@@ -193,6 +193,7 @@ export default function DocumentSelector({
 
     // Save selected documents
     const handleSave = async () => {
+        if (isSaving) return;
         try {
             setIsSaving(true);
             setError(null);

@@ -42,6 +42,7 @@ export default function CoManagedClientRecovery({ operationId, state, canRetry, 
   const retry = () => run(() => retryCoManagedProvisioningAction(operationId),
     t('coManaged.provisioning.retryError', { defaultValue: 'Unable to retry this operation. Refresh to check its current status.' }));
   const cancel = async () => {
+    if (busy) return;
     await run(() => cancelCoManagedProvisioningAction(operationId), t('coManaged.provisioning.cancelError',
       { defaultValue: 'Setup could not be cancelled. Refresh to check whether the customer has already accepted the relationship.' }));
     setConfirmingCancel(false);

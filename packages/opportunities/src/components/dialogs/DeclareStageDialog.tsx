@@ -125,6 +125,7 @@ export function DeclareStageDialog({
     setChosen((current) => current.filter((candidate) => keyOf(candidate) !== keyOf(source)));
 
   const submit = async () => {
+    if (saving) return;
     const trimmed = note.trim();
     const citations = chosen.map(({ type, id }) => ({ type, id }));
     // Edit says exactly what the declaration should be, so an emptied field clears it.

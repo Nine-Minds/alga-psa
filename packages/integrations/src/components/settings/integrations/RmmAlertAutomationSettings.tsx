@@ -476,7 +476,7 @@ function RuleEditorDialog({
       title={title}
       footer={footer}
     >
-      <Form id="rule-editor-form" onSubmit={() => void (onSave)()}>
+      <Form id="rule-editor-form" onSubmit={() => { if (saving) return; void onSave(); }}>
         {/* Basic fields */}
         <div className="space-y-field">
           <FormField label={t("integrations.rmm.alertAutomation.fields.nameRequired")} required error={f.name.trim() ? null : t("common:form.missing.enterName")}>
@@ -805,7 +805,7 @@ function WindowEditorDialog({
 
   return (
     <Dialog isOpen={isOpen} onClose={onClose} title={title} footer={footer} allowOverflow>
-      <Form id="window-editor-form" onSubmit={() => void (onSave)()}>
+      <Form id="window-editor-form" onSubmit={() => { if (saving) return; void onSave(); }}>
         <FormField label={t("integrations.rmm.alertAutomation.fields.nameRequired")} required error={f.name.trim() ? null : t("common:form.missing.enterName")}>
           <Input
             id="win-name"

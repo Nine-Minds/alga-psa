@@ -38,6 +38,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
   onResolve,
   onCancel
 }) => {
+  const [resolving, setResolving] = React.useState(false);
   const { t } = useTranslation('common');
 
   const handleActionChange = (index: number, action: 'skip' | 'rename' | 'reorder') => {
@@ -84,6 +85,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
   const footer = (
     <FormActions
       id="conflict-resolution-dialog"
+      isSaving={resolving}
       form="conflict-resolution-dialog-form"
       mode="create"
       cancelId="cancel-conflict-button"
@@ -102,7 +104,15 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
       footer={footer}
     >
       <DialogContent>
-        <Form id="conflict-resolution-dialog-form" onSubmit={() => void (onResolve)()}>
+        <Form id="conflict-resolution-dialog-form" onSubmit={async () => {
+          if (resolving) return;
+          setResolving(true);
+          try {
+            await onResolve();
+          } finally {
+            setResolving(false);
+          }
+        }}>
         <div className="flex flex-col h-full">
           <div className="pb-field border-b">
             <div className="flex items-center gap-toolbar">

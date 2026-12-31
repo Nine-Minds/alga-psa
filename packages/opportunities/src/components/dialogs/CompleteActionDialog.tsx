@@ -79,6 +79,7 @@ export function CompleteActionDialog({
   const valid = writingNew ? nextAction.trim().length > 0 && !!due : true;
 
   const submit = async () => {
+    if (saving) return;
     if (!valid) return;
     setSaving(true);
     try {

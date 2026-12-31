@@ -155,6 +155,7 @@ function AssignmentDialog({ resource, state, onClose, onSaved, onUnavailable, on
         id="co-ticket-assignment-form"
         error={error && t(`coManaged.editor.errors.${error}`)}
         onSubmit={() => {
+          if (busy) return;
           if (pending) void save(pending.assignee);
           else if (clearOnly && !blocked) void save(null);
           else if (state.canAssign && !blocked && choice) void save({ tenant: choice.tenant, kind: choice.kind, id: choice.id });

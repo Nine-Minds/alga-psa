@@ -256,7 +256,10 @@ export default function FolderSelectorModal({
         <Form
           key={showNewFolderInput ? 'create' : 'select'}
           id="folder-selector-modal-form"
-          onSubmit={showNewFolderInput ? handleCreateFolder : handleConfirm}
+          onSubmit={() => {
+            if (creatingFolder) return;
+            void (showNewFolderInput ? handleCreateFolder : handleConfirm)();
+          }}
           error={error}
         >
           <p className="text-sm text-gray-500">{description}</p>

@@ -99,6 +99,7 @@ export default function RoleManagement() {
   };
 
   const handleCreateRole = async () => {
+    if (creatingRole) return;
     setCreatingRole(true);
     try {
       const result = await createRole(newRole.role_name, newRole.description, newRole.msp, newRole.client);
@@ -126,6 +127,7 @@ export default function RoleManagement() {
   };
 
   const handleUpdateRole = async () => {
+    if (isSavingEdit) return;
     if (!editingRole) {
       return;
     }

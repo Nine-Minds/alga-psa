@@ -295,7 +295,7 @@ export function MicrosoftProfileFormDialog({
       }
     >
       <DialogContent className="sm:max-w-2xl">
-        <Form id="microsoft-profile-form-dialog-form" onSubmit={() => void handleSave()}>
+        <Form id="microsoft-profile-form-dialog-form" onSubmit={() => { if (saving) return; void handleSave(); }}>
         <DialogHeader>
           <DialogDescription>
             {mode === 'create'

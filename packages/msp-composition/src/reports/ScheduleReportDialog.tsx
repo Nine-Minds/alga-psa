@@ -309,7 +309,7 @@ export default function ScheduleReportDialog({
         />
       }
     >
-      <Form id="reports-schedule-form" onSubmit={handleSave} error={error}>
+      <Form id="reports-schedule-form" onSubmit={() => { if (saving) return; void handleSave(); }} error={error}>
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('scheduledReports.dialog.description', {
             defaultValue:

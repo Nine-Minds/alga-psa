@@ -158,7 +158,7 @@ export function CSVExportLockResetPanel() {
             />
           }
         >
-          <Form id="csvexport-lock-reset-panel-form" onSubmit={() => void (resetLock)()}>
+          <Form id="csvexport-lock-reset-panel-form" onSubmit={() => { if (!canSubmit) return; void resetLock(); }}>
             <p className="text-sm text-foreground">
               {mode === 'batch'
                 ? t('integrations.csv.export.lockReset.dialog.confirmBatch', { defaultValue: 'This will allow AlgaPSA to export invoices from batch {{batchId}} again. If any of these invoices still exist in QuickBooks, importing the CSV may create duplicates.', batchId: batchId.trim() })

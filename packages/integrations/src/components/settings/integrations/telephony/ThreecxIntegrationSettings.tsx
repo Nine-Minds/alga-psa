@@ -731,7 +731,10 @@ function CompletePendingContactDialog({
         />
       }
     >
-      <Form id="threecx-integration-settings-form" onSubmit={() => onSubmit({ firstName, lastName, email: email.trim(), number, clientId })}>
+      <Form id="threecx-integration-settings-form" onSubmit={() => {
+        if (busy) return;
+        onSubmit({ firstName, lastName, email: email.trim(), number, clientId });
+      }}>
       <DialogContent className="space-y-field">
         <FormField label={t('integrations.telephony.providers.threecx.queue.firstName', { defaultValue: 'First name' })}>
           <Input

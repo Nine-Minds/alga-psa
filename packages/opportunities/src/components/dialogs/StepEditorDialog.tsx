@@ -80,6 +80,7 @@ export function StepEditorDialog({
   const valid = title.trim().length > 0;
 
   const submit = async () => {
+    if (saving) return;
     if (!valid) return;
     setSaving(true);
     try {

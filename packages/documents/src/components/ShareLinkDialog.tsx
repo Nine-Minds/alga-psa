@@ -107,6 +107,7 @@ export default function ShareLinkDialog({
   };
 
   const handleCreate = async () => {
+    if (isCreating) return;
     if (shareType === 'password' && !password) {
       toast.error(t('messages.passwordRequired'));
       return;

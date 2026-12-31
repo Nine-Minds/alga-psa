@@ -88,6 +88,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const [dialogError, setDialogError] = useState<string | null>(null);
 
   // State for Add/Edit Dialog
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [showAddEditDialog, setShowAddEditDialog] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<IChecklistTemplate | null>(null);
   const [formData, setFormData] = useState<{ name: string; description: string; is_active: boolean; client_id: string | null }>({ name: '', description: '', is_active: true, client_id: null });
@@ -326,6 +327,16 @@ const ChecklistTemplatesSettings: React.FC = () => {
     } catch (error) {
       handleError(error, t('ticketing.checklistTemplates.messages.error.deleteFailed'));
       setDeleteDialog({ isOpen: false, templateId: '', templateName: '' });
+    }
+  };
+
+  const submitTemplate = async (action: () => Promise<void>) => {
+    if (savingTemplate) return;
+    setSavingTemplate(true);
+    try {
+      await action();
+    } finally {
+      setSavingTemplate(false);
     }
   };
 
@@ -750,6 +761,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
         footer={(
           <FormActions
             id="checklist-templates-settings"
+            isSaving={savingTemplate}
             form="checklist-templates-settings-form"
             mode="create"
             cancelId="cancel-duplicate-checklist-template"
@@ -760,7 +772,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <Form id="checklist-templates-settings-form" onSubmit={() => void (handleDuplicateToClient)()}>
+          <Form id="checklist-templates-settings-form" onSubmit={() => submitTemplate(handleDuplicateToClient)}>
             <p className="text-sm text-gray-600">
               {t('ticketing.checklistTemplates.dialog.duplicateHelp', { name: duplicateDialog.template?.name ?? '' })}
             </p>
@@ -793,6 +805,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
             )}
             <FormActions
               id="checklist-templates-settings-2"
+              isSaving={savingTemplate}
               form="checklist-templates-settings-2-form"
               mode={editingTemplate ? 'edit' : 'create'}
               cancelId="cancel-checklist-template-dialog"
@@ -803,7 +816,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <Form id="checklist-templates-settings-2-form" onSubmit={() => void (handleSaveTemplate)()}>
+          <Form id="checklist-templates-settings-2-form" onSubmit={() => submitTemplate(handleSaveTemplate)}>
             <FormField label={t('ticketing.checklistTemplates.fields.name.label')} required error={String((formData.name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
               <Input
                 id="checklist-template-name"

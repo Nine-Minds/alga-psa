@@ -537,6 +537,7 @@ function InboundWebhooksListView() {
     total: number;
   } | null>(null);
   const [selectedInboundDelivery, setSelectedInboundDelivery] = useState<InboundWebhookDelivery | null>(null);
+  const [sendingTest, setSendingTest] = useState(false);
   const [testDialogOpen, setTestDialogOpen] = useState(false);
   const [testBodyText, setTestBodyText] = useState('{\n  "id": "sample-1"\n}');
   const [testHeadersText, setTestHeadersText] = useState('Content-Type: application/json');
@@ -1952,6 +1953,7 @@ function InboundWebhooksListView() {
         footer={
           <FormActions
             id="admin-webhooks-setup-3"
+            isSaving={sendingTest}
             form="admin-webhooks-setup-3-form"
             mode="create"
             cancelId="inbound-webhook-test-cancel"
@@ -1961,7 +1963,15 @@ function InboundWebhooksListView() {
           />
         }
       >
-        <Form id="admin-webhooks-setup-3-form" onSubmit={handleSendInboundTest} error={testError}>
+        <Form id="admin-webhooks-setup-3-form" onSubmit={async () => {
+          if (sendingTest) return;
+          setSendingTest(true);
+          try {
+            await handleSendInboundTest();
+          } finally {
+            setSendingTest(false);
+          }
+        }} error={testError}>
         <DialogContent>
           <div className="space-y-field">
             <FormField label={t('security.webhooks.inbound.test.body')}

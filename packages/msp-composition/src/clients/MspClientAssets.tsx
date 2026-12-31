@@ -585,6 +585,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
       >
         <DialogContent>
           <Form id="client-assets-new-group-form" onSubmit={async () => {
+            if (creatingGroup) return;
             setCreatingGroup(true);
             try {
               const created = await createAssetGroup({ clientId, name: newGroupName, kind: newGroupKind });

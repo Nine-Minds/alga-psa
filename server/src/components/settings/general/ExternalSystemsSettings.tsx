@@ -275,6 +275,7 @@ const ExternalSystemsSettings: React.FC = () => {
         <DialogContent>
           <Form id="external-system-form" onSubmit={(event) => {
               event.preventDefault();
+              if (saving) return;
               void handleSave();
             }}>
             {dialogError ? (

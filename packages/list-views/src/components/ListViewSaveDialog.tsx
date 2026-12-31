@@ -74,6 +74,7 @@ export function ListViewSaveDialog({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isSaving) return;
     const normalized = normalizeListViewName(name);
     if (!normalized) {
       setNameError(t('listViews.dialog.nameInvalid', {
