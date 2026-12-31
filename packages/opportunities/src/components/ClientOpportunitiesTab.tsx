@@ -72,7 +72,7 @@ export function ClientOpportunitiesTab({
 
   return (
     <div id={`client-opportunities-tab-${clientId}`}>
-      <div className="mb-3 flex justify-end">
+      <div className="mb-field flex justify-end">
         <CreateButton id="client-opportunities-new" size="sm" onClick={() => setCreateOpen(true)} label={t('opportunities.add', 'Add opportunity')} />
       </div>
       {loaded && items.length === 0 ? (

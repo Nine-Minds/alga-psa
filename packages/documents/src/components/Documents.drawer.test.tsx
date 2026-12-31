@@ -110,10 +110,18 @@ vi.mock('./DocumentsPageSkeleton', () => ({ DocumentsGridSkeleton: () => null })
 let mockCollabStatus: string | null = 'connected';
 let mockFallbackUnsaved = false;
 let mockFallbackContent: Record<string, any> | null = null;
+// Both editors report false when the stored body could not be loaded in full.
+let mockLoadedCleanly = true;
 
 vi.mock('./CollaborativeEditor', () => ({
-  CollaborativeEditor: (props: { onConnectionStatusChange?: (status: string) => void }) => {
+  CollaborativeEditor: (props: { onConnectionStatusChange?: (status: string) => void; editorRef?: { current: unknown } }) => {
     React.useEffect(() => {
+      if (props.editorRef) {
+        props.editorRef.current = {
+          getJSON: () => (mockLoadedCleanly ? { type: 'doc', content: [] } : null),
+          loadedCleanly: () => mockLoadedCleanly,
+        };
+      }
       if (mockCollabStatus) {
         props.onConnectionStatusChange?.(mockCollabStatus);
       }
@@ -126,11 +134,14 @@ vi.mock('./DocumentEditor', () => ({
   DocumentEditor: ({
     onUnsavedChangesChange,
     onContentChange,
+    controllerRef,
   }: {
+    controllerRef?: { current: unknown };
     onUnsavedChangesChange?: (hasChanges: boolean) => void;
     onContentChange?: (content: Record<string, any> | null) => void;
   }) => {
     React.useEffect(() => {
+      if (controllerRef) controllerRef.current = { loadedCleanly: () => mockLoadedCleanly };
       onUnsavedChangesChange?.(mockFallbackUnsaved);
       if (mockFallbackContent) {
         onContentChange?.(mockFallbackContent);
@@ -147,6 +158,8 @@ vi.mock('./DocumentViewer', () => ({
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
     isOpen ? <div data-testid="drawer">{children}</div> : null,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -567,6 +580,38 @@ describe('Documents drawer', () => {
     expect(screen.getByTestId('fallback-editor')).toBeInTheDocument();
 
     vi.useRealTimers();
+  });
+
+  it.each(['collaborative', 'fallback'])('%s mode: a rename leaves a body that could not be loaded alone', async (mode) => {
+    mockLoadedCleanly = false;
+    mockCollabStatus = mode === 'fallback' ? null : 'connected';
+    vi.mocked(syncCollabSnapshot).mockResolvedValueOnce({ success: false, message: 'room is empty' });
+    vi.useFakeTimers();
+    try {
+      render(
+        <Documents
+          id="documents"
+          documents={[{
+            document_id: 'doc-1', document_name: 'Runbook', type_id: null, user_id: 'user-1',
+            order_number: 0, created_by: 'user-1', type_name: 'text/plain', tenant: 'tenant-1',
+          }]}
+          gridColumns={3} userId="user-1" entityId="entity-1" entityType="asset" isLoading={false}
+        />
+      );
+      fireEvent.click(screen.getByTestId('doc-card'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(mode === 'fallback' ? 3000 : 0); });
+      expect(screen.getByTestId(mode === 'fallback' ? 'fallback-editor' : 'collab-editor')).toBeInTheDocument();
+      fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      expect(updateBlockContent).not.toHaveBeenCalled();
+      expect(updateDocument).toHaveBeenCalledExactlyOnceWith('doc-1', { document_name: 'Renamed' });
+    } finally {
+      mockLoadedCleanly = true;
+      vi.mocked(syncCollabSnapshot).mockReset().mockResolvedValue({ success: true });
+      vi.useRealTimers();
+    }
   });
 
   it('shows offline status indicator in fallback mode', async () => {

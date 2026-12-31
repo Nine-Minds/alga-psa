@@ -27,7 +27,7 @@ import CreditApplicationUI from '../CreditApplicationUI';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -54,6 +54,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   queueInvoiceSync,
   runAccountingSyncNow,
@@ -612,7 +613,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           <Alert variant="warning" className="mb-block">
             <AlertDescription>
               {t('invoicePreview.sessionExpired', { defaultValue: 'Your session expired while loading this invoice. Sign in again, then retry the preview.' })}
-              <span className="ml-toolbar inline-flex gap-block">
+              <span className="ml-toolbar inline-flex gap-toolbar">
                 <a id="invoice-preview-sign-in" href="/auth/msp/signin" target="_blank" rel="noreferrer" className="underline">{t('draftInvoiceAdjustments.signIn', { defaultValue: 'Sign in' })}</a>
                 <Button id="invoice-preview-retry" type="button" variant="secondary" onClick={() => setPreviewRefreshCounter((count) => count + 1)}>{t('draftInvoiceAdjustments.retry', { defaultValue: 'Retry loading' })}</Button>
               </span>
@@ -1238,7 +1239,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               onClose={() => setDelegateTaxDialogOpen(false)}
               title={t('invoicePreview.delegateTaxDialog.title', { defaultValue: 'Use accounting system tax' })}
             >
-              <div className="space-y-4 p-4">
+              <div className="space-y-block">
                 <p className="text-sm text-muted-foreground">
                   {t('invoicePreview.delegateTaxDialog.description', {
                     defaultValue:
@@ -1250,7 +1251,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <AlertDescription className="text-sm">{delegateTaxError}</AlertDescription>
                   </Alert>
                 )}
-                <div className="flex gap-2 justify-end">
+                <DialogFooter>
                   <Button
                     id="delegate-tax-cancel-button"
                     variant="outline"
@@ -1269,7 +1270,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       ? t('invoicePreview.delegateTaxDialog.switching', { defaultValue: 'Switching...' })
                       : t('invoicePreview.delegateTaxDialog.confirm', { defaultValue: 'Switch to accounting system tax' })}
                   </Button>
-                </div>
+                </DialogFooter>
               </div>
             </Dialog>
 
@@ -1279,7 +1280,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               onClose={() => setVoidDialogOpen(false)}
               title={t('invoicePreview.voidDialog.title', { defaultValue: 'Void invoice' })}
             >
-              <div className="space-y-4 p-4">
+              <div className="space-y-field">
                 <p className="text-sm text-muted-foreground">
                   {t('invoicePreview.voidDialog.description', {
                     defaultValue: 'Voiding this invoice is permanent. Please provide a reason.',
@@ -1300,12 +1301,11 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     must not — so unlinking is offered explicitly, to the same
                     admin-level capability that may change remote records. */}
                 {isInvoiceMappedToAccounting && accountingCapabilities.remoteMutate && (
-                  <div className="space-y-2 rounded border border-border p-3">
-                    <label htmlFor="void-invoice-alga-only" className="flex items-start gap-2 text-sm">
-                      <input
+                  <div className="space-y-help rounded border border-border p-tile">
+                    <label htmlFor="void-invoice-alga-only" className="flex items-start gap-toolbar text-sm">
+                      <Checkbox
                         id="void-invoice-alga-only"
-                        type="checkbox"
-                        className="mt-1"
+                        className="mt-0.5"
                         checked={voidAlgaOnly}
                         onChange={(e) => setVoidAlgaOnly(e.target.checked)}
                         disabled={voidLoading}
@@ -1332,7 +1332,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <AlertDescription className="text-sm">{voidError}</AlertDescription>
                   </Alert>
                 )}
-                <div className="flex gap-2 justify-end">
+                <DialogFooter>
                   <Button
                     id="void-invoice-cancel-button"
                     variant="outline"
@@ -1351,7 +1351,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       ? t('invoicePreview.voidDialog.voiding', { defaultValue: 'Voiding...' })
                       : t('invoicePreview.voidDialog.confirm', { defaultValue: 'Void invoice' })}
                   </Button>
-                </div>
+                </DialogFooter>
               </div>
             </Dialog>
 

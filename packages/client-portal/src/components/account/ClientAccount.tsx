@@ -130,7 +130,7 @@ export default function ClientAccount({ showPlanCard = true, showInvoicesCard = 
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator 
           layout="stacked" 
           text={tCommon('common.loading')}
@@ -182,7 +182,7 @@ export default function ClientAccount({ showPlanCard = true, showInvoicesCard = 
           description={tProfile('clientSettings.groupDescriptions.contractLine')}
         >
           {contractLine ? (
-            <div className="space-y-1">
+            <div className="space-y-fact">
               <div className="font-medium">{contractLine.contract_line_name}</div>
               <div className="text-sm text-muted-foreground">
                 {billedCadence ? formatBilledCadence(tBilling, billedCadence) : '—'}

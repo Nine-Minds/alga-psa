@@ -14,6 +14,7 @@ RUN case "$TARGETARCH" in amd64|arm64) ;; *) echo "Unsupported kubectl architect
 
 WORKDIR /app
 ENV NODE_PATH=/app/shared/node_modules
+ENV EDITION=enterprise
 # The image does not copy the repository .npmrc; peers such as openai@4 still declare zod 3.
 ENV NPM_CONFIG_LEGACY_PEER_DEPS=true
 
@@ -55,6 +56,7 @@ COPY ee/temporal-workflows/ /app/ee/temporal-workflows/
 COPY ee/packages/workflows/ /app/ee/packages/workflows/
 COPY ee/packages/avalara/ /app/ee/packages/avalara/
 COPY ee/packages/salesbuildr/ /app/ee/packages/salesbuildr/
+COPY ee/packages/email-conversations/ /app/ee/packages/email-conversations/
 # Provide source files referenced via TS path aliases
 COPY packages/ /app/packages/
 COPY package*.json /app/

@@ -333,7 +333,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         keep: 4,
         sortable: true,
         render: (value: unknown, record: WorkflowEventRecord) => (
-          <div className="font-mono text-xs truncate">{record.correlation_key ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
+          <div className="font-identifier text-xs truncate">{record.correlation_key ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
         )
       },
       {
@@ -344,7 +344,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         sortable: false,
         render: (value: unknown, record: WorkflowEventRecord) => (
             <div className="text-[11px] text-[rgb(var(--color-text-600))]">
-              <div className="font-mono truncate">{record.payload_schema_ref ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
+              <div className="font-identifier truncate">{record.payload_schema_ref ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
               {record.schema_ref_conflict && (
               <div className="text-[10px] text-[rgb(var(--color-status-warning))]">
                 {t('eventList.table.schemaConflict', { defaultValue: 'catalog ≠ submission' })}
@@ -372,7 +372,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
         keep: 3,
         sortable: false,
         render: (value: unknown, record: WorkflowEventRecord) => (
-          <div className="font-mono text-xs truncate">{record.matched_run_id ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
+          <div className="font-identifier text-xs truncate">{record.matched_run_id ?? t('eventList.common.emptyValue', { defaultValue: '—' })}</div>
         )
       },
       {
@@ -422,7 +422,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
             }
           />
           {summary && (
-            <div className="mt-head flex flex-wrap items-center gap-2 text-xs text-gray-500">
+            <div className="mt-head flex flex-wrap items-center gap-toolbar text-xs text-gray-500">
               <span>{t('eventList.summary.total', { defaultValue: 'Total' })}: {summary.total}</span>
               <Badge variant="success">{t('eventList.summary.matched', { defaultValue: 'Matched' })}: {summary.matched}</Badge>
               <Badge variant="warning">{t('eventList.summary.unmatched', { defaultValue: 'Unmatched' })}: {summary.unmatched}</Badge>
@@ -435,7 +435,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
           {isLoading && <div className="text-sm text-gray-500 py-2">{t('eventList.states.loading', { defaultValue: 'Loading events...' })}</div>}
 
           {!isLoading && events.length === 0 && (
-            <div className="text-center text-sm text-gray-500 py-6">{t('eventList.states.empty', { defaultValue: 'No workflow events found.' })}</div>
+            <div className="text-center text-sm text-gray-500 py-empty">{t('eventList.states.empty', { defaultValue: 'No workflow events found.' })}</div>
           )}
 
           <DataTable
@@ -458,7 +458,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       }
       detail={selectedEventId ? (
         <>
-          <Card id="workflow-event-detail-panel" className="p-4 space-y-3">
+          <Card id="workflow-event-detail-panel" className="p-card space-y-field">
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold">{t('eventList.detail.title', { defaultValue: 'Event detail' })}</div>
               <Button id="workflow-event-detail-close" variant="ghost" onClick={() => selectEvent(null)}>
@@ -469,7 +469,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
             {!detailLoading && eventDetail && (
               <>
                 <div className="text-xs text-gray-500">{t('eventList.detail.eventIdLabel', { defaultValue: 'Event ID' })}</div>
-                <div id="workflow-event-detail-event-id" className="text-xs font-mono">
+                <div id="workflow-event-detail-event-id" className="text-xs font-identifier">
                   {eventDetail.event.event_id}
                 </div>
                 <div className="text-xs text-gray-500">{t('eventList.detail.statusLabel', { defaultValue: 'Status' })}</div>
@@ -482,11 +482,11 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                 <div className="text-xs text-gray-500">{t('eventList.detail.eventNameLabel', { defaultValue: 'Event name' })}</div>
                 <div className="text-sm">{eventDetail.event.event_name}</div>
                 <div className="text-xs text-gray-500">{t('eventList.detail.correlationKeyLabel', { defaultValue: 'Correlation key' })}</div>
-                <div id="workflow-event-detail-correlation" className="text-sm font-mono">
+                <div id="workflow-event-detail-correlation" className="text-sm font-identifier">
                   {eventDetail.event.correlation_key ?? t('eventList.common.emptyValue', { defaultValue: '—' })}
                 </div>
                 <div className="text-xs text-gray-500">{t('eventList.detail.payloadSchemaRefLabel', { defaultValue: 'Payload schema ref' })}</div>
-                <div className="text-sm font-mono break-all">
+                <div className="text-sm font-identifier break-all">
                   {eventDetail.event.payload_schema_ref ?? t('eventList.common.emptyValue', { defaultValue: '—' })}
                 </div>
                 {eventDetail.event.schema_ref_conflict && (
@@ -509,17 +509,17 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   })}</div>
                 )}
                 {launchSkips.length > 0 && (
-                  <div id="workflow-event-detail-launch-skips" className="space-y-2">
+                  <div id="workflow-event-detail-launch-skips" className="space-y-head">
                     <div className="text-xs text-gray-500">
                       {t('eventList.detail.launchSkips.title', { defaultValue: 'Workflows not launched' })}
                     </div>
-                    <ul className="space-y-2">
+                    <ul className="space-y-board-card">
                       {launchSkips.map((skip, index) => (
                         <li
                           key={`${skip.workflowKey ?? skip.workflowName ?? 'workflow'}-${skip.reason}-${index}`}
-                          className="rounded border border-[rgb(var(--color-border-200))] p-2 space-y-1"
+                          className="rounded border border-[rgb(var(--color-border-200))] p-2 space-y-fact"
                         >
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <span className="text-sm font-medium">
                               {skip.workflowName ?? t('eventList.detail.launchSkips.unknownWorkflow', { defaultValue: 'Deleted workflow' })}
                             </span>
@@ -541,9 +541,9 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   </div>
                 )}
                 {eventDetail.wait && (
-                  <div className="space-y-1">
+                  <div className="space-y-fact">
                     <div className="text-xs text-gray-500">{t('eventList.detail.waitLabel', { defaultValue: 'Wait' })}</div>
-                    <div id="workflow-event-detail-wait-id" className="text-xs font-mono">
+                    <div id="workflow-event-detail-wait-id" className="text-xs">
                       {t('eventList.detail.waitIdLine', { defaultValue: 'Wait ID: {{waitId}}', waitId: eventDetail.wait.wait_id })}
                     </div>
                     <div id="workflow-event-detail-wait-status" className="text-xs">
@@ -557,7 +557,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                 {eventDetail.run && (
                   <div className="space-y-2">
                     <div className="text-xs text-gray-500">{t('eventList.detail.matchedRunLabel', { defaultValue: 'Matched run' })}</div>
-                    <div id="workflow-event-detail-run-id" className="text-xs font-mono">
+                    <div id="workflow-event-detail-run-id" className="text-xs font-identifier">
                       {eventDetail.run.run_id}
                     </div>
                     <div id="workflow-event-detail-run-status" className="text-xs">
@@ -578,7 +578,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   value={detailPayload}
                   readOnly
                   rows={8}
-                  className="font-mono text-xs"
+                  className="font-code text-xs"
                 />
               </>
             )}

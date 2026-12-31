@@ -219,9 +219,9 @@ export function TemplateTasksStep({
 
   if (data.phases.length === 0) {
     return (
-      <div className="text-center py-12 bg-gray-50 rounded-lg">
-        <ListTodo className="w-16 h-16 mx-auto text-gray-400 mb-4" />
-        <p className="text-lg text-gray-600 mb-2">{t('templates.wizard.tasks.empty', 'No phases available')}</p>
+      <div className="text-center p-empty bg-gray-50 rounded-lg">
+        <ListTodo className="w-16 h-16 mx-auto text-gray-400 mb-head" />
+        <p className="text-lg text-gray-600 mb-head">{t('templates.wizard.tasks.empty', 'No phases available')}</p>
         <p className="text-sm text-gray-500">
           {t('templates.wizard.tasks.emptyDescription', 'Please add at least one phase in the previous step before adding tasks.')}
         </p>
@@ -230,8 +230,8 @@ export function TemplateTasksStep({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <div className="space-y-title">
         <h3 className="text-lg font-semibold">{t('templates.wizard.tasks.title', 'Tasks')}</h3>
         <p className="text-sm text-gray-600">
           {t('templates.wizard.tasks.description', 'Add tasks to each phase. You can also add checklist items to break down tasks further.')}
@@ -252,11 +252,11 @@ export function TemplateTasksStep({
       </div>
 
       {/* Tasks List */}
-      <div className="space-y-3">
+      <div className="space-y-field">
         {phaseTasks.length === 0 ? (
-          <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-            <CheckSquare className="w-12 h-12 mx-auto text-gray-400 mb-3" />
-            <p className="text-gray-600 mb-4">
+          <div className="text-center p-empty bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
+            <CheckSquare className="w-12 h-12 mx-auto text-gray-400 mb-head" />
+            <p className="text-gray-600 mb-block">
               {t('templates.wizard.tasks.noTasksInPhase', 'No tasks in {{phaseName}}', {
                 phaseName: selectedPhase?.phase_name || t('templates.wizard.tasks.thisPhase', 'this phase'),
               })}
@@ -273,9 +273,9 @@ export function TemplateTasksStep({
                 );
 
                 return (
-                  <div key={task.temp_id} className="p-4 bg-white border rounded-lg">
+                  <div key={task.temp_id} className="p-tile bg-white border rounded-lg">
                     {editingTaskId === task.temp_id ? (
-                      <div className="space-y-3">
+                      <div className="space-y-field">
                         <div>
                           <Label>{t('templates.wizard.tasks.taskName', 'Task name *')}</Label>
                           <Input
@@ -317,12 +317,12 @@ export function TemplateTasksStep({
                               })),
                             ]}
                           />
-                          <p className="text-xs text-gray-500 mt-1">
+                          <p className="text-xs text-gray-500 mt-help">
                             {t('templates.wizard.tasks.serviceHint', 'Auto-fills service when creating time entries from tasks.')}
                           </p>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid grid-cols-3 gap-field">
                           <div>
                             <Label>{t('templates.wizard.tasks.estimatedHours', 'Estimated hours')}</Label>
                             <NumericInput
@@ -356,7 +356,7 @@ export function TemplateTasksStep({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-2 gap-field">
                           <div>
                             <Label>{t('templates.wizard.tasks.taskType', 'Task type')}</Label>
                             <CustomSelect
@@ -389,7 +389,7 @@ export function TemplateTasksStep({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-2 gap-field">
                           <div>
                             <Label>{t('templates.wizard.tasks.assignedTo', 'Assigned to')}</Label>
                             <UserAndTeamPicker
@@ -449,17 +449,17 @@ export function TemplateTasksStep({
                         </div>
 
                         {/* Checklist Items - Available during editing */}
-                        <div className="border-t pt-3 mt-3">
-                          <div className="flex items-center gap-2 mb-2">
+                        <div className="border-t pt-block mt-field">
+                          <div className="flex items-center gap-toolbar mb-head">
                             <h3 className="font-semibold">{t('templates.wizard.tasks.checklist', 'Checklist')}</h3>
                             <ListChecks className="h-5 w-5 text-gray-500" />
                           </div>
 
-                          <div className="flex flex-col space-y-2 mb-3">
+                          <div className="flex flex-col space-y-toolbar mb-block">
                             {taskChecklists.map((item) => (
                               <div
                                 key={item.temp_id}
-                                className="flex items-center gap-2 w-full"
+                                className="flex items-center gap-toolbar w-full"
                               >
                                 <Checkbox
                                   checked={item.completed}
@@ -512,11 +512,11 @@ export function TemplateTasksStep({
 
                         <div>
                           {!task.task_name.trim() && saveAttempted.has(task.temp_id) && (
-                            <p className="text-sm text-destructive mb-2">
+                            <p className="text-sm text-destructive mb-head">
                               {t('templates.taskForm.taskNameRequired', 'Task name is required')}
                             </p>
                           )}
-                          <div className="flex gap-2">
+                          <div className="flex gap-toolbar">
                             <Button
                               id={`save-task-${task.temp_id}`}
                               size="sm"
@@ -563,17 +563,17 @@ export function TemplateTasksStep({
                       </div>
                     ) : (
                       <>
-                        <div className="flex items-start justify-between mb-2">
+                        <div className="flex items-start justify-between mb-head">
                           <div className="flex-1">
                             <h4 className="font-semibold">
                               {index + 1}. {task.task_name}
                             </h4>
                             {task.description && (
-                              <p className="text-sm text-gray-600 mt-1 line-clamp-2">
+                              <p className="text-sm text-gray-600 mt-title line-clamp-2">
                                 {extractTaskDescriptionText(task.description_rich_text ?? task.description)}
                               </p>
                             )}
-                            <div className="flex gap-4 mt-2 text-xs text-gray-600">
+                            <div className="flex gap-block mt-fact text-xs text-gray-600">
                               {task.estimated_hours && <span>{task.estimated_hours}h</span>}
                               {task.duration_days && <span>{t('templates.wizard.tasks.durationSummaryShort', '{{days}} days', { days: task.duration_days })}</span>}
                               {task.task_type_key && (

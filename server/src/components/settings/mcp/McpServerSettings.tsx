@@ -430,7 +430,7 @@ export default function McpServerSettings() {
       kind: 'text',
       keep: 2,
       render: (_v, p) => (
-        <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{providerDirectory(p)}</span>
+        <span className="font-identifier text-xs text-[rgb(var(--color-text-700))]">{providerDirectory(p)}</span>
       ),
     },
     {
@@ -471,7 +471,7 @@ export default function McpServerSettings() {
       kind: 'identifier',
       keep: 2,
       render: (_v, a) => (
-        <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{a.idp_subject ?? '—'}</span>
+        <span className="font-identifier text-xs text-[rgb(var(--color-text-700))]">{a.idp_subject ?? '—'}</span>
       ),
     },
     {
@@ -532,7 +532,7 @@ export default function McpServerSettings() {
       dataIndex: 'tool',
       kind: 'name',
       keep: 1,
-      render: (_v, r) => <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{r.tool}</span>,
+      render: (_v, r) => <span className="font-identifier text-xs text-[rgb(var(--color-text-700))]">{r.tool}</span>,
     },
     {
       title: t('mcpServer.audit.table.result', { defaultValue: 'Result' }),
@@ -557,7 +557,7 @@ export default function McpServerSettings() {
       kind: 'number',
       keep: 3,
       sortable: false,
-      render: (_v, r) => <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">{r.status_code ?? '—'}</span>,
+      render: (_v, r) => <span className="font-identifier text-xs text-[rgb(var(--color-text-600))]">{r.status_code ?? '—'}</span>,
     },
   ];
 

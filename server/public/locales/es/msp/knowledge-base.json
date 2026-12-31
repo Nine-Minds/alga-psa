@@ -67,6 +67,7 @@
       "notHelpful": "No es útil"
     },
     "actions": {
+      "open": "Abrir",
       "edit": "Editar",
       "submitForReview": "Enviar para revisión",
       "publish": "Publicar",
@@ -139,16 +140,14 @@
       "submitForReview": "Enviar para revisión",
       "publish": "Publicar",
       "archive": "Archivar",
-      "saveMetadata": "Guardar metadatos",
       "delete": "Eliminar permanentemente"
     },
     "feedback": {
       "permissionDenied": "Permiso denegado",
       "notFound": "Artículo no encontrado",
       "loadError": "No se pudo cargar el artículo",
-      "noChanges": "No hay cambios para guardar",
       "saveError": "No se pudo guardar el artículo",
-      "saveSuccess": "Metadatos del artículo guardados",
+      "saveSuccess": "Artículo guardado",
       "publishError": "No se pudo publicar el artículo",
       "publishSuccess": "Artículo publicado",
       "statusChangeError": "No se pudo cambiar el estado del artículo",
@@ -158,7 +157,9 @@
       "deleteSuccess": "Artículo eliminado permanentemente",
       "snapshotSyncFailed": "Error al sincronizar la instantánea",
       "contentSaveSuccess": "Contenido del artículo guardado",
-      "contentSaveError": "No se pudo guardar el contenido del artículo"
+      "contentSaveError": "No se pudo guardar el contenido del artículo",
+      "contentConflict": "Otra persona guardó una versión más reciente de este artículo. Su texto se conserva en el editor y no se ha guardado.",
+      "contentNotSyncedYet": "Sus últimos cambios aún no se han guardado. Inténtelo de nuevo cuando se restablezca la conexión."
     },
     "badges": {
       "reviewOverdue": "Revisión vencida"
@@ -202,6 +203,11 @@
         "title": "Archivar artículo"
       }
     }
+  },
+  "reader": {
+    "details": "Detalles",
+    "reviewCycleDays": "{{days}} días",
+    "noTags": "Sin etiquetas"
   },
   "filters": {
     "title": "Filtros",

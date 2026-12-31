@@ -17,6 +17,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Code } from '@alga-psa/ui/components/Code';
 
 import {
   confirmPortalDomainRedirectUrisAction,
@@ -440,7 +441,7 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
                 help={isDirectMode ? t('clientPortal.domain.appliance.helpText') : (
                   <>
                     {t('clientPortal.domain.form.helpTextPrefix')}
-                    <code className="rounded bg-[rgb(var(--color-border-200))] px-1 py-0.5">{portalStatus?.canonicalHost}</code>
+                    <Code boxed>{portalStatus?.canonicalHost}</Code>
                     {t('clientPortal.domain.form.helpTextSuffix')}
                   </>
                 )}
@@ -522,7 +523,7 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
                         <ul className="mt-1 space-y-1">
                           {missingRedirectUris.map((uri) => (
                             <li key={uri}>
-                              <code className="break-all rounded bg-[rgb(var(--color-border-200))] px-1 py-0.5">{uri}</code>
+                              <Code boxed className="break-all">{uri}</Code>
                             </li>
                           ))}
                         </ul>
@@ -562,7 +563,7 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
                 <ol className="mt-2 list-decimal space-y-2 pl-4">
                   <li>
                     {t('clientPortal.domain.appliance.step1Prefix')}
-                    <code className="rounded bg-[rgb(var(--color-border-200))] px-1 py-0.5">{proxyTargetHost}</code>
+                    <Code boxed>{proxyTargetHost}</Code>
                     {t('clientPortal.domain.appliance.step1Suffix')}
                   </li>
                   <li>{t('clientPortal.domain.appliance.step2')}</li>
@@ -585,7 +586,7 @@ const ClientPortalDomainSettings = ({ headerAction }: ClientPortalDomainSettings
                 <ol className="mt-2 list-decimal space-y-2 pl-4">
                   <li>
                     {t('clientPortal.domain.checklist.step1Prefix')}
-                    <code className="rounded bg-[rgb(var(--color-border-200))] px-1 py-0.5">{portalStatus?.canonicalHost ?? t('clientPortal.domain.checklist.canonicalHostFallback')}</code>
+                    {portalStatus?.canonicalHost ? <Code boxed>{portalStatus.canonicalHost}</Code> : t('clientPortal.domain.checklist.canonicalHostFallback')}
                     {t('clientPortal.domain.checklist.step1Suffix')}
                   </li>
                   <li>{t('clientPortal.domain.checklist.step2')}</li>

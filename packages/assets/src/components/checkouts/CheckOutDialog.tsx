@@ -296,7 +296,7 @@ export function CheckOutDialog({
     : t('assetCheckouts.checkOut.holderKindLabel', { defaultValue: 'Check out to' });
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id={`${id}-cancel`}
         type="button"
@@ -334,7 +334,7 @@ export function CheckOutDialog({
       footer={footer}
     >
       <DialogContent className="max-h-[65vh] overflow-y-auto">
-        <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-4">
+        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
           {itemSummary ? (
             <div
               id={`${id}-item-summary`}
@@ -376,7 +376,7 @@ export function CheckOutDialog({
           />
 
           {showExpectedCheckin ? (
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor={`${id}-expected-checkin`}>
                 {t('assetCheckouts.checkOut.expectedCheckinLabel', {
                   defaultValue: 'Expected check-in date',
@@ -401,7 +401,7 @@ export function CheckOutDialog({
             </div>
           ) : null}
 
-          <div className="space-y-1.5">
+          <div className="space-y-fact">
             <TextArea
               id={`${id}-note`}
               label={t('assetCheckouts.checkOut.noteLabel', { defaultValue: 'Note' })}
@@ -426,7 +426,7 @@ export function CheckOutDialog({
           ) : null}
 
           {canRequireAcceptance ? (
-            <div className="space-y-1">
+            <div className="space-y-fact">
               <Switch
                 id={`${id}-requires-acceptance`}
                 className=""

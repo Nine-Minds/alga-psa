@@ -35,11 +35,11 @@ Ensures required props are defined in React components.
 
 Prevents imports from legacy extension system paths, enforcing use of v2 APIs.
 
-### `ui-back-nav`, `ui-create-button`, `ui-dialog-footer`, `ui-dialog-heading`, `ui-editor-look`, `ui-error-text`, `ui-list-filter`, `ui-list-spacing`, `ui-list-view-control`, `ui-native-date`, `ui-page-heading`, `ui-raw-button`, `ui-raw-label`, `ui-raw-number-field`, `ui-required-mark`, `ui-settings-group`, `ui-view-switcher-class`
+### `ui-back-nav`, `ui-create-button`, `ui-dialog-footer`, `ui-dialog-heading`, `ui-editor-look`, `ui-error-text`, `ui-list-filter`, `ui-list-spacing`, `ui-list-view-control`, `ui-native-date`, `ui-overlay-spacing`, `ui-page-heading`, `ui-page-spacing`, `ui-raw-button`, `ui-raw-choice`, `ui-raw-label`, `ui-raw-number-field`, `ui-record-spacing`, `ui-required-mark`, `ui-settings-group`, `ui-settings-spacing`, `ui-typeface`, `ui-view-switcher-class`
 
-Stop new hand-made back controls, `<h1>` page titles, raw `<button>` elements, and search fields or clear-filters buttons above a `DataTable`, in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings screens only; see [below](#ui-settings-group). `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps. `ui-list-view-control` counts what `ListViewMenu` replaces: a button in a `DropdownMenuTrigger` or `PopoverTrigger` that speaks of columns or says only "View", and every `ViewDensityControl`; it leaves out `packages/list-views` and does not see a label that comes from a prop or another file. `ui-view-switcher-class` counts each `<ViewSwitcher>` whose `className` sets a colour, border, height or text size. `ui-create-button` counts a button with a hand-placed plus, an icon or a typed `+ `, instead of `CreateButton`; icons like `UserPlus` do not count. `ui-raw-number-field` reports `<Input>` and `<input>` with `type="number"` or `inputMode="decimal"`, also as one side of a condition (`type={isCount ? 'number' : 'text'}`), and calls that turn `event.target.value` into a number (`Number`, `parseInt`, `parseFloat`), instead of `NumericInput` or `CurrencyInput`. The rules for dialogs and forms are [below](#dialogs-and-forms).
+Stop new hand-made back controls, `<h1>` page titles, raw `<button>` elements, and search fields or clear-filters buttons above a `DataTable`, in `.tsx` files outside `packages/ui` and `packages/ui-kit`. `ui-settings-group` looks at settings screens only; see [below](#ui-settings-group). `ui-list-spacing` looks at every file that renders `<ListPage>` and counts margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`), instead of the named steps. `ui-list-view-control` counts what `ListViewMenu` replaces: a button in a `DropdownMenuTrigger` or `PopoverTrigger` that speaks of columns or says only "View", and every `ViewDensityControl`; it leaves out `packages/list-views` and does not see a label that comes from a prop or another file. `ui-view-switcher-class` counts each `<ViewSwitcher>` whose `className` sets a colour, border, height or text size. `ui-create-button` counts a button with a hand-placed plus, an icon or a typed `+ `, instead of `CreateButton`; icons like `UserPlus` do not count. `ui-raw-number-field` reports `<Input>` and `<input>` with `type="number"` or `inputMode="decimal"`, also as one side of a condition (`type={isCount ? 'number' : 'text'}`), and calls that turn `event.target.value` into a number (`Number`, `parseInt`, `parseFloat`), instead of `NumericInput` or `CurrencyInput`. `ui-raw-choice` reports `<Input>` and `<input>` with `type="checkbox"` or `type="radio"`. It checks both branches of a condition and matches strings and static templates regardless of case. `ui-typeface` counts every typeface a screen sets itself; see [below](#ui-typeface). The rules for dialogs and forms are [below](#dialogs-and-forms). `ui-list-spacing` and four more rules count raw spacing classes on every screen; see [below](#the-spacing-rules).
 
-`ui-raw-number-field` has no baseline: every occurrence is an error. The other rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
+`ui-raw-choice` and `ui-raw-number-field` have no baseline: every occurrence is an error. The other rules are ratchets. Each counts its occurrences in a file and compares the count with that file's ceiling in `ui-chrome-baseline.json`; a file that is not listed has a ceiling of zero. A count above the ceiling fails, and so does one below it, until the ceiling is lowered:
 
 ```bash
 npm run lint:ui-chrome:baseline                   # lower ceilings to match the tree
@@ -49,7 +49,7 @@ npm run lint:ui-chrome:check                      # dead entries and comments th
 
 `ui-chrome-ratchet.js` holds the shared logic of the ratchets. `ui-chrome-scope.js` holds the file scope and says which rules are ratchets.
 
-**Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path, [List filters](../docs/ui/design_guidelines.md#list-filters) for `ui-list-filter`, [List view control](../docs/ui/design_guidelines.md#list-view-control), [Dialogs and forms](../docs/ui/design_guidelines.md#dialogs-and-forms), [Number fields](../docs/ui/design_guidelines.md#number-fields), and [View switcher](../docs/ui/design_guidelines.md#view-switcher) for the look of the switcher.
+**Documentation**: See [Page chrome](../docs/ui/design_guidelines.md#page-chrome) for the rules and the exception path, [List filters](../docs/ui/design_guidelines.md#list-filters) for `ui-list-filter`, [List view control](../docs/ui/design_guidelines.md#list-view-control), [Dialogs and forms](../docs/ui/design_guidelines.md#dialogs-and-forms), [Number fields](../docs/ui/design_guidelines.md#number-fields), [Tick boxes, radios and switches](../docs/ui/design_guidelines.md#tick-boxes-radios-and-switches), [Typeface](../docs/ui/design_guidelines.md#typeface), and [View switcher](../docs/ui/design_guidelines.md#view-switcher) for the look of the switcher.
 
 #### Dialogs and forms
 
@@ -68,6 +68,34 @@ Seven ratchets stop new hand-made parts of a form. They look at every linted fil
 **What they cannot see.** `ui-error-text` misses an error that is called something else ("problem", "message"), and it does not look at buttons, table cells, headings or components. `ui-dialog-footer` skips a footer that comes from a prop, an import or a function call. `ui-dialog-heading` misses a heading that a component from another file draws in the dialog.
 
 The helpers that read text, names and attributes from the syntax tree are in `ui-chrome-text.js`.
+
+#### The spacing rules
+
+Five rules count the same classes: a margin, padding, gap or control height with a number in place of a named step. They differ in where they look:
+
+| Rule | Counts classes |
+|---|---|
+| `ui-list-spacing` | In a file that renders `<ListPage>`, its dialogs included |
+| `ui-overlay-spacing` | Inside a dialog, wizard or drawer of any other file: under an element whose name ends in `Dialog` or `Drawer`, or in one of their parts such as `DialogFooter` |
+| `ui-record-spacing` | In a file that renders `<RecordPage>`, `<RecordHeading>` or `<BentoBoard>`, outside its overlays |
+| `ui-settings-spacing` | Inside a `<SettingsSection>`, outside its overlays |
+| `ui-page-spacing` | Everywhere else. Only the UI kit test page is left out, because it shows raw sizes on purpose |
+
+`ui-overlay-spacing` and `ui-page-spacing` have no list of files and no way for a screen to opt out. They read one file at a time: a form that a dialog draws from another file is counted by `ui-page-spacing`.
+
+`ui-padding-name` reports `card`, `card-header` and `tile` used with anything but `p-` (`pt-card`, `py-tile`, `gap-card`): each holds the padding of a whole box, so on one side the CSS is invalid and the distance is 0. It has no baseline and checks `packages/ui` too.
+
+#### `ui-typeface`
+
+Counts, with a ceiling of zero in every file:
+
+- The class tokens `font-mono`, `font-serif` and `font-[…]` in strings and template parts, including tokens next to substitutions and behind variants. `font-[600]` is a weight and passes.
+- A `fontFamily` in an object, unless every branch resolves to `inherit`.
+- `<code>`, `<pre>`, `<kbd>` and `<samp>`, because the browser sets them in monospace without a class.
+
+`font-code` and `font-identifier` pass, and so do `Code`, `CodeBlock` and `KeyCap`.
+
+**What it cannot see.** It does not know what the text is: a sentence inside `Code` or an amount with `font-identifier` passes. It does not read `.css` or `.ts` files, nor HTML inside a string.
 
 #### `ui-settings-group`
 

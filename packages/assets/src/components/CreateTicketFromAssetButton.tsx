@@ -276,7 +276,7 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                 onClose={() => setIsDialogOpen(false)}
                 title={t('createTicketFromAssetButton.title', { defaultValue: 'Create ticket from asset' })}
                 footer={(
-                    <div {...withDataAutomationId({ id: 'ticket-form-actions' })} className="flex justify-end space-x-2">
+                    <div {...withDataAutomationId({ id: 'ticket-form-actions' })} className="flex justify-end space-x-toolbar">
                         <Button
                             {...withDataAutomationId({ id: 'cancel-ticket-button' })}
                             variant="outline"
@@ -297,7 +297,7 @@ export default function CreateTicketFromAssetButton({ asset, defaultBoardId, var
                     </div>
                 )}
             >
-                <div {...withDataAutomationId({ id: 'create-ticket-form' })} className="space-y-4">
+                <div {...withDataAutomationId({ id: 'create-ticket-form' })} className="space-y-field">
                     <Input
                         {...withDataAutomationId({ id: 'ticket-title-input' })}
                         label={t('createTicketFromAssetButton.fields.title', { defaultValue: 'Title' })}

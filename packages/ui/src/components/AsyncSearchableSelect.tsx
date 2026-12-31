@@ -528,7 +528,7 @@ export function AsyncSearchableSelect({
 
         <Command.List ref={listRef} className="overflow-y-auto overscroll-contain p-1" style={{ maxHeight: resolvedMaxListHeight }}>
           {hasLoadError ? (
-            <div className="py-6 text-center text-sm text-red-600">{t('messages.loadError', { defaultValue: 'Failed to load data' })}</div>
+            <div className="py-empty text-center text-sm text-red-600">{t('messages.loadError', { defaultValue: 'Failed to load data' })}</div>
           ) : options.length > 0 ? (
             <>
               {options.map((option) => (
@@ -596,7 +596,7 @@ export function AsyncSearchableSelect({
               )}
             </>
           ) : (
-            <div className="py-6 text-center text-sm text-[rgb(var(--color-text-400))]">{resolvedEmptyMessage}</div>
+            <div className="py-empty text-center text-sm text-[rgb(var(--color-text-400))]">{resolvedEmptyMessage}</div>
           )}
         </Command.List>
 

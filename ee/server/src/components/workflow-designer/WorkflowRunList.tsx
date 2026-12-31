@@ -24,7 +24,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import Drawer from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import WorkflowRunDialog from './WorkflowRunDialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { toast } from 'react-hot-toast';
@@ -636,10 +636,10 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
 
   return (
     <div className="h-full min-h-0 overflow-y-auto bg-gray-50">
-      <div className="max-w-6xl mx-auto p-6 space-y-6">
-        <Card className="p-4 space-y-4">
+      <div className="max-w-6xl space-y-block">
+        <Card className="p-card space-y-block">
           {summary && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+            <div className="flex flex-wrap items-center gap-toolbar text-xs text-gray-500">
               <span>{t('runList.summary.total', { defaultValue: 'Total' })}: {summary.total}</span>
               {Object.entries(summary.byStatus).map(([status, count]) => (
                 <Badge key={status} className={STATUS_STYLES[status] ?? 'bg-gray-100 text-gray-600'}>
@@ -664,7 +664,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
               />
             }
           />
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <Button
               id="workflow-runs-view-latest"
               variant="outline"
@@ -718,7 +718,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
               onClick={() => fetchRuns(0, false)}
               disabled={isLoading}
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4 mr-toolbar" />
               {t('runList.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </div>
@@ -793,13 +793,13 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                       />
                     </TableCell>
                   )}
-                  <TableCell className="font-mono text-xs">
+                  <TableCell className="font-identifier text-xs">
                     <Link className="text-primary-600 hover:text-primary-700" href={`/msp/workflows/runs/${run.run_id}`}>
                       {run.run_id}
                     </Link>
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-fact">
                       {run.workflow_id ? (
                         <Link
                           className="w-fit text-primary-600 hover:text-primary-700 hover:underline"
@@ -833,8 +833,8 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                   )}
                   <TableCell className="text-xs">
                     {run.source_payload_schema_ref ? (
-                      <div className="flex flex-col gap-1">
-                        <div className="font-mono text-[11px] text-gray-700 break-all">
+                      <div className="flex flex-col gap-fact">
+                        <div className="font-identifier text-[11px] text-gray-700 break-all">
                           {run.source_payload_schema_ref}
                         </div>
                         <div className="flex items-center gap-1">
@@ -877,14 +877,14 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
               ))}
               {isLoading && runs.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={columnCount} className="text-center text-sm text-gray-500 py-8">
+                  <TableCell colSpan={columnCount} className="text-center text-sm text-gray-500 py-list-row">
                     {t('runList.states.loading', { defaultValue: 'Loading workflow runs...' })}
                   </TableCell>
                 </TableRow>
               )}
               {!isLoading && runs.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={columnCount} className="text-center text-sm text-gray-500 py-8">
+                  <TableCell colSpan={columnCount} className="text-center text-sm text-gray-500 py-list-row">
                     {t('runList.states.empty', {
                       defaultValue: 'No workflow runs match the current filters.',
                     })}
@@ -894,7 +894,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
             </TableBody>
           </Table>
           {nextCursor !== null && (
-            <div className="flex justify-center border-t bg-white dark:bg-[rgb(var(--color-card))] p-4">
+            <div className="flex justify-center border-t bg-white dark:bg-[rgb(var(--color-card))] p-tile">
               <Button
                 id="workflow-runs-load-more"
                 variant="outline"
@@ -956,16 +956,14 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
         isOpen={Boolean(selectedRunId)}
         onClose={handleRunDetailsClose}
         width="min(92vw, 1120px)"
-        hideCloseButton
+        closeButtonId="workflow-run-preview-close"
       >
         {selectedRunId && (
-          <div className="max-h-[calc(100vh-3rem)] min-w-0 space-y-4 overflow-y-auto pr-2">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgb(var(--color-border-200))] pb-4 pr-2">
-              <div>
-                <div className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-                  {t('runList.preview.title', { defaultValue: 'Run preview' })}
-                </div>
-                <div className="text-xs text-[rgb(var(--color-text-500))]">
+          <div className="min-w-0 space-y-head">
+            <DrawerHeader
+              title={t('runList.preview.title', { defaultValue: 'Run preview' })}
+              badges={(
+                <span className="text-xs text-[rgb(var(--color-text-500))]">
                   {selectedRun
                     ? t('runList.preview.position', {
                         defaultValue: '{{current}} of {{total}} loaded runs',
@@ -973,43 +971,42 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                         total: runs.length,
                       })
                     : t('runList.preview.selectedRun', { defaultValue: 'Selected run' })}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  id="workflow-run-preview-previous"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleSelectAdjacentRun(-1)}
-                  disabled={!canSelectPreviousRun}
-                >
-                  <ChevronLeft className="mr-1 h-4 w-4" />
-                  {t('runList.preview.previous', { defaultValue: 'Previous' })}
-                </Button>
-                <Button
-                  id="workflow-run-preview-next"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleSelectAdjacentRun(1)}
-                  disabled={!canSelectNextRun}
-                >
-                  {t('runList.preview.next', { defaultValue: 'Next' })}
-                  <ChevronRight className="ml-1 h-4 w-4" />
-                </Button>
-                <Button
-                  id="workflow-run-preview-open-full-page"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => window.location.assign(`/msp/workflows/runs/${selectedRunId}`)}
-                >
-                  <ExternalLink className="mr-1 h-4 w-4" />
-                  {t('runList.preview.openFullPage', { defaultValue: 'Open full page' })}
-                </Button>
-                <Button id="workflow-run-preview-close" variant="ghost" size="sm" onClick={handleRunDetailsClose}>
-                  {t('runList.preview.close', { defaultValue: 'Close' })}
-                </Button>
-              </div>
-            </div>
+                </span>
+              )}
+              actions={(
+                <>
+                  <Button
+                    id="workflow-run-preview-previous"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSelectAdjacentRun(-1)}
+                    disabled={!canSelectPreviousRun}
+                  >
+                    <ChevronLeft className="mr-1 h-4 w-4" />
+                    {t('runList.preview.previous', { defaultValue: 'Previous' })}
+                  </Button>
+                  <Button
+                    id="workflow-run-preview-next"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSelectAdjacentRun(1)}
+                    disabled={!canSelectNextRun}
+                  >
+                    {t('runList.preview.next', { defaultValue: 'Next' })}
+                    <ChevronRight className="ml-1 h-4 w-4" />
+                  </Button>
+                  <Button
+                    id="workflow-run-preview-open-full-page"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => window.location.assign(`/msp/workflows/runs/${selectedRunId}`)}
+                  >
+                    <ExternalLink className="mr-1 h-4 w-4" />
+                    {t('runList.preview.openFullPage', { defaultValue: 'Open full page' })}
+                  </Button>
+                </>
+              )}
+            />
             <WorkflowRunDetailsPanel
               runId={selectedRunId}
               workflowName={workflowNameMap.get(selectedRun?.workflow_id ?? '')}
@@ -1027,7 +1024,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
             isOpen={bulkAction === 'cancel'}
             title={t('runList.bulk.cancelTitle', { defaultValue: 'Cancel selected runs' })}
             message={(
-              <div className="space-y-3">
+              <div className="space-y-field">
                 <p>
                   {t('runList.bulk.cancelMessage', {
                     defaultValue: 'Cancel {{count}} selected run(s)? This cannot be undone.',
