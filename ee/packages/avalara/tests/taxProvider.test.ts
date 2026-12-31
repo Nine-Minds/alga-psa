@@ -27,7 +27,8 @@ const WA = address('WA', '1 Branch Way');
 const SELLER = address('WA', '9 Seller Rd');
 
 const line = (lineId: string, amount: number, extra: Partial<TaxProviderLine> = {}): TaxProviderLine => ({
-  lineId, itemId: `item-${lineId}`, amount, quantity: 1, taxCode: null, isExempt: false, description: lineId, address: DC, ...extra,
+  lineId, itemId: `item-${lineId}`, amount, quantity: 1, taxCode: null, isExempt: false, isReverseCharge: false, taxRegion: null,
+  description: lineId, address: DC, ...extra,
 });
 const document = (extra: Partial<TaxProviderDocumentInput> = {}): TaxProviderDocumentInput => ({
   documentCode: 'INV-1', currencyCode: 'USD', documentDate: '2026-06-26',
