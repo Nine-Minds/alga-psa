@@ -914,7 +914,7 @@ description field. It is gone.
 
 | Rule | Counts classes in | At the start of the card | Now |
 |---|---|---|---|
-| `ui-page-spacing` (new) | Every file without a rule of its own | 15,885 in 1,206 files | 5,975 in 837 files |
+| `ui-page-spacing` (new) | Every file without a rule of its own | 15,885 in 1,206 files | 5,973 in 836 files |
 | `ui-overlay-spacing` (new) | Dialogs, wizards, drawers | 4,083 in 329 files | 1,055 in 182 files |
 | `ui-list-spacing` | List pages | 950 in 76 files | 414 in 68 files |
 | `ui-record-spacing` | Record pages; 25 more files count here now | 53 in 5 files | 450 in 30 files |

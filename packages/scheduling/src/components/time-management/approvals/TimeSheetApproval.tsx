@@ -13,6 +13,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { IUser } from '@alga-psa/types';
 import { fetchWorkItemsForTimeSheet, updateTimeEntryApprovalStatus } from '../../../actions/timeEntryActions';
@@ -407,19 +408,15 @@ export function TimeSheetApproval({
 
   return (
     <div className="space-y-block">
+      <DrawerHeader
+        title={t('approval.titleFor', {
+          defaultValue: 'Time sheet approval for {{name}}',
+          name: timeSheet.employee_name
+        })}
+        badges={<StatusBadge status={timeSheet.approval_status} t={t} />}
+      />
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>
-              {t('approval.titleFor', {
-                defaultValue: 'Time sheet approval for {{name}}',
-                name: timeSheet.employee_name
-              })}
-            </CardTitle>
-            <StatusBadge status={timeSheet.approval_status} t={t} />
-          </div>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-card">
           <div className="grid grid-cols-2 gap-y-2 text-sm text-[rgb(var(--color-text-700))]">
             <span className="font-medium text-[rgb(var(--color-text-900))]">
               {t('approval.labels.period', { defaultValue: 'Period' })}
@@ -657,7 +654,7 @@ export function TimeSheetApproval({
         </CardContent>
       </Card>
 
-      <div className="flex justify-end space-x-toolbar">
+      <DrawerFooter>
         {timeSheet.approval_status === 'APPROVED' && onReverseApproval ? (
           <Button
             id="timesheet-reverse-approval-btn"
@@ -686,7 +683,7 @@ export function TimeSheetApproval({
             </Button>
           </>
         )}
-      </div>
+      </DrawerFooter>
     </div>
   );
 }

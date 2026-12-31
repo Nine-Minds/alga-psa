@@ -41,7 +41,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface UserDetailsProps {
   userId: string;
@@ -812,15 +812,16 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
         )}
       </div>
 
-      <FormActions
-        id="user-details"
-        cancelId="close-button"
-        saveId="save-changes-btn"
-        mode="edit"
-        onCancel={closeDrawer}
-        onSave={handleSave}
-        className="mt-block"
-      />
+      <DrawerFooter>
+        <FormActions
+          id="user-details"
+          cancelId="close-button"
+          saveId="save-changes-btn"
+          mode="edit"
+          onCancel={closeDrawer}
+          onSave={handleSave}
+        />
+      </DrawerFooter>
     </div>
   );
 };

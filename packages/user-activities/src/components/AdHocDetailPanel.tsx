@@ -18,7 +18,7 @@ import {
   setAdHocActivityDone,
   deleteAdHocActivity,
 } from '@alga-psa/user-activities/actions';
-import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface AdHocDetailPanelProps {
   activityId: string;
@@ -205,19 +205,6 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
               {t('drawer.adHoc.endBeforeStart', { defaultValue: 'End time must be after the start time.' })}
             </p>
           )}
-        </div>
-
-        <div className="flex-shrink-0 border-t border-gray-200 px-tile-x py-tile-y space-y-field">
-          <FormActions
-            id={`adhoc-${activityId}`}
-            cancelId={`adhoc-cancel-${activityId}`}
-            saveId={`adhoc-save-${activityId}`}
-            mode="edit"
-            isSaving={isSaving}
-            saveDisabled={!canSave}
-            onCancel={onClose}
-            onSave={handleSave}
-          />
           <div className="flex flex-wrap items-center gap-toolbar">
             <Button
               id={`adhoc-toggle-done-${activityId}`}
@@ -253,6 +240,19 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
             )}
           </div>
         </div>
+
+        <DrawerFooter className="flex-shrink-0">
+          <FormActions
+            id={`adhoc-${activityId}`}
+            cancelId={`adhoc-cancel-${activityId}`}
+            saveId={`adhoc-save-${activityId}`}
+            mode="edit"
+            isSaving={isSaving}
+            saveDisabled={!canSave}
+            onCancel={onClose}
+            onSave={handleSave}
+          />
+        </DrawerFooter>
       </div>
       {convertTarget === 'ticket' && ctx.renderConvertAdHocToTicket?.(convertProps)}
       {convertTarget === 'task' && ctx.renderConvertAdHocToProjectTask?.(convertProps)}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -249,8 +250,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                     disabled={isSubmitting}
                 />
             </div>
-            {/* Footer using standard div */}
-            <div className="flex justify-end gap-toolbar pt-block">
+            <DrawerFooter>
                 {/* Cancel delegates closing to the parent, which owns the Drawer open state */}
                 <Button id="cancel-create-tax-rate-button" type="button" variant="ghost" onClick={() => {
                     setHasAttemptedSubmit(false);
@@ -265,7 +265,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 >
                     {isSubmitting ? t('taxRateCreateForm.creating', { defaultValue: 'Creating...' }) : t('taxRateCreateForm.create', { defaultValue: 'Create tax rate' })}
                 </Button>
-            </div>
+            </DrawerFooter>
         </form>
     );
 };

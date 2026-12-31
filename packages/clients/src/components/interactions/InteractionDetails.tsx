@@ -33,7 +33,7 @@ import { findUserByIdAsync, getCurrentUserAsync } from '../../lib/usersHelpers';
 import { buildInteractionTimeEntryContext } from '../../lib/timeEntryContext';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface InteractionDetailsProps {
   interaction: IInteraction;
@@ -682,7 +682,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         </div>
       </div>
 
-      <div className="flex justify-end items-center mt-field gap-toolbar">
+      <DrawerFooter>
         {!isInDrawer && (
           <CreateButton
             {...addTimeEntryButtonProps}
@@ -697,7 +697,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
           variant="default"
           label={t('interactions.details.actions.addTicket.label', { defaultValue: 'Add ticket' })}
         />
-      </div>
+      </DrawerFooter>
 
       {renderQuickAddTicket({
         id: 'quick-add-ticket',

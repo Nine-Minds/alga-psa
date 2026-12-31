@@ -38,6 +38,7 @@ import { findTagsByEntityId, createTagsForEntity, deleteTag, isTagActionError } 
 import { QuickAddTagPicker, TagManager } from '@alga-psa/tags/components';
 import type { PendingTag } from '@alga-psa/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -2004,6 +2005,10 @@ export default function TaskForm({
     </div>
   );
 
+  const formTitle = mode === 'create'
+    ? taskFormT('addTitle', 'Add new task')
+    : taskFormT('editTitle', 'Edit task');
+
   const renderContent = () => (
     <div className="h-full">
       {mode === 'create' && (
@@ -2014,7 +2019,8 @@ export default function TaskForm({
           users={users}
         />
       )}
-      <form id="task-form" onSubmit={handleSubmit} className="flex flex-col h-full overflow-hidden" noValidate>
+      <form id="task-form" onSubmit={handleSubmit} className={`flex flex-col h-full ${inDrawer ? '' : 'overflow-hidden'}`} noValidate>
+        {inDrawer && <DrawerHeader title={formTitle} />}
         {hasAttemptedSubmit && validationErrors.length > 0 && (
           <Alert variant="destructive" className="mb-block">
             <AlertDescription>
@@ -2770,9 +2776,9 @@ export default function TaskForm({
 
         {/* Action Buttons - only rendered inside form for drawer mode */}
         {inDrawer && (
-          <div className="pt-field pb-2 border-t bg-white dark:bg-[rgb(var(--color-card))] flex-shrink-0">
+          <DrawerFooter className="flex-shrink-0">
             {renderActionButtons(false)}
-          </div>
+          </DrawerFooter>
         )}
       </form>
     </div>
@@ -2787,9 +2793,7 @@ export default function TaskForm({
           isOpen={true}
           onClose={handleCancelClick}
           className="max-w-3xl"
-          title={mode === 'create'
-            ? taskFormT('addTitle', 'Add new task')
-            : taskFormT('editTitle', 'Edit task')}
+          title={formTitle}
           disableFocusTrap
           footer={renderActionButtons(true)}
         >

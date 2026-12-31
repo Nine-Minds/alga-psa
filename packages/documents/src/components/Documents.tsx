@@ -17,7 +17,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
-import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextEditor } from '@alga-psa/ui/editor';
 import { CollaborativeEditor } from './CollaborativeEditor';
@@ -1612,7 +1612,7 @@ const Documents = ({
           <DocumentCredentialsSection documentId={selectedDocument.document_id} />
         )}
 
-        <div className="flex-1 overflow-y-auto mb-block p-2">
+        <div className="flex-1 overflow-y-auto p-2">
           <div className="h-full w-full">
             {isFallbackMode && (
               <div className="mb-2 rounded border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
@@ -1664,24 +1664,24 @@ const Documents = ({
           </div>
         </div>
 
-        {isCreatingNew || isEditModeInDrawer ? (
-          <FormActions
-            id={id}
-            cancelId={`${id}-cancel-btn`}
-            saveId={`${id}-save-btn`}
-            mode={isCreatingNew ? 'create' : 'edit'}
-            isSaving={isSaving}
-            saveDisabled={isSaveDisabled}
-            onCancel={handleDrawerClose}
-            onSave={getSaveHandler()}
-          />
-        ) : (
-          <div className="flex justify-end">
+        <DrawerFooter>
+          {isCreatingNew || isEditModeInDrawer ? (
+            <FormActions
+              id={id}
+              cancelId={`${id}-cancel-btn`}
+              saveId={`${id}-save-btn`}
+              mode={isCreatingNew ? 'create' : 'edit'}
+              isSaving={isSaving}
+              saveDisabled={isSaveDisabled}
+              onCancel={handleDrawerClose}
+              onSave={getSaveHandler()}
+            />
+          ) : (
             <Button id={`${id}-cancel-btn`} onClick={handleDrawerClose} variant="outline">
               {tDoc('actions.cancel', 'Cancel')}
             </Button>
-          </div>
-        )}
+          )}
+        </DrawerFooter>
       </div>
     </div>
   );

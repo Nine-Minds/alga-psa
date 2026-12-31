@@ -5,6 +5,7 @@ import React from 'react';
 import { NotificationActivity } from "@alga-psa/types";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Badge } from "@alga-psa/ui/components/Badge";
+import { DrawerFooter, DrawerHeader } from "@alga-psa/ui/components/Drawer";
 import {
   Info,
   CheckCircle,
@@ -13,8 +14,7 @@ import {
   ExternalLink,
   Calendar,
   Tag,
-  ArrowRight,
-  X
+  ArrowRight
 } from 'lucide-react';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useRouter } from 'next/navigation';
@@ -316,59 +316,39 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
 
   return (
     <div className={`h-full flex flex-col bg-white${priorityContainerClass}`} id="notification-detail-view">
-      {/* Header */}
-      <div className="flex-shrink-0 border-b border-gray-200">
-        <div className="pb-block">
-          <div className="flex items-start justify-between mb-head">
-            <div className={`flex items-center gap-toolbar p-tile rounded-lg ${style.bgColor} border ${style.borderColor}`}>
-              <div className={style.iconColor}>
-                {style.icon}
-              </div>
-              <div>
-                <h2 className="text-xl font-semibold text-gray-900">
-                  {notification.title}
-                </h2>
-                {!notification.isRead && (
-                  <Badge variant="default" className="mt-1 bg-blue-500">
-                    {t('notifications.detail.unread')}
-                  </Badge>
-                )}
-              </div>
-            </div>
-            {onClose && (
-              <Button
-                id="close-notification-detail-button"
-                variant="ghost"
-                size="sm"
-                onClick={onClose}
-                aria-label={t('actions.close')}
-              >
-                <X className="h-5 w-5" />
-              </Button>
-            )}
-          </div>
+      <DrawerHeader
+        media={(
+          <span className={`flex h-control w-control shrink-0 items-center justify-center rounded-lg border ${style.bgColor} ${style.borderColor} ${style.iconColor}`}>
+            {style.icon}
+          </span>
+        )}
+        title={notification.title}
+        badges={!notification.isRead && (
+          <Badge variant="default" className="bg-blue-500">
+            {t('notifications.detail.unread')}
+          </Badge>
+        )}
+      />
 
-          {/* Metadata row */}
-          <div className="flex flex-wrap items-center gap-toolbar text-sm text-gray-600">
-            {notification.category && (
-              <div className="flex items-center gap-1.5">
-                <Tag className="h-4 w-4" />
-                <Badge variant="outline">{notification.category}</Badge>
-              </div>
-            )}
-            {notification.createdAt && (
-              <div className="flex items-center gap-1.5">
-                <Calendar className="h-4 w-4" />
-                <span>
-                  {formatDate(notification.createdAt, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                </span>
-                <span className="text-gray-400">
-                  ({formatRelativeTime(notification.createdAt)})
-                </span>
-              </div>
-            )}
+      {/* Metadata row */}
+      <div className="flex flex-wrap items-center gap-toolbar text-sm text-gray-600">
+        {notification.category && (
+          <div className="flex items-center gap-1.5">
+            <Tag className="h-4 w-4" />
+            <Badge variant="outline">{notification.category}</Badge>
           </div>
-        </div>
+        )}
+        {notification.createdAt && (
+          <div className="flex items-center gap-1.5">
+            <Calendar className="h-4 w-4" />
+            <span>
+              {formatDate(notification.createdAt, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+            </span>
+            <span className="text-gray-400">
+              ({formatRelativeTime(notification.createdAt)})
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Content */}
@@ -418,43 +398,35 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
         </div>
       </div>
 
-      {/* Footer with action buttons */}
-      <div className="flex-shrink-0 border-t border-gray-200 bg-gray-50 px-tile-x py-tile-y">
-        <div className="flex items-center justify-between gap-toolbar">
-          <div className="text-sm text-gray-600">
-            {notification.isRead && notification.readAt && (
-              <span>
-                {t('notifications.detail.readAt', { time: formatRelativeTime(notification.readAt) })}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-toolbar">
-            {onClose && (
-              <Button
-                id="close-notification-button"
-                variant="outline"
-                onClick={onClose}
-              >
-                {t('actions.close')}
-              </Button>
-            )}
-            {notification.link && (
-              <Button
-                id="view-related-entity-button"
-                onClick={handleNavigateToEntity}
-                className="gap-toolbar bg-primary-600 hover:bg-primary-700 text-white"
-                size="lg"
-              >
-                {notification.link.includes('/msp/documents') ? t('notifications.detail.actions.openDocument') :
-                 notification.link.includes('/msp/tickets/') || notification.link.includes('/client-portal/tickets/') ? t('notifications.detail.actions.viewTicket') :
-                 notification.link.includes('/msp/projects/') && notification.link.includes('/tasks/') ? t('notifications.detail.actions.viewTask') :
-                 t('notifications.detail.actions.viewDetails')}
-                <ExternalLink className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
+      <DrawerFooter className="flex-shrink-0 items-center">
+        {notification.isRead && notification.readAt && (
+          <span className="mr-auto text-sm text-gray-600">
+            {t('notifications.detail.readAt', { time: formatRelativeTime(notification.readAt) })}
+          </span>
+        )}
+        {onClose && (
+          <Button
+            id="close-notification-button"
+            variant="outline"
+            onClick={onClose}
+          >
+            {t('actions.close')}
+          </Button>
+        )}
+        {notification.link && (
+          <Button
+            id="view-related-entity-button"
+            onClick={handleNavigateToEntity}
+            className="gap-toolbar bg-primary-600 hover:bg-primary-700 text-white"
+          >
+            {notification.link.includes('/msp/documents') ? t('notifications.detail.actions.openDocument') :
+             notification.link.includes('/msp/tickets/') || notification.link.includes('/client-portal/tickets/') ? t('notifications.detail.actions.viewTicket') :
+             notification.link.includes('/msp/projects/') && notification.link.includes('/tasks/') ? t('notifications.detail.actions.viewTask') :
+             t('notifications.detail.actions.viewDetails')}
+            <ExternalLink className="h-4 w-4" />
+          </Button>
+        )}
+      </DrawerFooter>
     </div>
   );
 }

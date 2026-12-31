@@ -9,7 +9,7 @@ import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
 import { BlockNoteEditor, PartialBlock } from '@blocknote/core';
@@ -773,7 +773,7 @@ export default function TaskDocumentsSimple({
           </div>
 
           {/* Content area */}
-          <div className="flex-1 overflow-y-auto mb-block">
+          <div className="flex-1 overflow-y-auto">
             {selectedDocument?.file_id ? (
               // File document - show download link
               <div className="flex flex-col items-center justify-center h-full text-gray-500">
@@ -819,26 +819,27 @@ export default function TaskDocumentsSimple({
 
           {/* Actions */}
           {(isCreatingNew || isEditMode) && (
-            <FormActions
-              id="task-document"
-              cancelId="task-document-cancel-btn"
-              saveId="task-document-save-btn"
-              mode={isCreatingNew ? 'create' : 'edit'}
-              isSaving={isSaving}
-              saveDisabled={isCreatingNew && !newDocumentName.trim()}
-              onCancel={() => {
-                if (isCreatingNew) {
-                  handleCloseDrawer();
-                } else {
-                  setIsEditMode(false);
-                  setHasContentChanged(false);
-                  // Reload original content
-                  handleDocumentClick(selectedDocument!);
-                }
-              }}
-              onSave={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
-              className="pt-field border-t border-[rgb(var(--color-border-200))]"
-            />
+            <DrawerFooter>
+              <FormActions
+                id="task-document"
+                cancelId="task-document-cancel-btn"
+                saveId="task-document-save-btn"
+                mode={isCreatingNew ? 'create' : 'edit'}
+                isSaving={isSaving}
+                saveDisabled={isCreatingNew && !newDocumentName.trim()}
+                onCancel={() => {
+                  if (isCreatingNew) {
+                    handleCloseDrawer();
+                  } else {
+                    setIsEditMode(false);
+                    setHasContentChanged(false);
+                    // Reload original content
+                    handleDocumentClick(selectedDocument!);
+                  }
+                }}
+                onSave={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
+              />
+            </DrawerFooter>
           )}
         </div>
       </Drawer>

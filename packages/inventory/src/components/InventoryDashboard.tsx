@@ -99,7 +99,7 @@ function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: Inve
   );
 
   return (
-    <ListPage id="inventory-dashboard-page">
+    <ListPage edge="shell" id="inventory-dashboard-page">
       <ListPageHeading
         title={t('dashboard.title', 'Inventory')}
         subtitle={subtitle}

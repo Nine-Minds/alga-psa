@@ -80,7 +80,7 @@
     "ui-page-spacing": 11
   },
   "ee/server/src/components/GmailProviderForm.tsx": {
-    "ui-page-spacing": 2
+    "ui-page-spacing": 1
   },
   "ee/server/src/components/ImapProviderForm.tsx": {
     "ui-raw-button": 2
@@ -1890,7 +1890,7 @@
     "ui-raw-button": 1
   },
   "packages/clients/src/components/clients/command-center/FocusViewHost.tsx": {
-    "ui-overlay-spacing": 9,
+    "ui-overlay-spacing": 7,
     "ui-raw-button": 1
   },
   "packages/clients/src/components/clients/command-center/PulseCards.tsx": {
@@ -2518,7 +2518,7 @@
     "ui-page-spacing": 3
   },
   "packages/notifications/src/components/NotificationDetailView.tsx": {
-    "ui-page-spacing": 5
+    "ui-page-spacing": 4
   },
   "packages/notifications/src/components/NotificationDropdown.tsx": {
     "ui-page-spacing": 9,
@@ -2763,7 +2763,7 @@
   },
   "packages/projects/src/components/TaskForm.tsx": {
     "ui-overlay-spacing": 1,
-    "ui-page-spacing": 12,
+    "ui-page-spacing": 11,
     "ui-raw-button": 1
   },
   "packages/projects/src/components/TaskListView.tsx": {
@@ -3352,9 +3352,6 @@
   },
   "packages/user-activities/src/components/ActivityCard.tsx": {
     "ui-page-spacing": 12
-  },
-  "packages/user-activities/src/components/ActivityDetailViewerDrawer.tsx": {
-    "ui-page-spacing": 2
   },
   "packages/user-activities/src/components/ActivityGroupControl.tsx": {
     "ui-page-spacing": 6
