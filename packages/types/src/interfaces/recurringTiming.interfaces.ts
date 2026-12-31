@@ -245,6 +245,8 @@ export const RECURRING_SERVICE_PERIOD_PROVENANCE_REASON_CODES = {
     'admin_correction',
     'hourly_usage_arrears_repair',
     'stranded_advance_catch_up',
+    'contract_line_inactive',
+    'contract_line_fee_discarded',
   ],
 } as const satisfies Record<RecurringServicePeriodProvenanceKind, readonly string[]>;
 
@@ -571,7 +573,8 @@ export interface IRecurringDueWorkRow {
    * The invoice profile this obligation lands on (line profile, then contract
    * profile, then client default, through the client's separately-billing
    * scope). Rows of one client that land on different profiles can never share
-   * one invoice. Null for unresolved non-contract work, which the engine attributes per charge.
+   * one invoice. Unset for unresolved non-contract
+   * work unless the listing is split per invoice or a profile sets its own billing cycle.
    */
   invoiceBillingProfileId?: string | null;
   attribution?: IRecurringDueWorkAttribution;

@@ -13,7 +13,8 @@ import { ISlaPolicy } from '@alga-psa/sla/types';
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const DEFAULT_TAB = 'dashboard';
@@ -21,6 +22,7 @@ const SLA_TAB_IDS = ['dashboard', 'policies', 'business-hours', 'pause-rules', '
 
 export default function SlaSettingsPage() {
   const { t } = useTranslation('common');
+  const { t: tSettings } = useTranslation('msp/settings');
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
 
@@ -113,33 +115,13 @@ export default function SlaSettingsPage() {
   // Determine if we're showing the form or the list for the Policies tab
   const showPolicyForm = isAddingPolicy || editingPolicy !== null;
 
-  // Render the policies tab content based on state
   const renderPoliciesContent = () => {
-    if (showPolicyForm) {
-      return (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <BackNav id="back-to-policies-list" onBack={handleFormCancel} backTo="slaPolicies" />
-            <h2 className="text-lg font-medium">
-              {editingPolicy ? 'Edit SLA Policy' : 'Create SLA Policy'}
-            </h2>
-          </div>
-          <SlaPolicyForm
-            policyId={editingPolicy?.sla_policy_id}
-            boards={boardOptions}
-            onSave={handleFormSave}
-            onCancel={handleFormCancel}
-          />
-        </div>
-      );
-    }
-
     return (
       <Suspense fallback={
         <div className="flex items-center justify-center py-8">
           <LoadingIndicator
             layout="stacked"
-            text="Loading SLA policies..."
+            text={tSettings('sla.loading.policies', { defaultValue: 'Loading SLA policies...' })}
             spinnerProps={{ size: 'md' }}
           />
         </div>
@@ -155,23 +137,23 @@ export default function SlaSettingsPage() {
   const tabs = [
     {
       id: 'dashboard',
-      label: 'Dashboard',
+      label: tSettings('sla.tabs.dashboard', { defaultValue: 'Dashboard' }),
       content: <SlaDashboardView />,
     },
     {
       id: 'policies',
-      label: 'Policies',
+      label: tSettings('sla.tabs.policies', { defaultValue: 'Policies' }),
       content: renderPoliciesContent(),
     },
     {
       id: 'business-hours',
-      label: 'Business Hours',
+      label: tSettings('sla.tabs.businessHours', { defaultValue: 'Business hours' }),
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">
             <LoadingIndicator
               layout="stacked"
-              text="Loading business hours..."
+              text={tSettings('sla.loading.businessHours', { defaultValue: 'Loading business hours...' })}
               spinnerProps={{ size: 'md' }}
             />
           </div>
@@ -182,13 +164,13 @@ export default function SlaSettingsPage() {
     },
     {
       id: 'pause-rules',
-      label: 'Pause Rules',
+      label: tSettings('sla.tabs.pauseRules', { defaultValue: 'Pause rules' }),
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">
             <LoadingIndicator
               layout="stacked"
-              text="Loading pause settings..."
+              text={tSettings('sla.loading.pauseRules', { defaultValue: 'Loading pause settings...' })}
               spinnerProps={{ size: 'md' }}
             />
           </div>
@@ -199,13 +181,13 @@ export default function SlaSettingsPage() {
     },
     {
       id: 'escalation',
-      label: 'Escalation',
+      label: tSettings('sla.tabs.escalation', { defaultValue: 'Escalation' }),
       content: (
         <Suspense fallback={
           <div className="flex items-center justify-center py-8">
             <LoadingIndicator
               layout="stacked"
-              text="Loading escalation settings..."
+              text={tSettings('sla.loading.escalation', { defaultValue: 'Loading escalation settings...' })}
               spinnerProps={{ size: 'md' }}
             />
           </div>
@@ -215,20 +197,38 @@ export default function SlaSettingsPage() {
       ),
     },
   ];
+  useTabCrumb(tabs.find((tab) => tab.id === currentTab)?.label);
+
+  // The form takes the place of the whole page, tabs included, and gives it its title.
+  if (showPolicyForm) {
+    return (
+      <SettingsPageFrame
+        back={<BackNav id="back-to-policies-list" onBack={handleFormCancel} backTo="slaPolicies" />}
+        title={editingPolicy
+          ? tSettings('sla.policyForm.editTitle', { defaultValue: 'Edit SLA policy' })
+          : tSettings('sla.policyForm.createTitle', { defaultValue: 'Create SLA policy' })}
+      >
+        <SlaPolicyForm
+          policyId={editingPolicy?.sla_policy_id}
+          boards={boardOptions}
+          onSave={handleFormSave}
+          onCancel={handleFormCancel}
+        />
+      </SettingsPageFrame>
+    );
+  }
 
   return (
-    <div className="container mx-auto p-6">
-      <PageHeader
-        className="mb-6"
-        title={t('pages.titles.slaSettings')}
-        subtitle="Configure service level agreement policies, business hours, and pause rules"
-      />
+    <SettingsPageFrame
+      title={t('pages.titles.slaSettings')}
+      subtitle={tSettings('sla.subtitle', { defaultValue: 'Configure service level agreement policies, business hours, and pause rules' })}
+    >
       <CustomTabs
         tabs={tabs}
         value={currentTab}
         onTabChange={handleTabChange}
         idPrefix="sla-settings"
       />
-    </div>
+    </SettingsPageFrame>
   );
 }

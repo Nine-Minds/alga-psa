@@ -16,6 +16,10 @@ const { listHuduArticlesAcrossCompaniesMock } = vi.hoisted(() => ({
   listHuduArticlesAcrossCompaniesMock: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 // Same module as the component's relative import (vitest dedupes by resolved id).
 vi.mock('@ee/lib/actions/integrations/huduGlobalDocsActions', () => ({
   listHuduArticlesAcrossCompanies: listHuduArticlesAcrossCompaniesMock,
@@ -29,7 +33,11 @@ vi.mock('@ee/lib/actions/integrations/huduKbSyncActions', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }) };
+  return {
+    useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10) }),
+    useOptionalI18n: () => null,
+    useTranslation: () => ({ t }),
+  };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({
@@ -117,6 +125,9 @@ beforeEach(() => {
   listHuduArticlesAcrossCompaniesMock.mockReset();
   listHuduArticlesAcrossCompaniesMock.mockResolvedValue(okResult());
 });
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('T244: HuduDocumentsTab', () => {
   it('renders article rows: deep-linked names, resolved client or Unmapped badge, company, updated', async () => {

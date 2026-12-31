@@ -11,7 +11,8 @@
       "equipment": "Equipamiento"
     },
     "basicInfo": {
-      "title": "Información básica"
+      "title": "Información básica",
+      "description": "Su nombre y sus datos de contacto tal como los ven los demás, el correo electrónico con el que inicia sesión y la zona horaria que determina a qué día corresponden sus entradas de tiempo."
     },
     "fields": {
       "firstName": {
@@ -35,6 +36,7 @@
     },
     "notifications": {
       "title": "Preferencias de notificaciones",
+      "description": "Elija qué notificaciones recibe por correo electrónico y cuáles recibe en la aplicación. Esto solo cambia sus propias notificaciones.",
       "viewSwitcher": {
         "email": "Correo electrónico",
         "internal": "Internas"
@@ -61,6 +63,7 @@
     "pageTitle": "Su perfil",
     "changePassword": {
       "title": "Cambiar contraseña",
+      "description": "Elija una nueva contraseña para iniciar sesión. Necesita su contraseña actual para cambiarla.",
       "current": "Contraseña actual",
       "new": "Nueva contraseña",
       "confirm": "Confirmar nueva contraseña",
@@ -81,10 +84,14 @@
         "title": "Calendario",
         "description": "Cargando configuración del calendario..."
       }
+    },
+    "equipment": {
+      "description": "Los activos, puestos de licencia y accesorios que tiene asignados, y los componentes instalados en ellos."
     }
   },
   "security": {
     "title": "Configuración de seguridad",
+    "description": "Administre los roles, los permisos, el inicio de sesión y el acceso a la API de su equipo.",
     "tabs": {
       "roles": "Roles",
       "sessions": "Sesiones",
@@ -162,8 +169,8 @@
     },
     "sessions": {
       "title": "Todas las sesiones de usuarios",
+      "description": "Todas las personas con la sesión iniciada ahora: sus propios usuarios y los del portal del cliente. Al revocar una sesión, se cierra la sesión de esa persona en ese dispositivo.",
       "filters": {
-        "search": "Buscar",
         "searchPlaceholder": "Buscar por nombre, correo electrónico, dispositivo o IP...",
         "user": "Usuario",
         "allUsers": "Todos los usuarios",
@@ -172,9 +179,7 @@
         "userType": "Tipo de usuario",
         "allTypes": "Todos los tipos",
         "from": "Desde",
-        "to": "Hasta",
-        "selectDate": "Seleccionar fecha",
-        "reset": "Restablecer"
+        "to": "Hasta"
       },
       "loginMethods": {
         "password": "Contraseña",
@@ -766,6 +771,7 @@
       },
       "generate": {
         "title": "Generar clave API",
+        "sectionDescription": "Una clave permite que un script u otro programa use la API en su nombre y con sus permisos. La clave se muestra una sola vez, justo después de generarla.",
         "description": "Descripción",
         "descriptionPlaceholder": "p. ej., Clave API de desarrollo",
         "expiration": "Fecha de expiración (opcional)",
@@ -774,14 +780,14 @@
       },
       "list": {
         "title": "Sus claves API",
+        "description": "Las claves que ha generado. Una clave desactivada ya no da acceso a la API.",
         "searchPlaceholder": "Buscar por descripción",
         "filters": {
           "allStatuses": "Todos los estados",
           "active": "Activa",
           "inactive": "Inactiva",
           "lastUsedAfter": "Usada por última vez después de",
-          "expiresBefore": "Expira antes de",
-          "reset": "Restablecer"
+          "expiresBefore": "Expira antes de"
         },
         "columns": {
           "description": "Descripción",
@@ -810,6 +816,7 @@
       },
       "admin": {
         "title": "Administración de claves API",
+        "description": "Las claves API de todos los usuarios. Puede desactivar una clave o asignarle su propio límite de tasa.",
         "searchPlaceholder": "Buscar por usuario o descripción",
         "columns": {
           "user": "Usuario"
@@ -855,6 +862,7 @@
       },
       "health": {
         "title": "Estado de la conexión",
+        "description": "Cuándo envió Microsoft Entra la última solicitud, cuándo se completó correctamente la última y cuándo se creó el token actual.",
         "lastRequest": "Última solicitud autenticada",
         "lastSuccess": "Última operación correcta",
         "tokenAge": "Token actual creado",
@@ -872,6 +880,7 @@
       },
       "links": {
         "title": "Usuarios administrados",
+        "description": "Usuarios cuyo acceso depende de su cuenta de Microsoft Entra. Al desvincular a un usuario, eso termina y su acceso actual no cambia.",
         "user": "Usuario de Alga",
         "directory": "Identidad del directorio",
         "state": "Estado",

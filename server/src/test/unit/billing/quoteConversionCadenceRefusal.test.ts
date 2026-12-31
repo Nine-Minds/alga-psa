@@ -22,6 +22,8 @@ import { localizeWorkflowCadenceError } from '../../../../../ee/server/src/compo
 const db = ((table: string) => {
   const query: any = {
     where: () => query, forUpdate: () => query,
+    // Billing profiles: none sets a cycle of its own.
+    select: async () => [],
     first: async () => table === 'clients' ? { billing_cycle: 'monthly' } : state.quote,
     insert: state.writes, update: state.writes, delete: state.writes,
   };

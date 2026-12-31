@@ -19,8 +19,13 @@ vi.mock('@alga-psa/inventory/actions', () => ({
 }));
 vi.mock('@alga-psa/inventory/components/ImportOpeningBalances', () => ({ ImportOpeningBalances: () => null }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const t = (key: string, fallback?: string) => fallback ?? key;
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t }) }));
+const t = (key: string, fallback?: string | { defaultValue?: string }) =>
+  (typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? key;
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
+  useTranslation: () => ({ t }),
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString() }),
+}));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   usePageCreateShortcut: () => {},
   useDialogSubmitShortcut: () => {},
@@ -169,6 +174,19 @@ describe('Receive stock searchable pickers', () => {
       service_id: 'cable', location_id: 'van', quantity: 3, unit_cost: 1250, serials: undefined,
     }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('leaves an emptied quantity empty and asks for it instead of receiving', async () => {
+    await openReceive();
+    choose('Product', 'Search products or SKU...', 'cab-42', 'Network Cable — CAB-42');
+    choose('Location', 'Search locations...', 'van', 'Service Van');
+    const quantity = document.getElementById('receive-stock-quantity') as HTMLInputElement;
+    fireEvent.change(quantity, { target: { value: '3' } });
+    fireEvent.change(quantity, { target: { value: '' } });
+    fireEvent.blur(quantity);
+    expect(quantity.value).toBe('');
+    fireEvent.click(document.getElementById('receive-stock-save')!);
+    expect(mocks.receive).not.toHaveBeenCalled();
   });
 
   it('preserves row product/default-location selection and serialized receiving', async () => {

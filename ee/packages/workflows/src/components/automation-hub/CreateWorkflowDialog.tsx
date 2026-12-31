@@ -98,7 +98,7 @@ export default function CreateWorkflowDialog({
         id="confirm-create-workflow"
         onClick={handleCreate}
       >
-        {t('automation.createWorkflow.actions.create', { defaultValue: 'Create Workflow' })}
+        {t('automation.createWorkflow.actions.create', { defaultValue: 'Create workflow' })}
       </Button>
     </div>
   );
@@ -108,7 +108,7 @@ export default function CreateWorkflowDialog({
       id="create-workflow-dialog"
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('automation.createWorkflow.dialogTitle', { defaultValue: 'Create New Workflow' })}
+      title={t('automation.createWorkflow.dialogTitle', { defaultValue: 'Create new workflow' })}
       className="max-w-lg"
       draggable={false}
       footer={footer}
@@ -118,10 +118,10 @@ export default function CreateWorkflowDialog({
         <div>
           <Input
             id="new-workflow-name"
-            label={t('automation.createWorkflow.fields.name', { defaultValue: 'Workflow Name' })}
+            label={t('automation.createWorkflow.fields.name', { defaultValue: 'Workflow name' })}
             value={workflowName}
             onChange={handleNameChange}
-            placeholder={t('automation.createWorkflow.fields.namePlaceholder', { defaultValue: 'e.g., Send Welcome Email' })}
+            placeholder={t('automation.createWorkflow.fields.namePlaceholder', { defaultValue: 'e.g., Send welcome email' })}
             autoFocus
           />
           {nameError && (
@@ -132,7 +132,7 @@ export default function CreateWorkflowDialog({
         {/* Trigger Type Selection */}
         <div>
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-3">
-            {t('automation.createWorkflow.fields.triggerType', { defaultValue: 'Trigger Type' })}
+            {t('automation.createWorkflow.fields.triggerType', { defaultValue: 'Trigger type' })}
           </label>
           <div className="space-y-2">
             {TRIGGER_OPTIONS.map((option) => (

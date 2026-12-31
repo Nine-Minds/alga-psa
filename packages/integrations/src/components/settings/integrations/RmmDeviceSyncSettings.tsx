@@ -4,10 +4,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Save } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import {
+  SettingsField,
+  SettingsSection,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { RmmProvider } from '@alga-psa/types';
 import {
@@ -131,142 +134,129 @@ export function RmmDeviceSyncSettings({ provider, status, onSaved }: RmmDeviceSy
   const dateTimeOptions: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
 
   return (
-    <Card id={`${provider}-device-sync-settings`}>
-      <CardHeader>
-        <CardTitle>
-          {t('integrations.rmm.deviceSync.title', { defaultValue: 'Scheduled device sync' })}
-        </CardTitle>
-        <CardDescription>
-          {t('integrations.rmm.deviceSync.description', {
-            defaultValue:
-              'Refresh this device inventory on a schedule instead of waiting for someone to run a full sync. Every run calls the provider API, and for some providers an incremental run still reads the whole device list, so a shorter interval costs proportionally more API calls.',
-          })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-        {success ? (
-          <Alert variant="success">
-            <AlertDescription>{success}</AlertDescription>
-          </Alert>
-        ) : null}
+    <SettingsSection
+      id={`${provider}-device-sync-settings`}
+      title={t('integrations.rmm.deviceSync.title', { defaultValue: 'Scheduled device sync' })}
+      description={t('integrations.rmm.deviceSync.description', {
+        defaultValue:
+          'Refresh this device inventory on a schedule instead of waiting for someone to run a full sync. Every run calls the provider API, and for some providers an incremental run still reads the whole device list, so a shorter interval costs proportionally more API calls.',
+      })}
+    >
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {success ? (
+        <Alert variant="success">
+          <AlertDescription>{success}</AlertDescription>
+        </Alert>
+      ) : null}
 
-        <div className="flex items-center gap-2">
-          <Switch
-            id={`${provider}-device-sync-enabled`}
-            checked={enabled}
-            onCheckedChange={setEnabled}
-            disabled={isSaving}
-          />
-          <Label htmlFor={`${provider}-device-sync-enabled`}>
-            {t('integrations.rmm.deviceSync.enabledLabel', {
-              defaultValue: 'Sync devices on a schedule',
+      <SettingsSwitchField
+        id={`${provider}-device-sync-enabled`}
+        checked={enabled}
+        onCheckedChange={setEnabled}
+        disabled={isSaving}
+        label={t('integrations.rmm.deviceSync.enabledLabel', {
+          defaultValue: 'Sync devices on a schedule',
+        })}
+      />
+
+      <SettingsField
+        label={t('integrations.rmm.deviceSync.intervalLabel', {
+          defaultValue: 'Run every (minutes)',
+        })}
+        htmlFor={`${provider}-device-sync-interval`}
+      >
+        <NumericInput
+          id={`${provider}-device-sync-interval`}
+          disabled={isSaving}
+          maxDecimals={0}
+          min={DEVICE_SYNC_MIN_MINUTES}
+          max={DEVICE_SYNC_MAX_MINUTES}
+          value={textToNumber(intervalInput)}
+          onChange={(value) => setIntervalInput(numberToText(value))}
+        />
+        {intervalIsValid ? (
+          <p className="mt-help text-sm text-muted-foreground">
+            {t('integrations.rmm.deviceSync.intervalHelp', {
+              defaultValue:
+                'Choose between {{min}} and {{max}} minutes. A shorter interval keeps device data fresher and calls the provider API more often.',
+              min: DEVICE_SYNC_MIN_MINUTES,
+              max: DEVICE_SYNC_MAX_MINUTES,
             })}
-          </Label>
-        </div>
-
-        <div className="space-y-1">
-          <Label htmlFor={`${provider}-device-sync-interval`}>
-            {t('integrations.rmm.deviceSync.intervalLabel', {
-              defaultValue: 'Run every (minutes)',
+          </p>
+        ) : (
+          <p className="mt-help text-sm text-destructive">
+            {t('integrations.rmm.deviceSync.intervalInvalid', {
+              defaultValue:
+                'Enter a whole number of minutes between {{min}} and {{max}}.',
+              min: DEVICE_SYNC_MIN_MINUTES,
+              max: DEVICE_SYNC_MAX_MINUTES,
             })}
-          </Label>
-          <Input
-            id={`${provider}-device-sync-interval`}
-            type="number"
-            inputMode="numeric"
-            min={DEVICE_SYNC_MIN_MINUTES}
-            max={DEVICE_SYNC_MAX_MINUTES}
-            step={1}
-            value={intervalInput}
-            onChange={(e) => setIntervalInput(e.target.value)}
-            disabled={isSaving}
-            className="max-w-xs"
-          />
-          {intervalIsValid ? (
-            <div className="text-xs text-muted-foreground">
-              {t('integrations.rmm.deviceSync.intervalHelp', {
-                defaultValue:
-                  'Choose between {{min}} and {{max}} minutes. A shorter interval keeps device data fresher and calls the provider API more often.',
-                min: DEVICE_SYNC_MIN_MINUTES,
-                max: DEVICE_SYNC_MAX_MINUTES,
+          </p>
+        )}
+      </SettingsField>
+
+      {/* Two labelled lines, never one merged "last synced": a manual full sync
+          also advances lastSyncAt, so folding them together would answer
+          "is my schedule running?" with a timestamp the schedule never wrote. */}
+      <div className="space-y-fact text-sm text-muted-foreground">
+        <div>
+          {effectiveStatus.lastIncrementalSyncAt
+            ? t('integrations.rmm.deviceSync.lastScheduledRun', {
+                defaultValue: 'Last scheduled run: {{time}}',
+                time: formatDate(effectiveStatus.lastIncrementalSyncAt, dateTimeOptions),
+              })
+            : t('integrations.rmm.deviceSync.lastScheduledRunNever', {
+                defaultValue: 'The scheduled sync has not run yet.',
               })}
-            </div>
-          ) : (
-            <div className="text-xs text-destructive">
-              {t('integrations.rmm.deviceSync.intervalInvalid', {
-                defaultValue:
-                  'Enter a whole number of minutes between {{min}} and {{max}}.',
-                min: DEVICE_SYNC_MIN_MINUTES,
-                max: DEVICE_SYNC_MAX_MINUTES,
-              })}
-            </div>
-          )}
         </div>
-
-        {/* Two labelled lines, never one merged "last synced": a manual full sync
-            also advances lastSyncAt, so folding them together would answer
-            "is my schedule running?" with a timestamp the schedule never wrote. */}
-        <div className="space-y-1 text-xs text-muted-foreground">
-          <div>
-            {effectiveStatus.lastIncrementalSyncAt
-              ? t('integrations.rmm.deviceSync.lastScheduledRun', {
-                  defaultValue: 'Last scheduled run: {{time}}',
-                  time: formatDate(effectiveStatus.lastIncrementalSyncAt, dateTimeOptions),
-                })
-              : t('integrations.rmm.deviceSync.lastScheduledRunNever', {
-                  defaultValue: 'The scheduled sync has not run yet.',
-                })}
-          </div>
-          <div>
-            {effectiveStatus.lastSyncAt
-              ? t('integrations.rmm.deviceSync.lastAnySync', {
-                  defaultValue: 'Last sync of any kind, including manual full syncs: {{time}}',
-                  time: formatDate(effectiveStatus.lastSyncAt, dateTimeOptions),
-                })
-              : t('integrations.rmm.deviceSync.lastAnySyncNever', {
-                  defaultValue: 'No device sync of any kind has run yet.',
-                })}
-          </div>
+        <div>
+          {effectiveStatus.lastSyncAt
+            ? t('integrations.rmm.deviceSync.lastAnySync', {
+                defaultValue: 'Last sync of any kind, including manual full syncs: {{time}}',
+                time: formatDate(effectiveStatus.lastSyncAt, dateTimeOptions),
+              })
+            : t('integrations.rmm.deviceSync.lastAnySyncNever', {
+                defaultValue: 'No device sync of any kind has run yet.',
+              })}
         </div>
+      </div>
 
-        {effectiveStatus.syncError ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {t('integrations.rmm.deviceSync.lastSyncError', {
-                defaultValue: 'The last sync failed: {{error}}',
-                error: effectiveStatus.syncError,
-              })}
-            </AlertDescription>
-          </Alert>
-        ) : null}
+      {effectiveStatus.syncError ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t('integrations.rmm.deviceSync.lastSyncError', {
+              defaultValue: 'The last sync failed: {{error}}',
+              error: effectiveStatus.syncError,
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
-        <Button
-          id={`${provider}-save-device-sync`}
-          type="button"
-          onClick={handleSave}
-          disabled={isSaving || !intervalIsValid}
-        >
-          {isSaving ? (
-            <>
-              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-              {t('common:actions.saving')}
-            </>
-          ) : (
-            <>
-              <Save className="mr-2 h-4 w-4" />
-              {t('integrations.rmm.deviceSync.actions.save', {
-                defaultValue: 'Save sync schedule',
-              })}
-            </>
-          )}
-        </Button>
-      </CardContent>
-    </Card>
+      <Button
+        id={`${provider}-save-device-sync`}
+        type="button"
+        onClick={handleSave}
+        disabled={isSaving || !intervalIsValid}
+      >
+        {isSaving ? (
+          <>
+            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+            {t('common:actions.saving')}
+          </>
+        ) : (
+          <>
+            <Save className="mr-2 h-4 w-4" />
+            {t('integrations.rmm.deviceSync.actions.save', {
+              defaultValue: 'Save sync schedule',
+            })}
+          </>
+        )}
+      </Button>
+    </SettingsSection>
   );
 }
 

@@ -29,7 +29,6 @@
       "edit": "Bewerking",
       "delete": "Verwijderen",
       "advancedSettings": "Geavanceerde instellingen",
-      "addNew": "Nieuw belastingtarief toevoegen",
       "add": "Belastingtarief toevoegen",
       "update": "Belastingtarief bijwerken",
       "cancel": "Annuleren"
@@ -45,8 +44,7 @@
       },
       "placeholders": {
         "loadingRegions": "Regio's laden...",
-        "selectRegion": "Selecteer Belastingregio",
-        "percentage": "Voer percentage in"
+        "selectRegion": "Selecteer belastingregio"
       },
       "addTitle": "Nieuw belastingtarief toevoegen",
       "editTitle": "Belastingtarief bewerken",
@@ -128,7 +126,6 @@
       "enableCompositeMessage": "Als u belastingcomponenten wilt gebruiken, markeert u dit tarief als samengesteld wanneer u het bewerkt."
     },
     "brackets": {
-      "intro": "Progressieve belastingschijven passen verschillende tarieven toe op verschillende delen van een bedrag.",
       "precedence": "Wanneer haakjes zijn gedefinieerd, hebben deze voorrang op het vaste percentage."
     }
   },
@@ -146,11 +143,11 @@
       },
       "serviceType": {
         "label": "Servicetype",
-        "placeholder": "Selecteer Servicetype"
+        "placeholder": "Selecteer servicetype"
       },
       "billingMethod": {
         "label": "Factureringsmethode",
-        "placeholder": "Selecteer Factureringsmethode"
+        "placeholder": "Selecteer factureringsmethode"
       },
       "description": {
         "label": "Beschrijving",
@@ -248,13 +245,11 @@
     "fields": {
       "quantity": {
         "label": "Aantal",
-        "placeholder": "Voer het aantal in",
         "help": "Aantal eenheden van deze service",
         "errorNegative": "De hoeveelheid kan niet negatief zijn"
       },
       "customRate": {
         "label": "Aangepast tarief",
-        "placeholder": "Voer tarief in",
         "placeholderDefault": "Standaard: {{rate}}",
         "helpCustom": "Speciaal tarief voor deze service",
         "helpUseDefault": "Laat dit veld leeg om het standaardtarief te gebruiken ({{rate}})",
@@ -289,13 +284,11 @@
   "hourlyConfig": {
     "fields": {
       "minimumBillableTime": {
-        "placeholder": "15",
         "label": "Minimale factureerbare tijd (minuten)",
         "help": "Minimale tijd om te factureren (bijvoorbeeld 15 minuten)",
         "errorNegative": "De minimale factureerbare tijd kan niet negatief zijn"
       },
       "roundUpToNearest": {
-        "placeholder": "15",
         "label": "Naar boven afronden naar dichtstbijzijnde (minuten)",
         "help": "Rond tijdinvoer af naar de dichtstbijzijnde stapgrootte",
         "errorNegative": "De afgeronde waarde kan niet negatief zijn"
@@ -306,7 +299,6 @@
       },
       "newUserTypeRate": {
         "label": "Tarief",
-        "placeholder": "Voer tarief in",
         "errorNegative": "Het gebruikerstypepercentage kan niet negatief zijn"
       }
     },
@@ -341,7 +333,6 @@
         "help": "De eenheid die wordt gebruikt om het gebruik te meten (bijvoorbeeld GB, Gebruiker, Apparaat)"
       },
       "minimumUsage": {
-        "placeholder": "0",
         "label": "Minimale gebruiksdrempel",
         "help": "Ondergrens toegepast op geregistreerd verbruik (0 voor geen minimum). Deze geldt alleen wanneer de periode een verbruiksrecord heeft — ook een expliciete nul — en creëert nooit zelfstandig kosten.",
         "errorNegative": "Minimumverbruik kan niet negatief zijn",
@@ -414,7 +405,7 @@
       "taxRate": {
         "label": "Belastingtarief",
         "placeholderLoading": "Tarieven laden...",
-        "placeholder": "Selecteer Belastingtarief",
+        "placeholder": "Selecteer belastingtarief",
         "help": "Selecteer 'Niet belastbaar' als deze dienst niet belast mag worden."
       }
     },
@@ -442,7 +433,6 @@
       },
       "unitRate": {
         "label": "Eenheidstarief",
-        "placeholder": "0,00",
         "help": "Tarief dat per plaats/eenheid in elke serviceperiode wordt gefactureerd."
       }
     },
@@ -470,7 +460,6 @@
     "fields": {
       "totalMinutes": {
         "label": "Totaal aantal minuten",
-        "placeholder": "Voer het totaal aantal uren in",
         "help": "Het totale aantal minuten dat is opgenomen in deze bucketcontractregel",
         "errorPositive": "Het totale aantal minuten moet groter zijn dan nul"
       },
@@ -483,7 +472,6 @@
       },
       "overageRate": {
         "label": "Overschrijdingspercentage",
-        "placeholder": "Voer het overschrijdingstarief in",
         "help": "Het uurtarief dat in rekening wordt gebracht voor verbruikte uren buiten de bucketlimiet",
         "errorNegative": "Het overschrijdingspercentage kan niet negatief zijn"
       },

@@ -5,7 +5,7 @@ import { contractLineRecurringStreams, streamForChargeFamily } from '@alga-psa/s
 import { whereLiveRecurringContractLine } from '@alga-psa/shared/billingClients/liveClientCadenceRecurringLine';
 import {
   isClientCadenceLineExpectedInWindow,
-  loadClientCadenceContractBilledBoundaries,
+  loadClientCadenceLineRules,
 } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
 
 /**
@@ -41,9 +41,11 @@ function toDateOnly(value: unknown): string {
 }
 
 /**
- * Every persisted client-cadence service period served by the client's
- * invoice window, deduplicated to one entry per (schedule, period) — the
- * lowest revision, matching production selector resolution.
+ * Every persisted client-cadence service period of an ACTIVE line served by
+ * the client's invoice window, deduplicated to one entry per (schedule,
+ * period) — the lowest revision, matching production selector resolution.
+ * Due work does not list an inactive line, so a period it still has must not
+ * count as missing from the selection.
  */
 export async function listCanonicalClientCadenceWindowPeriods(params: {
   knex: Knex;
@@ -68,6 +70,7 @@ export async function listCanonicalClientCadenceWindowPeriods(params: {
         'rsp.invoice_window_start': windowStart,
         'rsp.invoice_window_end': windowEnd,
         'c.client_id': params.clientId,
+        'cl.is_active': true,
       })
       .whereNotIn('rsp.lifecycle_state', ['archived', 'superseded'])
       .orderBy('rsp.service_period_start', 'asc')
@@ -131,7 +134,7 @@ export async function listUnmaterializedClientCadenceWindowLineIds(params: {
       // Contract-scoped billed boundary: the same rule gap discovery uses, so
       // a line added to a billed contract is expected where its first period
       // actually lands, not where the raw assignment start implies.
-      const boundaries = await loadClientCadenceContractBilledBoundaries(trx, {
+      const lineRules = await loadClientCadenceLineRules(trx, {
         tenant: params.tenant,
         clientId: params.clientId,
       });
@@ -168,10 +171,15 @@ export async function listUnmaterializedClientCadenceWindowLineIds(params: {
           'cc.start_date',
           'cc.end_date',
         );
-      return rows.map((row) => ({
-        ...row,
-        billed_boundary_end: boundaries.get(row.contract_id) ?? null,
-      }));
+      return rows
+        .filter((row) => lineRules.billsInWindow(row.contract_line_id, windowStart, windowEnd))
+        .map((row) => ({
+          ...row,
+          billed_boundary_end: lineRules.billedBoundaryFor({
+            contractLineId: row.contract_line_id,
+            contractId: row.contract_id,
+          }),
+        }));
     },
   );
 

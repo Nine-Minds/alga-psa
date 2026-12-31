@@ -15,7 +15,7 @@ const HELPER = 'publishTicketTransitionsAfterCommit';
 const EXEMPT: Record<string, string> = {
   'shared/lib/tickets/ticketLifecycleEvents.ts': 'the engine itself',
   'shared/models/ticketModel.ts': 'creation writes the initial status; updateTicket callers publish transitions',
-  'packages/tickets/src/actions/ticketImportActions.ts': 'bulk import is silent by design (silentTicketCreation)',
+  'packages/tickets/src/lib/recordsImport/ticketRowImporter.ts': 'bulk import is silent by design (silentTicketCreation)',
   'packages/assets/src/actions/assetActions.ts':
     'maintenance only sets the linked ticket assignee (setOccurrenceTicketAssignee); it never writes status_id/board_id, and it publishes no ticket lifecycle event today',
   'packages/jobs/src/lib/migrations/apply/entityAppliers.ts': 'data migration is silent by design (silentTicketCreation)',

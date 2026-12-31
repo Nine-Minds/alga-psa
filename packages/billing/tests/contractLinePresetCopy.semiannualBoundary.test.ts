@@ -24,7 +24,7 @@ vi.mock('../src/models/contractLineFixedConfig', () => ({ default: class {
   upsert = mocks.upsertFixedConfig;
 } }));
 vi.mock('@shared/billingClients/clientCadenceLineFrequency', () => ({
-  getOwnerClientBillingCycleForContract: async () => 'monthly',
+  getContractLineBillingCycle: async () => 'monthly',
 }));
 vi.mock('../src/lib/billing/contractLineWindow', () => ({
   validateContractLineWindow: async () => null,

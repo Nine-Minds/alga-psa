@@ -7,6 +7,7 @@ import type { IDocument } from '@alga-psa/types';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -493,17 +494,14 @@ export default function TaskDocumentsSimple({
             )}
           </button>
           <div className="flex gap-2">
-            <Button
+            <CreateButton
               id="task-documents-create-new-btn"
-              type="button"
               size="sm"
               variant="ghost"
               onClick={handleCreateNew}
-              title={docT('createNew', 'Create new document')}
-            >
-              <FileText className="h-4 w-4 mr-1" />
-              <span className="text-xs">{docT('newButton', 'New')}</span>
-            </Button>
+              className="text-xs"
+              label={docT('createNew', 'Add document')}
+            />
             <Button
               id="task-documents-upload-btn"
               type="button"
@@ -725,10 +723,10 @@ export default function TaskDocumentsSimple({
           <div className="flex justify-between items-center mb-4 pb-4 border-b border-[rgb(var(--color-border-200))]">
             <h2 className="text-lg font-semibold">
               {isCreatingNew
-                ? docT('newDocumentTitle', 'New Document')
+                ? docT('newDocumentTitle', 'New document')
                 : (isEditMode
-                  ? docT('editDocumentTitle', 'Edit Document')
-                  : docT('viewDocumentTitle', 'View Document'))}
+                  ? docT('editDocumentTitle', 'Edit document')
+                  : docT('viewDocumentTitle', 'View document'))}
             </h2>
             <div className="flex items-center gap-2">
               {selectedDocument && !selectedDocument.file_id && (
@@ -770,7 +768,7 @@ export default function TaskDocumentsSimple({
             <Input
               id="task-document-name-input"
               type="text"
-              placeholder={docT('documentNamePlaceholder', 'Document Name')}
+              placeholder={docT('documentNamePlaceholder', 'Document name')}
               value={isCreatingNew ? newDocumentName : documentName}
               onChange={(e) => {
                 if (isCreatingNew) {
@@ -806,7 +804,7 @@ export default function TaskDocumentsSimple({
                   variant="default"
                 >
                   <Download className="h-4 w-4 mr-2" />
-                  {docT('downloadFile', 'Download File')}
+                  {docT('downloadFile', 'Download file')}
                 </Button>
               </div>
             ) : isLoadingContent ? (
@@ -860,7 +858,7 @@ export default function TaskDocumentsSimple({
         isOpen: showFolderModal,
         onClose: () => setShowFolderModal(false),
         onSelectFolder: handleFolderSelected,
-        title: docT('selectFolderTitle', 'Select Folder for New Document'),
+        title: docT('selectFolderTitle', 'Select folder for new document'),
         description: docT('selectFolderDescription', 'Choose where to save this new document'),
         entityId: isPendingMode ? undefined : taskId,
         entityType: "project_task",
@@ -874,7 +872,7 @@ export default function TaskDocumentsSimple({
             isOpen={showUnsavedChangesDialog}
             onClose={() => setShowUnsavedChangesDialog(false)}
             onConfirm={executeDrawerClose}
-            title={docT('unsavedTitle', 'Unsaved Changes')}
+            title={docT('unsavedTitle', 'Unsaved changes')}
             message={docT('unsavedMessage', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
             confirmLabel={docT('discardChanges', 'Discard changes')}
             cancelLabel={docT('continueEditing', 'Continue editing')}

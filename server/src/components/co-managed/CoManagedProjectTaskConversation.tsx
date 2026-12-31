@@ -6,6 +6,7 @@ import type { CoManagedTaskConversationItem, CoManagedTaskCommentCommand } from 
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -20,9 +21,9 @@ const reference = (item: CoManagedTaskConversationItem) => ({ storeTenant: item.
 const paragraph = (text: string) => [{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }];
 
 const AUDIENCE_LABELS: Record<Audience, string> = {
-  requester: 'Requester and IT',
-  shared_it: 'Shared with IT teams',
-  organization_private: 'Our organization only',
+  requester: 'Requester and IT teams',
+  shared_it: 'Shared IT teams',
+  organization_private: 'My organization only',
 };
 
 /**
@@ -65,7 +66,7 @@ function Composer({ resource, audiences, draft, onSaved, onCancel, onUnavailable
   return <form aria-busy={busy} className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4"
     onSubmit={event => { event.preventDefault(); void submit(); }}>
     {draft.kind === 'new'
-      ? <CustomSelect id="co-task-conversation-audience" label={t('coManaged.conversation.audience', { defaultValue: 'Audience' })} value={audience} disabled={busy || conflict}
+      ? <CustomSelect id="co-task-conversation-audience" label={t('coManaged.conversation.audience', { defaultValue: 'Visible to' })} value={audience} disabled={busy || conflict}
           options={audiences.map(value => ({ value, label: t(`coManaged.conversation.audiences.${value}`, { defaultValue: AUDIENCE_LABELS[value] }) }))}
           onValueChange={value => setAudience(value as Audience)} />
       : <p className="text-sm font-medium">{t(`coManaged.conversation.audiences.${audience}`, { defaultValue: AUDIENCE_LABELS[audience] })}</p>}
@@ -124,8 +125,7 @@ export default function CoManagedProjectTaskConversation({ resource: input, onUn
     {!state && busy && <p role="status">{t('coManaged.loading')}</p>}
     {state && <>
       {!state.writeAudiences.length && <p role="status">{t('coManaged.conversation.readOnly', { defaultValue: 'You can read this conversation but not add to it.' })}</p>}
-      {state.writeAudiences.length > 0 && !draft && <Button id="co-task-conversation-new" onClick={() => open({ kind: 'new' })}>
-        {t('coManaged.conversation.new', { defaultValue: 'New comment' })}</Button>}
+      {state.writeAudiences.length > 0 && !draft && <CreateButton id="co-task-conversation-new" onClick={() => open({ kind: 'new' })} label={t('coManaged.conversation.new', { defaultValue: 'New comment' })} />}
       {draft && <Composer key={draftId} resource={resource} audiences={state.writeAudiences} draft={draft}
         onUnavailable={() => { setState(null); setDraft(null); setError(true); onUnavailable?.(); }}
         onSaved={() => { setDraft(null); cursors.current = [undefined]; void refresh(true); }} onCancel={() => { setDraft(null); void refresh(true); }} />}

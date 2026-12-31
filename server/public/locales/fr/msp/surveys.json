@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Enquêtes de satisfaction client",
-    "description": "Surveillez la qualité des réponses, analysez les tendances de satisfaction et assurez le suivi des retours.",
-    "badge": "Indicateurs de satisfaction",
     "nav": {
       "dashboard": "Tableau de bord",
       "responses": "Réponses",
@@ -260,16 +258,13 @@
       },
       "placeholders": {
         "allTemplates": "Tous les modèles",
-        "allTechnicians": "Tous les techniciens",
-        "allClients": "Tous les clients"
+        "allTechnicians": "Tous les techniciens"
       },
       "actions": {
-        "apply": "Appliquer",
         "reset": "Réinitialiser"
       }
     },
     "page": {
-      "filterTitle": "Filtrer les réponses",
       "loading": "Actualisation des réponses...",
       "error": "Impossible de charger les réponses d'enquête. Veuillez réessayer.",
       "pageSizeOptions": {
@@ -339,7 +334,7 @@
         "rating": "Note",
         "comment": "Commentaire",
         "ticket": "Ticket",
-        "subject": "Ticket / Projet"
+        "subject": "Ticket / projet"
       },
       "fallbacks": {
         "unknownClient": "Client inconnu",
@@ -477,7 +472,7 @@
       "technician": "Technicien",
       "submitted": "Soumis le",
       "comment": "Commentaire",
-      "subject": "Ticket / Projet",
+      "subject": "Ticket / projet",
       "answers": "Réponses"
     },
     "metrics": {

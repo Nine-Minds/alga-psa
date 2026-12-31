@@ -4,6 +4,7 @@ import { ContactsLayout } from '@alga-psa/clients';
 import type { Metadata } from 'next';
 import DirectoryListProviders from '../_components/DirectoryListProviders';
 import { registerSlaIntegration } from '@alga-psa/msp-composition/tickets/registerSlaIntegration';
+import { toListAddress } from '@alga-psa/ui/lib/listAddress';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-async function ContactsContent({ view }: { view?: string }) {
-  const initialPage = await loadContactsPage(view);
+async function ContactsContent({ address }: { address: string }) {
+  const initialPage = await loadContactsPage(address);
   return (
     <DirectoryListProviders>
       <ContactsLayout uniqueContacts={initialPage.page.contacts} initialPage={initialPage} />
@@ -26,13 +27,13 @@ async function ContactsContent({ view }: { view?: string }) {
 export default async function ContactsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   registerSlaIntegration();
-  const { view } = await searchParams;
+  const address = toListAddress(await searchParams).toString();
   return (
     <Suspense fallback={<div className="h-10 w-64 animate-pulse rounded bg-[rgb(var(--color-skeleton))]" />}>
-      <ContactsContent view={Array.isArray(view) ? view[0] : view} />
+      <ContactsContent address={address} />
     </Suspense>
   );
 }

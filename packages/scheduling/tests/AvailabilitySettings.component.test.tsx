@@ -50,6 +50,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, opts?: Record<string, unknown> & { defaultValue?: string }) => {
       const template = (opts?.defaultValue as string) ?? _key;
@@ -174,7 +175,12 @@ vi.mock('@alga-psa/ui/components/TimePicker', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Calendar', () => ({
-  Calendar: () => null,
+  Calendar: ({ onSelect }: { onSelect: (date: Date) => void }) => (
+    <div>
+      <button onClick={() => onSelect(new Date(2026, 11, 25))}>Select December 25</button>
+      <button onClick={() => onSelect(new Date(2027, 0, 1))}>Select January 1</button>
+    </div>
+  ),
 }));
 
 vi.mock('@alga-psa/ui/components/Badge', () => ({
@@ -267,6 +273,40 @@ afterAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   window.sessionStorage.clear();
+});
+
+describe('availability exception calendar dates', () => {
+  it.each([
+    ['Australia/Sydney', 'December 25', '2026-12-25', -660],
+    ['America/Los_Angeles', 'December 25', '2026-12-25', 480],
+    ['UTC', 'December 25', '2026-12-25', 0],
+    ['Australia/Sydney', 'January 1', '2027-01-01', -660],
+  ])('saves and displays %s selection %s as %s', async (timezone, label, date, offset) => {
+    // Vitest's fork pool runs this file in a child process. Restore TZ even
+    // after failure and check the offset to catch runners that ignore TZ changes.
+    const originalTimezone = process.env.TZ;
+    process.env.TZ = timezone;
+    try {
+      expect(new Date('2026-12-25T12:00:00Z').getTimezoneOffset()).toBe(offset);
+      bootstrap();
+      addAvailabilityException.mockResolvedValue({ success: true });
+      render(<AvailabilitySettings isOpen onClose={() => {}} />);
+      fireEvent.click(await screen.findByTestId('tab-exceptions'));
+      getAvailabilityExceptions.mockResolvedValue({
+        success: true,
+        data: [{ exception_id: 'exception-1', date, is_available: false }],
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: `Select ${label}` }));
+      fireEvent.click(screen.getByTestId('add-exception'));
+
+      expect(addAvailabilityException).toHaveBeenCalledWith(expect.objectContaining({ date }));
+      expect(await screen.findByText(date)).toBeInTheDocument();
+    } finally {
+      if (originalTimezone === undefined) delete process.env.TZ;
+      else process.env.TZ = originalTimezone;
+    }
+  });
 });
 
 describe('AvailabilitySettings rendered regressions', () => {

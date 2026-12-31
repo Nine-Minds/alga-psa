@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Benannte Zahlungsbedingungen",
     "help": "Änderungen gelten für künftige Rechnungen. Archivierte Bedingungen gelten weiterhin für bestehende Zuordnungen. Archivierte Namen können wiederverwendet werden.",
-    "add": "Bedingung hinzufügen",
+    "add": "Neue Zahlungsbedingung",
     "name": "Name",
     "rule": "Fälligkeitsregel",
     "days": "Tage nach Rechnungsdatum",
@@ -63,7 +63,6 @@
       "subtotal": "Zwischensumme Standort",
       "unassigned": "Elemente ohne Standort",
       "pickerPlaceholder": "Standort auswählen",
-      "addLocationButton": "+ Standort hinzufügen",
       "removeGroup": "Standort entfernen",
       "emptyGroup": "Noch keine Elemente für diesen Standort.",
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um die standortübergreifende Rechnungsstellung zu aktivieren.",
@@ -136,7 +135,12 @@
       "adjustment": "Anpassung",
       "prorated": "Anteilig",
       "proratedDays": "Anteilig · {{coveredDays}}/{{periodDays}} Tage"
-    }
+    },
+    "creditAppliedAmount": "Angerechnetes Guthaben: {{amount}}",
+    "sending": "Wird gesendet...",
+    "preparing": "Wird vorbereitet...",
+    "productBadge": "Produkt",
+    "sendEmailShort": "E-Mail senden"
   },
   "frequency": {
     "monthly": "Monatlich",
@@ -225,7 +229,6 @@
       "notSet": "Kein Standort ausgewählt",
       "groupHeading": "Standort",
       "pickerPlaceholder": "Standort auswählen",
-      "addLocationButton": "+ Standort hinzufügen",
       "removeGroup": "Standort entfernen",
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um die standortübergreifende Angebotserstellung zu aktivieren.",
       "emptyGroup": "Noch keine Elemente für diesen Standort.",
@@ -287,7 +290,10 @@
       "tax": "Steuer",
       "termsAndConditions": "Allgemeine Geschäftsbedingungen",
       "total": "Gesamt",
-      "validUntil": "Gültig bis"
+      "validUntil": "Gültig bis",
+      "loadFailed": "Angebotsdetails konnten nicht geladen werden. Möglicherweise haben Sie keinen Zugriff auf dieses Angebot.",
+      "acceptFailed": "Das Angebot konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
+      "rejectFailed": "Das Angebot konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut."
     },
     "publicDecision": {
       "accepted": {
@@ -305,7 +311,7 @@
       },
       "changed": {
         "title": "Dieses Angebot hat sich geändert",
-        "body": "Dieses Angebot hat sich geändert, seit Sie es geöffnet haben. Bitte kontaktieren Sie uns."
+        "body": "Dieses Angebot hat sich geändert, seit Sie es geöffnet haben. Bitte laden Sie die Seite neu, um den aktualisierten Gesamtbetrag zu sehen."
       },
       "optionalItems": "Optionale Positionen",
       "optionalHint": "Wählen Sie die gewünschten optionalen Positionen. Ihre Auswahl wird bei der Annahme übermittelt.",
@@ -361,6 +367,10 @@
         "signIn": "Im Kundenportal anmelden",
         "signInHint": "Sie haben bereits ein Kundenportal-Konto?"
       }
+    },
+    "document": {
+      "notAvailable": "n. z.",
+      "invalidDate": "Ungültiges Datum"
     }
   },
   "enums": {
@@ -509,7 +519,6 @@
       "mixBoth": "wiederkehrend und einmalig",
       "mixRecurring": "wiederkehrend",
       "mixOneTime": "einmalig",
-      "addLocation": "+ Standort hinzufügen",
       "fromTemplate": "+ Aus Vorlage"
     },
     "clientFacing": {
@@ -612,5 +621,11 @@
       "creditCard": "Kreditkarte"
     },
     "tenantDefault": "Mandantenstandard ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "k. A.",
+    "invalidDate": "Ungültiges Datum",
+    "unknownStart": "Unbekannter Beginn",
+    "unknownEnd": "Unbekanntes Ende"
   }
 }

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createLogger, format, transports } from 'winston';
 import { isTenantSuspended, tenantDb } from '@alga-psa/db';
 import { getAdminConnection, withAdminTransactionRetryReadOnly } from '@alga-psa/db/admin';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { getEventBus } from '@alga-psa/event-bus';
 import type { Knex } from 'knex';
 import {
@@ -41,13 +42,18 @@ import { handleMigrationPullJob } from '@alga-psa/jobs/handlers/migrationPullHan
 // Salesbuildr sync is native too, so its package (ee/packages/salesbuildr) must
 // stay loadable in plain Node; scripts/verify-salesbuildr-build.mjs enforces it.
 import { runSalesbuildrSyncJob } from '@alga-psa/ee-salesbuildr/lib/job';
-import { SALESBUILDR_SYNC_JOB, SalesbuildrSyncInterruptedError } from '@alga-psa/ee-salesbuildr/lib/contracts';
+import {
+  SALESBUILDR_APPLY_JOB,
+  SALESBUILDR_SYNC_JOB,
+  SalesbuildrSyncInterruptedError,
+} from '@alga-psa/ee-salesbuildr/lib/contracts';
 import {
   TenantExportInterruptedError,
   WorkspaceExportCancelledError,
   handleTenantExportJob,
 } from '@alga-psa/jobs/handlers/tenantExportHandler';
 import { registerConversationFileExport } from './co-managed-export-files.js';
+import { registerForwardedInvoicePdfExport } from './tenant-export-invoice-pdfs.js';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
@@ -499,6 +505,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     timer.unref();
     try {
       await registerConversationFileExport();
+      registerForwardedInvoicePdfExport();
       await handleTenantExportJob({ id: jobId, data } as never, {
         signal: controller.signal,
         restart: activity.info.attempt > 1,
@@ -583,6 +590,13 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // rejects a quote. The handler lives server-side (billing/notifications/db),
   // so the worker forwards it over the event bus, like invoice_email.
   registerForwardedJobHandler(QUOTE_DECISION_MSP_NOTIFICATION_JOB);
+
+  // Salesbuildr orders and opportunities the sync has read. Applying them runs the
+  // billing import and the opportunity close gates, which are server-side.
+  registerJobHandlerForActivities(
+    SALESBUILDR_APPLY_JOB,
+    forwardJobToServerAndAwait(SALESBUILDR_APPLY_JOB),
+  );
 
   // User-defined workflow schedules: after the pg-boss → Temporal cutover these
   // arrive as Temporal Schedules (TemporalJobRunner.scheduleJobAt /
@@ -713,11 +727,11 @@ export async function executeJobHandler(input: {
     // and polling. Holding an outer tenant transaction across publication and
     // completion waiting can consume every connection in the shared admin pool.
     const invokeHandler = async () => {
-      const maybeResult = await handler(jobId, {
+      const maybeResult = await runWithWriteOrigin({ kind: 'system' }, () => handler(jobId, {
         ...data,
         tenantId,
         jobExecutionId,
-      });
+      }));
       if (maybeResult && typeof maybeResult === 'object') {
         return maybeResult as Record<string, unknown>;
       }

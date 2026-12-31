@@ -10,7 +10,7 @@ export type ClientPortalSettingsTab =
   | 'account'
   | 'client-details'
   | 'user-management'
-  | 'visibility-groups';
+  | 'contact-groups';
 
 export interface ClientPortalSettingsPermissions {
   hasBillingAccess: boolean; // billing:read
@@ -46,17 +46,23 @@ export function resolveClientPortalSettingsSurfaces(
   if (canSeeAccountTab) tabs.push('account');
   if (canSeeClientDetailsTab) tabs.push('client-details');
   if (canSeeUserManagementTab) tabs.push('user-management');
-  if (canSeeVisibilityGroupsTab) tabs.push('visibility-groups');
+  if (canSeeVisibilityGroupsTab) tabs.push('contact-groups');
 
   return { tabs, showPlanCard, showInvoicesCard, canOpenSettings: tabs.length > 0 };
 }
+
+/** Former `?tab=` values, so saved links keep opening the renamed tab. */
+const RENAMED_TABS: Record<string, ClientPortalSettingsTab> = {
+  'visibility-groups': 'contact-groups',
+};
 
 /** The tab to show for a requested `?tab=` value: the request if permitted, else the first permitted tab. */
 export function coerceClientPortalSettingsTab(
   requested: string | null | undefined,
   surfaces: ClientPortalSettingsSurfaces,
 ): ClientPortalSettingsTab | undefined {
-  const wanted = requested?.toLowerCase();
+  const value = requested?.toLowerCase();
+  const wanted = value && (RENAMED_TABS[value] ?? value);
   const match = surfaces.tabs.find((tab) => tab === wanted);
   return match ?? surfaces.tabs[0];
 }

@@ -26,7 +26,7 @@ export const toggleCommentReaction = withAuth(async (
   const userId = user.user_id;
 
   return withTransaction(db, async (trx) => {
-// The target resolver applies ticket record authorization and client-visible comment/thread
+    // The target resolver applies ticket record authorization and client-visible comment/thread
     // rules in one batched path; missing, hidden and unauthorized comments share one denial.
     const { authorized } = await resolveReactionTargets(trx, tenant, user as any, [commentId], 'update');
     const target = authorized.get(commentId);
@@ -46,6 +46,8 @@ export const toggleCommentReaction = withAuth(async (
       await tenantDb(trx, tenant).table('comment_reactions')
         .insert({ tenant, comment_id: commentId, user_id: userId, emoji });
     }
+
+    if (target.named) return { added };
 
     await publishTicketUpdate({
       tenantId: tenant,

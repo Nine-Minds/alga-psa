@@ -20,7 +20,7 @@ export function MarketingAccessBoundary({
   const disabled = reason === 'disabled';
   const title = disabled
     ? t('marketing.boundary.disabledTitle', 'Marketing is not enabled')
-    : t('marketing.boundary.permissionTitle', 'No access to Marketing');
+    : t('marketing.boundary.permissionTitle', 'No access to marketing');
   const description = disabled
     ? t(
         'marketing.boundary.disabledDescription',

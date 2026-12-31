@@ -135,12 +135,12 @@ const props = {
 // "Now" is deliberately not midnight and has seconds: the dialog seeds Start with it.
 const NOW = new Date(2026, 8, 10, 15, 47, 23);
 
-const timeInput = (label: 'Start Time' | 'End Time') =>
-  screen.getAllByRole('combobox', { name: 'Select time' })[label === 'Start Time' ? 0 : 1] as HTMLInputElement;
-const dateInput = (label: 'Start Time' | 'End Time') =>
+const timeInput = (label: 'Start time' | 'End time') =>
+  screen.getAllByRole('combobox', { name: 'Select time' })[label === 'Start time' ? 0 : 1] as HTMLInputElement;
+const dateInput = (label: 'Start time' | 'End time') =>
   screen.getByRole('combobox', { name: label }) as HTMLInputElement;
 
-async function pickDay(user: ReturnType<typeof userEvent.setup>, label: 'Start Time' | 'End Time', day: string) {
+async function pickDay(user: ReturnType<typeof userEvent.setup>, label: 'Start time' | 'End time', day: string) {
   await user.click(dateInput(label));
   const panel = await screen.findByRole('dialog', { name: label });
   const cell = Array.from(panel.querySelectorAll('button')).find((b) => b.textContent === day && !b.disabled);
@@ -148,12 +148,12 @@ async function pickDay(user: ReturnType<typeof userEvent.setup>, label: 'Start T
   await user.click(cell);
 }
 
-async function pickRailTime(user: ReturnType<typeof userEvent.setup>, label: 'Start Time' | 'End Time', name: string) {
+async function pickRailTime(user: ReturnType<typeof userEvent.setup>, label: 'Start time' | 'End time', name: string) {
   await user.click(await screen.findByRole('option', { name }));
   expect(timeInput(label).value).toBe(name);
 }
 
-async function typeTime(user: ReturnType<typeof userEvent.setup>, label: 'Start Time' | 'End Time', text: string) {
+async function typeTime(user: ReturnType<typeof userEvent.setup>, label: 'Start time' | 'End time', text: string) {
   const input = timeInput(label);
   // After a day pick the time half is already focused; a click on a focused input only moves the caret.
   if (document.activeElement !== input) await user.click(input);
@@ -163,9 +163,9 @@ async function typeTime(user: ReturnType<typeof userEvent.setup>, label: 'Start 
 }
 
 async function save() {
-  fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'call' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'call' } });
   fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Follow-up' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
   await waitFor(() => expect(mocks.addInteraction).toHaveBeenCalledOnce());
   return mocks.addInteraction.mock.calls[0] as [
     { start_time: Date; end_time: Date },
@@ -199,11 +199,11 @@ describe('QuickAddInteraction start/end pickers inside the real Dialog', { timeo
   it('saves the non-midnight times picked from the rail after a day pick', async () => {
     const user = await open();
 
-    await pickDay(user, 'Start Time', '17');
-    await pickRailTime(user, 'Start Time', '9:15 AM');
-    await pickDay(user, 'End Time', '17');
-    await pickRailTime(user, 'End Time', '10:45 AM');
-    expect(timeInput('Start Time').value).toBe('9:15 AM');
+    await pickDay(user, 'Start time', '17');
+    await pickRailTime(user, 'Start time', '9:15 AM');
+    await pickDay(user, 'End time', '17');
+    await pickRailTime(user, 'End time', '10:45 AM');
+    expect(timeInput('Start time').value).toBe('9:15 AM');
 
     const [data, options] = await save();
     expect(data.start_time).toEqual(new Date(2026, 8, 17, 9, 15));
@@ -215,13 +215,13 @@ describe('QuickAddInteraction start/end pickers inside the real Dialog', { timeo
   it('saves times typed into the time half after a day pick', async () => {
     const user = await open();
 
-    await pickDay(user, 'Start Time', '17');
-    await typeTime(user, 'Start Time', '9:37 AM');
-    await pickDay(user, 'End Time', '17');
-    await typeTime(user, 'End Time', '11:08 AM');
+    await pickDay(user, 'Start time', '17');
+    await typeTime(user, 'Start time', '9:37 AM');
+    await pickDay(user, 'End time', '17');
+    await typeTime(user, 'End time', '11:08 AM');
 
-    expect(timeInput('Start Time').value).toBe('9:37 AM');
-    expect(timeInput('End Time').value).toBe('11:08 AM');
+    expect(timeInput('Start time').value).toBe('9:37 AM');
+    expect(timeInput('End time').value).toBe('11:08 AM');
     const [data] = await save();
     expect(data.start_time).toEqual(new Date(2026, 8, 17, 9, 37));
     expect(data.end_time).toEqual(new Date(2026, 8, 17, 11, 8));
@@ -230,19 +230,19 @@ describe('QuickAddInteraction start/end pickers inside the real Dialog', { timeo
   it('keeps an End that is earlier than Start, flags it, and accepts it once Start moves', async () => {
     const user = await open();
 
-    await pickDay(user, 'Start Time', '17');
-    await pickRailTime(user, 'Start Time', '9:15 AM');
-    await pickDay(user, 'End Time', '17');
-    await pickRailTime(user, 'End Time', '8:00 AM');
+    await pickDay(user, 'Start time', '17');
+    await pickRailTime(user, 'Start time', '9:15 AM');
+    await pickDay(user, 'End time', '17');
+    await pickRailTime(user, 'End time', '8:00 AM');
 
     // The picker shows 8:00 AM, so the dialog must hold it (it used to drop it silently).
-    expect(timeInput('End Time').value).toBe('8:00 AM');
+    expect(timeInput('End time').value).toBe('8:00 AM');
     expect(screen.getByText('End time must be on or after the start time.')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Save Interaction' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save interaction' }) as HTMLButtonElement).disabled).toBe(true);
 
-    await pickDay(user, 'Start Time', '17');
-    await pickRailTime(user, 'Start Time', '7:30 AM');
-    expect(timeInput('End Time').value).toBe('8:00 AM');
+    await pickDay(user, 'Start time', '17');
+    await pickRailTime(user, 'Start time', '7:30 AM');
+    expect(timeInput('End time').value).toBe('8:00 AM');
     expect(screen.queryByText('End time must be on or after the start time.')).toBeNull();
 
     const [data] = await save();
@@ -253,8 +253,8 @@ describe('QuickAddInteraction start/end pickers inside the real Dialog', { timeo
   it('accepts an End on the same minute as the seeded Start (which carries no seconds)', async () => {
     const user = await open();
 
-    await pickDay(user, 'End Time', '10');
-    await typeTime(user, 'End Time', '3:47 PM');
+    await pickDay(user, 'End time', '10');
+    await typeTime(user, 'End time', '3:47 PM');
 
     expect(screen.queryByText('End time must be on or after the start time.')).toBeNull();
     const [data] = await save();
@@ -269,7 +269,7 @@ describe('QuickAddInteraction start/end pickers inside the real Dialog', { timeo
    * must still replace the value.
    */
   describe('typing from a caret inside the held time after a day pick', () => {
-    async function settleThenPlaceCaret(label: 'Start Time' | 'End Time', where: 'end' | 'middle') {
+    async function settleThenPlaceCaret(label: 'Start time' | 'End time', where: 'end' | 'middle') {
       // focusField takes the selection again on the next frame; the user's click comes after it.
       await new Promise((resolve) => setTimeout(resolve, 50));
       const input = timeInput(label);
@@ -282,13 +282,13 @@ describe('QuickAddInteraction start/end pickers inside the real Dialog', { timeo
       it(`saves a Start typed from a caret at the ${where}`, async () => {
         const user = await open();
 
-        await pickDay(user, 'Start Time', '17');
-        await settleThenPlaceCaret('Start Time', where);
+        await pickDay(user, 'Start time', '17');
+        await settleThenPlaceCaret('Start time', where);
         await user.keyboard('2:30 PM{Enter}');
-        expect(timeInput('Start Time').value).toBe('2:30 PM');
+        expect(timeInput('Start time').value).toBe('2:30 PM');
 
-        await pickDay(user, 'End Time', '17');
-        await pickRailTime(user, 'End Time', '4:00 PM');
+        await pickDay(user, 'End time', '17');
+        await pickRailTime(user, 'End time', '4:00 PM');
 
         const [data] = await save();
         expect(data.start_time).toEqual(new Date(2026, 8, 17, 14, 30));
@@ -298,12 +298,12 @@ describe('QuickAddInteraction start/end pickers inside the real Dialog', { timeo
       it(`saves an End typed from a caret at the ${where}`, async () => {
         const user = await open();
 
-        await pickDay(user, 'Start Time', '17');
-        await pickRailTime(user, 'Start Time', '1:00 PM');
-        await pickDay(user, 'End Time', '17');
-        await settleThenPlaceCaret('End Time', where);
+        await pickDay(user, 'Start time', '17');
+        await pickRailTime(user, 'Start time', '1:00 PM');
+        await pickDay(user, 'End time', '17');
+        await settleThenPlaceCaret('End time', where);
         await user.keyboard('1430{Enter}');
-        expect(timeInput('End Time').value).toBe('2:30 PM');
+        expect(timeInput('End time').value).toBe('2:30 PM');
 
         const [data] = await save();
         expect(data.start_time).toEqual(new Date(2026, 8, 17, 13, 0));
@@ -314,7 +314,7 @@ describe('QuickAddInteraction start/end pickers inside the real Dialog', { timeo
     it('saves a Start and an End typed after a click into the focused time input', async () => {
       const user = await open();
 
-      for (const [label, typed] of [['Start Time', '2:30p'], ['End Time', '3:45 PM']] as const) {
+      for (const [label, typed] of [['Start time', '2:30p'], ['End time', '3:45 PM']] as const) {
         await pickDay(user, label, '17');
         await new Promise((resolve) => setTimeout(resolve, 50));
         await user.pointer({ keys: '[MouseLeft]', target: timeInput(label), offset: 2 });

@@ -12,7 +12,8 @@
       "equipment": "Utrustning"
     },
     "basicInfo": {
-      "title": "Grundläggande uppgifter"
+      "title": "Grundläggande uppgifter",
+      "description": "Ditt namn och dina kontaktuppgifter så som andra ser dem, e-postadressen du loggar in med och tidszonen som avgör vilken dag dina tidposter räknas till."
     },
     "fields": {
       "firstName": {
@@ -36,6 +37,7 @@
     },
     "notifications": {
       "title": "Aviseringsinställningar",
+      "description": "Välj vilka aviseringar du får via e-post och vilka du får i appen. Detta ändrar bara dina egna aviseringar.",
       "viewSwitcher": {
         "email": "E-post",
         "internal": "Interna"
@@ -61,6 +63,7 @@
     },
     "changePassword": {
       "title": "Ändra lösenord",
+      "description": "Välj ett nytt lösenord för inloggning. Du behöver ditt nuvarande lösenord för att ändra det.",
       "current": "Nuvarande lösenord",
       "new": "Nytt lösenord",
       "confirm": "Bekräfta nytt lösenord",
@@ -81,10 +84,14 @@
         "title": "Kalender",
         "description": "Läser in kalenderinställningar…"
       }
+    },
+    "equipment": {
+      "description": "De tillgångar, licensplatser och tillbehör som du har, och komponenterna som är installerade i dem."
     }
   },
   "security": {
     "title": "Säkerhetsinställningar",
+    "description": "Hantera roller, behörigheter, inloggning och API-åtkomst för ditt team.",
     "tabs": {
       "roles": "Roller",
       "sessions": "Sessioner",
@@ -144,6 +151,7 @@
       },
       "health": {
         "title": "Anslutningens hälsostatus",
+        "description": "När Microsoft Entra senast skickade en begäran, när en begäran senast lyckades och när den nuvarande token skapades.",
         "lastRequest": "Senaste autentiserade anrop",
         "lastSuccess": "Senaste lyckade anrop",
         "tokenAge": "Nuvarande token skapad",
@@ -161,6 +169,7 @@
       },
       "links": {
         "title": "Hanterade användare",
+        "description": "Användare vars åtkomst följer deras Microsoft Entra-konto. Om du tar bort en koppling upphör det, och användarens nuvarande åtkomst ändras inte.",
         "user": "Alga-användare",
         "directory": "Katalogidentitet",
         "state": "Tillstånd",
@@ -235,8 +244,8 @@
     },
     "sessions": {
       "title": "Alla användarsessioner",
+      "description": "Alla som är inloggade just nu: dina egna användare och kundportalens användare. Om du återkallar en session loggas personen ut på den enheten.",
       "filters": {
-        "search": "Sök",
         "searchPlaceholder": "Sök efter namn, e-postadress, enhet eller IP-adress…",
         "user": "Användare",
         "allUsers": "Alla användare",
@@ -245,9 +254,7 @@
         "userType": "Användartyp",
         "allTypes": "Alla typer",
         "from": "Från",
-        "to": "Till",
-        "selectDate": "Välj datum",
-        "reset": "Återställ"
+        "to": "Till"
       },
       "loginMethods": {
         "password": "Lösenord",
@@ -839,6 +846,7 @@
       },
       "generate": {
         "title": "Generera API-nyckel",
+        "sectionDescription": "En nyckel låter ett skript eller ett annat program använda API:et som du, med dina behörigheter. Nyckeln visas bara en gång, direkt efter att du har genererat den.",
         "description": "Beskrivning",
         "descriptionPlaceholder": "t.ex. API-nyckel för utveckling",
         "expiration": "Utgångsdatum (valfritt)",
@@ -847,14 +855,14 @@
       },
       "list": {
         "title": "Dina API-nycklar",
+        "description": "Nycklarna du har genererat. En nyckel som du inaktiverar ger inte längre åtkomst till API:et.",
         "searchPlaceholder": "Sök efter beskrivning",
         "filters": {
           "allStatuses": "Alla statusar",
           "active": "Aktiv",
           "inactive": "Inaktiv",
           "lastUsedAfter": "Senast använd efter",
-          "expiresBefore": "Går ut före",
-          "reset": "Återställ"
+          "expiresBefore": "Går ut före"
         },
         "columns": {
           "description": "Beskrivning",
@@ -883,6 +891,7 @@
       },
       "admin": {
         "title": "Administration av API-nycklar",
+        "description": "API-nycklarna för alla användare. Du kan inaktivera en nyckel eller ge den en egen anropsgräns.",
         "searchPlaceholder": "Sök efter användare eller beskrivning",
         "columns": {
           "user": "Användare"

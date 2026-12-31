@@ -8,6 +8,7 @@ import {
 } from '@alga-psa/types';
 import {
   customExternalSystemToDefinition,
+  externalRealmFromUrl,
   findBuiltInExternalSystem,
   isBuiltInExternalSystemKey,
   isCustomExternalSystemKey,
@@ -114,5 +115,60 @@ describe('externalSystems', () => {
       realm: null,
       url: null,
     })).toBe('https://vendor.example/cases/CASE%2042');
+  });
+});
+
+describe('externalRealmFromUrl', () => {
+  const custom = (url_template: string) => customExternalSystemToDefinition({ key: 'custom:vendor', label: 'Vendor', url_template });
+  const realmOf = (system: string, external_id: string, url: string | null) =>
+    externalRealmFromUrl(findBuiltInExternalSystem(system), { external_id, url });
+
+  it.each([
+    ['jira', 'OPS-1', 'https://acme.atlassian.net/browse/OPS-1', 'acme.atlassian.net'],
+    ['jira', 'OPS-1', 'https://jira.acme.example:8443/tracker/browse/OPS-1', 'jira.acme.example:8443/tracker'],
+    ['github', '42', 'https://github.com/acme/one/issues/42', 'acme/one'],
+    ['github', '42', 'https://github.com/acme/one/pull/42', 'acme/one'],
+    ['github', ' 42 ', ' https://github.com/acme/one/issues/42/?tab=x#issuecomment-1 ', 'acme/one'],
+    ['github', '42', 'https://github.com/acme%2Fone/issues/42', 'acme/one'],
+    ['github', '42', 'https://GitHub.com/Acme/One/issues/42', 'Acme/One'],
+    ['discord', '222', 'https://discord.com/channels/111/222', '111'],
+    ['slack', 'C1', 'https://acme.slack.com/archives/C1', 'acme'],
+  ])('%s %s at %s is on %s', (system, externalId, url, realm) => {
+    expect(realmOf(system, externalId, url)).toBe(realm);
+  });
+
+  it.each([
+    ['another id', 'github', '42', 'https://github.com/acme/one/issues/43'],
+    ['an id that only ends alike', 'github', '2', 'https://github.com/acme/one/issues/42'],
+    ['an id that differs by case', 'jira', 'ops-1', 'https://acme.atlassian.net/browse/OPS-1'],
+    ['another host', 'github', '42', 'https://gitlab.com/acme/one/issues/42'],
+    ['a host that only contains the known one', 'slack', 'C1', 'https://evil.example/x.slack.com/archives/C1'],
+    ['another page of the record', 'github', '42', 'https://github.com/acme/one/pull/42/files'],
+    ['too few realm segments', 'github', '42', 'https://github.com/acme/issues/42'],
+    ['too many realm segments', 'discord', '333', 'https://discord.com/channels/111/222/333'],
+    ['an empty realm segment', 'github', '42', 'https://github.com//one/issues/42'],
+    ['malformed escapes', 'github', '42', 'https://github.com/acme/%E0%A4%A/issues/42'],
+    ['an unsafe url', 'jira', '1', 'javascript:alert(1)'],
+    ['no url', 'github', '42', null],
+    ['a system without a template', 'hudu', '42', 'https://docs.example.com/a/42'],
+  ])('answers null for %s', (_case, system, externalId, url) => {
+    expect(realmOf(system, externalId, url)).toBeNull();
+  });
+
+  it('reads custom templates the same way, and only when they name both the site and the id', () => {
+    const read = (template: string, external_id: string, url: string) => externalRealmFromUrl(custom(template), { external_id, url });
+    expect(read('https://Vendor.example/{realm}/-/cases/{external_id}?view=full', '7', 'https://vendor.example/group/app/-/cases/7')).toBe('group/app');
+    expect(read('https://{realm}.vendor.example/{realm}/{external_id}', '7', 'https://acme.vendor.example/acme/7')).toBe('acme');
+    expect(read('https://{realm}.vendor.example/{realm}/{external_id}', '7', 'https://acme.vendor.example/other/7')).toBeNull();
+    expect(read('https://vendor.example/{realm}/{external_id}', '$&.*', 'https://vendor.example/acme/$&.*')).toBe('acme');
+    expect(read('https://vendor.example/{external_id}', '7', 'https://vendor.example/7')).toBeNull();
+    expect(read('https://vendor.example/{realm}?case={external_id}', '7', 'https://vendor.example/acme?case=7')).toBeNull();
+    expect(externalRealmFromUrl(null, { external_id: '7', url: 'https://vendor.example/7' })).toBeNull();
+  });
+
+  it('reverses renderExternalLinkUrl', () => {
+    const github = findBuiltInExternalSystem('github');
+    const url = renderExternalLinkUrl(github, { external_id: '42', realm: 'acme/my repo', url: null });
+    expect(externalRealmFromUrl(github, { external_id: '42', url })).toBe('acme/my repo');
   });
 });

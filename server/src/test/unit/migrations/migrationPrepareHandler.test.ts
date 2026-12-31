@@ -516,6 +516,97 @@ describe('migration_prepare', () => {
     expect(existsSync(hoisted.workDirectories[0])).toBe(false);
   });
 
+  it('logs the spreadsheet exception and persists only a preparation failure code', async () => {
+    hoisted.job = {
+      ...connectWiseJob('uploaded'), source_type: 'generic', entity_type: 'contacts',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]), source_file_name: 'contacts.csv',
+    };
+    const raw = "ENOENT: no such file or directory, open '/tmp/amp-prepare-test/source.csv'";
+    const { ConversionWorkerError } = await import('@alga-psa/jobs/lib/migrations/conversionWorker');
+    hoisted.runConversionTask.mockRejectedValueOnce(new ConversionWorkerError('conversion_failed', raw, [
+      { code: 'AMP_NOT_SQLITE', message: raw },
+    ]));
+    const { default: logger } = await import('@alga-psa/core/logger');
+
+    await expect(runPrepare()).resolves.toBeUndefined();
+
+    expect(logger.error).toHaveBeenCalledWith('[migration_prepare] failed', expect.objectContaining({
+      tenant: 'tenant-1', migrationJobId: 'job-1', failureCode: 'conversion_failed', error: raw,
+    }));
+    expect(hoisted.updates.at(-1)!.update).toMatchObject({
+      state: 'failed', failure_code: 'conversion_failed', error: null, failure_diagnostics: null,
+    });
+    expect(JSON.stringify(hoisted.reports)).not.toContain('/tmp/amp-prepare-test');
+  });
+
+  it('persists five distinct localized reasons from a real all-skipped conversion', async () => {
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: null, source_file_name: 'comments.csv',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'generic', source_account_key: null, entity_type: 'ticket_comments',
+      column_mapping: {
+        Body: 'body', Ticket: 'ticket_package_record_id', Scheduled: 'scheduled_at',
+        Published: 'published_at', Internal: 'is_internal',
+      },
+    };
+    const { downloadMigrationSources } = await import('@alga-psa/jobs/lib/migrations/migrationSourceFiles');
+    vi.mocked(downloadMigrationSources).mockImplementationOnce(async (files, directory) => {
+      hoisted.workDirectories.push(directory);
+      const path = `${directory}/source.csv`;
+      // The later missing-field reason is beyond both diagnostic sample caps.
+      const rows = Array.from({ length: 260 }, (_, index) => `Comment;;bad-${index};;`);
+      const csv = [
+        'Body;Ticket;Scheduled;Published;Internal', ...rows,
+        ';;bad-late;;', 'Comment;;;bad-published;', 'Comment;;;;bad-flag',
+        `${'x'.repeat(65_537)};;;;`,
+      ].join('\n');
+      writeFileSync(path, csv);
+      return files.map((file) => ({ ...file, path, size: Buffer.byteLength(csv), sha256: 'a'.repeat(64) }));
+    });
+    const { runConversionTask } = await vi.importActual<typeof import('@alga-psa/jobs/lib/migrations/conversionWorker')>(
+      '@alga-psa/jobs/lib/migrations/conversionWorker',
+    );
+    hoisted.runConversionTask.mockImplementation(runConversionTask);
+
+    await expect(runPrepare()).resolves.toBeUndefined();
+
+    expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'no_importable_records', error: null });
+    const report = hoisted.reports.find((entry) => entry.report_type === 'conversion');
+    const persisted = JSON.parse(String(report?.summary));
+    expect(persisted.diagnosticCount).toBe(5);
+    expect(persisted.diagnostics.map(({ code, severity, params, sourceRow }: import('@alga-psa/jobs/lib/migrations/conversionWorker').ConversionNote) =>
+      ({ code, severity, params, sourceRow }))).toEqual([
+      { code: 'CSV_INVALID_TIMESTAMP', severity: 'warning', params: { column: 'Scheduled' } },
+      { code: 'CSV_MISSING_REQUIRED', severity: 'warning', params: { columns: 'ticket_package_record_id' } },
+      { code: 'CSV_MISSING_REQUIRED', severity: 'warning', params: { columns: 'body, ticket_package_record_id' } },
+      { code: 'CSV_INVALID_TIMESTAMP', severity: 'warning', params: { column: 'Published' } },
+      { code: 'CSV_INVALID_FLAG', severity: 'warning', params: { column: 'Internal' } },
+    ]);
+    const { translateConversionDiagnostic } = await import('@/components/settings/migrations/migrationConversionMessages');
+    const { createInstance } = await import('i18next');
+    for (const locale of ['en', 'de']) {
+      const { default: settings } = locale === 'en' ? await import('../../../../public/locales/en/msp/settings.json')
+        : await import('../../../../public/locales/de/msp/settings.json');
+      const i18n = createInstance();
+      await i18n.init({ lng: locale, resources: { [locale]: { translation: settings } } });
+      const t = i18n.t.bind(i18n);
+      const translated = persisted.diagnostics.map((note: Parameters<typeof translateConversionDiagnostic>[0]) =>
+        translateConversionDiagnostic(note, t));
+      const key = 'importExport.migration.conversion.';
+      expect(translated).toEqual([
+        t(key + 'invalidValue', { column: 'Scheduled' }),
+        t(key + 'missingRequired', { columns: 'ticket_package_record_id' }),
+        t(key + 'missingRequired', { columns: 'body, ticket_package_record_id' }),
+        t(key + 'invalidValue', { column: 'Published' }),
+        t(key + 'invalidValue', { column: 'Internal' }),
+      ]);
+      expect(new Set(translated).size).toBe(5);
+    }
+    expect(hoisted.uploadStream).not.toHaveBeenCalled();
+    expect(hoisted.stage).not.toHaveBeenCalled();
+  }, 30_000);
+
   it('hands the job back to the runner while this host is already converting', async () => {
     const {
       CONVERSION_DEFER_MS,
@@ -569,6 +660,44 @@ describe('migration_prepare', () => {
     hoisted.job.state = 'failed';
     await runPrepare();
     expect(hoisted.runConversionTask.mock.calls[1][0].namespace).toBe(first.namespace);
+  });
+
+  it('converts by the mapping stored with the job, on every attempt', async () => {
+    const columnMapping = { 'Spalte 1': 'full_name', 'Spalte 2': 'email' };
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: null, source_file_name: 'people.csv',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'generic', source_account_key: null, entity_type: 'contacts', column_mapping: columnMapping,
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    await runPrepare();
+    hoisted.job.state = 'failed';
+    await runPrepare();
+    // A job without one leaves the columns to the converter.
+    hoisted.job.state = 'failed';
+    hoisted.job.column_mapping = null;
+    await runPrepare();
+    const tasks = hoisted.runConversionTask.mock.calls.map(([task]) => task);
+    expect(tasks.slice(0, 2).map((task) => task.mapping)).toEqual([columnMapping, columnMapping]);
+    expect(tasks[2]).not.toHaveProperty('mapping');
+  });
+
+  it('still reads a workbook as one when the attempt after the conversion failed', async () => {
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: null, source_file_name: 'people.xlsx',
+      source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'generic', source_account_key: null, entity_type: 'contacts', column_mapping: { Firma: 'client_name' },
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    for (const name of ['people.xlsx', 'people.xlsx.amp', 'people.xlsx.amp.amp']) {
+      // A finished conversion leaves the name of its package on the job.
+      Object.assign(hoisted.job, { state: 'failed', source_file_name: name });
+      await runPrepare();
+    }
+    expect(hoisted.runConversionTask.mock.calls.map(([task]) => task.inputPath.split('/').at(-1)))
+      .toEqual(['source.xlsx', 'source.xlsx', 'source.xlsx']);
   });
 
   it('converts an uploaded Snipe-IT feed set with tenant defaultCurrency and uploads Snipe-IT.amp', async () => {

@@ -83,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Skep bate",
+        "label": "Nuwe bate",
         "description": "Maak die kitsvorm oop om ’n nuwe bate te registreer"
       },
       "refreshData": {
@@ -115,8 +115,7 @@
     "description": "Hoofkomponent van die batekontrolepaneel wat die batekoppelvlak aan die kliëntkant vertoon"
   },
   "assetDashboardClient": {
-    "title": "Kliëntkomponent van die batekontrolepaneel",
-    "description": "Hoofblad vir die batelys met filters, tabel- en roosteraansigte, grootmaataksies en sypanele",
+    "title": "Batewerkruimte",
     "reflection": {
       "label": "Batekontrolepaneel"
     },
@@ -144,7 +143,7 @@
       "openActionsForAsset": "Maak aksies vir bate {{name}} oop",
       "viewDetails": "Bekyk besonderhede",
       "editAsset": "Wysig bate",
-      "createTicket": "Skep ondersteuningskaartjie",
+      "createTicket": "Voeg ondersteuningskaartjie by",
       "refreshData": "Verfris data",
       "fullAdd": "Maak volledige vorm oop"
     },
@@ -155,6 +154,7 @@
       "details": "Besonderhede",
       "status": "Status",
       "agent": "Agent",
+      "agentStatus": "Agentstatus",
       "client": "Kliënt",
       "location": "Ligging",
       "actions": "Aksies",
@@ -202,15 +202,12 @@
     },
     "filters": {
       "searchPlaceholder": "Soek volgens naam, etiket, reeksnommer of bron-ID",
-      "reset": "Stel terug",
       "status": "Status",
       "type": "Tipe",
       "agent": "Agent",
-      "columns": "Kolomme",
       "client": {
         "loading": "Laai kliënte…",
-        "placeholder": "Kliënt",
-        "clear": "Vee kliëntfilter uit"
+        "placeholder": "Kliënt"
       },
       "rmmManaged": {
         "managed": "Deur RMM bestuur",
@@ -235,46 +232,15 @@
         "stale": "Nie in die afgelope 90 dae geoudit nie"
       },
       "sourceIdPlaceholder": "Bron-ID",
-      "sourceIdLabel": "Filtreer volgens bron-ID",
       "holderKind": {
         "any": "Enige houer"
       },
       "overdue": {
-        "any": "Enige vervaldatum",
         "overdue": "Agterstallig"
       },
       "acceptance": {
         "any": "Enige aanvaarding"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Tipe: {{value}}",
-      "client": "Kliënt: {{value}}",
-      "agent": "Agent: {{value}}",
-      "sourceId": "Bron-ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Werkstasie",
-      "server": "Bediener",
-      "network_device": "Netwerktoestel",
-      "mobile_device": "Mobiele toestel",
-      "printer": "Drukker"
-    },
-    "columns": {
-      "select": "kies",
-      "name": "naam",
-      "asset_tag": "bate-etiket",
-      "asset_type": "batetipe",
-      "details": "besonderhede",
-      "status": "status",
-      "agent_status": "agentstatus",
-      "client_name": "kliëntnaam",
-      "location": "ligging",
-      "actions": "aksies",
-      "import_source": "invoerbron",
-      "held_by": "In besit van",
-      "due": "Verval"
     },
     "print": {
       "title": "Bates",
@@ -516,8 +482,7 @@
     "description": "Kopstuk vir batebesonderhede met identifiserende inligting, kentekens en verfrisaksies",
     "assetTag": "Bate-etiket: {{tag}}",
     "actions": {
-      "createTicket": "Skep ondersteuningskaartjie",
-      "menu": "Aksies",
+      "createTicket": "Voeg ondersteuningskaartjie by",
       "refreshing": "Verfris tans...",
       "refreshData": "Verfris data",
       "rebootDevice": "Herbegin toestel",
@@ -690,7 +655,7 @@
     "actions": {
       "viewClient": "Bekyk kliënt",
       "manageClientLocations": "Bestuur kliëntliggings",
-      "createVendor": "Skep verskaffer",
+      "createVendor": "Nuwe verskaffer",
       "clearHolder": "Verwyder houer"
     },
     "alerts": {
@@ -765,7 +730,6 @@
       "selectContact": "Kies kontakpersoon",
       "noVendor": "Geen verskaffer",
       "selectVendor": "Kies verskaffer",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Kliëntverstek"
     },
     "statusOptions": {
@@ -1032,13 +996,6 @@
       "type": "Tipe",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Werkstasie",
-      "server": "Bediener",
-      "network_device": "Netwerktoestel",
-      "mobile_device": "Mobiele toestel",
-      "printer": "Drukker"
-    },
     "relationshipTypes": {
       "affected": "Geraak",
       "related": "Verwant"
@@ -1053,7 +1010,7 @@
     },
     "defaultTitle": "Probleem met {{name}}",
     "actions": {
-      "open": "Skep ondersteuningskaartjie",
+      "open": "Voeg ondersteuningskaartjie by",
       "create": "Skep ondersteuningskaartjie",
       "creating": "Skep tans..."
     },
@@ -1105,7 +1062,7 @@
     "title": "Voeg bate vinnig by",
     "description": "Kitsvorm met die noodsaaklike velde om ’n nuwe baterekord by te voeg",
     "actions": {
-      "addAsset": "Voeg bate by",
+      "addAsset": "Nuwe bate",
       "creating": "Skep tans...",
       "createAsset": "Skep bate"
     },
@@ -1170,7 +1127,6 @@
       "modelName": "Bv. ThinkPad T14",
       "noVendor": "Geen verskaffer",
       "selectVendor": "Kies verskaffer",
-      "purchaseCost": "0,00",
       "orderNumber": "Voer bestelnommer in"
     },
     "sections": {
@@ -1293,7 +1249,8 @@
       "taniumCriticality": "Belangrikheid volgens Tanium"
     },
     "values": {
-      "never": "Nooit"
+      "never": "Nooit",
+      "unknown": "Onbekend"
     },
     "empty": {
       "title": "RMM-kernaanwysers",
@@ -1388,7 +1345,6 @@
       "description": "Opsionele beskrywing...",
       "maintenanceType": "Kies onderhoudstipe",
       "frequency": "Kies frekwensie",
-      "interval": "1",
       "nextMaintenanceDate": "Kies datum"
     },
     "frequencyOptions": {
@@ -1429,10 +1385,14 @@
       "noneScheduled": "Niks geskeduleer nie"
     },
     "actions": {
-      "scheduleMaintenance": "Skeduleer onderhoud"
+      "scheduleMaintenance": "Skeduleer onderhoud",
+      "pause": "Onderbreek onderhoudsplan",
+      "reactivate": "Heraktiveer onderhoudsplan"
     },
     "errors": {
-      "deleteFailed": "Die onderhoudskedule kon nie geskrap word nie."
+      "deleteFailed": "Die onderhoudskedule kon nie geskrap word nie.",
+      "noOpenOccurrence": "Geen oop onderhoudsbeurt vir hierdie skedule gevind nie.",
+      "completeFailed": "Die onderhoud kon nie voltooi word nie."
     },
     "table": {
       "scheduleName": "Skedulenaam",
@@ -1531,7 +1491,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Onderhoud",
-    "description": "Bestuur voorkomende onderhoud vir al u kliënte se bates hier.",
     "assetsLink": "Bates",
     "notRecorded": "Nie aangeteken nie",
     "system": "Stelsel",
@@ -1568,6 +1527,11 @@
       "dueToday": "sperdatum vandag",
       "inDays": "oor {{count}} d"
     },
+    "statuses": {
+      "completed": "Voltooi",
+      "skipped": "Oorgeslaan",
+      "cancelled": "Gekanselleer"
+    },
     "actions": {
       "cancel": "Kanselleer",
       "refresh": "Verfris",
@@ -1575,7 +1539,7 @@
       "skip": "Slaan oor",
       "skipTooltip": "Gee ’n rede om hierdie beurt oor te slaan. Die plan gaan dan voort na die volgende beurt.",
       "complete": "Voltooi onderhoud",
-      "createTicket": "Skep ondersteuningskaartjie",
+      "createTicket": "Voeg ondersteuningskaartjie by",
       "openTicket": "Maak ondersteuningskaartjie oop ↗",
       "pausePlan": "Onderbreek plan"
     },
@@ -1610,14 +1574,13 @@
       "allStatuses": "Alle statusse",
       "completed": "Voltooi",
       "skipped": "Oorgeslaan",
-      "button": "Filters",
-      "allClients": "Alle kliënte",
       "allAssetTypes": "Alle batetipes",
       "allPlanTypes": "Alle plantipes",
       "due": "Sperdatum",
-      "clearAll": "Vee alles uit",
-      "done": "Klaar",
-      "clientChip": "Kliënt"
+      "clientChip": "Kliënt",
+      "status": "Status",
+      "assetType": "Batetipe",
+      "planType": "Plantipe"
     },
     "viewMode": {
       "list": "Lys",
@@ -1713,7 +1676,13 @@
     "errors": {
       "performedDateRequired": "Die datum waarop die onderhoud uitgevoer is, word vereis.",
       "completeFailed": "Die onderhoud kon nie voltooi word nie."
-    }
+    },
+    "nextDue": "Die volgende sperdatum skuif vanaf hierdie voltooiingsdatum na {{date}}.",
+    "nextDueUnavailable": "Die volgende sperdatum kan nie vanaf hierdie voltooiingsdatum bereken word nie.",
+    "complete": "Voltooi",
+    "performedDate": "Datum uitgevoer",
+    "checklist": "Kontrolelys",
+    "notes": "Notas"
   },
   "relatedAssetsTab": {
     "title": "Verwante bates ({{count}})",
@@ -1773,7 +1742,7 @@
     "title": "Diensgeskiedenis",
     "description": "Diensgeskiedenisoortjie met ’n opsomming van onderhoud en aktiwiteit op die bate se ondersteuningskaartjies",
     "actions": {
-      "createTicket": "Skep ondersteuningskaartjie"
+      "createTicket": "Voeg ondersteuningskaartjie by"
     },
     "table": {
       "ticketId": "Ondersteuningskaartjie-ID",
@@ -1865,7 +1834,30 @@
     },
     "activeAlerts": "Aktiewe waarskuwings",
     "acknowledge": "Erken ontvangs",
-    "createTicket": "Skep ondersteuningskaartjie"
+    "createTicket": "Skep ondersteuningskaartjie",
+    "loading": "Laai tans waarskuwings…",
+    "empty": "Geen aktiewe waarskuwings nie",
+    "acknowledged": "Erken",
+    "ticketCreated": "Ondersteuningskaartjie geskep",
+    "severities": {
+      "critical": "Kritiek",
+      "major": "Ernstig",
+      "moderate": "Matig",
+      "minor": "Gering",
+      "none": "Geen"
+    },
+    "activityTypes": {
+      "condition": "Toestandwaarskuwing",
+      "deviceOffline": "Toestel vanlyn",
+      "monitor": "Monitorwaarskuwing",
+      "dattoAlert": "Datto-waarskuwing",
+      "tacticalRmmAlert": "Tactical RMM-waarskuwing",
+      "levelAlert": "Waarskuwing van Level.io",
+      "endpointOffline": "Eindpunt vanlyn",
+      "rebootRequired": "Herbegin vereis",
+      "missingCriticalUpdates": "Kritieke bywerkings ontbreek",
+      "criticalVulnerabilities": "Kritieke kwesbaarhede"
+    }
   },
   "actions": {
     "print": "Druk",
@@ -1965,7 +1957,8 @@
     "owner": "Eienaar",
     "ownerMsp": "MSP",
     "physicalLocation": "Fisiese ligging",
-    "inCustody": "In bewaring"
+    "inCustody": "In bewaring",
+    "diskFree": "{{free}} GB van {{total}} GB beskikbaar"
   },
   "assetTimeline": {
     "title": "Tydlyn",
@@ -2211,7 +2204,7 @@
       "kind": "Lewensiklus"
     },
     "actions": {
-      "add": "Voeg status by",
+      "add": "Nuwe status",
       "rename": "Hernoem",
       "archive": "Argiveer",
       "openMenu": "Maak kieslys oop",
@@ -2419,7 +2412,8 @@
         "allLocations": "Alle liggings",
         "holder": "Houer",
         "allPurposes": "Alle doeleindes",
-        "mine": "Myne"
+        "mine": "Myne",
+        "anyHolder": "Enige houer"
       },
       "empty": "Hierdie aansig bevat geen toerusting in bewaring nie."
     },
@@ -2574,7 +2568,7 @@
       "empty": "Geen bates in hierdie aansig nie.",
       "markPresent": "Merk as aanwesig",
       "undoMark": "Maak ongedaan",
-      "createTicket": "Skep ondersteuningskaartjie",
+      "createTicket": "Voeg ondersteuningskaartjie by",
       "ticketTitle": "Vermis tydens vestigingsoudit: {{asset}}",
       "ticketDescription": "Nie gevind tydens die vestigingsoudit wat op {{date}} begin het nie."
     },
@@ -2887,7 +2881,7 @@
       "expiringSoon": "Verval binnekort"
     },
     "actions": {
-      "create": "Skep lisensie",
+      "create": "Nuwe lisensie",
       "edit": "Wysig",
       "delete": "Skrap",
       "cancel": "Kanselleer",
@@ -3095,7 +3089,6 @@
   },
   "checkoutLedger": {
     "title": "Uitreikings",
-    "description": "Alle uitreikings van bates, lisensies en voorraad: wie wat het, wanneer dit terugbesorg moet word en of dit aanvaar is.",
     "filters": {
       "itemKind": "Artikelsoort",
       "holderKind": "Houersoort",
@@ -3104,10 +3097,8 @@
       "acceptance": "Aanvaarding",
       "from": "Uitgereik vanaf",
       "to": "Uitgereik tot",
-      "clear": "Maak filters skoon",
       "allItemKinds": "Alle itemsoorte",
       "allHolderKinds": "Alle houersoorte",
-      "allClients": "Alle kliënte",
       "allStatuses": "Alle statusse",
       "allAcceptance": "Alle aanvaardingstoestande"
     },

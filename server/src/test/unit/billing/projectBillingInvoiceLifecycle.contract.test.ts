@@ -139,8 +139,12 @@ describe("project invoice lifecycle contracts", () => {
     );
     expect(finalize).toContain("issueProjectDepositCreditsForInvoice(");
 
+    expect(creditActions).toContain("const projectDepositKind = 'project_deposit';");
     expect(creditActions).toContain(
-      "metadata.project_billing_credit_kind === 'project_deposit'",
+      "parsed.project_billing_credit_kind === projectDepositKind ? parsed.project_id ?? null : null",
+    );
+    expect(creditActions).toContain(
+      "getDepositProjectId(transaction.metadata)",
     );
     expect(creditActions).toContain(
       ".filter(({ projectId }) => !projectId || projectId === invoiceProjectId)",

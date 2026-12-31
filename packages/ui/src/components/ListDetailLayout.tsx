@@ -21,7 +21,7 @@ export interface ListDetailLayoutProps {
  *
  * - Container >= 56rem: list and detail side by side.
  * - Narrower: the detail replaces the list (the list stays mounted, hidden with
- *   display:none) and a Back button appears above the detail.
+ *   display:none) and the back control appears at the start of the detail.
  *
  * Pure CSS; the `@[56rem]` breakpoint below is the single place it is defined.
  */
@@ -71,16 +71,16 @@ export function ListDetailLayout({ id, list, detail, onBack, backTo, className }
         {hasDetail && (
           <div
             id={`${id}-detail`}
-            className="flex min-h-0 min-w-0 flex-1 flex-col @[56rem]:w-[clamp(22.5rem,38%,30rem)] @[56rem]:flex-none"
+            className="flex min-h-0 min-w-0 flex-1 gap-3 @[56rem]:w-[clamp(22.5rem,38%,30rem)] @[56rem]:flex-none"
           >
             <BackNav
               id={`${id}-back`}
               ref={backRef}
               onBack={handleBack}
               backTo={backTo}
-              className="mb-2 self-start @[56rem]:hidden"
+              className="@[56rem]:hidden"
             />
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">{detail}</div>
+            <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto">{detail}</div>
           </div>
         )}
       </div>

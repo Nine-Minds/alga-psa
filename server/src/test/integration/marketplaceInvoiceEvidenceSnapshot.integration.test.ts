@@ -96,7 +96,7 @@ import {
   type MarketplaceIdentityPartitionResolver,
 } from '@ee/lib/integrations/marketplace';
 import { applyMarketplaceContractItemQuantity } from '@ee/lib/integrations/marketplace/quantityApplicationService';
-import { wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { ensureTestAppRole, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 import {
@@ -1170,6 +1170,7 @@ describeDb('T012 — Invoice Licence Evidence Snapshots & Authorized Projections
 
     const admin = await createAdminKnex('postgres', 2);
     try {
+      await ensureTestAppRole(admin);
       await admin.raw(`CREATE DATABASE "${databaseName}"`);
     } finally {
       await admin.destroy();

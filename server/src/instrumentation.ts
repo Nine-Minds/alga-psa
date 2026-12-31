@@ -15,6 +15,9 @@ export async function register() {
       console.error('Failed to register the billing catalog context loader:', error);
     }
 
+    const { registerEmailConversationKindAtBoot } = await import('./lib/conversations/emailConversationBoot');
+    await registerEmailConversationKindAtBoot();
+
     try {
       const { initializeTelemetry } = await import('./lib/telemetry/initialization');
       await initializeTelemetry();
@@ -29,6 +32,19 @@ export async function register() {
       await import('@alga-psa/co-managed/capability');
     } catch (error) {
       console.error('Failed to register the co-managed capability:', error);
+    }
+
+    // Ticket conversations: the engine registers the `internal` kind and capability participation,
+    // tickets registers who may reach a ticket's conversations. Import side effects. Without them
+    // the engine stays closed.
+    try {
+      await import('@alga-psa/conversations/server');
+      await import('@alga-psa/tickets/lib/conversations/registerTicketConversationAccess');
+      const { registerConversationNotificationDispatcher } = await import('@alga-psa/conversations/server');
+      const { dispatchConversationNotification } = await import('./lib/notifications/conversationNotificationDelivery');
+      registerConversationNotificationDispatcher(dispatchConversationNotification);
+    } catch (error) {
+      console.error('Failed to register ticket conversations:', error);
     }
 
     // Entra co-managed contact-authority admission guard (S11): registers read-only authority
@@ -54,6 +70,11 @@ export async function register() {
       await import('@alga-psa/co-managed/attachmentExport');
     } catch (error) {
       console.error('Failed to register the conversation file export reader:', error);
+    }
+    try {
+      await import('@alga-psa/conversations/files/exportSource');
+    } catch (error) {
+      console.error('Failed to register the ticket conversation file export reader:', error);
     }
 
     try {

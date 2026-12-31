@@ -115,7 +115,7 @@ export function registerAssetMaintenanceActions(): void {
     outputSchema: z.object({ found: z.boolean(), schedule: scheduleSchema.nullable(), occurrence: occurrenceSchema.nullable() }),
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Get Asset Maintenance', category: 'Business Operations', description: 'Get a maintenance plan and occurrence, including lookup by linked ticket for ticket-closure workflows.' },
+    ui: { label: 'Get asset maintenance', category: 'Business Operations', description: 'Get a maintenance plan and occurrence, including lookup by linked ticket for ticket-closure workflows.' },
     handler: (input, ctx) => runMaintenanceAction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
       if (input.ticket_id) await requirePermission(ctx, tx, { resource: 'ticket', action: 'read' });
@@ -185,7 +185,7 @@ export function registerAssetMaintenanceActions(): void {
     }),
     sideEffectful: true,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Create Asset Maintenance Ticket', category: 'Business Operations', description: 'Create a ticket for an open occurrence using the same linkage as the Maintenance screen. Reuses an existing linked ticket.' },
+    ui: { label: 'Create asset maintenance ticket', category: 'Business Operations', description: 'Create a ticket for an open occurrence using the same linkage as the Maintenance screen. Reuses an existing linked ticket.' },
     handler: (input, ctx) => runMaintenanceAction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
       await requirePermission(ctx, tx, { resource: 'asset', action: 'update' });
@@ -287,7 +287,7 @@ export function registerAssetMaintenanceActions(): void {
     outputSchema: z.object({ occurrence_id: uuidSchema, history_id: uuidSchema, next_occurrence: occurrenceSchema.nullable(), already_completed: z.boolean() }),
     sideEffectful: true,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Complete Asset Maintenance', category: 'Business Operations', description: 'Record maintenance history, complete the occurrence, and advance the plan from the performed date.' },
+    ui: { label: 'Complete asset maintenance', category: 'Business Operations', description: 'Record maintenance history, complete the occurrence, and advance the plan from the performed date.' },
     handler: (input, ctx) => runMaintenanceAction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
       await requirePermission(ctx, tx, { resource: 'asset', action: 'update' });
@@ -315,7 +315,7 @@ export function registerAssetMaintenanceActions(): void {
     outputSchema: z.object({ occurrence_id: uuidSchema, next_occurrence: occurrenceSchema.nullable(), already_skipped: z.boolean() }),
     sideEffectful: true,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Skip Asset Maintenance', category: 'Business Operations', description: 'Skip an open occurrence with a reason and advance the plan using its cadence.' },
+    ui: { label: 'Skip asset maintenance', category: 'Business Operations', description: 'Skip an open occurrence with a reason and advance the plan using its cadence.' },
     handler: (input, ctx) => runMaintenanceAction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
       await requirePermission(ctx, tx, { resource: 'asset', action: 'update' });
@@ -336,7 +336,7 @@ export function registerAssetMaintenanceActions(): void {
     outputSchema: z.object({ schedule_id: uuidSchema, paused: z.boolean() }),
     sideEffectful: true,
     idempotency: { mode: 'engineProvided' },
-    ui: { label: 'Pause or Resume Asset Maintenance', category: 'Business Operations', description: 'Pause a plan and cancel its open occurrence, or resume it at its stored next due date.' },
+    ui: { label: 'Pause or resume asset maintenance', category: 'Business Operations', description: 'Pause a plan and cancel its open occurrence, or resume it at its stored next due date.' },
     handler: (input, ctx) => runMaintenanceAction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'asset', action: 'read' });
       await requirePermission(ctx, tx, { resource: 'asset', action: 'update' });

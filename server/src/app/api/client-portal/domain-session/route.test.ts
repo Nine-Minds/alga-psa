@@ -225,6 +225,18 @@ describe('client portal domain session exchange', () => {
     });
   });
 
+  it.each([
+    ['/client-portal/tickets?id=1', '/client-portal/tickets?id=1'],
+    ['//unregistered.test/client-portal', '/client-portal/dashboard'],
+    ['/\\\\unregistered.test', '/client-portal/dashboard'],
+    ['https://unregistered.test/', '/client-portal/dashboard'],
+  ])('answers return path %s with %s', async (returnPath, expected) => {
+    const response = await POST(buildRequest({ ott: 'ott-token-123', returnPath }));
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).redirectTo).toBe(expected);
+  });
+
   it('reuses an existing tracked session from the OTT snapshot', async () => {
     consumeOttMock.mockResolvedValue({
       metadata: {

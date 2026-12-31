@@ -16,8 +16,10 @@
 import { getHeapStatistics } from 'node:v8';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
+import { ownRows } from './ownRows';
+import { STREAMED_EXPORT_ENTITIES } from './types';
 
 /** Core entity tables outside the workspace catalog, with the table each one reads. */
 export const CORE_ENTITY_TABLES = {
@@ -28,15 +30,6 @@ export const CORE_ENTITY_TABLES = {
   ticket_comments: 'comments',
   assets: 'assets',
 } as const satisfies Partial<Record<AmpEntityType, string>>;
-
-/** The catalog's own tables. Products share them with services, and only services travel. */
-const CATALOG_ENTITIES: ReadonlySet<string> = new Set(['services', 'service_prices', 'service_mode_prices']);
-
-/** Leaves products and their prices out of a catalog query, as `commercial-catalog-excluded` states. */
-export function withoutProducts(query: Knex.QueryBuilder, own: ReturnType<typeof tenantDb>, entity: string): Knex.QueryBuilder {
-  return CATALOG_ENTITIES.has(entity)
-    ? query.whereIn('service_id', own.table('service_catalog').where({ item_kind: 'service' }).select('service_id')) : query;
-}
 
 /**
  * Heap per byte of row text. Latin text takes one byte per character; a value
@@ -88,7 +81,8 @@ export async function estimateExportMemory(
   const sources: Array<[string, string]> = [
     ...Object.entries(CORE_ENTITY_TABLES),
     ...AMP_WORKSPACE_TABLES
-      .filter(entity => options.includeBilling || !AMP_BILLING_TABLES.includes(entity))
+      .filter(entity => !STREAMED_EXPORT_ENTITIES.has(entity))
+      .filter(entity => options.includeBilling || ![...AMP_BILLING_TABLES, ...AMP_TENANT_OWNER_TABLES].includes(entity))
       .map((entity): [string, string] => [entity, WORKSPACE_MAPPING[entity].table]),
   ];
   const estimate: ExportMemoryEstimate = { heapBytes: 0, rows: 0, textBytes: 0, largestEntity: 'organizations' };
@@ -96,8 +90,7 @@ export async function estimateExportMemory(
   for (const [entity, table] of sources) {
     await options.assertActive?.();
     if (!await knex.schema.hasTable(table)) continue;
-    const own = tenantDb(knex, tenant);
-    const size = await (options.includeBilling ? withoutProducts(own.table(table), own, entity) : own.table(table))
+    const size = await ownRows(tenantDb(knex, tenant), table)
       .select(knex.raw('count(*) AS row_count'), knex.raw('coalesce(sum(octet_length(??::text)), 0) AS text_bytes', [table]))
       .first();
     const rows = Number(size?.row_count ?? 0);

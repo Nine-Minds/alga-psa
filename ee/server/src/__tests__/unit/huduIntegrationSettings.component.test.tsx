@@ -174,7 +174,7 @@ describe('HuduIntegrationSettings', () => {
     const apiKeyInput = screen.getByLabelText('API key') as HTMLInputElement;
     expect(apiKeyInput.type).toBe('password');
 
-    expect(screen.getByRole('button', { name: 'Test Connection' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Test connection' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeTruthy();
   });
@@ -269,7 +269,7 @@ describe('HuduIntegrationSettings', () => {
     render(<HuduIntegrationSettings />);
     await screen.findByLabelText('API key');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
 
     await waitFor(() => {
       expect(testHuduConnectionMock).toHaveBeenCalledTimes(1);
@@ -304,7 +304,7 @@ describe('HuduIntegrationSettings', () => {
     const baseUrlInput = await screen.findByLabelText('Base URL');
 
     fireEvent.change(baseUrlInput, { target: { value: 'not-a-url' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
 
     const inlineError = await screen.findByTestId('hudu-base-url-error');
     expect(inlineError.textContent).toContain(
@@ -324,7 +324,7 @@ describe('HuduIntegrationSettings', () => {
 
     fireEvent.change(baseUrlInput, { target: { value: 'https://wrong.example.com' } });
     fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'some-key' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
 
     await screen.findByText('No Hudu API was found at this base URL (404). Check the base URL.');
     expect(document.getElementById('hudu-connection-status-badge')?.textContent).toBe('Error');
@@ -347,7 +347,7 @@ describe('HuduIntegrationSettings', () => {
 
     fireEvent.change(baseUrlInput, { target: { value: 'https://docs.example.com' } });
     fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'bad-key' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
 
     await screen.findByText('Hudu rejected the API key (401). Enter a valid API key.');
     expect(toastMock).toHaveBeenCalledWith(

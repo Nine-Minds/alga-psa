@@ -148,7 +148,7 @@ export function ConfirmDialog({
   const buttonLabel = confirmText || (confirmLabel ?? t('actions.confirm', { defaultValue: 'Confirm' }));
 
   return (
-    <Dialog isOpen={isOpen} onClose={onCancel} title={title ?? t('dialogs.confirmAction.title', { defaultValue: 'Confirm Action' })}>
+    <Dialog isOpen={isOpen} onClose={onCancel} title={title ?? t('dialogs.confirmAction.title', { defaultValue: 'Confirm action' })}>
       <p style={{ ...messageStyle, whiteSpace: 'pre-line' }}>{message}</p>
       {children}
       <div style={actionsStyle}>
