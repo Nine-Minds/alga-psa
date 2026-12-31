@@ -6,7 +6,7 @@ import { Clock, Search } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 import type { SearchAppResult } from '@/lib/actions/searchActions';
@@ -217,9 +217,9 @@ export default function SearchPageClient({
       key={`${row.type}-${row.id}`}
       id={`app-search-result-row-${toDomIdPart(row.type)}-${toDomIdPart(row.id)}`}
       href={row.url}
-      className="block rounded-md border border-gray-200 bg-white px-4 py-3 text-gray-900 hover:border-primary-300 hover:bg-primary-50"
+      className="block rounded-md border border-gray-200 bg-white px-tile-x py-list-row text-gray-900 hover:border-primary-300 hover:bg-primary-50"
     >
-      <span className="flex items-start justify-between gap-3">
+      <span className="flex items-start justify-between gap-toolbar">
         <span className="min-w-0 text-sm font-medium">{row.title}</span>
         <Badge variant="default-muted" size="sm" className="shrink-0">
           {groupLabel(row.type)}
@@ -249,40 +249,42 @@ export default function SearchPageClient({
       id="app-search-page"
       role="region"
       aria-label={t('search.resultsRegionLabel')}
-      className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-6"
+      className="flex w-full max-w-5xl flex-col gap-block"
       data-search-sort={initialSort}
       data-search-cursor={initialCursor}
     >
-      <div>
-        <PageHeader title={t('search.pageTitle')} />
-        <div className="relative mt-4 max-w-2xl">
-          <SearchInput
-            id="app-search-page-input"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onClear={() => setQuery('')}
-            onKeyDown={handleSearchInputKeyDown}
-            placeholder={t('search.placeholder')}
-            containerClassName="mb-0"
-            className="w-full h-12 text-base"
-          />
+      <ListPage>
+        <ListPageHeading title={t('search.pageTitle')} />
+        <div className="space-y-block">
+          <div className="relative mt-block max-w-2xl">
+            <SearchInput
+              id="app-search-page-input"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onClear={() => setQuery('')}
+              onKeyDown={handleSearchInputKeyDown}
+              placeholder={t('search.placeholder')}
+              containerClassName="mb-0"
+              className="w-full h-12 text-base"
+            />
+          </div>
+          <p className="mt-block text-sm text-gray-600">
+            {initialQuery
+              ? t('search.resultSummary', {
+                count: initialResult.totalCount,
+                query: initialQuery,
+              })
+              : t('search.helperText')}
+          </p>
         </div>
-        <p className="mt-3 text-sm text-gray-600">
-          {initialQuery
-            ? t('search.resultSummary', {
-              count: initialResult.totalCount,
-              query: initialQuery,
-            })
-            : t('search.helperText')}
-        </p>
-      </div>
+      </ListPage>
 
-      <div className="flex flex-col gap-3">
-        <nav className="flex flex-wrap gap-2" aria-label={t('search.filtersLabel')}>
+      <div className="flex flex-col gap-field">
+        <nav className="flex flex-wrap gap-toolbar" aria-label={t('search.filtersLabel')}>
           <a
             id="app-search-filter-chip-all"
             href={buildFilterUrl('all')}
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
+            className={`inline-flex items-center gap-toolbar rounded-full border px-3 py-1.5 text-sm ${
               activeType === 'all'
                 ? 'border-primary-500 bg-primary-50 text-primary-800'
                 : 'border-gray-300 bg-white text-gray-700 hover:border-primary-300'
@@ -298,7 +300,7 @@ export default function SearchPageClient({
               key={type}
               id={`app-search-filter-chip-${toDomIdPart(type)}`}
               href={buildFilterUrl(type)}
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
+              className={`inline-flex items-center gap-toolbar rounded-full border px-3 py-1.5 text-sm ${
                 activeType === type
                   ? 'border-primary-500 bg-primary-50 text-primary-800'
                   : 'border-gray-300 bg-white text-gray-700 hover:border-primary-300'
@@ -325,20 +327,20 @@ export default function SearchPageClient({
       {isUpdatingQuery ? (
         <section className="space-y-2" aria-label={t('search.loading')}>
           {skeletonRows.map((index) => (
-            <div key={index} className="animate-pulse rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3">
+            <div key={index} className="animate-pulse rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-tile-x py-list-row">
               <div className="h-4 w-2/3 rounded skeleton-fill" />
               <div className="mt-2 h-3 w-1/3 rounded skeleton-fill" />
             </div>
           ))}
         </section>
       ) : showEmptyState ? (
-        <section className="rounded-md border border-dashed border-gray-300 bg-white px-6 py-8 text-center">
+        <section className="rounded-md border border-dashed border-gray-300 bg-white px-tile-x py-empty text-center">
           <h2 className="text-base font-semibold text-gray-900">
             {t('search.noResults', {
               query: initialQuery,
             })}
           </h2>
-          <p className="mt-2 text-sm text-gray-600">
+          <p className="mt-title text-sm text-gray-600">
             {activeType === 'all'
               ? t('search.emptyBroadenQuery')
               : t('search.emptyRemoveFilter')}
@@ -347,16 +349,16 @@ export default function SearchPageClient({
             <a
               id="app-search-empty-clear-filter"
               href={buildFilterUrl('all')}
-              className="mt-4 inline-flex rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:border-primary-300 hover:text-primary-700"
+              className="mt-block inline-flex rounded-md border border-gray-300 bg-white px-tile-x py-list-row text-sm text-gray-700 hover:border-primary-300 hover:text-primary-700"
             >
               {t('search.filters.all')}
             </a>
           ) : null}
         </section>
       ) : activeType === 'all' ? (
-        <section className="space-y-6">
+        <section className="space-y-block">
           {groupedSections.map((section) => (
-            <div key={section.type} className="space-y-2">
+            <div key={section.type} className="space-y-head">
               <h2 className="text-sm font-semibold text-gray-700">
                 {groupLabel(section.type)}
                 <Badge variant="default-muted" size="sm" className="ml-2 align-middle">
@@ -376,12 +378,12 @@ export default function SearchPageClient({
       )}
 
       {!isUpdatingQuery && !showEmptyState && (initialCursor || initialResult.nextCursor) && (
-        <nav className="flex items-center justify-between border-t border-gray-200 pt-4" aria-label={t('search.paginationLabel')}>
+        <nav className="flex items-center justify-between border-t border-gray-200 pt-block" aria-label={t('search.paginationLabel')}>
           {initialCursor ? (
             <a
               id="app-search-pagination-prev"
               href={buildPageUrl(previousCursor, previousCursorStack)}
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:border-primary-300 hover:text-primary-700"
+              className="rounded-md border border-gray-300 bg-white px-tile-x py-list-row text-sm text-gray-700 hover:border-primary-300 hover:text-primary-700"
             >
               {t('search.pagination.previous')}
             </a>
@@ -392,7 +394,7 @@ export default function SearchPageClient({
             <a
               id="app-search-pagination-next"
               href={buildPageUrl(initialResult.nextCursor, nextCursorStack)}
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:border-primary-300 hover:text-primary-700"
+              className="rounded-md border border-gray-300 bg-white px-tile-x py-list-row text-sm text-gray-700 hover:border-primary-300 hover:text-primary-700"
             >
               {t('search.pagination.next')}
             </a>

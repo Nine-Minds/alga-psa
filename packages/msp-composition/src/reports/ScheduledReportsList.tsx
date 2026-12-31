@@ -196,7 +196,7 @@ export default function ScheduledReportsList() {
     <Card id="reports-scheduled-list" role="region" aria-labelledby="reports-scheduled-title">
       <CardHeader>
         <CardTitle id="reports-scheduled-title">{t('scheduledReports.title', { defaultValue: 'Scheduled reports' })}</CardTitle>
-        <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+        <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">
           {t('scheduledReports.description', {
             defaultValue: 'Reports emailed on a cadence. Each one runs with the access of the person who set it up.',
           })}
@@ -210,7 +210,7 @@ export default function ScheduledReportsList() {
           })}
         </p>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-block">
         {error ? (
           <p id="reports-scheduled-error" role="alert" className="text-sm text-[rgb(var(--color-destructive))]">
             {error}
@@ -243,10 +243,10 @@ export default function ScheduledReportsList() {
               const rangeToken = schedule.parameters.rangeToken;
               const busy = busyId === schedule.scheduleId;
               return (
-                <div key={schedule.scheduleId} className="py-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                <div key={schedule.scheduleId} className="py-list-row">
+                  <div className="flex flex-wrap items-start justify-between gap-toolbar">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         <span className="font-medium text-[rgb(var(--color-text-900))]">{schedule.name}</span>
                         {schedule.isPaused ? (
                           <Badge variant="warning">
@@ -316,7 +316,7 @@ export default function ScheduledReportsList() {
                     </div>
 
                     {schedule.canManage || schedule.canDelete ? (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         {schedule.canManage ? <>
                         <Button
                           id={`reports-schedule-sendnow-${schedule.scheduleId}`}

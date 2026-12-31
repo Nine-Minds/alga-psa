@@ -70,7 +70,7 @@ export function InlinePriorityPicker({ activity, onPriorityChange }: InlinePrior
       return <span className="text-muted-foreground">—</span>;
     }
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <div
           className="w-3 h-3 rounded-full flex-shrink-0"
           style={{ backgroundColor: activity.priorityColor }}
@@ -125,7 +125,7 @@ export function InlinePriorityPicker({ activity, onPriorityChange }: InlinePrior
                   key={p.priority_id}
                   type="button"
                   className={cn(
-                    'w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded',
+                    'w-full flex items-center gap-toolbar px-2 py-1.5 text-sm rounded',
                     'hover:bg-muted/60 focus:outline-none focus:bg-muted/60',
                     isSelected && 'bg-muted/40'
                   )}

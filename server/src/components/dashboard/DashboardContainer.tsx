@@ -25,6 +25,7 @@ import {
   ClipboardList,
   Calendar,
 } from 'lucide-react';
+import { BentoTile } from '@alga-psa/ui/components/bento';
 
 interface DashboardContainerProps {
   onboardingSection?: React.ReactNode;
@@ -38,6 +39,7 @@ interface DashboardContainerProps {
 }
 
 interface FeatureCardProps {
+  id: string;
   icon: any;
   title: string;
   description: string;
@@ -120,7 +122,7 @@ const featureCards: FeatureCardDefinition[] = [
   },
 ];
 
-const FeatureCard = ({ icon: Icon, title, description, analyticsName }: FeatureCardProps) => {
+const FeatureCard = ({ id, icon: Icon, title, description, analyticsName }: FeatureCardProps) => {
   const posthog = usePostHogClient();
 
   const handleHover = () => {
@@ -130,23 +132,18 @@ const FeatureCard = ({ icon: Icon, title, description, analyticsName }: FeatureC
   };
 
   return (
-    <div
-      className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated card-elevated-hover transition-shadow p-4"
-      onMouseEnter={handleHover}
-    >
-      <div className="flex items-start space-x-4">
-        <div className="p-2 rounded-lg" style={{ background: 'rgb(var(--color-primary-50))' }}>
-          <Icon className="h-6 w-6" style={{ color: 'rgb(var(--color-primary-500))' }} />
-        </div>
-        <div>
-          <h3 className="font-semibold mb-1" style={{ color: 'rgb(var(--color-text-900))' }}>
-            {title}
-          </h3>
-          <p className="text-sm" style={{ color: 'rgb(var(--color-text-500))' }}>
-            {description}
-          </p>
-        </div>
-      </div>
+    <div className="h-full" onMouseEnter={handleHover}>
+      <BentoTile
+        id={`dashboard-feature-${id}`}
+        className="h-full"
+        title={title}
+        icon={<Icon className="h-4 w-4" />}
+        surfaceClassName="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated-hover transition-shadow"
+      >
+        <p className="text-sm" style={{ color: 'rgb(var(--color-text-500))' }}>
+          {description}
+        </p>
+      </BentoTile>
     </div>
   );
 };
@@ -244,94 +241,91 @@ const WelcomeDashboard = ({
 
   return (
     <ReflectionContainer id="dashboard-main" label={t('mspDashboard')}>
-      <div className="min-h-screen p-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col gap-8">
-              <WelcomeBanner
-                variant={isEnterprise ? 'gradient' : 'plain'}
-                title={isEnterprise ? welcomeTitle : welcomeCommunityTitle}
-                description={isEnterprise ? welcomeDescription : welcomeCommunityDescription}
-              />
+      <div className="flex flex-col gap-block pb-page-edge">
+        <WelcomeBanner
+          variant={isEnterprise ? 'gradient' : 'plain'}
+          title={isEnterprise ? welcomeTitle : welcomeCommunityTitle}
+          description={isEnterprise ? welcomeDescription : welcomeCommunityDescription}
+        />
 
-              {isEnterprise ? (
-                <HiddenCardsExtrasProvider value={mobileExtras}>
-                  {onboardingSection}
-                </HiddenCardsExtrasProvider>
-              ) : null}
+        {isEnterprise ? (
+          <HiddenCardsExtrasProvider value={mobileExtras}>
+            {onboardingSection}
+          </HiddenCardsExtrasProvider>
+        ) : null}
 
-              <div>
-                <h2 className="text-xl font-semibold mb-4" style={{ color: 'rgb(var(--color-text-900))' }}>
-                  {t('features.heading', { defaultValue: 'Platform features' })}
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {translatedFeatureCards.map((feature) =>
-                    feature.href ? (
-                      <Link
-                        key={feature.id}
-                        href={feature.href}
-                        onClick={() =>
-                          posthog?.capture('feature_accessed', {
-                            feature_name: feature.analyticsName,
-                            access_method: 'dashboard_card',
-                          })
-                        }
-                      >
-                        <FeatureCard
-                          icon={feature.icon}
-                          title={feature.title}
-                          description={feature.description}
-                          analyticsName={feature.analyticsName}
-                        />
-                      </Link>
-                    ) : (
-                      <div
-                        key={feature.id}
-                        onClick={() =>
-                          toast.success(
-                            t('features.comingSoon', { defaultValue: 'Coming soon!' })
-                          )
-                        }
-                        className="cursor-pointer"
-                      >
-                        <FeatureCard
-                          icon={feature.icon}
-                          title={feature.title}
-                          description={feature.description}
-                          analyticsName={feature.analyticsName}
-                        />
-                      </div>
+        <div>
+          <h2 className="text-xl font-semibold mb-head" style={{ color: 'rgb(var(--color-text-900))' }}>
+            {t('features.heading', { defaultValue: 'Platform features' })}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+            {translatedFeatureCards.map((feature) =>
+              feature.href ? (
+                <Link
+                  key={feature.id}
+                  href={feature.href}
+                  onClick={() =>
+                    posthog?.capture('feature_accessed', {
+                      feature_name: feature.analyticsName,
+                      access_method: 'dashboard_card',
+                    })
+                  }
+                >
+                  <FeatureCard
+                    id={feature.id}
+                    icon={feature.icon}
+                    title={feature.title}
+                    description={feature.description}
+                    analyticsName={feature.analyticsName}
+                  />
+                </Link>
+              ) : (
+                <div
+                  key={feature.id}
+                  onClick={() =>
+                    toast.success(
+                      t('features.comingSoon', { defaultValue: 'Coming soon!' })
                     )
-                  )}
+                  }
+                  className="cursor-pointer"
+                >
+                  <FeatureCard
+                    id={feature.id}
+                    icon={feature.icon}
+                    title={feature.title}
+                    description={feature.description}
+                    analyticsName={feature.analyticsName}
+                  />
                 </div>
-              </div>
+              )
+            )}
+          </div>
+        </div>
 
-              {isEnterprise && !mobileDismissed ? (
-                <MobileAppCard onDismiss={handleDismissMobileApp} isDismissing={isMobilePending} selfHost={selfHost} />
-              ) : null}
+        {isEnterprise && !mobileDismissed ? (
+          <MobileAppCard onDismiss={handleDismissMobileApp} isDismissing={isMobilePending} selfHost={selfHost} />
+        ) : null}
 
-              <div className="rounded-lg border border-dashed border-[rgb(var(--color-border-200))] bg-white p-4">
-                <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-                  <div>
-                    <h3 className="font-semibold mb-1" style={{ color: 'rgb(var(--color-text-900))' }}>
-                      {t('knowledgeBase.title', { defaultValue: 'Need a deeper dive?' })}
-                    </h3>
-                    <p className="text-sm" style={{ color: 'rgb(var(--color-text-500))' }}>
-                      {t('knowledgeBase.description', {
-                        defaultValue: 'Explore deployment runbooks and best practices in the knowledge base.',
-                      })}
-                    </p>
-                  </div>
-                  <Link
-                    href="https://www.nineminds.com/documentation"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block px-4 py-2 rounded-md text-sm font-medium text-white bg-[rgb(var(--color-primary-500))] hover:bg-[rgb(var(--color-primary-600))] transition-colors"
-                  >
-                    {t('knowledgeBase.cta', { defaultValue: 'Visit resources' })}
-                  </Link>
-                </div>
-              </div>
-
+        <div className="rounded-lg border border-dashed border-[rgb(var(--color-border-200))] bg-white p-tile">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-block">
+            <div>
+              <h3 className="font-semibold mb-title" style={{ color: 'rgb(var(--color-text-900))' }}>
+                {t('knowledgeBase.title', { defaultValue: 'Need a deeper dive?' })}
+              </h3>
+              <p className="text-sm" style={{ color: 'rgb(var(--color-text-500))' }}>
+                {t('knowledgeBase.description', {
+                  defaultValue: 'Explore deployment runbooks and best practices in the knowledge base.',
+                })}
+              </p>
+            </div>
+            <Link
+              href="https://www.nineminds.com/documentation"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block px-4 py-2 rounded-md text-sm font-medium text-white bg-[rgb(var(--color-primary-500))] hover:bg-[rgb(var(--color-primary-600))] transition-colors"
+            >
+              {t('knowledgeBase.cta', { defaultValue: 'Visit resources' })}
+            </Link>
           </div>
         </div>
       </div>

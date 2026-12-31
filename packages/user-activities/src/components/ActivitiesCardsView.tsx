@@ -67,11 +67,11 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
   const common = { filters, targetUserId, readOnly, filtersReady: filterState.isReady };
 
   const filterBar = (
-    <div className="mb-4">
+    <div className="mb-block">
       {canViewOthers && (
         <ViewingUserPicker
           id="cards-viewing-user"
-          className="mb-3 flex items-center gap-2"
+          className="mb-field flex items-center gap-toolbar"
           value={targetUserId}
           onChange={setTargetUserId}
           users={viewableUsers}
@@ -121,7 +121,7 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
   if (focusNotifications) {
     // Focus layout: one collapsible card per section, notifications on top.
     return (
-      <div className="space-y-6">
+      <div className="space-y-block">
         {notifications}
         {filterBar}
         {schedule}
@@ -169,11 +169,11 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       {notifications}
       {filterBar}
       {schedule}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
         {shows(ActivityType.TICKET) && (
           <TicketsSection limit={5} onViewAll={() => onViewAll([ActivityType.TICKET])} {...common} />
         )}

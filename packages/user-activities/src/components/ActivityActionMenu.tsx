@@ -253,7 +253,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
           id={`${activity.type}-actions-menu-${activity.id}`}
           variant="ghost"
           size="sm"
-          className="h-8 w-8 p-0"
+          className="h-control w-control p-0"
         >
           <span className="sr-only">{t('drawer.menu.openMenu', { defaultValue: 'Open menu' })}</span>
           <MoreVertical className="h-4 w-4" />

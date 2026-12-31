@@ -230,7 +230,7 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
         title={t('emailLogs.detail.title')}
         draggable={false}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button id="email-log-detail-close" variant="outline" onClick={() => setSelected(null)}>
               {t('emailLogs.close')}
             </Button>
@@ -242,8 +242,8 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
         </DialogHeader>
         <DialogContent>
           {selected && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="space-y-block">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
                 <div>
                   <div className="text-xs text-[rgb(var(--color-text-500))]">{t('emailLogs.detail.sentAt')}</div>
                   <div className="text-sm text-[rgb(var(--color-text-900))]">{formatSentAt(selected.sent_at, uiLocale)}</div>
