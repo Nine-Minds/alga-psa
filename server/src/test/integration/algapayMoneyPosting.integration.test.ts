@@ -2582,6 +2582,74 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(refundRequests).toHaveLength(1);
   }, 30_000);
 
+  it.each(['successor', 'corrected before replay', 'stale cut', 'low watermark', 'independent'] as const)(
+    'T019 dual-ID snapshot verification (%s)', async scenario => {
+      const f = await adjustmentFixture(50000, 10000, 'refund', true);
+      let refund: Refund;
+      let attempt = f.attempt;
+      if (scenario === 'successor') {
+        await failCash(f);
+        expect(await retry(f)).toMatchObject({ kind: 'retry_accepted', attemptNumber: 2 });
+        await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
+        expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ retried: 1 });
+        attempt = (await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id))!;
+        refund = await f.providerRefund({ idempotencyKey: attempt.attempt_id, initiatorReference: attempt.attempt_id });
+      } else {
+        refund = await beginRefundRecovery(f, true);
+      }
+      const { snapshot, apply } = failedRefundSnapshot(f, refund);
+      const corrected = { ...snapshot.reversals[0], status: 'succeeded', reversal_id: 'dual_identifier_reversal' };
+      const incompatible = { ...corrected, transaction_id: 'wrong_transaction', allocation_id: 'wrong_allocation' };
+      const independent = { ...incompatible, transaction_id: 'another_transaction', allocation_id: 'another_allocation', reversal_id: 'another_reversal' };
+      await apply({ ...snapshot, reversals: scenario === 'independent' ? [incompatible, independent] : [incompatible] });
+      host.clock.advance(1000);
+      const authoritative = { ...snapshot, snapshot_id: 'corrected_snapshot', generated_at: host.clock.now().toISOString(), reversals: [corrected] };
+      const insufficientSnapshot = scenario === 'stale cut' || scenario === 'low watermark';
+      if (scenario === 'corrected before replay' || insufficientSnapshot) {
+        await apply({
+          ...authoritative,
+          ...(scenario === 'stale cut' && { generated_at: snapshot.generated_at }),
+          ...(scenario === 'low watermark' && { high_water_sequence: snapshot.high_water_sequence - 1 }),
+        });
+        host.clock.advance(1000);
+      }
+      await f.cashCommands().where({ command_id: attempt.command_id }).update({ next_attempt_at: host.clock.now() });
+      expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+      const reviews = refundIdentityReviews(f);
+      if (scenario !== 'corrected before replay') {
+        expect(await reviews().where({ status: 'open' })).toHaveLength(scenario === 'independent' ? 2 : 1);
+        host.clock.advance(1000);
+        await apply({ ...authoritative, generated_at: host.clock.now().toISOString() });
+      }
+      const after = await reviews();
+      await recordRecoveryEvidence(f, 'dual-ID snapshot verification', scenario);
+      expect(after.filter(review => review.status === 'resolved')).toMatchObject([{
+        history: [
+          { action: 'detected', metadata: { observed_transaction_id: incompatible.transaction_id } },
+          { action: 'refund_identity_verified', metadata: { command_id: attempt.command_id } },
+        ],
+      }]);
+      const observation = await db('algapay_transaction_identities').where({
+        tenant: f.tenant, connection_id: f.connectionId, transaction_id: incompatible.transaction_id,
+      }).first();
+      expect(observation.metadata.archived_deferred_refunds).toMatchObject([{
+        evidence: { transactionId: incompatible.transaction_id, allocationId: incompatible.allocation_id,
+          snapshotReversalId: incompatible.reversal_id },
+      }]);
+      expect(observation.metadata).not.toHaveProperty('deferred_refund');
+      if (scenario === 'independent') {
+        expect(await f.payments()).toHaveLength(2);
+        expect(after.filter(review => review.status === 'open')).toMatchObject([{
+          history: [{ action: 'detected', metadata: { observed_transaction_id: independent.transaction_id } }],
+        }]);
+        await expect(db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId)))
+          .rejects.toThrow('Reconcile the conflicting AlgaPay refund identity');
+        await expectBalances(f, 40000, 10000, 0);
+      } else {
+        await expectReconciledOrdinaryRefund(f, 3);
+      }
+    }, 30_000);
+
   it('T019 repair acceptance reconciles both incorrect IDs on a pre-ack snapshot reversal', async () => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const refund = await beginRefundRecovery(f, true);

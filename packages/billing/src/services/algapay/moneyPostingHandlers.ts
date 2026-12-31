@@ -140,6 +140,7 @@ interface MoneyExecutionContext {
   replayedRefundObservations?: {
     observations: DeferredRefundSuccessObservation[];
     archived: DeferredRefundSuccessObservation[];
+    snapshotConflicts: ReadonlySet<string>;
   };
   verifiedDeferredPair?: boolean;
   occurredAt: Date;
@@ -501,6 +502,8 @@ async function resolveVerifiedRefundIdentity(
   const anchors = refundFinancialAnchors(evidence, match.refundId);
   const verifiedSnapshotReversal = snapshot && hasCompleteRefundSnapshotRoute(ctx, evidence, delegation)
     ? refundSnapshotReversalIdentity(evidence) : undefined;
+  const matchesSnapshotReversal = (metadata: Record<string, unknown>) =>
+    verifiedSnapshotReversal !== undefined && verifiedSnapshotReversal === metadata.refund_snapshot_reversal_identity;
   const query = () => refundIdentityDiscrepancies(ctx.trx, ctx.tenant, ctx.connectionId)
     .whereRaw("coalesce(history->-1->>'action', '') <> ?", [REFUND_IDENTITY_VERIFIED])
     .orderBy('discrepancy_id').forUpdate();
@@ -552,9 +555,15 @@ async function resolveVerifiedRefundIdentity(
         Array.isArray(metadata.refund_scope_commands) && metadata.refund_scope_commands.includes(commandId)
         ? await replayCoverage(metadata) : undefined;
       const replayCovered = replayProof === 'covered';
+      // Replay can journal the incompatible snapshot and verify its newer
+      // replacement in one transaction, even when they used different
+      // transaction IDs. Only the local journal timestamp is out of order.
+      const journaledDuringReplay = collectLinks && replay && matchesSnapshotReversal(metadata) &&
+        typeof metadata.refund_observation_id === 'string' &&
+        replay.snapshotConflicts.has(metadata.refund_observation_id);
       const coverage = (replayCovered || evidence.status !== 'failed' || failureSnapshot) && covers(metadata, replayCovered);
       if (!coverage || (!replayCovered &&
-        !await refundEvidenceCoversDetection(ctx, discrepancy, detection, replayProof === 'archived'))) continue;
+        !await refundEvidenceCoversDetection(ctx, discrepancy, detection, replayProof === 'archived' || journaledDuringReplay))) continue;
       if (typeof coverage === 'object') {
         // Persist each command's proof against this detection. Evidence for
         // one refund can identify the observation without resolving the
@@ -615,9 +624,10 @@ async function resolveVerifiedRefundIdentity(
     }
   }
 
-  // An exact reversal can exclude definitively failed predecessors of the
-  // same entitlement. It cannot exclude another leg that may have paid.
-  const predecessors = match.attempt.attempt_number > 1 && sourceReviews.some(row => row.dedupe_key === refundKey)
+  // A verified reversal can exclude definitively failed predecessors of the
+  // same entitlement. Other legs remain candidates.
+  const predecessors = match.attempt.attempt_number > 1 && (verifiedSnapshotReversal
+    ? sourceReviews.length > 0 : sourceReviews.some(row => row.dedupe_key === refundKey))
     ? await algapayAdjustmentTables(ctx.trx, ctx.tenant).attempts().findMany({
       adjustment_id: match.attempt.adjustment_id, leg_id: match.attempt.leg_id,
     })
@@ -633,10 +643,10 @@ async function resolveVerifiedRefundIdentity(
     await verify(discrepancy, (metadata, replayCovered) => {
       const commandIds = metadata.refund_scope_commands;
       const contextualIdentity = metadata.refund_snapshot_reversal_identity;
-      const matchesSnapshotReversal = verifiedSnapshotReversal !== undefined && verifiedSnapshotReversal === contextualIdentity;
+      const sameSnapshotReversal = matchesSnapshotReversal(metadata);
       if (!Array.isArray(commandIds)) {
         // Bound and historical reviews carry the canonical reversal identity.
-        return (!contextualIdentity || matchesSnapshotReversal) && discrepancy.transaction_id === evidence.transactionId &&
+        return (!contextualIdentity || sameSnapshotReversal) && discrepancy.transaction_id === evidence.transactionId &&
           (!metadata.refund_bound_command || metadata.refund_bound_command === commandId);
       }
       if (!commandIds.includes(commandId)) return false;
@@ -650,11 +660,12 @@ async function resolveVerifiedRefundIdentity(
       const exact = discrepancy.dedupe_key === refundKey &&
         (discrepancy.transaction_id === evidence.transactionId ||
           (discrepancy.transaction_id === null && matchesObservedAnchor));
-      const candidates = exact ? commandIds.filter(id => !failedPredecessorCommands.has(id)) : commandIds;
+      const candidates = exact || sameSnapshotReversal
+        ? commandIds.filter(id => !failedPredecessorCommands.has(id)) : commandIds;
       if (replayCovered) return candidates.length === 1 || { candidates, accountsObservation: true };
       // For a dual-ID conflict, an outcome for another reversal can count
       // toward command coverage but cannot explain the original observation.
-      const accountsObservation = contextualIdentity ? matchesSnapshotReversal || accountedElsewhere
+      const accountsObservation = contextualIdentity ? sameSnapshotReversal || accountedElsewhere
         : exact || matchesObservedAnchor || accountedElsewhere;
       if (!contextualIdentity && evidence.status === 'failed' && failureSnapshot && candidates.every(candidateId => {
         const key = failureSnapshot.matchedFailures.get(candidateId);
@@ -3220,6 +3231,7 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
     if (!payload) throw new Error('Missing acknowledged AlgaPay refund command identity');
     const { remote_transaction_id: transactionId, original_transaction_id: originalTransactionId } = payload;
     const acknowledgment = acknowledgedRefundIdentity(payload);
+    const snapshotConflicts = new Set<string>();
     const execution: MoneyExecutionContext = {
       tenant: ctx.tenant,
       connectionId: ctx.connectionId,
@@ -3268,9 +3280,13 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
         });
         const scope = scopes.find(item => item.settlement.transaction_id === originalTransactionId);
         const reconcileBySnapshotReversal = Boolean(snapshotContext && !financialAnchor);
-        await recordRefundConflict(refundObservationContext(execution, observation), evidence, {
+        const observationContext = refundObservationContext(execution, observation);
+        await recordRefundConflict(observationContext, evidence, {
           deferred: true, deferredRefund: true, scopes, reconcileBySnapshotReversal,
         });
+        if (reconcileBySnapshotReversal) {
+          snapshotConflicts.add(refundObservationIdentity(observationContext, evidence).observationId);
+        }
         // Shared settlement context can identify an observation for Finance.
         // Keep it available for other possible commands to verify against their
         // own acknowledgments. A unique financial anchor already rules them out.
@@ -3291,7 +3307,7 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
       }
     }
     for (const { active: observation, observations, archived } of ready) {
-      const replayContext = { ...execution, replayedRefundObservations: { observations, archived } };
+      const replayContext = { ...execution, replayedRefundObservations: { observations, archived, snapshotConflicts } };
       const outcome = await applyRefundEvidence(refundObservationContext(replayContext, observation), observation.evidence);
       if (observation.eventId && outcome.status !== 'ignored') {
         await tx.updateEventInboxStatus(
