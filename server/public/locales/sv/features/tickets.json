@@ -1351,7 +1351,7 @@
       "copySuccess": "Kopierade {{created}} kategorier och hoppade över {{skipped}} som redan finns.",
       "copyFailed": "Det gick inte att kopiera kategorierna",
       "editCategory": "Redigera kategori",
-      "categoryName": "Kategorinamn *",
+      "categoryName": "Kategorinamn",
       "enterCategoryName": "Ange kategorinamn",
       "selectBoard": "Välj en tavla",
       "displayOrder": "Visningsordning",
@@ -1404,11 +1404,10 @@
       "noBoard": "Ingen tavla",
       "loadingBoards": "Läser in tavlor…",
       "boardRequiredHelp": "Obligatoriskt för kategorier på översta nivån",
-      "parentCategoryOptional": "Överordnad kategori (valfri)",
+      "parentCategory": "Överordnad kategori",
       "selectParentCategory": "Välj överordnad kategori",
       "parentHelpWithBoard": "Välj en överordnad kategori för att skapa en underkategori eller lämna tomt för översta nivån",
       "parentHelpWithoutBoard": "Välj först en tavla eller välj en överordnad kategori för att ärva dess tavla",
-      "creating": "Skapar…",
       "copySourceLabel": "Källtavla",
       "copyTargetLabel": "Måltavla",
       "copyEmpty": "Det finns inga kategorier på den här tavlan.",
@@ -1660,8 +1659,8 @@
       "urgencyRequired": "Välj brådska"
     },
     "category": {
-      "nameRequired": "Kategorinamn krävs",
-      "boardRequiredForTopLevel": "Tavla krävs för kategorier på översta nivån"
+      "nameRequired": "Ange ett kategorinamn.",
+      "boardRequiredForTopLevel": "Välj en tavla eller en överordnad kategori."
     },
     "materials": {
       "productRequired": "Välj en produkt",

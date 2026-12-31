@@ -1455,7 +1455,7 @@
       "copySuccess": "{{created}} categorieën gekopieerd; {{skipped}} bestaande categorieën overgeslagen.",
       "copyFailed": "Categorieën kopiëren mislukt",
       "editCategory": "Categorie bewerken",
-      "categoryName": "Categorienaam *",
+      "categoryName": "Categorienaam",
       "enterCategoryName": "Categorienaam invoeren",
       "selectBoard": "Kies een bord",
       "displayOrder": "Weergavevolgorde",
@@ -1508,11 +1508,10 @@
       "noBoard": "Geen bord",
       "loadingBoards": "Borden laden…",
       "boardRequiredHelp": "Vereist voor categorieën op het hoogste niveau",
-      "parentCategoryOptional": "Bovenliggende categorie (optioneel)",
+      "parentCategory": "Bovenliggende categorie",
       "selectParentCategory": "Selecteer bovenliggende categorie",
       "parentHelpWithBoard": "Selecteer een bovenliggende categorie om een subcategorie te maken, of laat leeg voor het hoogste niveau",
       "parentHelpWithoutBoard": "Selecteer eerst een bord of kies een bovenliggende categorie om het bord daarvan over te nemen",
-      "creating": "Bezig met aanmaken...",
       "copySourceLabel": "Selecteer bronbord",
       "copyTargetLabel": "Selecteer doelbord",
       "copyEmpty": "Geen categorieën op dit bord.",
@@ -1790,8 +1789,8 @@
       "urgencyRequired": "Selecteer een urgentie"
     },
     "category": {
-      "nameRequired": "Categorienaam is verplicht",
-      "boardRequiredForTopLevel": "Een bord is vereist voor categorieën op het hoogste niveau"
+      "nameRequired": "Voer een categorienaam in.",
+      "boardRequiredForTopLevel": "Selecteer een bord of een bovenliggende categorie."
     },
     "materials": {
       "productRequired": "Selecteer een product",

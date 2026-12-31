@@ -1455,7 +1455,7 @@
       "copySuccess": "Copiate {{created}} categorie; {{skipped}} già presenti ignorate.",
       "copyFailed": "Impossibile copiare le categorie",
       "editCategory": "Modifica categoria",
-      "categoryName": "Nome categoria *",
+      "categoryName": "Nome categoria",
       "enterCategoryName": "Inserisci il nome della categoria",
       "selectBoard": "Seleziona una bacheca",
       "displayOrder": "Ordine di visualizzazione",
@@ -1508,11 +1508,10 @@
       "noBoard": "Nessuna bacheca",
       "loadingBoards": "Caricamento bacheche…",
       "boardRequiredHelp": "Obbligatorio per le categorie di primo livello",
-      "parentCategoryOptional": "Categoria padre (facoltativa)",
+      "parentCategory": "Categoria padre",
       "selectParentCategory": "Seleziona categoria padre",
       "parentHelpWithBoard": "Seleziona una categoria padre per creare una sottocategoria, oppure lascia vuoto per il livello superiore",
       "parentHelpWithoutBoard": "Seleziona prima una bacheca oppure scegli una categoria padre per ereditarne la bacheca",
-      "creating": "Creazione...",
       "copySourceLabel": "Seleziona scheda di origine",
       "copyTargetLabel": "Seleziona scheda di destinazione",
       "copyEmpty": "Nessuna categoria in questa scheda.",
@@ -1790,8 +1789,8 @@
       "urgencyRequired": "Seleziona un'urgenza"
     },
     "category": {
-      "nameRequired": "Il nome della categoria è obbligatorio",
-      "boardRequiredForTopLevel": "La bacheca è obbligatoria per le categorie di primo livello"
+      "nameRequired": "Inserisci un nome per la categoria.",
+      "boardRequiredForTopLevel": "Seleziona una bacheca o una categoria padre."
     },
     "materials": {
       "productRequired": "Seleziona un prodotto",

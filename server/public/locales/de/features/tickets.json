@@ -1351,7 +1351,7 @@
       "copySuccess": "{{created}} Kategorien kopiert; {{skipped}} bereits vorhandene übersprungen.",
       "copyFailed": "Kopieren fehlgeschlagen",
       "editCategory": "Kategorie bearbeiten",
-      "categoryName": "Kategoriename *",
+      "categoryName": "Kategoriename",
       "enterCategoryName": "Kategoriename eingeben",
       "selectBoard": "Ein Board auswählen",
       "displayOrder": "Anzeigereihenfolge",
@@ -1404,11 +1404,10 @@
       "noBoard": "Kein Board",
       "loadingBoards": "Boards werden geladen…",
       "boardRequiredHelp": "Erforderlich für Kategorien der obersten Ebene",
-      "parentCategoryOptional": "Übergeordnete Kategorie (optional)",
+      "parentCategory": "Übergeordnete Kategorie",
       "selectParentCategory": "Übergeordnete Kategorie auswählen",
       "parentHelpWithBoard": "Wählen Sie eine übergeordnete Kategorie aus, um eine Unterkategorie zu erstellen, oder lassen Sie das Feld für die oberste Ebene leer",
       "parentHelpWithoutBoard": "Wählen Sie zuerst ein Board oder eine übergeordnete Kategorie aus, um deren Board zu übernehmen",
-      "creating": "Wird erstellt...",
       "copySourceLabel": "Quellboard auswählen",
       "copyTargetLabel": "Zielboard auswählen",
       "copyEmpty": "Keine Kategorien auf diesem Board.",
@@ -1660,8 +1659,8 @@
       "urgencyRequired": "Bitte wählen Sie eine Dringlichkeit aus"
     },
     "category": {
-      "nameRequired": "Der Kategoriename ist erforderlich",
-      "boardRequiredForTopLevel": "Für Kategorien der obersten Ebene ist ein Board erforderlich"
+      "nameRequired": "Geben Sie einen Kategorienamen ein.",
+      "boardRequiredForTopLevel": "Wählen Sie ein Board oder eine übergeordnete Kategorie aus."
     },
     "materials": {
       "productRequired": "Bitte wählen Sie ein Produkt aus",

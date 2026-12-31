@@ -1455,7 +1455,7 @@
       "copySuccess": "Copied {{created}} categories; skipped {{skipped}} already present.",
       "copyFailed": "Failed to copy categories",
       "editCategory": "Edit category",
-      "categoryName": "Category name *",
+      "categoryName": "Category name",
       "enterCategoryName": "Enter category name",
       "selectBoard": "Select a board",
       "displayOrder": "Display order",
@@ -1508,11 +1508,10 @@
       "noBoard": "No board",
       "loadingBoards": "Loading boards…",
       "boardRequiredHelp": "Required for top-level categories",
-      "parentCategoryOptional": "Parent category (optional)",
+      "parentCategory": "Parent category",
       "selectParentCategory": "Select parent category",
       "parentHelpWithBoard": "Select a parent to create a subcategory, or leave empty for top-level",
       "parentHelpWithoutBoard": "Select a board first, or pick a parent category to inherit its board",
-      "creating": "Creating...",
       "copySourceLabel": "Source board",
       "copyTargetLabel": "Target board",
       "copyEmpty": "No categories on this board.",
@@ -1790,8 +1789,8 @@
       "urgencyRequired": "Please select an urgency"
     },
     "category": {
-      "nameRequired": "Category name is required",
-      "boardRequiredForTopLevel": "Board is required for top-level categories"
+      "nameRequired": "Enter a category name.",
+      "boardRequiredForTopLevel": "Select a board, or a parent category."
     },
     "materials": {
       "productRequired": "Please select a product",

@@ -1455,7 +1455,7 @@
       "copySuccess": "{{created}} catégories copiées ; {{skipped}} déjà présentes ignorées.",
       "copyFailed": "Échec de la copie des catégories",
       "editCategory": "Modifier la catégorie",
-      "categoryName": "Nom de la catégorie *",
+      "categoryName": "Nom de la catégorie",
       "enterCategoryName": "Saisissez le nom de la catégorie",
       "selectBoard": "Sélectionnez un tableau",
       "displayOrder": "Ordre d'affichage",
@@ -1508,11 +1508,10 @@
       "noBoard": "Aucun tableau",
       "loadingBoards": "Chargement des tableaux…",
       "boardRequiredHelp": "Requis pour les catégories de niveau supérieur",
-      "parentCategoryOptional": "Catégorie parente (facultatif)",
+      "parentCategory": "Catégorie parente",
       "selectParentCategory": "Sélectionnez une catégorie parente",
       "parentHelpWithBoard": "Sélectionnez une catégorie parente pour créer une sous-catégorie, ou laissez vide pour le niveau supérieur",
       "parentHelpWithoutBoard": "Sélectionnez d'abord un tableau ou choisissez une catégorie parente pour hériter de son tableau",
-      "creating": "Création...",
       "copySourceLabel": "Sélectionner le tableau source",
       "copyTargetLabel": "Sélectionner le tableau cible",
       "copyEmpty": "Aucune catégorie sur ce tableau.",
@@ -1790,8 +1789,8 @@
       "urgencyRequired": "Veuillez sélectionner une urgence"
     },
     "category": {
-      "nameRequired": "Le nom de la catégorie est obligatoire",
-      "boardRequiredForTopLevel": "Un tableau est requis pour les catégories de niveau supérieur"
+      "nameRequired": "Saisissez un nom de catégorie.",
+      "boardRequiredForTopLevel": "Sélectionnez un tableau ou une catégorie parente."
     },
     "materials": {
       "productRequired": "Veuillez sélectionner un produit",

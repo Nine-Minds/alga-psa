@@ -1455,7 +1455,7 @@
       "copySuccess": "{{created}} categorias copiadas; {{skipped}} existentes ignoradas.",
       "copyFailed": "Falha ao copiar categorias",
       "editCategory": "Editar categoria",
-      "categoryName": "Nome da categoria *",
+      "categoryName": "Nome da categoria",
       "enterCategoryName": "Digite o nome da categoria",
       "selectBoard": "Selecione um quadro",
       "displayOrder": "Ordem de exibição",
@@ -1508,11 +1508,10 @@
       "noBoard": "Sem quadro",
       "loadingBoards": "Carregando quadros…",
       "boardRequiredHelp": "Obrigatório para categorias de nível superior",
-      "parentCategoryOptional": "Categoria pai (opcional)",
+      "parentCategory": "Categoria pai",
       "selectParentCategory": "Selecione a categoria pai",
       "parentHelpWithBoard": "Selecione um pai para criar uma subcategoria ou deixe em branco para o nível superior",
       "parentHelpWithoutBoard": "Selecione um quadro primeiro ou escolha uma categoria pai para herdar seu quadro",
-      "creating": "Criando...",
       "copySourceLabel": "Selecionar quadro de origem",
       "copyTargetLabel": "Selecionar quadro de destino",
       "copyEmpty": "Não há categorias neste quadro.",
@@ -1790,8 +1789,8 @@
       "urgencyRequired": "Selecione uma urgência"
     },
     "category": {
-      "nameRequired": "O nome da categoria é obrigatório",
-      "boardRequiredForTopLevel": "O quadro é obrigatório para categorias de nível superior"
+      "nameRequired": "Insira um nome para a categoria.",
+      "boardRequiredForTopLevel": "Selecione um quadro ou uma categoria pai."
     },
     "materials": {
       "productRequired": "Selecione um produto",

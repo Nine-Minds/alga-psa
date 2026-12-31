@@ -1465,7 +1465,7 @@
       "copySuccess": "Skopiowano {{created}} kategorii; pominięto {{skipped}} już istniejących.",
       "copyFailed": "Nie udało się skopiować kategorii",
       "editCategory": "Edytuj kategorię",
-      "categoryName": "Nazwa kategorii *",
+      "categoryName": "Nazwa kategorii",
       "enterCategoryName": "Wpisz nazwę kategorii",
       "selectBoard": "Wybierz tablicę",
       "displayOrder": "Kolejność wyświetlania",
@@ -1518,11 +1518,10 @@
       "noBoard": "Brak tablicy",
       "loadingBoards": "Ładowanie tablic…",
       "boardRequiredHelp": "Wymagane dla kategorii najwyższego poziomu",
-      "parentCategoryOptional": "Kategoria nadrzędna (opcjonalnie)",
+      "parentCategory": "Kategoria nadrzędna",
       "selectParentCategory": "Wybierz kategorię nadrzędną",
       "parentHelpWithBoard": "Wybierz kategorię nadrzędną, aby utworzyć podkategorię, lub pozostaw puste dla poziomu najwyższego",
       "parentHelpWithoutBoard": "Najpierw wybierz tablicę albo kategorię nadrzędną, aby odziedziczyć jej tablicę",
-      "creating": "Tworzenie...",
       "copySourceLabel": "Wybierz tablicę źródłową",
       "copyTargetLabel": "Wybierz tablicę docelową",
       "copyEmpty": "Brak kategorii na tej tablicy.",
@@ -1800,8 +1799,8 @@
       "urgencyRequired": "Proszę wybrać pilność"
     },
     "category": {
-      "nameRequired": "Nazwa kategorii jest wymagana",
-      "boardRequiredForTopLevel": "Tablica jest wymagana dla kategorii najwyższego poziomu"
+      "nameRequired": "Wpisz nazwę kategorii.",
+      "boardRequiredForTopLevel": "Wybierz tablicę albo kategorię nadrzędną."
     },
     "materials": {
       "productRequired": "Wybierz produkt",
