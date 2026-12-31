@@ -175,7 +175,7 @@ describe('QuickAddProduct asset role (F054)', () => {
       'consumable',
       'component',
     ]);
-    expect(document.getElementById('quick-add-product-asset-role-serialized-note')).toBeNull();
+    expect(roleSelect()?.closest('[data-form-field]')?.querySelector('[data-field-help]')).toBeNull();
 
     fireEvent.change(roleSelect()!, { target: { value: 'component' } });
     await waitFor(() =>
@@ -185,9 +185,10 @@ describe('QuickAddProduct asset role (F054)', () => {
 
   it('shows a helper note when is_serialized is enabled alongside a non-none asset_role', async () => {
     await renderEdit({ track_stock: true, is_serialized: true, asset_role: 'accessory' });
-    await waitFor(() =>
-      expect(document.getElementById('quick-add-product-asset-role-serialized-note')).not.toBeNull(),
-    );
+    await waitFor(() => expect(roleSelect()?.value).toBe('accessory'));
+    const field = roleSelect()!.closest('[data-form-field]')!;
+    expect(field.querySelector('[data-field-help]')).toBeTruthy();
+    expect(field.textContent).toContain('only supported for non-serialized products');
   });
 
   it('passes chosen asset_role to enableInventory in create mode', async () => {
@@ -210,6 +211,8 @@ describe('QuickAddProduct asset role (F054)', () => {
     fireEvent.change(document.getElementById('quick-add-product-price-rate-0')!, { target: { value: '25.00' } });
     fireEvent.blur(document.getElementById('quick-add-product-price-rate-0')!);
     fireEvent.click(document.getElementById('quick-add-product-submit-button')!);
+    fireEvent.submit(document.getElementById('quick-add-product-form')!);
+    expect(mocks.createService).toHaveBeenCalledTimes(1);
 
     await waitFor(() =>
       expect(mocks.enableInventory).toHaveBeenCalledWith(

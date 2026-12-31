@@ -6,14 +6,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   getServices: vi.fn(),
+  write: vi.fn(),
   getHourBlockContractCoverage: vi.fn(),
 }));
 
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({ getServices: mocks.getServices }));
 vi.mock('@alga-psa/billing/actions/hourBlockActions', () => ({
   getHourBlockContractCoverage: mocks.getHourBlockContractCoverage,
-  createHourBlockPurchaseInvoice: vi.fn(),
-  grantHourBlock: vi.fn(),
+  createHourBlockPurchaseInvoice: mocks.write,
+  adjustHourBlockRemaining: mocks.write,
+  grantHourBlock: mocks.write,
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
@@ -35,7 +37,9 @@ vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
 
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
 vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({ CurrencyInput: () => null }));
-vi.mock('@alga-psa/ui/components/NumericInput', () => ({ NumericInput: () => null }));
+vi.mock('@alga-psa/ui/components/NumericInput', () => ({ NumericInput: ({ id, onChange }: any) => (
+  <input id={id} onChange={event => onChange(Number(event.target.value))} />
+) }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn() } }));
 
 const translate = (key: string, options?: Record<string, unknown>) => {
@@ -45,8 +49,9 @@ const translate = (key: string, options?: Record<string, unknown>) => {
   }
   return value;
 };
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: translate }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: translate }), useFormatters: () => ({ formatNumber: String }) }));
 
+import AdjustHourBlockDialog from '../src/components/hour-blocks/AdjustHourBlockDialog';
 import SellHourBlockDialog from '../src/components/hour-blocks/SellHourBlockDialog';
 import GrantHourBlockDialog from '../src/components/hour-blocks/GrantHourBlockDialog';
 
@@ -78,6 +83,21 @@ describe('hour block contract coverage warning', () => {
 
   const renderSell = () =>
     render(<SellHourBlockDialog clientId="client-1" currencyCode="USD" isOpen onClose={() => {}} onCreated={() => {}} />);
+
+  it.each(['grant', 'sell', 'adjust'])('submits %s only once while pending', async (action) => {
+    mocks.write.mockReset().mockReturnValue(new Promise(() => {}));
+    mocks.getHourBlockContractCoverage.mockResolvedValue({ unscoped: false, services: [] });
+    const { container } = action === 'sell' ? renderSell() : action === 'grant'
+      ? render(<GrantHourBlockDialog clientId="client-1" currencyCode="USD" isOpen onClose={vi.fn()} onCreated={vi.fn()} />)
+      : render(<AdjustHourBlockDialog block={{ block_id: 'block', remaining_minutes: 60 } as any} onClose={vi.fn()} onChanged={vi.fn()} />);
+    if (action !== 'adjust') await selectService(container);
+    fireEvent.change(container.querySelector('#hb-hours, #hb-grant-hours, #hb-adjust-delta')!, { target: { value: '2' } });
+    if (action !== 'sell') fireEvent.change(container.querySelector('textarea')!, { target: { value: 'Correction' } });
+    const form = container.querySelector('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+  });
 
   it('shows the one-line message with a contract link and keeps submit enabled', async () => {
     mocks.getHourBlockContractCoverage.mockResolvedValue({

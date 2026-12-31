@@ -50,7 +50,10 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
   const { enabled: algaPayEnabled, loading: algaPayLoading } = useFeatureFlag('alga-pay', {
     defaultValue: false,
   });
-  const [loading, setLoading] = useState(true);
+  const selection = JSON.stringify(invoiceIds);
+  const [loadedSelection, setLoadedSelection] = useState<string | null>(null);
+  const loading = !isOpen || algaPayLoading || loadedSelection !== selection;
+  const submitting = useRef(false);
   const formRef = useRef<FormHandle>(null);
   const [sending, setSending] = useState(false);
   const [recipients, setRecipients] = useState<InvoiceEmailRecipientInfo[]>([]);
@@ -87,49 +90,57 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
     }
   };
 
+  const fallbackError = t('sendEmail.errors.loadRecipients', { defaultValue: 'Failed to load recipient info' });
   useEffect(() => {
-    if (isOpen && invoiceIds.length > 0 && !algaPayLoading) {
-      loadRecipientInfo();
-    }
-  }, [isOpen, invoiceIds, algaPayLoading, algaPayEnabled]);
+    let active = true;
+    setLoadedSelection(null);
+    setRecipients([]);
+    setErrors([]);
+    setSenders([]);
+    setEffectiveSenderAddress('');
+    if (!isOpen || !invoiceIds.length || algaPayLoading) return;
 
-  const loadRecipientInfo = async () => {
-    setLoading(true);
-    try {
-      const result = await getInvoiceEmailRecipientAction(invoiceIds);
-      if (isActionMessageError(result) || isActionPermissionError(result)) {
-        setRecipients([]);
-        setErrors([{ invoiceId: 'unknown', error: getErrorMessage(result) }]);
-        return;
-      }
-      setRecipients(result.recipients);
-      setErrors(result.errors);
+    const loadRecipientInfo = async () => {
       try {
-        const selectable = await listSelectableSenders({ mailClass: 'billing' });
-        setSenders(selectable.senders);
-        setEffectiveSenderAddress(selectable.effectiveSenderAddress);
-      } catch (senderError) {
-        if (!algaPayEnabled) {
-          throw senderError;
+        const result = await getInvoiceEmailRecipientAction(invoiceIds);
+        if (!active) return;
+        if (isActionMessageError(result) || isActionPermissionError(result)) {
+          setErrors([{ invoiceId: 'unknown', error: getErrorMessage(result) }]);
+          return;
         }
-        // When AlgaPay is enabled, tenants without configured local outbound email
-        // settings can still deliver invoices via AlgaPay delegated delivery.
-        setSenders([]);
-        setEffectiveSenderAddress('');
+        try {
+          const selectable = await listSelectableSenders({ mailClass: 'billing' });
+          if (!active) return;
+          setSenders(selectable.senders);
+          setEffectiveSenderAddress(selectable.effectiveSenderAddress);
+        } catch (senderError) {
+          if (!active) return;
+          if (!algaPayEnabled) {
+            throw senderError;
+          }
+          // When AlgaPay is enabled, tenants without configured local outbound email
+          // settings can still deliver invoices via AlgaPay delegated delivery.
+          setSenders([]);
+          setEffectiveSenderAddress('');
+        }
+        setRecipients(result.recipients);
+        setErrors(result.errors);
+        setSenderId(DEFAULT_SENDER_SELECTION);
+        setDeliveryMode('automatic');
+        setIsResend(false);
+        setCopyOptions({});
+        setCopyDrafts({});
+      } catch (error) {
+        if (!active) return;
+        handleError(error, fallbackError);
+        setErrors([{ invoiceId: 'unknown', error: fallbackError }]);
+      } finally {
+        if (active) setLoadedSelection(selection);
       }
-      setSenderId(DEFAULT_SENDER_SELECTION);
-      setDeliveryMode('automatic');
-      setIsResend(false);
-      setCopyOptions({});
-      setCopyDrafts({});
-    } catch (error) {
-      const fallbackError = t('sendEmail.errors.loadRecipients', { defaultValue: 'Failed to load recipient info' });
-      handleError(error, fallbackError);
-      setErrors([{ invoiceId: 'unknown', error: fallbackError }]);
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+    void loadRecipientInfo();
+    return () => { active = false; };
+  }, [isOpen, invoiceIds, selection, algaPayLoading, algaPayEnabled, fallbackError]);
 
   const isAlgaPayDelivery = (recipient: InvoiceEmailRecipientInfo) =>
     algaPayEnabled
@@ -182,10 +193,13 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
   };
 
   const handleSend = async () => {
+    if (loading || submitting.current) return;
     const validRecipients = recipients.filter(r => r.recipientEmail && r.invoiceStatus !== 'cancelled');
+    if (!validRecipients.length) return;
     const copies = copyArgs(validRecipients);
     if (!copies) return;
 
+    submitting.current = true;
     setSending(true);
     const toastId = toast.loading(t('sendEmail.actions.sending', {
       count: validRecipients.length,
@@ -276,17 +290,20 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
       toast.dismiss(toastId);
       handleError(error, t('sendEmail.errors.sendFailed', { defaultValue: 'Failed to send emails' }));
     } finally {
+      submitting.current = false;
       setSending(false);
     }
   };
 
   const handleSchedule = async () => {
+    if (loading || submitting.current) return;
     const validRecipients = recipients.filter((r) => r.recipientEmail && r.invoiceStatus !== 'cancelled');
     const validInvoiceIds = validRecipients.map((r) => r.invoiceId);
     if (validInvoiceIds.length === 0) return;
     const copies = copyArgs(validRecipients);
     if (!copies) return;
 
+    submitting.current = true;
     setSending(true);
     const toastId = toast.loading(t('sendEmail.actions.scheduling', { defaultValue: 'Scheduling...' }));
     try {
@@ -315,6 +332,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
       toast.dismiss(toastId);
       handleError(error, t('sendEmail.errors.scheduleFailed', { defaultValue: 'Failed to schedule invoice email' }));
     } finally {
+      submitting.current = false;
       setSending(false);
     }
   };
@@ -361,7 +379,6 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
         )
       }
     >
-      <Form ref={formRef} id="send-invoice-email-form" onSubmit={() => void handleSend()}>
         {loading ? (
           <div className="flex items-center justify-center py-empty">
             <Loader2 className="h-8 w-8 animate-spin text-primary-500" />
@@ -370,7 +387,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
             </span>
           </div>
         ) : (
-          <>
+          <Form ref={formRef} id="send-invoice-email-form" onSubmit={() => void handleSend()}>
             {senders.length > 1 && (!algaPayEnabled || deliveryMode !== 'delegated') && (
               <FormField label={t('sendEmail.fields.from', { defaultValue: 'From' })}>
                 <CustomSelect
@@ -652,9 +669,8 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                 </span>
               </p>
             </div>
-          </>
+          </Form>
         )}
-      </Form>
     </Dialog>
   );
 };

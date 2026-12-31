@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useRef, useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -43,6 +43,7 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
   const [scopeServiceIds, setScopeServiceIds] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const saving = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [coverage, setCoverage] = useState<ServiceContractLineCoverage[]>([]);
   const [coverageUnscoped, setCoverageUnscoped] = useState(false);
@@ -156,6 +157,8 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
   const handleSubmit = async () => {
     const hoursNumber = Number(hours);
 
+    if (saving.current) return;
+    saving.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -182,6 +185,7 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
       console.error('Failed to grant hour block:', err);
       setError(t('grant.error', { defaultValue: 'Could not grant the hour block.' }));
     } finally {
+      saving.current = false;
       setSubmitting(false);
     }
   };
@@ -271,7 +275,7 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
         <FormField
           label={t('sell.scopeLabel', { defaultValue: 'Scope — services this block covers (empty = all labor)' })}
         >
-          <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-2">
+          <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-tile">
             {services.length === 0 ? (
               <p className="text-sm text-[rgb(var(--color-text-500))]">{t('sell.noServices', { defaultValue: 'No services available' })}</p>
             ) : (

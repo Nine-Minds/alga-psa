@@ -22,7 +22,7 @@ interface CreditDetailData {
 }
 
 export default function CreditDetailDialog({ creditId, clientName, onClose }: CreditDetailDialogProps) {
-  const { t } = useTranslation('msp/credits');
+  const { t, i18n } = useTranslation('msp/credits');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<CreditDetailData | null>(null);
@@ -92,11 +92,11 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
             />
             <DetailField
               label={t('columns.originalAmount', { defaultValue: 'Original amount' })}
-              value={formatCurrencyFromMinorUnits(Number(credit.amount), undefined, creditCurrency)}
+              value={formatCurrencyFromMinorUnits(Number(credit.amount), i18n.language, creditCurrency)}
             />
             <DetailField
               label={t('columns.remaining', { defaultValue: 'Remaining' })}
-              value={formatCurrencyFromMinorUnits(Number(credit.remaining_amount), undefined, creditCurrency)}
+              value={formatCurrencyFromMinorUnits(Number(credit.remaining_amount), i18n.language, creditCurrency)}
             />
             <DetailField
               label={t('columns.created', { defaultValue: 'Created' })}
@@ -144,7 +144,7 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
                     <tr key={tx.transaction_id} className="border-b border-[rgb(var(--color-border-200))]">
                       <td className="px-2 py-1">{tx.description || tx.type}</td>
                       <td className="px-2 py-1">{formatDateOnly(new Date(tx.created_at))}</td>
-                      <td className="px-2 py-1 text-right">{formatCurrencyFromMinorUnits(Number(tx.amount), undefined, creditCurrency)}</td>
+                      <td className="px-2 py-1 text-right">{formatCurrencyFromMinorUnits(Number(tx.amount), i18n.language, creditCurrency)}</td>
                     </tr>
                   ))}
                 </tbody>

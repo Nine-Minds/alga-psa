@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Form } from '@alga-psa/ui/components/Form';
@@ -24,6 +24,7 @@ export default function EditExpirationDialog({ block, onClose, onChanged }: Edit
 
   const [value, setValue] = useState<Date | undefined>(block?.expiration_date ? toCalendarDisplayDate(block.expiration_date) ?? undefined : undefined);
   const [error, setError] = useState<string | null>(null);
+  const saving = useRef(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Reset when a different block opens the dialog.
@@ -35,7 +36,8 @@ export default function EditExpirationDialog({ block, onClose, onChanged }: Edit
   }
 
   const handleSubmit = async () => {
-    if (!block) return;
+    if (!block || saving.current) return;
+    saving.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -51,6 +53,7 @@ export default function EditExpirationDialog({ block, onClose, onChanged }: Edit
       console.error('Failed to update hour block expiration:', err);
       setError(t('expiration.error', { defaultValue: 'Could not update the expiration.' }));
     } finally {
+      saving.current = false;
       setSubmitting(false);
     }
   };

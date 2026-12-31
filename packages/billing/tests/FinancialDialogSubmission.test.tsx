@@ -92,6 +92,20 @@ it('does not fall back to USD after a failed client lookup', async () => {
   expect(screen.getByText('Failed to load clients. Please try again.')).toBeTruthy();
 });
 
+it('blocks a transfer until the selected client currency is known', async () => {
+  const lookup = deferred<null>();
+  actions.getClientByIdForBilling.mockReturnValueOnce(lookup.promise);
+  const credit = { credit_id: 'credit', remaining_amount: 123456, currency_code: 'EUR' } as CreditRow;
+  render(<TransferCreditDialog credit={credit} onClose={vi.fn()} />);
+  click('Choose');
+  submit();
+  expect(actions.transferCreditToClient).not.toHaveBeenCalled();
+  await act(async () => lookup.resolve(null));
+  submit();
+  expect(actions.transferCreditToClient).not.toHaveBeenCalled();
+  expect(screen.getByText('Failed to load clients. Please try again.')).toBeTruthy();
+});
+
 it('shows the localized balance and links a currency mismatch to the target client', async () => {
   actions.getClientByIdForBilling.mockResolvedValueOnce({ default_currency_code: 'USD' });
   const credit = { credit_id: 'credit', remaining_amount: 123456, currency_code: 'EUR' } as CreditRow;

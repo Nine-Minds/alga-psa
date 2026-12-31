@@ -254,9 +254,14 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     };
   }, [dialogOpen]);
 
+  const saving = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+    if (saving.current) return;
+    saving.current = true;
+    setIsSaving(true);
     try {
       const normalizedPrices = prices
         .map((price, index) => {
@@ -353,6 +358,9 @@ if (isActionMessageError(createdService)) {
     } catch (error) {
       console.error('[QuickAddService] Error creating service:', error)
       setError(t('quickAddService.errors.create', { defaultValue: 'Failed to create service' }))
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
     }
   }
 
@@ -378,6 +386,7 @@ if (isActionMessageError(createdService)) {
         footer={
           <FormActions
             id="quick-add-service"
+            isSaving={isSaving}
             cancelId='cancel-button'
             saveId='save-button'
             mode="create"

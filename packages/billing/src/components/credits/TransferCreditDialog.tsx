@@ -44,7 +44,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
     }
   }, [credit]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { client: targetClient } = useBillingClient(targetClientId);
+  const { client: targetClient, isLoading: isClientLoading } = useBillingClient(targetClientId);
 
   const amountInMinorUnits = amount === undefined || !Number.isFinite(amount)
     ? 0
@@ -53,7 +53,8 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
   const currencyMismatch = targetClient && (targetClient.default_currency_code || 'USD') !== creditCurrency;
 
   const handleTransfer = async () => {
-    if (submitting.current || !credit || !targetClientId || amountInMinorUnits <= 0 || amountInMinorUnits > remaining) return;
+    if (submitting.current || !credit || !targetClientId || isClientLoading || !targetClient || currencyMismatch) return;
+    if (amountInMinorUnits <= 0 || amountInMinorUnits > remaining) return;
 
     submitting.current = true;
 
@@ -100,6 +101,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
           mode="create"
           saveLabel={t('transferDialog.confirm', { defaultValue: 'Transfer credit' })}
           isSaving={isSubmitting}
+          saveDisabled={isClientLoading}
           onCancel={onClose}
           form="transfer-credit-form"
         />
@@ -117,9 +119,11 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
               required
               error={!targetClientId
                 ? t('transferDialog.errors.selectClient', { defaultValue: 'Select a client to transfer to' })
-                : currencyMismatch
-                  ? t('transferDialog.hints.currencyMismatch', { defaultValue: 'Select a client that uses the same currency.' })
-                  : null}
+                : !isClientLoading && !targetClient
+                  ? t('addCredit.errors.loadClientsFailed', { defaultValue: 'Failed to load clients. Please try again.' })
+                  : currencyMismatch
+                    ? t('transferDialog.hints.currencyMismatch', { defaultValue: 'Select a client that uses the same currency.' })
+                    : null}
             >
               <div>
                 <ClientPicker
@@ -131,7 +135,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                   disabledClientIds={new Set([credit.client_id])}
                 />
                 {targetClientId && targetClient && !currencyMismatch && (
-                  <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                  <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
                     {t('transferDialog.hints.currencyMatch', { defaultValue: 'The selected client uses the same currency.' })}
                   </p>
                 )}
@@ -177,7 +181,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
             </FormField>
 
             <div className="bg-[rgb(var(--color-border-100))] p-tile rounded-md">
-              <div className="grid grid-cols-2 gap-2 text-sm">
+              <div className="grid grid-cols-2 gap-head text-sm">
                 <span className="text-[rgb(var(--color-text-500))]">
                   {t('transferDialog.impact.current', { defaultValue: 'Current remaining' })}:
                 </span>

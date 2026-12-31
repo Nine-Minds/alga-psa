@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFormFieldControl as nameField } from '@alga-psa/ui/components/FormFieldContext';
 
@@ -51,6 +51,42 @@ describe('SendInvoiceEmailDialog sender selection', () => {
     mocks.senders.mockResolvedValue({ senders: [{ sender_id: 'billing', email_address: 'billing@example.test', display_name: 'Billing' }, { sender_id: 'accounts', email_address: 'accounts@example.test', display_name: 'Accounts' }], effectiveSenderId: 'billing', effectiveSenderAddress: 'billing@example.test' });
     mocks.send.mockResolvedValue({ successCount: 1, failureCount: 0 });
     mocks.schedule.mockResolvedValue({ jobId: 'scheduled-job-1' });
+  });
+
+  it('drops old recipients during refresh and ignores late responses and duplicate submits', async () => {
+    const dialog = (id: string) => <SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={[id]} />;
+    const { rerender } = render(dialog('invoice-1'));
+    await screen.findByText('INV-1');
+    let finish!: (result: unknown) => void;
+    mocks.recipients.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    rerender(dialog('invoice-2'));
+    expect(document.querySelector('form')).toBeNull();
+    expect(screen.queryByText('INV-1')).toBeNull();
+    const result = (id: string) => ({
+      recipients: [{ invoiceId: id, invoiceNumber: id, recipientEmail: 'billing@example.test', copies: [] }],
+      errors: [],
+    });
+    mocks.recipients.mockResolvedValueOnce(result('invoice-3'));
+    rerender(dialog('invoice-3'));
+    await screen.findByText('invoice-3');
+    await act(async () => finish(result('invoice-2')));
+    mocks.send.mockClear().mockReturnValueOnce(new Promise(() => {}));
+    const form = document.querySelector('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    expect(mocks.send).toHaveBeenCalledWith(['invoice-3'], undefined, undefined);
+  });
+
+  it('does not send the previous selection after a failed refresh', async () => {
+    const { rerender } = render(<SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={['invoice-1']} />);
+    await screen.findByText('INV-1');
+    mocks.send.mockClear();
+    mocks.recipients.mockRejectedValueOnce(new Error('Unavailable'));
+    rerender(<SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={['invoice-2']} />);
+    await screen.findByText('sendEmail.errors.loadRecipients');
+    fireEvent.submit(document.querySelector('form')!);
+    expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it('renders a sender selector when multiple billing senders are selectable', async () => {

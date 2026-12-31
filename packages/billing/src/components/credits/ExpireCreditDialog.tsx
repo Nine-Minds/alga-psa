@@ -21,7 +21,7 @@ interface ExpireCreditDialogProps {
 
 export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDialogProps) {
   const creditCurrency = credit?.currency_code || 'USD';
-  const { t } = useTranslation('msp/credits');
+  const { t, i18n } = useTranslation('msp/credits');
   const router = useRouter();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
   }, [credit]);
 
   const handleExpire = async () => {
-    if (!credit) return;
+    if (!credit || isExpiring) return;
 
     setIsExpiring(true);
     setError(null);
@@ -89,21 +89,21 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
             <Alert variant="destructive">
               <AlertDescription>
                 {t('expireDialog.warning', {
-                  amount: formatCurrencyFromMinorUnits(Number(credit.remaining_amount), undefined, creditCurrency),
+                  amount: formatCurrencyFromMinorUnits(Number(credit.remaining_amount), i18n.language, creditCurrency),
                   defaultValue: 'The client loses the remaining {{amount}}. You can\'t undo this.',
                 })}
               </AlertDescription>
             </Alert>
 
-            <div className="grid grid-cols-2 gap-2 text-sm">
+            <div className="grid grid-cols-2 gap-head text-sm">
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('expireDialog.creditAmount', { defaultValue: 'Original' })}
               </span>
-              <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.amount), undefined, creditCurrency)}</span>
+              <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.amount), i18n.language, creditCurrency)}</span>
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('expireDialog.remainingAmount', { defaultValue: 'Remaining' })}
               </span>
-              <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.remaining_amount), undefined, creditCurrency)}</span>
+              <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.remaining_amount), i18n.language, creditCurrency)}</span>
             </div>
 
             <FormField label={t('expireDialog.reasonLabel', { defaultValue: 'Reason' })}>

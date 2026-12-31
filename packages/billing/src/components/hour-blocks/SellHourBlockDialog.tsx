@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useRef, useEffect, useMemo, useState } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -48,6 +48,7 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
   const [scopeServiceIds, setScopeServiceIds] = useState<Set<string>>(new Set());
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const saving = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [coverage, setCoverage] = useState<ServiceContractLineCoverage[]>([]);
   const [coverageUnscoped, setCoverageUnscoped] = useState(false);
@@ -167,6 +168,8 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
 
   const handleSubmit = async () => {
 
+    if (saving.current) return;
+    saving.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -196,6 +199,7 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
       console.error('Failed to create hour block purchase:', err);
       setError(t('sell.invoiceError', { defaultValue: 'Could not create the block purchase invoice.' }));
     } finally {
+      saving.current = false;
       setSubmitting(false);
     }
   };
@@ -286,7 +290,7 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
         <FormField
           label={t('sell.scopeLabel', { defaultValue: 'Scope — services this block covers (empty = all labor)' })}
         >
-          <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-2">
+          <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-tile">
             {services.length === 0 ? (
               <p className="text-sm text-[rgb(var(--color-text-500))]">{t('sell.noServices', { defaultValue: 'No services available' })}</p>
             ) : (

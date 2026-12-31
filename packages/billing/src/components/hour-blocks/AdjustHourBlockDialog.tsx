@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
@@ -28,6 +28,7 @@ export default function AdjustHourBlockDialog({ block, onClose, onChanged }: Adj
   const [deltaHours, setDeltaHours] = useState<string>('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const saving = useRef(false);
   const [submitting, setSubmitting] = useState(false);
 
   const currentRemainingHours = block ? Number(block.remaining_minutes) / 60 : 0;
@@ -36,6 +37,8 @@ export default function AdjustHourBlockDialog({ block, onClose, onChanged }: Adj
     if (!block) return;
     const deltaMinutes = Math.round(Number(deltaHours) * 60);
 
+    if (saving.current) return;
+    saving.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -53,6 +56,7 @@ export default function AdjustHourBlockDialog({ block, onClose, onChanged }: Adj
       console.error('Failed to adjust hour block:', err);
       setError(t('adjust.error', { defaultValue: 'Could not adjust the hour block.' }));
     } finally {
+      saving.current = false;
       setSubmitting(false);
     }
   };

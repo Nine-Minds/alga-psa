@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Label } from '@alga-psa/ui/components/Label';
 import { useRouter } from 'next/navigation';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -21,7 +20,7 @@ interface EditCreditExpirationDialogProps {
 
 export default function EditCreditExpirationDialog({ credit, onClose }: EditCreditExpirationDialogProps) {
   const creditCurrency = credit?.currency_code || 'USD';
-  const { t } = useTranslation('msp/credits');
+  const { t, i18n } = useTranslation('msp/credits');
   const router = useRouter();
   const [expirationDate, setExpirationDate] = useState<Date | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -34,18 +33,12 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
     }
   }, [credit]);
 
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const pastDate = expirationDate && expirationDate < today;
+
   const handleSave = async () => {
-    if (!credit) return;
-
-    if (expirationDate) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (expirationDate < today) {
-        setError(t('expirationDialog.pastDateError', { defaultValue: 'Expiration date cannot be in the past' }));
-        return;
-      }
-    }
-
+    if (!credit || isSaving || pastDate) return;
     setIsSaving(true);
     setError(null);
 
@@ -91,15 +84,15 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
       <Form id="edit-credit-expiration-form" onSubmit={() => void handleSave()} error={error}>
         {credit && (
           <div className="space-y-field">
-            <div className="grid grid-cols-2 gap-2 text-sm">
+            <div className="grid grid-cols-2 gap-head text-sm">
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('expirationDialog.creditAmount', { defaultValue: 'Original' })}
               </span>
-              <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.amount), undefined, creditCurrency)}</span>
+              <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.amount), i18n.language, creditCurrency)}</span>
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('expirationDialog.remainingAmount', { defaultValue: 'Remaining' })}
               </span>
-              <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.remaining_amount), undefined, creditCurrency)}</span>
+              <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.remaining_amount), i18n.language, creditCurrency)}</span>
               <span className="text-[rgb(var(--color-text-500))]">
                 {t('expirationDialog.currentExpiration', { defaultValue: 'Current expiration' })}
               </span>
@@ -112,6 +105,7 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
 
             <FormField
               label={t('expirationDialog.newExpirationDate', { defaultValue: 'New expiration date' })}
+              error={pastDate ? t('expirationDialog.pastDateError', { defaultValue: 'Expiration date cannot be in the past' }) : null}
               help={t('expirationDialog.clearHint', { defaultValue: 'Clear the date to remove the expiration.' })}
             >
               <DatePicker

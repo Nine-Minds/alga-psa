@@ -19,6 +19,9 @@ const mocks = vi.hoisted(() => ({
   sendInvoiceEmailAction: vi.fn(),
 }));
 
+vi.mock('@alga-psa/email/senderActions', () => ({
+  listSelectableSenders: async () => ({ senders: [], effectiveSenderAddress: 'info@nineminds.com' }),
+}));
 vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({
   getInvoiceEmailRecipientAction: mocks.getInvoiceEmailRecipientAction,
   sendInvoiceEmailAction: mocks.sendInvoiceEmailAction,

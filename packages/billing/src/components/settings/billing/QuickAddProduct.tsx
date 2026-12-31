@@ -2,7 +2,7 @@
 
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
 
@@ -551,7 +551,13 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
     onClose();
   };
 
+  const saving = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
+
   const handleSubmit = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    setIsSaving(true);
     try {
       const primary = formPrices[0];
 
@@ -654,6 +660,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           ? t('quickAddProduct.errors.update', { defaultValue: 'Failed to update product' })
           : t('quickAddProduct.errors.create', { defaultValue: 'Failed to create product' })
       );
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
     }
   };
 
@@ -736,7 +745,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-destructive hover:text-destructive hover:bg-destructive/10 px-2"
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
                   onClick={() => {
                     const next = prices.filter((_, i) => i !== index);
                     setPrices(next);
@@ -782,6 +791,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
       footer={
         <FormActions
           id="quick-add-product"
+          isSaving={isSaving}
           cancelId="quick-add-product-cancel-button"
           saveId="quick-add-product-submit-button"
           mode={isEditMode ? 'edit' : 'create'}
@@ -1108,54 +1118,47 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                       label={t('quickAddProduct.fields.inventory.assetRole', {
                         defaultValue: 'Asset role',
                       })}
+                      help={inv.is_serialized && inv.asset_role !== 'none' && t('quickAddProduct.fields.inventory.assetRoleSerializedHint', {
+                        defaultValue: 'Product checkouts from client stock pools are only supported for non-serialized products.',
+                      })}
                     >
-                      <div className="space-y-head">
-                        <CustomSelect
-                          id="quick-add-product-asset-role"
-                          options={[
-                            {
-                              value: 'none',
-                              label: t('quickAddProduct.fields.inventory.assetRoleNone', {
-                                defaultValue: 'None',
-                              }),
-                            },
-                            {
-                              value: 'accessory',
-                              label: t('quickAddProduct.fields.inventory.assetRoleAccessory', {
-                                defaultValue: 'Accessory',
-                              }),
-                            },
-                            {
-                              value: 'consumable',
-                              label: t('quickAddProduct.fields.inventory.assetRoleConsumable', {
-                                defaultValue: 'Consumable',
-                              }),
-                            },
-                            {
-                              value: 'component',
-                              label: t('quickAddProduct.fields.inventory.assetRoleComponent', {
-                                defaultValue: 'Component',
-                              }),
-                            },
-                          ]}
-                          value={inv.asset_role}
-                          onValueChange={(value) => {
-                            const role = (PRODUCT_ASSET_ROLES as readonly string[]).includes(value)
-                              ? (value as ProductAssetRole)
-                              : 'none';
-                            setInv((prev) => ({ ...prev, asset_role: role }));
-                            persistInventoryPatch({ asset_role: role });
-                          }}
-                        />
-                        {inv.is_serialized && inv.asset_role !== 'none' && (
-                          <p className="text-xs text-muted-foreground">
-                            {t('quickAddProduct.fields.inventory.assetRoleSerializedHint', {
-                              defaultValue:
-                                'Product checkouts from client stock pools are only supported for non-serialized products.',
-                            }) }
-                          </p>
-                        )}
-                      </div>
+                      <CustomSelect
+                        id="quick-add-product-asset-role"
+                        options={[
+                          {
+                            value: 'none',
+                            label: t('quickAddProduct.fields.inventory.assetRoleNone', {
+                              defaultValue: 'None',
+                            }),
+                          },
+                          {
+                            value: 'accessory',
+                            label: t('quickAddProduct.fields.inventory.assetRoleAccessory', {
+                              defaultValue: 'Accessory',
+                            }),
+                          },
+                          {
+                            value: 'consumable',
+                            label: t('quickAddProduct.fields.inventory.assetRoleConsumable', {
+                              defaultValue: 'Consumable',
+                            }),
+                          },
+                          {
+                            value: 'component',
+                            label: t('quickAddProduct.fields.inventory.assetRoleComponent', {
+                              defaultValue: 'Component',
+                            }),
+                          },
+                        ]}
+                        value={inv.asset_role}
+                        onValueChange={(value) => {
+                          const role = (PRODUCT_ASSET_ROLES as readonly string[]).includes(value)
+                            ? (value as ProductAssetRole)
+                            : 'none';
+                          setInv((prev) => ({ ...prev, asset_role: role }));
+                          persistInventoryPatch({ asset_role: role });
+                        }}
+                      />
                     </FormField>
 
                     {assetCheckoutEnabled && inv.asset_role !== 'none' && inv.asset_role !== 'component' && (

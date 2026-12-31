@@ -318,6 +318,8 @@ describe('QuickAddService tax selection', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'USD' }));
     fillRequiredFields('150');
     expectSavedPrice('USD');
+    submitForm();
+    expect(mocks.createService).toHaveBeenCalledTimes(1);
 
     await resolveDefault();
     expect(document.getElementById('price-currency-0')?.textContent).toContain('USD');
