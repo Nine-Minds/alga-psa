@@ -162,7 +162,7 @@ export default defineConfig({
     'billingClients/templateClone': 'billingClients/templateClone.ts',
     'billingClients/bundledServiceRateError': 'billingClients/bundledServiceRateError.ts',
     'billingClients/bundledServiceRateRule': 'billingClients/bundledServiceRateRule.ts',
-    'billingClients/clonedBundleCatalogRates': 'billingClients/clonedBundleCatalogRates.ts',
+    'billingClients/clonedBundleCatalogSnapshots': 'billingClients/clonedBundleCatalogSnapshots.ts',
     'billingClients/publishedCatalogPrices': 'billingClients/publishedCatalogPrices.ts',
     'billingClients/templateAmounts': 'billingClients/templateAmounts.ts',
     'billingClients/ticketProjectAttribution': 'billingClients/ticketProjectAttribution.ts',

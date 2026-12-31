@@ -18,8 +18,8 @@ import { ContractLineService } from '../../lib/api/services/ContractLineService'
 // A bundle is priced by its contract line, so billing never reads a bundled
 // service's own custom rate. Every real write path refuses to store one that no
 // billed price sits above, and leaves nothing behind when it does. A template
-// that only snapshots catalog prices is not such a price: cloning it saves the
-// price billing would use as each member's base_rate.
+// that only snapshots catalog prices is not such a price: cloning it clears the
+// snapshots and stores nothing in their place, so the line follows the catalog.
 
 let db: Knex;
 let tenantId: string;
@@ -286,38 +286,38 @@ function assignTemplate(
   } as any, context()) as Promise<any>;
 }
 
-/** What each bundled member of the line is priced at, by service. */
-async function memberRates(lineId: string, serviceIds: string[]) {
-  return Promise.all(serviceIds.map(async (serviceId) => {
-    const config = await table('contract_line_service_configuration')
-      .where({ contract_line_id: lineId, service_id: serviceId }).first();
-    const fixed = await table('contract_line_service_fixed_config').where({ config_id: config.config_id }).first();
-    const stored = await member(lineId, serviceId);
-    // No ignored snapshot is left beside the price that is billed.
-    expect([stored.customRate, stored.membershipRate]).toEqual([null, null]);
-    return fixed ? [Number(fixed.base_rate), fixed.base_rate_basis] : null;
-  }));
+/** Nothing fixes the bundle's price: no line rate, member custom rate or base_rate. */
+async function expectFollowsCatalog(lineId: string, serviceIds: string[]) {
+  const line = await table('contract_lines').where({ contract_line_id: lineId }).first();
+  expect(line.custom_rate).toBeNull();
+  for (const serviceId of serviceIds) {
+    expect(await member(lineId, serviceId))
+      .toMatchObject({ exists: true, customRate: null, membershipRate: null, baseRate: null });
+  }
 }
 
-/** A client the billing engine can invoice, with January's arrears window. */
+/** A client the billing engine can invoice for January and February, in arrears. */
 async function billableClient() {
   const id = (await createSeatClient(db, tenantId)).clientId;
   await ensureDefaultBillingSettings({ db, tenantId, clientId: id } as any);
-  const cycles = [['2026-01-01', '2026-02-01'], ['2026-02-01', '2026-03-01']];
-  let cycleId = '';
-  for (const [start, end] of cycles) {
-    cycleId = uuidv4();
+  const months = [['2026-01-01', '2026-02-01'], ['2026-02-01', '2026-03-01'], ['2026-03-01', '2026-04-01']];
+  const cycles: Array<{ id: string; start: string; end: string }> = [];
+  for (const [start, end] of months) {
+    const cycleId = uuidv4();
     await seedBillingCycle(db, tenantId, {
       billing_cycle_id: cycleId, tenant: tenantId, client_id: id, billing_cycle: 'monthly',
       effective_date: `${start}T00:00:00Z`, period_start_date: `${start}T00:00:00Z`,
       period_end_date: `${end}T00:00:00Z`, created_at: db.fn.now(), updated_at: db.fn.now(),
     });
+    cycles.push({ id: cycleId, start, end });
   }
-  return { clientId: id, cycleId };
+  return { clientId: id, cycles };
 }
 
-async function invoiced(billed: { clientId: string; cycleId: string }) {
-  const result = await new BillingEngine().calculateBilling(billed.clientId, '2026-02-01', '2026-03-01', billed.cycleId);
+/** The fixed charges of the invoice for January (run in February) or February (run in March). */
+async function invoiced(billed: Awaited<ReturnType<typeof billableClient>>, serviceMonth: 'january' | 'february' = 'january') {
+  const cycle = billed.cycles[serviceMonth === 'january' ? 1 : 2];
+  const result = await new BillingEngine().calculateBilling(billed.clientId, cycle.start, cycle.end, cycle.id);
   const fixed = result.charges.filter((charge) => charge.type === 'fixed') as any[];
   return {
     blockers: (result.fixedLineBlockers ?? []).map((blocker: any) => blocker.code),
@@ -597,7 +597,7 @@ describe('a custom rate only on a bundled service is refused by every writer', (
       return { run, lineId, before };
     }
 
-    it.each([['shared'], ['billing']])('%s cloneTemplateContractLine saves catalog prices, refuses a chosen price, and leaves priced lines alone', async (copy) => {
+    it.each([['shared'], ['billing']])('%s cloneTemplateContractLine clears catalog snapshots, refuses a chosen price, and leaves priced lines alone', async (copy) => {
       const clone = (copy === 'shared'
         ? sharedClone.cloneTemplateContractLine
         : billingClone.cloneTemplateContractLine) as typeof sharedClone.cloneTemplateContractLine;
@@ -605,10 +605,9 @@ describe('a custom rate only on a bundled service is refused by every writer', (
       // A template that only follows the catalog stores the catalog price as each
       // member's custom_rate, with no line rate.
       const following = await newTemplate();
-      const saved = await cloneWith(clone, following.templateId, following.templateLineId, null);
-      await saved.run;
-      expect(await memberRates(saved.lineId, [serviceA, serviceB]))
-        .toEqual([[15000, 'per_unit'], [5000, 'per_unit']]);
+      const cleared = await cloneWith(clone, following.templateId, following.templateLineId, null);
+      await cleared.run;
+      await expectFollowsCatalog(cleared.lineId, [serviceA, serviceB]);
 
       // One chosen price among catalog ones refuses the whole line, and is named.
       const custom = await newTemplate();
@@ -646,9 +645,7 @@ describe('a custom rate only on a bundled service is refused by every writer', (
       const assigned = await billableClient();
       const host = await newContract(template.templateId, assigned.clientId);
       const line = await assignTemplate(template.templateLineId, host, assigned.clientId);
-      expect(await memberRates(line.contract_line_id, ids)).toEqual([
-        [15000, 'per_unit'], [5000, 'per_unit'], [2500, 'per_unit'], [-1000, 'per_unit'],
-      ]);
+      await expectFollowsCatalog(line.contract_line_id, ids);
 
       // The control: same services and terms, no stored member price.
       const control = await billableClient();
@@ -666,9 +663,14 @@ describe('a custom rate only on a bundled service is refused by every writer', (
       const expected = await invoiced(control);
       expect(expected.total).toBe(15000 + 3 * 5000 + 2 * 2500 - 1000);
       expect(await invoiced(assigned)).toEqual(expected);
+
+      await addPrice(a, 18000, '2026-02-01');
+      const raised = await invoiced(control, 'february');
+      expect(raised.total).toBe(expected.total + 3000);
+      expect(await invoiced(assigned, 'february')).toEqual(raised);
     });
 
-    it('keeps a line billing has no price for blocked, instead of saving a $0 price', async () => {
+    it('keeps a line billing has no price for blocked', async () => {
       const [unpriced] = await newServices([0]);
       await table('service_prices').where({ service_id: unpriced }).delete();
       await setFixedModeDefault(unpriced, 900);
@@ -678,51 +680,38 @@ describe('a custom rate only on a bundled service is refused by every writer', (
       const line = await assignTemplate(
         template.templateLineId, await newContract(template.templateId, billed.clientId), billed.clientId,
       );
-      expect(await memberRates(line.contract_line_id, [unpriced])).toEqual([null]);
+      await expectFollowsCatalog(line.contract_line_id, [unpriced]);
       expect(await invoiced(billed)).toEqual({ blockers: ['FIXED_LINE_RATE_UNRESOLVED'], total: 0, byService: {} });
     });
 
-    it('takes a template written before a price change, at the price of the first billed period', async () => {
+    it('takes a template written before a price change, at the price in force for the period', async () => {
       const [changed] = await newServices([15000]);
       const template = await newTemplate(undefined, [{ service_id: changed, quantity: 1 }]);
       await addPrice(changed, 18000, '2025-06-01');
-      const rateFor = async (startDate: string) => {
-        const line = await assignTemplate(
-          template.templateLineId, await newContract(template.templateId, clientId, startDate),
-        );
-        return memberRates(line.contract_line_id, [changed]);
-      };
 
-      expect(await rateFor('2026-01-01')).toEqual([[18000, 'per_unit']]);
-      // Backdated: billing prices the first period with the price of that date.
-      expect(await rateFor('2025-01-01')).toEqual([[15000, 'per_unit']]);
+      const billed = await billableClient();
+      const line = await assignTemplate(
+        template.templateLineId, await newContract(template.templateId, billed.clientId), billed.clientId,
+      );
+      await expectFollowsCatalog(line.contract_line_id, [changed]);
+      expect((await invoiced(billed)).total).toBe(18000);
     });
 
-    it("dates a draft assignment's price from its own start", async () => {
-      const [changed] = await newServices([15000]);
-      const template = await newTemplate(undefined, [{ service_id: changed, quantity: 1 }]);
-      await addPrice(changed, 18000, '2025-06-01');
-      const host = await newContract(template.templateId, clientId, '2025-01-01');
-      await table('client_contracts').where({ client_contract_id: host.clientContractId }).update({ is_active: false });
+    it('takes a legacy default_rate only where billing falls back to it', async () => {
+      const [legacy] = await newServices([15000]);
+      await table('service_prices').where({ service_id: legacy }).delete();
+      await table('service_catalog').where({ service_id: legacy }).update({ default_rate: 7000 });
+      const template = await newTemplate(undefined, [{ service_id: legacy, quantity: 1 }]);
+      await setTemplateMemberRate(template.templateLineId, legacy, 7000);
+      await addPrice(legacy, 18000, '2025-06-01');
+      const assign = async (startDate: string) => assignTemplate(
+        template.templateLineId, await newContract(template.templateId, clientId, startDate),
+      );
 
-      const line = await assignTemplate(template.templateLineId, host);
-      expect(await memberRates(line.contract_line_id, [changed])).toEqual([[15000, 'per_unit']]);
-    });
-
-    it('dates the price from what the contract is already billed through', async () => {
-      const [changed] = await newServices([15000]);
-      const template = await newTemplate(undefined, [{ service_id: changed, quantity: 1 }]);
-      await addPrice(changed, 18000, '2025-06-01');
-      const billedClient = (await createSeatClient(db, tenantId)).clientId;
-      const host = await newContract(template.templateId, billedClient, '2025-01-01');
-      const earlier = await newLine({ contractId: host.contractId, rate: 1000 });
-      await syncPeriods(earlier);
-      expect(await table('recurring_service_periods')
-        .where({ obligation_id: earlier }).where('service_period_start', '<', '2025-08-01')
-        .update({ lifecycle_state: 'billed' })).toBeGreaterThan(0);
-
-      const line = await assignTemplate(template.templateLineId, host, billedClient);
-      expect(await memberRates(line.contract_line_id, [changed])).toEqual([[18000, 'per_unit']]);
+      // Backdated to before the first dated price, billing uses default_rate.
+      const line = await assign('2025-01-01');
+      await expectFollowsCatalog(line.contract_line_id, [legacy]);
+      await expectRefusedThrow(assign('2026-01-01'));
     });
 
     it('API assignment refuses a chosen member price with nothing left behind, and allows priced lines', async () => {
@@ -741,22 +730,65 @@ describe('a custom rate only on a bundled service is refused by every writer', (
       await (await assign(undefined, { custom_rate: 20000 })).run;
     });
 
-    const addLine = (templateLineId: string, host: { clientContractId: string }) =>
+    /**
+     * Invoices January at the old prices, raises one price from February and
+     * expects the February invoice to follow it.
+     */
+    async function expectCatalogChangeBilled(
+      billed: Awaited<ReturnType<typeof billableClient>>,
+      lineId: string,
+      [first, second]: string[],
+    ) {
+      await expectFollowsCatalog(lineId, [first, second]);
+      expect(await invoiced(billed)).toEqual({
+        blockers: [], total: 20000, byService: { [first]: 15000, [second]: 5000 },
+      });
+      await addPrice(first, 18000, '2026-02-01');
+      expect(await invoiced(billed, 'february')).toEqual({
+        blockers: [], total: 23000, byService: { [first]: 18000, [second]: 5000 },
+      });
+    }
+
+    async function followingTemplate() {
+      const ids = await newServices([15000, 5000]);
+      const template = await newTemplate(undefined, ids.map((service_id) => ({ service_id, quantity: 1 })));
+      return { ...template, ids };
+    }
+
+    it('API assignment follows a later catalog change, and the renewal clone accepts the line', async () => {
+      const template = await followingTemplate();
+      const billed = await billableClient();
+      const line = await assignTemplate(
+        template.templateLineId, await newContract(template.templateId, billed.clientId), billed.clientId,
+      );
+      await expectCatalogChangeBilled(billed, line.contract_line_id, template.ids);
+
+      const renewal = await newContract(null, billed.clientId, '2027-01-01');
+      await db.transaction((trx) =>
+        repository.cloneContractLineToContract(trx, tenantId, line.contract_line_id, renewal.contractId, {}));
+      const copy = await table('contract_lines').where({ contract_id: renewal.contractId }).first();
+      await expectFollowsCatalog(copy.contract_line_id, template.ids);
+    });
+
+    const addLine = (templateLineId: string, host: { clientContractId: string }, forClient = clientId) =>
       clientLineActions.addClientContractLine({
-        client_id: clientId,
+        client_id: forClient,
         client_contract_id: host.clientContractId,
         contract_line_id: templateLineId,
         start_date: '2026-01-01',
       } as any);
 
-    it('addClientContractLine saves catalog prices, and returns the refusal with nothing left behind', async () => {
-      const template = await newTemplate();
-      const accepted = await newContract(template.templateId);
-      expect(await addLine(template.templateLineId, accepted)).toBeUndefined();
-      const created = await table('contract_lines').where({ contract_id: accepted.contractId }).first();
-      expect(await memberRates(created.contract_line_id, [serviceA, serviceB]))
-        .toEqual([[15000, 'per_unit'], [5000, 'per_unit']]);
+    it('addClientContractLine follows a later catalog change', async () => {
+      const template = await followingTemplate();
+      const billed = await billableClient();
+      const host = await newContract(template.templateId, billed.clientId);
+      expect(await addLine(template.templateLineId, host, billed.clientId)).toBeUndefined();
+      const created = await table('contract_lines').where({ contract_id: host.contractId }).first();
+      await expectCatalogChangeBilled(billed, created.contract_line_id, template.ids);
+    });
 
+    it('addClientContractLine returns the refusal with nothing left behind', async () => {
+      const template = await newTemplate();
       await setTemplateMemberRate(template.templateLineId, serviceA, 4321);
       const host = await newContract(template.templateId);
       const before = await footprint();
@@ -764,20 +796,22 @@ describe('a custom rate only on a bundled service is refused by every writer', (
       expect(await footprint()).toEqual(before);
     });
 
-    it('applyContractToClient saves catalog prices, and returns the refusal with nothing left behind', async () => {
-      const hostFor = async (templateLineId: string, templateId: string) => {
-        const host = await newContract(templateId);
-        await table('contract_lines').where({ contract_line_id: templateLineId })
-          .update({ contract_id: host.contractId, custom_rate: null });
-        return host;
-      };
+    const hostFor = async (templateLineId: string, templateId: string, forClient = clientId) => {
+      const host = await newContract(templateId, forClient);
+      await table('contract_lines').where({ contract_line_id: templateLineId })
+        .update({ contract_id: host.contractId, custom_rate: null });
+      return host;
+    };
 
-      const following = await newTemplate();
-      const host = await hostFor(following.templateLineId, following.templateId);
+    it('applyContractToClient follows a later catalog change', async () => {
+      const template = await followingTemplate();
+      const billed = await billableClient();
+      const host = await hostFor(template.templateLineId, template.templateId, billed.clientId);
       expect(await clientContractActions.applyContractToClient(host.clientContractId)).toBeUndefined();
-      expect(await memberRates(following.templateLineId, [serviceA, serviceB]))
-        .toEqual([[15000, 'per_unit'], [5000, 'per_unit']]);
+      await expectCatalogChangeBilled(billed, template.templateLineId, template.ids);
+    });
 
+    it('applyContractToClient returns the refusal with nothing left behind', async () => {
       const custom = await newTemplate();
       await setTemplateMemberRate(custom.templateLineId, serviceA, 4321);
       const refusedHost = await hostFor(custom.templateLineId, custom.templateId);
