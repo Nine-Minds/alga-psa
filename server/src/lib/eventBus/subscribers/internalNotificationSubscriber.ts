@@ -13,6 +13,7 @@ import {
   EventType, BaseEvent, EventSchemas, TicketCreatedEvent, TicketUpdatedEvent, TicketClosedEvent, TicketAssignedEvent, TicketAdditionalAgentAssignedEvent, TicketCommentAddedEvent, TicketCommentUpdatedEvent, ProjectCreatedEvent, ProjectAssignedEvent, ProjectTaskAssignedEvent, ProjectTaskAdditionalAgentAssignedEvent, TaskCommentAddedEvent, TaskCommentUpdatedEvent, InvoiceGeneratedEvent, MessageSentEvent, UserMentionedInDocumentEvent, AppointmentRequestCreatedEvent, AppointmentRequestApprovedEvent, AppointmentRequestDeclinedEvent, AppointmentRequestCancelledEvent, CalendarShareGrantedEvent, ProjectMilestoneReadyEvent, ProjectBudgetThresholdReachedEvent, ProjectBudgetExceededEvent, CheckoutDeclinedEvent, AssetCheckinDueEvent
 } from '@alga-psa/event-bus/events';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions';
+import { getUserLocale } from '@alga-psa/notifications/actions/internal-notification-actions/createNotificationCore';
 import logger from '@alga-psa/core/logger';
 import { getConnection } from '../../db/db';
 import { resolveEffectiveTimeZone, normalizeIanaTimeZone, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
@@ -3888,8 +3889,9 @@ async function handleCalendarShareGranted(event: CalendarShareGrantedEvent): Pro
     const ownerName = owner
       ? `${owner.first_name ?? ''} ${owner.last_name ?? ''}`.trim() || owner.username
       : 'A colleague';
-    const locale = (await getTenantDefaultLocale(tenantId, 'internal')) || 'en';
-    const labels = CALENDAR_ACCESS_LEVEL_LABELS[locale.split('-')[0]] ?? CALENDAR_ACCESS_LEVEL_LABELS.en;
+    // Same resolver as the template, so the label and its sentence share the grantee's language.
+    const locale = await withTransaction(db, (trx: Knex.Transaction) => getUserLocale(trx, tenantId, granteeId));
+    const labels = CALENDAR_ACCESS_LEVEL_LABELS[locale] ?? CALENDAR_ACCESS_LEVEL_LABELS.en;
 
     await createNotificationFromTemplateInternal(db, {
       tenant: tenantId,
