@@ -8,6 +8,7 @@ import type {
 import { AdjustmentQuoteError, minor, sumMinor } from '@alga-psa/billing/services/algapay/adjustmentQuoteCalculation';
 import type { ExternalEntityMappingRow } from '@alga-psa/billing/services/accountingSync/syncMappingLedger';
 import { adjustmentStepMappings, usableAdjustmentMapping } from './adjustmentDelivery';
+import { hasPendingDeletion } from './adjustmentInboundEvidence';
 
 function exactMinor(value: unknown): number {
   return minor(value, 'reconciliation', Number.MIN_SAFE_INTEGER);
@@ -81,7 +82,7 @@ async function peerCreditSteps(
           record.binding.targetRealm === draw.target_realm && record.binding.organisationId === operation.target_organisation_id &&
           record.binding.adapterType === operation.adapter_type && record.remoteId === saved.remote_id &&
           record.step === step && record.reference === reference && record.effectId === draw.effect_id &&
-          links.length === 1 && usableAdjustmentMapping(links[0], record);
+          links.length === 1 && usableAdjustmentMapping(links[0], record) && !await hasPendingDeletion(conn, record);
         steps.push({
           ...activity, remoteId: verified ? saved.remote_id : null, deltaMinor: verified ? 0 : deltaMinor,
           lastAttempt: null, uncertain: !verified,
