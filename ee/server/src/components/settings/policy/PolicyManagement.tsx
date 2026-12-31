@@ -661,6 +661,7 @@ export default function PolicyManagement() {
   };
 
   const handleCreateBundle = async (): Promise<void> => {
+    if (creatingBundle) return;
     const trimmedName = newBundleName.trim();
     if (!trimmedName) {
       setError(t('policyManagement.errors.bundleNameRequired'));

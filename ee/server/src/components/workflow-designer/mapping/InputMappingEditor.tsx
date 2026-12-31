@@ -1143,6 +1143,7 @@ const FixedValueEditorShell: React.FC<{
   const openDialog = () => setIsDialogOpen(true);
   const closeDialog = () => setIsDialogOpen(false);
   const applyDialogValue = () => {
+    if (disabled) return;
     onChange(draftValue);
     closeDialog();
   };

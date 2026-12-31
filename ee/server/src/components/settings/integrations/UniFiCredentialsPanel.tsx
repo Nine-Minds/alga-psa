@@ -121,6 +121,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
   };
 
   const handleReplace = () => {
+    if (isWorking) return;
     if (!replacing) return;
     startWorking(async () => {
       const result = await replaceUniFiCredentialKey({
@@ -140,6 +141,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
   };
 
   const handleRename = () => {
+    if (isWorking) return;
     if (!renaming) return;
     startWorking(async () => {
       const result = await updateUniFiCredential({ credentialId: renaming.credentialId, label: renameValue });

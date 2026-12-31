@@ -69,7 +69,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
   const complete = open.length > 0 && open.every((entry) => choices[entry.item]) && (!losing || Boolean(lossReason));
 
   async function apply() {
-    if (!view || !complete || busy) return;
+    if (!view || !complete || busy || open.length === 0) return;
     setBusy(true);
     setError(null);
     try {

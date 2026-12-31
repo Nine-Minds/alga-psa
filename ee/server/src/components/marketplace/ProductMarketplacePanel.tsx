@@ -247,6 +247,7 @@ export default function ProductMarketplacePanel({
 
   const handleLinkOfferSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     try {
       const authority =
@@ -289,6 +290,7 @@ export default function ProductMarketplacePanel({
 
   const handleManualCostSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     if (!manualCostOffer) return;
     if (manualUnitCost === undefined || manualUnitCost < 0) {
       toast.error(t('marketplace.product.errors.invalidCost', { defaultValue: 'Enter a non-negative unit cost.' }));

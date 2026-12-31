@@ -1027,6 +1027,7 @@ export default function WorkflowScheduleDialog({
   };
 
   const handleSave = async () => {
+    if (isSaving || dialogBusy) return;
     const payload = parsePayloadForSubmit();
     if (!payload || !canSave || !selectedWorkflowId) {
       return;

@@ -55,7 +55,7 @@ export function EntraDirectConsentDialog({
       footer={footer}
     >
       <DialogContent>
-        <Form id="entra-direct-consent-dialog-form" onSubmit={() => void (onConfirm)()}>
+        <Form id="entra-direct-consent-dialog-form" onSubmit={() => { if (busy) return; void onConfirm(); }}>
         <DialogHeader>
 
           <DialogDescription>

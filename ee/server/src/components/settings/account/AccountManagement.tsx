@@ -688,6 +688,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
    * if Apple hasn't registered the change yet.
    */
   const handleRetryIapUpgradeAfterAutoRenewOff = async () => {
+    if (startingIapUpgrade) return;
     setShowIapAutoRenewModal(false);
     setIapAutoRenewExpiresAt(null);
     await handleStartIapUpgrade(iapUpgradeTargetTier);

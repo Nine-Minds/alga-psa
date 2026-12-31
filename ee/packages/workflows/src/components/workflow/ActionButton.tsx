@@ -52,6 +52,7 @@ export function ActionButton({
   
   // Execute the action
   const executeAction = async () => {
+    if (isProcessing) return;
     setIsProcessing(true);
     try {
       await onClick(action.id);

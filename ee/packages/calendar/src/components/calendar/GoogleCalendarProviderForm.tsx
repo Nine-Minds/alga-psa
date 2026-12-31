@@ -244,7 +244,10 @@ export function GoogleCalendarProviderForm({
   return (
     <Form
       id="google-calendar-provider-form"
-      onSubmit={form.handleSubmit(onSubmit)}
+      onSubmit={(event) => {
+        if (isSubmitting || oauthStatus === 'authorizing') return;
+        void form.handleSubmit(onSubmit)(event);
+      }}
       error={form.formState.errors.root?.message}
     >
       <FormSection

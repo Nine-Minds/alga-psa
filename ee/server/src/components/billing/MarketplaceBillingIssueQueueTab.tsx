@@ -435,6 +435,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
   const handleSubmitReason = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submittingReason) return;
     if (!reasonDialog) return;
     const trimmed = reasonText.trim();
     if (!trimmed) return;
@@ -543,6 +544,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
   const handleSubmitMap = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submittingMap) return;
     if (!mapDialog) return;
     setSubmittingMap(true);
     setError(null);

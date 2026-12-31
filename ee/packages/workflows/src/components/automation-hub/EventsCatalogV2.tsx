@@ -1911,7 +1911,7 @@ const SimulateDialog: React.FC<{
       }
     >
       <DialogContent>
-        <Form id="events-catalog-v2-4-form" onSubmit={() => void (submit)()}>
+        <Form id="events-catalog-v2-4-form" onSubmit={() => { if (submitting || !eventType) return; void submit(); }}>
           <FormRow>
             <FormField label={t('automation.eventsCatalog.simulateDialog.fields.correlationKey', { defaultValue: 'Correlation key (optional)' })}>
               <Input
@@ -2108,7 +2108,7 @@ const DefineCustomEventDialog: React.FC<{ open: boolean; schemaRefs: string[]; o
       }
     >
       <DialogContent>
-        <Form id="events-catalog-v2-5-form" onSubmit={() => void (submit)()}>
+        <Form id="events-catalog-v2-5-form" onSubmit={() => { if (submitting) return; void submit(); }}>
           <FormRow>
             <FormField
               label={t('automation.eventsCatalog.defineEventDialog.fields.eventType', { defaultValue: 'Event type' })}

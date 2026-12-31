@@ -379,6 +379,7 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
   const isChatLoading = loadingHistoryChatId !== null && loadingHistoryChatId === activeChatId;
 
   const handleRenameSubmit = async () => {
+    if (isRenamingChat) return;
     if (!renameTargetChat) {
       return;
     }
