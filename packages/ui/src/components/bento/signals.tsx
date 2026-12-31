@@ -75,7 +75,7 @@ export function BentoLabelValue({
         <div className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] truncate">
           {label}
         </div>
-        <div className={`font-medium text-[rgb(var(--color-text-800))] truncate ${mono ? 'font-mono' : ''}`}>
+        <div className={`font-medium text-[rgb(var(--color-text-800))] truncate ${mono ? 'font-identifier' : ''}`}>
           {value ?? '—'}
         </div>
       </div>
@@ -85,7 +85,7 @@ export function BentoLabelValue({
     <div id={id} className="flex justify-between gap-3 min-w-0">
       <span className="text-[rgb(var(--color-text-500))] flex-shrink-0">{label}</span>
       <span
-        className={`font-medium text-[rgb(var(--color-text-800))] truncate text-right ${mono ? 'font-mono' : ''}`}
+        className={`font-medium text-[rgb(var(--color-text-800))] truncate text-right ${mono ? 'font-identifier' : ''}`}
       >
         {value ?? '—'}
       </span>
@@ -148,7 +148,7 @@ export function BentoGauge({
       <div className="flex items-baseline gap-2 min-w-0">
         <span className="text-xs text-[rgb(var(--color-text-500))] truncate">{label}</span>
         <span
-          className={`ml-auto flex-shrink-0 font-mono text-sm ${known ? BENTO_TONE_TEXT[tone] : 'text-[rgb(var(--color-text-400))]'}`}
+          className={`ml-auto flex-shrink-0 tabular-nums text-sm ${known ? BENTO_TONE_TEXT[tone] : 'text-[rgb(var(--color-text-400))]'}`}
         >
           {known ? `${Math.round(clamped)}%` : unknownLabel}
         </span>

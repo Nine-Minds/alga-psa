@@ -1,6 +1,6 @@
 'use client';
 
-import React, { InputHTMLAttributes, useEffect, useRef } from 'react';
+import React, { InputHTMLAttributes, useEffect, useId, useRef } from 'react';
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
@@ -42,6 +42,7 @@ export function Checkbox({
   ...props
 }: CheckboxProps & AutomationProps): React.ReactElement {
   const checkboxRef = useRef<HTMLInputElement | null>(null);
+  const generatedId = useId();
 
   // Register with UI reflection system if id is provided and not skipped
   const updateMetadata = useRegisterUIComponent<FormFieldComponent>({
@@ -95,10 +96,10 @@ export function Checkbox({
           props.onChange?.(event);
         }}
         {...props}
-        {...withDataAutomationId({ id })}
+        {...(id ? withDataAutomationId({ id }) : { id: generatedId })}
       />
       {label && (
-        <label htmlFor={id} className="text-sm text-[rgb(var(--color-text-900))] select-none cursor-pointer">
+        <label htmlFor={id || generatedId} className="text-sm text-[rgb(var(--color-text-900))] select-none cursor-pointer">
           {label}
         </label>
       )}

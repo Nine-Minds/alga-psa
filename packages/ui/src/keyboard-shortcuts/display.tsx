@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { KeyCap } from '../components/Code';
 import { useTranslation } from '../lib/i18n/client';
 import { parseBinding } from './parser';
 import { resolveShortcutModifiers } from './matcher';
@@ -50,9 +51,9 @@ export function Kbd({ binding }: { binding: string }): React.JSX.Element {
         shift: t('platform.modifiers.shift', { defaultValue: OTHER_LABELS.shift }),
       };
   return (
-    <kbd className="rounded border px-1.5 py-0.5 text-xs">
+    <KeyCap className="text-xs">
       {formatShortcut(binding, platform, labels, t('platform.keys.space', { defaultValue: 'Space' }))}
-    </kbd>
+    </KeyCap>
   );
 }
 
