@@ -1,5 +1,8 @@
 'use client';
 
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -10,10 +13,9 @@ import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -798,12 +800,20 @@ export function SalesOrdersManager({
         onClose={() => setDialogOpen(false)}
         title={t('salesOrders.addSalesOrder', 'Add sales order')}
         id="sales-order-dialog"
+        footer={
+            <FormActions
+              id="sales-order"
+              mode="create"
+              isSaving={saving}
+              onCancel={() => setDialogOpen(false)}
+              form="sales-order-form"
+            />
+        }
       >
-        <div className="space-y-field">
+        <Form id="sales-order-form" onSubmit={save}>
           {/* Order details — who it's for (currency follows from that) and their reference. */}
           <div className="grid grid-cols-2 gap-field items-start">
-            <div className="space-y-label">
-              <label className="block text-sm font-medium">{t('salesOrders.columns.client', 'Client')}</label>
+            <FormField label={t('salesOrders.columns.client', 'Client')} required error={!form.client_id.trim() ? t('salesOrders.clientRequired') : null}>
               <ClientPicker
                 id="sales-order-client"
                 selectedClientId={form.client_id || null}
@@ -814,9 +824,9 @@ export function SalesOrdersManager({
                 onClientTypeFilterChange={setClientTypeFilter}
                 onAddNew={() => setIsQuickAddClientOpen(true)}
               />
-            </div>
-            <div className="space-y-label">
-              <label className="block text-sm font-medium">{t('salesOrders.columns.currency', 'Currency')}</label>
+            </FormField>
+            <FormField label={t('salesOrders.columns.currency', 'Currency')} required
+              error={form.client_id && !form.currency_code.trim() ? t('salesOrders.currencyRequired') : null}>
               {/* Read-only: currency is a property of who you bill, derived on client select. */}
               <div
                 id="sales-order-currency"
@@ -824,36 +834,34 @@ export function SalesOrdersManager({
               >
                 {form.currency_code || t('salesOrders.currencyFromClient', 'Set from client')}
               </div>
-            </div>
+            </FormField>
           </div>
 
-          <div className="grid grid-cols-2 gap-field">
-            <Input
+          <FormRow>
+            <FormField label={t('salesOrders.fields.clientPoNumber', 'Client PO number')}>
+              <Input
               id="sales-order-client-po"
-              label={t('salesOrders.fields.clientPoNumber', 'Client PO number')}
               value={form.client_po_number}
               onChange={(e) => setForm({ ...form, client_po_number: e.target.value })}
             />
-            <div>
-              <Label className="block mb-label" htmlFor="sales-order-expected-ship-date">
-                {t('salesOrders.fields.expectedShipDate', 'Expected ship date')}
-              </Label>
+            </FormField>
+            <FormField label={t('salesOrders.fields.expectedShipDate', 'Expected ship date')}>
               <DatePicker
                 id="sales-order-expected-ship-date"
-                label={t('salesOrders.fields.expectedShipDate', 'Expected ship date')}
                 placeholder={t('salesOrders.fields.expectedShipDate', 'Expected ship date')}
                 clearable
                 className="w-full"
                 value={dateFromString(form.expected_ship_date)}
                 onChange={(date) => setForm({ ...form, expected_ship_date: dateToString(date) })}
               />
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
 
           {/* Items */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="block text-sm font-medium">{t('salesOrders.fields.items', 'Items')}</label>
+          <FormField label={t('salesOrders.fields.items', 'Items')} required
+            error={form.lines.some(line => line.service_id.trim() && !(Number(line.quantity_ordered) > 0))
+              ? t('salesOrders.lineQtyPositive') : !form.lines.some(lineIsValid) ? t('common:form.missing.selectItem') : null}>
+            <div className="flex justify-end">
               <CreateButton id="sales-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('salesOrders.actions.addLine', 'Add line')} />
             </div>
             {/* Column headers once, so each row carries inputs only. */}
@@ -954,7 +962,7 @@ export function SalesOrdersManager({
                               id={`sales-order-line-price-reset-${idx}`}
                               variant="ghost"
                               size="sm"
-                              className="h-auto shrink-0 px-1 py-0 text-xs"
+                              className="shrink-0"
                               onClick={() => setLine(idx, {
                                 unit_price: line.resolved_unit_price ?? '',
                                 price_overridden: false,
@@ -983,24 +991,23 @@ export function SalesOrdersManager({
                 );
               })}
             </div>
-          </div>
+          </FormField>
 
           {/* Billing & allocation — kept visible; helper text spells out the consequence. */}
           <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
-            <label className="block text-sm font-medium">
-              {t('salesOrders.billingAllocation', 'Billing & allocation')}
-            </label>
+            <p className="text-sm font-medium">{t('salesOrders.billingAllocation', 'Billing & allocation')}</p>
             <div className="grid grid-cols-2 gap-field">
               <div className="space-y-fact">
-                <CustomSelect
+                <FormField label={t('salesOrders.fields.invoiceMode', 'When to invoice')}>
+                  <CustomSelect
                   id="sales-order-invoice-mode"
-                  label={t('salesOrders.fields.invoiceMode', 'When to invoice')}
                   options={INVOICE_MODE_OPTIONS}
                   value={form.invoice_mode}
                   onValueChange={(value) =>
                     setForm({ ...form, invoice_mode: value as SalesOrderInvoiceMode })
                   }
                 />
+                </FormField>
                 <p className="text-xs text-gray-500">
                   {t(
                     'salesOrders.invoiceModeHelp',
@@ -1009,15 +1016,16 @@ export function SalesOrdersManager({
                 </p>
               </div>
               <div className="space-y-fact">
-                <CustomSelect
+                <FormField label={t('salesOrders.fields.allocationMode', 'How to allocate stock')}>
+                  <CustomSelect
                   id="sales-order-allocation-mode"
-                  label={t('salesOrders.fields.allocationMode', 'How to allocate stock')}
                   options={ALLOCATION_MODE_OPTIONS}
                   value={form.allocation_mode}
                   onValueChange={(value) =>
                     setForm({ ...form, allocation_mode: value as SalesOrderAllocationMode })
                   }
                 />
+                </FormField>
                 <p className="text-xs text-gray-500">
                   {t(
                     'salesOrders.allocationModeHelp',
@@ -1028,13 +1036,14 @@ export function SalesOrdersManager({
             </div>
           </div>
 
-          <TextArea
+          <FormField label={t('salesOrders.fields.notes', 'Notes')}>
+            <TextArea
             id="sales-order-notes"
-            label={t('salesOrders.fields.notes', 'Notes')}
             rows={2}
             value={form.notes}
             onChange={(e) => setForm({ ...form, notes: e.target.value })}
           />
+          </FormField>
 
           <div className="flex items-center justify-between border-t border-[rgb(var(--color-border-200))] pt-field">
             <span className="text-sm text-gray-600">{t('salesOrders.total', 'Total')}</span>
@@ -1043,17 +1052,7 @@ export function SalesOrdersManager({
             </span>
           </div>
 
-          <DialogFooter>
-            <FormActions
-              id="sales-order"
-              mode="create"
-              isSaving={saving}
-              saveDisabled={!canSave}
-              onCancel={() => setDialogOpen(false)}
-              onSave={save}
-            />
-          </DialogFooter>
-        </div>
+        </Form>
       </Dialog>
 
       {renderQuickAddClient({

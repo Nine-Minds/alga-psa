@@ -39,7 +39,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
 
 vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: () => <div /> }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props}>{children}</button>,
+  Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" {...props}>{children}</button>,
 }));
 vi.mock('@alga-psa/ui/components/Input', () => ({
   Input: ({ label, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label?: React.ReactNode }) => (
@@ -53,7 +53,7 @@ vi.mock('@alga-psa/ui/components/TextArea', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogFooter: ({ children }: any) => <div>{children}</div>,
-  Dialog: ({ id, isOpen, title, children }: any) => isOpen ? <section id={id}><h2>{title}</h2>{children}</section> : null,
+  Dialog: ({ id, isOpen, title, footer, children }: any) => isOpen ? <section id={id}><h2>{title}</h2>{children}{footer}</section> : null,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, label, value, options, onValueChange }: any) => (

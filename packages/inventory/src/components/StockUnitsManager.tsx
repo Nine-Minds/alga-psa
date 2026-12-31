@@ -1,11 +1,14 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -759,11 +762,23 @@ export function StockUnitsManager({
           onClose={() => setRestockOpen(false)}
           title={t('stockUnits.restock.dialogTitle', 'Restock a returned unit')}
           id="stock-units-restock-dialog"
+          footer={
+            <FormActions
+              id="stock-units-manager"
+              form="stock-units-manager-form"
+              mode="create"
+              cancelId="restock-cancel"
+              saveId="restock-save"
+              saveLabel={restockSaving ? t('stockUnits.restock.restocking', 'Restocking…') : t('stockUnits.restock.submit', 'Restock')}
+              onCancel={() => setRestockOpen(false)}
+              isSaving={restockSaving}
+            />
+          }
         >
-          <div className="space-y-field">
-            <CustomSelect
+          <Form id="stock-units-manager-form" onSubmit={() => void (submitRestock)()}>
+            <FormField label={t('stockUnits.restock.mode', 'What are you restocking?')}>
+              <CustomSelect
               id="restock-mode"
-              label={t('stockUnits.restock.mode', 'What are you restocking?')}
               options={[
                 { value: 'unit', label: t('stockUnits.restock.modeUnit', 'A specific returned unit') },
                 { value: 'quantity', label: t('stockUnits.restock.modeQuantity', 'A quantity of a product') },
@@ -771,13 +786,13 @@ export function StockUnitsManager({
               value={restockMode}
               onValueChange={(v) => setRestockMode(v as RestockMode)}
             />
+            </FormField>
 
             {restockMode === 'unit' ? (
               <>
-                <AsyncSearchableSelect
+                <FormField label={t('stockUnits.restock.unit', 'Unit')} required error={String((restockUnitId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                  <AsyncSearchableSelect
                   id="restock-unit"
-                  label={t('stockUnits.restock.unit', 'Unit')}
-                  required
                   value={restockUnitId}
                   selectedLabel={restockUnitLabel || undefined}
                   loadOptions={loadRestockUnitOptions}
@@ -789,9 +804,10 @@ export function StockUnitsManager({
                     setRestockUnitLabel(option?.label ?? '');
                   }}
                 />
-                <CustomSelect
+                </FormField>
+                <FormField label={t('stockUnits.restock.location', 'Restock to location')}>
+                  <CustomSelect
                   id="restock-unit-location"
-                  label={t('stockUnits.restock.location', 'Restock to location')}
                   value={restockLocationId}
                   options={[
                     { value: '', label: t('stockUnits.restock.useCurrentLocation', "Use unit's current location") },
@@ -799,13 +815,13 @@ export function StockUnitsManager({
                   ]}
                   onValueChange={(v) => setRestockLocationId(v)}
                 />
+                </FormField>
               </>
             ) : (
               <>
-                <CustomSelect
+                <FormField label={t('stockUnits.restock.product', 'Product')} required error={String((restockServiceId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                  <CustomSelect
                   id="restock-product"
-                  label={t('stockUnits.restock.product', 'Product')}
-                  required
                   value={restockServiceId}
                   placeholder={t('stockUnits.restock.productPlaceholder', 'Select a product…')}
                   options={products.map((p) => ({
@@ -814,38 +830,40 @@ export function StockUnitsManager({
                   }))}
                   onValueChange={(v) => setRestockServiceId(v)}
                 />
-                <CustomSelect
+                </FormField>
+                <FormField label={t('stockUnits.restock.location', 'Restock to location')} required error={String((restockLocationId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                  <CustomSelect
                   id="restock-quantity-location"
-                  label={t('stockUnits.restock.location', 'Restock to location')}
-                  required
                   value={restockLocationId}
                   placeholder={t('stockUnits.restock.locationPlaceholder', 'Select a location…')}
                   options={(locations || []).map((loc) => ({ value: loc.location_id, label: loc.name }))}
                   onValueChange={(v) => setRestockLocationId(v)}
                 />
-                <NumericInput
+                </FormField>
+                <FormField label={t('stockUnits.restock.quantity', 'Quantity')}>
+                  <NumericInput
                   id="restock-quantity"
-                  label={t('stockUnits.restock.quantity', 'Quantity')}
                   maxDecimals={0}
                   min={1}
                   value={textToNumber(restockQuantity)}
                   onChange={(value) => setRestockQuantity(numberToText(value))}
                 />
+                </FormField>
               </>
             )}
 
-            <CurrencyInput
+            <FormField label={t('stockUnits.restock.fee', 'Restocking fee')}>
+              <CurrencyInput
               id="restock-fee"
-              label={t('stockUnits.restock.fee', 'Restocking fee')}
               currencyCode={defaultCurrencyCode}
               value={restockFee ? Number(restockFee) : undefined}
               onChange={(value) => setRestockFee(value == null ? '' : String(value))}
             />
+            </FormField>
 
             {/* A non-serialized fee needs a client to bill; the serialized path derives it from the unit. */}
             {restockMode === 'quantity' && restockFee.trim() !== '' && Number(restockFee) > 0 && (
-              <div className="space-y-label">
-                <label className="block text-sm font-medium">{t('stockUnits.restock.feeClient', 'Bill restocking fee to')}</label>
+              <FormField label={t('stockUnits.restock.feeClient', 'Bill restocking fee to')}>
                 <ClientPicker
                   id="restock-client"
                   selectedClientId={restockClientId}
@@ -855,18 +873,10 @@ export function StockUnitsManager({
                   clientTypeFilter={restockClientType}
                   onClientTypeFilterChange={setRestockClientType}
                 />
-              </div>
+              </FormField>
             )}
 
-            <DialogFooter>
-              <Button id="restock-cancel" variant="outline" onClick={() => setRestockOpen(false)}>
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button id="restock-save" onClick={submitRestock} disabled={restockSaving}>
-                {restockSaving ? t('stockUnits.restock.restocking', 'Restocking…') : t('stockUnits.restock.submit', 'Restock')}
-              </Button>
-            </DialogFooter>
-          </div>
+          </Form>
         </Dialog>
       )}
 

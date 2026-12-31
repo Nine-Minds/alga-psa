@@ -2774,7 +2774,6 @@
     "ui-page-spacing": 1
   },
   "packages/inventory/src/components/CycleCountsManager.tsx": {
-    "ui-dialog-footer": 2,
     "ui-list-spacing": 1
   },
   "packages/inventory/src/components/GhostUsageReport.tsx": {
@@ -2784,76 +2783,62 @@
     "ui-table-column-fixed-width": 2
   },
   "packages/inventory/src/components/ImportOpeningBalances.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 27,
     "ui-page-spacing": 1,
     "ui-raw-button": 1,
-    "ui-raw-label": 2
+    "ui-raw-label": 1
   },
   "packages/inventory/src/components/InventoryDashboard.tsx": {
     "ui-error-text": 2
   },
   "packages/inventory/src/components/KitManager.tsx": {
-    "ui-dialog-footer": 1,
     "ui-list-spacing": 8,
     "ui-raw-button": 1,
     "ui-raw-label": 1
   },
   "packages/inventory/src/components/LoanersManager.tsx": {
-    "ui-dialog-footer": 3,
-    "ui-list-spacing": 4,
-    "ui-raw-label": 1,
+    "ui-list-spacing": 2,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/PoLandedCostDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 27
   },
   "packages/inventory/src/components/PurchaseOrdersManager.tsx": {
-    "ui-dialog-footer": 2,
-    "ui-list-spacing": 4,
-    "ui-raw-label": 1,
+    "ui-list-spacing": 3,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/RmaManager.tsx": {
-    "ui-dialog-footer": 4,
+    "ui-dialog-footer": 1,
     "ui-list-spacing": 1,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/SalesOrderDetail.tsx": {
-    "ui-dialog-footer": 4,
-    "ui-dialog-heading": 1,
+    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 31,
-    "ui-raw-label": 2
+    "ui-raw-label": 1
   },
   "packages/inventory/src/components/SalesOrdersManager.tsx": {
-    "ui-list-spacing": 8,
+    "ui-list-spacing": 6,
     "ui-raw-button": 1,
-    "ui-raw-label": 4,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockLocationsManager.tsx": {
-    "ui-dialog-footer": 1,
     "ui-raw-button": 1,
-    "ui-raw-label": 1,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockOverview.tsx": {
-    "ui-dialog-footer": 2,
+    "ui-dialog-footer": 1,
     "ui-error-text": 1,
     "ui-list-spacing": 2,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockUnitsManager.tsx": {
-    "ui-dialog-footer": 1,
     "ui-list-spacing": 2,
-    "ui-raw-label": 1,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/TransfersManager.tsx": {
-    "ui-dialog-footer": 2,
     "ui-list-spacing": 10,
-    "ui-raw-label": 3,
+    "ui-raw-label": 1,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/UnitHistoryDialog.tsx": {
@@ -2861,13 +2846,11 @@
     "ui-overlay-spacing": 3
   },
   "packages/inventory/src/components/VendorBillsManager.tsx": {
-    "ui-dialog-footer": 2,
     "ui-list-spacing": 20,
     "ui-raw-button": 1,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/VendorPriceList.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 13
   },
   "packages/inventory/src/components/VendorsManager.tsx": {
@@ -2890,12 +2873,10 @@
     "ui-page-spacing": 5
   },
   "packages/inventory/src/components/rma/NewWarrantyClaimDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 1,
     "ui-raw-label": 1
   },
   "packages/inventory/src/components/rma/RmaWarrantyPanel.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 2
   },
   "packages/jobs/src/components/monitoring/ClearJobHistoryButton.tsx": {

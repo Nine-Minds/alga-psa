@@ -1,5 +1,9 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -8,7 +12,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
@@ -485,26 +489,38 @@ export function TransfersManager({
         onClose={() => setDialogOpen(false)}
         title={t('transfers.dispatchTransfer', 'Dispatch transfer')}
         id="transfer-dialog"
+        footer={
+          <FormActions
+            id="transfers-manager"
+            form="transfers-manager-form"
+            mode="create"
+            cancelId="transfer-cancel"
+            saveId="transfer-save"
+            saveLabel={saving ? t('transfers.dispatching', 'Dispatching…') : t('transfers.dispatch', 'Dispatch')}
+            onCancel={() => setDialogOpen(false)}
+            isSaving={saving}
+          />
+        }
       >
-        <div className="space-y-field">
-          <CustomSelect
+        <Form id="transfers-manager-form" onSubmit={() => void (save)()}>
+          <FormField label={t('transfers.fromLocation', 'From location')} required error={String((form.from_location_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <CustomSelect
             id="transfer-from-location"
-            label={t('transfers.fromLocation', 'From location')}
-            required
             placeholder={t('transfers.selectLocation', 'Select a location…')}
             value={form.from_location_id}
             onValueChange={(value) => setForm({ ...form, from_location_id: value })}
             options={locationOptions}
           />
-          <CustomSelect
+          </FormField>
+          <FormField label={t('transfers.toLocation', 'To location')} required error={String((form.to_location_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <CustomSelect
             id="transfer-to-location"
-            label={t('transfers.toLocation', 'To location')}
-            required
             placeholder={t('transfers.selectLocation', 'Select a location…')}
             value={form.to_location_id}
             onValueChange={(value) => setForm({ ...form, to_location_id: value })}
             options={locationOptions}
           />
+          </FormField>
 
           <div className="space-y-field">
             <div className="flex items-center justify-between">
@@ -514,22 +530,24 @@ export function TransfersManager({
             {form.lines.map((line, idx) => (
               <div key={idx} className="flex items-end gap-field">
                 <div className="flex-1">
-                  <label className="block text-xs text-gray-500 mb-label">{t('transfers.serviceId', 'Service ID')}</label>
-                  <Input
+                  <FormField label={t('transfers.serviceId', 'Service ID')}>
+                    <Input
                     id={`transfer-line-service-${idx}`}
                     value={line.service_id}
                     onChange={(e) => setLine(idx, { service_id: e.target.value })}
                   />
+                  </FormField>
                 </div>
                 <div className="w-28">
-                  <label className="block text-xs text-gray-500 mb-label">{t('common.quantity', 'Quantity')}</label>
-                  <NumericInput
+                  <FormField label={t('common.quantity', 'Quantity')}>
+                    <NumericInput
                     id={`transfer-line-quantity-${idx}`}
                     maxDecimals={0}
                     min={1}
                     value={line.quantity}
                     onChange={(quantity) => setLine(idx, { quantity })}
                   />
+                  </FormField>
                 </div>
                 <Button
                   id={`transfer-line-remove-${idx}`}
@@ -544,15 +562,7 @@ export function TransfersManager({
             ))}
           </div>
 
-          <DialogFooter>
-            <Button id="transfer-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="transfer-save" onClick={save} disabled={saving}>
-              {saving ? t('transfers.dispatching', 'Dispatching…') : t('transfers.dispatch', 'Dispatch')}
-            </Button>
-          </DialogFooter>
-        </div>
+        </Form>
       </Dialog>
 
       <Dialog
@@ -560,12 +570,25 @@ export function TransfersManager({
         onClose={() => setLoadListOpen(false)}
         title={t('transfers.vanLoadList', 'Van load list')}
         id="load-list-dialog"
+        footer={
+          <FormActions
+            id="transfers-manager-2"
+            form="transfers-manager-2-form"
+            mode="create"
+            cancelId="load-list-cancel"
+            saveId="load-list-dispatch"
+            saveLabel={loadListDispatching ? t('transfers.dispatchingLoad', 'Dispatching...') : t('transfers.dispatchLoad', 'Dispatch load')}
+            onCancel={() => setLoadListOpen(false)}
+            isSaving={loadListDispatching}
+            saveDisabled={loadListComputing || !loadListHasQty}
+          />
+        }
       >
-        <div className="space-y-field">
-          <div className="grid gap-field md:grid-cols-2">
-            <CustomSelect
+        <Form id="transfers-manager-2-form" onSubmit={() => void (dispatchLoadList)()}>
+          <FormRow>
+            <FormField label={t('transfers.loadDestination', 'Load (destination)')}>
+              <CustomSelect
               id="load-list-to"
-              label={t('transfers.loadDestination', 'Load (destination)')}
               placeholder={t('transfers.selectDestination', 'Select destination...')}
               value={loadListTo}
               onValueChange={(value) => {
@@ -574,9 +597,10 @@ export function TransfersManager({
               }}
               options={locationOptions}
             />
-            <CustomSelect
+            </FormField>
+            <FormField label={t('transfers.fromSource', 'From (source shelf)')}>
+              <CustomSelect
               id="load-list-from"
-              label={t('transfers.fromSource', 'From (source shelf)')}
               placeholder={t('transfers.selectSource', 'Select source...')}
               value={loadListFrom}
               onValueChange={(value) => {
@@ -585,7 +609,8 @@ export function TransfersManager({
               }}
               options={locationOptions}
             />
-          </div>
+            </FormField>
+          </FormRow>
 
           <div className="flex justify-end">
             <Button
@@ -674,24 +699,7 @@ export function TransfersManager({
             </div>
           )}
 
-          <DialogFooter>
-            <Button
-              id="load-list-cancel"
-              variant="outline"
-              onClick={() => setLoadListOpen(false)}
-              disabled={loadListDispatching}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              id="load-list-dispatch"
-              onClick={dispatchLoadList}
-              disabled={loadListComputing || loadListDispatching || !loadListHasQty}
-            >
-              {loadListDispatching ? t('transfers.dispatchingLoad', 'Dispatching...') : t('transfers.dispatchLoad', 'Dispatch load')}
-            </Button>
-          </DialogFooter>
-        </div>
+        </Form>
       </Dialog>
 
       <ConfirmationDialog

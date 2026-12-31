@@ -1,7 +1,8 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
@@ -168,7 +169,6 @@ export function VendorPriceList({
       onClose={onClose}
       title={vendor ? t('vendorPriceList.dialogTitle', 'Price list — {{name}}', { name: vendor.vendor_name }) : t('vendorPriceList.title', 'Price list')}
       id="vendor-price-list-dialog"
-      className="max-w-3xl"
     >
       <div className="space-y-field">
         {offers.length === 0 ? (
@@ -231,9 +231,9 @@ export function VendorPriceList({
         )}
 
         <div className="border rounded p-tile space-y-field">
-          <CustomSelect
+          <FormField label={t('vendorPriceList.fields.product', 'Product')}>
+            <CustomSelect
             id="vendor-offer-product"
-            label={t('vendorPriceList.fields.product', 'Product')}
             placeholder={t('vendorPriceList.fields.productPlaceholder', 'Select a product…')}
             value={form.service_id}
             onValueChange={(value) => setForm({ ...form, service_id: value })}
@@ -242,40 +242,45 @@ export function VendorPriceList({
               label: `${p.service_name || t('vendorPriceList.unnamedProduct', 'Unnamed product')}${p.sku ? ` — ${p.sku}` : ''}`,
             }))}
           />
+          </FormField>
           <div className="grid grid-cols-4 gap-field">
-            <Input
+            <FormField label={t('vendorPriceList.fields.vendorSku', 'Vendor SKU')}>
+              <Input
               id="vendor-offer-sku"
-              label={t('vendorPriceList.fields.vendorSku', 'Vendor SKU')}
               value={form.vendor_sku}
               onChange={(e) => setForm({ ...form, vendor_sku: e.target.value })}
             />
-            <CurrencyInput
+            </FormField>
+            <FormField label={t('vendorPriceList.fields.cost', 'Cost')}>
+              <CurrencyInput
               id="vendor-offer-cost"
-              label={t('vendorPriceList.fields.cost', 'Cost')}
               currencyCode={form.cost_currency}
               value={form.unit_cost ? Number(form.unit_cost) : undefined}
               onChange={(value) => setForm({ ...form, unit_cost: value == null ? '' : String(value) })}
             />
+            </FormField>
             <CurrencyPicker
               id="vendor-offer-currency"
               label={t('vendorPriceList.fields.currency', 'Currency')}
               value={form.cost_currency}
               onValueChange={(value) => setForm({ ...form, cost_currency: value })}
             />
-            <NumericInput
+            <FormField label={t('vendorPriceList.fields.leadTime', 'Lead time (days)')}>
+              <NumericInput
               id="vendor-offer-lead-time"
-              label={t('vendorPriceList.fields.leadTime', 'Lead time (days)')}
               maxDecimals={0}
               value={textToNumber(form.lead_time_days)}
               onChange={(value) => setForm({ ...form, lead_time_days: numberToText(value) })}
             />
+            </FormField>
           </div>
-          <Checkbox
+          <FormField layout="inline" label={t('vendorPriceList.fields.preferred', 'Preferred vendor for this product (drives reorder suggestions)')}>
+            <Checkbox
             id="vendor-offer-preferred"
-            label={t('vendorPriceList.fields.preferred', 'Preferred vendor for this product (drives reorder suggestions)')}
             checked={form.is_preferred}
             onChange={(e: any) => setForm({ ...form, is_preferred: Boolean(e?.target?.checked ?? !form.is_preferred) })}
           />
+          </FormField>
           <div className="flex justify-end">
             <Button id="vendor-offer-save" onClick={save} disabled={saving}>
               {saving ? t('common:actions.saving') : t('vendorPriceList.saveOffer', 'Save offer')}
@@ -283,11 +288,7 @@ export function VendorPriceList({
           </div>
         </div>
 
-        <DialogFooter>
-          <Button id="vendor-price-list-close" variant="outline" onClick={onClose}>
-            {t('common.close', 'Close')}
-          </Button>
-        </DialogFooter>
+
       </div>
     </Dialog>
   );

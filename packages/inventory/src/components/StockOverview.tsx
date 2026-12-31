@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -656,21 +659,22 @@ export function StockOverview({
         title={t('stock.receiveStock', 'Receive stock')}
         id="receive-stock-dialog"
         footer={
-          <div className="flex justify-end gap-toolbar">
-            <Button id="receive-stock-cancel" variant="outline" onClick={() => setReceiveOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="receive-stock-save" onClick={saveReceive} disabled={saving}>
-              {saving ? t('stock.receive.inProgress', 'Receiving…') : t('stock.actions.receive', 'Receive')}
-            </Button>
-          </div>
+          <FormActions
+            id="stock-overview"
+            form="stock-overview-form"
+            mode="create"
+            cancelId="receive-stock-cancel"
+            saveId="receive-stock-save"
+            saveLabel={saving ? t('stock.receive.inProgress', 'Receiving…') : t('stock.actions.receive', 'Receive')}
+            onCancel={() => setReceiveOpen(false)}
+            isSaving={saving}
+          />
         }
       >
-        <div className="space-y-field">
-          <SearchableSelect
+        <Form id="stock-overview-form" onSubmit={() => void (saveReceive)()}>
+          <FormField label={t('stock.fields.product', 'Product')} required error={String((receiveForm.service_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <SearchableSelect
             id="receive-stock-product"
-            label={t('stock.fields.product', 'Product')}
-            required
             value={receiveForm.service_id}
             placeholder={t('stock.receive.selectProduct', 'Select a product…')}
             searchPlaceholder={t('stock.receive.searchProducts', 'Search products or SKU...')}
@@ -679,10 +683,10 @@ export function StockOverview({
             options={products.map((p) => ({ value: p.service_id, label: productLabel(p) }))}
             onChange={(v: string) => setReceiveForm({ ...receiveForm, service_id: v })}
           />
-          <SearchableSelect
+          </FormField>
+          <FormField label={t('stock.fields.location', 'Location')} required error={String((receiveForm.location_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <SearchableSelect
             id="receive-stock-location"
-            label={t('stock.fields.location', 'Location')}
-            required
             value={receiveForm.location_id}
             placeholder={t('stock.receive.selectLocation', 'Select a location…')}
             searchPlaceholder={t('stock.receive.searchLocations', 'Search locations...')}
@@ -691,16 +695,17 @@ export function StockOverview({
             options={locations.map((loc) => ({ value: loc.location_id, label: loc.name }))}
             onChange={(v: string) => setReceiveForm({ ...receiveForm, location_id: v })}
           />
+          </FormField>
           {selectedProduct?.is_serialized ? (
             <div>
-              <TextArea
+              <FormField label={t('stock.receive.serialNumbers', 'Serial numbers (one per line)')} required error={String((receiveForm.serials) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                <TextArea
                 id="receive-stock-serials"
-                label={t('stock.receive.serialNumbers', 'Serial numbers (one per line)')}
-                required
                 rows={4}
                 value={receiveForm.serials}
                 onChange={(e) => setReceiveForm({ ...receiveForm, serials: e.target.value })}
               />
+              </FormField>
               <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
                 {serialNumbers.length === 1
                   ? t('stock.receive.serialCountOne', 'Receiving 1 unit.')
@@ -708,24 +713,25 @@ export function StockOverview({
               </p>
             </div>
           ) : (
-            <NumericInput
+            <FormField label={t('common.quantity', 'Quantity')} required>
+              <NumericInput
               id="receive-stock-quantity"
-              label={t('common.quantity', 'Quantity')}
-              required
               maxDecimals={0}
               min={1}
               value={textToNumber(receiveForm.quantity)}
               onChange={(value) => setReceiveForm({ ...receiveForm, quantity: numberToText(value) })}
             />
+            </FormField>
           )}
-          <CurrencyInput
+          <FormField label={t('stock.fields.unitCost', 'Unit cost')}>
+            <CurrencyInput
             id="receive-stock-unit-cost"
-            label={t('stock.fields.unitCost', 'Unit cost')}
             currencyCode={selectedProduct?.cost_currency ?? defaultCurrencyCode}
             value={receiveForm.unit_cost ? Number(receiveForm.unit_cost) : undefined}
             onChange={(value) => setReceiveForm({ ...receiveForm, unit_cost: value == null ? '' : String(value) })}
           />
-        </div>
+          </FormField>
+        </Form>
       </Dialog>
 
       <Dialog

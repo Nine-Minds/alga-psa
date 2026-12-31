@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback, useEffect } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -630,37 +633,42 @@ export function RmaManager({
         <DataTable id="rma-dead-owed-table" data={deadOwed} columns={deadColumns} />
       </div>
 
-      <Dialog isOpen={dialogOpen} onClose={() => setDialogOpen(false)} title={t('rma.openRma', 'Open RMA')} id="rma-open-dialog">
-        <div className="space-y-field">
-          <CustomSelect
+      <Dialog isOpen={dialogOpen} onClose={() => setDialogOpen(false)} title={t('rma.openRma', 'Open RMA')} id="rma-open-dialog"  footer={
+          <FormActions
+            id="rma-manager"
+            form="rma-manager-form"
+            mode="create"
+            cancelId="rma-cancel"
+            saveId="rma-save"
+            onCancel={() => setDialogOpen(false)}
+            isSaving={saving}
+          />
+        }
+      >
+        <Form id="rma-manager-form" onSubmit={() => void (save)()}>
+          <FormField label={t('rma.fields.rmaType', 'RMA type')}>
+            <CustomSelect
             id="rma-type"
-            label={t('rma.fields.rmaType', 'RMA type')}
             value={form.rma_type}
             options={RMA_TYPE_OPTIONS}
             onValueChange={(v: string) => setForm({ ...form, rma_type: v as RmaType })}
           />
-          <Input
+          </FormField>
+          <FormField label={t('rma.fields.returnedUnitId', 'Returned unit ID')} required error={String((form.returned_unit_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <Input
             id="rma-returned-unit-id"
-            label={t('rma.fields.returnedUnitId', 'Returned unit ID')}
-            required
             value={form.returned_unit_id}
             onChange={(e) => setForm({ ...form, returned_unit_id: e.target.value })}
           />
-          <Input
+          </FormField>
+          <FormField label={t('rma.fields.reason', 'Reason')}>
+            <Input
             id="rma-reason"
-            label={t('rma.fields.reason', 'Reason')}
             value={form.reason}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
           />
-          <DialogFooter>
-            <Button id="rma-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="rma-save" onClick={save} disabled={saving}>
-              {saving ? t('common:actions.saving') : t('rma.openRma', 'Open RMA')}
-            </Button>
-          </DialogFooter>
-        </div>
+          </FormField>
+        </Form>
       </Dialog>
 
       <Dialog
@@ -668,26 +676,30 @@ export function RmaManager({
         onClose={() => setReceiveCase(null)}
         title={t('rma.receiveReturn', 'Receive return')}
         id="rma-receive-dialog"
+        footer={
+          <FormActions
+            id="rma-manager-2"
+            form="rma-manager-2-form"
+            mode="create"
+            cancelId="rma-receive-cancel"
+            saveId="rma-receive-save"
+            saveLabel={actioning ? t('rma.receiving', 'Receiving…') : t('rma.receiveReturn', 'Receive return')}
+            onCancel={() => setReceiveCase(null)}
+            isSaving={actioning}
+          />
+        }
       >
-        <div className="space-y-field">
-          <CustomSelect
+        <Form id="rma-manager-2-form" onSubmit={() => void (saveReceiveReturn)()}>
+          <FormField label={t('rma.fields.location', 'Location')} required error={String((receiveLocation) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <CustomSelect
             id="rma-receive-location"
-            label={t('rma.fields.location', 'Location')}
-            required
             value={receiveLocation}
             placeholder={t('rma.fields.locationPlaceholder', 'Select a location…')}
             options={locations.map((l) => ({ value: l.location_id, label: l.name }))}
             onValueChange={(v: string) => setReceiveLocation(v)}
           />
-          <DialogFooter>
-            <Button id="rma-receive-cancel" variant="outline" onClick={() => setReceiveCase(null)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="rma-receive-save" onClick={saveReceiveReturn} disabled={actioning}>
-              {actioning ? t('rma.receiving', 'Receiving…') : t('rma.receiveReturn', 'Receive return')}
-            </Button>
-          </DialogFooter>
-        </div>
+          </FormField>
+        </Form>
       </Dialog>
 
       <Dialog
@@ -695,32 +707,37 @@ export function RmaManager({
         onClose={() => setVendorCase(null)}
         title={t('rma.sendToVendor', 'Send to vendor')}
         id="rma-vendor-dialog"
+        footer={
+          <FormActions
+            id="rma-manager-3"
+            form="rma-manager-3-form"
+            mode="create"
+            cancelId="rma-vendor-cancel"
+            saveId="rma-vendor-save"
+            saveLabel={actioning ? t('rma.sending', 'Sending…') : t('rma.sendToVendor', 'Send to vendor')}
+            onCancel={() => setVendorCase(null)}
+            isSaving={actioning}
+          />
+        }
       >
-        <div className="space-y-field">
-          <CustomSelect
+        <Form id="rma-manager-3-form" onSubmit={() => void (saveSendToVendor)()}>
+          <FormField label={t('rma.fields.vendor', 'Vendor')} required error={String((vendorId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <CustomSelect
             id="rma-vendor"
-            label={t('rma.fields.vendor', 'Vendor')}
-            required
             value={vendorId}
             placeholder={t('rma.fields.vendorPlaceholder', 'Select a vendor…')}
             options={vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name }))}
             onValueChange={(v: string) => setVendorId(v)}
           />
-          <Input
+          </FormField>
+          <FormField label={t('rma.fields.vendorRef', 'Vendor RMA reference')}>
+            <Input
             id="rma-vendor-ref"
-            label={t('rma.fields.vendorRef', 'Vendor RMA reference')}
             value={vendorRef}
             onChange={(e) => setVendorRef(e.target.value)}
           />
-          <DialogFooter>
-            <Button id="rma-vendor-cancel" variant="outline" onClick={() => setVendorCase(null)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="rma-vendor-save" onClick={saveSendToVendor} disabled={actioning}>
-              {actioning ? t('rma.sending', 'Sending…') : t('rma.sendToVendor', 'Send to vendor')}
-            </Button>
-          </DialogFooter>
-        </div>
+          </FormField>
+        </Form>
       </Dialog>
 
       <NewWarrantyClaimDialog
@@ -740,7 +757,6 @@ export function RmaManager({
         isOpen={rmaDetail !== null || rmaUnavailable}
         onClose={closeRmaDialog}
         title={t('rma.detail.title', 'RMA {{id}}', { id: rmaDetail ? rmaDetail.rma_number || rmaDetail.rma_reference || '' : '' }).trim()}
-        className="max-w-3xl"
       >
         {rmaUnavailable && <RecordUnavailable id="rma-dialog-unavailable" />}
         {!rmaUnavailable && rmaDetail && isAssetTracked(rmaDetail) && (

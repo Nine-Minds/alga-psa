@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
@@ -11,7 +14,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useLabelPrint } from '@alga-psa/ui/components/labels/useLabelPrint';
@@ -663,19 +666,24 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
         isOpen={action !== null}
         onClose={() => setAction(null)}
         title={action ? ACTION_LABELS[action] : ''}
+        footer={
+          <FormActions
+            id="rma-warranty-panel"
+            form="rma-warranty-panel-form"
+            mode="create"
+            cancelId="rma-warranty-action-dialog-cancel"
+            saveId="rma-warranty-action-submit"
+            onCancel={() => setAction(null)}
+            isSaving={busy}
+          />
+        }
       >
-        <div className="space-y-field">
+        <Form id="rma-warranty-panel-form" onSubmit={() => void submit()}>
           {action && renderFields(action)}
-          <TextArea id="rma-warranty-note" label={t('rma.warranty.fields.note', 'Note')} value={form.note} onChange={(e) => set('note', e.target.value)} />
-          <DialogFooter>
-            <Button id="rma-warranty-action-dialog-cancel" variant="outline" onClick={() => setAction(null)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="rma-warranty-action-submit" onClick={() => void submit()} disabled={busy}>
-              {busy ? t('common:actions.saving') : action ? ACTION_LABELS[action] : ''}
-            </Button>
-          </DialogFooter>
-        </div>
+          <FormField label={t('rma.warranty.fields.note', 'Note')}>
+            <TextArea id="rma-warranty-note" value={form.note} onChange={(e) => set('note', e.target.value)} />
+          </FormField>
+        </Form>
       </Dialog>
     </div>
   );

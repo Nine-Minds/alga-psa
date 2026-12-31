@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -7,7 +10,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import {
   ListCard,
   ListCardBody,
@@ -438,45 +441,50 @@ export function VendorBillsManager({
       </ListCard>
 
       {/* ---- Create dialog ---- */}
-      <Dialog isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('vendorBills.dialog.createTitle', 'Add vendor bill')} id="vendor-bill-create-dialog">
-        <div className="space-y-field">
-          <Input
+      <Dialog isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('vendorBills.dialog.createTitle', 'Add vendor bill')} id="vendor-bill-create-dialog"  footer={
+          <FormActions
+            id="vendor-bills-manager"
+            form="vendor-bills-manager-form"
+            mode="create"
+            cancelId="vendor-bill-create-cancel"
+            saveId="vendor-bill-create-save"
+            onCancel={() => setCreateOpen(false)}
+            isSaving={busy !== null}
+          />
+        }
+      >
+        <Form id="vendor-bills-manager-form" onSubmit={() => void (create)()}>
+          <FormField label={t('vendorBills.fields.billNumber', "Vendor's bill number")} required error={String((form.bill_number) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <Input
             id="vendor-bill-number"
-            label={t('vendorBills.fields.billNumber', "Vendor's bill number")}
-            required
             value={form.bill_number}
             onChange={(e) => setForm({ ...form, bill_number: e.target.value })}
           />
-          <CustomSelect
+          </FormField>
+          <FormField label={t('vendorBills.fields.prefillPo', 'Prefill from purchase order (optional)')}>
+            <CustomSelect
             id="vendor-bill-po"
-            label={t('vendorBills.fields.prefillPo', 'Prefill from purchase order (optional)')}
             placeholder={t('vendorBills.fields.noPoPlaceholder', 'No PO — blank bill')}
             value={form.po_id}
             onValueChange={(value) => setForm({ ...form, po_id: value })}
             options={[{ value: '', label: t('vendorBills.fields.noPoPlaceholder', 'No PO — blank bill') }, ...pos.map((p) => ({ value: p.po_id, label: p.po_number }))]}
           />
+          </FormField>
           {!form.po_id && (
-            <CustomSelect
+            <FormField label={t('vendorBills.fields.vendor', 'Vendor')}>
+              <CustomSelect
               id="vendor-bill-vendor"
-              label={t('vendorBills.fields.vendor', 'Vendor')}
               placeholder={t('vendorBills.fields.vendorPlaceholder', 'Select a vendor…')}
               value={form.vendor_id}
               onValueChange={(value) => setForm({ ...form, vendor_id: value })}
               options={vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name }))}
             />
+            </FormField>
           )}
           <p className="text-xs text-gray-500">
             {t('vendorBills.createHint', "The due date defaults from the vendor's payment terms. Bills prefilled from a PO copy the received quantities and costs.")}
           </p>
-          <DialogFooter>
-            <Button id="vendor-bill-create-cancel" variant="outline" onClick={() => setCreateOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="vendor-bill-create-save" onClick={create} disabled={busy !== null}>
-              {busy === 'create' ? t('vendorBills.creating', 'Creating…') : t('vendorBills.createBill', 'Create bill')}
-            </Button>
-          </DialogFooter>
-        </div>
+        </Form>
       </Dialog>
 
       {/* ---- Detail dialog ---- */}
@@ -485,7 +493,6 @@ export function VendorBillsManager({
         onClose={() => setDetail(null)}
         title={detail ? t('vendorBills.dialog.detailTitle', 'Bill {{number}} — {{vendor}}', { number: detail.bill_number, vendor: detail.vendor_name || '' }) : t('vendorBills.dialog.billTitle', 'Bill')}
         id="vendor-bill-detail-dialog"
-        className="max-w-2xl"
       >
         {detail && (
           <div className="space-y-block">
@@ -561,11 +568,7 @@ export function VendorBillsManager({
               </table>
             )}
 
-            <DialogFooter>
-              <Button id="vendor-bill-detail-close" variant="outline" onClick={() => setDetail(null)}>
-                {t('common.close', 'Close')}
-              </Button>
-            </DialogFooter>
+
           </div>
         )}
       </Dialog>

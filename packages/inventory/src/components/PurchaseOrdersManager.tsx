@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -9,7 +12,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
@@ -725,45 +728,54 @@ export function PurchaseOrdersManager({
         onClose={() => setDialogOpen(false)}
         title={t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
         id="purchase-order-dialog"
+        footer={
+          <FormActions
+            id="purchase-orders-manager"
+            form="purchase-orders-manager-form"
+            mode="create"
+            cancelId="purchase-order-cancel"
+            saveId="purchase-order-save"
+            onCancel={() => setDialogOpen(false)}
+            isSaving={saving}
+          />
+        }
       >
-        <div className="space-y-field">
-          <CustomSelect
+        <Form id="purchase-orders-manager-form" onSubmit={() => void (save)()}>
+          <FormField label={t('purchaseOrders.fields.vendor', 'Vendor')} required error={form.vendor_id ? null : t('purchaseOrders.vendorRequired')}>
+            <CustomSelect
             id="purchase-order-vendor"
-            label={t('purchaseOrders.fields.vendor', 'Vendor')}
-            required
             placeholder={t('purchaseOrders.fields.selectVendor', 'Select a vendor…')}
             value={form.vendor_id}
             onValueChange={(value) => setForm({ ...form, vendor_id: value })}
             options={vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name }))}
           />
+          </FormField>
 
           <div className="grid grid-cols-2 gap-field">
+            <FormField label={t('purchaseOrders.fields.currency', 'Currency')} required
+              error={!form.currency_code.trim() ? t('purchaseOrders.currencyRequired') : null}>
             <CurrencyPicker
               id="purchase-order-currency"
-              label={t('purchaseOrders.fields.currency', 'Currency')}
-              required
               value={form.currency_code}
               onValueChange={(value) => setForm({ ...form, currency_code: value })}
             />
-            <div>
-              <Label className="block mb-label" htmlFor="purchase-order-expected-date">
-                {t('purchaseOrders.fields.expectedDate', 'Expected date')}
-              </Label>
+            </FormField>
+            <FormField label={t('purchaseOrders.fields.expectedDate', 'Expected date')}>
               <DatePicker
                 id="purchase-order-expected-date"
-                label={t('purchaseOrders.fields.expectedDate', 'Expected date')}
                 placeholder={t('purchaseOrders.fields.expectedDate', 'Expected date')}
                 clearable
                 className="w-full"
                 value={dateFromString(form.expected_date)}
                 onChange={(date) => setForm({ ...form, expected_date: dateToString(date) })}
               />
-            </div>
+            </FormField>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="block text-sm font-medium">{t('purchaseOrders.fields.items', 'Items')}</label>
+          <FormField label={t('purchaseOrders.fields.items', 'Items')}
+            error={form.lines.some(line => line.service_id.trim() && !(Number(line.quantity_ordered) > 0))
+              ? t('purchaseOrders.lineQtyRequired') : null}>
+            <div className="flex justify-end">
               <CreateButton id="purchase-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('purchaseOrders.actions.addItem', 'Add item')} />
             </div>
             {/* Column headers once, so each line row carries inputs only — not a hand-rolled
@@ -815,17 +827,9 @@ export function PurchaseOrdersManager({
                 </Button>
               </div>
             ))}
-          </div>
+          </FormField>
 
-          <DialogFooter>
-            <Button id="purchase-order-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="purchase-order-save" onClick={save} disabled={saving}>
-              {saving ? t('common:actions.saving') : t('purchaseOrders.actions.create', 'Create')}
-            </Button>
-          </DialogFooter>
-        </div>
+        </Form>
       </Dialog>
 
       <Dialog
@@ -898,25 +902,27 @@ export function PurchaseOrdersManager({
                   </div>
                   <div className="flex gap-field items-end">
                     <div className="flex-1">
-                      <CustomSelect
+                      <FormField label={t('purchaseOrders.fields.location', 'Location')}>
+                        <CustomSelect
                         id={`receive-line-location-${line.po_line_id}`}
-                        label={t('purchaseOrders.fields.location', 'Location')}
                         placeholder={t('purchaseOrders.fields.selectLocation', 'Select a location…')}
                         value={rf?.location_id ?? ''}
                         onValueChange={(value) => updateReceiveLine(line.po_line_id, { location_id: value })}
                         options={locations.map((loc) => ({ value: loc.location_id, label: loc.name }))}
                       />
+                      </FormField>
                     </div>
                     <div className="w-24">
-                      <NumericInput
+                      <FormField label={t('purchaseOrders.columns.qty', 'Qty')}>
+                        <NumericInput
                         id={`receive-line-qty-${line.po_line_id}`}
-                        label={t('purchaseOrders.columns.qty', 'Qty')}
                         className="text-right tabular-nums"
                         maxDecimals={0}
                         min={1}
                         value={textToNumber(rf?.quantity)}
                         onChange={(value) => updateReceiveLine(line.po_line_id, { quantity: numberToText(value) })}
                       />
+                      </FormField>
                     </div>
                     <Button
                       id={`receive-line-submit-${line.po_line_id}`}
@@ -930,13 +936,14 @@ export function PurchaseOrdersManager({
                   {/* Serials only matter for serialized products — don't show the field (or its
                       "required for serialized products" hedge) on consumables that have no serials. */}
                   {isSerialized(line.service_id) && (
-                    <TextArea
+                    <FormField label={t('purchaseOrders.fields.serialNumbers', 'Serial numbers (one per line)')}>
+                      <TextArea
                       id={`receive-line-serials-${line.po_line_id}`}
-                      label={t('purchaseOrders.fields.serialNumbers', 'Serial numbers (one per line)')}
                       rows={2}
                       value={rf?.serials ?? ''}
                       onChange={(e) => updateReceiveLine(line.po_line_id, { serials: e.target.value })}
                     />
+                    </FormField>
                   )}
                   {fullyReceived && (
                     <p className="text-xs text-gray-500">{t('purchaseOrders.lineFullyReceived', 'This line is fully received.')}</p>
@@ -945,11 +952,7 @@ export function PurchaseOrdersManager({
               );
             })
           )}
-          <DialogFooter>
-            <Button id="receive-po-close" variant="outline" onClick={() => setReceiveOpen(false)}>
-              {t('common.close', 'Close')}
-            </Button>
-          </DialogFooter>
+
         </div>
       </Dialog>
 

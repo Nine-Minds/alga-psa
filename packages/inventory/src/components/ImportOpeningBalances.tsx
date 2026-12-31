@@ -1,5 +1,7 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CsvFormat } from '@alga-psa/core/csvFile';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -200,16 +202,18 @@ export function ImportOpeningBalances({
   );
 
   const footer = run.shown ? <RecordsImportFooter idPrefix="opening-balances" run={run} onClose={close} /> : (
-    <div className="flex justify-end gap-toolbar">
-      <Button id="import-cancel" variant="outline" onClick={close}>
-        {t('common.cancel', 'Cancel')}
-      </Button>
-      <Button id="import-apply" onClick={runImport} disabled={!canImport}>
-        {canImport
+    <FormActions
+      id="import-opening-balances"
+      form="import-opening-balances-form"
+      mode="create"
+      cancelId="import-cancel"
+      saveId="import-apply"
+      saveLabel={canImport
           ? t('import_.actions.importRows', 'Import {{count}} rows', { count: importCount })
           : t('import_.actions.import', 'Import')}
-      </Button>
-    </div>
+      onCancel={close}
+      saveDisabled={!canImport}
+    />
   );
 
   return (
@@ -218,9 +222,9 @@ export function ImportOpeningBalances({
       onClose={close}
       title={t('import_.dialogTitle', 'Import opening balances')}
       id="import-opening-dialog"
-      className="max-w-3xl"
       footer={footer}
     >
+      <Form id="import-opening-balances-form" onSubmit={() => void (runImport)()}>
       {run.shown && (
         <RecordsImportProgress
           idPrefix="opening-balances"
@@ -244,10 +248,7 @@ export function ImportOpeningBalances({
         </p>
 
         <div className="flex items-end gap-block flex-wrap">
-          <div>
-            <label className="block text-sm font-medium mb-label" htmlFor="import-file-input">
-              {t('import_.fields.csvFile', 'CSV file')}
-            </label>
+          <FormField label={t('import_.fields.csvFile', 'CSV file')}>
             <input
               id="import-file-input"
               ref={fileRef}
@@ -257,11 +258,11 @@ export function ImportOpeningBalances({
               disabled={!run.ready || validating}
               className="block text-sm"
             />
-          </div>
+          </FormField>
           <div className="w-56">
-            <Input
+            <FormField label={t('import_.fields.batchLabel', 'Batch label')}>
+              <Input
               id="import-batch-label"
-              label={t('import_.fields.batchLabel', 'Batch label')}
               value={batchLabel}
               maxLength={MAX_OPENING_BALANCE_BATCH_LABEL_LENGTH}
               disabled={validating}
@@ -270,6 +271,7 @@ export function ImportOpeningBalances({
                 clearPreview();
               }}
             />
+            </FormField>
           </div>
           <label className="flex items-center gap-toolbar text-sm pb-2" htmlFor="import-create-settings">
             <Checkbox
@@ -375,12 +377,13 @@ export function ImportOpeningBalances({
 
             {invalidCount > 0 && (
               <div>
-                <Switch
+                <FormField layout="inline" label={t('import_.skipInvalid.label', 'Skip invalid rows')}>
+                  <Switch
                   id="import-skip-invalid"
                   checked={skipInvalidRows}
                   onCheckedChange={setSkipInvalidRows}
-                  label={t('import_.skipInvalid.label', 'Skip invalid rows')}
                 />
+                </FormField>
                 <p id="import-skip-invalid-help" className="mt-help text-sm text-muted-foreground">
                   {skipInvalidRows
                     ? t('import_.skipInvalid.on', 'The rows listed above are left out. Correct them and import the file again: rows that are already in are not added twice.')
@@ -442,6 +445,7 @@ export function ImportOpeningBalances({
           </div>
         )}
       </div>}
+      </Form>
     </Dialog>
   );
 }

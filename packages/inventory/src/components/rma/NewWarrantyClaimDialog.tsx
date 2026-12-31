@@ -1,13 +1,15 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IRmaCase, IVendor } from '@alga-psa/types';
@@ -111,8 +113,19 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
   };
 
   return (
-    <Dialog id="rma-new-claim-dialog" isOpen={isOpen} onClose={onClose} title={t('rma.warranty.claim.title', 'New warranty claim')}>
-      <div className="space-y-field">
+    <Dialog id="rma-new-claim-dialog" isOpen={isOpen} onClose={onClose} title={t('rma.warranty.claim.title', 'New warranty claim')}  footer={
+        <FormActions
+          id="new-warranty-claim-dialog"
+          form="new-warranty-claim-dialog-form"
+          mode="create"
+          cancelId="rma-new-claim-cancel"
+          saveId="rma-new-claim-save"
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
+    >
+      <Form id="new-warranty-claim-dialog-form" onSubmit={() => void save()}>
         <div>
           <label htmlFor="rma-new-claim-search" className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('rma.warranty.claim.search', 'Find equipment')}
@@ -126,25 +139,25 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
             className="w-full text-sm"
           />
         </div>
-        <CustomSelect
+        <FormField label={t('rma.warranty.claim.asset', 'Equipment')} required error={String((assetId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <CustomSelect
           id="rma-new-claim-asset"
-          label={t('rma.warranty.claim.asset', 'Equipment')}
-          required
           value={assetId}
           placeholder={t('rma.warranty.claim.assetPlaceholder', 'Select equipment…')}
           options={assetOptions}
           onValueChange={(v: string) => setAssetId(v)}
         />
-        <TextArea
+        </FormField>
+        <FormField label={t('rma.fields.reason', 'Reason')} required error={String((reason) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <TextArea
           id="rma-new-claim-reason"
-          label={t('rma.fields.reason', 'Reason')}
-          required
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
-        <CustomSelect
+        </FormField>
+        <FormField label={t('rma.warranty.claim.track', 'Track')}>
+          <CustomSelect
           id="rma-new-claim-track"
-          label={t('rma.warranty.claim.track', 'Track')}
           value={track}
           options={[
             { value: 'standard', label: t('rma.types.standard', 'Standard') },
@@ -152,20 +165,23 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
           ]}
           onValueChange={(v: string) => setTrack(v as 'standard' | 'advance_replacement')}
         />
-        <CustomSelect
+        </FormField>
+        <FormField label={t('rma.fields.vendor', 'Vendor')}>
+          <CustomSelect
           id="rma-new-claim-vendor"
-          label={t('rma.fields.vendor', 'Vendor')}
           value={vendorId}
           placeholder={t('rma.fields.vendorPlaceholder', 'Select a vendor…')}
           options={vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name }))}
           onValueChange={(v: string) => setVendorId(v)}
         />
-        <Input
+        </FormField>
+        <FormField label={t('rma.fields.vendorRef', 'Vendor RMA reference')}>
+          <Input
           id="rma-new-claim-reference"
-          label={t('rma.fields.vendorRef', 'Vendor RMA reference')}
           value={reference}
           onChange={(e) => setReference(e.target.value)}
         />
+        </FormField>
         <p className="text-xs text-gray-500">
           {t('rma.warranty.claim.stockHint', 'Devices sold from stock cannot be claimed here. Use Open RMA from the stock unit instead.')}
         </p>
@@ -174,15 +190,7 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
             {error}
           </p>
         )}
-        <DialogFooter>
-          <Button id="rma-new-claim-cancel" variant="outline" onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button id="rma-new-claim-save" onClick={() => void save()} disabled={saving}>
-            {saving ? t('common:actions.saving') : t('rma.warranty.claim.submit', 'Open claim')}
-          </Button>
-        </DialogFooter>
-      </div>
+      </Form>
     </Dialog>
   );
 }

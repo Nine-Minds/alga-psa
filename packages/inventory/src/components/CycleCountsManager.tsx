@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -8,7 +11,7 @@ import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -312,28 +315,33 @@ export function CycleCountsManager({
       <DataTable id="cycle-counts-table" data={sessions} columns={columns} />
 
       {/* ---- Start dialog ---- */}
-      <Dialog isOpen={startOpen} onClose={() => setStartOpen(false)} title={t('counts.startDialogTitle', 'Start a cycle count')} id="start-count-dialog">
-        <div className="space-y-field">
-          <CustomSelect
+      <Dialog isOpen={startOpen} onClose={() => setStartOpen(false)} title={t('counts.startDialogTitle', 'Start a cycle count')} id="start-count-dialog"  footer={
+          <FormActions
+            id="cycle-counts-manager"
+            form="cycle-counts-manager-form"
+            mode="create"
+            cancelId="start-count-cancel"
+            saveId="start-count-submit"
+            saveLabel={busy === 'start' ? t('counts.starting', 'Starting…') : t('counts.startCount', 'Start count')}
+            onCancel={() => setStartOpen(false)}
+            isSaving={busy !== null}
+          />
+        }
+      >
+        <Form id="cycle-counts-manager-form" onSubmit={() => void (start)()}>
+          <FormField label={t('counts.fields.location', 'Location')}>
+            <CustomSelect
             id="start-count-location"
-            label={t('counts.fields.location', 'Location')}
             placeholder={t('counts.fields.locationPlaceholder', 'Select a location…')}
             value={startLocation}
             onValueChange={setStartLocation}
             options={locations.map((l) => ({ value: l.location_id, label: l.name }))}
           />
+          </FormField>
           <p className="text-xs text-gray-500">
             {t('counts.blindCountHint', 'Expected quantities are snapshotted now and hidden during counting (blind count).')}
           </p>
-          <DialogFooter>
-            <Button id="start-count-cancel" variant="outline" onClick={() => setStartOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="start-count-submit" onClick={start} disabled={busy !== null}>
-              {busy === 'start' ? t('counts.starting', 'Starting…') : t('counts.startCount', 'Start count')}
-            </Button>
-          </DialogFooter>
-        </div>
+        </Form>
       </Dialog>
 
       {/* ---- Session detail ---- */}
@@ -403,25 +411,27 @@ export function CycleCountsManager({
                       </div>
 
                       {line.is_serialized ? (
-                        <TextArea
+                        <FormField label={t('counts.fields.serialsLabel', 'Serials present (one per line)')}>
+                          <TextArea
                           id={`count-serials-${line.service_id}`}
-                          label={t('counts.fields.serialsLabel', 'Serials present (one per line)')}
                           rows={3}
                           disabled={!editable}
                           value={entries[line.service_id] ?? ''}
                           onChange={(e) => setEntries((prev) => ({ ...prev, [line.service_id]: e.target.value }))}
                         />
+                        </FormField>
                       ) : (
                         <div className="w-40">
-                          <NumericInput
+                          <FormField label={t('counts.fields.countedQty', 'Counted quantity')}>
+                            <NumericInput
                             id={`count-qty-${line.service_id}`}
-                            label={t('counts.fields.countedQty', 'Counted quantity')}
                             disabled={!editable}
                             maxDecimals={0}
                             min={0}
                             value={textToNumber(entries[line.service_id])}
                             onChange={(value) => setEntries((prev) => ({ ...prev, [line.service_id]: numberToText(value) }))}
                           />
+                          </FormField>
                         </div>
                       )}
 
@@ -468,11 +478,7 @@ export function CycleCountsManager({
               </div>
             )}
 
-            <DialogFooter>
-              <Button id="count-session-close" variant="outline" onClick={() => setDetail(null)}>
-                {t('common.close', 'Close')}
-              </Button>
-            </DialogFooter>
+
           </div>
         )}
       </Dialog>

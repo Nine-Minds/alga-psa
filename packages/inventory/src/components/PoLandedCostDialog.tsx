@@ -1,7 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -212,9 +215,21 @@ export function PoLandedCostDialog({
       onClose={onClose}
       title={po ? t('poLandedCost.titleWithPo', 'Landed cost — {{poNumber}}', { poNumber: po.po_number }) : t('poLandedCost.title', 'Landed cost')}
       id="po-landed-cost-dialog"
-      className="max-w-3xl"
+      footer={
+        <FormActions
+          id="po-landed-cost-dialog"
+          form="po-landed-cost-dialog-form"
+          mode="create"
+          cancelId="po-landed-cost-close"
+          saveId="po-landed-cost-apply"
+          saveLabel={busy === 'apply' ? t('poLandedCost.actions.applying', 'Applying…') : t('poLandedCost.actions.applyPending', 'Apply pending entries')}
+          onCancel={onClose}
+          isSaving={busy !== null}
+          saveDisabled={unapplied.length === 0 || lines.length === 0}
+        />
+      }
     >
-      <div className="space-y-field">
+      <Form id="po-landed-cost-dialog-form" onSubmit={() => void (apply)()}>
         {entries.length > 0 && (
           <table className="w-full text-sm" id="po-landed-cost-entries">
             <thead>
@@ -270,9 +285,9 @@ export function PoLandedCostDialog({
 
         <div className="border rounded p-tile space-y-field">
           <div className="grid grid-cols-4 gap-field">
-            <CustomSelect
+            <FormField label={t('poLandedCost.columns.type', 'Type')}>
+              <CustomSelect
               id="landed-cost-type"
-              label={t('poLandedCost.columns.type', 'Type')}
               value={form.cost_type}
               onValueChange={(value) => setForm({ ...form, cost_type: value as EntryForm['cost_type'] })}
               options={[
@@ -281,16 +296,18 @@ export function PoLandedCostDialog({
                 { value: 'other', label: t('poLandedCost.costType.other', 'Other') },
               ]}
             />
-            <CurrencyInput
+            </FormField>
+            <FormField label={t('poLandedCost.fields.amount', 'Amount ({{currency}})', { currency })}>
+              <CurrencyInput
               id="landed-cost-amount"
-              label={t('poLandedCost.fields.amount', 'Amount ({{currency}})', { currency })}
               currencyCode={currency}
               value={form.amount ? Number(form.amount) : undefined}
               onChange={(value) => setForm({ ...form, amount: value == null ? '' : String(value) })}
             />
-            <CustomSelect
+            </FormField>
+            <FormField label={t('poLandedCost.columns.allocateBy', 'Allocate by')}>
+              <CustomSelect
               id="landed-cost-method"
-              label={t('poLandedCost.columns.allocateBy', 'Allocate by')}
               value={form.allocation_method}
               onValueChange={(value) => setForm({ ...form, allocation_method: value as EntryForm['allocation_method'] })}
               options={[
@@ -298,12 +315,14 @@ export function PoLandedCostDialog({
                 { value: 'quantity', label: t('common.quantity', 'Quantity') },
               ]}
             />
-            <Input
+            </FormField>
+            <FormField label={t('common.description', 'Description')}>
+              <Input
               id="landed-cost-description"
-              label={t('common.description', 'Description')}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
+            </FormField>
           </div>
           <div className="flex justify-end">
             <Button id="landed-cost-add" variant="outline" size="sm" onClick={add} disabled={busy !== null}>
@@ -341,19 +360,7 @@ export function PoLandedCostDialog({
           <p className="text-sm text-amber-700">{t('poLandedCost.nothingReceived', 'Nothing received yet — receive the PO first, then apply.')}</p>
         )}
 
-        <DialogFooter>
-          <Button id="po-landed-cost-close" variant="outline" onClick={onClose}>
-            {t('common.close', 'Close')}
-          </Button>
-          <Button
-            id="po-landed-cost-apply"
-            onClick={apply}
-            disabled={busy !== null || unapplied.length === 0 || lines.length === 0}
-          >
-            {busy === 'apply' ? t('poLandedCost.actions.applying', 'Applying…') : t('poLandedCost.actions.applyPending', 'Apply pending entries')}
-          </Button>
-        </DialogFooter>
-      </div>
+      </Form>
     </Dialog>
   );
 }

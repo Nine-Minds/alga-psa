@@ -1,12 +1,14 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
@@ -226,55 +228,60 @@ export function VendorsManager({
         onClose={() => setDialogOpen(false)}
         title={editing ? t('vendors.editVendor', 'Edit vendor') : t('vendors.addVendor', 'Add vendor')}
         id="vendor-dialog"
-      >
-        <div className="space-y-field">
-          <Input
-            id="vendor-name"
-            label={t('vendors.fields.name', 'Vendor name')}
-            required
-            value={form.vendor_name}
-            onChange={(e) => setForm({ ...form, vendor_name: e.target.value })}
-          />
-          <Input
-            id="vendor-contact-name"
-            label={t('vendors.fields.contactName', 'Contact name')}
-            value={form.contact_name}
-            onChange={(e) => setForm({ ...form, contact_name: e.target.value })}
-          />
-          <Input
-            id="vendor-email"
-            label={t('vendors.fields.email', 'Email')}
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-          />
-          <Input
-            id="vendor-phone"
-            label={t('vendors.fields.phone', 'Phone')}
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-          />
-          <Input
-            id="vendor-payment-terms"
-            label={t('vendors.fields.paymentTerms', 'Payment terms')}
-            value={form.payment_terms}
-            onChange={(e) => setForm({ ...form, payment_terms: e.target.value })}
-          />
-          <Input
-            id="vendor-account-number"
-            label={t('vendors.fields.accountNumber', 'Account number')}
-            value={form.account_number}
-            onChange={(e) => setForm({ ...form, account_number: e.target.value })}
-          />
-          <DialogFooter>
+        footer={
             <FormActions
               id="vendor"
               mode={editing ? 'edit' : 'create'}
               isSaving={saving}
               onCancel={() => setDialogOpen(false)}
-              onSave={save}
+              form="vendor-form"
             />
-          </DialogFooter>
-        </div>
+        }
+      >
+        <Form id="vendor-form" onSubmit={save}>
+          <FormField label={t('vendors.fields.name', 'Vendor name')} required error={form.vendor_name.trim() ? null : t('vendors.nameRequired')}>
+            <Input
+            id="vendor-name"
+            value={form.vendor_name}
+            onChange={(e) => setForm({ ...form, vendor_name: e.target.value })}
+          />
+          </FormField>
+          <FormField label={t('vendors.fields.contactName', 'Contact name')}>
+            <Input
+            id="vendor-contact-name"
+            value={form.contact_name}
+            onChange={(e) => setForm({ ...form, contact_name: e.target.value })}
+          />
+          </FormField>
+          <FormField label={t('vendors.fields.email', 'Email')}>
+            <Input
+            id="vendor-email"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+          />
+          </FormField>
+          <FormField label={t('vendors.fields.phone', 'Phone')}>
+            <Input
+            id="vendor-phone"
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+          />
+          </FormField>
+          <FormField label={t('vendors.fields.paymentTerms', 'Payment terms')}>
+            <Input
+            id="vendor-payment-terms"
+            value={form.payment_terms}
+            onChange={(e) => setForm({ ...form, payment_terms: e.target.value })}
+          />
+          </FormField>
+          <FormField label={t('vendors.fields.accountNumber', 'Account number')}>
+            <Input
+            id="vendor-account-number"
+            value={form.account_number}
+            onChange={(e) => setForm({ ...form, account_number: e.target.value })}
+          />
+          </FormField>
+        </Form>
       </Dialog>
 
       <ConfirmationDialog

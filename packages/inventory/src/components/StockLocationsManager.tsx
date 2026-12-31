@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -9,7 +12,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -533,18 +536,29 @@ export function StockLocationsManager({
         onClose={() => setDialogOpen(false)}
         title={editing ? t('locations.editLocation', 'Edit location') : t('locations.addLocation', 'Add location')}
         id="stock-location-dialog"
+        footer={
+          <FormActions
+            id="stock-locations-manager"
+            form="stock-locations-manager-form"
+            mode={editing ? 'edit' : 'create'}
+            cancelId="stock-location-cancel"
+            saveId="stock-location-save"
+            onCancel={() => setDialogOpen(false)}
+            isSaving={saving}
+          />
+        }
       >
-        <div className="space-y-field">
-          <Input
+        <Form id="stock-locations-manager-form" onSubmit={() => void (save)()}>
+          <FormField label={t('common.name', 'Name')} required error={String((form.name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+            <Input
             id="stock-location-name"
-            label={t('common.name', 'Name')}
-            required
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
-          <CustomSelect
+          </FormField>
+          <FormField label={t('locations.columns.type', 'Type')}>
+            <CustomSelect
             id="stock-location-type"
-            label={t('locations.columns.type', 'Type')}
             value={form.location_type}
             placeholder={t('locations.selectType', 'Select a type…')}
             options={LOCATION_TYPE_OPTIONS}
@@ -558,14 +572,9 @@ export function StockLocationsManager({
               }));
             }}
           />
+          </FormField>
           {form.location_type === 'client_site' && (
-            <div className="space-y-label">
-              <label
-                htmlFor="stock-location-client"
-                className="block text-sm font-medium text-[rgb(var(--color-text-700))]"
-              >
-                {t('locations.columns.client', 'Client')}
-              </label>
+            <FormField label={t('locations.columns.client', 'Client')}>
               <ClientPicker
                 id="stock-location-client"
                 selectedClientId={form.client_id}
@@ -580,7 +589,7 @@ export function StockLocationsManager({
                 clientTypeFilter={clientTypeFilter}
                 onClientTypeFilterChange={setClientTypeFilter}
               />
-            </div>
+            </FormField>
           )}
           <UserPicker
             label={t('locations.columns.assignedTo', 'Assigned to')}
@@ -593,13 +602,14 @@ export function StockLocationsManager({
           />
           {/* Optional address — blank for a Vehicle, filled for a warehouse/office so an engineer
               knows where to drive. */}
-          <Input
+          <FormField label={t('locations.addressLabel', 'Address (optional)')}>
+            <Input
             id="stock-location-address1"
-            label={t('locations.addressLabel', 'Address (optional)')}
             placeholder={t('locations.streetPlaceholder', 'Street address')}
             value={form.address_line1}
             onChange={(e) => setForm({ ...form, address_line1: e.target.value })}
           />
+          </FormField>
           <Input
             id="stock-location-address2"
             placeholder={t('locations.suitePlaceholder', 'Suite, unit, floor (optional)')}
@@ -633,22 +643,15 @@ export function StockLocationsManager({
             </div>
           </div>
           {form.location_type !== 'client_site' && (
-            <Checkbox
+            <FormField layout="inline" label={t('locations.makeDefault', 'Make this the default location')}>
+              <Checkbox
               id="stock-location-default"
-              label={t('locations.makeDefault', 'Make this the default location')}
               checked={form.is_default}
               onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
             />
+            </FormField>
           )}
-          <DialogFooter>
-            <Button id="stock-location-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="stock-location-save" onClick={save} disabled={saving}>
-              {saving ? t('common:actions.saving') : editing ? t('common:actions.saveChanges') : t('locations.create', 'Create')}
-            </Button>
-          </DialogFooter>
-        </div>
+        </Form>
       </Dialog>
 
       <ConfirmationDialog

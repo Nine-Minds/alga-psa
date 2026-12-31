@@ -1,12 +1,15 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
@@ -575,12 +578,22 @@ export function LoanersManager({
       </ListCard>
 
       {/* Loan out */}
-      <Dialog isOpen={loanOpen} onClose={() => setLoanOpen(false)} title={t('loaners.loanDialogTitle', 'Loan out a unit')} id="loaner-loan-dialog">
-        <div className="space-y-field">
-          <AsyncSearchableSelect
+      <Dialog isOpen={loanOpen} onClose={() => setLoanOpen(false)} title={t('loaners.loanDialogTitle', 'Loan out a unit')} id="loaner-loan-dialog"  footer={
+          <FormActions
+            id="loaners-manager"
+            form="loaners-manager-form"
+            mode="create"
+            cancelId="loaner-loan-cancel"
+            saveId="loaner-loan-save"
+            onCancel={() => setLoanOpen(false)}
+            isSaving={loanSaving}
+          />
+        }
+      >
+        <Form id="loaners-manager-form" onSubmit={() => void (submitLoan)()}>
+          <FormField label={t('loaners.fields.unit', 'Unit')} required error={String((loanUnitId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <AsyncSearchableSelect
             id="loaner-loan-unit"
-            label={t('loaners.fields.unit', 'Unit')}
-            required
             value={loanUnitId}
             selectedLabel={loanUnitLabel || undefined}
             loadOptions={loadUnitOptions}
@@ -593,8 +606,8 @@ export function LoanersManager({
               setLoanUnitLabel(option?.label ?? '');
             }}
           />
-          <div className="space-y-label">
-            <label className="block text-sm font-medium">{t('loaners.fields.client', 'Client')}</label>
+          </FormField>
+          <FormField label={t('loaners.fields.client', 'Client')}>
             <ClientPicker
               id="loaner-loan-client"
               selectedClientId={loanClientId}
@@ -608,7 +621,7 @@ export function LoanersManager({
               clientTypeFilter={loanClientType}
               onClientTypeFilterChange={setLoanClientType}
             />
-          </div>
+          </FormField>
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-toolbar">
               <Label htmlFor="loaner-loan-contact">
@@ -620,7 +633,7 @@ export function LoanersManager({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-auto px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-500))]"
+                  className="text-[rgb(var(--color-text-500))]"
                   onClick={() => setLoanContactId('')}
                 >
                   {t('loaners.fields.clearContact', 'Clear contact')}
@@ -644,88 +657,79 @@ export function LoanersManager({
               disabled={!loanClientId || loanContactsLoading}
             />
           </div>
-          <div>
-            <Label className="block mb-label" htmlFor="loaner-loan-due-at">
-              {t('loaners.fields.dueDate', 'Due date')}
-            </Label>
+          <FormField label={t('loaners.fields.dueDate', 'Due date')}>
             <DatePicker
               id="loaner-loan-due-at"
-              label={t('loaners.fields.dueDate', 'Due date')}
               placeholder={t('loaners.fields.dueDate', 'Due date')}
               clearable
               className="w-full"
               value={dateFromString(loanDueAt)}
               onChange={(date) => setLoanDueAt(dateToString(date))}
             />
-          </div>
-          <DialogFooter>
-            <Button id="loaner-loan-cancel" variant="outline" onClick={() => setLoanOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="loaner-loan-save" onClick={submitLoan} disabled={loanSaving}>
-              {loanSaving ? t('loaners.loaningOut', 'Loaning out…') : t('loaners.loanOut', 'Loan out')}
-            </Button>
-          </DialogFooter>
-        </div>
+          </FormField>
+        </Form>
       </Dialog>
 
       {/* Return */}
-      <Dialog isOpen={returnDialogOpen} onClose={() => setReturnUnit(null)} title={t('loaners.returnDialogTitle', 'Return loaner')} id="loaner-return-dialog">
-        <div className="space-y-field">
+      <Dialog isOpen={returnDialogOpen} onClose={() => setReturnUnit(null)} title={t('loaners.returnDialogTitle', 'Return loaner')} id="loaner-return-dialog"  footer={
+          <FormActions
+            id="loaners-manager-2"
+            form="loaners-manager-2-form"
+            mode="create"
+            cancelId="loaner-return-cancel"
+            saveId="loaner-return-save"
+            saveLabel={returnSaving ? t('loaners.returning', 'Returning…') : t('loaners.return', 'Return')}
+            onCancel={() => setReturnUnit(null)}
+            isSaving={returnSaving}
+          />
+        }
+      >
+        <Form id="loaners-manager-2-form" onSubmit={() => void (submitReturn)()}>
           <p className="text-sm text-gray-600">
             {t('loaners.returningTo', 'Returning {{serial}} to stock.', { serial: returnUnit?.serial_number ?? '' })}
           </p>
-          <CustomSelect
+          <FormField label={t('loaners.fields.returnLocation', 'Return to location')} required error={String((returnLocationId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <CustomSelect
             id="loaner-return-location"
-            label={t('loaners.fields.returnLocation', 'Return to location')}
-            required
             value={returnLocationId}
             placeholder={t('loaners.fields.locationPlaceholder', 'Select a location…')}
             options={locations.map((loc) => ({ value: loc.location_id, label: loc.name }))}
             onValueChange={(v: string) => setReturnLocationId(v)}
           />
-          <DialogFooter>
-            <Button id="loaner-return-cancel" variant="outline" onClick={() => setReturnUnit(null)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="loaner-return-save" onClick={submitReturn} disabled={returnSaving}>
-              {returnSaving ? t('loaners.returning', 'Returning…') : t('loaners.return', 'Return')}
-            </Button>
-          </DialogFooter>
-        </div>
+          </FormField>
+        </Form>
       </Dialog>
 
       {/* Extend */}
-      <Dialog isOpen={extendDialogOpen} onClose={() => setExtendUnit(null)} title={t('loaners.extendDialogTitle', 'Extend loan')} id="loaner-extend-dialog">
-        <div className="space-y-field">
+      <Dialog isOpen={extendDialogOpen} onClose={() => setExtendUnit(null)} title={t('loaners.extendDialogTitle', 'Extend loan')} id="loaner-extend-dialog"  footer={
+          <FormActions
+            id="loaners-manager-3"
+            form="loaners-manager-3-form"
+            mode="edit"
+            cancelId="loaner-extend-cancel"
+            saveId="loaner-extend-save"
+            onCancel={() => setExtendUnit(null)}
+            isSaving={extendSaving}
+          />
+        }
+      >
+        <Form id="loaners-manager-3-form" onSubmit={() => void (submitExtend)()}>
           <p className="text-sm text-gray-600">
             {t('loaners.currentlyDue', 'Currently due: {{due}}', {
               due: fmtDueDate(extendUnit?.loan_due_at) ?? t('loaners.noDueDate', 'No due date'),
             })}
           </p>
-          <div>
-            <Label className="block mb-label" htmlFor="loaner-extend-due-at">
-              {t('loaners.fields.dueDate', 'Due date')}
-            </Label>
+          <FormField label={t('loaners.fields.dueDate', 'Due date')}>
             <DatePicker
               id="loaner-extend-due-at"
-              label={t('loaners.fields.dueDate', 'Due date')}
               placeholder={t('loaners.fields.dueDate', 'Due date')}
               clearable
               className="w-full"
               value={dateFromString(extendDueAt)}
               onChange={(date) => setExtendDueAt(dateToString(date))}
             />
-          </div>
-          <DialogFooter>
-            <Button id="loaner-extend-cancel" variant="outline" onClick={() => setExtendUnit(null)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="loaner-extend-save" onClick={submitExtend} disabled={extendSaving}>
-              {extendSaving ? t('loaners.updatingDueDate', 'Updating…') : t('loaners.updateDueDate', 'Update due date')}
-            </Button>
-          </DialogFooter>
-        </div>
+          </FormField>
+        </Form>
       </Dialog>
 
       <UnitHistoryDialog detail={historyDetail} onClose={() => setHistoryDetail(null)} locations={locations} />

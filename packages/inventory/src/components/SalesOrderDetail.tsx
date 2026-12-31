@@ -1,5 +1,8 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -728,7 +731,7 @@ export function SalesOrderDetail({
 
             {invoices.length > 0 && (
               <div className="space-y-1" id="so-detail-invoices">
-                <h3 className="text-sm font-semibold text-gray-700">{t('salesOrders.invoices', 'Invoices')}</h3>
+                <p className="text-sm font-semibold text-gray-700">{t('salesOrders.invoices', 'Invoices')}</p>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-gray-500 border-b">
@@ -800,9 +803,20 @@ export function SalesOrderDetail({
             : t('salesOrders.actions.fulfill', 'Fulfill')
         }
         id="so-fulfill-dialog"
+        footer={
+          <FormActions
+            id="so-fulfill"
+            form="so-fulfill-form"
+            saveId="so-fulfill-submit"
+            mode="create"
+            saveLabel={t('salesOrders.actions.fulfill')}
+            onCancel={() => setFulfillLine(null)}
+            isSaving={busy !== null}
+          />
+        }
       >
         {fulfillLine && (
-          <div className="space-y-field">
+          <Form id="so-fulfill-form" onSubmit={submitFulfill}>
             <p className="text-sm text-gray-500">
               {t('salesOrders.fulfillDialog.remaining', '{{remaining}} of {{ordered}} remaining.', {
                 remaining: remainingOf(fulfillLine),
@@ -813,13 +827,7 @@ export function SalesOrderDetail({
             {fulfillLine.track_stock && fulfillLine.is_serialized ? (
               <div className="space-y-2">
                 {fulfillLine.creates_asset_on_delivery && (
-                  <div>
-                    <label
-                      htmlFor="so-fulfill-asset-ownership"
-                      className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
-                    >
-                      {t('salesOrders.fulfillDialog.assetOwnership', 'Asset ownership')}
-                    </label>
+                  <FormField label={t('salesOrders.fulfillDialog.assetOwnership', 'Asset ownership')}>
                     <CustomSelect
                       id="so-fulfill-asset-ownership"
                       options={[
@@ -829,7 +837,7 @@ export function SalesOrderDetail({
                       value={fulfillAssetOwnership}
                       onValueChange={(value) => setFulfillAssetOwnership(value === 'msp' ? 'msp' : 'client')}
                     />
-                  </div>
+                  </FormField>
                 )}
                 <SearchInput
                   id="so-fulfill-unit-search"
@@ -891,24 +899,26 @@ export function SalesOrderDetail({
               </div>
             ) : (
               <div className="space-y-field">
-                <NumericInput
+                <FormField label={t('common.quantity', 'Quantity')}>
+                  <NumericInput
                   id="so-fulfill-quantity"
-                  label={t('common.quantity', 'Quantity')}
                   maxDecimals={0}
                   min={1}
                   max={remainingOf(fulfillLine)}
                   value={textToNumber(fulfillQty)}
                   onChange={(value) => setFulfillQty(numberToText(value))}
                 />
+                </FormField>
                 {fulfillLine.track_stock ? (
                   <>
-                    <CustomSelect
+                    <FormField label={t('salesOrders.fulfillDialog.sourceLocation', 'Source location')}>
+                      <CustomSelect
                       id="so-fulfill-location"
-                      label={t('salesOrders.fulfillDialog.sourceLocation', 'Source location')}
                       options={locationOptions}
                       value={fulfillLocation}
                       onValueChange={setFulfillLocation}
                     />
+                    </FormField>
                     <p className="text-xs text-gray-500">
                       {t('salesOrders.fulfillDialog.shortStockNote', 'Short stock warns but never blocks — consistent with materials auto-bill.')}
                     </p>
@@ -921,17 +931,7 @@ export function SalesOrderDetail({
               </div>
             )}
 
-            <DialogFooter>
-              <Button id="so-fulfill-cancel" variant="outline" onClick={() => setFulfillLine(null)}>
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button id="so-fulfill-submit" onClick={submitFulfill} disabled={busy !== null}>
-                {busy?.startsWith('fulfill:')
-                  ? t('salesOrders.actions.fulfilling', 'Fulfilling…')
-                  : t('salesOrders.actions.fulfill', 'Fulfill')}
-              </Button>
-            </DialogFooter>
-          </div>
+          </Form>
         )}
       </Dialog>
 
@@ -947,9 +947,20 @@ export function SalesOrderDetail({
             : t('salesOrders.actions.confirmShipment', 'Confirm shipment')
         }
         id="so-dropship-dialog"
+        footer={
+          <FormActions
+            id="so-dropship"
+            form="so-dropship-form"
+            saveId="so-dropship-submit"
+            mode="create"
+            saveLabel={t('salesOrders.actions.confirmShipment')}
+            onCancel={() => setDropShipLine(null)}
+            isSaving={busy !== null}
+          />
+        }
       >
         {dropShipLine && (
-          <div className="space-y-field">
+          <Form id="so-dropship-form" onSubmit={submitDropShip}>
             {dropShipLine.is_serialized ? (
               <div className="space-y-2">
                 <p className="text-sm text-gray-500">
@@ -1010,17 +1021,7 @@ export function SalesOrderDetail({
               </p>
             )}
 
-            <DialogFooter>
-              <Button id="so-dropship-cancel" variant="outline" onClick={() => setDropShipLine(null)}>
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button id="so-dropship-submit" onClick={submitDropShip} disabled={busy !== null}>
-                {busy?.startsWith('dropship:')
-                  ? t('salesOrders.actions.confirming', 'Confirming…')
-                  : t('salesOrders.actions.confirmShipment', 'Confirm shipment')}
-              </Button>
-            </DialogFooter>
-          </div>
+          </Form>
         )}
       </Dialog>
 
@@ -1036,33 +1037,34 @@ export function SalesOrderDetail({
             : ''
         }
         id="so-create-dropship-po-dialog"
+        footer={
+          <FormActions
+            id="so-create-dropship-po"
+            form="so-create-dropship-po-form"
+            saveId="so-create-dropship-po-submit"
+            mode="create"
+            onCancel={() => setCreatePoLine(null)}
+            isSaving={busy !== null}
+          />
+        }
       >
         {createPoLine && (
-          <div className="space-y-field">
+          <Form id="so-create-dropship-po-form" onSubmit={submitCreatePo}>
             <p className="text-sm text-gray-500">
               {t('salesOrders.createPoDialog.note', 'Orders the line\'s full quantity ({{quantity}}) from the vendor, shipped straight to the client. Once the vendor ships, use "Confirm shipment" to mark the line fulfilled.', {
                 quantity: Number(createPoLine.quantity_ordered),
               })}
             </p>
-            <CustomSelect
+            <FormField label={t('salesOrders.createPoDialog.vendor', 'Vendor')}>
+              <CustomSelect
               id="so-create-dropship-po-vendor"
-              label={t('salesOrders.createPoDialog.vendor', 'Vendor')}
               placeholder={t('salesOrders.createPoDialog.vendorPlaceholder', 'Select a vendor…')}
               value={createPoVendorId}
               onValueChange={setCreatePoVendorId}
               options={vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name }))}
             />
-            <DialogFooter>
-              <Button id="so-create-dropship-po-cancel" variant="outline" onClick={() => setCreatePoLine(null)}>
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button id="so-create-dropship-po-submit" onClick={submitCreatePo} disabled={busy !== null}>
-                {busy?.startsWith('create-po:')
-                  ? t('salesOrders.actions.creating', 'Creating…')
-                  : t('salesOrders.actions.createPo', 'Create PO')}
-              </Button>
-            </DialogFooter>
-          </div>
+            </FormField>
+          </Form>
         )}
       </Dialog>
     </Dialog>

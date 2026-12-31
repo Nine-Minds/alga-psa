@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Boxes, CheckCircle2, DollarSign, ExternalLink, RefreshCw, ShoppingCart } from 'lucide-react';
@@ -839,17 +842,19 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
         onClose={closeCreateDialog}
         title={t('kits.create.title', { defaultValue: 'Create kit' })}
         footer={(
-          <div className="flex justify-end gap-toolbar">
-            <Button id="kit-create-cancel" variant="outline" onClick={closeCreateDialog}>
-              {t('common.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="kit-create-submit" onClick={handleCreate} disabled={creating || serviceTypes.length === 0}>
-              {creating ? t('common:actions.saving') : t('kits.actions.createKit', { defaultValue: 'Create kit' })}
-            </Button>
-          </div>
+          <FormActions
+            id="kit-manager"
+            form="kit-manager-form"
+            mode="create"
+            cancelId="kit-create-cancel"
+            saveId="kit-create-submit"
+            onCancel={closeCreateDialog}
+            isSaving={creating}
+            saveDisabled={serviceTypes.length === 0}
+          />
         )}
       >
-        <div className="space-y-field">
+        <Form id="kit-manager-form" onSubmit={() => void (handleCreate)()}>
           {createError && (
             <Alert variant="destructive">
               <AlertDescription>{createError}</AlertDescription>
@@ -863,27 +868,28 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
             </Alert>
           )}
           <div className="grid gap-field md:grid-cols-2">
-            <Input
+            <FormField label={t('kits.create.fields.name', { defaultValue: 'Kit name' })} required error={String((createDraft.service_name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+              <Input
               id="kit-create-name"
-              label={t('kits.create.fields.name', { defaultValue: 'Kit name' })}
               value={createDraft.service_name}
               onChange={(event) => setCreateDraft((prev) => ({ ...prev, service_name: event.target.value }))}
-              required
             />
-            <Input
+            </FormField>
+            <FormField label={t('kits.fields.sku', { defaultValue: 'SKU' })}>
+              <Input
               id="kit-create-sku"
-              label={t('kits.fields.sku', { defaultValue: 'SKU' })}
               value={createDraft.sku}
               onChange={(event) => setCreateDraft((prev) => ({ ...prev, sku: event.target.value }))}
             />
-            <CustomSelect
+            </FormField>
+            <FormField label={t('kits.create.fields.productType', { defaultValue: 'Product type' })} required error={String((createDraft.custom_service_type_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <CustomSelect
               id="kit-create-product-type"
-              label={t('kits.create.fields.productType', { defaultValue: 'Product type' })}
               value={createDraft.custom_service_type_id}
               onValueChange={(value) => setCreateDraft((prev) => ({ ...prev, custom_service_type_id: value }))}
               options={serviceTypes.map((type) => ({ value: type.id, label: type.name }))}
-              required
             />
+            </FormField>
             <div>
               <label className="mb-label block text-sm font-medium">{t('kits.fields.unit', { defaultValue: 'Unit' })}</label>
               <UnitOfMeasureInput
@@ -895,16 +901,17 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                 registerCustomUnit={registerKitTenantUnit}
               />
             </div>
-            <Input
+            <FormField label={t('kits.pricing.currency', { defaultValue: 'Currency' })}>
+              <Input
               id="kit-create-currency"
-              label={t('kits.pricing.currency', { defaultValue: 'Currency' })}
               value={createDraft.currency_code}
               maxLength={3}
               onChange={(event) => setCreateDraft((prev) => ({ ...prev, currency_code: event.target.value.toUpperCase() }))}
             />
-            <CustomSelect
+            </FormField>
+            <FormField label={t('kits.pricing.mode', { defaultValue: 'Pricing mode' })}>
+              <CustomSelect
               id="kit-create-pricing-mode"
-              label={t('kits.pricing.mode', { defaultValue: 'Pricing mode' })}
               value={createDraft.kit_pricing_mode}
               onValueChange={(value) => setCreateDraft((prev) => ({ ...prev, kit_pricing_mode: value as 'sum' | 'fixed' }))}
               options={[
@@ -912,23 +919,24 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                 { value: 'fixed', label: t('kits.pricing.fixed', { defaultValue: 'Fixed price' }) },
               ]}
             />
+            </FormField>
             {createDraft.kit_pricing_mode === 'fixed' ? (
-              <CurrencyInput
+              <FormField label={t('kits.pricing.kitPriceWithCurrency', { defaultValue: 'Kit price ({{currency}})', currency: createDraft.currency_code || 'USD' })} required>
+                <CurrencyInput
                 id="kit-create-fixed-price"
-                label={t('kits.pricing.kitPriceWithCurrency', { defaultValue: 'Kit price ({{currency}})', currency: createDraft.currency_code || 'USD' })}
-                required
                 currencyCode={createDraft.currency_code || 'USD'}
                 min={0}
                 value={textToNumber(createDraft.fixed_price)}
                 onChange={(value) => setCreateDraft((prev) => ({ ...prev, fixed_price: numberToText(value) }))}
               />
+              </FormField>
             ) : (
               <div className="rounded-md bg-[rgb(var(--color-border-50))] p-tile text-sm text-[rgb(var(--color-text-600))]">
                 {t('kits.pricing.createSumHint', { defaultValue: 'Price will be calculated after components are added.' })}
               </div>
             )}
           </div>
-        </div>
+        </Form>
       </Dialog>
 
       <ConfirmationDialog
