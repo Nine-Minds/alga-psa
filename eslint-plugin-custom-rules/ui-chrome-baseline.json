@@ -314,10 +314,6 @@
   "ee/server/src/components/message/Message.tsx": {
     "ui-raw-button": 2
   },
-  "ee/server/src/components/service-principals/ServicePrincipalDialog.tsx": {
-    "ui-error-text": 1,
-    "ui-overlay-spacing": 4
-  },
   "ee/server/src/components/service-principals/ServicePrincipalKeyRevealDialog.tsx": {
     "ui-overlay-spacing": 1
   },
@@ -1090,9 +1086,7 @@
     "ui-page-spacing": 1
   },
   "packages/auth/src/components/settings/policy/RoleManagement.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 2,
-    "ui-raw-label": 2,
     "ui-table-column-fixed-width": 1
   },
   "packages/auth/src/components/settings/security/SessionManagement.tsx": {
@@ -3104,9 +3098,6 @@
   "packages/opportunities/src/components/dialogs/DraftEditorDialog.tsx": {
     "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1
-  },
-  "packages/opportunities/src/components/dialogs/LoseOpportunityDialog.tsx": {
-    "ui-dialog-footer": 1
   },
   "packages/opportunities/src/components/pipeline/PipelineList.tsx": {
     "ui-page-spacing": 3

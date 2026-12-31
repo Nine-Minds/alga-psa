@@ -218,6 +218,7 @@ export default function MobileAppCard({ onDismiss, isDismissing = false, selfHos
 
       {zoomedQr ? (
         <Dialog
+          width="small"
           id="mobile-app-qr-zoom"
           isOpen
           onClose={() => setZoomedQr(null)}

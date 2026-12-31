@@ -18,7 +18,7 @@ import { ColumnDefinition } from '@alga-psa/types';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
@@ -92,23 +92,26 @@ export default function RoleManagement() {
     }
   };
 
+  const [creatingRole, setCreatingRole] = useState(false);
+  const closeCreateRole = () => {
+    setIsCreateDialogOpen(false);
+    setNewRole({ role_name: '', description: '', msp: true, client: false });
+  };
+
   const handleCreateRole = async () => {
+    setCreatingRole(true);
     try {
       const result = await createRole(newRole.role_name, newRole.description, newRole.msp, newRole.client);
       if (isReturnedActionError(result)) {
         handleError(result);
         return;
       }
-      setNewRole({
-        role_name: '',
-        description: '',
-        msp: true,
-        client: false
-      });
-      setIsCreateDialogOpen(false);
+      closeCreateRole();
       fetchRoles();
     } catch (error) {
       handleError(error, t('roleManagement.errors.createFailed'));
+    } finally {
+      setCreatingRole(false);
     }
   };
 
@@ -322,46 +325,23 @@ export default function RoleManagement() {
       {/* Create Role Dialog */}
       <Dialog
         isOpen={isCreateDialogOpen}
-        onClose={() => {
-          setIsCreateDialogOpen(false);
-          setNewRole({ 
-            role_name: '', 
-            description: '',
-            msp: true,
-            client: false
-          });
-        }}
+        onClose={closeCreateRole}
         title={t('roleManagement.createDialog.title')}
         id="create-role"
         footer={
-          <>
-            <Button
-              id="cancel-create-role-btn"
-              variant="outline"
-              onClick={() => {
-                setIsCreateDialogOpen(false);
-                setNewRole({ 
-                  role_name: '', 
-                  description: '',
-                  msp: true,
-                  client: false
-                });
-              }}
-            >
-              {t('common:common.cancel')}
-            </Button>
-            <Button
-              id="confirm-create-role-btn"
-              onClick={handleCreateRole}
-              disabled={!newRole.role_name || (!newRole.msp && !newRole.client)}
-            >
-              {t('roleManagement.actions.createRole')}
-            </Button>
-          </>
+          <FormActions
+            id="create-role-actions"
+            mode="create"
+            form="create-role-form"
+            cancelId="cancel-create-role-btn"
+            saveId="confirm-create-role-btn"
+            onCancel={closeCreateRole}
+            isSaving={creatingRole}
+          />
         }
       >
-        <div className="space-y-field">
-          <FormField label={t('roleManagement.fields.roleName')}>
+        <Form id="create-role-form" onSubmit={handleCreateRole}>
+          <FormField label={t('roleManagement.fields.roleName')} required error={newRole.role_name ? null : t('common:form.missing.enterName')}>
             <Input
               id="role-name"
               type="text"
@@ -381,33 +361,24 @@ export default function RoleManagement() {
             />
           </FormField>
 
-          <div className="space-y-label">
-            <Label>{t('roleManagement.portal.access')}</Label>
-            <div className="space-y-field">
-              <label className="flex items-center space-x-toolbar">
+          <FormField
+            label={t('roleManagement.portal.access')}
+            required
+            error={newRole.msp || newRole.client ? null : t('roleManagement.portal.required')}
+          >
+            <FormFieldBoundary>
+              {(['msp', 'client'] as const).map((portal) => (
                 <Checkbox
-                  checked={newRole.msp}
-                  onChange={(e) => 
-                    setNewRole({ ...newRole, msp: e.target.checked })
-                  }
+                  key={portal}
+                  id={`create-role-${portal}`}
+                  label={portal === 'msp' ? t('roleManagement.portal.msp') : t('roleManagement.portal.client')}
+                  checked={newRole[portal]}
+                  onChange={(e) => setNewRole({ ...newRole, [portal]: e.target.checked })}
                 />
-                <span>{t('roleManagement.portal.msp')}</span>
-              </label>
-              <label className="flex items-center space-x-toolbar">
-                <Checkbox
-                  checked={newRole.client}
-                  onChange={(e) => 
-                    setNewRole({ ...newRole, client: e.target.checked })
-                  }
-                />
-                <span>{t('roleManagement.portal.client')}</span>
-              </label>
-            </div>
-            <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('roleManagement.portal.required')}
-            </p>
-          </div>
-        </div>
+              ))}
+            </FormFieldBoundary>
+          </FormField>
+        </Form>
       </Dialog>
 
       <Dialog
@@ -430,7 +401,7 @@ export default function RoleManagement() {
         {editingRole && (
           <Form id="edit-role-form" onSubmit={handleUpdateRole}>
             <div>
-              <FormField label={t('roleManagement.fields.roleName')} required error={editForm.role_name.trim() ? null : t('roleManagement.columns.roleNameRequired')}>
+              <FormField label={t('roleManagement.fields.roleName')} required error={editForm.role_name.trim() ? null : t('common:form.missing.enterName')}>
                 <Input
                 id="edit-role-name"
                 type="text"
@@ -455,7 +426,7 @@ export default function RoleManagement() {
             </FormField>
 
             <div>
-              <Label>{t('roleManagement.portal.access')}</Label>
+              <p className="text-sm font-medium">{t('roleManagement.portal.access')}</p>
               <p className="text-sm">
                 {[
                   editingRole.msp && t('roleManagement.portal.msp'),

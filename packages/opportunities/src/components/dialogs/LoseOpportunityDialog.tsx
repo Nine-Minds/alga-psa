@@ -1,9 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -70,9 +71,21 @@ export function LoseOpportunityDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={t('opportunities.loseDialog.title', 'Mark lost')}
+      footer={
+        <FormActions
+          id="opportunity-lose-actions"
+          mode="edit"
+          form="opportunity-lose-form"
+          saveLabel={t('opportunities.loseDialog.submit', 'Mark lost')}
+          saveId="opportunity-lose-submit"
+          cancelId="opportunity-lose-cancel"
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
     >
-      <div className="space-y-field">
-        <FormField label={t('opportunities.loseDialog.reason', 'Reason')} required error={String((reason) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+      <Form id="opportunity-lose-form" onSubmit={submit}>
+        <FormField label={t('opportunities.loseDialog.reason', 'Reason')} required error={reason ? null : t('common:form.missing.enterReason')}>
           <CustomSelect
           id="opportunity-lose-reason"
           options={REASONS.map((r) => ({ value: r, label: t(`opportunities.lossReason.${r}`, REASON_DEFAULTS[r]) }))}
@@ -98,20 +111,7 @@ export function LoseOpportunityDialog({
           placeholder={t('opportunities.loseDialog.notesPlaceholder', 'What should the team know if this comes back?')}
         />
         </FormField>
-        <DialogFooter>
-          {reason ? null : (
-            <p id="opportunity-lose-missing" className="mr-auto text-xs text-[rgb(var(--color-text-600))]" role="status">
-              {t('opportunities.loseDialog.missing', 'Pick a reason to enable Mark lost')}
-            </p>
-          )}
-          <Button id="opportunity-lose-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button id="opportunity-lose-submit" size="sm" variant="destructive" onClick={submit} disabled={!reason || saving}>
-            {t('opportunities.loseDialog.submit', 'Mark lost')}
-          </Button>
-        </DialogFooter>
-      </div>
+      </Form>
     </Dialog>
   );
 }

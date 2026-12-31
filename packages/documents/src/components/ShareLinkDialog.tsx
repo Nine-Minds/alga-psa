@@ -1,12 +1,13 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -14,7 +15,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
 } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import {
@@ -56,7 +56,6 @@ export default function ShareLinkDialog({
   documentName,
 }: ShareLinkDialogProps) {
   const { t } = useTranslation('features/documents');
-  const { t: tCommon } = useTranslation('common');
   const { formatDate } = useFormatters();
   const shareTypeOptions = [
     { value: 'public', label: t('shareLinks.types.public', { defaultValue: 'Public' }) },
@@ -192,7 +191,22 @@ export default function ShareLinkDialog({
   };
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title={t('shareLinks.title', { defaultValue: 'Share link' })}>
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('shareLinks.title', { defaultValue: 'Share link' })}
+      footer={showCreateForm && !isLoading && (
+        <FormActions
+          id="share-link-actions"
+          mode="create"
+          form="share-link-form"
+          cancelId="share-cancel"
+          saveId="share-create"
+          onCancel={resetForm}
+          isSaving={isCreating}
+        />
+      )}
+    >
       <DialogContent>
         <DialogDescription>
           {t('shareLinks.description', {
@@ -211,9 +225,9 @@ export default function ShareLinkDialog({
             <>
               {existingLinks.length > 0 && (
                 <div className="space-y-label">
-                  <Label className="text-sm font-medium">{t('shareLinks.activeLinks', {
+                  <p className="text-sm font-medium">{t('shareLinks.activeLinks', {
                     defaultValue: 'Active links',
-                  })}</Label>
+                  })}</p>
                   <div className="space-y-board-card max-h-48 overflow-auto">
                     {existingLinks.map((link) => (
                       <div
@@ -289,7 +303,7 @@ export default function ShareLinkDialog({
 
               {/* Create New Link Form */}
               {showCreateForm ? (
-                <div className="space-y-field border rounded-lg p-tile">
+                <Form id="share-link-form" onSubmit={handleCreate}>
                   <FormField label={t('shareLinks.typeLabel', { defaultValue: 'Share type' })}>
                     <CustomSelect
                     options={shareTypeOptions}
@@ -300,7 +314,11 @@ export default function ShareLinkDialog({
                   </FormField>
 
                   {shareType === 'password' && (
-                    <FormField label={t('shareLinks.types.password', { defaultValue: 'Password' })}>
+                    <FormField
+                      label={t('shareLinks.types.password', { defaultValue: 'Password' })}
+                      required
+                      error={password ? null : t('shareLinks.passwordPlaceholder', { defaultValue: 'Enter a password' })}
+                    >
                       <Input
                         type="password"
                         value={password}
@@ -321,14 +339,16 @@ export default function ShareLinkDialog({
                   </FormField>
 
                   {hasExpiry && (
-                    <DateTimePicker
-                      id="share-link-expiry"
-                      value={expiryDate}
-                      onChange={setExpiryDate}
-                      clearable
-                      minDate={new Date()}
-                      placeholder={t('shareLinks.expirationPlaceholder', { defaultValue: 'Select expiration date' })}
-                    />
+                    <FormField label={t('shareLinks.expirationPlaceholder', { defaultValue: 'Select expiration date' })}>
+                      <DateTimePicker
+                        id="share-link-expiry"
+                        value={expiryDate}
+                        onChange={setExpiryDate}
+                        clearable
+                        minDate={new Date()}
+                        placeholder={t('shareLinks.expirationPlaceholder', { defaultValue: 'Select expiration date' })}
+                      />
+                    </FormField>
                   )}
 
                   <FormField layout="inline" label={t('shareLinks.limitDownloads', {
@@ -342,37 +362,18 @@ export default function ShareLinkDialog({
                   </FormField>
 
                   {hasMaxDownloads && (
-                    <NumericInput
-                      maxDecimals={0}
-                      min={1}
-                      aria-label={t('shareLinks.maxDownloadsPlaceholder', { defaultValue: 'Max downloads' })}
-                      value={maxDownloads}
-                      onChange={(value) => setMaxDownloads(value ?? DEFAULT_MAX_DOWNLOADS)}
-                    />
+                    <FormField label={t('shareLinks.maxDownloadsPlaceholder', { defaultValue: 'Max downloads' })}>
+                      <NumericInput
+                        maxDecimals={0}
+                        min={1}
+                        aria-label={t('shareLinks.maxDownloadsPlaceholder', { defaultValue: 'Max downloads' })}
+                        value={maxDownloads}
+                        onChange={(value) => setMaxDownloads(value ?? DEFAULT_MAX_DOWNLOADS)}
+                      />
+                    </FormField>
                   )}
 
-                  <div className="flex gap-toolbar">
-                    <Button
-                      id="share-cancel"
-                      variant="outline"
-                      className="flex-1"
-                      onClick={resetForm}
-                      disabled={isCreating}
-                    >
-                      {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
-                    </Button>
-                    <Button
-                      id="share-create"
-                      className="flex-1"
-                      onClick={handleCreate}
-                      disabled={isCreating || (shareType === 'password' && !password)}
-                    >
-                      {isCreating
-                        ? t('folderSelector.creating', { defaultValue: 'Creating...' })
-                        : t('shareLinks.create', { defaultValue: 'Create link' })}
-                    </Button>
-                  </div>
-                </div>
+                </Form>
               ) : (
                 <CreateButton
                   id="share-new-link"

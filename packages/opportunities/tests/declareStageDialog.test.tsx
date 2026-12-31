@@ -198,8 +198,8 @@ describe('DeclareStageDialog', () => {
     );
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'New note' } });
     expect(screen.getByText('Source removed')).toBeInTheDocument();
-    expect(screen.getByText('common:actions.saveChanges').closest('button')).not.toBeDisabled();
-    fireEvent.click(screen.getByText('common:actions.saveChanges'));
+    expect(screen.getByText('Save changes').closest('button')).not.toBeDisabled();
+    fireEvent.click(screen.getByText('Save changes'));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
       note: 'New note',
       citations: [{ type: 'document', id: 'doc-gone' }, { type: 'document', id: 'doc-1' }],

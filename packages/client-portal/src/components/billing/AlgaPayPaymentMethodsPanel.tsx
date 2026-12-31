@@ -596,6 +596,7 @@ export default function AlgaPayPaymentMethodsPanel({
       </Dialog>
 
       <Dialog
+        width="small"
         id="portal-algapay-hosted-session-dialog"
         isOpen={Boolean(hostedSessionDialog)}
         onClose={() => setHostedSessionDialog(null)}
