@@ -21,6 +21,11 @@
       "import": "./dist/components/index.mjs",
       "require": "./dist/components/index.js"
     },
+    "./components/InvoiceDeliveryOutcomes": {
+      "types": "./src/components/InvoiceDeliveryOutcomes.tsx",
+      "import": "./dist/components/InvoiceDeliveryOutcomes.mjs",
+      "require": "./dist/components/InvoiceDeliveryOutcomes.js"
+    },
     "./hooks": {
       "types": "./src/hooks/index.ts",
       "import": "./dist/hooks/index.mjs",

@@ -1,15 +1,14 @@
 import { createHash } from 'node:crypto';
 import logger from '@alga-psa/core/logger';
 import { algapayTables, createTenantKnex, runWithTenant } from '@alga-psa/db';
-import { TenantEmailService, type BaseEmailParams, type DelayedEmailDispatch, type EmailSendResult } from '@alga-psa/email';
+import { TenantEmailService, type BaseEmailParams, type DelayedEmailDispatch, type EmailSendResult, type PdfProviderResult } from '@alga-psa/email';
 import {
   GeneratedPdfIntegrityError,
   isDefinitivelyUnsent,
   isInvoicePdfAttemptPending,
-  publishInvoicePdfAttachment,
   releaseInvoicePdfAttempt,
 } from './pdfGenerationService';
-import { settleDelayedLocalInvoiceDelivery } from './algapay/invoiceDeliveryService';
+import { settlePdfDelivery } from './pdfDeliverySettlement';
 
 /** The startup callback for delayed mail. Invoice settlement is scoped to the original queued send. */
 export async function sendDelayedEmail(
@@ -17,8 +16,15 @@ export async function sendDelayedEmail(
   params: BaseEmailParams,
   dispatch?: DelayedEmailDispatch,
 ): Promise<void> {
-  const send = (beforeProviderDispatch?: () => Promise<boolean>) =>
-    TenantEmailService.getInstance(tenant).sendEmail({ ...params, tenantId: tenant }, beforeProviderDispatch);
+  if (dispatch?.settlement) {
+    if (dispatch.settlement.tenant !== tenant || (!dispatch.accepted && !dispatch.failureSettlementPending)) {
+      throw new GeneratedPdfIntegrityError();
+    }
+    await settlePdfDelivery(dispatch.settlement, dispatch.accepted ?? 'failed', dispatch.immediate === true);
+    return;
+  }
+  const send = (beforeProviderDispatch?: () => Promise<boolean>, onProviderResult?: PdfProviderResult) =>
+    TenantEmailService.getInstance(tenant).sendEmail({ ...params, tenantId: tenant }, beforeProviderDispatch, onProviderResult);
   const reservation = params.invoicePdfReservation;
   if (!reservation) {
     await send();
@@ -28,6 +34,10 @@ export async function sendDelayedEmail(
   const { attemptId, localDelivery, ...identity } = reservation;
   if (identity.tenant !== tenant || params.entityType !== 'invoice' || identity.invoiceId !== params.entityId) {
     throw new GeneratedPdfIntegrityError();
+  }
+  if (dispatch?.accepted || dispatch?.failureSettlementPending) {
+    await settlePdfDelivery(reservation, dispatch.accepted ?? 'failed', false);
+    return;
   }
   if (!await isInvoicePdfAttemptPending(identity, attemptId)) return;
 
@@ -48,29 +58,34 @@ export async function sendDelayedEmail(
     const invalidAttachment = params.attachments?.length !== 1 || !Buffer.isBuffer(buffer) ||
       params.attachments[0].contentType !== 'application/pdf' ||
       createHash('sha256').update(buffer).digest('hex') !== identity.sha256;
-    const settleFailure = async () => {
-      if (record && localDelivery) {
-        await settleDelayedLocalInvoiceDelivery(knex, identity, record, localDelivery.reportToAlgaPay, 'failed');
+    if (dispatch?.preflightExhausted || invalidAttachment) {
+      if (!dispatch || await dispatch.beginFailureSettlement()) {
+        await settlePdfDelivery(reservation, 'failed', false);
       }
-      await release();
-    };
-    if (dispatch?.failureSettlementPending || dispatch?.preflightExhausted || invalidAttachment) {
-      await settleFailure();
-      logger.error('Delayed invoice email failed', {
-        tenant, invoiceId: identity.invoiceId, attemptId,
-        reason: invalidAttachment ? 'invalid attachment' : dispatch?.failureSettlementPending
-          ? 'definitive refusal' : 'preflight retries exhausted',
-      });
       return;
     }
 
+    let receipt: import('@alga-psa/email').PdfDeliveryReceipt | undefined;
+    let retained = false;
+    const observe: PdfProviderResult = async (result, audit) => {
+      if (result.success && !result.queued) {
+        receipt ??= { providerMessageId: result.providerMessageId ?? result.messageId, audit };
+        try {
+          retained = !dispatch || await dispatch.beginAcceptedSettlement(receipt);
+        } catch (error) {
+          logger.error('Could not persist delayed PDF acceptance', { attemptId, error });
+        }
+      } else if (providerStarted && isDefinitivelyUnsent(result.metadata)) {
+        retained = !dispatch || await dispatch.beginFailureSettlement();
+      }
+    };
     let providerStarted = false;
     let result: EmailSendResult;
     try {
       result = await send(dispatch && (async () => {
         providerStarted = await dispatch.beginDispatch();
         return providerStarted;
-      }));
+      }), observe);
     } catch (error) {
       const metadata = (error as { metadata?: Record<string, unknown> } | null)?.metadata;
       if (!isDefinitivelyUnsent(metadata)) {
@@ -83,22 +98,16 @@ export async function sendDelayedEmail(
       result = { success: false, metadata, error: error instanceof Error ? error.message : String(error) };
     }
     if (result.queued) return;
-    if (result.success) {
-      try {
-        if (record && localDelivery) {
-          await settleDelayedLocalInvoiceDelivery(knex, identity, record, localDelivery.reportToAlgaPay, 'sent',
-            result.providerMessageId ?? result.messageId);
-        }
-      } finally {
-        await publishInvoicePdfAttachment(identity, attemptId);
-      }
+    if (receipt || result.success) {
+      if (!retained) await observe({ ...result, success: true });
+      if (retained) await settlePdfDelivery(reservation, receipt!, false);
     } else if (isDefinitivelyUnsent(result.metadata)) {
       if (result.metadata?.errorCode === 'DISPATCH_CLAIM_LOST') return;
       if (dispatch && !providerStarted && result.metadata?.retryable !== false) {
         throw new Error(result.error || 'Delayed invoice email preflight failed');
       }
-      if (!dispatch || await dispatch.beginFailureSettlement()) {
-        await settleFailure();
+      if (retained || !dispatch || await dispatch.beginFailureSettlement()) {
+        await settlePdfDelivery(reservation, 'failed', false);
       }
     } else {
       logger.warn('Delayed invoice email outcome is uncertain. Its PDF reservation remains active.', {

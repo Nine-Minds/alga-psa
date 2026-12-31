@@ -62,7 +62,7 @@ export interface ScheduleOptions {
 }
 
 export interface InvoiceEmailDeliverySummary {
-  results: Array<{ invoiceId: string; status: 'sent' | 'pending' | 'uncertain' | 'failed' | 'suppressed'; invoiceNumber?: string; error?: string }>;
+  results: Array<{ invoiceId: string; status: 'sent' | 'pending' | 'uncertain' | 'failed' | 'suppressed'; invoiceNumber?: string; error?: string; finalizationPending?: true }>;
   successCount: number;
   pendingCount: number;
   uncertainCount: number;

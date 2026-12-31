@@ -1340,6 +1340,21 @@
       "schedule": "Plannen",
       "scheduling": "Bezig met plannen..."
     },
+    "outcomes": {
+      "sent": "Verzonden",
+      "pending": "In afwachting",
+      "failed": "Mislukt",
+      "unconfirmed": "Onbevestigd",
+      "suppressed": "Overgeslagen",
+      "leaveQueued": "Laat deze verzending in de wachtrij staan.",
+      "retry": "Probeer het opnieuw nadat het probleem is opgelost.",
+      "checkDelivery": "Controleer de bezorging voordat je opnieuw verzendt.",
+      "paymentPending": "De betaling wordt al verwerkt.",
+      "summary": "{{successCount}} verzonden, {{pendingCount}} in afwachting, {{failureCount}} mislukt, {{uncertainCount}} onbevestigd, {{suppressedCount}} overgeslagen",
+      "missingNumber": "Geselecteerde factuur {{position}}",
+      "finishing": "De verzending is geaccepteerd. Het systeem rondt de registratie automatisch af.",
+      "close": "Sluiten"
+    },
     "toasts": {
       "noValidRecipients": "Geen geldige ontvangers gevonden",
       "pdfPublicationFailed": "E-mail verzonden. Het klantportaal kon de pdf voor {{invoices}} niet publiceren.",

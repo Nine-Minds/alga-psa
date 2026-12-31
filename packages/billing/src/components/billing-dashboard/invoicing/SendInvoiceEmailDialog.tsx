@@ -1,5 +1,6 @@
 'use client';
 
+import { InvoiceDeliveryOutcomes } from '@alga-psa/jobs/components/InvoiceDeliveryOutcomes';
 import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -45,6 +46,10 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
   });
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [deliveryResults, setDeliveryResults] = useState<Parameters<typeof InvoiceDeliveryOutcomes>[0]['summary']>();
+  useEffect(() => {
+    if (!isOpen) setDeliveryResults(undefined);
+  }, [isOpen]);
   const [recipients, setRecipients] = useState<InvoiceEmailRecipientInfo[]>([]);
   const [errors, setErrors] = useState<Array<{ invoiceId: string; error: string; messageKey?: string }>>([]);
   const [customMessage, setCustomMessage] = useState('');
@@ -216,6 +221,24 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
         }));
       }
 
+      if (result.results.length > 1 || result.results.some((sent) => sent.finalizationPending || sent.suppressed)) {
+        toast.dismiss(toastId);
+        setDeliveryResults({
+          successCount: result.successCount,
+          pendingCount: result.pendingCount,
+          failureCount: result.failureCount,
+          uncertainCount: result.uncertainCount,
+          suppressedCount: result.suppressedCount,
+          results: result.results.map((sent) => ({
+            invoiceNumber: sent.invoiceNumber,
+            status: sent.success ? 'sent' : sent.pending ? 'pending' : sent.uncertain ? 'uncertain' : sent.suppressed ? 'suppressed' : 'failed',
+            finalizationPending: sent.finalizationPending,
+          })),
+        });
+        if (result.successCount || result.pendingCount) onSuccess?.();
+        return;
+      }
+
       if (result.uncertainCount > 0) {
         toast(t('sendEmail.toasts.deliveryUnconfirmed', {
           count: result.uncertainCount,
@@ -338,7 +361,11 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
       title={t('sendEmail.title', { defaultValue: 'Send invoice email' })}
       id="send-invoice-email-dialog"
       className="max-w-2xl"
-      footer={(
+      footer={deliveryResults ? (
+        <Button id="close-invoice-delivery-results" onClick={onClose}>
+          {t('sendEmail.outcomes.close', { defaultValue: 'Close' })}
+        </Button>
+      ) : (
         <div className="flex justify-end space-x-2">
           <Button
             id="send-invoice-email-cancel"
@@ -390,7 +417,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
         </div>
       )}
     >
-      {loading ? (
+      {deliveryResults ? <InvoiceDeliveryOutcomes summary={deliveryResults} /> : loading ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-primary-500" />
           <span className="ml-3 text-muted-foreground">

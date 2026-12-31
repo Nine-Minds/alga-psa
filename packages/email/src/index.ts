@@ -18,6 +18,9 @@ export type {
   DelayedEmailEntry,
   DelayedEmailQueueConfig,
   DelayedEmailDispatch,
+  PdfDeliveryIdentity,
+  PdfDeliveryReceipt,
+  PdfProviderResult,
   RedisClientLike,
   RedisClientGetter,
   EmailSendCallback

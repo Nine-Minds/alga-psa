@@ -1654,6 +1654,7 @@
       "emailPermissionDenied": "Odmowa uprawnień: nie można wysłać e-mailem dokumentów zamówienia sprzedaży",
       "emailDeliveryUnconfirmed": "Nie udało się zweryfikować dostarczenia potwierdzenia. Sprawdź dostarczenie przed ponowną wysyłką.",
       "emailRateLimited": "Wysyłanie wiadomości e-mail jest tymczasowo ograniczone. Spróbuj ponownie za kilka minut.",
+      "emailFinalizationPending": "Wysyłka została przyjęta. System automatycznie dokończy jej rejestrację.",
       "emailPdfPublicationFailed": "Potwierdzenie wysłano e-mailem, ale nie udało się opublikować pliku PDF w portalu klienta.",
       "emailPdfFilingFailed": "Nie udało się zapisać lub zweryfikować pliku PDF z potwierdzeniem zamówienia. Nie wysłano wiadomości e-mail. Spróbuj ponownie.",
       "emailSendFailed": "Nie udało się wysłać e-maila.",

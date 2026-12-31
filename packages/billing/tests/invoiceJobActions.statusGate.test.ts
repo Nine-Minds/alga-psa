@@ -64,6 +64,11 @@ vi.mock('../src/services/invoiceBillingRecipientService', () => ({
     recipientEmail: 'billing@example.test', recipientName: 'Billing Contact', recipientSource: 'billing_email',
   })),
 }));
+vi.mock('../src/services/pdfDeliverySettlement', () => ({
+  sendPreparedPdfAttachment: (_reservation: unknown, send: (observe: () => Promise<void>) => Promise<unknown>) =>
+    send(async () => {}),
+}));
+
 vi.mock('../src/services/pdfGenerationService', async (original) => ({
   ...await original<typeof import('../src/services/pdfGenerationService')>(),
   createPDFGenerationService: () => ({ generateAndStore: mocks.generateAndStore }),
@@ -165,6 +170,6 @@ describe('sendInvoiceEmailAction sender plumbing', () => {
         content: Buffer.from('%PDF-test'),
         contentType: 'application/pdf',
       })],
-    }));
+    }), undefined, expect.any(Function));
   });
 });

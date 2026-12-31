@@ -1,3 +1,4 @@
+import type { PdfProviderResult } from './DelayedEmailQueue';
 import type { Knex } from 'knex';
 import { createHash } from 'node:crypto';
 import { tenantDb, getConnection, isTenantSuspended } from '@alga-psa/db';
@@ -137,6 +138,7 @@ export class TenantEmailService extends BaseEmailService {
   public async sendEmail(
     params: BaseEmailParams,
     beforeProviderDispatch?: () => Promise<boolean>,
+    onProviderResult?: PdfProviderResult,
   ): Promise<EmailSendResult> {
     // The inbound provider id describes where a ticket arrived; outbound identity is resolved by mail class and route.
 
@@ -265,7 +267,7 @@ export class TenantEmailService extends BaseEmailService {
         resolvedSystemFallbackFromAddress: providerSnapshot.systemFallbackFromAddress,
         resolvedSystemFallbackReplyTo: providerSnapshot.fromAddress,
       } : {}),
-    }, beforeProviderDispatch);
+    }, beforeProviderDispatch, onProviderResult);
   }
 
   private async prepareEmailProvider(

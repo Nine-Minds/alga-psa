@@ -326,15 +326,14 @@ export async function initializeApp() {
       // Continue startup - falls back to database-based rate limiting
     }
 
-    // Initialize delayed email queue for rate-limited email retry
-    // This is non-critical - if it fails, rate-limited emails will be dropped instead of queued
+    // Start the delayed transport and PDF delivery settlement worker.
     try {
       const { sendDelayedEmail } = await import('@alga-psa/billing/services');
       await DelayedEmailQueue.getInstance().initialize(getRedisClient, sendDelayedEmail);
       logger.info('Delayed email queue initialized');
     } catch (error) {
       logger.error('Failed to initialize delayed email queue:', error);
-      // Continue startup - queue failure is not critical (rate-limited emails will be dropped)
+      // PDF delivery fails closed until the journal is available.
     }
 
     try {

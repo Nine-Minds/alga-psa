@@ -491,7 +491,7 @@ export async function prepareAlgaPayDeliveryRecordInTx(
       throw new AlgaPayDeliveryOwnerConflictError(existing.owner, input.owner);
     }
 
-    if (input.isResend) {
+    if (input.isResend && input.sendReference?.trim() !== existing.send_reference) {
       const nextResendCount = existing.resend_count + 1;
       const freshRef =
         input.sendReference?.trim() ||
@@ -606,6 +606,8 @@ export async function finalizeLocalInvoiceDeliveryOutcome(input: {
   const store = createKnexAlgaPaySyncStore(input.knex, clock);
 
   return store.connectionTransaction(input.tenant, input.record.connection_id, async (tx) => {
+    const current = await tx.findDeliveryRecordBySendReference(input.tenant, input.record.connection_id, input.record.send_reference);
+    if (current?.acknowledged_at) return { record: current, command: null };
     const safeReason =
       input.reason && input.reason.trim() ? sanitizeSyncDetail(input.reason, 240) : null;
 

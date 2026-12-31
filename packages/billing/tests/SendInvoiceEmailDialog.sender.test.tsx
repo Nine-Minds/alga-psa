@@ -9,9 +9,15 @@ const mocks = vi.hoisted(() => ({
   send: vi.fn(),
   schedule: vi.fn(),
   toastError: vi.fn(),
+  job: vi.fn(),
   toastLoading: vi.fn(() => 'toast-1'),
 }));
 
+vi.mock('@alga-psa/jobs/hooks', () => ({ useJobMonitor: mocks.job }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+  useFormatters: () => ({ formatRelativeTime: () => 'Today' }),
+}));
 vi.mock('@alga-psa/email/senderActions', () => ({ listSelectableSenders: mocks.senders }));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
@@ -36,13 +42,14 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   getErrorMessage: (value: any) => value?.permissionError || value?.actionError || 'error', handleError: vi.fn(), isActionMessageError: (value: any) => Boolean(value?.actionError), isActionPermissionError: (value: any) => Boolean(value?.permissionError),
 }));
 
+import { JobProgress } from '../../jobs/src/components/monitoring/JobProgress';
 import { SendInvoiceEmailDialog } from '../src/components/billing-dashboard/invoicing/SendInvoiceEmailDialog';
 
 describe('SendInvoiceEmailDialog sender selection', () => {
   beforeEach(() => {
     mocks.recipients.mockResolvedValue({ recipients: [{ invoiceId: 'invoice-1', invoiceNumber: 'INV-1', clientName: 'Example', recipientEmail: 'billing@example.test', recipientName: 'Billing', recipientSource: 'billing_contact', copies: [], copiesSource: 'client', totalAmount: '10.00', currencyCode: 'USD', dueDate: null, invoiceDate: null, companyName: 'Example', fromEmail: 'default@example.test' }], errors: [] });
     mocks.senders.mockResolvedValue({ senders: [{ sender_id: 'billing', email_address: 'billing@example.test', display_name: 'Billing' }, { sender_id: 'accounts', email_address: 'accounts@example.test', display_name: 'Accounts' }], effectiveSenderId: 'billing', effectiveSenderAddress: 'billing@example.test' });
-    mocks.send.mockResolvedValue({ successCount: 1, failureCount: 0 });
+    mocks.send.mockResolvedValue({ successCount: 1, failureCount: 0, results: [] });
     mocks.schedule.mockResolvedValue({ jobId: 'scheduled-job-1' });
   });
 
@@ -94,4 +101,55 @@ describe('SendInvoiceEmailDialog sender selection', () => {
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+  it('shows every invoice in a mixed send with outcome-specific guidance', async () => {
+    mocks.send.mockResolvedValueOnce({
+      successCount: 1, pendingCount: 1, failureCount: 1, uncertainCount: 1, suppressedCount: 0,
+      results: [
+        { invoiceNumber: 'INV-SENT', success: true, finalizationPending: true },
+        { invoiceNumber: 'INV-PENDING', success: false, pending: true },
+        { invoiceNumber: 'INV-FAILED', success: false },
+        { invoiceNumber: 'INV-UNCONFIRMED', success: false, uncertain: true },
+      ],
+    });
+    const onClose = vi.fn();
+    render(<SendInvoiceEmailDialog isOpen onClose={onClose} invoiceIds={['invoice-1']} />);
+    await screen.findByLabelText('sendEmail.fields.from');
+    fireEvent.click(document.getElementById('send-invoice-email-send')!);
+
+    for (const [number, status, guidance] of [
+      ['INV-SENT', 'sent', 'finishing'],
+      ['INV-PENDING', 'pending', 'leaveQueued'],
+      ['INV-FAILED', 'failed', 'retry'],
+      ['INV-UNCONFIRMED', 'unconfirmed', 'checkDelivery'],
+    ]) {
+      const row = (await screen.findByText(number)).closest('li')!;
+      expect(row.textContent).toContain(`sendEmail.outcomes.${status}`);
+      expect(row.textContent).toContain(`sendEmail.outcomes.${guidance}`);
+    }
+    expect(screen.getAllByText('sendEmail.outcomes.retry')).toHaveLength(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.getElementById('send-invoice-email-send')).toBeNull();
+  });
+
+  it('shows the stored mixed job summary without displaying invoice IDs', () => {
+    const deliverySummary = JSON.parse(JSON.stringify({
+      successCount: 1, pendingCount: 1, failureCount: 1, uncertainCount: 1, suppressedCount: 0,
+      results: [
+        { invoiceId: 'internal-1', invoiceNumber: 'INV-SENT', status: 'sent', finalizationPending: true },
+        { invoiceId: 'internal-2', invoiceNumber: 'INV-PENDING', status: 'pending' },
+        { invoiceId: 'internal-3', invoiceNumber: 'INV-FAILED', status: 'failed' },
+        { invoiceId: 'internal-4', invoiceNumber: 'INV-UNCONFIRMED', status: 'uncertain' },
+      ],
+    }));
+    mocks.job.mockReturnValue({ job: { header: { status: 'completed', type: 'Invoice Email' }, deliverySummary } });
+    render(<JobProgress jobId="job-1" />);
+
+    expect(screen.getByText('INV-SENT').closest('li')?.textContent).toContain('sendEmail.outcomes.finishing');
+    expect(screen.getByText('INV-PENDING').closest('li')?.textContent).toContain('sendEmail.outcomes.leaveQueued');
+    expect(screen.getByText('INV-FAILED').closest('li')?.textContent).toContain('sendEmail.outcomes.retry');
+    expect(screen.getByText('INV-UNCONFIRMED').closest('li')?.textContent).toContain('sendEmail.outcomes.checkDelivery');
+    expect(screen.queryByText(/internal-/)).toBeNull();
+    expect(screen.getAllByText('sendEmail.outcomes.retry')).toHaveLength(1);
+  });
+
 });

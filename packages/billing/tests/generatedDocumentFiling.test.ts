@@ -25,6 +25,7 @@ function makeChain(result: ChainResult) {
   // A table fixture may be a function so a test can answer differently depending on
   // what was filtered on — the filing lookups differ only by client visibility.
   const resolve = () => (typeof result === 'function' ? result(chain.calls.where) : result);
+  chain.clone = () => chain;
   chain.first = vi.fn(async () => {
     const value = resolve();
     return Array.isArray(value) ? value[0] : value;
@@ -519,12 +520,12 @@ describe('generated document filing', () => {
 
   it('publishes filed documents to the client only when asked (send time)', async () => {
     tableResults.document_associations = ['doc-1', 'doc-2'];
-    tableResults.documents = ['doc-1', 'doc-2'];
+    tableResults.documents = (filters) => filters.some(([value]) => value?.generation_key) ? [{ is_client_visible: false }] : [];
 
     const updated = await publishGeneratedDocumentsToClient(TENANT_ID, 'invoice', INVOICE_ID);
 
-    expect(updated).toBe(2);
-    expect(tableChains.documents.calls.update[0]).toEqual({ is_client_visible: true });
+    expect(updated).toBe(1);
+    expect(tableChains.documents.calls.update).toContainEqual({ issued_invoice_key: null });
   });
 
   it('does not touch documents when the entity has none filed', async () => {
@@ -558,6 +559,8 @@ describe('generated document filing', () => {
 
     expect(createTenantKnex).not.toHaveBeenCalled();
     expect(updated).toBe(1);
-    expect(tableChains.documents.calls.update[0]).toEqual({ is_client_visible: true });
+    expect(tableChains.documents.calls.update).toContainEqual({
+      is_client_visible: true, issued_invoice_key: JSON.stringify(['v1', TENANT_ID, 'invoice', INVOICE_ID, 'invoice', null]),
+    });
   });
 });

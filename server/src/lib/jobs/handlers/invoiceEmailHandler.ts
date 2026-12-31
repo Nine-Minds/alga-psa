@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import type { InvoiceEmailDeliverySummary } from '@alga-psa/jobs';
 import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
-import { createPDFGenerationService, isDefinitivelyUnsent, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, publishInvoicePdfAttachmentForRetry, sendPreparedInvoicePdf } from '@alga-psa/billing/services';
+import { createPDFGenerationService, isDefinitivelyUnsent, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachmentForRetry, sendPreparedPdfAttachment } from '@alga-psa/billing/services';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services';
 import type { InvoiceCopyOptions } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { buildInvoiceCc, resolveInvoiceCopyRecipients } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
@@ -149,6 +150,7 @@ export class InvoiceEmailHandler {
         let pdfDetailId: string | undefined;
         let emailDetailId: string | undefined;
         let pdfCompleted = false;
+        let transportOutcome: InvoiceEmailDeliverySummary['results'][number] | undefined;
         const invoiceId = invoiceIds[i];
         const pdfStep = steps[i * 2]; // PDF generation step
         const emailStep = steps[i * 2 + 1]; // Email sending step
@@ -474,6 +476,11 @@ export class InvoiceEmailHandler {
               communicationKey: activeDeliveryPlan.communicationKey,
               owner: 'psa',
               isResend: data.isResend,
+              ...(data.isResend ? {
+                sendReference: 'send_job_' + createHash('sha256')
+                  .update(JSON.stringify([tenantId, pgBossJobId, invoiceId, activeDeliveryPlan.communicationKey]))
+                  .digest('hex'),
+              } : {}),
             });
             localDeliveryRecord = prepared.record;
 
@@ -573,20 +580,25 @@ export class InvoiceEmailHandler {
             const emailService = TenantEmailService.getInstance(tenantId);
             const templateProcessor = new StaticTemplateProcessor(subject, html, text);
             const attachment = await prepareInvoicePdfAttachment(tenantId, invoiceId, filedPdf);
-            const { identity } = attachment;
-            const sendResult = await sendPreparedInvoicePdf(attachment, (buffer) => emailService.sendEmail({
+            const { identity, buffer } = attachment;
+            const operationId = localDeliveryRecord
+              ? `algapay:${localDeliveryRecord.send_reference}`
+              : `job:${pgBossJobId}:${invoiceId}`;
+            const reservation = {
+              ...identity,
+              attemptId: attachment.attemptId,
+              operationId,
+              ...(localDeliveryRecord && activeDeliveryPlan ? {
+                localDelivery: {
+                  sendReference: localDeliveryRecord.send_reference,
+                  reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
+                },
+              } : {}),
+            };
+            const sendResult = await sendPreparedPdfAttachment(reservation, (observe) => emailService.sendEmail({
               tenantId,
               mailClass: 'billing',
-              invoicePdfReservation: {
-                ...identity,
-                attemptId: attachment.attemptId,
-                ...(localDeliveryRecord && activeDeliveryPlan ? {
-                  localDelivery: {
-                    sendReference: localDeliveryRecord.send_reference,
-                    reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
-                  },
-                } : {}),
-              },
+              invoicePdfReservation: reservation,
               senderId: data.senderId,
               to: { email: recipientEmail, name: recipientName },
               ...(cc.length ? { cc } : {}),
@@ -595,11 +607,12 @@ export class InvoiceEmailHandler {
               entityType: 'invoice',
               entityId: invoiceId,
               userId: data.metadata?.user_id,
-            }));
+            }, undefined, observe), operationId);
             if (!sendResult.success && !sendResult.queued && !isDefinitivelyUnsent(sendResult.metadata)) {
               logger.warn('[InvoiceEmailHandler] Invoice email delivery is uncertain', {
                 tenantId, invoiceId, attemptId: attachment.attemptId,
               });
+              transportOutcome = { invoiceId, invoiceNumber: invoice.invoice_number, status: 'uncertain' };
               await recordAwaitingDelivery(emailDetailId, 'uncertain', localDeliveryRecord);
               continue;
             }
@@ -626,50 +639,28 @@ export class InvoiceEmailHandler {
                 });
               }
               if (sendResult.queued) {
+                transportOutcome = { invoiceId, invoiceNumber: invoice.invoice_number, status: 'pending' };
                 await recordAwaitingDelivery(emailDetailId, 'pending', localDeliveryRecord);
                 continue;
               }
               throw new Error(sendResult.error || 'Failed to send invoice email');
             }
 
-            if (localDeliveryRecord && activeDeliveryPlan && activeDeliveryPlan.delegation) {
-              const finalizedDelivery = await finalizeLocalInvoiceDeliveryOutcome({
-                knex,
-                tenant: tenantId,
-                invoiceId,
-                record: localDeliveryRecord,
-                delegation: activeDeliveryPlan.delegation,
-                reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
-                outcome: 'acknowledged',
-                invoiceAttachment: identity,
-                providerMessageId: sendResult.providerMessageId ?? sendResult.messageId ?? null,
-                locale: amountLocale,
-              });
-              localDeliveryRecord = finalizedDelivery.record;
-            }
-
-            // The invoice has reached the client, so the filed document may now
-            // be shown in the client portal.
-            const publicationError = await publishInvoicePdfAttachment(identity, attachment.attemptId).catch((visibilityError) => {
-              logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
-                tenantId,
-                invoiceId,
-                error: visibilityError instanceof Error ? visibilityError.message : 'Unknown error',
-              });
-              return 'The invoice email was sent, but its PDF could not be published.';
-            });
-
+            transportOutcome = {
+              invoiceId, invoiceNumber: invoice.invoice_number, status: 'sent',
+              ...(sendResult.finalizationPending ? { finalizationPending: true } : {}),
+            };
             const emailCompleteDetails = {
               invoiceId,
               deliveryOutcome: 'sent' as const,
               recipientEmail,
-              ...(publicationError ? { publicationError } : {}),
+              ...(sendResult.finalizationPending ? { finalizationPending: true } : {}),
               ...(cc.length ? { ccEmails: cc.map((copy) => copy.email) } : {}),
               ...(localDeliveryRecord
                 ? {
                     deliveryOwner: 'psa',
                     sendReference: localDeliveryRecord.send_reference,
-                    deliveryStatus: localDeliveryRecord.status,
+                    deliveryStatus: sendResult.finalizationPending ? localDeliveryRecord.status : 'sent',
                   }
                 : {}),
               details: `Successfully sent Invoice #${invoice.invoice_number} to ${recipientName} at ${client.client_name}`,
@@ -693,14 +684,19 @@ export class InvoiceEmailHandler {
               }
             });
 
-            results.push({ invoiceId, invoiceNumber: invoice.invoice_number, status: 'sent' });
+            results.push(transportOutcome);
           }
 
         } catch (error) {
+          if (transportOutcome) {
+            if (!results.some((result) => result.invoiceId === invoiceId)) results.push(transportOutcome);
+            logger.warn('[InvoiceEmailHandler] Failed to record job progress after dispatch', { tenantId, invoiceId, error });
+            continue;
+          }
           console.log('failed to process invoice:', error);
           const invoice = await getInvoiceRow(tenantId, invoiceId).catch(() => undefined);
           const client = invoice ? await getClientRow(tenantId, invoice.client_id).catch(() => undefined) : undefined;
-          const invoiceNumber = invoice?.invoice_number || invoiceId;
+          const invoiceNumber = invoice?.invoice_number || 'unknown';
           const clientName = client?.client_name || 'Unknown Client';
 
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';

@@ -36,7 +36,6 @@ export {
   GeneratedPdfIntegrityError,
   publishGeneratedDocumentsToClient,
   prepareInvoicePdfAttachment,
-  sendPreparedInvoicePdf,
   isDefinitivelyUnsent,
   publishInvoicePdfAttachment,
   publishInvoicePdfAttachmentForRetry,
@@ -271,3 +270,5 @@ export {
 
 // Quotes already ordered in an outside quoting tool: accept, convert, win the opportunity.
 export * from './orderedQuoteImport';
+
+export { sendPreparedPdfAttachment } from './pdfDeliverySettlement';

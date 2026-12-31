@@ -70,6 +70,14 @@ vi.mock('../services/invoiceBillingRecipientService', () => ({
     recipientEmail: 'billing@example.test', recipientName: 'Billing Contact', recipientSource: 'billing_email',
   })),
 }));
+vi.mock('../services/pdfDeliverySettlement', () => ({
+  sendPreparedPdfAttachment: async (_reservation: unknown, send: (observe: () => Promise<void>) => Promise<{ success: boolean }>) => {
+    const result = await send(async () => {});
+    if (result.success) { try { await mocks.publish(); } catch { return { ...result, finalizationPending: true }; } }
+    return result;
+  },
+}));
+
 vi.mock('../services/pdfGenerationService', async (original) => ({
   ...await original<typeof import('../services/pdfGenerationService')>(),
   createPDFGenerationService: () => ({ generateAndStore: mocks.generateAndStore }),
@@ -114,7 +122,7 @@ describe('sendInvoiceEmailAction sender plumbing', () => {
     expect(result).toMatchObject({
       successCount: 1,
       failureCount: 0,
-      results: [{ success: true, publicationError: 'invoice-pdf-publication-failed' }],
+      results: [{ success: true, finalizationPending: true }],
     });
     expect(mocks.sendEmail).toHaveBeenCalledOnce();
   });
@@ -133,7 +141,7 @@ describe('sendInvoiceEmailAction sender plumbing', () => {
         content: Buffer.from('%PDF-test'),
         contentType: 'application/pdf',
       })],
-    }));
+    }), undefined, expect.any(Function));
     expect(mocks.hasPermission).toHaveBeenCalledWith(expect.anything(), 'invoice', 'send');
   });
 

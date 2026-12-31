@@ -69,6 +69,14 @@ vi.mock('../src/services/invoiceBillingRecipientService', () => ({
     recipientEmail: mocks.recipientEmail, recipientName: 'Billing Contact', recipientSource: 'billing_email',
   })),
 }));
+vi.mock('../src/services/pdfDeliverySettlement', () => ({
+  sendPreparedPdfAttachment: async (_reservation: unknown, send: (observe: () => Promise<void>) => Promise<{ success: boolean }>) => {
+    const result = await send(async () => {});
+
+    return result;
+  },
+}));
+
 vi.mock('../src/services/pdfGenerationService', async (original) => ({
   ...await original<typeof import('../src/services/pdfGenerationService')>(),
   createPDFGenerationService: () => ({ generateAndStore: mocks.generateAndStore }),

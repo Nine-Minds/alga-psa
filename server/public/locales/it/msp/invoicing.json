@@ -1340,6 +1340,21 @@
       "schedule": "Programma",
       "scheduling": "Programmazione..."
     },
+    "outcomes": {
+      "sent": "Inviata",
+      "pending": "In attesa",
+      "failed": "Non riuscita",
+      "unconfirmed": "Non confermata",
+      "suppressed": "Omesse",
+      "leaveQueued": "Lascia questo invio in coda.",
+      "retry": "Riprova dopo aver risolto il problema.",
+      "checkDelivery": "Verifica la consegna prima di inviare di nuovo.",
+      "paymentPending": "Il pagamento è già in elaborazione.",
+      "summary": "{{successCount}} inviate, {{pendingCount}} in attesa, {{failureCount}} non riuscite, {{uncertainCount}} non confermate, {{suppressedCount}} omesse",
+      "missingNumber": "Fattura selezionata {{position}}",
+      "finishing": "L’invio è stato accettato. Il sistema completerà automaticamente la registrazione.",
+      "close": "Chiudi"
+    },
     "toasts": {
       "noValidRecipients": "Nessun destinatario valido trovato",
       "pdfPublicationFailed": "Email inviata. Il portale clienti non ha potuto pubblicare il PDF per {{invoices}}.",

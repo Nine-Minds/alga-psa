@@ -1390,6 +1390,21 @@
       "schedule": "Zaplanuj",
       "scheduling": "Planowanie..."
     },
+    "outcomes": {
+      "sent": "Wysłano",
+      "pending": "Oczekuje",
+      "failed": "Niepowodzenie",
+      "unconfirmed": "Niepotwierdzona",
+      "suppressed": "Pominięta",
+      "leaveQueued": "Pozostaw tę wysyłkę w kolejce.",
+      "retry": "Spróbuj ponownie po usunięciu przyczyny.",
+      "checkDelivery": "Sprawdź doręczenie przed ponowną wysyłką.",
+      "paymentPending": "Płatność jest już przetwarzana.",
+      "summary": "{{successCount}} wysłanych, {{pendingCount}} oczekujących, {{failureCount}} nieudanych, {{uncertainCount}} niepotwierdzonych, {{suppressedCount}} pominiętych",
+      "missingNumber": "Wybrana faktura {{position}}",
+      "finishing": "Wysyłka została przyjęta. System automatycznie dokończy jej rejestrację.",
+      "close": "Zamknij"
+    },
     "toasts": {
       "noValidRecipients": "Nie znaleziono prawidłowych odbiorców",
       "pdfPublicationFailed": "Wysłano e-mail. Portal klienta nie mógł opublikować pliku PDF dla {{invoices}}.",

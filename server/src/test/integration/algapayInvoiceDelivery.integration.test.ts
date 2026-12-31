@@ -1,3 +1,9 @@
+import { createRequire } from 'node:module';
+import { DelayedEmailQueue, type BaseEmailParams, type PdfProviderResult } from '@alga-psa/email';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PDFDocument } from 'pdf-lib';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
@@ -16,6 +22,7 @@ const testRuntime = vi.hoisted(() => ({
   tenant: '',
   userId: '',
   db: null as Knex | null,
+  storageRoot: '',
   sentEmails: [] as Array<Record<string, any>>,
   sendEmailBehavior: vi.fn(async (_params: any) => ({
     success: true,
@@ -38,21 +45,27 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
-vi.mock('@alga-psa/email', () => ({
+vi.mock('@alga-psa/email', async (original) => ({
+  ...await original<typeof import('@alga-psa/email')>(),
   StaticTemplateProcessor: class {
     constructor(public subject: string, public html: string, public text: string) {}
   },
   TenantEmailService: {
     getInstance: vi.fn(() => ({
-      sendEmail: async (params: any) => {
+      sendEmail: async (params: BaseEmailParams, begin?: () => Promise<boolean>, observe?: PdfProviderResult) => {
+        if (begin && !await begin()) return { success: false, metadata: { definitelyNotSent: true, errorCode: 'DISPATCH_CLAIM_LOST' } };
         testRuntime.sentEmails.push(params);
-        return testRuntime.sendEmailBehavior(params);
+        const result = await testRuntime.sendEmailBehavior(params);
+        await observe?.(result);
+        return result;
       },
     })),
   },
 }));
 
-const fixturePdf = Buffer.from('%PDF-1.4 synthetic-t003');
+const fixtureDocument = await PDFDocument.create();
+fixtureDocument.addPage().drawText('Local AlgaPay invoice delivery');
+const fixturePdf = Buffer.from(await fixtureDocument.save());
 const fixtureHash = createHash('sha256').update(fixturePdf).digest('hex');
 
 vi.mock('@alga-psa/storage/StorageService', () => ({
@@ -99,6 +112,7 @@ vi.mock('@alga-psa/billing/services/pdfGenerationService', async (importOriginal
         const actorUserId =
           userId && userId !== 'system' ? userId : testRuntime.userId;
         const name = `Invoice_${invoiceNumber}.pdf`;
+        await writeFile(join(testRuntime.storageRoot, name), fixturePdf);
         await db('external_files').insert({
           tenant, file_id: fileId, file_name: name, original_name: name,
           storage_path: name, mime_type: 'application/pdf', file_size: fixturePdf.length, uploaded_by_id: actorUserId,
@@ -161,6 +175,7 @@ import {
   type AlgaPayServerConfig,
 } from '@alga-psa/billing/services/algapay';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { sendDelayedEmail } from '@alga-psa/billing/services/sendDelayedInvoiceEmail';
 import { sendInvoiceEmailAction } from '@alga-psa/billing/actions/invoiceJobActions';
 import { InvoiceEmailHandler, type InvoiceEmailJobData } from 'server/src/lib/jobs/handlers/invoiceEmailHandler';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
@@ -424,7 +439,28 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     return del;
   }
 
+  let worker: DelayedEmailQueue;
+  let redis: ReturnType<typeof import('redis').createClient>;
+  async function freshDeliveryWorker() {
+    await worker?.shutdown();
+    worker = DelayedEmailQueue.getInstance({ baseDelayMs: 0, checkIntervalMs: 60_000 });
+    await worker.initialize(async () => redis, sendDelayedEmail);
+  }
+
   beforeAll(async () => {
+    testRuntime.storageRoot = await mkdtemp(join(tmpdir(), 'algapay-delivery-'));
+    const redisUrl = process.env.RENDER_PROVENANCE_REDIS_URL ?? process.env.TEST_REDIS_URL;
+    redis = (createRequire(import.meta.url)('redis') as typeof import('redis')).createClient({
+      url: redisUrl,
+      // Use a separate logical database when running against the shared CI Redis service.
+      ...(redisUrl ? {} : {
+        database: 14,
+        password: process.env.REDIS_PASSWORD,
+        socket: { host: process.env.REDIS_HOST ?? '127.0.0.1', port: Number(process.env.REDIS_PORT ?? 6379) },
+      }),
+    });
+    await redis.connect();
+    await freshDeliveryWorker();
     db = await createTestDbConnection({ databaseName, runSeeds: false });
     testRuntime.db = db;
     host = new EmulatorHost({
@@ -483,6 +519,9 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
   });
 
   afterAll(async () => {
+    await worker?.shutdown();
+    await redis?.quit();
+    if (testRuntime.storageRoot) await rm(testRuntime.storageRoot, { recursive: true, force: true });
     setAlgaPayDeliveryRuntimeOverride(null);
     featureFlags.clearOverride(ALGAPAY_FEATURE_FLAG);
     featureFlags.clearCache();
@@ -758,7 +797,6 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     const initialSends = testRuntime.sentEmails.length;
     expect(await sendInvoiceEmailAction([queuedInv.invoiceId])).toMatchObject({ pendingCount: 1, failureCount: 0 });
     expect(testRuntime.sentEmails).toHaveLength(initialSends);
-    const { sendDelayedEmail } = await import('@alga-psa/billing/services');
     testRuntime.sendEmailBehavior.mockResolvedValueOnce({
       success: true, queued: false, providerMessageId: 're_local_delayed_ack',
     });
@@ -857,6 +895,80 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(testRuntime.sentEmails[0].attachments).toHaveLength(1);
     expect(await isInvoiceDocumentClientVisible(tenant, nonpayInv.invoiceId)).toBe(true);
   });
+
+  it.each(['immediate', 'background', 'delayed'] as const)(
+    'recovers a locally accepted %s email when acknowledgement fails',
+    async (mode) => {
+      const tenant = await createTenant(db, `Delivery recovery ${mode}`);
+      const userId = await seedTenantUser(tenant);
+      testRuntime.tenant = tenant;
+      testRuntime.userId = userId;
+      await seedLocalSmtpSender(tenant);
+      const { connectionId } = await connectTenant(tenant);
+      const { invoiceId } = await seedDraftInvoice(tenant, {
+        billingEmail: 'recovery@example.test', totalAmount: 4500,
+      });
+      const delegation = await finalizeAndPublish(tenant, connectionId, invoiceId);
+      const job = buildJobData(tenant, userId, [invoiceId]);
+      if (mode === 'delayed') {
+        testRuntime.sendEmailBehavior.mockImplementationOnce(async (params: BaseEmailParams) => {
+          await worker.enqueue(tenant, params);
+          return { success: true, queued: true, providerMessageId: '' };
+        });
+        await expect(sendInvoiceEmailAction([invoiceId])).resolves.toMatchObject({ pendingCount: 1 });
+        testRuntime.sentEmails = [];
+      }
+      testRuntime.sendEmailBehavior.mockImplementationOnce(async () => {
+        await db.raw('ALTER TABLE algapay_delivery_records ADD CONSTRAINT fixture_ack_outage CHECK (acknowledged_at IS NULL) NOT VALID');
+        return { success: true, queued: false, providerMessageId: 'fixture-accepted' };
+      });
+      const record = () => db('algapay_delivery_records')
+        .where({ tenant, delegation_id: delegation.delegation_id, communication_key: 'original' }).first();
+      let documentId: string;
+      let sendReference: string;
+      try {
+        if (mode === 'delayed') {
+          expect(await worker.processReady()).toBe(0);
+        } else {
+          const result = mode === 'immediate'
+            ? await sendInvoiceEmailAction([invoiceId])
+            : await InvoiceEmailHandler.handle('recover-local', job);
+          expect(result).toMatchObject({
+            successCount: 1, failureCount: 0, results: [expect.objectContaining({ finalizationPending: true })],
+          });
+        }
+        expect(testRuntime.sentEmails).toHaveLength(1);
+        const reservation = testRuntime.sentEmails[0].invoicePdfReservation;
+        documentId = reservation.documentId;
+        sendReference = (await record()).send_reference;
+        expect(await record()).toMatchObject({ acknowledged_at: null });
+        expect(await db('documents').where({ tenant, document_id: documentId }).first()).toMatchObject({
+          is_client_visible: false, invoice_delivery_attempts: [reservation.attemptId],
+        });
+        expect(await worker.getStats()).toMatchObject({ pendingCount: 1 });
+      } finally {
+        await db.raw('ALTER TABLE algapay_delivery_records DROP CONSTRAINT IF EXISTS fixture_ack_outage');
+      }
+      const params = testRuntime.sentEmails[0];
+      await freshDeliveryWorker();
+      expect(await worker.processReady()).toBe(1);
+      expect(await record()).toMatchObject({
+        send_reference: sendReference, status: 'sent', acknowledged_at: expect.any(Date),
+        provider_message_id: 'fixture-accepted', invoice_attachment: { documentId },
+      });
+      const file = await db('documents').where({ tenant, document_id: documentId }).first();
+      expect(file).toMatchObject({
+        is_client_visible: true, invoice_delivery_attempts: [],
+        generation_sha256: createHash('sha256').update(params.attachments[0].content).digest('hex'),
+      });
+      const storedBytes = await readFile(join(testRuntime.storageRoot, file.storage_path));
+      expect(storedBytes).toEqual(params.attachments[0].content);
+      expect((await PDFDocument.load(storedBytes)).getPageCount()).toBe(1);
+      expect(await worker.getStats()).toMatchObject({ pendingCount: 0 });
+      await expect(sendInvoiceEmailAction([invoiceId])).resolves.toMatchObject({ successCount: 1 });
+      expect(testRuntime.sentEmails).toHaveLength(1);
+    }, 60_000,
+  );
 
   it('T003 lost remote acknowledgement recovery (zero duplicates), retry vs explicit resend, owner pinning, and inbound bounce/delay events', async () => {
     const tenant = await createTenant(db, `T003 Fault ${randomUUID().slice(0, 6)}`);

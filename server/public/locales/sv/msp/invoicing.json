@@ -1340,6 +1340,21 @@
       "schedule": "Schemalägg",
       "scheduling": "Schemalägger..."
     },
+    "outcomes": {
+      "sent": "Skickad",
+      "pending": "Väntar",
+      "failed": "Misslyckades",
+      "unconfirmed": "Obekräftad",
+      "suppressed": "Överhoppad",
+      "leaveQueued": "Låt utskicket ligga kvar i kön.",
+      "retry": "Försök igen när problemet är löst.",
+      "checkDelivery": "Kontrollera leveransen innan du skickar igen.",
+      "paymentPending": "Betalningen behandlas redan.",
+      "summary": "{{successCount}} skickade, {{pendingCount}} väntar, {{failureCount}} misslyckade, {{uncertainCount}} obekräftade, {{suppressedCount}} överhoppade",
+      "missingNumber": "Vald faktura {{position}}",
+      "finishing": "Utskicket har accepterats. Systemet slutför registreringen automatiskt.",
+      "close": "Stäng"
+    },
     "toasts": {
       "noValidRecipients": "Inga giltiga mottagare hittades",
       "pdfPublicationFailed": "E-postmeddelandet skickades. Kundportalen kunde inte publicera PDF-filen för {{invoices}}.",

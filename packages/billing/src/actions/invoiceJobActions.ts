@@ -1,10 +1,11 @@
 'use server';
 
+import { sendPreparedPdfAttachment } from '../services/pdfDeliverySettlement';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
-import { createPDFGenerationService, isDefinitivelyUnsent, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, publishInvoicePdfAttachmentForRetry, sendPreparedInvoicePdf } from '../services/pdfGenerationService';
+import { createPDFGenerationService, isDefinitivelyUnsent, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachmentForRetry } from '../services/pdfGenerationService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -447,11 +448,13 @@ export interface SendInvoiceEmailResult {
   /** Accepted by the delayed queue. This invoice must not be retried manually while pending. */
   pending?: true;
   uncertain?: true;
+  suppressed?: true;
   invoiceNumber: string;
   recipientEmail: string;
   /** Addresses that got a copy of the same message; absent when nobody did. */
   ccEmails?: string[];
   /** Acknowledged email with a separate portal publication failure. */
+  finalizationPending?: true;
   publicationError?: 'invoice-pdf-publication-failed';
   error?: string;
   messageKey?: string;
@@ -473,6 +476,7 @@ export interface SendInvoiceEmailsResult {
   successCount: number;
   pendingCount: number;
   uncertainCount: number;
+  suppressedCount: number;
   failureCount: number;
 }
 
@@ -607,12 +611,13 @@ export const sendInvoiceEmailAction = withAuth(async (
   const companyName = tenantParty?.name || 'Your Company';
 
   for (const invoiceId of invoiceIds) {
+    let invoiceNumber = '';
     try {
       const invoice = await getInvoiceForRendering(invoiceId);
       if (isInvoiceJobActionError(invoice)) {
         results.push({
           success: false,
-          invoiceNumber: invoiceId,
+          invoiceNumber,
           recipientEmail: '',
           error: getInvoiceJobActionErrorMessage(invoice),
         });
@@ -621,12 +626,14 @@ export const sendInvoiceEmailAction = withAuth(async (
       if (!invoice || !invoice.invoice_number) {
         results.push({
           success: false,
-          invoiceNumber: invoiceId,
+          invoiceNumber,
           recipientEmail: '',
           error: `Invoice ${invoiceId} not found`,
         });
         continue;
       }
+
+      invoiceNumber = invoice.invoice_number;
 
       // A voided invoice documents nothing. Refuse before any PDF is rendered
       // or email logged; there is deliberately no override.
@@ -650,6 +657,7 @@ export const sendInvoiceEmailAction = withAuth(async (
           success: false,
           ok: false,
           reason: 'algapay-payment-pending',
+          suppressed: true,
           invoiceNumber: invoice.invoice_number,
           recipientEmail: '',
           error: 'A payment is currently pending settlement in AlgaPay for this invoice, so reminders are suppressed.',
@@ -961,20 +969,23 @@ export const sendInvoiceEmailAction = withAuth(async (
       const emailService = TenantEmailService.getInstance(tenant);
       const templateProcessor = new StaticTemplateProcessor(subject, html, text);
       const attachment = await prepareInvoicePdfAttachment(tenant, invoiceId, filedPdf);
-      const { identity } = attachment;
-      const result = await sendPreparedInvoicePdf(attachment, (buffer) => emailService.sendEmail({
+      const { identity, buffer } = attachment;
+      const operationId = localDeliveryRecord ? `algapay:${localDeliveryRecord.send_reference}` : undefined;
+      const reservation = {
+        ...identity,
+        attemptId: attachment.attemptId,
+        ...(operationId ? { operationId } : {}),
+        ...(localDeliveryRecord && activeDeliveryPlan ? {
+          localDelivery: {
+            sendReference: localDeliveryRecord.send_reference,
+            reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
+          },
+        } : {}),
+      };
+      const result = await sendPreparedPdfAttachment(reservation, (observe) => emailService.sendEmail({
         tenantId: tenant,
         mailClass: 'billing',
-        invoicePdfReservation: {
-          ...identity,
-          attemptId: attachment.attemptId,
-          ...(localDeliveryRecord && activeDeliveryPlan ? {
-            localDelivery: {
-              sendReference: localDeliveryRecord.send_reference,
-              reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
-            },
-          } : {}),
-        },
+        invoicePdfReservation: reservation,
         senderId,
         to: { email: recipientEmail, name: recipientName },
         ...(cc.length ? { cc } : {}),
@@ -992,7 +1003,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         entityType: 'invoice',
         entityId: invoiceId,
         userId: user.user_id,
-      }));
+      }, undefined, observe), operationId);
 
       logger.info('[sendInvoiceEmailAction] Sending email', {
         invoiceId,
@@ -1044,43 +1055,17 @@ export const sendInvoiceEmailAction = withAuth(async (
         throw new Error(result.error || 'Invoice email could not be sent.');
       }
 
-      if (localDeliveryRecord && activeDeliveryPlan && activeDeliveryPlan.delegation) {
-        const finalizedDelivery = await finalizeLocalInvoiceDeliveryOutcome({
-          knex,
-          tenant,
-          invoiceId,
-          record: localDeliveryRecord,
-          delegation: activeDeliveryPlan.delegation,
-          reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
-          outcome: 'acknowledged',
-          invoiceAttachment: identity,
-          providerMessageId: result.providerMessageId ?? result.messageId ?? null,
-          locale: recipientLocale,
-        });
-        localDeliveryRecord = finalizedDelivery.record;
-      }
-
-      // The invoice has now reached the client, so the filed document may be
-      // shown in the client portal.
-      const publicationError = await publishInvoicePdfAttachment(identity, attachment.attemptId).catch((error) => {
-        logger.warn('[sendInvoiceEmailAction] Failed to publish invoice document to client', {
-          error,
-          invoiceId,
-        });
-        return 'invoice-pdf-publication-failed' as const;
-      });
-
       results.push({
         success: true,
         invoiceNumber: invoice.invoice_number,
         recipientEmail,
-        ...(publicationError ? { publicationError } : {}),
+        ...(result.finalizationPending ? { finalizationPending: true as const } : {}),
         ...(cc.length ? { ccEmails: cc.map((copy) => copy.email) } : {}),
         ...(localDeliveryRecord
           ? {
               deliveryOwner: 'psa' as const,
               sendReference: localDeliveryRecord.send_reference,
-              deliveryStatus: localDeliveryRecord.status,
+              deliveryStatus: result.finalizationPending ? localDeliveryRecord.status : 'sent',
             }
           : {}),
       });
@@ -1092,7 +1077,7 @@ export const sendInvoiceEmailAction = withAuth(async (
       });
       results.push({
         success: false,
-        invoiceNumber: invoiceId,
+        invoiceNumber,
         recipientEmail: '',
         error: INVOICE_EMAIL_SEND_FAILURE,
         messageKey: 'msp/invoicing:errors.jobs.sendFailed',
@@ -1103,7 +1088,8 @@ export const sendInvoiceEmailAction = withAuth(async (
   const successCount = results.filter((r) => r.success).length;
   const pendingCount = results.filter((r) => r.pending).length;
   const uncertainCount = results.filter((r) => r.uncertain).length;
-  const failureCount = results.length - successCount - pendingCount - uncertainCount;
+  const suppressedCount = results.filter((r) => r.suppressed).length;
+  const failureCount = results.length - successCount - pendingCount - uncertainCount - suppressedCount;
 
-  return { results, successCount, pendingCount, uncertainCount, failureCount };
+  return { results, successCount, pendingCount, uncertainCount, failureCount, suppressedCount };
 });

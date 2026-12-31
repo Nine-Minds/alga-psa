@@ -1654,6 +1654,7 @@
       "emailPermissionDenied": "Permissão negada: não é possível enviar documentos de pedidos de venda por e-mail",
       "emailDeliveryUnconfirmed": "Não foi possível verificar a entrega da confirmação. Verifique a entrega antes de reenviar.",
       "emailRateLimited": "O envio de e-mails está temporariamente limitado. Tente novamente em alguns minutos.",
+      "emailFinalizationPending": "O envio foi aceito. O sistema concluirá o registro automaticamente.",
       "emailPdfPublicationFailed": "A confirmação foi enviada por e-mail, mas não foi possível publicar o PDF no portal do cliente.",
       "emailPdfFilingFailed": "Não foi possível arquivar ou verificar o PDF de confirmação da encomenda. Nenhum e-mail foi enviado. Tente novamente.",
       "emailSendFailed": "Falha ao enviar o e-mail.",

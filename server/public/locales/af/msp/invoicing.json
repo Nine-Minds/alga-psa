@@ -1340,6 +1340,21 @@
       "schedule": "Skeduleer",
       "scheduling": "Word geskeduleer…"
     },
+    "outcomes": {
+      "sent": "Gestuur",
+      "pending": "Hangende",
+      "failed": "Misluk",
+      "unconfirmed": "Onbevestig",
+      "suppressed": "Onderdruk",
+      "leaveQueued": "Laat hierdie aflewering in die waglys.",
+      "retry": "Probeer weer nadat die oorsaak reggestel is.",
+      "checkDelivery": "Gaan die aflewering na voordat jy weer stuur.",
+      "paymentPending": "Die betaling word reeds verwerk.",
+      "summary": "{{successCount}} gestuur, {{pendingCount}} hangende, {{failureCount}} misluk, {{uncertainCount}} onbevestig, {{suppressedCount}} onderdruk",
+      "missingNumber": "Gekose faktuur {{position}}",
+      "finishing": "Die aflewering is aanvaar. Die stelsel sal dit outomaties aanmeld.",
+      "close": "Sluit"
+    },
     "toasts": {
       "noValidRecipients": "Geen geldige ontvangers gevind nie.",
       "pdfPublicationFailed": "E-pos gestuur. Die kliënteportaal kon nie die PDF vir {{invoices}} publiseer nie.",

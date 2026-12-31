@@ -1654,6 +1654,7 @@
       "emailPermissionDenied": "Autorizzazione negata: impossibile inviare via email i documenti dell'ordine di vendita",
       "emailDeliveryUnconfirmed": "Impossibile verificare la consegna della conferma. Verifica la consegna prima di ripetere l’invio.",
       "emailRateLimited": "L’invio di email è temporaneamente limitato. Riprova tra qualche minuto.",
+      "emailFinalizationPending": "L’invio è stato accettato. Il sistema completerà automaticamente la registrazione.",
       "emailPdfPublicationFailed": "La conferma è stata inviata via email, ma non è stato possibile pubblicare il PDF sul portale clienti.",
       "emailPdfFilingFailed": "Non è stato possibile archiviare o verificare il PDF di conferma dell’ordine. Non è stata inviata alcuna e-mail. Riprova.",
       "emailSendFailed": "Invio dell'email non riuscito.",

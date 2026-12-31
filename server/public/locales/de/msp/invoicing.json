@@ -1340,6 +1340,21 @@
       "schedule": "Planen",
       "scheduling": "Wird geplant..."
     },
+    "outcomes": {
+      "sent": "Gesendet",
+      "pending": "Ausstehend",
+      "failed": "Fehlgeschlagen",
+      "unconfirmed": "Unbestätigt",
+      "suppressed": "Unterdrückt",
+      "leaveQueued": "Belassen Sie diese Zustellung in der Warteschlange.",
+      "retry": "Versuchen Sie es erneut, sobald die Ursache behoben ist.",
+      "checkDelivery": "Prüfen Sie die Zustellung vor einem erneuten Versand.",
+      "paymentPending": "Die Zahlung wird bereits verarbeitet.",
+      "summary": "{{successCount}} gesendet, {{pendingCount}} ausstehend, {{failureCount}} fehlgeschlagen, {{uncertainCount}} unbestätigt, {{suppressedCount}} unterdrückt",
+      "missingNumber": "Ausgewählte Rechnung {{position}}",
+      "finishing": "Die Zustellung wurde angenommen. Das System schließt die Erfassung automatisch ab.",
+      "close": "Schließen"
+    },
     "toasts": {
       "noValidRecipients": "Keine gültigen Empfänger gefunden",
       "pdfPublicationFailed": "E-Mail gesendet. Das Kundenportal konnte die PDF-Datei für {{invoices}} nicht veröffentlichen.",

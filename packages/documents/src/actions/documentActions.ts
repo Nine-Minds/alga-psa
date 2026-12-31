@@ -430,12 +430,14 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
       const {
         generation_key: _generationKey,
         generation_sha256: _generationHash,
+        issued_invoice_key: _issuedInvoiceKey,
         invoice_delivery_reserved: _deliveryReservation,
         invoice_delivery_attempts: _deliveryAttempts,
         ...input
       } = data as DocumentInput & {
         generation_key?: unknown;
         generation_sha256?: unknown;
+        issued_invoice_key?: unknown;
         invoice_delivery_reserved?: unknown;
         invoice_delivery_attempts?: unknown;
       };

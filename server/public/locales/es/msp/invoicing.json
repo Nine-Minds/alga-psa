@@ -1377,6 +1377,21 @@
       "schedule": "Programar",
       "scheduling": "Programando..."
     },
+    "outcomes": {
+      "sent": "Enviada",
+      "pending": "Pendiente",
+      "failed": "Fallida",
+      "unconfirmed": "Sin confirmar",
+      "suppressed": "Omitida",
+      "leaveQueued": "Deja este envío en la cola.",
+      "retry": "Vuelve a intentarlo después de resolver la causa.",
+      "checkDelivery": "Comprueba la entrega antes de volver a enviar.",
+      "paymentPending": "El pago ya se está procesando.",
+      "summary": "{{successCount}} enviadas, {{pendingCount}} pendientes, {{failureCount}} fallidas, {{uncertainCount}} sin confirmar, {{suppressedCount}} omitidas",
+      "missingNumber": "Factura seleccionada {{position}}",
+      "finishing": "El envío se aceptó. El sistema terminará de registrarlo automáticamente.",
+      "close": "Cerrar"
+    },
     "toasts": {
       "noValidRecipients": "No se encontraron destinatarios válidos",
       "pdfPublicationFailed": "Correo enviado. El portal del cliente no pudo publicar el PDF de {{invoices}}.",

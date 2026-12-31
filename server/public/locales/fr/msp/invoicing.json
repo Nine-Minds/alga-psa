@@ -1340,6 +1340,21 @@
       "schedule": "Programmer",
       "scheduling": "Programmation..."
     },
+    "outcomes": {
+      "sent": "Envoyée",
+      "pending": "En attente",
+      "failed": "Échec",
+      "unconfirmed": "Non confirmée",
+      "suppressed": "Ignorée",
+      "leaveQueued": "Laissez cet envoi dans la file d’attente.",
+      "retry": "Réessayez après avoir résolu le problème.",
+      "checkDelivery": "Vérifiez la livraison avant de renvoyer la facture.",
+      "paymentPending": "Le paiement est déjà en cours de traitement.",
+      "summary": "{{successCount}} envoyées, {{pendingCount}} en attente, {{failureCount}} en échec, {{uncertainCount}} non confirmées, {{suppressedCount}} ignorées",
+      "missingNumber": "Facture sélectionnée {{position}}",
+      "finishing": "L’envoi a été accepté. Le système terminera automatiquement son enregistrement.",
+      "close": "Fermer"
+    },
     "toasts": {
       "noValidRecipients": "Aucun destinataire valide trouvé",
       "pdfPublicationFailed": "E-mail envoyé. Le portail client n’a pas pu publier le PDF pour {{invoices}}.",

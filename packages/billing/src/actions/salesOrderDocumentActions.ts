@@ -1,5 +1,6 @@
 'use server';
 
+import { sendPreparedPdfAttachment } from '../services/pdfDeliverySettlement';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex } from '@alga-psa/db';
@@ -10,9 +11,7 @@ import {
   createPDFGenerationService,
   isDefinitivelyUnsent,
   prepareSalesOrderConfirmationAttachment,
-  publishPdfAttachment,
   readGeneratedPdfForDelivery,
-  sendPreparedPdfAttachment,
 } from '../services/pdfGenerationService';
 import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipientService';
 import {
@@ -205,9 +204,9 @@ export const emailSalesOrderConfirmation = withAuth(
       };
     }
 
-    let result: Awaited<ReturnType<TenantEmailService['sendEmail']>>;
+    let result: Awaited<ReturnType<typeof sendPreparedPdfAttachment>>;
     try {
-      result = await sendPreparedPdfAttachment(attachment, (pdfBuffer) =>
+      result = await sendPreparedPdfAttachment({ ...attachment.identity, attemptId: attachment.attemptId }, (observe) =>
         TenantEmailService.getInstance(tenant).sendEmail({
           mailClass: 'sales',
           rateLimitBehavior: 'fail',
@@ -217,12 +216,12 @@ export const emailSalesOrderConfirmation = withAuth(
           html: content.html,
           text: content.text,
           attachments: [
-            { filename: content.attachmentFilename, content: pdfBuffer, contentType: 'application/pdf' },
+            { filename: content.attachmentFilename, content: attachment.buffer, contentType: 'application/pdf' },
           ],
           entityType: 'sales_order',
           entityId: soId,
           userId: user.user_id,
-        }),
+        }, undefined, observe),
       );
     } catch (error) {
       const metadata = (error as { metadata?: Record<string, unknown> } | null)?.metadata;
@@ -251,11 +250,9 @@ export const emailSalesOrderConfirmation = withAuth(
       };
     }
 
-    const publicationError = await publishPdfAttachment(attachment.identity, attachment.attemptId).catch((error) => {
-      console.error('[salesOrderDocument] Confirmation sent but PDF publication failed:', error);
-      return t('salesOrders.errors.emailPdfPublicationFailed',
-        'The confirmation was emailed, but its PDF could not be published to the client portal.');
-    });
+    const publicationError = result.finalizationPending
+      ? t('salesOrders.errors.emailFinalizationPending', 'The confirmation was emailed. The system will finish filing it automatically.')
+      : undefined;
     return { success: true, recipients, messageId: result.messageId, publicationError: publicationError ?? undefined };
   },
 );

@@ -1340,6 +1340,21 @@
       "schedule": "Agendar",
       "scheduling": "Agendando..."
     },
+    "outcomes": {
+      "sent": "Enviada",
+      "pending": "Pendente",
+      "failed": "Falhou",
+      "unconfirmed": "Não confirmada",
+      "suppressed": "Ignorada",
+      "leaveQueued": "Deixe este envio na fila.",
+      "retry": "Tente novamente depois de resolver a causa.",
+      "checkDelivery": "Verifique a entrega antes de enviar novamente.",
+      "paymentPending": "O pagamento já está sendo processado.",
+      "summary": "{{successCount}} enviadas, {{pendingCount}} pendentes, {{failureCount}} com falha, {{uncertainCount}} não confirmadas, {{suppressedCount}} ignoradas",
+      "missingNumber": "Fatura selecionada {{position}}",
+      "finishing": "O envio foi aceito. O sistema concluirá o registro automaticamente.",
+      "close": "Fechar"
+    },
     "toasts": {
       "noValidRecipients": "Nenhum destinatário válido encontrado",
       "pdfPublicationFailed": "E-mail enviado. O portal do cliente não conseguiu publicar o PDF de {{invoices}}.",

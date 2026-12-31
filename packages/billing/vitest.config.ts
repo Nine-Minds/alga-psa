@@ -351,6 +351,7 @@ export default defineConfig({
         replacement: `${path.resolve(__dirname, '../../ee/packages/workflows/src')}/$1`,
       },
       ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
+      ...exportedSourceAliases('@alga-psa/jobs', path.resolve(__dirname, '../jobs')),
       {
         find: /^@alga-psa\/core\/fileNames$/,
         replacement: `${path.resolve(__dirname, '../core/src/lib/fileNames.ts')}`,
@@ -386,7 +387,8 @@ export default defineConfig({
         replacement: `${path.resolve(__dirname, '../core/src/lib/i18n')}/$1`,
       },
       // Published @alga-psa/db subpaths come from its exports map (most live under src/lib).
-      ...exportedSourceAliases('@alga-psa/db', path.resolve(__dirname, '../db')),
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
+      ...exportedSourceAliases('@alga-psa/jobs', path.resolve(__dirname, '../jobs')),
       {
         find: /^@alga-psa\/auth\/sso\/entry$/,
         replacement: path.resolve(__dirname, '../auth/src/components/SsoProviderButtons.tsx'),

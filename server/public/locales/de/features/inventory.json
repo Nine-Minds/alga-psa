@@ -1654,6 +1654,7 @@
       "emailPermissionDenied": "Keine Berechtigung: Kundenauftragsdokumente können nicht per E-Mail gesendet werden",
       "emailDeliveryUnconfirmed": "Die Zustellung der Bestätigung konnte nicht überprüft werden. Prüfen Sie die Zustellung, bevor Sie erneut senden.",
       "emailRateLimited": "Der E-Mail-Versand ist vorübergehend begrenzt. Versuchen Sie es in ein paar Minuten erneut.",
+      "emailFinalizationPending": "Die Zustellung wurde angenommen. Das System schließt die Erfassung automatisch ab.",
       "emailPdfPublicationFailed": "Die Bestätigung wurde per E-Mail gesendet, aber die PDF-Datei konnte nicht im Kundenportal veröffentlicht werden.",
       "emailPdfFilingFailed": "Die PDF-Datei der Auftragsbestätigung konnte nicht abgelegt oder überprüft werden. Es wurde keine E-Mail gesendet. Bitte versuchen Sie es erneut.",
       "emailSendFailed": "E-Mail konnte nicht gesendet werden.",

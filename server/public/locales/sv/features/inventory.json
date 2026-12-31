@@ -1654,6 +1654,7 @@
       "emailPermissionDenied": "Åtkomst nekad: kan inte skicka försäljningsorderdokument via e-post",
       "emailDeliveryUnconfirmed": "Det gick inte att verifiera att bekräftelsen levererades. Kontrollera leveransen innan du skickar igen.",
       "emailRateLimited": "E-postutskick är tillfälligt begränsade. Försök igen om några minuter.",
+      "emailFinalizationPending": "Utskicket har accepterats. Systemet slutför registreringen automatiskt.",
       "emailPdfPublicationFailed": "Bekräftelsen skickades via e-post, men PDF-filen kunde inte publiceras i kundportalen.",
       "emailPdfFilingFailed": "Orderbekräftelsens PDF kunde inte sparas eller verifieras. Inget e-postmeddelande skickades. Försök igen.",
       "emailSendFailed": "Det gick inte att skicka e-postmeddelandet.",

@@ -56,8 +56,21 @@ vi.mock('@alga-psa/billing/services', async () => ({
   }),
   isDefinitivelyUnsent: (metadata?: Record<string, unknown>) =>
     metadata?.definitelyNotSent === true && metadata.requiresReconciliation !== true,
-  sendPreparedInvoicePdf: (...args: Parameters<typeof import('@alga-psa/billing/services').sendPreparedInvoicePdf>) =>
-    import('../../../../../packages/billing/src/services/pdfGenerationService').then((service) => service.sendPreparedInvoicePdf(...args)),
+  sendPreparedPdfAttachment: async (reservation: { attemptId: string }, send: (observe: () => Promise<void>) => Promise<{ success: boolean; queued?: boolean }>) => {
+    try {
+      const result = await send(async () => {});
+      if (result.success && !result.queued) {
+        try {
+          await mocks.publishGeneratedDocumentsToClient(reservation, reservation.attemptId);
+        } catch {
+          return { ...result, finalizationPending: true };
+        }
+      }
+      return result;
+    } catch (error) {
+      return { success: false, error: String(error) };
+    }
+  },
   publishInvoicePdfAttachment: mocks.publishGeneratedDocumentsToClient,
   publishInvoicePdfAttachmentForRetry: mocks.publishGeneratedDocumentsToClient,
   createPDFGenerationService: mocks.createPDFGenerationService,
@@ -407,7 +420,7 @@ describe('InvoiceEmailHandler', () => {
 
       expect(mocks.sendInvoiceEmail).toHaveBeenCalledOnce();
       expect(mocks.updateJobDetailRecord).toHaveBeenCalledWith(expect.anything(), 'completed', expect.objectContaining({
-        publicationError: 'The invoice email was sent, but its PDF could not be published.',
+        finalizationPending: true,
       }));
     });
 
@@ -437,7 +450,7 @@ describe('InvoiceEmailHandler', () => {
         await InvoiceEmailHandler.handle('pg-2', buildJobData());
         expect(mocks.sendInvoiceEmail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
           attachments: [{ filename: 'invoice_INV-100.pdf', content: Buffer.from('%PDF-1.4 test'), contentType: 'application/pdf' }],
-        }));
+        }), undefined, expect.any(Function));
         expect(mocks.publishGeneratedDocumentsToClient).toHaveBeenCalledOnce();
       },
     );

@@ -1,3 +1,4 @@
+import type { PdfProviderResult } from './DelayedEmailQueue';
 import logger from '@alga-psa/core/logger';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -89,6 +90,7 @@ export interface BaseEmailParams {
   /** Internal reservation carried through the tenant email retry queue. */
   invoicePdfReservation?: import('@alga-psa/db').InvoiceDeliveryAttachmentIdentity & {
     attemptId: string;
+    operationId?: string;
     localDelivery?: { sendReference: string; reportToAlgaPay: boolean };
   };
   replyTo?: string | EmailAddress;
@@ -679,6 +681,7 @@ export abstract class BaseEmailService {
   public async sendEmail(
     params: BaseEmailParams,
     beforeProviderDispatch?: () => Promise<boolean>,
+    onProviderResult?: PdfProviderResult,
   ): Promise<EmailSendResult> {
     const hasResolvedProvider = Object.prototype.hasOwnProperty.call(params, 'resolvedEmailProvider');
     if (!hasResolvedProvider && !this.initialized) {
@@ -875,11 +878,41 @@ export abstract class BaseEmailService {
       }
       dispatchStarted = true;
       const result = await emailProvider.sendEmail(emailMessage, params.tenantId || 'system');
+      const sendResult: EmailSendResult = {
+        success: result.success,
+        messageId: result.messageId,
+        providerMessageId: result.providerMessageId,
+        rfcMessageId: result.rfcMessageId ?? getHeaderValue(emailMessage.headers, 'Message-ID') ?? undefined,
+        error: result.error,
+        providerId: result.providerId,
+        providerType: result.providerType,
+        sentAt: result.sentAt,
+        metadata: result.metadata,
+      };
+      // Record the transport outcome before any database-backed logging or hooks.
+      // The reserved delivery caller owns successful audit writes through settlement.
+      if (onProviderResult) {
+        const ids = deriveOutboundMessageIds(result, emailMessage);
+        await onProviderResult(sendResult, result.success ? {
+          provider_id: result.providerId,
+          provider_type: result.providerType,
+          message_id: result.messageId ?? null,
+          provider_message_id: ids.providerMessageId,
+          rfc_message_id: ids.rfcMessageId,
+          from_address: emailMessage.from.email,
+          to_addresses: JSON.stringify(emailMessage.to.map(({ email }) => email)),
+          cc_addresses: emailMessage.cc?.length ? JSON.stringify(emailMessage.cc.map(({ email }) => email)) : null,
+          bcc_addresses: emailMessage.bcc?.length ? JSON.stringify(emailMessage.bcc.map(({ email }) => email)) : null,
+          subject,
+          sent_at: result.sentAt?.toISOString() ?? new Date().toISOString(),
+        } : undefined);
+      }
+
 
       // Best-effort: persist provider-level send result for auditing/debugging.
       // Awaited: inbound reply matching reads email_sending_logs immediately after
       // a send returns — fire-and-forget raced it.
-      await this.logEmailSendResult({
+      if (!onProviderResult || !result.success) await this.logEmailSendResult({
         tenantId: typeof params.tenantId === 'string' ? params.tenantId : null,
         providerResult: result,
         message: emailMessage,
@@ -947,18 +980,7 @@ export abstract class BaseEmailService {
         });
       }
 
-      // Convert provider result to our result format
-      return {
-        success: result.success,
-        messageId: result.messageId,
-        providerMessageId: result.providerMessageId,
-        rfcMessageId: result.rfcMessageId ?? getHeaderValue(emailMessage.headers, 'Message-ID') ?? undefined,
-        error: result.error,
-        providerId: result.providerId,
-        providerType: result.providerType,
-        sentAt: result.sentAt,
-        metadata: result.metadata
-      };
+      return sendResult;
     } catch (error) {
       // Best-effort: log provider failure if we made it to message construction.
       if (emailMessage) {

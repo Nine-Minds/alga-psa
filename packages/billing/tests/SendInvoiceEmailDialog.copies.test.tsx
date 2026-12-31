@@ -109,7 +109,7 @@ describe('SendInvoiceEmailDialog copies', () => {
     await waitFor(() => expect(mocks.send.mock.calls).toEqual([[['invoice-1'], undefined, undefined]]));
   });
 
-  it('reports pending delivery separately in a mixed batch and closes the send dialog', async () => {
+  it('keeps the mixed batch outcomes visible until staff closes the dialog', async () => {
     const onClose = vi.fn();
     const recipients = [
       recipient(),
@@ -120,6 +120,8 @@ describe('SendInvoiceEmailDialog copies', () => {
       successCount: 1,
       pendingCount: 1,
       failureCount: 1,
+      uncertainCount: 0,
+      suppressedCount: 0,
       results: [
         { success: true, invoiceNumber: 'INV-1' },
         { success: false, pending: true, invoiceNumber: 'INV-2' },
@@ -129,8 +131,11 @@ describe('SendInvoiceEmailDialog copies', () => {
     await open(recipients, onClose);
 
     fireEvent.click(el('send-invoice-email-send'));
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    expect(mocks.toast).toHaveBeenCalledWith('1 sent, 1 pending delivery, 1 failed', { id: 'toast-1' });
+    await screen.findByText('1 sent, 1 pending, 1 failed, 0 unconfirmed, 0 suppressed');
+    expect(screen.getByText('INV-2').closest('li')?.textContent).toContain('Leave this delivery queued.');
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(el('close-invoice-delivery-results'));
+    expect(onClose).toHaveBeenCalledOnce();
     expect(mocks.toast.success).not.toHaveBeenCalled();
     expect(mocks.toast.error).not.toHaveBeenCalled();
     expect(mocks.send).toHaveBeenCalledOnce();

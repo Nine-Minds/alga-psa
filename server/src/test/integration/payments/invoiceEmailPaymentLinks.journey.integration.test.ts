@@ -1,3 +1,6 @@
+import { createRequire } from 'node:module';
+import { DelayedEmailQueue } from '@alga-psa/email';
+import { sendDelayedEmail } from '@alga-psa/billing/services';
 import { createHash } from 'node:crypto';
 /**
  * Journey: invoice email payment links (direct MSP send) against the
@@ -227,10 +230,12 @@ vi.mock('@alga-psa/billing/services/pdfGenerationService', async (original) => (
   prepareInvoicePdfAttachment: async (tenant: string, invoiceId: string, stored: import('@alga-psa/billing/services').StoredPdfResult) => ({
     buffer: await (await original<typeof import('@alga-psa/billing/services/pdfGenerationService')>()).readGeneratedPdfForDelivery(stored),
     identity: { tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id, sha256: stored.generation_sha256 },
-    attemptId: 'fixture-invoice-attempt',
+    attemptId: uuidv4(),
     release: async () => {},
   }),
   publishInvoicePdfAttachment: vi.fn(async () => {}),
+  publishPdfAttachment: vi.fn(async () => {}),
+  releasePdfAttempt: vi.fn(async () => {}),
   publishGeneratedDocumentsToClient: vi.fn(async () => {}),
 }));
 
@@ -296,10 +301,25 @@ const HOOK_TIMEOUT = 240_000;
 
 describe('journey: invoice email payment links against the Stripe emulator', () => {
   let host: EmulatorHost;
+  let redis: ReturnType<typeof import('redis').createClient>;
+  let deliveryQueue: DelayedEmailQueue;
   let stripeBase: string;
   let stripeControlUrl: string;
 
   beforeAll(async () => {
+    const redisUrl = process.env.RENDER_PROVENANCE_REDIS_URL ?? process.env.TEST_REDIS_URL;
+    redis = (createRequire(import.meta.url)('redis') as typeof import('redis')).createClient({
+      url: redisUrl,
+      // Use a separate logical database when running against the shared CI Redis service.
+      ...(redisUrl ? {} : {
+        database: 15,
+        password: process.env.REDIS_PASSWORD,
+        socket: { host: process.env.REDIS_HOST ?? '127.0.0.1', port: Number(process.env.REDIS_PORT ?? 6379) },
+      }),
+    });
+    await redis.connect();
+    deliveryQueue = DelayedEmailQueue.getInstance();
+    await deliveryQueue.initialize(async () => redis, sendDelayedEmail);
     process.env.APP_ENV = process.env.APP_ENV || 'test';
     process.env.NODE_ENV = 'test';
     process.env.EDITION = 'ee';
@@ -337,6 +357,8 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
+    await deliveryQueue?.shutdown();
+    await redis?.quit();
     await host?.stop();
     await db?.destroy();
   }, HOOK_TIMEOUT);
@@ -360,10 +382,11 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
 
       const { sendInvoiceEmailAction } = await import('@alga-psa/billing/actions/invoiceJobActions');
       const result = await sendInvoiceEmailAction([invoiceId], '');
-      expect(result, JSON.stringify(result)).toEqual({
+      expect(result, JSON.stringify({ result, errors: loggerError.mock.calls.map(([message, context]) => [message, context?.error?.message]) })).toEqual({
         successCount: 1,
         pendingCount: 0,
         uncertainCount: 0,
+        suppressedCount: 0,
         failureCount: 0,
         results: [{ success: true, invoiceNumber: expect.stringContaining('INV-'), recipientEmail: contactEmail }],
       });

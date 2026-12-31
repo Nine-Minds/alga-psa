@@ -285,5 +285,45 @@
     "featureIds": [
       "F001"
     ]
+  },
+  {
+    "id": "T032",
+    "description": "Force the reservation release to fail after confirmed refusal for immediate invoices, background invoices and sales-order confirmations. Recover through a fresh Redis worker, keep an overlapping attempt pinned and make no additional provider calls during cleanup. Edit the source and verify the successful retry attachment against the filed bytes and SHA-256.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T033",
+    "description": "Publish invoice A and B, then file private C. Repeat with a historical first version. Serve the exact issued bytes of B after storage recovers and keep C private. Exercise migration replay, rollback and tenant-scoped uniqueness of the issued identity and the delivery audit attempt.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T034",
+    "description": "Round-trip delayed invoice delivery through Redis with PostgreSQL or distributed Citus. Interrupt database access on provider acceptance, start a fresh worker, and verify one provider call, one attempt-scoped audit row, exact publication and reservation cleanup.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T035",
+    "description": "Interrupt AlgaPay acknowledgement after local provider acceptance in the immediate action, background handler and Redis-delayed callback. Verify staff sees the accepted outcome while recording is pending, then recover the exact attachment and delivery acknowledgement without redispatch.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T036",
+    "description": "Send a mixed batch with accepted delivery awaiting finalization, queued delivery, a confirmed refusal and an unconfirmed outcome. Compare the immediate response and persisted job progress with the individual invoice results. Verify both staff views show invoice numbers and reserve ordinary retry guidance for confirmed failures.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
   }
 ]

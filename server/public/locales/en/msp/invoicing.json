@@ -1340,6 +1340,21 @@
       "schedule": "Schedule",
       "scheduling": "Scheduling..."
     },
+    "outcomes": {
+      "sent": "Sent",
+      "pending": "Pending",
+      "failed": "Failed",
+      "unconfirmed": "Unconfirmed",
+      "suppressed": "Suppressed",
+      "leaveQueued": "Leave this delivery queued.",
+      "retry": "Retry after resolving the cause.",
+      "checkDelivery": "Check delivery before sending again.",
+      "paymentPending": "Payment is already processing.",
+      "summary": "{{successCount}} sent, {{pendingCount}} pending, {{failureCount}} failed, {{uncertainCount}} unconfirmed, {{suppressedCount}} suppressed",
+      "missingNumber": "Selected invoice {{position}}",
+      "finishing": "Delivery was accepted. The system will finish recording it automatically.",
+      "close": "Close"
+    },
     "toasts": {
       "noValidRecipients": "No valid recipients found",
       "pdfPublicationFailed": "Email sent. The client portal could not publish the PDF for {{invoices}}.",

@@ -12,6 +12,7 @@ export default defineConfig({
     'src/index.ts',
     'src/actions/index.ts',
     'src/components/index.ts',
+    'src/components/InvoiceDeliveryOutcomes.tsx',
     'src/hooks/index.ts',
     'src/lib/fanout/index.ts',
     'src/lib/jobDescriptors.ts',
