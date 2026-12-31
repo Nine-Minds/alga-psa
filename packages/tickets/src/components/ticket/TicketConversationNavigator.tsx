@@ -61,6 +61,11 @@ function audienceLabel(t: Translate, audience: Conversation['audience']) {
   return audience === 'organization_private' ? t('navigator.privateAudience') : t('navigator.sharedAudience');
 }
 
+function composerAudienceLabel(t: Translate, kind?: Conversation['kind'], audience?: Conversation['audience']) {
+  if (kind === 'internal' && audience !== undefined) return audienceLabel(t, audience);
+  return undefined;
+}
+
 interface NavigatorProps {
   id: string;
   ticketId: string;
@@ -615,6 +620,7 @@ function ConversationDestination({
             id={`${id}-composer`}
             ticketId={ticketId}
             conversationId={conversationId}
+            audienceLabel={composerAudienceLabel(t, conversation?.kind, conversation?.audience)}
             api={namedConversations}
             messages={view.messages}
             maxFileBytes={view.maxFileBytes ?? 0}
@@ -649,6 +655,7 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
             <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>
               {formatDate(message.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
             </time>
+            {message.authorType === 'ai' && <p className="text-sm font-medium">{t('navigator.messages.aiAuthor')}</p>}
             <ConversationMessageBody content={message.note ?? message.markdownContent} />
             <ConversationFileList id={`${id}-activity-${message.commentId}`} files={message.files} />
             <Button id={`${id}-reply-${message.commentId}`} type="button" variant="ghost" size="sm"

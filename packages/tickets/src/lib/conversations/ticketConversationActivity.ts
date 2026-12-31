@@ -1,3 +1,4 @@
+import type { CommentAuthorType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isConversationUuid, isTicketConversationsOpen, resolveConversationAccess,
@@ -12,6 +13,7 @@ export interface TicketConversationActivityEntry {
   commentId: string;
   conversationId: string | null;
   conversationName: string | null;
+  authorType?: CommentAuthorType;
   note: string | null;
   markdownContent: string | null;
   createdAt: string;
@@ -80,7 +82,7 @@ export async function readTicketConversationActivity(
 
   const rows: Array<Omit<TicketConversationActivityEntry, 'createdAt'> & { createdAt: Date }> = await messages
     .select('message.comment_id as commentId', 'message.note', 'message.markdown_content as markdownContent',
-      'message.created_at as createdAt')
+      'message.created_at as createdAt', 'message.author_type as authorType')
     .orderBy('message.created_at')
     .orderBy('message.comment_id');
   // The native stream suppresses inbound reply-token markers. They are mail

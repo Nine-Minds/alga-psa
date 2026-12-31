@@ -3740,6 +3740,25 @@
     "readFailed": "Esta conversación no está disponible.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Preguntar a la IA",
+      "audience": "La pregunta y la respuesta serán visibles para {{audience}}.",
+      "sources": "Conversaciones de origen",
+      "sourceCreated": "Creada el {{date}}",
+      "sourceOccurrence": "Fuente {{number}}",
+      "noSources": "No hay conversaciones disponibles como fuente.",
+      "question": "Pregunta",
+      "tooLong": "Acorta la pregunta.",
+      "pending": "Generando una respuesta…",
+      "running": "La respuesta todavía se está generando.",
+      "unconfirmed": "No se pudo confirmar la solicitud. Comprueba el estado de la respuesta.",
+      "refused": "No se pudo responder a esta pregunta con las conversaciones seleccionadas.",
+      "conflict": "Esta solicitud entra en conflicto con una anterior. Vuelve a intentarlo.",
+      "failed": "La IA no pudo generar una respuesta. Vuelve a intentarlo.",
+      "discarded": "No se pudo publicar la respuesta. Vuelve a intentarlo con las conversaciones actuales.",
+      "succeeded": "Se publicaron la pregunta y la respuesta.",
+      "check": "Comprobar el estado de la respuesta"
+    },
     "composer": {
       "loading": "Cargando su borrador…",
       "loadFailed": "No se pudo cargar su borrador. El texto guardado no ha cambiado.",
@@ -3783,6 +3802,7 @@
       "general": "No ha funcionado. Su texto se ha conservado; inténtelo de nuevo."
     },
     "messages": {
+      "aiAuthor": "IA",
       "unknownAuthor": "Usuario desconocido",
       "reply": "Responder",
       "replyingTo": "Respondiendo a {{name}}",

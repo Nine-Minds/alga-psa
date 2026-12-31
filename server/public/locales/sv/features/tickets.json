@@ -3600,6 +3600,25 @@
     "readFailed": "Den här konversationen är inte tillgänglig.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Fråga AI",
+      "audience": "Frågan och svaret är synliga för {{audience}}.",
+      "sources": "Källkonversationer",
+      "sourceCreated": "Skapad {{date}}",
+      "sourceOccurrence": "Källa {{number}}",
+      "noSources": "Det finns inga konversationer som kan användas som källor.",
+      "question": "Fråga",
+      "tooLong": "Korta ned frågan.",
+      "pending": "Genererar ett svar…",
+      "running": "Svaret genereras fortfarande.",
+      "unconfirmed": "Begäran kunde inte bekräftas. Kontrollera svarsstatusen.",
+      "refused": "Frågan kunde inte besvaras med de valda konversationerna.",
+      "conflict": "Begäran står i konflikt med en tidigare begäran. Försök igen.",
+      "failed": "AI kunde inte generera ett svar. Försök igen.",
+      "discarded": "Svaret kunde inte publiceras. Försök igen med de aktuella konversationerna.",
+      "succeeded": "Frågan och svaret har publicerats.",
+      "check": "Kontrollera svarsstatus"
+    },
     "composer": {
       "loading": "Läser in ditt utkast…",
       "loadFailed": "Ditt utkast kunde inte läsas in. Den sparade texten är oförändrad.",
@@ -3643,6 +3662,7 @@
       "general": "Det gick inte. Din text har behållits; försök igen."
     },
     "messages": {
+      "aiAuthor": "AI",
       "unknownAuthor": "Okänd användare",
       "reply": "Svara",
       "replyingTo": "Svar till {{name}}",

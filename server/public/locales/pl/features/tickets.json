@@ -3764,6 +3764,25 @@
     "readFailed": "Ta rozmowa jest niedostępna.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Zapytaj AI",
+      "audience": "Pytanie i odpowiedź zobaczą odbiorcy z grupy „{{audience}}”.",
+      "sources": "Rozmowy źródłowe",
+      "sourceCreated": "Utworzono {{date}}",
+      "sourceOccurrence": "Źródło {{number}}",
+      "noSources": "Brak rozmów dostępnych jako źródła.",
+      "question": "Pytanie",
+      "tooLong": "Skróć pytanie.",
+      "pending": "Generowanie odpowiedzi…",
+      "running": "Odpowiedź jest nadal generowana.",
+      "unconfirmed": "Nie udało się potwierdzić żądania. Sprawdź stan odpowiedzi.",
+      "refused": "Nie udało się odpowiedzieć na pytanie na podstawie wybranych rozmów.",
+      "conflict": "To żądanie jest sprzeczne z wcześniejszym. Spróbuj ponownie.",
+      "failed": "AI nie udało się wygenerować odpowiedzi. Spróbuj ponownie.",
+      "discarded": "Nie udało się opublikować odpowiedzi. Spróbuj ponownie z aktualnymi rozmowami.",
+      "succeeded": "Opublikowano pytanie i odpowiedź.",
+      "check": "Sprawdź stan odpowiedzi"
+    },
     "composer": {
       "loading": "Wczytywanie wersji roboczej…",
       "loadFailed": "Nie udało się wczytać wersji roboczej. Zapisany tekst nie uległ zmianie.",
@@ -3807,6 +3826,7 @@
       "general": "Operacja się nie powiodła. Tekst został zachowany; spróbuj ponownie."
     },
     "messages": {
+      "aiAuthor": "AI",
       "unknownAuthor": "Nieznany użytkownik",
       "reply": "Odpowiedz",
       "replyingTo": "Odpowiedź do: {{name}}",

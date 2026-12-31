@@ -400,6 +400,9 @@ the first tenant; until then the capability stays closed.
   the technician's permissions. REST callers can still list, read and post, and their workflow
   event remains in the catalog and event history. With the flag off and no stored conversations,
   all four REST operations return HTTP 404 and the workflow event stays hidden.
+- **Ask AI** appears in writable internal conversations in Pro when the flag is enabled,
+  AI Assistant is enabled for the workspace, and a provider is available. Turning off
+  the flag removes Ask AI while existing conversations continue to be served.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of
   the flag or stored conversations: it hides the conversation controls and close warning, stops
   navigator, activity, attention and warning reads, disables conversation link resolution, removes

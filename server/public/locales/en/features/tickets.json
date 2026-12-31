@@ -3738,6 +3738,25 @@
     "readFailed": "This conversation is unavailable.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Ask AI",
+      "audience": "The question and answer will be visible to {{audience}}.",
+      "sources": "Source conversations",
+      "sourceCreated": "Created {{date}}",
+      "sourceOccurrence": "Source {{number}}",
+      "noSources": "No conversations are available as sources.",
+      "question": "Question",
+      "tooLong": "Shorten your question.",
+      "pending": "Generating an answer…",
+      "running": "The answer is still being generated.",
+      "unconfirmed": "The request could not be confirmed. Check the answer status.",
+      "refused": "This question could not be answered with the selected conversations.",
+      "conflict": "This request conflicts with an earlier request. Try again.",
+      "failed": "AI could not generate an answer. Try again.",
+      "discarded": "The answer could not be published. Try again with the current conversations.",
+      "succeeded": "The question and answer were posted.",
+      "check": "Check answer status"
+    },
     "composer": {
       "loading": "Loading your draft…",
       "loadFailed": "Could not load your draft. Your saved text is unchanged.",
@@ -3781,6 +3800,7 @@
       "general": "That did not work. Your text has been kept; try again."
     },
     "messages": {
+      "aiAuthor": "AI",
       "unknownAuthor": "Unknown user",
       "reply": "Reply",
       "replyingTo": "Replying to {{name}}",

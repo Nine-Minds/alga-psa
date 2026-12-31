@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore,
+  forwardRef, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore,
 } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { formatBytes } from '@alga-psa/core/formatters';
@@ -11,12 +11,13 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { TextEditor } from '@alga-psa/ui/editor';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ConversationComposerHandle, ConversationComposerProps } from './composerTypes';
+import { conversationComposerMode } from './conversationComposers';
 import { draftSession } from './draftSession';
 import { conversationErrorKey } from './errorKeys';
 
 export const InternalConversationComposer = forwardRef<ConversationComposerHandle, ConversationComposerProps>(
   function InternalConversationComposer({
-    id, ticketId, conversationId, api, messages, maxFileBytes, onDraftChanged, onMessagesChanged,
+    id, ticketId, conversationId, api, messages, maxFileBytes, audienceLabel, onDraftChanged, onMessagesChanged,
   }, ref) {
     const { t } = useTranslation('features/tickets');
     const [session] = useState(() => draftSession(api, ticketId, conversationId));
@@ -26,19 +27,31 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
     const section = useRef<HTMLDivElement>(null);
     const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
+    const [modeActive, setModeActive] = useState(false);
+    const focusPost = useRef(false);
+    const Mode = audienceLabel ? conversationComposerMode('internal') : null;
+
     useLayoutEffect(() => {
       session.attach(api, { onDraftChanged, onMessagesChanged });
     }, [session, api, onDraftChanged, onMessagesChanged]);
     // Switching conversations or tickets saves what is pending.
     useEffect(() => () => { void session.flush(); }, [session]);
 
+    useLayoutEffect(() => {
+      if (!modeActive && focusPost.current) {
+        section.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+      }
+      focusPost.current = modeActive;
+    }, [modeActive]);
+
     useImperativeHandle(ref, () => ({
       replyTo: (commentId) => {
         session.setReplyTarget(commentId);
+        if (modeActive) setModeActive(false);
         section.current?.scrollIntoView?.({ block: 'nearest' });
         section.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
       },
-    }), [session]);
+    }), [modeActive, session]);
 
     const onContentChange = useCallback((blocks: PartialBlock[]) => session.setContent(blocks), [session]);
     const searchMentions = useCallback(
@@ -63,13 +76,17 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
     }
 
     const parent = messages.find((message) => message.comment_id === state.parentCommentId);
+    const parentAuthor = parent?.author_type === 'ai'
+      ? t('navigator.messages.aiAuthor')
+      : parent?.authorName || t('navigator.messages.unknownAuthor');
     const hasDraft = Boolean(state.content || state.parentCommentId || state.fileIds.length);
-    const canPost = Boolean(state.content || state.fileIds.length) && !state.posting && !state.discarding &&
+    const canPost = !modeActive && Boolean(state.content || state.fileIds.length) && !state.posting && !state.discarding &&
       state.uploading === 0 && !state.conflict;
     const post = () => { if (canPost) void session.post(); };
 
-    return (
+    const postComposer = (
       <div
+        hidden={modeActive}
         ref={section}
         id={id}
         className="min-w-0 space-y-title border-t border-border pt-tile"
@@ -85,7 +102,7 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
           <div className="flex flex-wrap items-center gap-toolbar">
             <p className="text-sm text-muted-foreground">
               {parent
-                ? t('navigator.composer.replyingTo', { name: parent.authorName || t('navigator.messages.unknownAuthor') })
+                ? t('navigator.composer.replyingTo', { name: parentAuthor })
                 : t('navigator.composer.replyTargetMissing')}
             </p>
             <Button id={`${id}-remove-reply`} type="button" variant="ghost" size="sm"
@@ -210,6 +227,17 @@ export const InternalConversationComposer = forwardRef<ConversationComposerHandl
           message={t('navigator.composer.discardMessage')}
           confirmLabel={t('navigator.composer.discard')}
         />
+      </div>
+    );
+
+    if (!Mode || !audienceLabel) return postComposer;
+    return (
+      <div className="min-w-0 space-y-title">
+        {postComposer}
+        <Suspense fallback={null}>
+          <Mode id={id} ticketId={ticketId} conversationId={conversationId} audienceLabel={audienceLabel}
+            active={modeActive} setActive={setModeActive} onMessagesChanged={onMessagesChanged} />
+        </Suspense>
       </div>
     );
   },
