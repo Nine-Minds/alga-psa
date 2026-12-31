@@ -703,13 +703,6 @@
       "selectAllMatching_one": "Markera {{count}} ärende som matchar dina filter",
       "selectAllMatching_other": "Markera alla {{count}} ärenden som matchar dina filter"
     },
-    "spacing": {
-      "compact": "Kompakt",
-      "spacious": "Luftig",
-      "decrease": "Minska avståndet i ärendelistan",
-      "increase": "Öka avståndet i ärendelistan",
-      "reset": "Återställ avståndet i ärendelistan"
-    },
     "print": {
       "action": "Skriv ut",
       "selectedAction_one": "Skriv ut markerat ({{count}})",
@@ -765,16 +758,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Vy",
-      "columns": "Kolumner",
-      "density": "Täthet",
-      "saveBoardDefault": "Spara som standardvy för den här tavlan",
-      "saveTenantDefault": "Spara som standardvy för alla",
-      "resetToTenant": "Återställ till organisationens standardinställning",
-      "unsavedChanges": "Den här vyn skiljer sig från den sparade standardvyn",
       "saved": "Standardvyn har sparats",
       "saveFailed": "Det gick inte att spara standardvyn",
-      "reset": "Återställ till organisationens standardinställning",
+      "reset": "Den här tavlan använder nu standard för alla",
       "resetFailed": "Det gick inte att återställa vyn"
     },
     "responsibility": {

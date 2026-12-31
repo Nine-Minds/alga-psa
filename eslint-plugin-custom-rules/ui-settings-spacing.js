@@ -1,6 +1,6 @@
 import { createRatchetRule } from "./ui-chrome-ratchet.js";
 import { classVisitors } from "./ui-list-spacing.js";
-import { isInOverlay } from "./ui-settings-group.js";
+import { isInOverlay } from "./ui-chrome-text.js";
 
 const isInGroup = (ancestors) =>
   ancestors.some(({ type, openingElement }) => type === "JSXElement" && openingElement.name.name === "SettingsSection");
@@ -12,5 +12,5 @@ export default createRatchetRule({
   sharedControl: "a named step (docs/ui/design_guidelines.md#sizes-and-spacing), or no class where the group gives the distance",
   // The classes of the group itself and what stands in its `actions` count too.
   visitors: (context, add) =>
-    classVisitors(context, add, (node) => isInGroup(context.sourceCode.getAncestors(node)) && !isInOverlay(context, node)),
+    classVisitors(context, add, (node) => isInGroup(context.sourceCode.getAncestors(node)) && !isInOverlay(node)),
 });

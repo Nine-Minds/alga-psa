@@ -8,14 +8,13 @@ import {
   captureTicketViewSettings,
   resolveTicketViewSettings,
   sanitizeStoredTicketView,
-  ticketViewDiffersFromSaved,
   validateCapturedFilters,
   TICKET_VIEW_DENSITY_DEFAULT,
   type TicketViewSettings,
 } from './ticketViewSettings';
 import { resolveTicketColumnOrder, TICKET_COLUMNS } from './ticketColumnCatalog';
 
-const CATALOG_KEYS = TICKET_COLUMNS.map((column) => column.key);
+const CATALOG_KEYS = TICKET_COLUMNS.map((column) => column.id);
 
 const USER_A = '11111111-2222-4333-8444-555555555555';
 const USER_B = 'aaaaaaaa-bbbb-4ccc-9ddd-eeeeeeeeeeee';
@@ -410,32 +409,6 @@ describe('buildBoardArrivalFilters', () => {
     expect(arrival.statusId).toBe('status-waiting');
     expect(arrival.sortBy).toBe('due_date');
     expect(arrival.sortDirection).toBe('asc');
-  });
-});
-
-describe('ticketViewDiffersFromSaved', () => {
-  it('is false when the live view matches what is stored', () => {
-    const saved: TicketViewSettings = { densityLevel: 30, filters: { priorityId: 'high' } };
-    expect(ticketViewDiffersFromSaved({ ...saved }, saved)).toBe(false);
-  });
-
-  it('ignores excluded keys, so a search or a board scope never looks dirty', () => {
-    const saved: TicketViewSettings = { filters: { priorityId: 'high' } };
-    const live: TicketViewSettings = {
-      filters: { priorityId: 'high', searchQuery: 'typing', boardIds: ['board-1'] },
-    };
-    expect(ticketViewDiffersFromSaved(live, saved)).toBe(false);
-  });
-
-  it('is true when a stored board view exists and the live view diverges', () => {
-    expect(ticketViewDiffersFromSaved(
-      { densityLevel: 30 },
-      { densityLevel: 50 },
-    )).toBe(true);
-  });
-
-  it('is true against a null saved view once the user has arranged anything', () => {
-    expect(ticketViewDiffersFromSaved({ densityLevel: 30 }, null)).toBe(true);
   });
 });
 

@@ -743,13 +743,6 @@
       "selectAllMatching_few": "Kies al {{count}} ondersteuningskaartjies wat aan u filters voldoen",
       "selectAllMatching_many": "Kies al {{count}} ondersteuningskaartjies wat aan u filters voldoen"
     },
-    "spacing": {
-      "compact": "Kompak",
-      "spacious": "Ruim",
-      "decrease": "Verminder die spasiëring in die lys ondersteuningskaartjies",
-      "increase": "Vergroot die spasiëring in die lys ondersteuningskaartjies",
-      "reset": "Stel die spasiëring in die lys ondersteuningskaartjies terug"
-    },
     "print": {
       "action": "Druk",
       "selectedAction_one": "Druk seleksie ({{count}})",
@@ -811,16 +804,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Aansig",
-      "columns": "Kolomme",
-      "density": "Spasiëring",
-      "saveBoardDefault": "Stoor as verstekaansig vir hierdie bord",
-      "saveTenantDefault": "Stoor as verstekaansig vir almal",
-      "resetToTenant": "Stel terug na huurderverstek",
-      "unsavedChanges": "Hierdie aansig verskil van die gestoorde verstekaansig.",
       "saved": "Die verstekaansig is gestoor.",
       "saveFailed": "Kon nie die verstekaansig stoor nie.",
-      "reset": "Die aansig is na die huurderverstek teruggestel.",
+      "reset": "Hierdie bord gebruik nou die verstek vir almal",
       "resetFailed": "Kon nie die aansig terugstel nie."
     },
     "allMatchingSelected_few": "Al {{count}} ondersteuningskaartjies wat aan u filters voldoen, is gekies.",

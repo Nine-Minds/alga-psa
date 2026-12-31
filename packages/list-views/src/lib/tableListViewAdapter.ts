@@ -1,4 +1,5 @@
 import type {
+  ListColumnCatalog,
   ListViewAdapter,
   ListViewKey,
   ListViewSanitizeResult,
@@ -11,10 +12,11 @@ import {
   differsByCapture,
   withoutUndefined,
 } from './adapterHelpers';
+import { normalizeListColumns } from './listColumns';
 
 /**
  * The adapter for an ordinary table list: a flat filter object, a sort, a page
- * size, column widths and (optionally) column visibility.
+ * size, column widths and (optionally) a choice of columns.
  *
  * Every non-ticket list that adopts named views has exactly this shape, so the
  * screen supplies its filter keys, its defaults and how to drop dead references,
@@ -36,11 +38,7 @@ export interface TableListDefaults<F extends object> {
   filters: F;
   sort: ListViewSort;
   pageSize: number;
-  columnVisibility?: Record<string, boolean>;
-  columnOrder?: string[];
 }
-
-export type TableListColumns = Pick<TableListLiveState<object>, 'columnVisibility' | 'columnOrder'>;
 
 export interface TableListViewAdapterOptions<F extends object> {
   listKey: ListViewKey;
@@ -55,10 +53,8 @@ export interface TableListViewAdapterOptions<F extends object> {
   falseIsNoOp?: readonly (keyof F & string)[];
   /** Drop references that no longer resolve, recording them on the collector. */
   sanitizeFilters?: (filters: F, collector: DroppedReferenceCollector) => F;
-  /** Capture and apply column visibility and order (lists with a column chooser). */
-  capturesColumns?: boolean;
-  /** Resolve stored or live column preferences against the list's current catalog. */
-  normalizeColumns?: (columns: TableListColumns) => TableListColumns;
+  /** The columns people can choose from. A view then also keeps which are shown, and their order. */
+  columnCatalog?: ListColumnCatalog;
 }
 
 export function pickFilters<F extends object>(
@@ -77,19 +73,17 @@ export function pickFilters<F extends object>(
 export function createTableListViewAdapter<F extends object>(
   options: TableListViewAdapterOptions<F>,
 ): ListViewAdapter<TableListLiveState<F>, F> {
-  const { defaults, filterKeys } = options;
+  const { defaults, filterKeys, columnCatalog } = options;
   const falseIsNoOp = (options.falseIsNoOp ?? []) as readonly string[];
 
   const capture = (live: TableListLiveState<F>): ListViewSettings<F> => {
-    const columns = options.normalizeColumns?.(live) ?? live;
+    const columns = columnCatalog && normalizeListColumns(columnCatalog.columns, live);
     return {
       filters: pickFilters<F>(live.filters, filterKeys, falseIsNoOp),
       sort: { ...live.sort },
       columns: withoutUndefined({
-        visibility: options.capturesColumns && columns.columnVisibility
-          ? { ...columns.columnVisibility }
-          : undefined,
-        order: options.capturesColumns && columns.columnOrder ? [...columns.columnOrder] : undefined,
+        visibility: columns?.columnVisibility,
+        order: columns?.columnOrder,
         sizing: live.columnSizing && Object.keys(live.columnSizing).length > 0
           ? { ...live.columnSizing }
           : undefined,
@@ -99,16 +93,10 @@ export function createTableListViewAdapter<F extends object>(
   };
 
   const apply = (settings: ListViewSettings<F> | null, live: TableListLiveState<F>): TableListLiveState<F> => {
-    const stored = options.capturesColumns ? settings?.columns : undefined;
-    const columnPreferences = {
-      columnVisibility: stored?.visibility
-        ? { ...(defaults.columnVisibility ?? {}), ...stored.visibility }
-        : defaults.columnVisibility ? { ...defaults.columnVisibility } : undefined,
-      columnOrder: stored?.order
-        ? [...stored.order]
-        : defaults.columnOrder ? [...defaults.columnOrder] : undefined,
-    };
-    const columns = options.normalizeColumns?.(columnPreferences) ?? columnPreferences;
+    const columns = columnCatalog && normalizeListColumns(columnCatalog.columns, {
+      columnVisibility: settings?.columns?.visibility,
+      columnOrder: settings?.columns?.order,
+    });
     if (!settings) {
       return {
         filters: { ...defaults.filters },

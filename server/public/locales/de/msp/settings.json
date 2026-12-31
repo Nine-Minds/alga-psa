@@ -1069,10 +1069,10 @@
         "pinLabel": "An den Ticket-Bildschirm anheften",
         "pinHelp": "Angeheftete Boards erhalten einen festen Tab auf dem Ticket-Bildschirm. Nicht angeheftete Boards bleiben über „Alle Tickets“ und den Board-Filter erreichbar.",
         "savedView": "Gespeicherte Ansicht",
-        "inheritsTenant": "Übernimmt die Mandantenstandards",
+        "inheritsTenant": "Standard für alle",
         "openBoard": "Dieses Board öffnen",
-        "resetToTenant": "Auf Mandantenstandard zurücksetzen",
-        "arrangeNote": "Richten Sie die Ansicht dieses Boards direkt auf dem Board ein und speichern Sie sie anschließend über das Menü „Ansicht“.",
+        "resetToTenant": "Dieses Board auf den Standard für alle zurücksetzen",
+        "arrangeNote": "Richten Sie die Ansicht dieses Boards direkt auf dem Board ein, öffnen Sie dort die Schaltfläche für die Ansicht und wählen Sie „Als Standard dieses Boards speichern“.",
         "preview": "Vorschau",
         "summary": {
           "openOnly": "Nur offene",

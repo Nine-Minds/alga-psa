@@ -176,6 +176,20 @@ describe('ListFilterToolbar', () => {
     expect(document.getElementById('list-reset')).toHaveClass('invisible');
   });
 
+  it('gives the place of a hidden Reset away while the filters are behind the button', () => {
+    const place = () => document.getElementById('list-reset')!.parentElement!;
+    rowWidth = 600;
+    const { unmount } = renderToolbar([bind(status, 'all')]);
+    expect(place()).toHaveClass('absolute');
+    unmount();
+    const filtered = renderToolbar([bind(status, 'all')], { search: 'router' });
+    expect(place()).not.toHaveClass('absolute');
+    filtered.unmount();
+    rowWidth = 1200;
+    renderToolbar([bind(status, 'all')]);
+    expect(place()).not.toHaveClass('absolute');
+  });
+
   it('gives the filters the room of a search field that is not there', () => {
     rowWidth = 600;
     renderToolbar([bind(status, 'all')], { search: null });

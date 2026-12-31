@@ -72,10 +72,9 @@ import { customFilter, selectFilter, tagsFilter } from '@alga-psa/ui/components/
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { pickListAddress, textListParam } from '@alga-psa/ui/lib/listAddress';
 import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW } from '@alga-psa/list-views';
-import { useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
-import { ListColumnChooser } from '../ListColumnChooser';
-import { CONTACT_LIST_COLUMNS, normalizeListColumns } from '../../lib/clientListColumns';
+import { useListColumns, useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
+import { ListViewMenu } from '@alga-psa/list-views/components';
+import { CONTACT_LIST_COLUMNS } from '../../lib/clientListColumns';
 import {
   createContactListViewAdapter,
   DEFAULT_CONTACT_LIST_FILTERS,
@@ -530,15 +529,15 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
 
   // ── Named list views ──────────────────────────────────────────────────────
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initialPage?.live.columnSizing);
-  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CONTACT_LIST_COLUMNS, initialPage?.live));
+  const tableColumns = useListColumns(CONTACT_LIST_COLUMNS, initialPage?.live);
 
   const listViewLive = useMemo<ContactListLiveState>(() => ({
     filters: { status: filterStatus, tags: selectedTags, clientIds: selectedClientIds },
     sort: { by: sortBy, direction: sortDirection },
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
     columnSizing,
-    ...tableColumns,
-  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing, tableColumns]);
+    ...tableColumns.value,
+  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing, tableColumns.value]);
 
   const { searchClients } = useClientPickerSearch();
   /** Undefined until checked: nothing is dropped. */
@@ -561,7 +560,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     );
     setPageSize(paginated ? Math.min(next.pageSize, 100) : next.pageSize);
     setColumnSizing(next.columnSizing);
-    setTableColumns(normalizeListColumns(CONTACT_LIST_COLUMNS, next));
+    tableColumns.onChange(next);
   };
 
   const loadedViews = initialPage?.listViews;
@@ -1036,16 +1035,11 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
             <ListFilterToolbar
               controller={list}
               end={
-                <>
-                  <ListColumnChooser
-                    id="contacts-column-chooser"
-                    namespace="msp/contacts"
-                    catalog={CONTACT_LIST_COLUMNS}
-                    columns={tableColumns}
-                    onChange={setTableColumns}
-                  />
-                  <ListViewPicker id="contacts-view-picker" controller={keepSavedViewsInAddress(listViews, list)} />
-                </>
+                <ListViewMenu
+                  id="contacts-view-picker"
+                  controller={keepSavedViewsInAddress(listViews, list)}
+                  columns={tableColumns}
+                />
               }
             />
           </ReflectionContainer>
@@ -1071,7 +1065,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
                 totalItems={paginated ? result?.totalCount : undefined}
                 columnSizing={columnSizing}
                 onColumnSizingChange={setColumnSizing}
-                {...tableColumns}
+                {...tableColumns.value}
               />
             </div>
           </ShortcutActiveRegion>

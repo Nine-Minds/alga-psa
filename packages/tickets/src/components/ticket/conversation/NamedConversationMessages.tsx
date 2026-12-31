@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, type RefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ReactionDisplay } from '@alga-psa/ui/components/ReactionDisplay';
@@ -206,7 +207,11 @@ function Message({ id, message, parent, userNames, writable, onReply, searchMent
           )}
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-destructive">{t(`navigator.messages.${error}Failed`)}</p>}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{t(`navigator.messages.${error}Failed`)}</AlertDescription>
+        </Alert>
+      )}
       <ConfirmationDialog
         id={`${elementId}-delete-dialog`}
         isOpen={confirming}
