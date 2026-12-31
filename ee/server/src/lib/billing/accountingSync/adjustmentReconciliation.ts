@@ -243,16 +243,15 @@ function inboundIdentityMatches(issue: InboundIssue, record: AdjustmentAccountin
 }
 
 function explainsLiveObservation(issue: InboundIssue, records: AdjustmentAccountingRemoteRecord[]) {
-  // Provider versions are opaque. Current read-back of the same live entity
-  // can supersede an earlier version once its committed economics are proven.
-  return !issue.deleted && Boolean(issue.version) &&
+  // Inbound versions are optional and opaque. Current read-back can explain
+  // a matching live observation once the committed steps have been verified.
+  return !issue.deleted &&
     records.filter(record => inboundIdentityMatches(issue, record)).length === 1;
 }
 
 function confirmsInboundObservations(pending: InboundIssue[], evidence: Verification) {
   return pending.every(issue => {
-    if (explainsLiveObservation(issue, evidence.observed.records)) return true;
-    if (!issue.deleted && !issue.previouslyVerifiedVersion) return false;
+    if (!issue.deleted) return explainsLiveObservation(issue, evidence.observed.records);
     const matches = evidence.observed.records.filter(record => inboundIdentityMatches(issue, record));
     return matches.length === 1 && Boolean(issue.version || issue.previouslyVerifiedVersion) &&
       matches[0].version !== issue.previouslyVerifiedVersion && matches[0].version !== issue.version;

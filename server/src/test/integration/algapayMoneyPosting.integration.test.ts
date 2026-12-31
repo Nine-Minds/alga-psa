@@ -3337,6 +3337,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   it.each([
     ['draw', 'verified'], ['restore', 'verified'], ['draw', 'wrong-amount'], ['restore', 'wrong-link'],
+    ['draw', 'tokenless'], ['restore', 'tokenless'],
   ] as const)('T025 revalidates a mapped application before a %s (%s)', async (next, proof) => {
     const f = await reconciliationFixture('split');
     const [, credit] = f.operations;
@@ -3372,10 +3373,16 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const first = [...accepted.values()].find(step => step.step === 'credit_application')!;
     const current = { ...f.remote.get(first.reference)!, version: '2' };
     f.remote.set(first.reference, current);
-    expect(await filterAdjustmentEchoes(f.scope, [{
+    const change = {
       entityType: current.entityType, externalId: current.remoteId, deleted: false,
-      syncToken: current.version, adjustmentReference: current.reference,
-    }])).toEqual([]);
+      adjustmentReference: current.reference,
+    } satisfies AccountingExternalChange;
+    if (proof === 'tokenless') expect(await filterAdjustmentEchoes(f.scope, [change])).toEqual([]);
+    expect(await filterAdjustmentEchoes(f.scope, [{ ...change, syncToken: current.version }])).toEqual([]);
+    const inbound = (proof === 'tokenless' ? [null, current.version] : [current.version])
+      .map(version => ({ id: current.remoteId, version }));
+    const row = () => f.rows().where({ op_id: credit.op_id }).first();
+    expect(await row()).toMatchObject({ state: 'review', pending_inbound: inbound });
     if (next === 'draw') {
       await runWithTenant(f.tenant, () => applyCreditToInvoiceInternal(f.tenant, f.user, f.clientId, target, 3000));
     } else {
@@ -3391,7 +3398,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const before = await snapshot();
     const writes = f.writes.length;
     for (let pass = 0; pass < 2; pass++) await Promise.all([f.run(db, provider), f.run(db, provider)]);
-    const verified = proof === 'verified';
+    const verified = proof === 'verified' || proof === 'tokenless';
     expect(f.writes).toHaveLength(writes + Number(verified));
     const rows = await db('algapay_accounting_steps').where({ tenant: f.tenant, op_id: credit.op_id });
     expect(rows).toHaveLength(verified ? 3 : 2);
@@ -3401,14 +3408,17 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     })]));
     expect(await f.ledger.findByAlgaId('algapay_credit_application', first.effectId, f.scope.targetRealm))
       .toMatchObject({ external_entity_id: current.remoteId, metadata: { syncToken: verified ? '2' : '1' } });
-    expect(await f.rows().where({ op_id: credit.op_id }).first()).toMatchObject({
-      state: verified ? 'synced' : 'review',
-      pending_inbound: verified ? [] : [expect.objectContaining({ id: current.remoteId, version: '2' })],
+    expect(await row()).toMatchObject({
+      state: verified ? 'synced' : 'review', pending_inbound: verified ? [] : inbound,
     });
     const journal = (kind: string) => db('algapay_accounting_evidence').where({ tenant: f.tenant, op_id: credit.op_id, kind });
-    expect(await journal('inbound_review')).toMatchObject([{ evidence: { remote: { id: current.remoteId, version: '2' } } }]);
+    const reviews = await journal('inbound_review');
+    expect(reviews).toHaveLength(inbound.length);
+    expect(reviews).toEqual(expect.arrayContaining(inbound.map(remote => expect.objectContaining({
+      evidence: expect.objectContaining({ remote: expect.objectContaining(remote) }),
+    }))));
     expect(await journal('inbound_identity_verified')).toMatchObject(verified ? [{
-      evidence: { records: expect.arrayContaining([current]), inbound: [{ id: current.remoteId, version: '2' }] },
+      evidence: { records: expect.arrayContaining([current]), inbound },
     }] : []);
     expect(await new WorkflowTaskSyncExceptionService(db, f.tenant).countOpen(f.scope.targetRealm)).toBe(verified ? 0 : 1);
     expect(await snapshot()).toEqual(before);
@@ -3419,6 +3429,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
     if (verified) expect(await f.state(credit)).toMatchObject({ evidence: { differences: [], observed: { economics } } });
     captureReconciliationEvidence({ scenario: 'mapped payment application', next, proof, dependentWrites: f.writes.length - writes,
+      inboundVersions: inbound.map(issue => issue.version), finalState: (await row()).state,
       providerEconomics: economics, localPostingUnchanged: true });
   }, 60_000);
 
