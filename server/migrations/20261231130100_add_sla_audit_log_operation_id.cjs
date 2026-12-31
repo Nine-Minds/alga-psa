@@ -16,9 +16,16 @@
  *
  * Additive only. A nullable column without a default does not rewrite the
  * table. The index is built CONCURRENTLY so writers of SLA events are never
- * blocked; an interrupted build leaves an invalid index, which is dropped and
- * rebuilt. Idempotent; safe to re-run.
+ * blocked.
+ *
+ * Re-running `up` is a no-op once the column exists and the index is valid.
+ * An interrupted build leaves an invalid index, which is dropped and rebuilt
+ * on the next run. On a distributed table a valid coordinator index is reused
+ * only when every shard placement also has a valid index; otherwise it is
+ * dropped and rebuilt.
  */
+const { ensureDistributedConcurrentIndex } = require('./utils/ensureDistributedConcurrentIndex.cjs');
+
 const TABLE = 'sla_audit_log';
 const COLUMN = 'operation_id';
 const INDEX = 'sla_audit_log_ticket_operation_uq';
@@ -34,15 +41,10 @@ exports.up = async function up(knex) {
     );
   }
 
-  const index = await knex.raw(
-    `SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
-      WHERE c.relname = ? AND i.indrelid = '${TABLE}'::regclass`,
-    [INDEX],
-  );
-  if (index.rows[0] && !index.rows[0].indisvalid) {
-    await knex.raw(`DROP INDEX CONCURRENTLY IF EXISTS ${INDEX}`);
-  }
-  await knex.raw(
+  await ensureDistributedConcurrentIndex(
+    knex,
+    TABLE,
+    INDEX,
     `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ${INDEX}
        ON ${TABLE} (tenant, ticket_id, ${COLUMN})
        WHERE ${COLUMN} IS NOT NULL`,
