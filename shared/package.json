@@ -101,6 +101,7 @@
     "./lib/conversationFileExport": "./dist/lib/conversationFileExport.js",
     "./lib/invoicePdfExport": "./dist/lib/invoicePdfExport.js",
     "./lib/sla/slaPauseConditions": "./dist/lib/sla/slaPauseConditions.js",
+    "./lib/sla/slaCorrections": "./dist/lib/sla/slaCorrections.js",
     "./lib/sla/slaDeadlineExplanation": "./dist/lib/sla/slaDeadlineExplanation.js",
     "./lib/sla/itilSlaDefaults": "./dist/lib/sla/itilSlaDefaults.js",
     "./lib/assets/assetConditions": "./dist/lib/assets/assetConditions.js",
