@@ -55,7 +55,7 @@
       "dealType": "Affärstyp",
       "due": "Måldatum",
       "expectedClose": "Förväntat avslut",
-      "missing": "Fyll i {{fields}} för att aktivera Skapa affärsmöjlighet",
+      "missing": "Fyll i dessa fält innan du sparar: {{fields}}.",
       "nextAction": "Första åtgärd",
       "nextActionPlaceholder": "T.ex. skicka förslaget om kartläggning",
       "readyHint": "Redo att skapa.",

@@ -55,7 +55,7 @@
       "dealType": "Deal type",
       "due": "Due",
       "expectedClose": "Expected close",
-      "missing": "Fill {{fields}} to enable Create opportunity",
+      "missing": "Complete these fields before saving: {{fields}}.",
       "nextAction": "First action",
       "nextActionPlaceholder": "e.g. Send the assessment proposal",
       "readyHint": "Ready to create.",

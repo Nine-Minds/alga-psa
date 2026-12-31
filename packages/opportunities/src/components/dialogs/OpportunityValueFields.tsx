@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -66,47 +68,55 @@ export function OpportunityValueFields({
   const withSymbol = (label: string) => `${label} (${symbol} ${currencyCode})`;
   const set = (patch: OpportunityValueAmounts) => onAmountsChange({ ...amounts, ...patch });
 
-  return (
-    <div className="space-y-field">
-      {onCurrencyChange ? (
-        <CurrencyPicker
-          id={`${idPrefix}-currency`}
-          label={t('opportunities.valuesDialog.currency', 'Currency')}
-          value={currencyCode}
-          onValueChange={onCurrencyChange}
-          disabled={disabled}
-        />
-      ) : (
-        <p id={`${idPrefix}-currency`} className="text-[13px] text-[rgb(var(--color-text-500))]">
-          {t('opportunities.valuesDialog.currencyFixed', 'Currency: {{code}}', { code: currencyCode })}
-        </p>
-      )}
-      <div className={columns === 3 ? 'grid grid-cols-1 gap-field sm:grid-cols-3' : 'space-y-field'}>
+  const valueFields = (
+    <>
+      <FormField label={withSymbol(t('opportunities.valuesDialog.mrr', 'Recurring (monthly)'))}>
         <CurrencyInput
           id={`${idPrefix}-mrr`}
-          label={withSymbol(t('opportunities.valuesDialog.mrr', 'Recurring (monthly)'))}
           currencyCode={currencyCode}
           value={amounts.mrr}
           onChange={(value) => set({ mrr: value })}
           disabled={disabled}
         />
+      </FormField>
+      <FormField label={withSymbol(t('opportunities.valuesDialog.nrr', 'One-time services'))}>
         <CurrencyInput
           id={`${idPrefix}-nrr`}
-          label={withSymbol(t('opportunities.valuesDialog.nrr', 'One-time services'))}
           currencyCode={currencyCode}
           value={amounts.nrr}
           onChange={(value) => set({ nrr: value })}
           disabled={disabled}
         />
+      </FormField>
+      <FormField label={withSymbol(t('opportunities.valuesDialog.hardware', 'Hardware'))}>
         <CurrencyInput
           id={`${idPrefix}-hardware`}
-          label={withSymbol(t('opportunities.valuesDialog.hardware', 'Hardware'))}
           currencyCode={currencyCode}
           value={amounts.hardware}
           onChange={(value) => set({ hardware: value })}
           disabled={disabled}
         />
-      </div>
-    </div>
+      </FormField>
+    </>
+  );
+
+  return (
+    <>
+      {onCurrencyChange ? (
+        <FormField label={t('opportunities.valuesDialog.currency', 'Currency')}>
+          <CurrencyPicker
+            id={`${idPrefix}-currency`}
+            value={currencyCode}
+            onValueChange={onCurrencyChange}
+            disabled={disabled}
+          />
+        </FormField>
+      ) : (
+        <p id={`${idPrefix}-currency`} className="text-sm text-muted-foreground">
+          {t('opportunities.valuesDialog.currencyFixed', 'Currency: {{code}}', { code: currencyCode })}
+        </p>
+      )}
+      {columns === 3 ? <FormRow columns={3}>{valueFields}</FormRow> : valueFields}
+    </>
   );
 }

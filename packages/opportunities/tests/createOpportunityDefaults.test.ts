@@ -26,7 +26,8 @@ describe('create dialog quick capture', () => {
   it('requires only client and title, and names what is missing', () => {
     expect(dialog).toContain("const valid = missing.length === 0;");
     expect(dialog).toContain('id="opportunity-create-missing"');
-    expect(dialog).toContain("t('opportunities.createDialog.missing'");
+    expect(dialog).toContain("t('opportunities.createDialog.missing', 'Complete these fields before saving: {{fields}}.'");
+    expect(dialog).not.toContain('to enable Create opportunity');
   });
 
   it('pre-fills the first action and its due date instead of demanding them', () => {

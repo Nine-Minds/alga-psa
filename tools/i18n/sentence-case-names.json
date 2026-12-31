@@ -750,7 +750,6 @@
       "dashboard.messages.accessDenied": ["Technician"]
     },
     "msp/opportunities": {
-      "opportunities.createDialog.missing": ["Create"],
       "opportunities.detail.noQuotes": ["Proposed"],
       "opportunities.loseDialog.missing": ["Mark"],
       "opportunities.snapshot.unavailable": ["Opportunities"]
@@ -1512,7 +1511,6 @@
         "actions.navigation.backToParent.description": ["Atrás"]
       },
       "msp/opportunities": {
-        "opportunities.createDialog.missing": ["Crear"],
         "opportunities.detail.noQuotes": ["Propuesto"]
       },
       "msp/schedule": {
@@ -1823,7 +1821,6 @@
         "chat.hintSingleLine": ["Entrée"]
       },
       "msp/opportunities": {
-        "opportunities.createDialog.missing": ["Créer"],
         "opportunities.detail.noQuotes": ["Proposé"]
       },
       "msp/schedule": {
@@ -2160,7 +2157,6 @@
         "chat.hintSingleLine": ["Invio"]
       },
       "msp/opportunities": {
-        "opportunities.createDialog.missing": ["Crea"],
         "opportunities.detail.noQuotes": ["Proposta"]
       },
       "msp/schedule": {
@@ -2481,7 +2477,6 @@
         "actions.navigation.goSettings.description": ["Instellingen"]
       },
       "msp/opportunities": {
-        "opportunities.createDialog.missing": ["Kans"],
         "opportunities.detail.noQuotes": ["Voorgesteld"],
         "opportunities.snapshot.unavailable": ["Kansen"]
       },
@@ -2807,9 +2802,6 @@
         "calendar.providers.microsoft.setupReason.*": ["Dostawcach"],
         "calendar.providers.microsoft.setup.tenancy": ["Calendar"],
         "calendar.providers.microsoft.adminConsentPending.body": ["Calendar"]
-      },
-      "msp/opportunities": {
-        "opportunities.createDialog.missing": ["Utwórz"]
       },
       "msp/schedule": {
         "availabilitySettings.userHours.appointmentSettings.defaultDuration.help": ["Regulaminu"],
@@ -3176,7 +3168,6 @@
         "dashboard.messages.accessDenied": ["Technician"]
       },
       "msp/opportunities": {
-        "opportunities.createDialog.missing": ["Criar"],
         "opportunities.detail.noQuotes": ["Proposta"]
       },
       "msp/schedule": {
@@ -3449,7 +3440,6 @@
         "calendar.providers.microsoft.adminConsentPending.body": ["Calendar"]
       },
       "msp/opportunities": {
-        "opportunities.createDialog.missing": ["Skapa"],
         "opportunities.detail.noQuotes": ["Offert"],
         "opportunities.loseDialog.missing": ["Markera"],
         "opportunities.snapshot.unavailable": ["Affärsmöjligheter"]

@@ -105,6 +105,7 @@ export function CreateOpportunityDialog({
   const [amounts, setAmounts] = useState<OpportunityValueAmounts>({});
   const [currencyCode, setCurrencyCode] = useState('USD');
   const [currencyTouched, setCurrencyTouched] = useState(false);
+  const pending = React.useRef(false);
   const [saving, setSaving] = useState(false);
   const [clientCreatorOpen, setClientCreatorOpen] = useState(false);
 
@@ -161,7 +162,8 @@ export function CreateOpportunityDialog({
   const valid = missing.length === 0;
 
   const submit = async () => {
-    if (!valid || !clientId || !due) return;
+    if (pending.current || !valid || !clientId || !due) return;
+    pending.current = true;
     setSaving(true);
     try {
       await onSubmit({
@@ -182,33 +184,34 @@ export function CreateOpportunityDialog({
       setAmounts({});
       onClose();
     } finally {
+      pending.current = false;
       setSaving(false);
     }
   };
 
   const footer = (
-    <div className="flex w-full items-center justify-between gap-toolbar">
-      <p
-        id="opportunity-create-missing"
-        className={`text-xs ${valid ? 'text-[rgb(var(--color-text-400))]' : 'text-[rgb(var(--color-text-600))]'}`}
-        role={valid ? undefined : 'status'}
-      >
-        {valid
-          ? t('opportunities.createDialog.readyHint', 'Ready to create.')
-          : t('opportunities.createDialog.missing', 'Fill {{fields}} to enable Create opportunity', {
-              fields: missing.join(', '),
-            })}
-      </p>
-      <FormActions
-        id="create-opportunity-dialog"
-        form="create-opportunity-dialog-form"
-        mode="create"
-        cancelId="opportunity-create-cancel"
-        saveId="opportunity-create-submit"
-        onCancel={onClose}
-        isSaving={saving}
-      />
-    </div>
+    <FormActions
+      id="create-opportunity-dialog"
+      form="create-opportunity-dialog-form"
+      mode="create"
+      cancelId="opportunity-create-cancel"
+      saveId="opportunity-create-submit"
+      onCancel={onClose}
+      isSaving={saving}
+      extra={
+        <p
+          id="opportunity-create-missing"
+          className={`text-xs ${valid ? 'text-[rgb(var(--color-text-400))]' : 'text-[rgb(var(--color-text-600))]'}`}
+          role={valid ? undefined : 'status'}
+        >
+          {valid
+            ? t('opportunities.createDialog.readyHint', 'Ready to create.')
+            : t('opportunities.createDialog.missing', 'Complete these fields before saving: {{fields}}.', {
+                fields: missing.join(', '),
+              })}
+        </p>
+      }
+    />
   );
 
   return (
@@ -219,7 +222,7 @@ export function CreateOpportunityDialog({
       title={t('opportunities.createDialog.title', 'New opportunity')}
       footer={footer}
     >
-      <Form id="create-opportunity-dialog-form" onSubmit={() => void (submit)()}>
+      <Form id="create-opportunity-dialog-form" onSubmit={submit}>
         <p className="text-xs text-[rgb(var(--color-text-400))]">
           {t('opportunities.createDialog.requiredLegend', 'Fields marked * are required.')}
         </p>
@@ -305,7 +308,7 @@ export function CreateOpportunityDialog({
             />
           </FormField>
         </FormRow>
-        <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+        <div className="flex flex-col items-start gap-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
           <Button
             id="opportunity-create-values-toggle"
             type="button"
@@ -322,7 +325,7 @@ export function CreateOpportunityDialog({
             <span className="ml-1.5 text-[rgb(var(--color-text-400))]">{currencyCode}</span>
           </Button>
           {valuesOpen ? (
-            <div className="mt-block">
+            <div className="grid w-full gap-field">
               <OpportunityValueFields
                 idPrefix="opportunity-create"
                 currencyCode={currencyCode}

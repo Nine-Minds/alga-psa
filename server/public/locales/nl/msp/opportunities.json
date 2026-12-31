@@ -55,7 +55,7 @@
       "dealType": "Dealtype",
       "due": "Verschuldigd",
       "expectedClose": "Verwacht dichtbij",
-      "missing": "Vul {{fields}} in om Kans aanmaken in te schakelen",
+      "missing": "Vul deze velden in voordat u opslaat: {{fields}}.",
       "nextAction": "Eerste actie",
       "nextActionPlaceholder": "bijv. Verstuur het beoordelingsvoorstel",
       "readyHint": "Klaar om aan te maken.",

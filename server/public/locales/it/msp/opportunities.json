@@ -55,7 +55,7 @@
       "dealType": "Tipo di trattativa",
       "due": "Dovuto",
       "expectedClose": "Chiusura prevista",
-      "missing": "Compila {{fields}} per attivare Crea opportunità",
+      "missing": "Compila questi campi prima di salvare: {{fields}}.",
       "nextAction": "Prima azione",
       "nextActionPlaceholder": "ad es. Inviare la proposta di valutazione",
       "readyHint": "Pronto per la creazione.",

@@ -55,7 +55,7 @@
       "dealType": "Typ szansy sprzedaży",
       "due": "Termin",
       "expectedClose": "Oczekiwane blisko",
-      "missing": "Uzupełnij {{fields}}, aby włączyć Utwórz szansę",
+      "missing": "Przed zapisaniem wypełnij te pola: {{fields}}.",
       "nextAction": "Pierwsza akcja",
       "nextActionPlaceholder": "np. Wyślij propozycję wyceny",
       "readyHint": "Gotowe do utworzenia.",

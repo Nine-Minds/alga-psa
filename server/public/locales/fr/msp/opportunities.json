@@ -55,7 +55,7 @@
       "dealType": "Type d'affaire",
       "due": "Échéance",
       "expectedClose": "Clôture attendue",
-      "missing": "Renseignez {{fields}} pour activer Créer une opportunité",
+      "missing": "Remplissez ces champs avant d’enregistrer : {{fields}}.",
       "nextAction": "Première action",
       "nextActionPlaceholder": "par ex. Envoyer la proposition d'évaluation",
       "readyHint": "Prêt à créer.",

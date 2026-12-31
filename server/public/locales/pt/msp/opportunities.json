@@ -55,7 +55,7 @@
       "dealType": "Tipo de negócio",
       "due": "Devido",
       "expectedClose": "Fechamento esperado",
-      "missing": "Preencha {{fields}} para ativar Criar oportunidade",
+      "missing": "Preencha estes campos antes de guardar: {{fields}}.",
       "nextAction": "Primeira ação",
       "nextActionPlaceholder": "por exemplo envie a proposta de avaliação",
       "readyHint": "Pronto para criar.",

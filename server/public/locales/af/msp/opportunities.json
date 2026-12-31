@@ -55,7 +55,7 @@
       "dealType": "Tipe transaksie",
       "due": "Sperdatum",
       "expectedClose": "Verwagte sluitingsdatum",
-      "missing": "Vul {{fields}} in om “Skep verkoopsgeleentheid” te aktiveer.",
+      "missing": "Vul hierdie velde in voordat u stoor: {{fields}}.",
       "nextAction": "Eerste aksie",
       "nextActionPlaceholder": "bv. Stuur die voorstel vir die assessering",
       "readyHint": "Gereed om te skep.",

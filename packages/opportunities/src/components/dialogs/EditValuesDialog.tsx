@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import React, { useState } from 'react';
+import { Form } from '@alga-psa/ui/components/Form';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -29,14 +30,18 @@ export function EditValuesDialog({
   const { t } = useTranslation('msp/opportunities');
   const [currency, setCurrency] = useState(currencyCode);
   const [amounts, setAmounts] = useState<OpportunityValueAmounts>(() => centsToAmounts(initial, currencyCode));
+  const pending = React.useRef(false);
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
+    if (pending.current) return;
+    pending.current = true;
     setSaving(true);
     try {
       await onSubmit({ ...amountsToCents(amounts, currency), currency_code: currency });
       onClose();
     } finally {
+      pending.current = false;
       setSaving(false);
     }
   };
@@ -47,8 +52,17 @@ export function EditValuesDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={t('opportunities.valuesDialog.title', 'Estimated value')}
+      footer={
+        <FormActions
+          id="opportunity-values"
+          mode="edit"
+          isSaving={saving}
+          onCancel={onClose}
+          form="opportunity-values-form"
+        />
+      }
     >
-      <div className="space-y-field">
+      <Form id="opportunity-values-form" onSubmit={submit}>
         <p className="text-[13px] text-[rgb(var(--color-text-500))]">
           {t(
             'opportunities.valuesDialog.note',
@@ -62,17 +76,7 @@ export function EditValuesDialog({
           amounts={amounts}
           onAmountsChange={setAmounts}
         />
-        <DialogFooter>
-          <FormActions
-            id="opportunity-values"
-            mode="edit"
-            isSaving={saving}
-            onCancel={onClose}
-            onSave={submit}
-            size="sm"
-          />
-        </DialogFooter>
-      </div>
+      </Form>
     </Dialog>
   );
 }
