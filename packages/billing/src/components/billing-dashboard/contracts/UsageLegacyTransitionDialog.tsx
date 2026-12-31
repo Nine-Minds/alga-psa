@@ -10,7 +10,7 @@ import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { getNextContractServiceBoundary, setUsageMeasurementMode } from '@alga-psa/billing/actions/contractLineSemanticsActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
-  getErrorMessage,
+  getActionErrorMessageKey,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -65,30 +65,41 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
   const [boundaryLoading, setBoundaryLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const pending = React.useRef(false);
+  const boundaryFailure = t('contractOverview.legacyTransition.errors.boundaryLoadFailed', {
+    defaultValue: 'Could not load the effective boundary.',
+  });
+  const transitionFailure = t('contractOverview.legacyTransition.errors.failed', {
+    defaultValue: 'Could not change how this service is measured.',
+  });
+
   useEffect(() => {
-    if (isOpen) {
-      setError(null);
-      setIsSubmitting(false);
-      if (mode === 'period_count') {
-        setBoundaryLoading(true);
-        void getNextContractServiceBoundary(contractLineId).then(result => {
-          if (typeof result === 'string') setEffectiveBoundary(result);
-          else if (result) setError(getErrorMessage(result));
-        }).catch(err => setError(err instanceof Error ? err.message : t('contractOverview.legacyTransition.errors.boundaryLoadFailed', {
-          defaultValue: 'Could not load the effective boundary.',
-        })))
-          .finally(() => setBoundaryLoading(false));
-      }
-    }
-  }, [isOpen, mode, contractLineId]);
+    if (!isOpen || mode !== 'period_count') return;
+    let active = true;
+    setError(null);
+    setEffectiveBoundary('');
+    setBoundaryLoading(true);
+    void getNextContractServiceBoundary(contractLineId).then(result => {
+      if (!active) return;
+      if (typeof result === 'string') setEffectiveBoundary(result);
+      else if (result) setError(boundaryFailure);
+    }).catch(() => {
+      if (active) setError(boundaryFailure);
+    }).finally(() => {
+      if (active) setBoundaryLoading(false);
+    });
+    return () => { active = false; };
+  }, [isOpen, mode, contractLineId, boundaryFailure]);
 
   const handleReportPeriodCount = async () => {
+    if (!isOpen || mode !== 'period_count' || boundaryLoading || pending.current) return;
     if (!configId) {
       setError(t('contractOverview.legacyTransition.errors.missingConfiguration', {
         defaultValue: 'This service has no saved configuration to convert. Refresh and try again.',
       }));
       return;
     }
+    pending.current = true;
     setIsSubmitting(true);
     setError(null);
     try {
@@ -100,20 +111,16 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
         ...(effectiveBoundary ? {effective_period_start: effectiveBoundary} : {}),
       });
       if (isActionMessageError(result) || isActionPermissionError(result)) {
-        setError(getErrorMessage(result));
+        const key = getActionErrorMessageKey(result);
+        setError(key ? t(key, { defaultValue: transitionFailure }) : transitionFailure);
         return;
       }
       onTransitioned();
       onClose();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : t('contractOverview.legacyTransition.errors.failed', {
-              defaultValue: 'Could not change how this service is measured.',
-            })
-      );
+    } catch {
+      setError(transitionFailure);
     } finally {
+      pending.current = false;
       setIsSubmitting(false);
     }
   };
@@ -125,6 +132,86 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
     : t('contractOverview.legacyTransition.periodCount.title', {
         defaultValue: 'Report a period count',
       });
+
+  const content = (
+    <>
+      <p className="text-sm text-muted-foreground">{serviceName}</p>
+
+      <div
+        className="rounded border border-dashed border-[rgb(var(--color-border-300))] p-tile text-sm"
+        data-testid="legacy-transition-reference"
+      >
+        <p className="font-medium">
+          {t('contractOverview.legacyTransition.referenceHeading', {
+            defaultValue: 'Unconfirmed reference from the previous configuration',
+          })}
+        </p>
+        <p className="text-muted-foreground mt-fact">
+          {t('contractOverview.legacyTransition.referenceQuantity', {
+            defaultValue: 'Previously configured quantity: {{count}}',
+            count: legacyQuantity,
+          })}
+          {legacyRateCents != null && (
+            <>
+              {' · '}
+              {t('contractOverview.legacyTransition.referenceRate', {
+                defaultValue: 'Saved rate: {{rate}}',
+                rate: formatCurrencyCents(legacyRateCents),
+              })}
+            </>
+          )}
+        </p>
+        <p className="text-muted-foreground mt-fact">
+          {t('contractOverview.legacyTransition.referenceCaveat', {
+            defaultValue:
+              'These values have never billed. Nothing here is saved or charged until you confirm the values yourself in the flow below.',
+          })}
+        </p>
+      </div>
+
+      {mode === 'recurring_seats' ? (
+        <div className="space-y-text text-sm" data-testid="legacy-transition-recurring-seats">
+          <p>
+            {t('contractOverview.legacyTransition.recurringSeats.explanation', {
+              defaultValue:
+                'Recurring seats bill quantity × unit rate every period without usage records, so they live on a Fixed contract line priced by recurring seats/units — not on this Usage line.',
+            })}
+          </p>
+          <p>
+            {t('contractOverview.legacyTransition.recurringSeats.manualHandoff', {
+              defaultValue:
+                'Go to Contract lines → Add custom line, choose Fixed, add this service, and select “Recurring seats/units”. Review the quantity, unit rate and billing schedule before saving. This creates a separate recurring commitment; it does not convert or close this Usage service. Coordinate its start with the end of usage billing and review outstanding usage before enabling both for the same period.',
+            })}
+          </p>
+        </div>
+      ) : (
+        <>
+          <FormField
+            label={t('contractOverview.legacyTransition.effectiveFrom', {defaultValue: 'Measurement change effective from'})}
+          >
+            <DatePicker
+              id="usage-legacy-effective-boundary"
+              value={dateFromString(effectiveBoundary)}
+              onChange={(date) => setEffectiveBoundary(dateToString(date))}
+              disabled={boundaryLoading || isSubmitting}
+            />
+          </FormField>
+          <p className="text-sm text-muted-foreground">
+            {t('contractOverview.legacyTransition.periodCount.explanation', {
+              defaultValue:
+                'Reporting a period count switches this service to one replaceable count per service period: correcting 10 to 12 bills 12, never 22, and the minimum applies once. The next period starts unreported — no count carries forward.',
+            })}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {t('contractOverview.legacyTransition.periodCount.nextStep', {
+              defaultValue:
+                'Confirming changes only how this service is measured from the next unbilled service period. Existing entries stay additive, and no count is created — report the count for the period in Usage tracking afterwards.',
+            })}
+          </p>
+        </>
+      )}
+    </>
+  );
 
   return (
     <Dialog
@@ -141,89 +228,20 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
               defaultValue: 'Switch to period counts',
             })}
             isSaving={isSubmitting}
+            saveDisabled={boundaryLoading}
             onCancel={onClose}
             form="usage-legacy-transition-form"
           />
         )
       }
     >
-      <Form id="usage-legacy-transition-form" onSubmit={() => void handleReportPeriodCount()} error={error}>
-        <p className="text-sm text-muted-foreground">{serviceName}</p>
-
-        <div
-          className="rounded border border-dashed border-[rgb(var(--color-border-300))] p-tile text-sm"
-          data-testid="legacy-transition-reference"
-        >
-          <p className="font-medium">
-            {t('contractOverview.legacyTransition.referenceHeading', {
-              defaultValue: 'Unconfirmed reference from the previous configuration',
-            })}
-          </p>
-          <p className="text-muted-foreground mt-fact">
-            {t('contractOverview.legacyTransition.referenceQuantity', {
-              defaultValue: 'Previously configured quantity: {{count}}',
-              count: legacyQuantity,
-            })}
-            {legacyRateCents != null && (
-              <>
-                {' · '}
-                {t('contractOverview.legacyTransition.referenceRate', {
-                  defaultValue: 'Saved rate: {{rate}}',
-                  rate: formatCurrencyCents(legacyRateCents),
-                })}
-              </>
-            )}
-          </p>
-          <p className="text-muted-foreground mt-fact">
-            {t('contractOverview.legacyTransition.referenceCaveat', {
-              defaultValue:
-                'These values have never billed. Nothing here is saved or charged until you confirm the values yourself in the flow below.',
-            })}
-          </p>
-        </div>
-
-        {mode === 'recurring_seats' ? (
-          <div className="space-y-text text-sm" data-testid="legacy-transition-recurring-seats">
-            <p>
-              {t('contractOverview.legacyTransition.recurringSeats.explanation', {
-                defaultValue:
-                  'Recurring seats bill quantity × unit rate every period without usage records, so they live on a Fixed contract line priced by recurring seats/units — not on this Usage line.',
-              })}
-            </p>
-            <p>
-              {t('contractOverview.legacyTransition.recurringSeats.manualHandoff', {
-                defaultValue:
-                  'Go to Contract lines → Add custom line, choose Fixed, add this service, and select “Recurring seats/units”. Review the quantity, unit rate and billing schedule before saving. This creates a separate recurring commitment; it does not convert or close this Usage service. Coordinate its start with the end of usage billing and review outstanding usage before enabling both for the same period.',
-              })}
-            </p>
-          </div>
-        ) : (
-          <>
-            <FormField
-              label={t('contractOverview.legacyTransition.effectiveFrom', {defaultValue: 'Measurement change effective from'})}
-            >
-              <DatePicker
-                id="usage-legacy-effective-boundary"
-                value={dateFromString(effectiveBoundary)}
-                onChange={(date) => setEffectiveBoundary(dateToString(date))}
-                disabled={boundaryLoading || isSubmitting}
-              />
-            </FormField>
-            <p className="text-sm text-muted-foreground">
-              {t('contractOverview.legacyTransition.periodCount.explanation', {
-                defaultValue:
-                  'Reporting a period count switches this service to one replaceable count per service period: correcting 10 to 12 bills 12, never 22, and the minimum applies once. The next period starts unreported — no count carries forward.',
-              })}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t('contractOverview.legacyTransition.periodCount.nextStep', {
-                defaultValue:
-                  'Confirming changes only how this service is measured from the next unbilled service period. Existing entries stay additive, and no count is created — report the count for the period in Usage tracking afterwards.',
-              })}
-            </p>
-          </>
-        )}
-      </Form>
+      {mode === 'period_count' ? (
+        <Form id="usage-legacy-transition-form" onSubmit={handleReportPeriodCount} error={error}>
+          {content}
+        </Form>
+      ) : (
+        <div className="space-y-field">{content}</div>
+      )}
     </Dialog>
   );
 };

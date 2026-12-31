@@ -385,6 +385,8 @@
       "errors": {
         "missingConfiguration": "Ce service n'a aucune configuration enregistrée à convertir. Actualisez et réessayez.",
         "failed": "Impossible de modifier la façon dont ce service est mesuré.",
+        "unbilledEntries": "Ce service comporte encore des entrées additives non facturées sur la ligne de contrat. Facturez-les ou supprimez-les avant de passer aux totaux par période, ou utilisez une nouvelle configuration.",
+        "unattributedEntries": "Un client de ce contrat a encore des entrées de consommation non facturées pour ce service sans ligne de contrat associée. Facturez-les ou associez-les à une ligne avant de passer aux totaux par période.",
         "boundaryLoadFailed": "Impossible de charger la date d’entrée en vigueur."
       },
       "effectiveFrom": "Changement de mesure applicable à partir du"

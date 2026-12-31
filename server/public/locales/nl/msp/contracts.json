@@ -385,6 +385,8 @@
       "errors": {
         "missingConfiguration": "Deze dienst heeft geen opgeslagen configuratie om om te zetten. Vernieuw en probeer het opnieuw.",
         "failed": "Kon niet wijzigen hoe deze dienst wordt gemeten.",
+        "unbilledEntries": "Deze dienst heeft nog niet-gefactureerde cumulatieve posten op de contractregel. Factureer of verwijder ze voordat u overstapt op periodetotalen of gebruik een nieuwe configuratie.",
+        "unattributedEntries": "Een klant van dit contract heeft voor deze dienst nog niet-gefactureerde gebruiksposten zonder contractregel. Factureer ze of wijs ze aan een regel toe voordat u overstapt op periodetotalen.",
         "boundaryLoadFailed": "Kan de ingangsdatum niet laden."
       },
       "effectiveFrom": "Wijziging van de meting geldt vanaf"

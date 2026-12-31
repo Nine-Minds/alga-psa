@@ -58,7 +58,7 @@ export interface ISetUsageMeasurementModeInput {
 
 export type SetUsageMeasurementModeResult =
   | { ok: true; measurement_mode: UsageMeasurementMode; effective_period_start?: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; messageKey?: string };
 
 export async function setUsageMeasurementModeInTransaction(params: {
   trx: Knex.Transaction;
@@ -130,6 +130,7 @@ export async function setUsageMeasurementModeInTransaction(params: {
     if (orphanedEntries) {
       return {
         ok: false,
+        messageKey: 'msp/contracts:contractOverview.legacyTransition.errors.unbilledEntries',
         error:
           'This service still has unbilled additive entries on the contract line. Bill or remove them before switching to period-total reporting, or use a new configuration.',
       };
@@ -155,6 +156,7 @@ export async function setUsageMeasurementModeInTransaction(params: {
       if (unattributedEntry) {
         return {
           ok: false,
+          messageKey: 'msp/contracts:contractOverview.legacyTransition.errors.unattributedEntries',
           error:
             'A client assigned to this contract still has unbilled usage entries for this service that are not attributed to a contract line. Bill or attribute them before switching to period-total reporting.',
         };

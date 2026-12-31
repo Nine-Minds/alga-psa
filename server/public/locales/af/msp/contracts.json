@@ -385,6 +385,8 @@
       "errors": {
         "missingConfiguration": "Hierdie diens het geen gestoorde opstelling wat omgeskakel kan word nie. Verfris en probeer weer.",
         "failed": "Die meetmetode vir hierdie diens kon nie verander word nie.",
+        "unbilledEntries": "Hierdie diens het nog ongefaktureerde bykomende inskrywings op die kontrakreël. Faktureer of verwyder hulle voordat jy na periodetotale oorskakel, of gebruik ’n nuwe opstelling.",
+        "unattributedEntries": "’n Kliënt op hierdie kontrak het nog ongefaktureerde gebruiksinskrywings vir hierdie diens wat aan geen kontrakreël gekoppel is nie. Faktureer of koppel hulle voordat jy na periodetotale oorskakel.",
         "boundaryLoadFailed": "Kon nie die inwerkingtredingsdatum laai nie."
       },
       "effectiveFrom": "Wysiging van meetmetode geld vanaf"

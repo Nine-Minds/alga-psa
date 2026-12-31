@@ -385,6 +385,8 @@
       "errors": {
         "missingConfiguration": "Tjänsten har ingen sparad konfiguration att omvandla. Ladda om sidan och försök igen.",
         "failed": "Det gick inte att ändra hur tjänsten mäts.",
+        "unbilledEntries": "Den här tjänsten har fortfarande ofakturerade additiva poster på avtalsraden. Fakturera eller ta bort dem innan du byter till periodsummor eller använd en ny konfiguration.",
+        "unattributedEntries": "En kund på avtalet har fortfarande ofakturerade användningsposter för tjänsten utan koppling till en avtalsrad. Fakturera dem eller koppla dem till en rad innan du byter till periodsummor.",
         "boundaryLoadFailed": "Det gick inte att läsa in ikraftträdandedatumet."
       },
       "effectiveFrom": "Ändrad mätning gäller från"

@@ -2013,8 +2013,13 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     setIsDeleting(false);
   };
 
+  const previewPending = useRef(false);
+  const canGeneratePreview = showPreviewDialog && !errors.preview && previewState.previews.length > 0
+    && !isPreviewLoading && !isGenerating && !poOverageSingleConfirm.isOpen && !unreportedUsageAckState.isOpen;
+
   const handleGenerateFromPreview = async () => {
-    if (previewState.previews.length === 0) return;
+    if (!canGeneratePreview || isGeneratingFromPreview || previewPending.current) return;
+    previewPending.current = true;
 
     setIsGeneratingFromPreview(true);
     setErrors({}); // Clear previous errors
@@ -2110,6 +2115,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           }),
       });
     } finally {
+      previewPending.current = false;
       setIsGeneratingFromPreview(false);
     }
   };
@@ -3344,6 +3350,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               mode="create"
               saveLabel={t('automaticInvoices.actions.generateInvoice', { defaultValue: 'Generate invoice' })}
               isSaving={isGeneratingFromPreview}
+              saveDisabled={!canGeneratePreview}
               onCancel={() => {
                 setShowPreviewDialog(false);
                 setPreviewState({

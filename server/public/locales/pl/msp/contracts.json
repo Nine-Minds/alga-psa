@@ -385,6 +385,8 @@
       "errors": {
         "missingConfiguration": "Ta usługa nie ma zapisanej konfiguracji do przekształcenia. Odśwież i spróbuj ponownie.",
         "failed": "Nie udało się zmienić sposobu pomiaru tej usługi.",
+        "unbilledEntries": "Ta usługa ma jeszcze niezafakturowane wpisy sumowane w pozycji umowy. Zafakturuj je lub usuń przed przejściem na sumy okresowe albo użyj nowej konfiguracji.",
+        "unattributedEntries": "Klient przypisany do tej umowy ma niezafakturowane wpisy użycia tej usługi bez przypisanej pozycji umowy. Zafakturuj je lub przypisz do pozycji przed przejściem na sumy okresowe.",
         "boundaryLoadFailed": "Nie udało się załadować daty wejścia w życie."
       },
       "effectiveFrom": "Zmiana sposobu pomiaru obowiązuje od"

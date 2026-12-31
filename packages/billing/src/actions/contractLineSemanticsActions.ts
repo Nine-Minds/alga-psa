@@ -64,7 +64,7 @@ export const setUsageMeasurementMode = withAuth(
         await assertContractLineClientScope(trx, tenant, user, input.contract_line_id);
         const transition = await setUsageMeasurementModeInTransaction({ trx, tenant, input });
         if (!transition.ok) {
-          return actionError(transition.error);
+          return actionError(transition.error, transition.messageKey);
         }
         return { measurement_mode: transition.measurement_mode };
       });

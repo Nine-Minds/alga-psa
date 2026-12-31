@@ -385,6 +385,8 @@
       "errors": {
         "missingConfiguration": "Für diesen Dienst gibt es keine gespeicherte Konfiguration zum Umstellen. Aktualisiere die Seite und versuche es erneut.",
         "failed": "Die Messweise dieses Dienstes konnte nicht geändert werden.",
+        "unbilledEntries": "Für diesen Dienst gibt es auf der Vertragsposition noch nicht abgerechnete additive Einträge. Rechnen Sie diese ab oder entfernen Sie sie, bevor Sie auf Periodensummen umstellen, oder verwenden Sie eine neue Konfiguration.",
+        "unattributedEntries": "Ein Kunde dieses Vertrags hat für diesen Dienst noch nicht abgerechnete Nutzungseinträge ohne Vertragsposition. Rechnen Sie die Einträge ab oder ordnen Sie sie einer Position zu, bevor Sie auf Periodensummen umstellen.",
         "boundaryLoadFailed": "Der Wirksamkeitszeitpunkt konnte nicht geladen werden."
       },
       "effectiveFrom": "Messänderung wirksam ab"

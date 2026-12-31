@@ -385,6 +385,8 @@
       "errors": {
         "missingConfiguration": "Questo servizio non ha una configurazione salvata da convertire. Aggiorna e riprova.",
         "failed": "Non è stato possibile modificare il modo in cui questo servizio viene misurato.",
+        "unbilledEntries": "Questo servizio ha ancora registrazioni additive non fatturate sulla riga di contratto. Fatturale o rimuovile prima di passare ai totali per periodo, oppure usa una nuova configurazione.",
+        "unattributedEntries": "Un cliente di questo contratto ha ancora registrazioni di utilizzo non fatturate per questo servizio senza una riga di contratto associata. Fatturale o assegnale a una riga prima di passare ai totali per periodo.",
         "boundaryLoadFailed": "Impossibile caricare la data di decorrenza."
       },
       "effectiveFrom": "Modifica della misurazione con effetto dal"

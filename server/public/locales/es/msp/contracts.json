@@ -385,6 +385,8 @@
       "errors": {
         "missingConfiguration": "Este servicio no tiene una configuración guardada que convertir. Actualiza la página e inténtalo de nuevo.",
         "failed": "No se pudo cambiar la forma en que se mide este servicio.",
+        "unbilledEntries": "Este servicio aún tiene registros acumulativos sin facturar en la línea del contrato. Factúrelos o elimínelos antes de cambiar a totales por período, o use una configuración nueva.",
+        "unattributedEntries": "Un cliente de este contrato tiene registros de uso sin facturar para este servicio que no están asignados a una línea del contrato. Factúrelos o asígnelos antes de cambiar a totales por período.",
         "boundaryLoadFailed": "No se pudo cargar la fecha de entrada en vigor."
       },
       "effectiveFrom": "Cambio de medición en vigor desde"

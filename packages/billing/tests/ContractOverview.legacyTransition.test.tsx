@@ -17,6 +17,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
   getContractOverview: vi.fn(),
+  boundary: vi.fn(async () => "2026-10-01"),
   setUsageMeasurementMode: vi.fn(),
 }));
 
@@ -30,10 +31,13 @@ vi.mock('@alga-psa/billing/actions/contractActions', () => ({
 
 vi.mock('@alga-psa/billing/actions/contractLineSemanticsActions', () => ({
   setUsageMeasurementMode: actionMocks.setUsageMeasurementMode,
-  getNextContractServiceBoundary: vi.fn(async () => "2026-10-01"),
+  getNextContractServiceBoundary: actionMocks.boundary,
 }));
 
 const translate = (key: string, options?: Record<string, unknown>) => {
+  if (key === 'msp/contracts:contractOverview.legacyTransition.errors.unbilledEntries') {
+    return 'Bill the unbilled additive entries first.';
+  }
   let value = String(options?.defaultValue ?? key);
   for (const [name, replacement] of Object.entries(options ?? {})) {
     if (name === 'defaultValue') continue;
@@ -155,6 +159,7 @@ describe('contract overview legacy usage transition', () => {
     fireEvent.click(document.getElementById('usage-set-up-recurring-seats-svc-seat')!);
 
     const guidance = await screen.findByTestId('legacy-transition-recurring-seats');
+    expect(screen.getByRole('dialog').querySelector('form')).toBeNull();
     expect(guidance.textContent).toContain('Fixed contract line priced by recurring seats/units');
     expect(guidance.textContent).toContain('does not convert or close this Usage service');
     expect(guidance.textContent).not.toContain('until you remove it');
@@ -165,8 +170,26 @@ describe('contract overview legacy usage transition', () => {
     expect(actionMocks.setUsageMeasurementMode).not.toHaveBeenCalled();
   });
 
+  it('ignores form submission while loading the boundary and while applying the change', async () => {
+    let finish!: (value: string) => void;
+    actionMocks.boundary.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    actionMocks.setUsageMeasurementMode.mockReturnValueOnce(new Promise(() => {}));
+    await renderOverview();
+    fireEvent.click(document.getElementById('usage-report-period-count-svc-seat')!);
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Switch to period counts' });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.submit(confirm.form!);
+    expect(actionMocks.setUsageMeasurementMode).not.toHaveBeenCalled();
+    finish('2026-10-01');
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    fireEvent.click(confirm);
+    fireEvent.submit(confirm.form!);
+    expect(actionMocks.setUsageMeasurementMode).toHaveBeenCalledTimes(1);
+  });
+
   it('switches measurement mode only on explicit confirmation, and surfaces refusals', async () => {
     actionMocks.setUsageMeasurementMode.mockResolvedValue({
+      messageKey: 'msp/contracts:contractOverview.legacyTransition.errors.unbilledEntries',
       actionError: 'This service still has unbilled additive entries on the contract line.',
     });
 
@@ -187,6 +210,6 @@ describe('contract overview legacy usage transition', () => {
       effective_period_start: '2026-10-01',
     });
 
-    expect(await screen.findByText(/unbilled additive entries/)).toBeTruthy();
+    expect(await screen.findByText('Bill the unbilled additive entries first.')).toBeTruthy();
   });
 });

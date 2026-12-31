@@ -391,6 +391,19 @@ describe('AutomaticInvoices PO overage dialog', () => {
     expect(generateButton).not.toBeDisabled();
   });
 
+  it('does not regenerate from a pending or failed preview submission', async () => {
+    await selectSingleChildAndOpenPreview();
+    mockGetPurchaseOrderOverageForSelectionInput.mockResolvedValueOnce({ actionError: 'Preview refused' });
+    const form = (await screen.findByRole<HTMLButtonElement>('button', { name: 'Generate invoice' })).form!;
+    const calls = mockGetPurchaseOrderOverageForSelectionInput.mock.calls.length;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await screen.findByTestId('preview-failure-state');
+    fireEvent.submit(form);
+    expect(mockGetPurchaseOrderOverageForSelectionInput).toHaveBeenCalledTimes(calls + 1);
+    expect(mockGenerateInvoicesAsRecurringBillingRun).not.toHaveBeenCalled();
+  });
+
   it('formats overage_cents as minor units — a 61250-cent overage renders as $612.50, not $61,250.00 (Defect B)', async () => {
     mockGetPurchaseOrderOverageForSelectionInput.mockResolvedValue({
       overage_cents: 61250,

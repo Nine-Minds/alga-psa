@@ -385,6 +385,8 @@
       "errors": {
         "missingConfiguration": "This service has no saved configuration to convert. Refresh and try again.",
         "failed": "Could not change how this service is measured.",
+        "unbilledEntries": "This service still has unbilled additive entries on the contract line. Bill or remove them before switching to period-total reporting, or use a new configuration.",
+        "unattributedEntries": "A client assigned to this contract still has unbilled usage entries for this service that are not attributed to a contract line. Bill or attribute them before switching to period-total reporting.",
         "boundaryLoadFailed": "Could not load the effective boundary."
       },
       "effectiveFrom": "Measurement change effective from"
