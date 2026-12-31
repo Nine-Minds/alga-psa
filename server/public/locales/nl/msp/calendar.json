@@ -7,8 +7,6 @@
         "description": "Verbind uw persoonlijke Google- of Microsoft-kalender om uw toegewezen planningsitems te synchroniseren. Evenementen die u in Alga aanmaakt, verschijnen in uw externe kalender wanneer u eraan bent toegewezen."
       },
       "buttons": {
-        "googleCalendar": "Google Calendar",
-        "outlookCalendar": "Outlook-kalender",
         "addGoogleCalendar": "Google Calendar toevoegen",
         "addOutlookCalendar": "Outlook-kalender toevoegen"
       },
@@ -107,6 +105,9 @@
       },
       "errors": {
         "notAuthorized": "Deze agendaprovider heeft de OAuth-autorisatie nog niet voltooid. Open de instellingen, klik op Autoriseren en synchroniseer opnieuw."
+      },
+      "connection": {
+        "description": "Hoe deze agenda is verbonden, in welke richting deze synchroniseert en wanneer dat voor het laatst gebeurde."
       }
     },
     "sync": {

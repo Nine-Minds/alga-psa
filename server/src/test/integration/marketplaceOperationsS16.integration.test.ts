@@ -43,7 +43,7 @@ import {
   type MarketplaceReaderRequest,
   type MarketplaceReaderResponse,
 } from '@ee/lib/integrations/marketplace';
-import { wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { ensureTestAppRole, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
@@ -236,6 +236,7 @@ describeDb('T016: Marketplace Sync Health & Billing Issue Queue (Real PostgreSQL
     mergedMigrationsDir = buildMergedCeEeMigrationsDir();
     const admin = await createAdminKnex('postgres');
     try {
+      await ensureTestAppRole(admin);
       await admin.raw(`CREATE DATABASE "${databaseName}"`);
     } finally {
       await admin.destroy();

@@ -80,13 +80,13 @@ export default function CoManagedDelegatedAdministration({ relationshipId, onCha
     : t('coManaged.delegation.userProfile', { defaultValue: 'User profile' });
 
   const columns: ColumnDefinition<Grant>[] = [
-    { title: t('coManaged.delegation.technician', { defaultValue: 'Technician' }), dataIndex: 'principalName', sortable: false,
+    { title: t('coManaged.delegation.technician', { defaultValue: 'Technician' }), dataIndex: 'principalName', kind: 'person', sortable: false,
       render: (_v, row) => 'principalName' in row ? row.principalName : '—' },
-    { title: t('coManaged.delegation.operation', { defaultValue: 'Can edit' }), dataIndex: 'operation', sortable: false,
+    { title: t('coManaged.delegation.operation', { defaultValue: 'Can edit' }), dataIndex: 'operation', kind: 'text', keep: 2, sortable: false,
       render: (_v, row) => operationName(row.operation as Operation) },
-    { title: t('coManaged.delegation.target', { defaultValue: 'Record' }), dataIndex: 'targetId', id: 'label', sortable: false,
+    { title: t('coManaged.delegation.target', { defaultValue: 'Record' }), dataIndex: 'targetId', kind: 'name', keep: 1, id: 'label', sortable: false,
       render: (_v, row) => row.available && 'label' in row ? row.label : t('coManaged.delegation.unavailable', { defaultValue: 'No longer available' }) },
-    { title: t('coManaged.delegation.actions', { defaultValue: 'Actions' }), dataIndex: 'grantId', id: 'actions', sortable: false,
+    { title: t('coManaged.delegation.actions', { defaultValue: 'Actions' }), dataIndex: 'grantId', kind: 'actions', id: 'actions', sortable: false,
       render: (_v, row) => screen?.side === 'customer'
         ? <Button id={`co-managed-delegation-revoke-${row.grantId}`} variant="outline" size="sm" onClick={() => void revoke(row)}>
             {t('coManaged.delegation.revoke', { defaultValue: 'Revoke' })}</Button>

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
   handleTeamsBotActivity,
@@ -78,6 +78,11 @@ vi.mock('@alga-psa/db', () => ({
     tenantJoin: (q: any, t: string, _l?: any, _r?: any, o: any = {}) =>
       o?.type === 'left' ? (q.leftJoin?.(t) ?? q) : (q.join?.(t) ?? q),
   }),
+}));
+
+const getTeamsBrandNameForTenantMock = vi.hoisted(() => vi.fn(async () => 'AlgaPSA'));
+vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/resolveTeamsBrandName', () => ({
+  getTeamsBrandNameForTenant: getTeamsBrandNameForTenantMock,
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -340,6 +345,36 @@ describe('teamsBotHandler', () => {
     expect(help.attachments?.[0]?.content.text).toContain('approve approval <n>');
     expect(help.attachments?.[0]?.content.text).toContain('new ticket <title>');
     expect(help.metadata?.commandId).toBe('help');
+  });
+
+  describe('with the tenant\'s own app name', () => {
+    beforeEach(() => {
+      getTeamsBrandNameForTenantMock.mockResolvedValue('Contoso IT Desk');
+    });
+    afterEach(() => {
+      getTeamsBrandNameForTenantMock.mockResolvedValue('AlgaPSA');
+    });
+
+    it('uses it in the welcome, help and sign-in texts, looked up once per activity', async () => {
+      const help = await handleTeamsBotActivity(buildPersonalMessageActivity('help'), { tenantIdHint: 'tenant-1' });
+      expect(help.text).toBe('Contoso IT Desk is ready in Teams. Try one of these commands:');
+      expect(getTeamsBrandNameForTenantMock).toHaveBeenCalledExactlyOnceWith('tenant-1');
+
+      resolveTeamsLinkedUserMock.mockResolvedValue({ status: 'not_found', tenantId: 'tenant-1', message: 'No link.' });
+      const signIn = await handleTeamsBotActivity(buildPersonalMessageActivity('my tickets'), { tenantIdHint: 'tenant-1' });
+      expect(JSON.stringify(signIn)).toContain('Contoso IT Desk');
+      expect(JSON.stringify([help, signIn])).not.toContain('AlgaPSA');
+    });
+
+    it('changes no command', async () => {
+      const help = await handleTeamsBotActivity(buildPersonalMessageActivity('help'), { tenantIdHint: 'tenant-1' });
+      getTeamsBrandNameForTenantMock.mockResolvedValue('AlgaPSA');
+      const unbranded = await handleTeamsBotActivity(buildPersonalMessageActivity('help'), { tenantIdHint: 'tenant-1' });
+
+      expect(help.attachments).toEqual(unbranded.attachments);
+      expect(help.suggestedActions).toEqual(unbranded.suggestedActions);
+      expect(unbranded.text).toBe('AlgaPSA is ready in Teams. Try one of these commands:');
+    });
   });
 
   it('T257/T258: unsupported commands return recoverable help guidance instead of a dead end', async () => {

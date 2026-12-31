@@ -32,6 +32,7 @@ export const AMP_AUXILIARY_TABLES = [
   'package_diagnostics',
   'attachments',
   'exclusions',
+  'protected_files',
 ] as const;
 
 export const AMP_MANIFEST_TABLE = 'amp_manifest' as const;
@@ -297,6 +298,10 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
   exclusions: [
     'package_record_id', 'entity_type', 'entity_package_record_id', 'reason', 'detail',
   ],
+  protected_files: [
+    'package_record_id', 'file_id', 'conversation_id', 'audience', 'ticket_source_record_id', 'ticket_package_record_id',
+    'message_source_record_id', 'file_name', 'media_type', 'sha256', 'size',
+  ],
 } as const;
 
 /**
@@ -383,6 +388,14 @@ export const AMP_ENTITY_REFERENCES: Record<
   ],
 };
 
+/** Who may read the conversation a protected file came from. */
+export const AMP_PROTECTED_FILE_AUDIENCES = ['organization_private', 'shared_it'] as const;
+/** Who may read a document or a folder, from the widest to the narrowest. */
+export const AMP_DOCUMENT_AUDIENCES = ['requester', 'shared_it', 'organization_private'] as const;
+export type AmpDocumentAudience = (typeof AMP_DOCUMENT_AUDIENCES)[number];
+/** Every `protected_files` record id starts with this, and no record of any other table may. */
+export const AMP_PROTECTED_FILE_ID_PREFIX = 'protected-file:';
+
 export const AMP_DIAGNOSTIC_SEVERITIES = ['info', 'warning'] as const;
 
 /**
@@ -428,10 +441,10 @@ export const AMP_COST_ERROR_EXTENSION_KEY = '__cost_error';
 export const AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY = '__billing_frequency_text';
 
 /** Business-bearing rows protected by the canonical content digest. */
-export const AMP_CONTENT_TABLES = [...AMP_ENTITY_TABLES, 'attachments', 'exclusions', 'custom_field_values', 'external_identifiers'] as const;
+export const AMP_CONTENT_TABLES = [...AMP_ENTITY_TABLES, 'attachments', 'exclusions', 'custom_field_values', 'external_identifiers', 'protected_files'] as const;
 
-/** Polymorphic association targets are canonical records, never other association edges. */
-export const AMP_LINK_TARGETS: readonly AmpEntityType[] = AMP_ENTITY_TABLES.filter(entity => !['asset_links', 'document_links', 'tag_links', 'tag_references'].includes(entity));
+/** Polymorphic association targets are canonical records, never other association edges or an entry of the audit log. */
+export const AMP_LINK_TARGETS: readonly AmpEntityType[] = AMP_ENTITY_TABLES.filter(entity => !['asset_links', 'document_links', 'tag_links', 'tag_references', 'audit_entries'].includes(entity));
 /** The kinds of record a tag can be on. */
 export const AMP_TAG_TARGETS: readonly AmpEntityType[] = ['organizations', 'contacts', 'tickets', 'projects', 'work_items', 'workflow_forms', 'documents', 'knowledge_articles'];
 export const AMP_POLYMORPHIC_REFERENCES: Partial<Record<AmpEntityType, {

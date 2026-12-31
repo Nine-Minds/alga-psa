@@ -3,8 +3,7 @@
 import { Asset, type AssetStatusKind } from '@alga-psa/types';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
-import { PlusCircle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { portalAssetStatusLabel, portalAssetStatusVariant } from './portalAssetStatus';
 
@@ -194,14 +193,12 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
 
       {onCreateTicket && (
         <div className="flex justify-end">
-          <Button
+          <CreateButton
             id="asset-details-create-ticket"
             variant="default"
             onClick={() => onCreateTicket(asset)}
-          >
-            <PlusCircle className="h-4 w-4 mr-2" />
-            {t('devices.createTicket', 'Create ticket')}
-          </Button>
+            label={t('devices.createTicket', 'Add ticket')}
+          />
         </div>
       )}
     </div>

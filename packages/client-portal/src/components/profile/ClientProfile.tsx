@@ -243,7 +243,7 @@ export function ClientProfile() {
               onValueChange={setTimezone}
             />
           </SettingsField>
-          <FormActions id="profile" saveId="save-profile-button" mode="edit" onSave={handleSave} className="justify-start" />
+          <FormActions id="profile" saveId="save-profile-button" mode="edit" onSave={handleSave} />
           <SettingsPart title={tCommon('language.preference.label')} help={tCommon('language.preference.helper')}>
             <LanguagePreference
               label=""

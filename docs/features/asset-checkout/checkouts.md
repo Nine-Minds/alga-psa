@@ -83,7 +83,7 @@ Use the filters to narrow it:
 - **Acceptance**: the acceptance states described in [Acceptance](./acceptance.md).
 - **Checked out from** and **Checked out to**: a date range.
 
-Columns show the item, holder, client, who checked it out and when, due date, check-in date, acceptance, source and note. If some columns are hidden, select **Show all**.
+Columns show the item, holder, client, who checked it out and when, due date, check-in date, acceptance, source and note. If some columns are hidden, select the button with their number, such as **+3**, at the right end of the header row.
 
 **Export CSV** downloads exactly what you have filtered, not just the page you are on, as `checkouts-` followed by today's date. The file uses readable names and dates and has no internal IDs. An export holds at most 5,000 rows, newest first; when the filters match more, you are told how many were left out, so narrow the filters and export again.
 

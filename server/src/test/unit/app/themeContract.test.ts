@@ -661,7 +661,6 @@ const LITERAL_BASELINE = new Map<string, number>([
   ['packages/clients/src/components/clients/command-center/PulseCards.tsx', 2],
   ['packages/notifications/src/components/NotificationDetailView.tsx', 1],
   ['packages/notifications/src/components/NotificationItem.tsx', 1],
-  ['packages/projects/src/components/ProjectDetail.tsx', 2],
   ['packages/projects/src/components/TaskCard.tsx', 2],
   ['packages/projects/src/components/TaskListView.tsx', 4],
   ['packages/projects/src/components/project-templates/TemplateEditor.tsx', 1],
@@ -673,7 +672,6 @@ const LITERAL_BASELINE = new Map<string, number>([
   ['packages/ui/src/components/ColorPicker.tsx', 32],
   ['packages/ui/src/editor/EmojiSuggestion.tsx', 1],
   ['packages/ui/src/editor/MentionSuggestion.tsx', 1],
-  ['packages/user-activities/src/components/filters/ActivitiesTableFilters.tsx', 1],
   ['server/src/components/keyboard-shortcuts/KeyboardShortcutsPanel.tsx', 6],
   ['server/src/components/settings/general/ClientPortalSettings.tsx', 6]
 ]);

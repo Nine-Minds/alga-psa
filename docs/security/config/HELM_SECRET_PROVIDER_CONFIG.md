@@ -237,6 +237,7 @@ helm template alga-psa ./helm -f values.yaml --debug
 1. **Vault connection errors**
    - Check `VAULT_ADDR` is accessible from cluster
    - Verify `VAULT_TOKEN` has correct permissions
+   - With `vaultAgent.injectToken` on, the app uses the agent's token instead. Check that the agent's Vault role has every permission the app needs, and that `/vault/secrets/token` exists and is not empty. A missing or empty file fails each request with an error that names the file
    - Ensure vault paths exist
 
 2. **Missing environment variables**

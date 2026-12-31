@@ -23,6 +23,7 @@ const ROLE_NAME = 'Client Admin Role Text';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('@alga-psa/ui', () => ({
@@ -31,6 +32,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, fallback?: string | { defaultValue?: string }) =>
       typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key,
@@ -120,6 +122,9 @@ const user = {
   is_inactive: false,
   last_login_at: null,
 };
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('UserManagementSettings actions column', () => {
   beforeEach(() => {

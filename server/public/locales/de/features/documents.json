@@ -14,7 +14,8 @@
     "visibleInPortal": "Im Kundenportal sichtbar",
     "hiddenFromPortal": "Im Kundenportal ausgeblendet",
     "folderPathPlaceholder": "{{folder}} oder {{nested}}",
-    "unsaved": "nicht gespeichert"
+    "unsaved": "nicht gespeichert",
+    "addFolder": "Ordner hinzufügen"
   },
   "title": "Dokumente",
   "noDocuments": "Keine Dokumente angehängt",
@@ -28,7 +29,7 @@
   "downloadToPlay": "Zum Abspielen herunterladen",
   "delete": "Löschen",
   "previewUnavailable": "Vorschau nicht verfügbar",
-  "newDocument": "Neues Dokument",
+  "newDocument": "Dokument hinzufügen",
   "uploadFile": "Datei hochladen",
   "deleteTitle": "Dokument löschen",
   "deleteMessage": "Möchten Sie \"{{name}}\" wirklich löschen? Dieser Vorgang kann nicht rückgängig gemacht werden.",
@@ -267,9 +268,9 @@
     "no": "Nein",
     "feedbackThanks": "Vielen Dank für Ihr Feedback!",
     "feedbackError": "Fehler beim Senden des Feedbacks",
-    "filterByTags": "Nach Tags filtern...",
     "showCategories": "Kategorien anzeigen",
-    "collapseCategories": "Kategorien einklappen"
+    "collapseCategories": "Kategorien einklappen",
+    "tags": "Tags"
   },
   "visibility": {
     "cascadeTitle": "Dokumentensichtbarkeit aktualisieren",
@@ -439,7 +440,7 @@
     "limitDownloads": "Downloads begrenzen",
     "maxDownloadsPlaceholder": "Max. Downloads",
     "create": "Link erstellen",
-    "createNew": "Neuen Freigabelink erstellen"
+    "createNew": "Freigabelink hinzufügen"
   },
   "offlineManualSave": "Offline — manuelles Speichern"
 }

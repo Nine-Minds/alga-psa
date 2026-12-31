@@ -14,7 +14,6 @@
       "selectAllExplanation": "Selecione grupos principais ou linhas individuais para controlar a geração de faturas.",
       "filterPlaceholder": "Filtrar por cliente",
       "dateRange": "Janela de fatura",
-      "search": "Aplicar",
       "groupedPreviewUnavailable": "A visualização oferece suporte a seleções agrupadas; direto \"Gerar a partir da visualização\" permanece apenas como seleção única.",
       "selectionHintCombined": "1 fatura se o pai for selecionado",
       "selectionHintSeparate": "Selecione os itens individualmente",
@@ -322,12 +321,10 @@
       "notYetDue": "Ainda não devido"
     },
     "filters": {
-      "title": "Filtros",
       "windowOpen": "Janela aberta",
       "charge": "Cobrar",
       "currency": "Moeda",
-      "any": "qualquer",
-      "clear": "Limpar",
+      "any": "Qualquer",
       "countSummary": "Grupo(s) {{groups}} · Item(s) de linha {{obligations}}"
     },
     "lateTime": {
@@ -682,7 +679,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Períodos de serviço recorrentes",
     "description": "Revise as janelas de cobertura de faturas recorrentes para uma linha de contrato do cliente, resolva os motivos pelos quais o trabalho está ou não vencido e inspecione o histórico faturado vinculado às linhas de detalhes da fatura.",
     "fields": {
       "scheduleSelect": "Escolha um horário",
@@ -828,12 +824,9 @@
     }
   },
   "billingCycles": {
-    "title": "Ciclos de cobrança",
-    "tooltip": "Configure programações de faturamento de clientes e visualize as janelas de fatura criadas para serviços recorrentes de cadência de cliente.",
-    "description": "As programações de faturamento do cliente definem janelas de fatura para linhas recorrentes faturadas na programação de faturamento do cliente. As linhas de aniversário de contrato podem seguir sua própria cadência e não são visualizadas aqui.",
+    "description": "As programações de faturamento do cliente definem janelas de fatura para linhas recorrentes faturadas na programação de faturamento do cliente. Um perfil de faturamento pode ter o seu próprio ciclo; esta lista mostra aquele em que o perfil padrão do cliente é faturado. As linhas de aniversário de contrato podem seguir sua própria cadência e não são visualizadas aqui.",
     "searchPlaceholder": "Pesquisar clientes...",
     "dateRange": "Período do ciclo de faturamento",
-    "search": "Procurar",
     "loading": "Carregando ciclos de faturamento",
     "errors": {
       "loadFailed": "Falha ao buscar dados. Por favor, tente novamente mais tarde."
@@ -1150,7 +1143,6 @@
     }
   },
   "templates": {
-    "title": "Layouts de fatura",
     "columns": {
       "templateName": "Nome do modelo",
       "type": "Tipo",
@@ -1168,7 +1160,7 @@
       "setDefault": "Definir como padrão",
       "delete": "Excluir",
       "openMenu": "Abrir menu",
-      "create": "Criar novo layout"
+      "create": "Novo layout"
     },
     "loading": "Carregando layouts de fatura",
     "values": {
@@ -1444,7 +1436,6 @@
       "descriptionOptional": "Descrição (optional)"
     },
     "placeholders": {
-      "amount": "Insira o valor",
       "prepaymentDescription": "Pré-pagamento para serviços futuros"
     },
     "errors": {
@@ -1474,7 +1465,6 @@
     }
   },
   "hub": {
-    "title": "Faturamento",
     "tabs": {
       "generate": "Gerar",
       "drafts": "Rascunhos",
@@ -1971,7 +1961,7 @@
         "defaultLabel": "Anexo",
         "title": "Título",
         "items": "Itens",
-        "add": "Adicionar",
+        "add": "Adicionar anexo",
         "empty": "Nenhum anexo definido."
       },
       "media": {
@@ -3428,10 +3418,10 @@
       "pipeline": {
         "title": "Pipeline de transformação",
         "description": "As operações são executadas de cima para baixo.",
-        "addFilter": "+ Filtro",
-        "addSort": "+ Ordenação",
-        "addGroup": "+ Grupo",
-        "addAggregate": "+ Agregação",
+        "addFilter": "Adicionar filtro",
+        "addSort": "Adicionar ordenação",
+        "addGroup": "Adicionar grupo",
+        "addAggregate": "Adicionar agregação",
         "empty": "Adicione operações para criar o pipeline de transformação.",
         "moveUp": "Mover {{operation}} para cima",
         "moveDown": "Mover {{operation}} para baixo",
@@ -3450,13 +3440,13 @@
         "sortKey": "Chave de ordenação {{index}}",
         "remove": "Remover",
         "direction": "Direção",
-        "addSortKey": "+ Chave de ordenação",
+        "addSortKey": "Adicionar chave de ordenação",
         "groupField": "Campo de agrupamento",
         "groupLabel": "Rótulo (opcional)",
         "aggregation": "Agregação {{index}}",
         "outputId": "ID de saída",
         "operation": "Operação",
-        "addAggregation": "+ Agregação"
+        "addAggregation": "Adicionar agregação"
       },
       "output": {
         "title": "Visualização da saída",
@@ -3566,7 +3556,7 @@
       },
       "columns": {
         "title": "Colunas da tabela",
-        "add": "+ Coluna",
+        "add": "Adicionar coluna",
         "quickAdd": "Adição rápida:",
         "newColumnHeader": "Nova coluna",
         "empty": "Nenhuma coluna definida. Adicione pelo menos uma coluna.",
@@ -3580,13 +3570,13 @@
         "type": "Tipo",
         "width": "Largura",
         "stackedLines": "Linhas empilhadas",
-        "addLine": "+ Linha",
+        "addLine": "Adicionar linha",
         "clearLines": "Linha única",
         "stackedLinesHint": "Cada linha não vazia é exibida em sua própria linha. Quando todas as linhas estão vazias, é exibida a chave de vinculação da coluna indicada acima.",
         "removeLine": "Remover a linha {{index}}",
         "valueLabels": "Texto dos valores",
-        "addKnownValues": "+ Valores conhecidos",
-        "addValueLabel": "+ Valor",
+        "addKnownValues": "Adicionar valores conhecidos",
+        "addValueLabel": "Adicionar valor",
         "valueLabelsHint": "Escolha as palavras impressas para um valor, por exemplo true → Incluído. Um rótulo vazio não imprime nada.",
         "valueLabelKey": "Valor",
         "valueLabelKeyPlaceholder": "true",
@@ -3690,7 +3680,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Documento",
     "title": "Layouts de {{type}}",
-    "description": "Crie os layouts usados para gerar PDFs e pré-visualizações de {{type}}.",
     "availableLayouts": "Layouts disponíveis",
     "actions": {
       "newLayout": "Novo layout",

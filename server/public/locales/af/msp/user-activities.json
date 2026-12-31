@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Prioriteit",
       "dueDate": "Sperdatum",
+      "client": "Kliënt",
+      "assignee": "Toegewysde persoon",
+      "boardOrProject": "Bord / projek",
+      "created": "Geskep",
       "actions": "Aksies"
     },
     "values": {
@@ -67,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Voeg aktiwiteit by",
-      "addButton": "Voeg by",
+      "addButton": "Voeg aktiwiteit by",
       "markDone": "Merk as voltooi",
       "markNotDone": "Merk as oop",
       "convertToTicket": "Skakel om na ’n ondersteuningskaartjie",
@@ -250,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Soek take...",
-        "filters": "Filters",
         "refresh": "Verfris",
         "sortBy": "Sorteer volgens:",
         "sortOptions": {
@@ -290,7 +293,6 @@
       "title": "Kennisgewings",
       "actions": {
         "refresh": "Verfris",
-        "reset": "Stel terug",
         "viewAll": "Bekyk alles"
       },
       "ariaLabels": {
@@ -311,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Kategorie",
-          "categoryPlaceholder": "Kies kategorie...",
           "allCategories": "Alle kategorieë",
           "categories": {
             "tickets": "Ondersteuningskaartjies",
@@ -347,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Tipes:",
       "tickets": "Ondersteuningskaartjies:",
       "tasks": "Take:",
       "priority": "Prioriteit",
@@ -355,12 +355,8 @@
       "dueDate": "Sperdatum",
       "showClosed": "Wys geslote items",
       "client": "Kliënt",
-      "dueDateShort": "Sperdatum",
       "createdShort": "Geskep",
       "tags": "Etikette",
-      "tagsSelected": "Etikette: {{count}}",
-      "tasksCompact": "Take",
-      "ticketsCompact": "Ondersteuningskaartjies",
       "opportunityScope": "Werk aan verkoopsgeleenthede"
     },
     "activityTypeOptions": {
@@ -370,26 +366,10 @@
       "workflowTask": "Werkvloeitake"
     },
     "placeholders": {
-      "allBoards": "Alle borde",
-      "allStatuses": "Alle statusse",
-      "allProjects": "Alle projekte",
-      "allPriorities": "Alle prioriteite",
-      "selectPriority": "Kies prioriteit...",
       "search": "Soek aktiwiteite...",
       "searchBoards": "Soek borde...",
       "searchStatuses": "Soek statusse...",
-      "searchProjects": "Soek projekte...",
-      "allClients": "Alle kliënte",
-      "fromDateShort": "Vanaf",
-      "projectTaskTags": "Filtreer taaketikette...",
-      "ticketTags": "Filtreer etikette vir ondersteuningskaartjies...",
-      "toDateShort": "Tot"
-    },
-    "actions": {
-      "reset": "Stel terug",
-      "clearClient": "Vee kliëntfilter uit",
-      "clearDueDate": "Vee sperdatumfilter uit",
-      "clearCreatedDate": "Vee filter vir skeppingsdatum uit"
+      "searchProjects": "Soek projekte..."
     },
     "statusClosedSuffix": " (gesluit)",
     "summary": {
@@ -414,6 +394,15 @@
       "assigned": "Toegewysde verkoopstappe",
       "owned": "Stappe vir eie verkoopsgeleenthede",
       "all": "Stappe (albei opsies)"
+    },
+    "names": {
+      "types": "Tipes",
+      "ticketStatus": "Ondersteuningskaartjiestatus",
+      "ticketTags": "Etikette vir ondersteuningskaartjies",
+      "taskTags": "Taaketikette",
+      "allTypes": "Alle tipes",
+      "board": "Bord",
+      "project": "Projek"
     }
   },
   "actions": {

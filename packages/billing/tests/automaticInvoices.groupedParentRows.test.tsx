@@ -46,6 +46,7 @@ vi.mock('next/navigation', () => ({
     push: mockNavigateToUsage,
     replace: vi.fn(),
   }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -154,8 +155,10 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
   Input: ({ containerClassName: _containerClassName, ...props }: any) => <input {...props} />,
 }));
 
-vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
-  DateRangePicker: () => <div data-testid="date-range-picker" />,
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({
+  DatePicker: ({ label, onChange }: any) => (
+    <button type="button" onClick={() => onChange(new Date(2026, 1, 1))}>{label}</button>
+  ),
 }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ variant: _variant, ...props }: any) => <div {...props}>{props.children}</div>,
@@ -202,6 +205,9 @@ vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({
 const { default: AutomaticInvoices } = await import(
   '../src/components/billing-dashboard/AutomaticInvoices'
 );
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('AutomaticInvoices grouped parent rows', () => {
   afterEach(() => {
@@ -635,7 +641,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       fireEvent.change(screen.getByPlaceholderText('Filter by client'), { target: { value: 'Other client' } });
       // The filter is applied by the server, so the debounced value is sent as clientName.
       mockGetAvailableRecurringDueWork.mockClear();
-      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
       expect(mockGetAvailableRecurringDueWork).toHaveBeenCalledWith(
         expect.objectContaining({ page: 1, clientName: 'Other client' }),
       );
@@ -660,12 +666,12 @@ describe('AutomaticInvoices grouped parent rows', () => {
       fireEvent.change(screen.getByPlaceholderText('Filter by client'), { target: { value: 'Acme Co' } });
       // The debounce commits the new filter (and clears stale selection) before
       // the filtered rows reload, so select again once the reload has settled.
-      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
       const filteredCheckbox = document.getElementById('select-parent-group:client-1:2026-03-01:2026-04-01') as HTMLInputElement;
       expect(filteredCheckbox).not.toBeNull();
       fireEvent.click(filteredCheckbox);
       expect(filteredCheckbox).toBeChecked();
-      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
       expect(filteredCheckbox).toBeChecked();
       expect(new URL(window.location.href).searchParams.get('automaticClientFilter')).toBe('Acme Co');
       expect(new URL(window.location.href).searchParams.get('tab')).toBe('invoicing');
@@ -697,7 +703,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       expect(initialCheckbox).toBeChecked();
       expect(screen.getByRole('button', { name: 'Preview selected' })).toBeEnabled();
 
-      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
       const reloadedCheckbox = document.getElementById('select-parent-group:client-1:2026-03-01:2026-04-01') as HTMLInputElement;
       expect(reloadedCheckbox).not.toBeNull();
       expect(reloadedCheckbox).toBeChecked();
@@ -1030,7 +1036,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     totalPages: Math.max(1, Math.ceil(total / 10)),
   });
 
-  it('date-filter Apply shows the loading skeleton immediately (R001)', async () => {
+  it('a new date shows the loading skeleton immediately (R001)', async () => {
     const initial = deferred();
     const reload = deferred();
     mockGetAvailableRecurringDueWork
@@ -1047,7 +1053,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     });
     expect(screen.getByTestId('automatic-invoices-due-work-region')).toHaveAttribute('aria-busy', 'false');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    fireEvent.click(screen.getByRole('button', { name: 'From date' }));
 
     expect(screen.getByTestId('billing-table-skeleton')).toBeInTheDocument();
     expect(screen.getByTestId('automatic-invoices-due-work-region')).toHaveAttribute('aria-busy', 'true');
@@ -1165,7 +1171,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     expect(screen.getByTestId('recurring-materialization-gap-panel')).toBeInTheDocument();
     expect(screen.getByText('Gap Client')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    fireEvent.click(screen.getByRole('button', { name: 'From date' }));
 
     expect(screen.getByTestId('billing-table-skeleton')).toBeInTheDocument();
     expect(screen.queryByText('Acme Co')).not.toBeInTheDocument();
@@ -1189,7 +1195,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       expect(screen.getByText('Acme Co')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    fireEvent.click(screen.getByRole('button', { name: 'From date' }));
     expect(screen.getByTestId('billing-table-skeleton')).toBeInTheDocument();
 
     await act(async () => {
@@ -1225,7 +1231,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
         expect(screen.getByText('Acme Co')).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+      fireEvent.click(screen.getByRole('button', { name: 'From date' }));
       expect(screen.getByTestId('billing-table-skeleton')).toBeInTheDocument();
 
       await act(async () => {
@@ -1258,7 +1264,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     });
     expect(screen.getByTestId('automatic-invoices-due-work-region')).toHaveAttribute('aria-busy', 'false');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    fireEvent.click(screen.getByRole('button', { name: 'From date' }));
     expect(screen.getByTestId('billing-table-skeleton')).toBeInTheDocument();
     expect(screen.getByTestId('automatic-invoices-due-work-region')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('status')).toHaveTextContent('Loading invoice candidates.');
@@ -1293,10 +1299,10 @@ describe('AutomaticInvoices grouped parent rows', () => {
       params: {periodStart: '2026-02-01', periodEnd: '2026-02-28'}, usageServicePeriodStatuses: [usageStatus]} as any);
     mockUpsertUsagePeriodTotal.mockResolvedValueOnce({total: {quantity: 12, revision: 1}});
     await openSelectedPreview();
-    const quantity = await screen.findByRole('spinbutton', {name: 'Period count for Reported seats'});
+    const quantity = await screen.findByRole('textbox', {name: 'Period count for Reported seats'});
     await user.clear(quantity);
     await user.type(quantity, '12');
-    expect(quantity).toHaveValue(12);
+    expect(quantity).toHaveValue('12');
     await user.click(screen.getByRole('button', {name: 'common:actions.save'}));
     await waitFor(() => expect(mockUpsertUsagePeriodTotal).toHaveBeenCalledWith(expect.objectContaining({
       client_id: 'client-1', client_contract_line_id: 'line-1', config_id: 'config-1', quantity: 12, request_id: expect.any(String),
@@ -1310,7 +1316,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
       usageServicePeriodStatuses: [{...usageStatus, status: 'calculation_error', quantity: 4}]} as any);
     await openSelectedPreview();
     expect(await screen.findByTestId('preview-calculation-diagnostics')).toHaveTextContent('Reported seats: 2026-02-01 to 2026-02-28');
-    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', {name: /Period count/})).not.toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'Generate invoice'})).toBeDisabled();
   });
   it.each(['billable', 'explicit_zero', 'minimum_raised_zero'])('corrects a reported %s total with the displayed revision and re-previews', async status => {
@@ -1322,10 +1328,10 @@ describe('AutomaticInvoices grouped parent rows', () => {
     });
     mockUpsertUsagePeriodTotal.mockResolvedValueOnce({total: {quantity: 7, revision: 4}});
     await openSelectedPreview();
-    const quantity = await screen.findByRole('spinbutton', {name: 'Period count for Reported seats'});
+    const quantity = await screen.findByRole('textbox', {name: 'Period count for Reported seats'});
     await user.clear(quantity);
     await user.type(quantity, '7');
-    expect(quantity).toHaveValue(7);
+    expect(quantity).toHaveValue('7');
     await user.click(screen.getByRole('button', {name: 'Save correction'}));
     await waitFor(() => expect(mockUpsertUsagePeriodTotal).toHaveBeenCalledWith(expect.objectContaining({quantity: 7, expected_revision: 3, request_id: expect.any(String)})));
     expect(mockUpsertUsagePeriodTotal).toHaveBeenCalledTimes(1);

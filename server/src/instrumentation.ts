@@ -40,6 +40,9 @@ export async function register() {
     try {
       await import('@alga-psa/conversations/server');
       await import('@alga-psa/tickets/lib/conversations/registerTicketConversationAccess');
+      const { registerConversationNotificationDispatcher } = await import('@alga-psa/conversations/server');
+      const { dispatchConversationNotification } = await import('./lib/notifications/conversationNotificationDelivery');
+      registerConversationNotificationDispatcher(dispatchConversationNotification);
     } catch (error) {
       console.error('Failed to register ticket conversations:', error);
     }
@@ -67,6 +70,11 @@ export async function register() {
       await import('@alga-psa/co-managed/attachmentExport');
     } catch (error) {
       console.error('Failed to register the conversation file export reader:', error);
+    }
+    try {
+      await import('@alga-psa/conversations/files/exportSource');
+    } catch (error) {
+      console.error('Failed to register the ticket conversation file export reader:', error);
     }
 
     try {

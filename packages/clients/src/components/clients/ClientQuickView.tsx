@@ -133,6 +133,10 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   const [isQuickAddTicketOpen, setIsQuickAddTicketOpen] = useState(false);
   const [isLocationsDialogOpen, setIsLocationsDialogOpen] = useState(initialPanel === 'locations');
   const [locationsRefreshKey, setLocationsRefreshKey] = useState(0);
+  const [activeTab, setActiveTab] = useState('details');
+  // The default group shows on both tabs; a change on one makes the other read again.
+  const [contactGroupsRevision, setContactGroupsRevision] = useState(0);
+  const handleContactGroupsChanged = () => setContactGroupsRevision((prev) => prev + 1);
   const [inboundEmailDomains, setInboundEmailDomains] = useState<Array<{ id: string; domain: string; auto_create_contacts: boolean }>>([]);
   const [inboundDomainDraft, setInboundDomainDraft] = useState('');
   const [isInboundDomainBusy, setIsInboundDomainBusy] = useState(false);
@@ -1141,6 +1145,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 onTagsChange={setTags}
                 onManageLocations={() => setIsLocationsDialogOpen(true)}
                 onSave={handleSave}
+                contactGroupsRevision={contactGroupsRevision}
+                onContactGroupsChanged={handleContactGroupsChanged}
+                onOpenContactGroups={() => setActiveTab('contact-groups')}
                 onAddTicket={() => setIsQuickAddTicketOpen(true)}
                 renderSurveySummaryCard={renderSurveySummaryCard}
               />
@@ -1150,11 +1157,16 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
             label: t('clientDetails.contactGroupsTab', { defaultValue: 'Contact groups' }),
             content: (
               <Suspense fallback={<Spinner size="sm" />}>
-                <ClientContactGroupsTab clientId={editedClient.client_id} />
+                <ClientContactGroupsTab
+                  clientId={editedClient.client_id}
+                  revision={contactGroupsRevision}
+                  onChanged={handleContactGroupsChanged}
+                />
               </Suspense>
             ),
           }]}
-          defaultTab="details"
+          value={activeTab}
+          onTabChange={setActiveTab}
         />
 
         {renderQuickAddTicket({

@@ -45,7 +45,6 @@
   "sell": {
     "expirationLabel": "Wygaśnięcie (opcjonalnie)",
     "hoursLabel": "Godziny",
-    "hoursPlaceholder": "np. 10",
     "hoursRequired": "Podaj liczbę godzin.",
     "invoiceError": "Nie udało się utworzyć faktury zakupu pakietu.",
     "noServices": "Brak dostępnych usług",

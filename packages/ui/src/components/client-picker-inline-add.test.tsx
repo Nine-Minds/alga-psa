@@ -103,7 +103,7 @@ describe('ClientPicker', () => {
 
     openPicker();
 
-    const addButton = screen.getByRole('button', { name: /add new client/i });
+    const addButton = screen.getByRole('button', { name: /new client/i });
     expect(addButton).toBeTruthy();
     expect(addButton.previousElementSibling?.className).toContain('border-t');
   });
@@ -113,7 +113,7 @@ describe('ClientPicker', () => {
 
     openPicker();
 
-    expect(screen.queryByRole('button', { name: /\+ add new client/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /new client/i })).toBeNull();
   });
 
   it('T020: clicking add button calls onAddNew and closes the dropdown', () => {
@@ -121,12 +121,12 @@ describe('ClientPicker', () => {
     renderPicker({ onAddNew });
 
     openPicker();
-    expect(screen.getByRole('button', { name: /add new client/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /new client/i })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /add new client/i }));
+    fireEvent.click(screen.getByRole('button', { name: /new client/i }));
 
     expect(onAddNew).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /add new client/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /new client/i })).toBeNull();
   });
 
   it('opens with ArrowDown from the trigger and focuses search', async () => {

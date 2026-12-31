@@ -37,7 +37,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
         String(options?.[name] ?? `{{${name}}}`));
     },
   };
-  return { useTranslation: () => translation };
+  return { useOptionalI18n: () => undefined, useTranslation: () => translation };
 });
 
 vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({

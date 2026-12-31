@@ -45,7 +45,6 @@
   "sell": {
     "expirationLabel": "Expiração (opcional)",
     "hoursLabel": "Horas",
-    "hoursPlaceholder": "ex.: 10",
     "hoursRequired": "Introduza o número de horas.",
     "invoiceError": "Não foi possível criar a fatura de compra do bloco.",
     "noServices": "Nenhum serviço disponível",

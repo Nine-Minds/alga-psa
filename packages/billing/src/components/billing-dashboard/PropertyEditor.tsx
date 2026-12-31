@@ -1,5 +1,7 @@
 import { LayoutBlock } from '@alga-psa/types';
 import styles from './InvoiceDesigner.module.css';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -74,10 +76,11 @@ export const PropertyEditor: React.FC<PropertyEditorProps> = ({ block, onUpdate,
             </label>
             <label className={styles.propertyLabel}>
                 {t('templateDesigner.propertyEditor.fontSize', { defaultValue: 'Font size' })}:
-                <input
-                    type="number"
-                    value={block.styles.fontSize?.replace('px', '') || ''}
-                    onChange={(e) => onUpdate({ styles: { ...block.styles, fontSize: `${e.target.value}px` } })}
+                <NumericInput
+                    maxDecimals={0}
+                    min={1}
+                    value={textToNumber(block.styles.fontSize?.replace('px', ''))}
+                    onChange={(size) => onUpdate({ styles: { ...block.styles, fontSize: `${numberToText(size)}px` } })}
                 />
             </label>
             <label className={styles.propertyLabel}>

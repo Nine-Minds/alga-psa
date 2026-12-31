@@ -270,8 +270,8 @@ describe('ticket contact group (migrated database)', () => {
       const portalUser = await createUser(db, ref.tenant, { user_type: 'client', first_name: 'Ann', last_name: 'Portal' });
       await table('users').where({ user_id: portalUser }).update({ contact_id: fx.ann });
       const option = (portal_blocked_count: number) => [
-        { group_id: fx.approvers, name: 'Approvers', member_count: 2, mailable_count: 2, portal_blocked_count },
-        { group_id: fx.empty, name: 'Nobody yet', member_count: 0, mailable_count: 0, portal_blocked_count: 0 },
+        { group_id: fx.approvers, name: 'Approvers', member_count: 2, mailable_count: 2, portal_blocked_count, is_client_default: false },
+        { group_id: fx.empty, name: 'Nobody yet', member_count: 0, mailable_count: 0, portal_blocked_count: 0, is_client_default: false },
       ];
       // Bob has no portal login, so he is never counted.
       expect(await listTicketContactGroupOptions(fx.acme, fx.board)).toEqual(option(0));

@@ -1,6 +1,13 @@
 import logger from '@alga-psa/core/logger';
+import type { OnlineMeetingArtifactFailure } from '@alga-psa/types';
 import { fetchMicrosoftGraphAppToken } from '../graphAuth';
 import { getMicrosoftGraphBaseUrl } from '../teams/microsoftEndpoints';
+import {
+  classifyGraphArtifactFailure,
+  GraphArtifactRequestError,
+  TRANSCRIPT_ACCESS_DISABLED,
+} from '../meetings/graphArtifactErrors';
+import { fetchGraphTranscriptContent } from '../meetings/graphTranscriptContent';
 import { resolveTeamsMeetingGraphConfig } from '../meetings/meetingConfig';
 
 /**
@@ -21,7 +28,9 @@ import { resolveTeamsMeetingGraphConfig } from '../meetings/meetingConfig';
  *
  * Recording is a per-policy Teams feature that most tenants leave off, so "no
  * artifacts" is the ordinary answer: a 403/404 from Graph means nothing to
- * capture, not a broken integration, and is reported as an empty result.
+ * capture, not a broken integration, and is reported as an empty result. The
+ * exception is the tenant-wide transcript switch: Microsoft names it in the 403,
+ * and it is reported as a failure so an admin can turn it on.
  */
 
 export interface TeamsCallArtifact {
@@ -30,6 +39,12 @@ export interface TeamsCallArtifact {
   contentUrl: string | null;
   createdDateTime: string | null;
   transcriptContent?: string;
+}
+
+export interface FetchTeamsCallArtifactsResult {
+  artifacts: TeamsCallArtifact[];
+  /** What could not be fetched; the caller keeps the artifacts and polls again. */
+  failures: OnlineMeetingArtifactFailure[];
 }
 
 interface GraphArtifactCollection {
@@ -75,7 +90,12 @@ async function fetchArtifactCollection(params: {
     headers: { Authorization: `Bearer ${params.accessToken}` },
   });
 
-  if (response.status === 403 || response.status === 404) {
+  if (response.ok) {
+    return (await response.json()) as GraphArtifactCollection;
+  }
+
+  const error = await GraphArtifactRequestError.fromResponse('Microsoft Graph call artifact request', response);
+  if ((error.status === 403 || error.status === 404) && error.graphCode !== TRANSCRIPT_ACCESS_DISABLED) {
     logger.info('[Telephony] No call artifacts available from Graph', {
       tenantId: params.tenantId,
       kind: params.kind,
@@ -85,48 +105,27 @@ async function fetchArtifactCollection(params: {
     return null;
   }
 
-  if (!response.ok) {
-    const errorBody = await response.text();
-    throw new Error(
-      `Microsoft Graph call artifact request failed (${response.status}): ${errorBody || response.statusText}`,
-    );
-  }
-
-  return (await response.json()) as GraphArtifactCollection;
+  throw error;
 }
 
-async function fetchTranscriptContent(params: { accessToken: string; url: string }): Promise<string> {
-  const response = await fetch(params.url, {
-    method: 'GET',
-    headers: {
-      Accept: 'text/vtt',
-      Authorization: `Bearer ${params.accessToken}`,
-    },
-  });
-
-  if (!response.ok) {
-    const errorBody = await response.text();
-    throw new Error(
-      `Microsoft Graph call transcript content request failed (${response.status}): ${errorBody || response.statusText}`,
-    );
-  }
-
-  return await response.text();
-}
-
+/**
+ * Recordings and transcripts succeed or fail separately, as for meetings. Throws
+ * only when nothing was fetched and trying again may help, so a temporary error
+ * is never read as "no recording".
+ */
 export async function fetchTeamsCallArtifacts(input: {
   tenantId: string;
   providerCallId: string;
   organizerUserId: string;
   /** Call start; bounds the getAll window (omitted → unwindowed query). */
   startedAt?: Date | string | null;
-}): Promise<TeamsCallArtifact[]> {
+}): Promise<FetchTeamsCallArtifactsResult> {
   const config = await resolveTeamsMeetingGraphConfig(input.tenantId);
   if (!config) {
     logger.info('[Telephony] Cannot fetch call artifacts: Teams is not configured', {
       tenantId: input.tenantId,
     });
-    return [];
+    return { artifacts: [], failures: [] };
   }
 
   const accessToken = await fetchMicrosoftGraphAppToken({
@@ -143,7 +142,7 @@ export async function fetchTeamsCallArtifacts(input: {
 
   // Enumerate via the documented getAll functions and keep only this call's
   // artifacts (items carry callId); there is no per-call list endpoint.
-  const [recordingsAll, transcriptsAll] = await Promise.all([
+  const [recordingsAll, transcriptsAll] = await Promise.allSettled([
     fetchArtifactCollection({
       accessToken,
       url: buildAdhocGetAllUrl({ graphBaseUrl, organizerUserId: input.organizerUserId, kind: 'recordings', startedAt: input.startedAt }),
@@ -157,49 +156,68 @@ export async function fetchTeamsCallArtifacts(input: {
       kind: 'transcripts',
     }),
   ]);
+
+  const artifacts: TeamsCallArtifact[] = [];
+  const failures: OnlineMeetingArtifactFailure[] = [];
+  let temporaryError: unknown;
+  const fail = (failure: Parameters<typeof classifyGraphArtifactFailure>[0]) => {
+    const classified = classifyGraphArtifactFailure(failure);
+    failures.push(classified);
+    if (!classified.permanent) temporaryError ??= failure.error;
+  };
   const byThisCall = (collection: GraphArtifactCollection | null) =>
     (collection?.value ?? []).filter((item) => normalizeString(item.callId) === input.providerCallId);
-  const recordings = { value: byThisCall(recordingsAll) };
-  const transcripts = { value: byThisCall(transcriptsAll) };
 
-  const recordingArtifacts = (recordings?.value ?? [])
-    .map((recording): TeamsCallArtifact | null => {
+  if (recordingsAll.status === 'rejected') {
+    fail({ artifactType: 'recording', stage: 'list', error: recordingsAll.reason });
+  } else {
+    for (const recording of byThisCall(recordingsAll.value)) {
       const providerArtifactId = normalizeString(recording.id);
       if (!providerArtifactId) {
-        return null;
+        continue;
       }
-      return {
+      artifacts.push({
         artifactType: 'recording',
         providerArtifactId,
         // As with meetings: the AMS `recordingContentUrl` does not accept our
         // app bearer token, so address the documented content endpoint.
         contentUrl: `${baseUrl}/recordings/${encodeURIComponent(providerArtifactId)}/content`,
         createdDateTime: normalizeString(recording.createdDateTime) || null,
-      };
-    })
-    .filter((artifact): artifact is TeamsCallArtifact => Boolean(artifact));
+      });
+    }
+  }
 
-  const transcriptArtifacts = await Promise.all((transcripts?.value ?? []).map(
-    async (transcript): Promise<TeamsCallArtifact | null> => {
+  if (transcriptsAll.status === 'rejected') {
+    fail({ artifactType: 'transcript', stage: 'list', error: transcriptsAll.reason });
+  } else {
+    const fetched = await Promise.all(byThisCall(transcriptsAll.value).map(async (transcript) => {
       const providerArtifactId = normalizeString(transcript.id);
       if (!providerArtifactId) {
         return null;
       }
       const contentUrl = `${baseUrl}/transcripts/${encodeURIComponent(providerArtifactId)}/content`;
-      return {
-        artifactType: 'transcript',
-        providerArtifactId,
-        contentUrl,
-        createdDateTime: normalizeString(transcript.createdDateTime) || null,
-        transcriptContent: await fetchTranscriptContent({ accessToken, url: contentUrl }),
-      };
-    },
-  ));
+      try {
+        const { content } = await fetchGraphTranscriptContent({ accessToken, url: contentUrl });
+        const artifact: TeamsCallArtifact = {
+          artifactType: 'transcript',
+          providerArtifactId,
+          contentUrl,
+          createdDateTime: normalizeString(transcript.createdDateTime) || null,
+          transcriptContent: content,
+        };
+        return artifact;
+      } catch (error) {
+        fail({ artifactType: 'transcript', stage: 'content', error, providerArtifactId });
+        return null;
+      }
+    }));
+    artifacts.push(...fetched.filter((artifact): artifact is TeamsCallArtifact => artifact !== null));
+  }
 
-  return [
-    ...recordingArtifacts,
-    ...transcriptArtifacts.filter((artifact): artifact is TeamsCallArtifact => Boolean(artifact)),
-  ];
+  if (artifacts.length === 0 && temporaryError) {
+    throw temporaryError;
+  }
+  return { artifacts, failures };
 }
 
 /**

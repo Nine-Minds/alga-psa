@@ -29,6 +29,11 @@ class FakeQuery {
     private readonly rows: RowSet,
   ) {}
 
+  // No fixture has a billing profile with its own cycle.
+  whereNotNull() {
+    return this;
+  }
+
   whereIn(column: string, values: readonly unknown[]) {
     this.inFilters[normalizeKey(column)] = values;
     return this;

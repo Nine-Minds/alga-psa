@@ -12,6 +12,7 @@ import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomat
 import { getCurrentUser, getCurrentUserAvatarUrl } from '@alga-psa/user-composition/actions';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { useTranslation } from 'react-i18next';
 import CommentThreadDrawer from '@alga-psa/ui/components/CommentThreadDrawer';
 import { CommentThreadList, HybridThreadNode, buildCommentThreadGroups } from '@alga-psa/ui/components';
@@ -326,7 +327,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
             <span>{reverseOrder ? t('comments.newestFirst', 'Newest first') : t('comments.oldestFirst', 'Oldest first')}</span>
           </button>
           {!showEditor && !threadUnknown && (
-            <Button
+            <CreateButton
               id="task-comments-add-button"
               type="button"
               onClick={(e) => {
@@ -334,9 +335,8 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
                 e.stopPropagation();
                 setShowEditor(true);
               }}
-            >
-              {t('comments.addComment', 'Add comment')}
-            </Button>
+              label={t('comments.addComment', 'Add comment')}
+            />
           )}
         </div>
       </div>

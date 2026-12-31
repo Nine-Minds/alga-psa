@@ -45,7 +45,6 @@
   "sell": {
     "expirationLabel": "Ablaufdatum (optional)",
     "hoursLabel": "Stunden",
-    "hoursPlaceholder": "z. B. 10",
     "hoursRequired": "Geben Sie die Stundenzahl ein.",
     "invoiceError": "Die Rechnung für den Blockkauf konnte nicht erstellt werden.",
     "noServices": "Keine Dienste verfügbar",

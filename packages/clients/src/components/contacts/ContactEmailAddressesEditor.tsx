@@ -9,6 +9,7 @@ import type {
 import { CONTACT_EMAIL_CANONICAL_TYPES } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -17,7 +18,7 @@ import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { ArrowDown, ArrowUp, Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Pencil, Trash2 } from 'lucide-react';
 import { englishPhoneFallback } from './ContactPhoneNumbersEditor';
 
 type EditableAdditionalEmailRow = ContactEmailAddressInput & {
@@ -1098,18 +1099,15 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
             {t('contactEmailAddressesEditor.description', { defaultValue: 'Add one or more email addresses and choose exactly one default.' })}
           </p>
         </div>
-        <Button
+        <CreateButton
           id={`${id}-add`}
           type="button"
           variant="secondary"
           size="sm"
           onClick={handleAdd}
           disabled={disabled}
-          className="inline-flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          {t('contactEmailAddressesEditor.actions.addEmail', { defaultValue: 'Add email' })}
-        </Button>
+          label={t('contactEmailAddressesEditor.actions.addEmail', { defaultValue: 'Add email' })}
+        />
       </div>
 
       <Card className="p-tile" data-testid={`${id}-primary-row`}>
