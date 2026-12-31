@@ -407,7 +407,6 @@ describe('Quotes i18n wiring contract', () => {
     expect(source).toContain('const formatBillingFrequency = useFormatBillingFrequency();');
 
     const keyChecks = [
-      'quoteLineItems.title',
       'quoteLineItems.columns.move',
       'quoteLineItems.columns.unitPrice',
       'quoteLineItems.labels.phaseSection',

@@ -552,7 +552,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Regelitems",
     "actions": {
       "addDiscount": "Korting toevoegen",
       "collapse": "Instorten",

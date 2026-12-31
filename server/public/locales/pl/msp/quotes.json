@@ -556,7 +556,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Elementy zamówienia",
     "actions": {
       "addDiscount": "Dodaj rabat",
       "collapse": "Zawalić się",
