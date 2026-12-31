@@ -154,7 +154,7 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
     if ((mime === 'text/markdown' || document.document_name.endsWith('.md')) && preview?.content) {
         return (
             <div 
-                className={`h-48 p-4 bg-[rgb(var(--color-card))] rounded-md overflow-auto prose prose-sm max-w-none ${className}`}
+                className={`h-48 p-tile bg-[rgb(var(--color-card))] rounded-md overflow-auto prose prose-sm max-w-none ${className}`}
                 dangerouslySetInnerHTML={{ __html: preview.content }}
             />
         );
@@ -163,7 +163,7 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
     // Text preview (including JSON)
     if ((mime.startsWith('text/') || mime === 'application/json') && preview?.content) {
         return (
-            <div className={`h-48 p-4 bg-[rgb(var(--color-border-100))] rounded-md overflow-auto ${className}`}>
+            <div className={`h-48 p-tile bg-[rgb(var(--color-border-100))] rounded-md overflow-auto ${className}`}>
                 <pre className="text-sm whitespace-pre-wrap font-mono">
                     {preview.content}
                 </pre>
@@ -184,7 +184,7 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
                     />
                     {/* Video play icon overlay */}
                     <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="bg-black bg-opacity-50 rounded-full p-4">
+                        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-black bg-opacity-50">
                             <svg className="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 24 24">
                                 <path d="M8 5v14l11-7z"/>
                             </svg>
@@ -197,7 +197,7 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
         return (
             <div className={`flex items-center justify-center h-48 bg-gray-900 rounded-md ${className}`}>
                 <div className="text-center">
-                    <svg className="w-16 h-16 text-[rgb(var(--color-text-400))] mx-auto mb-2" fill="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-16 h-16 text-[rgb(var(--color-text-400))] mx-auto mb-head" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M8 5v14l11-7z"/>
                     </svg>
                     <span className="text-[rgb(var(--color-text-400))]">

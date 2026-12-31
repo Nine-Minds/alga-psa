@@ -84,9 +84,9 @@ export function BucketOverlayFields({
   };
 
   return (
-    <div className="mt-4 space-y-4 rounded-md border border-primary-100 bg-primary-50 p-4">
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
+    <div className="mt-field space-y-field rounded-md border border-primary-100 bg-primary-50 p-tile">
+      <div className="space-y-toolbar">
+        <div className="flex items-center gap-toolbar">
           <Label className="font-medium">
             {t('bucketOverlay.includedLabel', {
               defaultValue: 'Included {{units}}',
@@ -116,8 +116,8 @@ export function BucketOverlayFields({
         />
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
+      <div className="space-y-toolbar">
+        <div className="flex items-center gap-toolbar">
           <Label className="font-medium flex items-center gap-1">
             <Coins className="h-4 w-4 text-primary-500" />
             {t('bucketOverlay.overageRateLabel', { defaultValue: 'Overage rate' })}
@@ -149,7 +149,7 @@ export function BucketOverlayFields({
         />
       </div>
 
-      <div className="flex items-start gap-2 pt-1">
+      <div className="flex items-start gap-toolbar pt-1">
         <Checkbox
           id={automationId ? `${automationId}-rollover` : 'allow-rollover'}
           checked={value.allow_rollover ?? false}

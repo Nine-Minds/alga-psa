@@ -51,12 +51,12 @@ function DeadlineFilter({ id, name, value, onChange }: {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button id={id} variant="outline" className="w-full justify-start gap-2 px-3" title={text ? `${name}: ${text}` : undefined}>
+        <Button id={id} variant="outline" className="w-full justify-start gap-toolbar px-3" title={text ? `${name}: ${text}` : undefined}>
           <CalendarIcon className="h-4 w-4 shrink-0" />
           <span className="min-w-0 truncate">{text || name}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto space-y-4" aria-label={name}>
+      <PopoverContent align="start" className="w-auto space-y-field" aria-label={name}>
         <CustomSelect
           id={`${id}-type`}
           label={t('filters.deadline.filterTypeLabel', 'Filter type')}
@@ -73,14 +73,14 @@ function DeadlineFilter({ id, name, value, onChange }: {
           }}
         />
         <div>
-          <span className="mb-1 block text-sm font-medium text-gray-700">
+          <span className="mb-label block text-sm font-medium text-gray-700">
             {type === 'between' ? t('filters.deadline.startDate', 'Start date') : t('filters.deadline.date', 'Date')}
           </span>
           <Calendar mode="single" selected={dateFromString(value.date)} onSelect={setDate} defaultMonth={dateFromString(value.date)} />
         </div>
         {type === 'between' && (
           <div>
-            <span className="mb-1 block text-sm font-medium text-gray-700">{t('filters.deadline.endDate', 'End date')}</span>
+            <span className="mb-label block text-sm font-medium text-gray-700">{t('filters.deadline.endDate', 'End date')}</span>
             <Calendar
               mode="single"
               selected={dateFromString(value.endDate)}

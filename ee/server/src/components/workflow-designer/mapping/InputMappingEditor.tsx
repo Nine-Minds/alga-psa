@@ -658,14 +658,14 @@ export const MappingFieldEditor: React.FC<{
 
   return (
     <WorkflowPickableFieldsContext.Provider value={pickableFields}>
-    <Card className="p-3 space-y-2">
-      <div className="flex items-start justify-between gap-3">
+    <Card className="p-tile space-y-2">
+      <div className="flex items-start justify-between gap-toolbar">
         <button
           onClick={() => setExpanded(!expanded)}
           className="min-w-0 flex-1 text-left text-sm font-medium text-gray-800 hover:text-gray-600"
           disabled={disabled}
         >
-          <div className="flex min-w-0 items-start gap-2">
+          <div className="flex min-w-0 items-start gap-toolbar">
             {expanded ? <ChevronDown className="mt-0.5 h-4 w-4 shrink-0" /> : <ChevronRight className="mt-0.5 h-4 w-4 shrink-0" />}
             <WorkflowActionInputFieldInfo
               field={field}
@@ -691,7 +691,7 @@ export const MappingFieldEditor: React.FC<{
       </div>
 
       {expanded && (
-        <div className="space-y-3 pl-2">
+        <div className="space-y-field pl-2">
           {effectiveValueType !== 'legacy' && (
             <WorkflowValueSourceChooser
               idPrefix={idPrefix}
@@ -716,7 +716,7 @@ export const MappingFieldEditor: React.FC<{
           )}
           {effectiveValueType === 'reference' && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-toolbar">
                 <Button
                   id={`${idPrefix}-browse-sources-toggle`}
                   variant="ghost"
@@ -785,8 +785,8 @@ export const MappingFieldEditor: React.FC<{
           )}
 
           {effectiveValueType === 'legacy' && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 space-y-2">
-              <div className="flex items-start gap-2 text-sm text-amber-900">
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-tile space-y-2">
+              <div className="flex items-start gap-toolbar text-sm text-amber-900">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-medium">
@@ -802,7 +802,7 @@ export const MappingFieldEditor: React.FC<{
               <pre className="overflow-x-auto rounded bg-white/70 px-2 py-1 text-xs text-amber-900">
                 {getDisplayValue(value)}
               </pre>
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 <Button
                   id={`${idPrefix}-replace-with-reference`}
                   type="button"
@@ -828,7 +828,7 @@ export const MappingFieldEditor: React.FC<{
           )}
 
           {effectiveValueType === 'expression' && (
-            <div className="space-y-2">
+            <div className="space-y-field">
               <ExpressionEditorField
                 idPrefix={idPrefix}
                 value={getDisplayValue(value)}
@@ -906,9 +906,9 @@ const ExplicitChoiceOptions: React.FC<{
   onChoose: (value: MappingValue) => void;
   disabled?: boolean;
 }> = ({ id, field, onChoose, disabled }) => (
-  <div id={id} role="group" aria-label={field.explicitChoice?.prompt} className="space-y-1.5">
+  <div id={id} role="group" aria-label={field.explicitChoice?.prompt} className="space-y-fact">
     <p className="text-xs font-medium text-[rgb(var(--color-text-700))]">{field.explicitChoice?.prompt}</p>
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-toolbar">
       {(field.enum ?? []).map((option) => (
         <Button
           key={String(option)}
@@ -945,7 +945,7 @@ const StructuredLiteralGroup: React.FC<{
 
   return (
     <div className="rounded-md border border-gray-200">
-      <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2">
+      <div className="flex items-center justify-between gap-toolbar border-b border-gray-200 bg-gray-50 px-3 py-2">
         <button
           id={`${id}-toggle`}
           type="button"
@@ -961,7 +961,7 @@ const StructuredLiteralGroup: React.FC<{
               defaultValue: 'Expand {{title}}',
               title,
             })}
-          className="flex items-center gap-2 text-xs font-medium text-gray-700 hover:text-gray-900"
+          className="flex items-center gap-toolbar text-xs font-medium text-gray-700 hover:text-gray-900"
         >
           {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
           <span>{title}</span>
@@ -970,7 +970,7 @@ const StructuredLiteralGroup: React.FC<{
       </div>
 
       {expanded && (
-        <div id={`${id}-content`} className="space-y-3 p-3">
+        <div id={`${id}-content`} className="space-y-block p-tile">
           {children}
         </div>
       )}
@@ -1174,7 +1174,7 @@ const FixedValueEditorShell: React.FC<{
         })}
         className="max-w-4xl"
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id={`${idPrefix}-dialog-cancel`}
               type="button"
@@ -1203,7 +1203,7 @@ const FixedValueEditorShell: React.FC<{
               })}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <TextArea
               id={`${idPrefix}-dialog-textarea`}
               value={draftValue}
@@ -1365,7 +1365,7 @@ const LiteralValueEditor: React.FC<{
     if (!supportsNull) return editor;
 
     return (
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         <CustomSelect
           id={`${idPrefix}-literal-null-mode`}
           options={nullableOptions}
@@ -1391,7 +1391,7 @@ const LiteralValueEditor: React.FC<{
   // Purpose-built editors replace the generic nested-object editor when the value is fixed.
   if (customLiteralEditor && !showCustomEditorFields) {
     return (
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         {customLiteralEditor}
         <Button
           id={`${idPrefix}-${customEditorComponent}-edit-fields`}
@@ -1572,7 +1572,7 @@ const LiteralValueEditor: React.FC<{
     };
 
     const renderJsonEditor = () => (
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         <TextArea
           id={`${idPrefix}-literal-json`}
           value={jsonText}
@@ -1642,7 +1642,7 @@ const LiteralValueEditor: React.FC<{
                 <div
                   key={child.name}
                   id={`${idPrefix}-literal-object-unset-${child.name}`}
-                  className="flex items-start justify-between gap-3 rounded-md border border-dashed border-[rgb(var(--color-border-200))] px-3 py-2"
+                  className="flex items-start justify-between gap-toolbar rounded-md border border-dashed border-[rgb(var(--color-border-200))] px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
                     <WorkflowActionInputFieldInfo field={child} compact />
@@ -1731,7 +1731,7 @@ const LiteralValueEditor: React.FC<{
       };
 
       return (
-        <div className="space-y-3">
+        <div className="space-y-field">
           {rows.map((row, rowIndex) => (
             <StructuredLiteralGroup
               key={`${idPrefix}-row-${rowIndex}`}
@@ -1867,7 +1867,7 @@ const LiteralValueEditor: React.FC<{
       };
 
       return (
-        <div className="space-y-3">
+        <div className="space-y-field">
           {rows.map((rowValue, rowIndex) => (
             <StructuredLiteralGroup
               key={`${idPrefix}-dynamic-row-${rowIndex}`}
@@ -1948,7 +1948,7 @@ const LiteralValueEditor: React.FC<{
     const showStructured = supportsStructuredEditor && editorMode === 'structured';
 
     return wrapNullableEditor(
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         {supportsStructuredEditor && (
           <CustomSelect
             id={`${idPrefix}-literal-mode`}
@@ -2197,7 +2197,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
 
   if (targetFields.length === 0) {
     return (
-      <div className="text-sm text-gray-500 p-3 bg-gray-50 rounded border border-gray-200">
+      <div className="text-sm text-gray-500 p-tile bg-gray-50 rounded border border-gray-200">
         {t('inputMappingEditor.empty', { defaultValue: 'This action has no input fields.' })}
       </div>
     );
@@ -2206,7 +2206,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
   return (
     <SourceKindContext.Provider value={sourceKindMap}>
     <div
-      className="space-y-4"
+      className="space-y-block"
       onKeyDown={keyboardHandlers.handleKeyDown}
       onFocus={keyboardHandlers.activate}
       onBlur={keyboardHandlers.deactivate}
@@ -2219,7 +2219,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
       }
     >
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+        <div className="flex flex-wrap items-center gap-x-block gap-y-1 text-xs text-gray-500">
           <div>
             {t('inputMappingEditor.summary.filledCount', {
               defaultValue: '{{filled}} of {{total}} fields filled',
@@ -2374,8 +2374,8 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                 suggestion ? 'bg-primary-50 border border-primary-100' : ''
               } hover:bg-gray-50 ${isFocused ? 'ring-2 ring-primary-500 ring-offset-1' : ''}`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-start justify-between gap-block">
+                <div className="min-w-0 flex-1 space-y-fact">
                   <WorkflowActionInputFieldInfo
                     field={field}
                     isMissingRequired={isMissingRequired}

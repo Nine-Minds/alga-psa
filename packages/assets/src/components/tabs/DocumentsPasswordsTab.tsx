@@ -29,7 +29,7 @@ export const DocumentsPasswordsTab: React.FC<DocumentsPasswordsTabProps> = ({ as
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       {error ? (
         <Alert variant="destructive" data-testid="asset-documents-error">
           <AlertCircle className="h-4 w-4" />

@@ -127,7 +127,7 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
               <Button
                 id={`template-row-actions-${record.quote_id}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 aria-label={t('quoteTemplates.actions.templateActions', { defaultValue: 'Template actions' })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -136,21 +136,21 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 onClick={() => onEdit(record.quote_id)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <Edit className="h-4 w-4" />
                 {t('quoteTemplates.actions.editTemplate', { defaultValue: 'Edit template' })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => onCreateFromTemplate(record.quote_id)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
               >
                 <Plus className="h-4 w-4" />
                 {t('quoteTemplates.actions.createQuoteFromTemplate', { defaultValue: 'New quote from template' })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setDeleteDialogState({ isOpen: true, quoteId: record.quote_id })}
-                className="flex items-center gap-2 text-destructive focus:text-destructive"
+                className="flex items-center gap-toolbar text-destructive focus:text-destructive"
               >
                 <Trash2 className="h-4 w-4" />
                 {t('quoteTemplates.actions.delete', { defaultValue: 'Delete' })}
@@ -165,7 +165,7 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
   if (isLoading) {
     return (
       <LoadingIndicator
-        className="py-12 text-muted-foreground"
+        className="py-empty text-muted-foreground"
         layout="stacked"
         spinnerProps={{ size: 'md' }}
         text={t('quoteTemplates.loading', { defaultValue: 'Loading templates...' })}

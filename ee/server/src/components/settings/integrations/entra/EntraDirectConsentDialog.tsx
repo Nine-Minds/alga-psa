@@ -32,7 +32,7 @@ export function EntraDirectConsentDialog({
   const { t } = useTranslation('msp/integrations');
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="entra-direct-consent-cancel"
         type="button"
@@ -68,8 +68,8 @@ export function EntraDirectConsentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          <ul className="space-y-2" id="entra-direct-consent-scopes">
+        <div className="space-y-block">
+          <ul className="space-y-fact" id="entra-direct-consent-scopes">
             {ENTRA_SCOPE_DISCLOSURES.map((entry) => (
               <li key={entry.scope} className="min-w-0 text-sm">
                 <p className="truncate font-mono text-xs text-foreground">{entry.scope}</p>

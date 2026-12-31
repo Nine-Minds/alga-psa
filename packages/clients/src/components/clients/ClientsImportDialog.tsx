@@ -455,7 +455,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
   const footer = (
     <>
       {step === 'mapping' && contents && (
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id="mapping-back-btn" variant="outline" onClick={() => setStep('upload')} disabled={isProcessing}>
             {t('common.actions.back', { defaultValue: 'Back' })}
           </Button>
@@ -467,7 +467,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
         </div>
       )}
       {step === 'preview' && validationResults.length > 0 && (
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id="preview-back-btn"
             variant="outline"
@@ -507,7 +507,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
       >
         <DialogContent>
           {(run.error || errors.length > 0) && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 <ul>
                   {[...(run.error ? [run.error] : []), ...errors].map((error, index): React.JSX.Element => (
@@ -527,12 +527,12 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
           )}
 
           {!run.shown && step === 'upload' && (
-            <div className="text-center p-8 border-2 border-dashed border-gray-300 rounded-lg">
+            <div className="text-center p-empty border-2 border-dashed border-gray-300 rounded-lg">
               <Upload className="mx-auto h-12 w-12 text-gray-400" />
               <p className="mt-2 text-sm text-gray-600">
                 {t('clientsImportDialog.uploadDescription', { defaultValue: 'Upload a CSV file with client data' })}
               </p>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-fact text-xs text-gray-500">
                 <strong>{t('clientsImportDialog.required', { defaultValue: 'Required:' })}</strong> client_name<br />
                 <strong>{t('clientsImportDialog.clientFields', { defaultValue: 'Client fields:' })}</strong> website, client_type, is_inactive, notes, client_since (YYYY-MM-DD), tags<br />
                 <strong>{t('clientsImportDialog.locationFields', { defaultValue: 'Location fields:' })}</strong> location_name, email, phone_number, phone_extension, address_line1, address_line2, city, state_province, postal_code, country<br />
@@ -541,7 +541,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                   defaultValue: "is_inactive should be 'true' or 'false' (case-insensitive)",
                 })}
               </p>
-              <div className="mt-4 space-y-3">
+              <div className="mt-block space-y-field">
                 <Input
                   id="client-csv-upload"
                   type="file"
@@ -575,10 +575,10 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
 
           {!run.shown && step === 'mapping' && contents && (
             <div>
-              <h3 className="text-lg font-medium mb-4">
+              <h3 className="text-lg font-medium mb-title">
                 {t('clientsImportDialog.mapFieldsTitle', { defaultValue: 'Map client fields to CSV columns' })}
               </h3>
-              <p className="text-sm text-gray-600 mb-4">
+              <p className="text-sm text-gray-600 mb-block">
                 {t('clientsImportDialog.mapFieldsDescription', {
                   defaultValue: 'Select which CSV column contains the data for each client field. Fields marked with * are required.',
                 })}
@@ -598,11 +598,11 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                 textOf={csv.unevenRowText}
               />
               <div className="max-h-[60vh] overflow-y-auto pr-2">
-                <div className="mb-2 flex items-center gap-4 text-sm font-semibold text-gray-700">
+                <div className="mb-head flex items-center gap-block text-sm font-semibold text-gray-700">
                   <span className="w-1/3">{t('clientsImportDialog.clientField', { defaultValue: 'Client field' })}</span>
                   <span className="w-2/3">{t('clientsImportDialog.selectCsvColumn', { defaultValue: 'Select CSV column' })}</span>
                 </div>
-                <div className="border-t pt-4 space-y-3">
+                <div className="border-t pt-field space-y-block">
                   {Object.entries(COMPANY_FIELDS).map(([fieldKey]: [string, string]): React.JSX.Element => {
                     const currentMapping = columnMappings.find(m => m.clientField === fieldKey);
                     const csvHeader = currentMapping?.csvHeader || 'unassigned';
@@ -613,7 +613,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                       .map(m => m.csvHeader);
                     
                     return (
-                      <div key={fieldKey} className="flex items-center gap-4">
+                      <div key={fieldKey} className="flex items-center gap-block">
                         <span className="w-1/3 text-sm font-medium">{getFieldLabel(fieldKey as MappableClientField)}</span>
                         <span className="text-gray-400">←</span>
                         <CustomSelect
@@ -652,9 +652,9 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                   })}
                 </div>
               </div>
-              <div className="mt-6 text-xs text-gray-500">
+              <div className="mt-block text-xs text-gray-500">
                 <p>{t('clientsImportDialog.requiredHelp', { defaultValue: '* Required fields must be mapped for import to proceed' })}</p>
-                <p className="mt-1">
+                <p className="mt-fact">
                   {t('clientsImportDialog.note', { defaultValue: 'Note:' })}{' '}
                   {t('clientsImportDialog.isInactiveNote', {
                     defaultValue: "is_inactive should be 'true' or 'false' (case-insensitive)",
@@ -662,7 +662,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                 </p>
               </div>
               {contents.rows.length > 100 && (
-                <Alert variant="warning" className="mt-4">
+                <Alert variant="warning" className="mt-block">
                   <AlertDescription>
                     {t('clientsImportDialog.recordsMessage', {
                       defaultValue: 'You are importing {{count}} records. Processing may take a moment.',
@@ -676,18 +676,18 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
 
           {!run.shown && step === 'preview' && validationResults.length > 0 && (
             <div>
-              <h3 className="text-lg font-medium mb-4">
+              <h3 className="text-lg font-medium mb-head">
                 {t('clientsImportDialog.previewTitle', { defaultValue: 'Preview import' })}
               </h3>
-              <Alert variant="info" className="mb-4">
+              <Alert variant="info" className="mb-block">
                 <AlertDescription>
                   <strong>{t('clientsImportDialog.totalRecords', { defaultValue: 'Total records:' })}</strong> {validationResults.length} |
                   <strong className="ml-2">{t('clientsImportDialog.validCount', { defaultValue: 'Valid:' })}</strong> {validationResults.filter(r => r.isValid).length} |
                   <strong className="ml-2">{t('clientsImportDialog.invalidCount', { defaultValue: 'Invalid:' })}</strong> {validationResults.filter(r => !r.isValid).length}
                 </AlertDescription>
               </Alert>
-              <div className="mb-6 space-y-4">
-                <div className="flex items-center justify-between py-3">
+              <div className="mb-block space-y-block">
+                <div className="flex items-center justify-between py-list-row">
                   <div>
                     <div className="text-gray-900 font-medium">
                       {t('clientsImportDialog.updateExistingLabel', { defaultValue: 'Update existing clients' })}
@@ -696,7 +696,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                       {t('clientsImportDialog.replaceExisting', { defaultValue: 'Replace data for existing clients' })}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <span className="text-sm text-gray-700">
                       {importOptions.updateExisting
                         ? t('common.yes', { defaultValue: 'Yes' })
@@ -712,7 +712,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between py-3">
+                <div className="flex items-center justify-between py-list-row">
                   <div>
                     <div className="text-gray-900 font-medium">
                       {t('clientsImportDialog.skipInvalidRecords', { defaultValue: 'Skip invalid records' })}
@@ -723,7 +723,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
                       })}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <span className="text-sm text-gray-700">
                       {importOptions.skipInvalid
                         ? t('common.yes', { defaultValue: 'Yes' })

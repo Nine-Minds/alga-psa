@@ -120,7 +120,7 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
             kind: 'actions',
             keep: 'always',
             render: (value, record) => (
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center space-x-toolbar">
                     {editingId === record.service_id ? (
                         <>
                             <Button
@@ -173,8 +173,8 @@ const ServiceCatalog: React.FC<ServiceCatalogProps> = ({
     ];
 
     return (
-        <div className="space-y-4">
-            <div className="flex items-center justify-between mb-6">
+        <div className="space-y-field">
+            <div className="flex items-center justify-between mb-head">
                 <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
                     {t('serviceCatalog.title', { defaultValue: 'Service catalog' })}
                 </h3>
