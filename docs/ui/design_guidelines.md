@@ -238,7 +238,8 @@ draw it from `packages/ui/src/components/overlayFrame.ts`. A screen inside adds 
   area of its own, such as the client views, gives it the same `px-dialog-x pb-dialog-y`.
 - Field to field is `field`, a label to its field `label`, a field to its help `help`, one group of
   fields to the next `block`.
-- A plain dialog is 768 px wide, one with two columns of fields 1,024 px (`max-w-3xl`, `max-w-5xl`).
+- A dialog takes one of the three widths under [Dialogs and forms](#dialogs-and-forms): `width="small"`,
+  none, or `width="sections"`.
 - In a window narrower than 640 px a drawer is as wide as the window, as a dialog is, whatever `width` it
   asks for. Two fields side by side stand under each other there when their values would be cut off.
   A list of views beside the content, as in the client and the asset views, becomes a select above it
@@ -1167,15 +1168,20 @@ between two sections, as on [settings pages](#spacing-rules). The sentence says 
 section is for. Under 900 px of room the title and the sentence stand above the fields. A form
 with only a few fields has no sections: it is one column of fields.
 
-**Dialog width.** A dialog takes one of two steps. Do not give a dialog a width of its own.
+**Dialog width.** A dialog takes one of three steps, by what it holds. Do not give a dialog a width of its own.
 
 | Step | Width | For |
 |---|---|---|
-| Ordinary, `Dialog` without a `width` | 768 px | A form without sections, such as Quick add ticket |
+| Small, `width="small"` | 448 px | A confirmation, or a prompt with up to about three short controls and no sections, such as Assign selected tickets |
+| Ordinary, `Dialog` without a `width` | 768 px | A form without sections, such as Quick add ticket. Also a confirmation or a prompt that lists records |
 | With sections, `width="sections"` | 1,024 px | A form with sections, such as Edit contract |
 
 A dialog with sections never keeps a narrower width, because its columns would stack on a
-desktop window. They stack only when the window itself is too narrow.
+desktop window. They stack only when the window itself is too narrow. A short form with a single
+heading has no sections: the heading goes and the form is one column.
+
+`ConfirmationDialog` and `DeleteEntityDialog` choose between the first two by themselves: small for a
+question, ordinary as soon as they list the records that block a deletion or go with it.
 
 **Label.** It stands above its field, also in a form whose placeholder says the same. A switch
 or a checkbox comes first, with its label at its right.
@@ -1251,7 +1257,7 @@ by itself.
 | The form, the pinned box, an error that belongs to no field | `Form`. Its `error` takes the last one |
 | Section | `FormSection` with `title` and `description` |
 | Two or three fields beside each other | `FormRow`, for three with `columns={3}` |
-| Dialog width | `Dialog` without a `width`, or with `width="sections"`. No width class |
+| Dialog width | `Dialog` without a `width`, or with `width="small"` or `width="sections"`. No width class |
 | Buttons | `FormActions` in `footer`, linked to the form by `form`. Extra buttons go into `extra` |
 | Dialog without a button row | `Dialog` without `footer`. It draws the X |
 | Editor | `TextEditor`. Inside a `FormField` it takes the look of a field, everywhere else that of a writing surface |

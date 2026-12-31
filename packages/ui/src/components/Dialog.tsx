@@ -29,7 +29,7 @@ import {
 } from './overlayFrame';
 
 /** `sections` is as wide as it takes for `FormSection` to stand in two columns. */
-const DIALOG_WIDTH = { ordinary: 'max-w-3xl', sections: 'max-w-5xl' } as const;
+const DIALOG_WIDTH = { small: 'max-w-md', ordinary: 'max-w-3xl', sections: 'max-w-5xl' } as const;
 
 function containsDialogDescription(node: ReactNode): boolean {
   if (node === null || node === undefined || typeof node === 'boolean') return false;
@@ -87,7 +87,10 @@ interface DialogProps {
   isOpen: boolean;
   onClose: () => void;
   children: ReactNode;
-  /** An ordinary form, the default, or one with several `FormSection`s. No other width is allowed. */
+  /**
+   * By what the dialog holds: `small` for a confirmation or a prompt with up to about three short
+   * controls, `ordinary` (the default) for a form, `sections` for one with several `FormSection`s.
+   */
   width?: keyof typeof DIALOG_WIDTH;
   className?: string;
   contentClassName?: string;

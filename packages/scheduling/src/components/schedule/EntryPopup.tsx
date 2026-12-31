@@ -1930,7 +1930,6 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
       </EntryPopupContext>
       
       <ConfirmationDialog
-        className="max-w-[450px]"
         isOpen={showDeleteDialog}
         onConfirm={handleDeleteConfirm}
         onClose={() => setShowDeleteDialog(false)}
@@ -1957,7 +1956,6 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
       />
 
       <ConfirmationDialog
-        className="max-w-[450px]"
         isOpen={showRecurrenceDialog}
         onClose={() => setShowRecurrenceDialog(false)}
         onConfirm={async (updateType) => {

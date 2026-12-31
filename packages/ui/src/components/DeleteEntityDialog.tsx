@@ -8,6 +8,7 @@ import type { DeletionDependency, DeletionValidationResult } from '@alga-psa/typ
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import type { AutomationProps } from '../ui-reflection/types';
 import { useTranslation } from '../lib/i18n/client';
+import { showsList } from './showsList';
 
 export interface DeleteEntityDialogProps extends AutomationProps {
   isOpen: boolean;
@@ -117,6 +118,9 @@ export const DeleteEntityDialog = ({
     ? t('deleteEntity.deleting', { defaultValue: 'Deleting...' })
     : t('actions.delete', { defaultValue: 'Delete' });
 
+  // A list of records, blocking or affected, gets the room of a form; a plain question does not.
+  const listsRecords = !isValidating && (canDelete ? showsList(confirmationMessage) : dependencies.length > 0);
+
   const dialogBody = useMemo(() => {
     if (isValidating) {
       return (
@@ -159,6 +163,7 @@ export const DeleteEntityDialog = ({
       isOpen={isOpen}
       onClose={onClose}
       title={title}
+      width={listsRecords ? 'ordinary' : 'small'}
       {...withDataAutomationId({ id: id || 'delete-entity-dialog' })}
       id={id}
     >

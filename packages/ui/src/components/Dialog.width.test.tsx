@@ -21,12 +21,14 @@ const open = (props: Partial<React.ComponentProps<typeof Dialog>>) => {
 };
 
 describe('Dialog width', () => {
-  it('is ordinary unless the form has sections', () => {
+  it('is ordinary unless the dialog asks for another step', () => {
     expect(open({})).toHaveClass('max-w-3xl');
     cleanup();
     expect(open({ width: 'ordinary' })).toHaveClass('max-w-3xl');
     cleanup();
     expect(open({ width: 'sections' })).toHaveClass('max-w-5xl');
+    cleanup();
+    expect(open({ width: 'small' })).toHaveClass('max-w-md');
   });
 
   it('leaves the width of a dialog that still brings its own', () => {

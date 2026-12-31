@@ -1703,7 +1703,6 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
       </Dialog>
 
       <ConfirmationDialog
-        className="max-w-[450px]"
         isOpen={showDeleteDialog}
         onConfirm={(value) => handleDeleteConfirm(selectedEvent?.is_recurring ? value as IEditScope : undefined)}
         onClose={() => {

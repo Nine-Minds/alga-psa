@@ -8,6 +8,7 @@ import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent'
 import { DialogComponent, ButtonComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import { useTranslation } from '../lib/i18n/client';
+import { showsList } from './showsList';
 
 interface ConfirmationDialogProps {
   isOpen: boolean;
@@ -20,8 +21,6 @@ interface ConfirmationDialogProps {
   isConfirming?: boolean;
   options?: Array<{ value: string; label: string }>;
   id?: string;
-  className?: string;
-  dialogClassName?: string;
   onCancel?: () => Promise<void> | void;
   thirdButtonLabel?: string;
 }
@@ -37,7 +36,6 @@ export const ConfirmationDialog = ({
   isConfirming,
   options,
   id,
-  className,
   onCancel,
   thirdButtonLabel
 }: ConfirmationDialogProps & AutomationProps) => {
@@ -78,7 +76,7 @@ export const ConfirmationDialog = ({
       onClose={onClose}
       id={id}
       title={title}
-      className={className}
+      width={showsList(message) ? 'ordinary' : 'small'}
       onOpenAutoFocus={(e) => {
         e.preventDefault();
         confirmButtonRef.current?.focus();

@@ -267,4 +267,21 @@ describe('DeleteEntityDialog', () => {
     fireEvent.click(getByRole('button', { name: 'Delete' }));
     expect(onConfirmDelete).toHaveBeenCalled();
   });
+
+  it('takes the room its list needs, and is small when it only asks', () => {
+    const width = (validationResult: React.ComponentProps<typeof DeleteEntityDialog>['validationResult'], confirmationMessage?: React.ReactNode) => {
+      const { getByRole, unmount } = render(
+        <DeleteEntityDialog {...baseProps} isValidating={false} validationResult={validationResult} confirmationMessage={confirmationMessage} />
+      );
+      const { className } = getByRole('dialog');
+      unmount();
+      return className;
+    };
+    const free = { canDelete: true, dependencies: [], alternatives: [] };
+
+    expect(width(free)).toContain('max-w-md');
+    expect(width(free, <ul><li>Printer in the front office</li></ul>)).toContain('max-w-3xl');
+    expect(width({ canDelete: false, dependencies: [], alternatives: [] })).toContain('max-w-md');
+    expect(width({ canDelete: false, dependencies: [{ type: 'ticket', count: 3, label: 'tickets' }], alternatives: [] })).toContain('max-w-3xl');
+  });
 });

@@ -72,4 +72,15 @@ describe('ConfirmationDialog message rendering', () => {
 
     expect(screen.getAllByText(MESSAGE)).toHaveLength(1);
   });
+
+  it('is small for a question and ordinary when it lists records', () => {
+    const open = (message: React.ReactNode) => {
+      render(<ConfirmationDialog isOpen onClose={vi.fn()} onConfirm={vi.fn()} title="Delete" message={message} id="delete" />);
+      return screen.getByRole('dialog');
+    };
+    expect(open(MESSAGE)).toHaveProperty('className', expect.stringContaining('max-w-md'));
+    cleanup();
+    expect(open(<div><p>These go too:</p><ul><li>Fabrikam managed services</li></ul></div>))
+      .toHaveProperty('className', expect.stringContaining('max-w-3xl'));
+  });
 });
