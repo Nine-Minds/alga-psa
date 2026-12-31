@@ -35,7 +35,7 @@ export interface MatchedRefund {
 type Correlation =
   | { kind: 'conflict' }
   | { kind: 'legacy'; verifiedCommand: boolean }
-  | { kind: 'awaiting_identity'; delegation: AlgapayInvoiceDelegationRow; pinnedAttempt?: AlgapayAdjustmentAttemptRow }
+  | { kind: 'awaiting_identity'; delegation: AlgapayInvoiceDelegationRow; pinnedAttempt?: AlgapayAdjustmentAttemptRow; acknowledgmentCommandId?: string }
   | { kind: 'matched'; match: MatchedRefund };
 
 interface RefundCommandClaim {
@@ -274,7 +274,10 @@ export async function correlateAdjustmentRefund(
         allocation_id: adjustment.source_allocation_id, invoice_id: adjustment.source_invoice_id,
         alga_payment_id: adjustment.source_payment_id, currency_code: evidence.currency,
       }).first();
-      if (allocation?.applied_at) return { kind: 'awaiting_identity', delegation: originalDelegation, pinnedAttempt };
+      if (allocation?.applied_at) return {
+        kind: 'awaiting_identity', delegation: originalDelegation, pinnedAttempt,
+        acknowledgmentCommandId: !pinnedAttempt && candidates.length === 1 ? command.command_id : undefined,
+      };
     }
     return { kind: 'conflict' };
   }

@@ -220,6 +220,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           }
           if (await hasUnresolvedRefundIdentity(
             tx.knexTx, ctx.tenant, adjustment.connection_id, adjustment.source_transaction_id,
+            attempt.state === 'unknown' ? current?.command_id : undefined,
           )) return 'blocked' as const;
 
           // Commit before the network call so a crash at any point during

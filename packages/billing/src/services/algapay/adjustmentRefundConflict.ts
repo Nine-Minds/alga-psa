@@ -32,11 +32,21 @@ export function refundIdentityDiscrepancies(trx: Knex.Transaction, tenant: strin
 /** Staff acknowledgment cannot overturn quarantined financial evidence. */
 export async function hasUnresolvedRefundIdentity(
   trx: Knex.Transaction, tenant: string, connectionId: string, sourceTransactionId: string,
+  acknowledgmentReplayCommandId?: string,
 ) {
-  return Boolean(await refundIdentityDiscrepancies(trx, tenant, connectionId)
+  const unresolved = refundIdentityDiscrepancies(trx, tenant, connectionId)
     .where({ original_transaction_id: sourceTransactionId })
-    .whereRaw("coalesce(history->-1->>'action', '') <> ?", [REFUND_IDENTITY_VERIFIED])
-    .first('discrepancy_id'));
+    .whereRaw("coalesce(history->-1->>'action', '') <> ?", [REFUND_IDENTITY_VERIFIED]);
+  if (!acknowledgmentReplayCommandId) return Boolean(await unresolved.first('discrepancy_id'));
+
+  // An unknown command may recover its own acknowledgment. Evidence about
+  // any other command or an unassigned conflict still fences transport.
+  return (await unresolved.select('history')).some(({ history }) => {
+    if (!Array.isArray(history)) return true;
+    const latestVerification = history.findLastIndex(entry => entry.action === REFUND_IDENTITY_VERIFIED);
+    const active = history.slice(latestVerification + 1).filter(entry => entry.action === 'detected');
+    return !active.length || active.some(entry => entry.metadata?.acknowledgment_replay_command !== acknowledgmentReplayCommandId);
+  });
 }
 
 /** A verified reversal spends the original cash entitlement even after review closes. */
