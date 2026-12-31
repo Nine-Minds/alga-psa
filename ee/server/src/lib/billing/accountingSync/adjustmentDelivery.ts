@@ -419,13 +419,8 @@ export async function filterEchoes(
   const connections = await readConnections(scope.tenantId);
   const organisation = destinationOrganisation(connections, scope.tenantId, scope.adapterType, scope.targetRealm);
   if (!organisation) {
-    for (const change of attested) await review(change, { reason: 'inbound_adjustment_destination_unavailable' });
-    const potentialEchoWithoutReference = candidates.some(change => change.adjustmentReference === undefined &&
-      mappings.some(row => row.external_entity_id === change.externalId &&
-        (!row.metadata?.entityType || row.metadata.entityType === change.entityType)));
-    if (!potentialEchoWithoutReference) return changes.filter(change => change.adjustmentReference === undefined);
-    // Fail before generic inbound application. The cycle retains its cursor
-    // so a later poll can verify ownership against the original destination.
+    // Fail before inbound application or outbound reconciliation. The poll
+    // cursor must retain attested changes as well as unreferenced mapped echoes.
     throw new Error('Accounting destination identity unavailable for a potential AlgaPay adjustment echo');
   }
   const realms = destinationRealms(scope, organisation, connections);
@@ -471,11 +466,17 @@ export async function filterEchoes(
       const owner = bindingForEffect(match.alga_entity_id.toLowerCase());
       return owner && inDestination(owner) && match.metadata?.organisationId === organisation ? [owner] : [];
     });
-    if (referenceOwner && inDestination(referenceOwner) && mappedOwners.some(owner => owner.op_id !== referenceOwner.op_id)) {
+    const orphaned = matches.some(match => match.metadata?.organisationId === organisation &&
+      !bindingForEffect(match.alga_entity_id.toLowerCase()));
+    if (referenceOwner && inDestination(referenceOwner) &&
+      ((!mappedOwners.length && orphaned) || mappedOwners.some(owner => owner.op_id !== referenceOwner.op_id))) {
       await review(change, {
         organisation, conflictingOwners: { mapped: mappedOwners, reference: referenceOwner },
         reason: 'inbound_adjustment_identity_conflict',
       });
+      if (orphaned) {
+        await review(change, { organisation, reason: 'inbound_adjustment_orphaned_mapping' });
+      }
       continue;
     }
     for (const match of matches) {

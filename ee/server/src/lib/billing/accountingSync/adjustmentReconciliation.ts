@@ -340,7 +340,7 @@ type Outcome = {
   };
 };
 
-function creditBeforeApplication(
+function completedCreditBalance(
   op: AccountingSyncOperation, work: DeliveryWork[], records: AdjustmentAccountingRemoteRecord[],
 ) {
   const issued = op.payload?.confirmedAmountMinor;
@@ -406,7 +406,7 @@ async function deliverStep(
   knex: Knex, op: AccountingSyncOperation, token: string, provider: AdjustmentAccountingProvider,
   request: AdjustmentAccountingStepRequest, prepareRecheck: PrepareRecheck,
   linkedCreditNoteId?: string, expectedCreditMinor?: number,
-  verifyUpdatedEcho?: (credit: AdjustmentAccountingCreditApplicationEvidence) => Promise<ConfirmUpdatedEcho | undefined>,
+  verifyUpdatedEcho?: (credit?: AdjustmentAccountingCreditApplicationEvidence) => Promise<ConfirmUpdatedEcho | undefined>,
 ): Promise<Outcome | 'delivered' | undefined> {
   const previous = await tenantDb(knex, op.tenant).table(JOURNAL).where({ op_id: op.op_id, kind: 'write_started' })
     .whereRaw("evidence ->> 'step' = ? AND evidence ->> 'reference' = ?", [request.step, request.reference])
@@ -443,7 +443,7 @@ async function deliverStep(
       if ('review' in check) return check.review;
       creditEvidence = check.evidence;
     }
-    const confirmEcho = creditEvidence && await verifyUpdatedEcho?.(creditEvidence);
+    const confirmEcho = await verifyUpdatedEcho?.(creditEvidence);
     const recheck = await prepareRecheck();
     const attemptId = randomUUID();
     // Commit intent before the provider call. Every recovery (including a legacy
@@ -602,43 +602,55 @@ async function verifyEarlyEchoes(
 
 async function verifyUpdatedCreditNoteEcho(
   knex: Knex, op: AccountingSyncOperation, provider: AdjustmentAccountingProvider, binding: AdjustmentAccountingBinding,
-  work: DeliveryWork[], records: AdjustmentAccountingRemoteRecord[], credit: AdjustmentAccountingCreditApplicationEvidence,
+  work: DeliveryWork[], records: AdjustmentAccountingRemoteRecord[], next: DeliveryWork,
+  credit?: AdjustmentAccountingCreditApplicationEvidence,
 ): Promise<ConfirmUpdatedEcho | undefined> {
+  const creditNoteId = next.remoteIds?.creditNote;
   const saved = records.find(record => record.step === 'correction' &&
-    record.entityType === 'CreditMemo' && record.remoteId === credit.creditNoteId);
+    record.entityType === 'CreditMemo' && record.remoteId === creditNoteId);
   if (!saved) return;
   const row: Pick<ReconciliationRow, 'pending_inbound'> = await context(knex, op).row().first('pending_inbound');
   const candidates = row.pending_inbound.filter(issue => !issue.deleted && Boolean(issue.previouslyVerifiedVersion) &&
-    issue.previouslyVerifiedVersion !== credit.creditNoteVersion && issue.version === credit.creditNoteVersion &&
-    inboundIdentityMatches(issue, saved));
+    issue.version && issue.previouslyVerifiedVersion !== issue.version && inboundIdentityMatches(issue, saved));
   if (!candidates.length) return;
   const completed = work.filter(step => records.some(record => record.step === step.step && record.reference === step.reference));
   if (!completed.some(step => step.step === 'credit_application' && step.remoteIds?.creditNote === saved.remoteId)) return;
-  const invoiceIds = [...new Set(completed.flatMap(step => step.remoteIds?.invoice ?? []))];
-  // Read back completed effects with their requested amounts and links.
-  // The final local balance already includes draws that the provider has yet to perform.
+
+  const outstanding = work.filter(step => !completed.includes(step));
+  const expected = next.step === 'credit_restoration' ? await readExpectedEconomics(knex, op, work, outstanding) : undefined;
+  if (next.step === 'credit_restoration' && !expected) return;
+  const invoiceIds = expected ? Object.keys(expected.economics.openReceivablesMinor)
+    : [...new Set(completed.flatMap(step => step.remoteIds?.invoice ?? []))];
+  // The read-back must verify amounts and prerequisite links for every completed
+  // effect. The local balance may already include an unexported restoration.
   const observed = await observeSteps(op, provider, binding, completed, records, invoiceIds);
   if (!observed) return;
   const note = observed.records.find(record => record.step === 'correction');
   const economics = observed.economics;
-  if (!note || note.version !== credit.creditNoteVersion ||
-    economics.currency !== credit.currency || economics.remainingCreditMinor !== credit.availableCreditMinor ||
-    economics.effectMinor !== op.payload?.confirmedAmountMinor || economics.cashMovementMinor !== 0 ||
-    economics.taxReductionMinor !== op.payload?.taxReductionMinor ||
-    economics.revenueReductionMinor !== economics.effectMinor - economics.taxReductionMinor) return;
+  const available = completedCreditBalance(op, work, records);
+  if (!note || available === undefined || economics.remainingCreditMinor !== available ||
+    (credit && (note.version !== credit.creditNoteVersion || available !== credit.availableCreditMinor)) ||
+    economics.currency !== op.payload?.currency || economics.effectMinor !== op.payload?.confirmedAmountMinor ||
+    economics.cashMovementMinor !== 0 || economics.taxReductionMinor !== op.payload?.taxReductionMinor ||
+    economics.revenueReductionMinor !== economics.effectMinor - economics.taxReductionMinor ||
+    (expected && compareEconomics(expected.economics, economics).length)) return;
 
   return async (trx, current) => {
+    if (expected && !isDeepStrictEqual(expected, await readExpectedEconomics(trx, op, work, outstanding))) {
+      return current.pending_inbound;
+    }
     const mappings = await stepMappings(trx, { ...saved, source: {}, prerequisiteIds: {} }).forUpdate();
     if (mappings.length !== 1 || !usableMapping(mappings[0], saved)) return current.pending_inbound;
     const previousVersion = mappings[0].metadata?.syncToken;
     const confirmed = current.pending_inbound.filter(issue =>
-      issue.previouslyVerifiedVersion === previousVersion && candidates.some(candidate => isDeepStrictEqual(candidate, issue)));
+      issue.previouslyVerifiedVersion === previousVersion && issue.version === note.version &&
+      candidates.some(candidate => isDeepStrictEqual(candidate, issue)));
     if (!confirmed.length) return current.pending_inbound;
     const pending = current.pending_inbound.filter(issue => !confirmed.includes(issue));
     const ctx = context(trx, op);
     await updateEchoVersions(trx, [note]);
     await ctx.journal('inbound_identity_verified', {
-      inbound: confirmed, records: observed.records, remainingCreditMinor: credit.availableCreditMinor,
+      inbound: confirmed, records: observed.records, remainingCreditMinor: available,
     });
     await ctx.row().update({ pending_inbound: JSON.stringify(pending) });
     return pending;
@@ -672,8 +684,10 @@ async function processOperation(
     };
     await verifyEarlyEchoes(scope.knex, op, token, provider, binding, work, records, prepareRecheck);
     const result = await deliverStep(scope.knex, op, token, provider, requestFor(op, binding, next), prepareRecheck,
-      next.linkedCreditNoteId, next.step === 'credit_application' ? creditBeforeApplication(op, work, records) : undefined,
-      credit => verifyUpdatedCreditNoteEcho(scope.knex, op, provider, binding, work, records, credit));
+      next.linkedCreditNoteId, next.step === 'credit_application' ? completedCreditBalance(op, work, records) : undefined,
+      next.step === 'credit_application' || next.step === 'credit_restoration'
+        ? credit => verifyUpdatedCreditNoteEcho(scope.knex, op, provider, binding, work, records, next, credit)
+        : undefined);
     if (!result) return;
     if (result !== 'delivered') return { outcome: result };
     return { outcome: { state: 'queued', reason: 'awaiting_step_verification' } };
@@ -735,19 +749,35 @@ async function revalidateOwnershipConflicts(
     .whereIn('op_id', operations.map(operation => operation.op_id))
     .whereRaw("jsonb_path_exists(pending_inbound, '$[*].ownershipConflict')");
   const byOperation = new Map(candidates.map(row => [row.op_id, row]));
+  const orphanHolds = new Map<InboundIssue, string>();
   for (const referenceOwner of operations) {
     const snapshot = byOperation.get(referenceOwner.op_id);
     if (!snapshot) continue;
     for (const issue of snapshot.pending_inbound) {
       const conflict = issue.ownershipConflict;
-      if (conflict?.referenceOperationId !== referenceOwner.op_id || conflict.mappedOperationIds.length !== 1) continue;
+      if (conflict?.referenceOperationId !== referenceOwner.op_id || conflict.mappedOperationIds.length > 1) continue;
+      const orphaned = conflict.mappedOperationIds.length === 0;
+      let mappedIds = conflict.mappedOperationIds;
+      if (orphaned) {
+        // A repaired mapping must correspond to an existing durable step.
+        // The provider reference on the disputed observation cannot prove it.
+        mappedIds = await db.table(STEPS).where({
+          adapter_type: scope.adapterType, organisation_id: issue.destination?.organisationId ?? '',
+          remote_id: issue.id, entity_type: issue.type,
+        }).pluck('op_id');
+      }
+      if (mappedIds.length !== 1) continue;
       const mappedOwner = await db.table<AccountingSyncOperation>('accounting_sync_operations')
-        .where({ op_id: conflict.mappedOperationIds[0], adapter_type: scope.adapterType }).first();
+        .where({ op_id: mappedIds[0], adapter_type: scope.adapterType }).first();
       if (!mappedOwner || mappedOwner.op_id === referenceOwner.op_id) continue;
+      // Keep the corrected observation available for two-sided verification.
+      // A mapped owner discovered from the durable step has no conflict row of its own yet.
+      if (orphaned) orphanHolds.set(issue, mappedOwner.op_id);
       const owners = [referenceOwner, mappedOwner].sort((a, b) => a.op_id.localeCompare(b.op_id));
       const rows: (ReconciliationRow | undefined)[] = await Promise.all(owners.map(owner =>
         context(scope.knex, owner).row().first()));
-      if (rows.some(row => !row?.pending_inbound.some(pending => isDeepStrictEqual(pending, issue)))) continue;
+      if (owners.some((owner, index) => (!orphaned || owner.op_id === referenceOwner.op_id) &&
+        !rows[index]?.pending_inbound.some(pending => isDeepStrictEqual(pending, issue)))) continue;
       const connections = await reader(scope.tenantId);
       const localReader = async () => connections;
       const [mapped, reference] = await Promise.all([
@@ -762,7 +792,7 @@ async function revalidateOwnershipConflicts(
       if (!mappedRow?.pending_inbound.some(pending => !pending.deleted && pending.version === corrected.version &&
         inboundIdentityMatches(pending, corrected))) continue;
 
-      await scope.knex.transaction(async trx => {
+      const verified = await scope.knex.transaction(async trx => {
         const current: ReconciliationRow[] = [];
         for (const owner of owners) current.push(await lockedRow(trx, owner));
         if (current.some((row, index) => row.leased || row.revision !== rows[index]?.revision) ||
@@ -771,7 +801,14 @@ async function revalidateOwnershipConflicts(
         for (const [index, owner] of owners.entries()) {
           const ctx = context(trx, owner);
           const explained = current[index].pending_inbound.filter(pending =>
-            isDeepStrictEqual(pending, issue) || (owner.op_id === mappedOwner.op_id &&
+            isDeepStrictEqual(pending, issue) ||
+            // A replay after the orphaned mapping is repaired can identify
+            // both owners. Only the same observation is superseded by proof.
+            (owner.op_id === referenceOwner.op_id && pending.ownershipConflict &&
+              (pending.ownershipConflict.mappedOperationIds.length === 0 ||
+                (orphaned && isDeepStrictEqual(pending.ownershipConflict.mappedOperationIds, mappedIds))) &&
+              isDeepStrictEqual({ ...pending, ownershipConflict: conflict }, issue)) ||
+            (owner.op_id === mappedOwner.op_id &&
               !pending.deleted && pending.version === corrected.version && inboundIdentityMatches(pending, corrected)));
           await ctx.journal('inbound_ownership_verified', {
             inbound: explained, mapped: mapped.result, reference: reference.result,
@@ -781,9 +818,12 @@ async function revalidateOwnershipConflicts(
             revision: randomUUID(),
           });
         }
+        return true;
       });
+      if (verified) orphanHolds.delete(issue);
     }
   }
+  return new Set(orphanHolds.values());
 }
 
 export async function reconcileAdjustmentOperations(
@@ -795,8 +835,9 @@ export async function reconcileAdjustmentOperations(
     .whereIn('operation', [...ALGAPAY_ACCOUNTING_OPERATIONS]).orderBy('created_at');
   if (!operations.length) return;
   const provider = await resolveProvider();
-  if (provider) await revalidateOwnershipConflicts(scope, operations, reader, provider);
+  const orphanHolds = provider && await revalidateOwnershipConflicts(scope, operations, reader, provider);
   for (const operation of operations) {
+    if (orphanHolds?.has(operation.op_id)) continue;
     // Re-read the plan after every completed step. A previous plan cannot
     // release a note refund or allocation against a newly changed destination.
     const token = await claim(scope.knex, operation);

@@ -11,9 +11,11 @@ function exactMinor(value: unknown): number {
   return minor(value, 'reconciliation', Number.MIN_SAFE_INTEGER);
 }
 
-export async function readExpectedEconomics(conn: Knex, operation: AccountingSyncOperation, work: AdjustmentSyncWork[]) {
+export async function readExpectedEconomics(
+  conn: Knex, operation: AccountingSyncOperation, work: AdjustmentSyncWork[], pending: AdjustmentSyncWork[] = [],
+) {
   try {
-    return await readEconomics(conn, operation, work);
+    return await readEconomics(conn, operation, work, pending);
   } catch (error) {
     if (error instanceof AdjustmentQuoteError) return;
     throw error;
@@ -21,7 +23,7 @@ export async function readExpectedEconomics(conn: Knex, operation: AccountingSyn
 }
 
 async function readEconomics(
-  conn: Knex, operation: AccountingSyncOperation, work: AdjustmentSyncWork[],
+  conn: Knex, operation: AccountingSyncOperation, work: AdjustmentSyncWork[], pending: AdjustmentSyncWork[],
 ) {
   const db = tenantDb(conn, operation.tenant);
   const payload = operation.payload;
@@ -40,6 +42,15 @@ async function readEconomics(
     if (!step.targetInvoiceId) continue;
     if (!step.remoteIds?.invoice) return;
     invoiceLinks.set(step.targetInvoiceId, step.remoteIds.invoice);
+  }
+  // Undo local activity that has yet to reach the provider. A pending draw
+  // adds back to the remote receivable and a pending restoration subtracts.
+  const receivableDeltas = new Map<string, number>();
+  for (const step of pending) {
+    if (!step.targetInvoiceId || (step.step !== 'credit_application' && step.step !== 'credit_restoration')) return;
+    const amount = minor(step.amountMinor, 'reconciliation', 1);
+    const delta = step.step === 'credit_application' ? amount : -amount;
+    receivableDeltas.set(step.targetInvoiceId, sumMinor([receivableDeltas.get(step.targetInvoiceId) ?? 0, delta]));
   }
   if (new Set(invoiceLinks.values()).size !== invoiceLinks.size) return;
   const payment = await db.table('invoice_payments')
@@ -66,6 +77,7 @@ async function readEconomics(
     const paymentSum = await db.table('invoice_payments').where({ invoice_id: invoiceId }).sum({ amount: 'amount' }).first();
     receivables.push([remoteId, Math.max(0, sumMinor([
       totalAmount, -exactMinor(invoice.credit_applied ?? 0), -exactMinor(paymentSum?.amount ?? 0),
+      receivableDeltas.get(invoiceId) ?? 0,
     ]))]);
   }
 
@@ -84,7 +96,9 @@ async function readEconomics(
       client_id: payload.clientId, billing_profile_id: payload.billingProfileId,
     }).first('remaining_amount');
     if (!tracking) return;
-    remainingCreditMinor = exactMinor(tracking.remaining_amount);
+    remainingCreditMinor = sumMinor([
+      exactMinor(tracking.remaining_amount), ...receivableDeltas.values(),
+    ]);
     const applications = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
       .where({ adjustment_id: effect.adjustment_id, leg_id: effect.leg_id, effect_kind: 'credit_application' })
       .select('effect_id', 'transaction_id').orderBy('effect_id');
