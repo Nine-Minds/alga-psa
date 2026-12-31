@@ -2752,23 +2752,25 @@ These are source counts. A row can cover a form, an import step, a table or a pr
 
 | Area | Dialogs | Small | Ordinary | Sections | Custom width | Audit files edited |
 |---|---:|---:|---:|---:|---:|---:|
-| Billing | 86 | 9 | 64 | 7 | 6 | 78 of 78 |
+| Billing | 87 | 12 | 62 | 7 | 6 | 78 of 78 |
 | Tickets | 39 | 12 | 25 | 2 | 0 | 29 of 34 |
 | Clients | 20 | 3 | 11 | 5 | 1 | 17 of 22 |
 | Projects | 38 | 10 | 25 | 2 | 1 | 31 of 34 |
 | Assets | 35 | 15 | 20 | 0 | 0 | 28 of 32 |
 | Inventory | 33 | 0 | 31 | 0 | 2 | 20 of 20 |
 | Scheduling | 11 | 3 | 7 | 1 | 0 | 10 of 10 |
-| Other | 190 | 20 | 142 | 5 | 23 | 121 of 153 |
-| Total | 452 | 72 | 325 | 22 | 33 | 334 of 383 |
+| Other | 190 | 20 | 142 | 5 | 23 | 125 of 153 |
+| Total | 453 | 75 | 323 | 22 | 33 | 338 of 383 |
 
-The scan found 452 shared dialog tags in 358 application files, including
+The scan found 453 shared dialog tags in 358 application files, including
 the additional rows below. It excludes tests, UI kit examples, the shared implementations
 and the separate agreement dialog component. Each scanned tag supplies a title.
 The table counts Entra remap and unmap at their initial small width. Both expand
 to ordinary width for affected contacts. The shared New status dialog used by six
 project and template callers is tracked separately below.
-285 contain a `Form` directly. 38 contain an input with no direct `Form`.
+The count includes the two alternatives in pricing schedules. A new schedule with no
+eligible line shows a notice alone. The other path renders the editor.
+286 contain a `Form` directly. 38 contain an input with no direct `Form`.
 The remaining raw labels and body headings include group labels, list entries, previews
 and import steps. A field that depends on a choice still mounts only when applicable.
 The table reports source structure. It does not certify that every error, button state
@@ -2792,7 +2794,7 @@ or dismiss guard works in a running app.
 |---|---:|---:|
 | `ui-raw-label` | 703 | 436 |
 | `ui-error-text` | 432 | 356 |
-| `ui-dialog-footer` | 367 | 112 |
+| `ui-dialog-footer` | 367 | 110 |
 | `ui-dialog-heading` | 160 | 85 |
 | `ui-required-mark` | 63 | 42 |
 | `ui-native-date` | 25 | 16 |
@@ -2825,7 +2827,12 @@ appearance, pinned summaries and dismiss guards.
 | Contact client change | The list of affected contact groups uses ordinary width, including when rendered by a child component. |
 | Invoice email | During refresh there is no form to submit. Only the latest selection can be sent or scheduled. The two actions share a pending request guard. |
 | Hour blocks, services, products and project statuses | Repeating a keyboard shortcut while saving does not repeat the write. |
-| Group calendars | Only managers with loaded memberships can save edits, including on archived calendars. |
+| Group calendars | Only managers with loaded memberships can save edits, including on archived calendars. Access, missing calendar and membership errors use the selected language. |
+| Opportunity creation and estimated values | Repeated submission during a save sends one request. Currency and amounts share the same labelled fields in both forms. The hint lists missing fields while Save stays available. |
+| New project and project status updates | The title reads “New project”. Submitting again while a status update is sending sends no second email. |
+| New client | A Canadian postal code entered with the US selected becomes valid as soon as the country changes to Canada. |
+| Hour block sale and grant | Service stays required while its options load. The same error clears when a service is selected. |
+| Pricing schedules | No form or Save action is available for a new schedule without eligible lines. Existing schedules keep their binding. |
 | Email template and asset creation | Empty HTML and malformed custom URLs link to their fields. The MSP client error appears once. |
 | Pricing policies and conversation drafts | Invalid rates and a missing destination appear in the summary. Changing pricing mode removes hidden fields from the summary. |
 | Close ticket | An open email conversation produces one warning. |
@@ -3002,7 +3009,7 @@ Dialogs with fields, one row for each file.
 | `billing: contracts/ContractPlanRateDialog` | Set custom rate for … | 448 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | CurrencyInput | foot 1 | Changed<br>small · form · actions |
 | `billing: contracts/ContractWizard` † | Contract created / Edit contract / Create new contract | 896 | 1/0/0 | 0/0/0 | red border, box 1, toast; Save | Close only, sticky | – | – | foot 1, err 1 | Changed<br>sections · form |
 | `billing: contracts/CreateCustomContractLineDialog` † | Create custom contract line | 768 | 2/20/0 | 1/0/6 | red border, box 2; Save | named, sticky | h3 ×6, h4 | **browser date** ×2, NumericInput ×3, CurrencyInput ×3 | foot 1, head 7, date 2 | Changed<br>sections · form · actions |
-| `billing: contracts/PricingScheduleDialog` | Edit pricing schedule / Add pricing schedule | 512 | 3/7/0 | 0/5/0 | box 1; Save | Save, sticky | – | DatePicker ×2, NumericInput, CurrencyInput | foot 1, star 5 | Changed<br>ordinary · form · actions |
+| `billing: contracts/PricingScheduleDialog` | Edit pricing schedule / Add pricing schedule | 512 | 3/7/0 | 0/5/0 | box 1; Save | Save, sticky | – | DatePicker ×2, NumericInput, CurrencyInput | foot 1, star 5 | Changed<br>ordinary · notice<br>ordinary · form · actions |
 | `billing: contracts/UsageLegacyTransitionDialog` | Set up recurring seats / Report a period count | 768 | 0/0/1 | 0/0/0 | box 1; server | named, sticky | – | **browser date** | foot 2, label 1, date 1 | Changed<br>ordinary · form · actions |
 | `billing: credits/AddCreditButton` | Add credit | 768 | 2/1/0 | 1/1/0 | box 1; Save + Save off | named, body | – | DatePicker, CurrencyInput | star 1, foot 1 | Changed<br>ordinary · form · actions · guard |
 | `billing: credits/EditCreditExpirationDialog` | none | 768 | 0/0/0 | 0/0/0 | box 1; Save | FormActions, body | h2 | DatePicker | head 1 | Changed<br>ordinary · form · actions |
@@ -3041,11 +3048,11 @@ Dialogs with fields, one row for each file.
 | `billing: settings/billing/ServiceCategoriesSettings` | Edit service category / Add service category; Import standard service categories; Resolve import conflicts | 768 (3) | 0/3/3 | 0/0/2 | box 2, toast; Save | Save, sticky; named, sticky (2) | – | NumericInput | foot 3, label 3 | Changed<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary · form · actions |
 | `billing: settings/billing/ServiceTypeSettings` | Edit custom service type / Add custom service type; Import standard service types; Resolve import conflicts | 768 (3) | 0/1/6 | 2/0/5 | red border, box 1, toast; Save | FormActions, sticky; named, sticky (2) | h4 | NumericInput ×2 | label 6, foot 2, head 1 | Changed<br>ordinary · form · actions<br>ordinary · form · actions · label<br>ordinary · form · actions |
 | `billing: settings/tax/CatalogTaxRateBackfill` | Apply default tax rate | 672 | 0/0/1 | 0/0/0 | box 1, toast; server + Save off | named, sticky | – | – | foot 1, label 1 | Changed<br>ordinary · form · actions |
-| `billing: settings/tax/TaxComponentEditor` | Edit tax component / Add tax component; Delete tax component | 768 (2) | 0/6/0 | 0/0/5 | field 3, toast; Save | FormActions, body; delete, body | – | DatePicker ×2, NumericInput ×2 | err 3 | Changed<br>ordinary · form · actions<br>ordinary |
-| `billing: settings/tax/TaxHolidayManager` | Edit tax holiday / Add tax holiday; Delete tax holiday | 768 (2) | 0/3/0 | 0/0/12 | field 3, toast; Save | FormActions, body; delete, body | – | DatePicker ×2 | err 3 | Changed<br>ordinary · form · actions<br>ordinary |
+| `billing: settings/tax/TaxComponentEditor` | Edit tax component / Add tax component; Delete tax component | 768 (2) | 0/6/0 | 0/0/5 | field 3, toast; Save | FormActions, body; delete, body | – | DatePicker ×2, NumericInput ×2 | err 3 | Changed<br>ordinary · form · actions<br>small |
+| `billing: settings/tax/TaxHolidayManager` | Edit tax holiday / Add tax holiday; Delete tax holiday | 768 (2) | 0/3/0 | 0/0/12 | field 3, toast; Save | FormActions, body; delete, body | – | DatePicker ×2 | err 3 | Changed<br>ordinary · form · actions<br>small |
 | `billing: settings/tax/TaxRateDialog` | Edit tax rate / Add new tax rate | 768 | 0/5/0 | 0/0/8 | red border, box 2; Save | Save, sticky | – | DatePicker ×2, NumericInput | foot 1 | Changed<br>ordinary · form · actions |
 | `billing: settings/tax/TaxRegionDialog` | Edit tax region / Add new tax region | 768 | 0/3/0 | 0/0/0 | field 2, toast; Save | FormActions, body | – | – | err 2 | Changed<br>ordinary · form · actions |
-| `billing: settings/tax/TaxThresholdEditor` † | Edit tax bracket / Add tax bracket; Delete tax bracket | 768 (2) | 0/4/0 | 0/0/3 | field 3, box 2, toast; Save | FormActions, body; delete, body | – | CurrencyInput, NumericInput ×3 | err 3 | Changed<br>ordinary · form · actions<br>ordinary |
+| `billing: settings/tax/TaxThresholdEditor` † | Edit tax bracket / Add tax bracket; Delete tax bracket | 768 (2) | 0/4/0 | 0/0/3 | field 3, box 2, toast; Save | FormActions, body; delete, body | – | CurrencyInput, NumericInput ×3 | err 3 | Changed<br>ordinary · form · actions<br>small |
 | `billing: ticket/QuickInvoiceTicketDialog` | Quick invoice this ticket | 672 | 0/0/3 | 0/0/0 | box 2; Save + Save off | named, Cancel middle, sticky | h3 ×4 | – | foot 1, head 4, label 3 | Changed<br>sections · form · actions |
 | `billing: UsageTracking` | Edit usage record / Add usage record | 768 | 0/5/1 | 0/1/0 | box 1; Save + Save off | Save, sticky | – | DatePicker, NumericInput | foot 1, label 1, star 1 | Changed<br>ordinary · form · actions |
 | `client-portal: appointments/RequestAppointmentModal` † | Edit appointment request / Request appointment | 768 | 2/0/2 | 0/1/0 | box 1; Save + Save off | wizard, sticky | – | – | label 2, star 1, foot 1 | Changed<br>ordinary |
@@ -3264,7 +3271,7 @@ Dialogs with fields, one row for each file.
 | `ee calendar: calendar/MicrosoftCalendarProviderForm` | `CalendarIntegrationsSettings` | 0/6/0 | 0/0/6 | field 3, box 2; Save + Save off | CardTitle ×2, h4 | – | err 3 | Changed · fields |
 | `ee workflows: automation-hub/WorkflowScheduleTimezonePicker` | `WorkflowScheduleDialog` | 2/0/0 | 0/0/0 | – | – | – | 0 | Existing · child |
 | `integrations: settings/integrations/RmmAlertPredicateEditor` | `RmmAlertAutomationSettings` | 0/1/0 | 0/0/0 | – | – | – | 0 | Existing · child |
-| `opportunities: dialogs/OpportunityValueFields` | `CreateOpportunityDialog`, `EditValuesDialog` | 4/0/0 | 0/0/0 | – | – | CurrencyInput ×3 | 0 | Existing · child |
+| `opportunities: dialogs/OpportunityValueFields` | `CreateOpportunityDialog`, `EditValuesDialog` | 4/0/0 | 0/0/0 | – | – | CurrencyInput ×3 | 0 | Changed · fields |
 | `projects: ClientPortalConfigEditor` | `ProjectQuickAdd`, `TemplateEditor` | 0/0/7 | 0/0/0 | – | – | – | label 7 | Existing · child |
 | `projects: settings/projects/ProjectTaskStatusSettings` | `PhaseListItem` | 0/0/2 | 0/0/0 | toast; server | – | – | label 2 | Changed · fields |
 | `projects: TicketSelect` | `PrefillFromTicketDialog`, `TaskTicketLinks`, `SeatTechnicianUsers` | 0/0/1 | 0/0/0 | – | – | – | label 1 | Existing · child |
@@ -3325,13 +3332,13 @@ Only their footer, title and headings need work.
 | `ee: settings/integrations/XcitiumDeviceBrowser` | Devices — … | 1152 | named, body | – | foot 1 | Existing<br>custom |
 | `ee: workflow-designer/mapping/UpdatePatchSection` | Edit changes | 1024 | Close only, sticky | – | foot 1 | Changed<br>custom |
 | `ee: workflow-designer/mapping/WorkflowTextTemplateEditor` | Edit text | 896 | Close only, sticky | – | foot 1 | Changed<br>custom |
-| `integrations: email/admin/GmailDiagnosticsDialog` | Gmail delivery diagnostics | 768 | Close only, sticky | – | foot 1, err 1 | Existing<br>ordinary |
-| `integrations: email/admin/Microsoft365DiagnosticsDialog` | Microsoft 365 diagnostics / Diagnostics | 768 | Close only, sticky | – | foot 1, err 1 | Existing<br>ordinary |
+| `integrations: email/admin/GmailDiagnosticsDialog` | Gmail delivery diagnostics | 768 | Close only, sticky | – | foot 1, err 1 | Changed<br>ordinary · title bar close only |
+| `integrations: email/admin/Microsoft365DiagnosticsDialog` | Microsoft 365 diagnostics / Diagnostics | 768 | Close only, sticky | – | foot 1, err 1 | Changed<br>ordinary · title bar close only |
 | `integrations: email/ProviderSetupWizardDialog` | Choose email provider / … configuration | 768 | wizard, sticky | – | foot 1 | Existing<br>ordinary |
 | `inventory: UnitHistoryDialog` | Unit history / Unit … | 768 | none here | – | err 1 | Changed<br>ordinary |
 | `onboarding: OnboardingWizard` | Set up AlgaDesk / Setup your system | 896 | other file, sticky | – | foot 1 | Existing<br>custom |
 | `opportunities: detail/OpportunityDocumentsTile` | Documents | 768 | none here | – | 0 | Changed<br>ordinary |
-| `opportunities: dialogs/EditValuesDialog` | Estimated value | 768 | FormActions, body | – | 0 | Existing<br>ordinary · actions |
+| `opportunities: dialogs/EditValuesDialog` | Estimated value | 768 | FormActions, body | – | 0 | Changed<br>ordinary · form · actions |
 | `opportunities: suggestions/TmOnePagerDialog` | Time & materials, last 12 months | 768 | named, body | – | 0 | Existing<br>ordinary |
 | `projects: project-templates/TemplateCreationWizard` | Create new project template | 896 | other file, sticky | – | foot 1 | Existing<br>custom |
 | `scheduling: schedule/ScheduleCalendar` | Busy | 384 | Close only, sticky | – | err 1, foot 1 | Changed<br>small |
