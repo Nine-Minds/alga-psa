@@ -5,7 +5,7 @@ import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -760,7 +760,7 @@ export function StockUnitsManager({
           title={t('stockUnits.restock.dialogTitle', 'Restock a returned unit')}
           id="stock-units-restock-dialog"
         >
-          <div className="space-y-4 p-1">
+          <div className="space-y-field">
             <CustomSelect
               id="restock-mode"
               label={t('stockUnits.restock.mode', 'What are you restocking?')}
@@ -844,7 +844,7 @@ export function StockUnitsManager({
 
             {/* A non-serialized fee needs a client to bill; the serialized path derives it from the unit. */}
             {restockMode === 'quantity' && restockFee.trim() !== '' && Number(restockFee) > 0 && (
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <label className="block text-sm font-medium">{t('stockUnits.restock.feeClient', 'Bill restocking fee to')}</label>
                 <ClientPicker
                   id="restock-client"
@@ -858,14 +858,14 @@ export function StockUnitsManager({
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <DialogFooter>
               <Button id="restock-cancel" variant="outline" onClick={() => setRestockOpen(false)}>
                 {t('common.cancel', 'Cancel')}
               </Button>
               <Button id="restock-save" onClick={submitRestock} disabled={restockSaving}>
                 {restockSaving ? t('stockUnits.restock.restocking', 'Restocking…') : t('stockUnits.restock.submit', 'Restock')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </Dialog>
       )}

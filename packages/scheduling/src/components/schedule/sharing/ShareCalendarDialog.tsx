@@ -103,19 +103,19 @@ const ShareCalendarDialog: React.FC<ShareCalendarDialogProps> = ({
       }
     >
       <DialogContent>
-        <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
+        <p className="mb-block text-sm text-[rgb(var(--color-text-600))]">
           {t('sharing.shareDialog.description', {
             defaultValue:
               'Free/busy shows only when you are busy. View details shows your entries, except private ones. Edit also lets them add and change entries for you.',
           })}
         </p>
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         {isLoading ? (
-          <div className="flex justify-center py-6"><Spinner size="sm" /></div>
+          <div className="flex justify-center py-empty"><Spinner size="sm" /></div>
         ) : (
           <CalendarShareListEditor
             id="share-calendar"

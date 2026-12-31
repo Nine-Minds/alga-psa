@@ -19,11 +19,11 @@ export function InactiveLineWorkNotices({ notices }: InactiveLineWorkNoticesProp
   if (notices.length === 0) return null;
 
   return (
-    <Alert variant="warning" className="mb-4" data-testid="inactive-line-work-notices">
+    <Alert variant="warning" className="mb-block" data-testid="inactive-line-work-notices">
       <AlertDescription>
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-toolbar">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <div className="w-full space-y-3">
+          <div className="w-full space-y-block">
             <h4 className="font-semibold">
               {t('automaticInvoices.inactiveLineWork.title', { defaultValue: 'Not billed: work on inactive contract lines' })}
             </h4>

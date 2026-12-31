@@ -491,8 +491,8 @@ export function MicrosoftProviderForm({
       {hasAttemptedSubmit && Object.keys(form.formState.errors).length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {form.formState.errors.providerName && <li>{t('forms.microsoft.requiredFields.providerName', { defaultValue: 'Configuration name' })}</li>}
               {form.formState.errors.mailbox && <li>{t('forms.microsoft.requiredFields.emailAddress', { defaultValue: 'Email address' })}</li>}
             </ul>
@@ -606,7 +606,7 @@ export function MicrosoftProviderForm({
             ) : issuerOptionsError ? (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div>{issuerOptionsError}</div>
                     <Button
                       id="retry-microsoft-issuer-options-button"
@@ -687,7 +687,7 @@ export function MicrosoftProviderForm({
             ) : (
               <Alert variant="warning">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div>
                       {ownAppPendingConsent
                         ? t('forms.microsoft.issuer.pendingConsentEmpty', { defaultValue: 'Your Microsoft app is waiting for Microsoft 365 administrator approval. Once it is approved in Providers, come back to sign in.' })
@@ -775,7 +775,7 @@ export function MicrosoftProviderForm({
               disabled={issuerOptionsLoading || !selectedIssuer || oauthStatus === 'authorizing'}
             >
               {oauthStatus === 'authorizing' && t('forms.microsoft.oauth.signingIn', { defaultValue: 'Signing in…' })}
-              {oauthStatus === 'success' && <><CheckCircle className="mr-2 h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Authorized' })}</>}
+              {oauthStatus === 'success' && <><CheckCircle className="mr-toolbar h-4 w-4" />{t('forms.common.oauth.authorized', { defaultValue: 'Authorized' })}</>}
               {(oauthStatus === 'idle' || oauthStatus === 'error') && t('forms.microsoft.oauth.signIn', { defaultValue: 'Sign in with Microsoft' })}
             </Button>
           </SettingsRow>

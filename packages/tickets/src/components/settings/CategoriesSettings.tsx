@@ -571,18 +571,18 @@ const CategoriesSettings = (): React.JSX.Element => {
       />
 
       <Dialog isOpen={showCopyDialog} onClose={() => { setShowCopyDialog(false); resetCopyDialog(); }} title={t('settings.categories.copyTitle', 'Copy categories to another board')} className="max-w-2xl" footer={(
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button id="cancel-copy-categories" variant="outline" disabled={isCopyingCategories} onClick={() => { setShowCopyDialog(false); resetCopyDialog(); }}>{t('actions.cancel', 'Cancel')}</Button>
           <Button id="confirm-copy-categories" onClick={handleCopyCategories} disabled={isCopyingCategories || !copySourceBoard || !copyTargetBoard || !selectedCopyCategories.length}>{isCopyingCategories ? t('settings.categories.copying', 'Copying…') : t('settings.categories.copySelected', 'Copy selected')}</Button>
         </div>
       )}>
         <DialogContent>
-          <div className="space-y-4">
-            <div className="space-y-2">
+          <div className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="copy-source-board">{t('settings.categories.copySourceLabel', 'Source board')}</Label>
               <CustomSelect id="copy-source-board" value={copySourceBoard} disabled={isCopyingCategories} onValueChange={(value) => { setCopySourceBoard(value); setCopyTargetBoard(''); setSelectedCopyCategories([]); }} options={activeBoards.map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copySourceBoard', 'Select source board')} className="w-full" />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="copy-target-board">{t('settings.categories.copyTargetLabel', 'Target board')}</Label>
               {/* R2: an ITIL board holds exactly its own copy of the standard set, so it is never a copy target. */}
               <CustomSelect id="copy-target-board" value={copyTargetBoard} disabled={isCopyingCategories} onValueChange={setCopyTargetBoard} options={activeBoards.filter(board => board.board_id !== copySourceBoard && board.category_type !== 'itil').map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copyTargetBoard', 'Select target board')} className="w-full" />
@@ -591,15 +591,15 @@ const CategoriesSettings = (): React.JSX.Element => {
               const sourceCategories = categories.filter(category => category.board_id === copySourceBoard);
               const parents = sourceCategories.filter(category => !category.parent_category);
               if (parents.length === 0) return <p className="text-sm text-[rgb(var(--color-text-500))]">{t('settings.categories.copyEmpty', 'No categories on this board.')}</p>;
-              return <div className="space-y-3" aria-busy={isCopyingCategories}>
+              return <div className="space-y-block" aria-busy={isCopyingCategories}>
                 {parents.map(parent => {
                   const children = sourceCategories.filter(category => category.parent_category === parent.category_id);
                   return <div key={parent.category_id}>
-                    <label className="flex items-center gap-2">
+                    <label className="flex items-center gap-toolbar">
                       <Checkbox id={`copy-category-${parent.category_id}`} disabled={isCopyingCategories} checked={selectedCopyCategories.includes(parent.category_id)} onChange={(event) => setSelectedCopyCategories(event.target.checked ? [...new Set([...selectedCopyCategories, parent.category_id, ...children.map(child => child.category_id)])] : selectedCopyCategories.filter(id => id !== parent.category_id && !children.some(child => child.category_id === id)))} />
                       {parent.category_name}
                     </label>
-                    {children.map(child => <label key={child.category_id} className="ml-6 flex items-center gap-2">
+                    {children.map(child => <label key={child.category_id} className="ml-6 flex items-center gap-toolbar">
                       <Checkbox id={`copy-category-${child.category_id}`} disabled={isCopyingCategories} checked={selectedCopyCategories.includes(child.category_id)} onChange={(event) => setSelectedCopyCategories(event.target.checked ? [...new Set([...selectedCopyCategories, parent.category_id, child.category_id])] : selectedCopyCategories.filter(id => id !== child.category_id))} />
                       {child.category_name}
                     </label>)}
@@ -660,7 +660,7 @@ const CategoriesSettings = (): React.JSX.Element => {
           footer={editFooter}
         >
           <DialogContent>
-            <div className="space-y-4">
+            <div className="space-y-field">
               {error && (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
@@ -709,7 +709,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                   value={formData.display_order}
                   onChange={(value) => setFormData({ ...formData, display_order: value ?? 0 })}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('settings.categories.displayOrderHelp', 'Controls the order in which categories appear in dropdown menus throughout the platform. Lower numbers appear first.')}
                 </p>
               </div>
@@ -756,7 +756,7 @@ const CategoriesSettings = (): React.JSX.Element => {
         footer={importFooter}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             {!availableReferenceCategories || availableReferenceCategories.length === 0 ? (
               <p className="text-muted-foreground">{t('settings.categories.noStandardCategories', 'No standard categories available to import.')}</p>
             ) : (
@@ -765,7 +765,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                   {t('settings.categories.importDescription', 'Select standard categories to import into your organization:')}
                 </p>
                 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <label className="text-sm font-medium">{t('settings.categories.targetBoard', 'Target board *')}</label>
                   <CustomSelect
                     value={importTargetBoard}
@@ -784,7 +784,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                   </p>
                 </div>
                 <div className="border rounded-md">
-                  <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8">
                       <Checkbox
                         id="select-all-categories-checkbox"
@@ -844,7 +844,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                         return (
                         <div 
                           key={category.id} 
-                          className={`flex items-center space-x-2 p-2 hover:bg-muted/30 border-b ${
+                          className={`flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b ${
                             isSubcategory ? 'pl-8' : ''
                           }`}
                         >
@@ -890,7 +890,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                             />
                           </div>
                           <div className="flex-1 flex items-center">
-                            {isSubcategory && <CornerDownRight className="h-3 w-3 text-muted-foreground mr-2" />}
+                            {isSubcategory && <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar" />}
                             <span className={isSubcategory ? 'text-sm font-normal' : 'text-sm font-semibold'}>
                               {category.category_name}
                             </span>
@@ -945,26 +945,26 @@ const CategoriesSettings = (): React.JSX.Element => {
         footer={conflictFooter}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               {t('settings.categories.importConflictDescription', 'The following items have conflicts. Choose how to resolve each:')}
             </p>
-            <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            <div className="space-y-block max-h-[400px] overflow-y-auto">
               {importConflicts.map((conflict) => {
                 const itemId = conflict.referenceItem.id;
                 const resolution = conflictResolutions[itemId];
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4 space-y-3">
+                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
                     <div className="font-medium">{conflict.referenceItem.category_name}</div>
                     
                     {conflict.conflictType === 'name' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t('settings.categories.categoryNameConflict', 'A category with this name already exists.')}
                         </p>
-                        <div className="space-y-2">
-                          <label className="flex items-center space-x-2">
+                        <div className="space-y-field">
+                          <label className="flex items-center space-x-toolbar">
                             <input
                               type="radio"
                               name={`conflict-${itemId}`}
@@ -976,7 +976,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                             />
                             <span>{t('settings.categories.skipItem', 'Skip this item')}</span>
                           </label>
-                          <label className="flex items-center space-x-2">
+                          <label className="flex items-center space-x-toolbar">
                             <input
                               type="radio"
                               name={`conflict-${itemId}`}
@@ -1003,7 +1003,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                     )}
                     
                     {conflict.conflictType === 'order' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t(
                             'settings.categories.displayOrderConflict',
@@ -1011,7 +1011,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                             { order: conflict.referenceItem.display_order }
                           )}
                         </p>
-                        <label className="flex items-center space-x-2">
+                        <label className="flex items-center space-x-toolbar">
                           <input
                             type="radio"
                             name={`conflict-${itemId}`}

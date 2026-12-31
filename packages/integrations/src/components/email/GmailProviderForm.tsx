@@ -297,8 +297,8 @@ export function GmailProviderForm({
       {hasAttemptedSubmit && Object.keys(form.formState.errors).length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('forms.common.validation.requiredFieldsTitle', { defaultValue: 'Please fill in the required fields:' })}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {form.formState.errors.providerName && <li>{t('forms.gmail.requiredFields.providerName', { defaultValue: 'Configuration name' })}</li>}
               {form.formState.errors.mailbox && <li>{t('forms.gmail.requiredFields.gmailAddress', { defaultValue: 'Gmail address' })}</li>}
             </ul>
@@ -315,8 +315,8 @@ export function GmailProviderForm({
       {setupWarnings.length > 0 && (
         <Alert variant="warning">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('forms.gmail.messages.warningsTitle', { defaultValue: 'Setup completed with warnings:' })}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('forms.gmail.messages.warningsTitle', { defaultValue: 'Setup completed with warnings:' })}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {setupWarnings.map((warning, idx) => (
                 <li key={idx}>{warning}</li>
               ))}
@@ -355,7 +355,7 @@ export function GmailProviderForm({
         <Alert variant="warning">
           <AlertDescription>
             <h4 className="font-medium">{t('forms.gmail.oauth.requiredTitle', { defaultValue: 'OAuth authorization required' })}</h4>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-title">
               {isEditing
                 ? t('forms.gmail.oauth.requiredDescriptionUpdate', {
                   defaultValue: 'You must complete OAuth authorization above before updating the provider to enable Gmail notifications.',

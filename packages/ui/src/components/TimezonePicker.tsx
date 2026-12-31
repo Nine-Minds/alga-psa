@@ -261,7 +261,7 @@ export default function TimezonePicker({ value, onValueChange, className }: Time
             );
           })}
           {resultCount === 0 && (
-            <div className="text-sm text-gray-500 text-center py-4">
+            <div className="text-sm text-gray-500 text-center py-empty">
               {t('timezonePicker.noResults', 'No timezones found')}
             </div>
           )}

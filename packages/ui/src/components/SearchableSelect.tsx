@@ -513,7 +513,7 @@ export function SearchableSelect({
               </React.Fragment>
             ))
           ) : (
-            <div className="py-6 text-center text-sm text-muted-foreground">
+            <div className="py-empty text-center text-sm text-muted-foreground">
               {resolvedEmptyMessage}
             </div>
           )}

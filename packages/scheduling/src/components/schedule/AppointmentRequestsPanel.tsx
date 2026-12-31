@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import Drawer from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -501,17 +501,19 @@ export default function AppointmentRequestsPanel({
         {!selectedRequest ? (
           <>
             {/* List View */}
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-bold">{t('requests.list.title', { defaultValue: 'Appointment requests' })}</h2>
-              <Badge variant="primary">
-                {filteredRequests.length}{' '}
-                {statusFilter === 'all'
-                  ? t('requests.list.badgeTotal', { defaultValue: 'Total' })
-                  : t(`requests.filters.statusOptions.${statusFilter}`, {
-                      defaultValue: statusFilter,
-                    })}
-              </Badge>
-            </div>
+            <DrawerHeader
+              title={t('requests.list.title', { defaultValue: 'Appointment requests' })}
+              badges={
+                <Badge variant="primary">
+                  {filteredRequests.length}{' '}
+                  {statusFilter === 'all'
+                    ? t('requests.list.badgeTotal', { defaultValue: 'Total' })
+                    : t(`requests.filters.statusOptions.${statusFilter}`, {
+                        defaultValue: statusFilter,
+                      })}
+                </Badge>
+              }
+            />
 
             {/* Filters */}
             <ListFilterToolbar controller={list} className="mb-block" />
@@ -519,9 +521,9 @@ export default function AppointmentRequestsPanel({
             {/* Request List */}
             <div className="flex-1 overflow-y-auto space-y-2">
               {isLoading ? (
-                <div className="text-center py-8 text-gray-500">{t('requests.list.loading', { defaultValue: 'Loading requests...' })}</div>
+                <div className="text-center py-empty text-gray-500">{t('requests.list.loading', { defaultValue: 'Loading requests...' })}</div>
               ) : filteredRequests.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
+                <div className="text-center py-empty text-gray-500">
                   {t('requests.list.empty', {
                     defaultValue: 'No {{status}} requests found',
                     status: statusFilter !== 'all'
@@ -536,8 +538,8 @@ export default function AppointmentRequestsPanel({
                     className="cursor-pointer transition-all hover:shadow-md"
                     onClick={() => handleSelectRequest(request)}
                   >
-                    <CardContent className="p-4">
-                      <div className="flex justify-between items-start mb-2">
+                    <CardContent className="pt-card-y">
+                      <div className="flex justify-between items-start mb-head">
                         <div className="flex-1">
                           <div className="font-semibold text-lg">
                             {request.is_authenticated
@@ -561,17 +563,17 @@ export default function AppointmentRequestsPanel({
                         </Badge>
                       </div>
 
-                      <div className="space-y-1 text-sm">
+                      <div className="space-y-fact text-sm">
                         <div className="flex items-center text-gray-600">
-                          <Briefcase className="h-4 w-4 mr-2" />
+                          <Briefcase className="h-4 w-4 mr-toolbar" />
                           {(request as any).service_name}
                         </div>
                         <div className="flex items-center text-gray-600">
-                          <Calendar className="h-4 w-4 mr-2" />
+                          <Calendar className="h-4 w-4 mr-toolbar" />
                           {formatDateTime(request.requested_date, request.requested_time, request.requester_timezone)}
                         </div>
                         <div className="flex items-center text-gray-600">
-                          <Clock className="h-4 w-4 mr-2" />
+                          <Clock className="h-4 w-4 mr-toolbar" />
                           {t('requests.list.duration', {
                             defaultValue: '{{count}} minutes',
                             count: request.requested_duration,
@@ -579,7 +581,7 @@ export default function AppointmentRequestsPanel({
                         </div>
                         {request.ticket_id && (
                           <div className="flex items-center text-blue-600">
-                            <Ticket className="h-4 w-4 mr-2" />
+                            <Ticket className="h-4 w-4 mr-toolbar" />
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -604,23 +606,25 @@ export default function AppointmentRequestsPanel({
         ) : (
           <>
             {/* Detail View */}
-            <div className="mb-4 flex items-center gap-3">
-              <BackNav
-                id="back-to-list"
-                onBack={() => setSelectedRequest(null)}
-                backTo="appointmentRequests"
-              />
-              <h2 className="text-2xl font-bold">{t('requests.detail.title', { defaultValue: 'Request details' })}</h2>
-            </div>
+            <DrawerHeader
+              back={(
+                <BackNav
+                  id="back-to-list"
+                  onBack={() => setSelectedRequest(null)}
+                  backTo="appointmentRequests"
+                />
+              )}
+              title={t('requests.detail.title', { defaultValue: 'Request details' })}
+            />
 
             <div className="flex-1 overflow-y-auto">
               <Card>
             <CardHeader>
               <CardTitle>{t('requests.detail.section.requestInformation', { defaultValue: 'Request information' })}</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-field">
               {/* Request Information */}
-              <div className="grid grid-cols-2 gap-4 text-sm">
+              <div className="grid grid-cols-2 gap-block text-sm">
                 <div>
                   <div className="font-semibold text-gray-700">{t('requests.detail.labels.reference', { defaultValue: 'Reference' })}</div>
                   <div className="font-mono">{selectedRequest.appointment_request_id.slice(0, 8).toUpperCase()}</div>
@@ -689,9 +693,9 @@ export default function AppointmentRequestsPanel({
                 </div>
                 {selectedRequest.ticket_id && (
                   <div className="col-span-2">
-                    <div className="font-semibold text-gray-700 mb-1">{t('requests.detail.labels.linkedTicket', { defaultValue: 'Linked ticket' })}</div>
+                    <div className="font-semibold text-gray-700 mb-label">{t('requests.detail.labels.linkedTicket', { defaultValue: 'Linked ticket' })}</div>
                     <div className="flex items-center">
-                      <Ticket className="h-4 w-4 mr-2 text-blue-600" />
+                      <Ticket className="h-4 w-4 mr-toolbar text-blue-600" />
                       <button
                         onClick={() => handleOpenTicket(selectedRequest.ticket_id!)}
                         className="text-blue-600 hover:text-blue-800 hover:underline text-left"
@@ -706,17 +710,17 @@ export default function AppointmentRequestsPanel({
                 )}
                 {selectedRequest.online_meeting_url && (
                   <div className="col-span-2">
-                    <div className="font-semibold text-gray-700 mb-2">
+                    <div className="font-semibold text-gray-700 mb-head">
                       {t('requests.detail.labels.teamsMeeting', { defaultValue: 'Teams meeting' })}
                     </div>
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-toolbar">
                       <Button
                         id="join-teams-meeting-request-details"
                         type="button"
                         variant="outline"
                         onClick={() => window.open(selectedRequest.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                       >
-                        <ExternalLink className="h-4 w-4 mr-2" />
+                        <ExternalLink className="h-4 w-4 mr-toolbar" />
                         {t('requests.detail.actions.joinTeamsMeeting', { defaultValue: 'Join Teams meeting' })}
                       </Button>
                       <a
@@ -735,10 +739,10 @@ export default function AppointmentRequestsPanel({
                   !selectedRequest.online_meeting_url &&
                   teamsMeetingCapability?.available && (
                   <div className="col-span-2">
-                    <div className="font-semibold text-gray-700 mb-2">
+                    <div className="font-semibold text-gray-700 mb-head">
                       {t('requests.detail.labels.teamsMeeting', { defaultValue: 'Teams meeting' })}
                     </div>
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-toolbar">
                       <Button
                         id="generate-teams-meeting-request-details"
                         type="button"
@@ -760,25 +764,25 @@ export default function AppointmentRequestsPanel({
 
               {selectedRequest.description && (
                 <div>
-                  <div className="font-semibold text-gray-700 mb-1">{t('requests.detail.labels.description', { defaultValue: 'Description' })}</div>
-                  <div className="text-sm bg-gray-50 p-3 rounded border">{selectedRequest.description}</div>
+                  <div className="font-semibold text-gray-700 mb-label">{t('requests.detail.labels.description', { defaultValue: 'Description' })}</div>
+                  <div className="text-sm bg-gray-50 p-tile rounded border">{selectedRequest.description}</div>
                 </div>
               )}
 
               {/* Reschedule — only for approved requests. Moves the appointment
                   and re-sends the linked Teams meeting invite. */}
               {selectedRequest.status === 'approved' && (
-                <div className="space-y-4 border-t pt-4">
+                <div className="space-y-field border-t pt-field">
                   <h3 className="font-semibold text-lg">{t('requests.reschedule.title', { defaultValue: 'Reschedule' })}</h3>
                   {!showRescheduleForm ? (
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-toolbar">
                       <Button
                         id="reschedule-request"
                         type="button"
                         variant="outline"
                         onClick={handleOpenReschedule}
                       >
-                        <Clock className="h-4 w-4 mr-2" />
+                        <Clock className="h-4 w-4 mr-toolbar" />
                         {t('requests.reschedule.actions.open', { defaultValue: 'Reschedule appointment' })}
                       </Button>
                       {selectedRequest.online_meeting_url && (
@@ -790,7 +794,7 @@ export default function AppointmentRequestsPanel({
                       )}
                     </div>
                   ) : (
-                    <div className="space-y-4">
+                    <div className="space-y-field">
                       <div>
                         <Label>{t('requests.reschedule.fields.newDateTime', { defaultValue: 'New date & time' })}</Label>
                         <DateTimePicker
@@ -799,14 +803,14 @@ export default function AppointmentRequestsPanel({
                           onChange={(date) => setRescheduleDateTime(date || null)}
                         />
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex gap-toolbar">
                         <Button
                           id="confirm-reschedule"
                           onClick={handleReschedule}
                           disabled={isRescheduling}
                           className="flex-1"
                         >
-                          <Check className="h-4 w-4 mr-2" />
+                          <Check className="h-4 w-4 mr-toolbar" />
                           {t('requests.reschedule.actions.confirm', { defaultValue: 'Confirm reschedule' })}
                         </Button>
                         <Button
@@ -828,7 +832,7 @@ export default function AppointmentRequestsPanel({
               {selectedRequest.status === 'pending' && (
                 <>
                   {!showDeclineForm ? (
-                    <div className="space-y-4 border-t pt-4">
+                    <div className="space-y-field border-t pt-field">
                       <h3 className="font-semibold text-lg">{t('requests.approval.title', { defaultValue: 'Approval details' })}</h3>
 
                       <div>
@@ -893,7 +897,7 @@ export default function AppointmentRequestsPanel({
                       {meetingCreationFailed && (
                         <div
                           id="teams-meeting-failure-alert"
-                          className="rounded-md border border-red-300 bg-red-50 p-3 space-y-2"
+                          className="rounded-md border border-red-300 bg-red-50 p-tile space-y-2"
                           role="alert"
                         >
                           <div className="text-sm font-medium text-red-800">
@@ -906,7 +910,7 @@ export default function AppointmentRequestsPanel({
                               defaultValue: 'The appointment was not approved. Retry meeting creation, or approve without a meeting and generate one later.',
                             })}
                           </div>
-                          <div className="flex gap-2">
+                          <div className="flex gap-toolbar">
                             <Button
                               id="retry-teams-meeting"
                               size="sm"
@@ -930,14 +934,14 @@ export default function AppointmentRequestsPanel({
                         </div>
                       )}
 
-                      <div className="flex gap-2">
+                      <div className="flex gap-toolbar">
                         <Button
                           id="approve-request"
                           onClick={() => handleApprove()}
                           disabled={isApproving}
                           className="flex-1"
                         >
-                          <Check className="h-4 w-4 mr-2" />
+                          <Check className="h-4 w-4 mr-toolbar" />
                           {t('requests.approval.actions.approve', { defaultValue: 'Approve' })}
                         </Button>
                         <Button
@@ -946,13 +950,13 @@ export default function AppointmentRequestsPanel({
                           onClick={() => setShowDeclineForm(true)}
                           className="flex-1"
                         >
-                          <X className="h-4 w-4 mr-2" />
+                          <X className="h-4 w-4 mr-toolbar" />
                           {t('requests.approval.actions.decline', { defaultValue: 'Decline' })}
                         </Button>
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-4 border-t pt-4">
+                    <div className="space-y-field border-t pt-field">
                       <h3 className="font-semibold text-lg">{t('requests.decline.title', { defaultValue: 'Decline request' })}</h3>
 
                       <div>
@@ -966,14 +970,14 @@ export default function AppointmentRequestsPanel({
                         />
                       </div>
 
-                      <div className="flex gap-2">
+                      <div className="flex gap-toolbar">
                         <Button
                           id="confirm-decline"
                           variant="destructive"
                           onClick={handleDecline}
                           className="flex-1"
                         >
-                          <X className="h-4 w-4 mr-2" />
+                          <X className="h-4 w-4 mr-toolbar" />
                           {t('requests.decline.actions.confirm', { defaultValue: 'Confirm decline' })}
                         </Button>
                         <Button

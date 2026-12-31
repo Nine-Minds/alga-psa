@@ -103,8 +103,8 @@ export function BaseServiceConfigPanel({
   };
 
   return (
-    <Card className={`p-4 ${className}`}>
-      <div className="space-y-4">
+    <Card className={`p-card ${className}`}>
+      <div className="space-y-field">
         <div className="flex justify-between items-center">
           <h3 className="text-md font-medium">
             {t('serviceConfig.title', { defaultValue: 'Service configuration' })}
@@ -155,7 +155,7 @@ export function BaseServiceConfigPanel({
           </div>
         )}
         
-        <div className={`grid gap-4 ${configuration.configuration_type !== 'Hourly' && configuration.configuration_type !== 'Usage' ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`grid gap-field ${configuration.configuration_type !== 'Hourly' && configuration.configuration_type !== 'Usage' ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {/* Quantity - only shown for Fixed-style allocations. Hourly bills
               time entries and Usage bills recorded usage_tracking records, so
               neither consumes a configured quantity; showing one here would
@@ -175,9 +175,9 @@ export function BaseServiceConfigPanel({
                 onChange={(quantity) => onConfigurationChange({ quantity })}
               />
               {validationErrors.quantity ? (
-                <p className="text-sm text-red-500 mt-1">{validationErrors.quantity}</p>
+                <p className="text-sm text-red-500 mt-help">{validationErrors.quantity}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {t('serviceConfig.fields.quantity.help', {
                     defaultValue: 'Number of units of this service',
                   })}
@@ -209,9 +209,9 @@ export function BaseServiceConfigPanel({
               onChange={(rate) => onConfigurationChange({ custom_rate: rate ?? null })}
             />
             {validationErrors.custom_rate ? (
-              <p className="text-sm text-red-500 mt-1">{validationErrors.custom_rate}</p>
+              <p className="text-sm text-red-500 mt-help">{validationErrors.custom_rate}</p>
             ) : (
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-fact">
                 {service?.default_rate != null
                   ? t('serviceConfig.fields.customRate.helpUseDefault', {
                       rate: service.default_rate.toFixed(2),

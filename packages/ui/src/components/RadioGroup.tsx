@@ -96,7 +96,7 @@ export const RadioGroup = ({
     <div
       className={cn(
         'space-y-3',
-        orientation === 'horizontal' && 'flex flex-row gap-6 space-y-0',
+        orientation === 'horizontal' && 'flex flex-row gap-field space-y-0',
         className
       )}
       role="radiogroup"

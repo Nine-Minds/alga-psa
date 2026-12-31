@@ -75,7 +75,7 @@ export function RecurringTicketsPage() {
         dataIndex: 'name',
         kind: 'name',
         render: (value, row) => (
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-toolbar">
             {value}
             {row.has_failure && (
               <span title={t('recurring.list.hasFailure', 'The latest run failed. Open it to see why.')}>
