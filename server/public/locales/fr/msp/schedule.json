@@ -852,6 +852,12 @@
       "loadMembers": "Impossible de charger les membres du calendrier.",
       "notFound": "Calendrier introuvable.",
       "permission": "Vous n’avez pas l’autorisation de gérer ce calendrier.",
+      "managerRequired": "Au moins un membre doit pouvoir gérer le calendrier.",
+      "invalidRecipient": "Le destinataire du partage est invalide.",
+      "invalidAccess": "Le niveau d’accès à ce calendrier est invalide.",
+      "duplicateMember": "Chaque utilisateur ou équipe ne peut figurer qu’une seule fois dans la liste.",
+      "internalOnly": "Les calendriers ne peuvent être partagés qu’avec des utilisateurs du MSP.",
+      "teamNotFound": "Une ou plusieurs équipes sont introuvables.",
       "nameRequired": "Le nom du calendrier est obligatoire.",
       "save": "Impossible d'enregistrer le calendrier."
     },

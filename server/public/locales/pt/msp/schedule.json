@@ -852,6 +852,12 @@
       "loadMembers": "Não foi possível carregar os membros do calendário.",
       "notFound": "Calendário não encontrado.",
       "permission": "Não tem permissão para gerir este calendário.",
+      "managerRequired": "Pelo menos um membro deve poder gerenciar o calendário.",
+      "invalidRecipient": "Destinatário de compartilhamento inválido.",
+      "invalidAccess": "Nível de acesso inválido para este calendário.",
+      "duplicateMember": "Cada usuário ou equipe só pode aparecer uma vez na lista.",
+      "internalOnly": "Os calendários só podem ser compartilhados com usuários do MSP.",
+      "teamNotFound": "Não foi possível encontrar uma ou mais equipes.",
       "nameRequired": "O nome da agenda é obrigatório.",
       "save": "Não foi possível salvar a agenda."
     },

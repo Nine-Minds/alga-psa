@@ -852,6 +852,12 @@
       "loadMembers": "De leden van de agenda konden niet worden geladen.",
       "notFound": "Agenda niet gevonden.",
       "permission": "U hebt geen toestemming om deze agenda te beheren.",
+      "managerRequired": "Minstens één lid moet de agenda kunnen beheren.",
+      "invalidRecipient": "Ongeldige ontvanger voor het delen van de agenda.",
+      "invalidAccess": "Ongeldig toegangsniveau voor deze agenda.",
+      "duplicateMember": "Elke gebruiker of elk team mag maar één keer in de lijst staan.",
+      "internalOnly": "Agenda’s kunnen alleen met MSP-gebruikers worden gedeeld.",
+      "teamNotFound": "Een of meer teams zijn niet gevonden.",
       "nameRequired": "Agendanaam is verplicht.",
       "save": "Agenda kon niet worden opgeslagen."
     },

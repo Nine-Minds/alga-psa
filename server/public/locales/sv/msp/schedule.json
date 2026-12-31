@@ -852,6 +852,12 @@
       "loadMembers": "Det gick inte att läsa in kalenderns medlemmar.",
       "notFound": "Kalendern hittades inte.",
       "permission": "Du har inte behörighet att hantera den här kalendern.",
+      "managerRequired": "Minst en medlem måste kunna hantera kalendern.",
+      "invalidRecipient": "Ogiltig mottagare för delning.",
+      "invalidAccess": "Ogiltig åtkomstnivå för den här kalendern.",
+      "duplicateMember": "Varje användare eller team får bara finnas med en gång.",
+      "internalOnly": "Kalendrar kan bara delas med MSP-användare.",
+      "teamNotFound": "Ett eller flera team kunde inte hittas.",
       "nameRequired": "Kalendern måste ha ett namn.",
       "save": "Det gick inte att spara kalendern."
     },

@@ -852,6 +852,12 @@
       "loadMembers": "No se pudieron cargar los miembros del calendario.",
       "notFound": "No se encontró el calendario.",
       "permission": "No tiene permiso para administrar este calendario.",
+      "managerRequired": "Al menos un miembro debe poder administrar el calendario.",
+      "invalidRecipient": "El destinatario del calendario compartido no es válido.",
+      "invalidAccess": "El nivel de acceso no es válido para este calendario.",
+      "duplicateMember": "Cada usuario o equipo solo puede aparecer una vez.",
+      "internalOnly": "Los calendarios solo se pueden compartir con usuarios del MSP.",
+      "teamNotFound": "No se encontraron uno o más equipos.",
       "nameRequired": "El nombre del calendario es obligatorio.",
       "save": "No se pudo guardar el calendario."
     },

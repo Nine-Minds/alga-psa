@@ -852,6 +852,12 @@
       "loadMembers": "Failed to load calendar members.",
       "notFound": "Calendar not found.",
       "permission": "You do not have permission to manage this calendar.",
+      "managerRequired": "A calendar needs at least one member who can manage it.",
+      "invalidRecipient": "Invalid share recipient.",
+      "invalidAccess": "Invalid access level for this calendar.",
+      "duplicateMember": "Each user or team can only be listed once.",
+      "internalOnly": "Calendars can only be shared with MSP users.",
+      "teamNotFound": "One or more teams could not be found.",
       "nameRequired": "Calendar name is required.",
       "save": "Failed to save calendar."
     },

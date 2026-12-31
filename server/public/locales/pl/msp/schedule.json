@@ -852,6 +852,12 @@
       "loadMembers": "Nie udało się wczytać członków kalendarza.",
       "notFound": "Nie znaleziono kalendarza.",
       "permission": "Nie masz uprawnień do zarządzania tym kalendarzem.",
+      "managerRequired": "Co najmniej jeden członek musi mieć uprawnienia do zarządzania kalendarzem.",
+      "invalidRecipient": "Nieprawidłowy odbiorca udostępnianego kalendarza.",
+      "invalidAccess": "Nieprawidłowy poziom dostępu do tego kalendarza.",
+      "duplicateMember": "Każdy użytkownik lub zespół może wystąpić na liście tylko raz.",
+      "internalOnly": "Kalendarze można udostępniać tylko użytkownikom MSP.",
+      "teamNotFound": "Nie znaleziono co najmniej jednego zespołu.",
       "nameRequired": "Nazwa kalendarza jest wymagana.",
       "save": "Nie udało się zapisać kalendarza."
     },

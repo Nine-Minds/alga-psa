@@ -852,6 +852,12 @@
       "loadMembers": "Die Kalendermitglieder konnten nicht geladen werden.",
       "notFound": "Kalender nicht gefunden.",
       "permission": "Sie haben keine Berechtigung, diesen Kalender zu verwalten.",
+      "managerRequired": "Mindestens ein Mitglied muss den Kalender verwalten können.",
+      "invalidRecipient": "Ungültiger Empfänger für die Freigabe.",
+      "invalidAccess": "Ungültige Zugriffsstufe für diesen Kalender.",
+      "duplicateMember": "Jeder Benutzer und jedes Team darf nur einmal aufgeführt werden.",
+      "internalOnly": "Kalender können nur für MSP-Benutzer freigegeben werden.",
+      "teamNotFound": "Ein oder mehrere Teams wurden nicht gefunden.",
       "nameRequired": "Kalendername ist erforderlich.",
       "save": "Kalender konnte nicht gespeichert werden."
     },

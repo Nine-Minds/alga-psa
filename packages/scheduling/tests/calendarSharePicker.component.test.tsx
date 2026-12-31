@@ -80,8 +80,8 @@ describe('Calendar share picker', () => {
     getUserAvatarUrlsBatchAction.mockResolvedValue(new Map());
   });
 
-  const manage = (access = 'manage') => {
-    const calendar = { calendar_id: 'team', name: 'Team', access_level: access, is_archived: true };
+  const manage = (access = 'manage', archived = true) => {
+    const calendar = { calendar_id: 'team', name: 'Team', access_level: access, is_archived: archived };
     render(<GroupCalendarDialog isOpen onClose={vi.fn()} currentUserId="owner"
       calendar={calendar as React.ComponentProps<typeof GroupCalendarDialog>['calendar']} />);
     return () => fireEvent.submit(document.getElementById('group-calendar-form')!);
@@ -112,6 +112,40 @@ describe('Calendar share picker', () => {
     expect(screen.queryByText(error)).toBeNull();
     submit();
     expect(updateGroupCalendar).not.toHaveBeenCalled();
+    expect(setGroupCalendarShares).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['A calendar needs at least one member who can manage it.', 'managerRequired'],
+    ['Invalid share recipient.', 'invalidRecipient'],
+    ['Invalid access level for this calendar.', 'invalidAccess'],
+    ['Each user or team can only be listed once.', 'duplicateMember'],
+    ['Calendars can only be shared with MSP users.', 'internalOnly'],
+    ['One or more teams could not be found.', 'teamNotFound'],
+  ])('translates and links the membership refusal "%s" after Save', async (error, key) => {
+    getGroupCalendarShares.mockResolvedValueOnce({ success: true, data: [] });
+    updateGroupCalendar.mockResolvedValueOnce({ success: true });
+    setGroupCalendarShares.mockResolvedValueOnce({ success: false, error });
+    const submit = manage('manage', false);
+    await act(async () => {});
+    submit();
+    expect(await screen.findByText('translated groupCalendars.errors.' + key)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Members' })).toHaveAttribute('data-field-link');
+    expect(screen.queryByText(error)).toBeNull();
+  });
+
+  it.each([
+    ['Permission denied to manage this calendar.', 'permission'],
+    ['Calendar not found.', 'notFound'],
+    ['Failed to update calendar.', 'save'],
+  ])('translates the calendar save refusal "%s"', async (error, key) => {
+    getGroupCalendarShares.mockResolvedValueOnce({ success: true, data: [] });
+    updateGroupCalendar.mockResolvedValueOnce({ success: false, error });
+    const submit = manage();
+    await act(async () => {});
+    submit();
+    expect(await screen.findByText('translated groupCalendars.errors.' + key)).toBeVisible();
+    expect(screen.queryByText(error)).toBeNull();
     expect(setGroupCalendarShares).not.toHaveBeenCalled();
   });
 

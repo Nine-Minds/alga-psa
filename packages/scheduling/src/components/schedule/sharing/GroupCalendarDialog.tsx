@@ -1,7 +1,8 @@
 'use client'
 
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Form } from '@alga-psa/ui/components/Form';
+import { flushSync } from 'react-dom';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -54,6 +55,8 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [loadedCalendarId, setLoadedCalendarId] = useState<string | null>();
   const saving = React.useRef(false);
+  const formRef = React.useRef<FormHandle>(null);
+  const [membersError, setMembersError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,6 +69,7 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
     setColor(calendar?.color ?? DEFAULT_COLOR);
     setDescription(calendar?.description ?? '');
     setMembers([]);
+    setMembersError(null);
     setIsLoading(true);
 
     const load = async () => {
@@ -112,6 +116,31 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
   const canManage = !isEditing || calendar?.access_level === 'manage';
   const canSave = isOpen && canManage && !isLoading && loadedCalendarId === (calendar?.calendar_id ?? null);
 
+  // Calendar actions return plain English strings, outside the keyed action error translator.
+  const showSaveError = (message: string) => {
+    const memberErrors = new Map([
+      ['A calendar needs at least one member who can manage it.', t('groupCalendars.errors.managerRequired')],
+      ['Invalid share recipient.', t('groupCalendars.errors.invalidRecipient')],
+      ['Invalid access level for this calendar.', t('groupCalendars.errors.invalidAccess')],
+      ['Each user or team can only be listed once.', t('groupCalendars.errors.duplicateMember')],
+      ['Calendars can only be shared with MSP users.', t('groupCalendars.errors.internalOnly')],
+      ['One or more teams could not be found.', t('groupCalendars.errors.teamNotFound')],
+    ]);
+    const fieldError = memberErrors.get(message);
+    if (fieldError) {
+      flushSync(() => setMembersError(fieldError));
+      formRef.current?.check();
+    } else if (message.startsWith('Permission denied')) {
+      setError(t('groupCalendars.errors.permission'));
+    } else if (message === 'Calendar not found.') {
+      setError(t('groupCalendars.errors.notFound'));
+    } else if (message === 'Calendar name is required.') {
+      setError(t('groupCalendars.errors.nameRequired'));
+    } else {
+      setError(t('groupCalendars.errors.save'));
+    }
+  };
+
   const handleSave = async () => {
     if (!canSave || saving.current) return;
     saving.current = true;
@@ -121,18 +150,18 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
       if (isEditing && calendar?.calendar_id) {
         const updated = await updateGroupCalendar(calendar.calendar_id, { name, color, description });
         if (updated.success === false) {
-          setError(updated.error);
+          showSaveError(updated.error);
           return;
         }
         const shared = await setGroupCalendarShares(calendar.calendar_id, toInputs(members));
         if (shared.success === false) {
-          setError(shared.error);
+          showSaveError(shared.error);
           return;
         }
       } else {
         const created = await createGroupCalendar({ name, color, description, members: toInputs(members) });
         if (created.success === false) {
-          setError(created.error);
+          showSaveError(created.error);
           return;
         }
       }
@@ -156,11 +185,13 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
         ? await restoreGroupCalendar(calendar.calendar_id)
         : await archiveGroupCalendar(calendar.calendar_id);
       if (result.success === false) {
-        setError(result.error);
+        showSaveError(result.error);
         return;
       }
       onSaved?.();
       onClose();
+    } catch {
+      setError(t('groupCalendars.errors.save'));
     } finally {
       saving.current = false;
       setIsSaving(false);
@@ -202,7 +233,7 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
       }
     >
       <DialogContent>
-        <Form id="group-calendar-form" onSubmit={handleSave} error={error}>
+        <Form id="group-calendar-form" ref={formRef} onSubmit={handleSave} error={error}>
           <div className="flex items-end gap-field">
             <div className="flex-1">
               <FormField required error={!name.trim() ? t('groupCalendars.errors.nameRequired', { defaultValue: 'Calendar name is required.' }) : null} label={t('groupCalendars.fields.name', { defaultValue: 'Name' })}>
@@ -241,7 +272,7 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
               disabled={!canManage || isSaving}
             />
           </FormField>
-          <FormField label={t('groupCalendars.fields.members', { defaultValue: 'Members' })}>
+          <FormField error={membersError} label={t('groupCalendars.fields.members', { defaultValue: 'Members' })}>
             {!isEditing && (
               <p className="mb-label text-xs text-[rgb(var(--color-text-500))]">
                 {t('groupCalendars.fields.creatorNote', {
@@ -255,7 +286,10 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
               <CalendarShareListEditor
                 id="group-calendar-members"
                 shares={members}
-                onChange={setMembers}
+                onChange={(next) => {
+                  setMembersError(null);
+                  setMembers(next);
+                }}
                 levels={['free_busy', 'read', 'edit', 'manage']}
                 defaultLevel="read"
                 users={users}

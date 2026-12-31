@@ -852,6 +852,12 @@
       "loadMembers": "Kon nie die kalenderlede laai nie.",
       "notFound": "Kalender nie gevind nie.",
       "permission": "U het nie toestemming om hierdie kalender te bestuur nie.",
+      "managerRequired": "Minstens een lid moet die kalender kan bestuur.",
+      "invalidRecipient": "Ongeldige ontvanger vir deling.",
+      "invalidAccess": "Ongeldige toegangsvlak vir hierdie kalender.",
+      "duplicateMember": "Elke gebruiker of span mag net een keer op die lys verskyn.",
+      "internalOnly": "Kalenders kan net met MSP-gebruikers gedeel word.",
+      "teamNotFound": "Een of meer spanne kon nie gevind word nie.",
       "nameRequired": "’n Kalendernaam word vereis.",
       "save": "Die kalender kon nie gestoor word nie."
     },
