@@ -120,7 +120,7 @@ async function mount(options: {
   multiple?: boolean;
   matching?: boolean;
   independentEligibility?: boolean;
-  behavior?: Array<'timeout' | 'lost' | 'stale' | 'conflict' | 'late-original'>;
+  behavior?: Array<'timeout' | 'lost' | 'stale' | 'stale-then-closed' | 'conflict' | 'late-original'>;
 } ) {
   const context = await browser.newContext(process.env.S28_CAPTURE_DIR
     ? { viewport: { width: 1440, height: 1500 } }
@@ -302,8 +302,10 @@ async function mount(options: {
       const hold = delaySubmit;
       delaySubmit = undefined;
       await hold;
+      if (admission === 'closed') return route.fulfill({ json: fixtureError('disabled') });
       const fault = behavior.shift();
-      if (fault === 'stale') {
+      if (fault === 'stale' || fault === 'stale-then-closed') {
+        if (fault === 'stale-then-closed') admission = 'closed';
         revision++;
         return route.fulfill({ json: fixtureError('staleQuote') });
       }
@@ -507,6 +509,182 @@ async function capture(page: Page, surface: string, scenario: string) {
 }
 
 describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
+  it.each(['permitted', 'denied'] as const)('closes admission at confirmation with refund %s', async permission => {
+    const permitted = permission === 'permitted';
+    const { page, calls, acceptedSubmissions, closeAdmission } = await mount({
+      surface, legacy: permitted ? undefined : 'denied', modes: permitted ? undefined : ['credit'],
+    });
+    try {
+      const dialog = await open(page);
+      await fillCustom(page, permitted ? 'refund' : 'credit', 100);
+      await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+      const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
+      await browserExpect(confirm).toBeEnabled();
+      closeAdmission();
+      await confirm.click();
+
+      await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+      const submissions = calls.filter(call => call.action === 'submit');
+      expect(submissions).toHaveLength(1);
+      expect(acceptedSubmissions).toHaveLength(0);
+      const { submissionKey } = submissions[0].input as AdjustmentSubmission;
+      const locator = { invoiceId: source.invoiceId, submissionKey, ...(surface === 'collections' && { transactionReference: 'txn-500' }) };
+      expect(calls.filter(call => call.action === 'read').map(call => call.input)).toEqual([locator]);
+      await capture(page, surface, `confirmation-closure-${permission}`);
+      await expect.poll(() => dialog.getByRole('button', {
+        name: /Confirm adjustment|Retry same submission|Re-enter adjustment details|Start another adjustment/,
+      }).count()).toBe(0);
+      await dialog.getByRole('button', { name: 'Refresh receipt', exact: true }).click();
+      await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+      expect(calls.filter(call => call.action === 'read').map(call => call.input)).toEqual([locator, locator]);
+      await browserExpect(dialog.getByRole('button', { name: /Retry same submission|Re-enter adjustment details/ })).toHaveCount(0);
+
+      const discoveryCount = calls.filter(call => call.action === surface).length;
+      await page.keyboard.press('Escape');
+      await browserExpect(dialog).toHaveCount(0);
+      await browserExpect(page.getByRole('button', { name: 'Refund or issue credit', exact: true })).toHaveCount(0);
+      const legacy = page.getByRole('button', { name: surface === 'invoice' ? 'Issue refund' : 'Refund', exact: true });
+      await capture(page, surface, `dismissed-confirmation-closure-${permission}`);
+      if (permitted) {
+        await legacy.click();
+        await browserExpect(page.getByRole('dialog', { name: 'Issue AlgaPay refund' })).toContainText('A2B4-C6D8-EC92');
+      } else {
+        await browserExpect(legacy).toHaveCount(0);
+      }
+      expect(calls.filter(call => call.action === surface)).toHaveLength(discoveryCount);
+      expect(calls.filter(call => call.action === 'submit')).toEqual(submissions);
+    } finally { await page.close(); }
+  });
+
+  it('closes on same-key retry before a delayed authorized receipt resolves', async () => {
+    const fixture = await mount({ surface, behavior: ['timeout'], trackPaymentRefresh: true });
+    const { page, calls, acceptedSubmissions } = fixture;
+    try {
+      const dialog = await open(page);
+      await fillCustom(page, 'refund', 100);
+      await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+      await dialog.getByRole('button', { name: 'Confirm adjustment', exact: true }).click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('No confirmation');
+      const retry = dialog.getByRole('button', { name: 'Retry same submission' });
+      const releaseSubmit = fixture.holdSubmit();
+      try {
+        fixture.closeAdmission();
+        await retry.click();
+        await expect.poll(() => calls.filter(call => call.action === 'submit').length).toBe(2);
+        // The original request made it through after the retry's preflight read.
+        fixture.acceptFirstSubmission();
+        fixture.resolveLegs('succeeded', 'reserved');
+        const releaseRead = fixture.holdRead();
+        try {
+          releaseSubmit();
+          await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+          await browserExpect(retry).toHaveCount(0);
+          await browserExpect(dialog.getByRole('button', { name: 'Refresh receipt' })).toBeDisabled();
+          await capture(page, surface, 'confirmation-closure-delayed-read');
+          releaseRead();
+          await browserExpect(dialog.getByRole('status')).toContainText('Complete');
+          await browserExpect(dialog.getByRole('alert')).toHaveCount(0);
+          await dialog.getByRole('button', { name: 'Refresh receipt' }).click();
+          await browserExpect(dialog.getByRole('button', { name: 'Refresh receipt' })).toBeEnabled();
+          await browserExpect(retry).toHaveCount(0);
+          await browserExpect(dialog.getByRole('button', { name: 'Start another adjustment' })).toHaveCount(0);
+          await browserExpect(page.locator('html')).toHaveAttribute('data-refresh-count', '1');
+          await capture(page, surface, 'confirmation-closure-authorized-receipt');
+          const submissions = calls.filter(call => call.action === 'submit');
+          expect(submissions[1].input).toEqual(submissions[0].input);
+          expect(acceptedSubmissions).toHaveLength(1);
+          const { submissionKey } = submissions[0].input as AdjustmentSubmission;
+          expect(calls.filter(call => call.action === 'read').map(call => call.input)).toEqual(Array(4).fill({
+            invoiceId: source.invoiceId, submissionKey,
+            ...(surface === 'collections' && { transactionReference: 'txn-500' }),
+          }));
+          await page.keyboard.press('Escape');
+          await browserExpect(page.getByRole('button', { name: 'Refund or issue credit', exact: true })).toHaveCount(0);
+          await page.reload();
+          const saved = await open(page, 'Adjustment receipt');
+          await browserExpect(saved.getByRole('status')).toContainText('Complete');
+        } finally { releaseRead(); }
+      } finally { releaseSubmit(); }
+    } finally { await page.close(); }
+  });
+
+  it.each(['eligibility refresh', 'restored preview'] as const)('closes draft recovery during %s', async stage => {
+    const fixture = await mount({ surface, behavior: ['timeout'] });
+    const { page, calls, acceptedSubmissions } = fixture;
+    try {
+      const dialog = await open(page);
+      await fillCustom(page, 'refund', 100);
+      await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+      await dialog.getByRole('button', { name: 'Confirm adjustment', exact: true }).click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('No confirmation');
+      const release = stage === 'restored preview' ? fixture.holdDiscovery() : undefined;
+      try {
+        if (!release) fixture.closeAdmission();
+        await dialog.getByRole('button', { name: 'Re-enter adjustment details' }).click();
+        if (release) {
+          await expect.poll(() => calls.filter(call => call.action === surface).length).toBe(3);
+          fixture.closeAdmission();
+          release();
+        }
+        await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+        await browserExpect(dialog.getByRole('button', { name: /Preview adjustment|Confirm adjustment|Retry same submission|Re-enter adjustment details/ })).toHaveCount(0);
+        await browserExpect(dialog.getByRole('button', { name: 'Refresh receipt' })).toBeEnabled();
+        await page.keyboard.press('Escape');
+        await browserExpect(page.getByRole('button', { name: 'Refund or issue credit', exact: true })).toHaveCount(0);
+        await browserExpect(page.getByRole('button', { name: surface === 'invoice' ? 'Issue refund' : 'Refund', exact: true })).toBeVisible();
+        expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+        expect(acceptedSubmissions).toHaveLength(0);
+      } finally { release?.(); }
+    } finally { await page.close(); }
+  });
+
+  it('closes on a parent eligibility refresh and discards an in-flight preview', async () => {
+    const { page, calls, holdQuote, closeAdmission } = await mount({ surface });
+    try {
+      const dialog = await open(page);
+      await fillCustom(page, 'refund', 100);
+      const release = holdQuote();
+      try {
+        await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+        await expect.poll(() => calls.filter(call => call.action === 'quote').length).toBe(1);
+        closeAdmission();
+        await page.evaluate(() => dispatchEvent(new Event('fixture-parent-refresh')));
+        await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+        const quote = page.waitForResponse(response => response.url().endsWith('/action/quote'));
+        release();
+        await (await quote).finished();
+        await browserExpect(dialog.getByRole('button', { name: /Preview adjustment|Confirm adjustment|Retry payment eligibility check/ })).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await browserExpect(page.getByRole('button', { name: 'Refund or issue credit', exact: true })).toHaveCount(0);
+        expect(calls.filter(call => call.action === 'submit')).toHaveLength(0);
+      } finally { release(); }
+    } finally { await page.close(); }
+  });
+
+  it('keeps a completed receipt readable when starting another adjustment encounters closure', async () => {
+    const fixture = await mount({ surface });
+    const { page, calls, acceptedSubmissions } = fixture;
+    try {
+      const dialog = await open(page);
+      await fillCustom(page, 'refund', 100);
+      await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+      fixture.resolveLegs('succeeded', 'reserved');
+      await dialog.getByRole('button', { name: 'Confirm adjustment', exact: true }).click();
+      await browserExpect(dialog.getByRole('status')).toContainText('Complete');
+      fixture.closeAdmission();
+      const start = dialog.getByRole('button', { name: 'Start another adjustment' });
+      await start.click();
+      await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+      await browserExpect(start).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Refresh receipt' }).click();
+      await browserExpect(dialog.getByRole('status')).toContainText('Complete');
+      await browserExpect(dialog.getByRole('button', { name: 'Refresh receipt' })).toBeEnabled();
+      await browserExpect(start).toHaveCount(0);
+      expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
+      expect(acceptedSubmissions).toHaveLength(1);
+    } finally { await page.close(); }
+  });
+
   describe('reservation and typed discovery repair', () => {
     it.each(['retry wins', 'delayed original wins'] as const)('refreshes payment and saved receipt after reload when %s', async winner => {
       const late = winner === 'delayed original wins';
@@ -1220,8 +1398,8 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
   });
 
   it.each(['removed', 'closed', 'transport failure'])('blocks stale confirmation if discovery is %s and can recover the receipt', async failure => {
-    const { page, calls, removeOriginalSettlement, closeAdmission, failDiscovery, acceptFirstSubmission } = await mount({
-      surface, paid: 50000, multiple: surface === 'invoice', behavior: ['stale'],
+    const { page, calls, removeOriginalSettlement, failDiscovery, acceptFirstSubmission } = await mount({
+      surface, paid: 50000, multiple: surface === 'invoice', behavior: [failure === 'closed' ? 'stale-then-closed' : 'stale'],
     });
     try {
       await page.getByRole('button', { name: 'Refund or issue credit', exact: true }).first().click();
@@ -1231,7 +1409,6 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       const confirm = dialog.getByRole('button', { name: 'Confirm adjustment', exact: true });
       await browserExpect(confirm).toBeVisible();
       if (failure === 'removed') removeOriginalSettlement();
-      if (failure === 'closed') closeAdmission();
       if (failure === 'transport failure') failDiscovery();
       await confirm.click();
       const message = failure === 'removed' ? 'This AlgaPay settlement is unavailable or needs review.'
@@ -1663,6 +1840,30 @@ it('T031 invoice preserves refreshed eligibility across payment switches', async
   } finally { await page.close(); }
 });
 
+it('T031 invoice closes on allocation switch and restores the legacy settlement picker', async () => {
+  const { page, calls, closeAdmission } = await mount({ surface: 'invoice', multiple: true, matching: true });
+  try {
+    const dialog = await open(page);
+    await fillCustom(page, 'refund', 100);
+    await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+    await browserExpect(dialog.getByRole('button', { name: 'Confirm adjustment' })).toBeEnabled();
+    closeAdmission();
+    const picker = dialog.getByRole('combobox', { name: 'Invoice payment allocation' });
+    await picker.click();
+    await page.getByRole('option', { name: /AC05-2346-E002/ }).click();
+    await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+    await browserExpect(picker).toBeDisabled();
+    await browserExpect(dialog.getByRole('button', { name: /Confirm adjustment|Retry payment eligibility check/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Issue refund', exact: true }).click();
+    const legacy = page.getByRole('dialog', { name: 'Issue AlgaPay refund' });
+    await legacy.getByRole('combobox', { name: 'Settled payment' }).click();
+    await page.getByRole('option', { name: /AC05-2346-E002/ }).click();
+    await browserExpect(legacy.getByText('Reference: AC05-2346-E002', { exact: true })).toBeVisible();
+    expect(calls.filter(call => call.action === 'submit')).toHaveLength(0);
+  } finally { await page.close(); }
+});
+
 it('T031 invoice rejects delayed allocation discovery after switching back and re-quoting', async () => {
   const { page, calls, consumeEligibility, holdDiscovery, failDiscovery } = await mount({
     surface: 'invoice', multiple: true, matching: true, paid: 50000, independentEligibility: true,
@@ -1935,7 +2136,13 @@ describe.each(['invoice', 'collections'] as const)('T031 %s read and eligibility
       const preview = dialog.getByRole('button', { name: 'Preview adjustment', exact: true });
       await preview.click();
       const retry = dialog.getByRole('button', { name: 'Retry payment eligibility check' });
-      await browserExpect(retry).toBeVisible();
+      if (closed) {
+        await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+        await browserExpect(retry).toHaveCount(0);
+        expect(calls.filter(call => call.action === surface)).toHaveLength(2);
+      } else {
+        await browserExpect(retry).toBeVisible();
+      }
       await browserExpect(preview).toHaveCount(0);
       await browserExpect(dialog.getByRole('button', { name: 'Confirm adjustment', exact: true })).toHaveCount(0);
       await capture(page, surface, `preview-discovery-${failure}`);

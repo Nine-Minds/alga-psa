@@ -45,12 +45,15 @@ function AdjustmentEntry({
   const [retryingReceipts, setRetryingReceipts] = useState(false);
   const [openedDiscovery, setOpenedDiscovery] = useState<AdjustmentDiscovery>();
   const discoveryVersion = useRef(0);
+  const admissionClosed = useRef(false);
   const receiptVersion = useRef(0);
 
   useLayoutEffect(() => () => { discoveryVersion.current++; }, [eligibilityRefresh]);
   useLayoutEffect(() => () => { receiptVersion.current++; }, []);
 
   function closeAdmission() {
+    if (admissionClosed.current) return;
+    admissionClosed.current = true;
     // A pending entry discovery must not overwrite the dialog's confirmed closure.
     discoveryVersion.current++;
     setDiscovery('closed');
@@ -58,6 +61,7 @@ function AdjustmentEntry({
   }
 
   async function refreshDiscovery(openAfter?: (result: AdjustmentDiscovery) => void) {
+    if (admissionClosed.current) return;
     const version = ++discoveryVersion.current;
     setCheckingDiscovery(true);
     try {
@@ -69,7 +73,7 @@ function AdjustmentEntry({
         setWasOffered(true);
         openAfter?.(result);
       } else if (messageKey === 'msp/billing:payments.adjustments.disabled') {
-        setDiscovery('closed');
+        closeAdmission();
       } else if (messageKey === 'msp/billing:payments.adjustments.sourceUnavailable') {
         setDiscovery('failed');
       } else {

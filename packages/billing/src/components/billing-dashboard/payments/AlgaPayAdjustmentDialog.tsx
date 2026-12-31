@@ -138,6 +138,17 @@ function AdjustmentDialogSession({
   const [selectionBlocked, setSelectionBlocked] = useState(false);
   const [switchFailure, setSwitchFailure] = useState<DiscoveryFailure>();
   const switchRequest = useRef<AbortController>(null);
+  const [admissionClosed, setAdmissionClosed] = useState(false);
+  // Close the write path synchronously, including callbacks already awaiting a response.
+  const admissionClosedRef = useRef(false);
+
+  function closeAdmission() {
+    if (admissionClosedRef.current) return;
+    admissionClosedRef.current = true;
+    switchRequest.current?.abort();
+    setAdmissionClosed(true);
+    onAdmissionClosed?.();
+  }
   const parentRevision = useRef(eligibilityRefresh);
   useLayoutEffect(() => { parentRevision.current = eligibilityRefresh; }, [eligibilityRefresh]);
   useLayoutEffect(() => () => switchRequest.current?.abort(), [initialDiscovery, transactionReference]);
@@ -161,13 +172,15 @@ function AdjustmentDialogSession({
   const needsDiscovery = current?.quotedKey !== undefined && current.quotedKey !== selectedKey;
 
   async function refreshDiscovery(target: AdjustmentSettlement, signal: AbortSignal): Promise<DiscoveryFailure | undefined> {
+    if (admissionClosedRef.current) return 'disabled';
     const result = await discoverAdjustmentSettlements(target.source.invoiceId, transactionReference);
     if (signal.aborted) return;
     if (parentRevision.current !== eligibilityRefresh) return 'previewUnavailable';
+    if (admissionClosedRef.current) return 'disabled';
     if (!('kind' in result) || result.kind !== 'settlements') {
       const reason = getActionErrorMessageKey(result);
       if (reason === `msp/billing:${namespace}.disabled`) {
-        onAdmissionClosed?.();
+        closeAdmission();
         return 'disabled';
       }
       if (reason === `msp/billing:${namespace}.permissionDenied`) return 'permissionDenied';
@@ -180,6 +193,7 @@ function AdjustmentDialogSession({
   }
 
   function selectAllocation(key: string) {
+    if (admissionClosedRef.current) return;
     setSelected(key);
     switchRequest.current?.abort();
     setSwitchFailure(undefined);
@@ -197,7 +211,7 @@ function AdjustmentDialogSession({
   }
 
   function applyQuote({ quote, choices }: AdjustmentQuoteResult) {
-    if (!sameSettlement(quote.source, settlement.source)) return false;
+    if (admissionClosedRef.current || !sameSettlement(quote.source, settlement.source)) return false;
     const limits = new Map(quote.lineLimits.map(line => [line.lineId, line]));
     const refreshed = settlements.map(item => {
       if (!sameInvoiceScope(item.source, quote.source)) return item;
@@ -224,7 +238,7 @@ function AdjustmentDialogSession({
           id={`adjustment-allocation-${id}`}
           label={label('allocation')}
           value={selectedKey}
-          disabled={selectionBlocked}
+          disabled={selectionBlocked || admissionClosed}
           onValueChange={selectAllocation}
           options={settlements.map((item, index) => {
             const allocation = t(`${namespace}.allocationOption`, {
@@ -241,7 +255,7 @@ function AdjustmentDialogSession({
         />
       )}
       {needsDiscovery ? (
-        switchFailure ? (
+        admissionClosed ? <p role="alert" className="text-destructive">{label('disabled')}</p> : switchFailure ? (
           <div className="space-y-2">
             <p role="alert" className="text-destructive">
               {label(switchFailure === 'previewUnavailable' ? 'discoveryFailed' : switchFailure)}
@@ -263,8 +277,12 @@ function AdjustmentDialogSession({
           eligibilityRefresh={eligibilityRefresh}
           receipts={receipts}
           onReserved={onReserved}
+          admissionClosed={admissionClosed}
+          isAdmissionClosed={() => admissionClosedRef.current}
+          onAdmissionClosed={closeAdmission}
           onQuote={applyQuote}
           onRefreshDiscovery={async signal => {
+            if (admissionClosedRef.current) return 'disabled';
             setSelected(selectedKey);
             setSelectionBlocked(true);
             const failure = await refreshDiscovery(settlement, signal);
@@ -277,11 +295,17 @@ function AdjustmentDialogSession({
   );
 }
 
-function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligibilityRefresh, onReserved, onQuote, onRefreshDiscovery, receipts }: {
+function AdjustmentAllocation({
+  id, slot, settlement, discovered, locale, eligibilityRefresh, onReserved, onQuote, onRefreshDiscovery, receipts,
+  admissionClosed, isAdmissionClosed, onAdmissionClosed,
+}: {
   id: string;
   slot: string;
   eligibilityRefresh?: unknown;
   discovered: AdjustmentDiscovery;
+  admissionClosed: boolean;
+  isAdmissionClosed: () => boolean;
+  onAdmissionClosed: () => void;
   onQuote: (result: AdjustmentQuoteResult) => boolean;
   onRefreshDiscovery: (signal: AbortSignal) => Promise<DiscoveryFailure | undefined>;
   settlement: AdjustmentSettlement;
@@ -316,8 +340,8 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
   const conflicted = useRef(false);
   const phaseHeading = useRef<HTMLHeadingElement>(null);
   const invoiceId = settlement.source.invoiceId;
-  const showReceipt = Boolean(submissionKey && (!recovery || recovery.phase === 'blocked'));
-  const actionsBusy = busy || checkingReceipt || recovery?.phase === 'refreshing';
+  const showReceipt = Boolean(submissionKey && (admissionClosed || !recovery || recovery.phase === 'blocked'));
+  const actionsBusy = busy || checkingReceipt || (!admissionClosed && recovery?.phase === 'refreshing');
 
   // Closing the dialog or changing allocations retires dialog-local updates.
   useLayoutEffect(() => {
@@ -328,7 +352,7 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
 
   async function refreshRecovery(restore?: ReviewedAdjustment, staleMessage?: string) {
     const signal = lifetime.current?.signal;
-    if (!signal || signal.aborted) return;
+    if (!signal || signal.aborted || isAdmissionClosed()) return;
     setRecovery({ phase: 'refreshing', restore });
     let failure: DiscoveryFailure | undefined;
     try {
@@ -336,7 +360,7 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
     } catch {
       failure = 'previewUnavailable';
     }
-    if (signal.aborted) return;
+    if (signal.aborted || isAdmissionClosed()) return;
     setMessage(failure ? t(`${namespace}.${failure}`) : staleMessage);
     setRecovery({ phase: failure ? 'blocked' : 'ready', restore });
   }
@@ -400,7 +424,7 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
   }
 
   async function send(payload: Submission, retry: boolean) {
-    if (inFlight.current) return;
+    if (inFlight.current || isAdmissionClosed()) return;
     inFlight.current = true;
     setBusy(true);
     setMessage(undefined);
@@ -408,9 +432,16 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
     const signal = lifetime.current?.signal;
     try {
       if (retry && await checkReceipt(key, true) !== 'denied') return;
-      if (!signal || signal.aborted) return;
+      if (!signal || signal.aborted || isAdmissionClosed()) return;
       const outcome = await receipts.submit(payload, matchesSettlement, onAccepted(key));
-      if (signal.aborted || outcome.kind === 'superseded') return;
+      if (outcome.kind === 'superseded') return;
+      if (outcome.kind === 'rejected' && getActionErrorMessageKey(outcome.result) === `msp/billing:${namespace}.disabled`) {
+        onAdmissionClosed();
+        // The store can finish the scoped lookup even if the dialog is dismissed.
+        if (!signal.aborted) await checkReceipt(key, false, outcome.recovery);
+        return;
+      }
+      if (signal.aborted) return;
       if (outcome.kind === 'reserved') {
         setRecovery(undefined);
         setReservation(outcome.result);
@@ -438,7 +469,7 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
   }
 
   function confirm(reviewed: ReviewedAdjustment, projectedAmountDue: number) {
-    if (inFlight.current || (recovery && recovery.phase !== 'ready')) return;
+    if (inFlight.current || isAdmissionClosed() || (recovery && recovery.phase !== 'ready')) return;
     const previousKey = activeSubmissionKey(slot);
     if (previousKey && (!recovery || previousKey !== submissionKey)) {
       setRecovery(undefined);
@@ -473,7 +504,7 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
     void send(payload, Boolean(recoveryKey));
   }
 
-  const retry = submissionKey && !receiptId && !receiptDenied && !reservation && !recovery ? getRetry() : undefined;
+  const retry = !admissionClosed && submissionKey && !receiptId && !receiptDenied && !reservation && !recovery ? getRetry() : undefined;
   const repaymentRetry = retry?.payload.mode === 'repayment';
   const retryHeading = `retry-request-${id}`;
   const retryDetails = `retry-details-${id}`;
@@ -481,6 +512,7 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
   const label = (key: string) => t(`${namespace}.${key}`);
   const money = (minor: number, currency = settlement.source.currency) => formatExactCurrencyFromMinorUnits(minor, currency, locale);
 
+  const visibleMessage = admissionClosed && !receipt ? label('disabled') : !checkingReceipt ? message : undefined;
   const accessLost = receiptDenied || Boolean(submissionKey && receipts.isRevoked(submissionKey));
   if (accessLost) return <p role="alert">{label('permissionDenied')}</p>;
 
@@ -495,11 +527,11 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
         <div><dt>{label('paymentReferenceLabel')}</dt><dd>{settlement.paymentDisplayReference}</dd></div>
         <div><dt>{label('paymentStatus')}</dt><dd>{label('settled')}</dd></div>
       </dl>
-      {message && !checkingReceipt && <p role="alert" className="text-sm text-destructive">{message}</p>}
-      {!showReceipt && (!recovery || recovery.phase === 'ready') && (
+      {visibleMessage && <p role="alert" className="text-sm text-destructive">{visibleMessage}</p>}
+      {!admissionClosed && !showReceipt && (!recovery || recovery.phase === 'ready') && (
         <AlgaPayAdjustmentEditor id={id} settlement={settlement} locale={locale} restore={recovery?.restore}
           discovered={discovered} eligibilityRefresh={eligibilityRefresh} onQuote={onQuote}
-          onRefreshDiscovery={onRefreshDiscovery} onConfirm={confirm} />
+          onRefreshDiscovery={onRefreshDiscovery} onAdmissionClosed={onAdmissionClosed} onConfirm={confirm} />
       )}
       <section className="space-y-3">
         {showReceipt && <h3 tabIndex={-1} ref={phaseHeading} className="font-semibold">{label('receipt')}</h3>}
@@ -519,15 +551,15 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
               ))}</ul>
               <p>{label('accounting')} · {label('accountingUnavailable')}</p>
             </>
-          ) : recovery ? (
+          ) : !admissionClosed && recovery ? (
             <p>{label(recovery.phase === 'refreshing' ? 'checkingSubmission' : 'recoveryUsesOriginalKey')}</p>
           ) : showReceipt && (
             actionsBusy ? <p>{label('checkingSubmission')}</p>
-              : !message && <p>{label('awaitingReceipt')}</p>
+              : !visibleMessage && <p>{label('awaitingReceipt')}</p>
           )}
         </div>
         {receipt && receiptRefreshMissed && !actionsBusy && <ReceiptRefreshWarning receipt={receipt} />}
-        {!receipt && receiptRefreshMissed && !actionsBusy && !message
+        {!receipt && receiptRefreshMissed && !actionsBusy && !visibleMessage
           && <p role="alert">{label('receiptRefreshFailed')}</p>}
         {retry && !checkingReceipt && (
           <section aria-labelledby={retryHeading} className="space-y-2 rounded border p-3">
@@ -558,9 +590,9 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
           }}>
             {label('refreshReceipt')}
           </Button>
-          {!receipt && !reservation && (!retry || message || draftLookupMissed) && (
+          {!admissionClosed && !receipt && !reservation && (!retry || message || draftLookupMissed) && (
             <Button id={`recover-draft-${id}`} disabled={actionsBusy} onClick={async () => {
-              if (inFlight.current) return;
+              if (inFlight.current || isAdmissionClosed()) return;
               inFlight.current = true;
               setMessage(undefined);
               try {
@@ -577,9 +609,9 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
             onClick={() => void send(retry.payload, true)}>
             {label(repaymentRetry ? 'retryRepayment' : 'retrySubmission')}
           </Button>}
-          {receipt?.outcome === 'complete' && (
+          {!admissionClosed && receipt?.outcome === 'complete' && (
             <Button id={`new-adjustment-${id}`} variant="outline" disabled={actionsBusy} onClick={async () => {
-              if (inFlight.current) return;
+              if (inFlight.current || isAdmissionClosed()) return;
               inFlight.current = true;
               setBusy(true);
               setMessage(undefined);
@@ -588,8 +620,8 @@ function AdjustmentAllocation({ id, slot, settlement, discovered, locale, eligib
                 if (!signal || signal.aborted) return;
                 const failure = await onRefreshDiscovery(signal);
                 if (signal.aborted) return;
-                if (failure) {
-                  setMessage(label(failure));
+                if (failure || isAdmissionClosed()) {
+                  setMessage(label(failure ?? 'disabled'));
                   return;
                 }
                 retainCompletedReceipt(invoiceId, slot, submissionKey);

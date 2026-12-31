@@ -27,7 +27,7 @@ const namespace = 'payments.adjustments';
 const ordinaryModes = ['refund', 'credit', 'split'] as const;
 const refreshablePreviewErrors = new Set([
   'capacityExceeded', 'lineSelectionInvalid', 'splitAmountsInvalid', 'sourceUnavailable', 'openDispute',
-  'disabled', 'permissionDenied', 'pendingAch', 'achServiceConfirmation', 'unsupportedCashMethod',
+  'permissionDenied', 'pendingAch', 'achServiceConfirmation', 'unsupportedCashMethod',
   'refundConnectionUnavailable', 'refundsDisabled', 'missingRefundGrant', 'refundWriterUnavailable', 'invalidRefundPayload',
 ].map(key => `msp/billing:${namespace}.${key}`));
 
@@ -40,10 +40,11 @@ interface Props {
   discovered: AdjustmentDiscovery;
   onQuote: (result: AdjustmentQuoteResult) => boolean;
   onRefreshDiscovery: (signal: AbortSignal) => Promise<DiscoveryFailure | undefined>;
+  onAdmissionClosed: () => void;
   onConfirm: (reviewed: ReviewedAdjustment, projectedAmountDue: number) => void;
 }
 
-export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, restore, eligibilityRefresh, onQuote, onRefreshDiscovery, onConfirm }: Props) {
+export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, restore, eligibilityRefresh, onQuote, onRefreshDiscovery, onAdmissionClosed, onConfirm }: Props) {
   const { t } = useTranslation('msp/billing');
   const label = (key: string) => t(`${namespace}.${key}`);
   const { currency, invoiceId, paymentId, allocationId, connectionId } = settlement.source;
@@ -225,8 +226,13 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
       const result = await quoteAlgaPayAdjustmentAction(input);
       if (requestVersion !== version.current) return;
       if (!('kind' in result) || result.kind !== 'quoted') {
+        const messageKey = getActionErrorMessageKey(result);
+        if (messageKey === `msp/billing:${namespace}.disabled`) {
+          onAdmissionClosed();
+          return;
+        }
         setError(resolveAlgaPayActionError(result, (key, opts) => t(key, opts), label('previewUnavailable')));
-        if (refreshablePreviewErrors.has(getActionErrorMessageKey(result) ?? '')) void refreshEligibility();
+        if (refreshablePreviewErrors.has(messageKey ?? '')) void refreshEligibility();
         return;
       }
       if (!onQuote(result)) {
