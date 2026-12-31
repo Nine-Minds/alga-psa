@@ -2,7 +2,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { Dialog } from './Dialog';
+import { Dialog, DialogFooter } from './Dialog';
 import Drawer, { DrawerBack, DrawerFooter, DrawerHeader } from './Drawer';
 
 vi.mock('../lib/i18n/client', () => ({
@@ -50,6 +50,23 @@ describe('overlay frame', () => {
     const heading = screen.getByRole('heading', { name: '#1024' });
     expect(heading.closest('.border-b')!.contains(back)).toBe(true);
     expect(back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('pins the buttons of a dialog in the same row, inside and outside its content', () => {
+    render(<Dialog isOpen onClose={() => {}} id="a" title="A" footer={<button type="button">Outside</button>}><p>A</p></Dialog>);
+    render(
+      <Dialog isOpen onClose={() => {}} id="b" title="B">
+        <form><DialogFooter><button type="button">Inside</button></DialogFooter></form>
+      </Dialog>,
+    );
+    for (const text of ['Outside', 'Inside']) {
+      expect(classesOf(screen.getByText(text).parentElement)).toEqual(
+        expect.arrayContaining(['border-t', 'px-dialog-x', 'py-dialog-y', 'justify-end', 'gap-toolbar']),
+      );
+    }
+    expect(classesOf(screen.getByText('Inside').parentElement)).toEqual(
+      expect.arrayContaining(['sticky', '-bottom-dialog-y', '-mx-dialog-x', '!-mb-dialog-y']),
+    );
   });
 
   it('sets the row of buttons over the bottom padding of the scroll area', () => {

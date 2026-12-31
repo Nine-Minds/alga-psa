@@ -7,7 +7,7 @@ import { Search } from 'lucide-react';
 import { IContact } from '@alga-psa/types';
 import { DataTable } from './DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
-import { Dialog, DialogContent } from './Dialog';
+import { Dialog, DialogContent, DialogFooter } from './Dialog';
 import { Button } from './Button';
 import ContactAvatar from './ContactAvatar';
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
@@ -179,7 +179,7 @@ const ContactPickerDialog = ({
             pageSize={10}
           />
 
-          <div className="mt-block flex justify-end">
+          <DialogFooter>
             <Button 
               variant="ghost" 
               onClick={onClose}
@@ -187,7 +187,7 @@ const ContactPickerDialog = ({
             >
               {t('actions.cancel')}
             </Button>
-          </div>
+          </DialogFooter>
       </DialogContent>
     </Dialog>
   );

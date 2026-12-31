@@ -20,6 +20,7 @@ import {
   OVERLAY_CLOSE_ALONE,
   OVERLAY_CLOSE_BESIDE_TITLE,
   OVERLAY_FOOTER,
+  OVERLAY_FOOTER_IN_BODY,
   OVERLAY_LINE,
   OVERLAY_TITLE,
   OVERLAY_TITLE_BOX,
@@ -293,16 +294,14 @@ export interface DrawerFooterProps {
  * as wide as the panel, at its bottom edge, so Save stays reachable without scrolling. Anywhere
  * else (e.g. the same form rendered in a wizard) it renders as a plain trailing row.
  *
- * The scroll area carries the padding, and a sticky box stops at that padding, so the row is offset
- * by it (`-bottom-dialog-y`): content must not show under the row. A scroll area inside a panel that
- * holds this row needs the same padding. The margin is important because a `space-y-*` parent resets it.
+ * A scroll area inside a panel that holds this row needs the padding of the drawer's own.
  */
 export const DrawerFooter = ({ children, className }: DrawerFooterProps): React.ReactElement => {
   const insideDrawer = useInsideDrawer();
 
   return (
     <div
-      className={`mt-block flex flex-wrap justify-end gap-toolbar ${insideDrawer ? `sticky -bottom-dialog-y z-10 -mx-dialog-x !-mb-dialog-y border-t ${OVERLAY_LINE} bg-[rgb(var(--color-card))] px-dialog-x py-dialog-y` : ''} ${className || ''}`}
+      className={`mt-block flex flex-wrap justify-end gap-toolbar ${insideDrawer ? OVERLAY_FOOTER_IN_BODY : ''} ${className || ''}`}
     >
       {children}
     </div>

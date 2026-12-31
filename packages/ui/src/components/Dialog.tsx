@@ -20,6 +20,7 @@ import {
   OVERLAY_CLOSE_ALONE,
   OVERLAY_CLOSE_BESIDE_TITLE,
   OVERLAY_FOOTER,
+  OVERLAY_FOOTER_IN_BODY,
   OVERLAY_LINE,
   OVERLAY_TITLE,
   OVERLAY_TITLE_BOX,
@@ -726,8 +727,12 @@ export function DialogContent({ children, className }: { children: ReactNode; cl
   return <div className={className}>{children}</div>;
 }
 
+/**
+ * The dialog's pinned button row for buttons that stand inside its content, such as in a `<form>` or a
+ * step. It is the last thing in the content. Use the `footer` prop when the buttons can stand outside.
+ */
 export function DialogFooter({ children, className }: { children: ReactNode; className?: string }): React.ReactElement {
-  return <div className={`mt-block flex flex-wrap justify-end gap-toolbar ${className || ''}`}>{children}</div>;
+  return <div className={`mt-block flex flex-wrap justify-end gap-toolbar rounded-b-lg ${OVERLAY_FOOTER_IN_BODY} ${className || ''}`}>{children}</div>;
 }
 
 export const DialogTrigger = RadixDialog.Trigger;
