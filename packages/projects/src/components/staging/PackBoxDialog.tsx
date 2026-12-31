@@ -1,15 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isStockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import { useTranslation } from 'react-i18next';
-import { Loader2 } from 'lucide-react';
 import { packProjectStagingBox } from '../../actions/stagingActions';
 import { isActiveLine, isSingletonLine, stagingLineTitle, type StagingContainerView, type StagingLineView } from './stagingTypes';
 
@@ -55,14 +56,10 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
   }, [isOpen, box?.container_id]);
 
   const handlePack = async () => {
-    if (!box) return;
+    if (!box || isSaving || !candidates.length) return;
     const items = Object.entries(picked)
       .filter(([, quantity]) => quantity > 0)
       .map(([staging_line_id, quantity]) => ({ staging_line_id, quantity }));
-    if (items.length === 0) {
-      setError(st('nothingChosen', 'Choose something to pack.'));
-      return;
-    }
     setIsSaving(true);
     setError(null);
     try {
@@ -90,71 +87,81 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
       isOpen={isOpen}
       onClose={onClose}
       title={box ? st('title', 'Pack box {{identifier}}', { identifier: box.identifier }) : ''}
+      footer={
+        <FormActions
+          id="staging-pack"
+          form="staging-pack-form"
+          mode="edit"
+          cancelId="staging-pack-cancel"
+          saveId="staging-pack-submit"
+          saveLabel={st('submit', 'Pack')}
+          onCancel={onClose}
+          isSaving={isSaving}
+          saveDisabled={candidates.length === 0}
+        />
+      }
     >
-      <DialogContent className="space-y-block">
-        <p className="text-sm text-muted-foreground">
-          {st('intro', 'Reserved items you pack are staged: their stock is held for this project and can no longer be taken for anything else.')}
-        </p>
-        {candidates.length === 0 ? (
-          <p className="text-sm">{st('nothingToPack', 'Everything in staging is already packed or installed.')}</p>
-        ) : (
-          <div className="max-h-80 overflow-y-auto divide-y rounded border">
-            {candidates.map((line) => {
-              const max = packableQuantity(line, box!.container_id);
-              const checked = (picked[line.staging_line_id] ?? 0) > 0;
-              return (
-                <div key={line.staging_line_id} className="flex items-center gap-toolbar p-2">
-                  <Checkbox
-                    id={`staging-pack-line-${line.staging_line_id}`}
-                    checked={checked}
-                    onChange={(event) => {
-                      const on = (event.target as HTMLInputElement).checked;
-                      setPicked((prev) => ({ ...prev, [line.staging_line_id]: on ? max : 0 }));
-                    }}
-                  />
-                  <div className="flex-1 min-w-0 text-sm">
-                    <div className="font-medium truncate">{stagingLineTitle(line)}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {line.serial_number || line.asset_tag || line.sku || ''}
-                    </div>
-                  </div>
-                  {!isSingletonLine(line) && (
-                    <NumericInput
-                      id={`staging-pack-qty-${line.staging_line_id}`}
-                      maxDecimals={0}
-                      className="w-20"
-                      min={1}
-                      max={max}
-                      disabled={!checked}
-                      value={picked[line.staging_line_id] || max}
-                      onChange={(value) => {
-                        // 0 stands for "not packed"; only the checkbox says that.
-                        if (value) setPicked((prev) => ({ ...prev, [line.staging_line_id]: value }));
-                      }}
-                      aria-label={st('quantityFor', 'Quantity of {{item}}', { item: stagingLineTitle(line) })}
-                    />
-                  )}
-                  {!isSingletonLine(line) && <span className="text-xs text-muted-foreground">/ {max}</span>}
+      <DialogContent>
+        <Form id="staging-pack-form" onSubmit={handlePack} error={error}>
+          <p className="text-sm text-muted-foreground">
+            {st('intro', 'Reserved items you pack are staged: their stock is held for this project and can no longer be taken for anything else.')}
+          </p>
+          {candidates.length === 0 ? (
+            <p className="text-sm">{st('nothingToPack', 'Everything in staging is already packed or installed.')}</p>
+          ) : (
+            <FormField
+              label={t('staging.linesHeading', 'Items')}
+              required
+              error={Object.values(picked).some(quantity => quantity > 0) ? null : st('nothingChosen', 'Choose something to pack.')}
+            >
+              <FormFieldBoundary>
+                <div className="max-h-80 overflow-y-auto divide-y rounded border">
+                  {candidates.map((line) => {
+                    const max = packableQuantity(line, box!.container_id);
+                    const checked = (picked[line.staging_line_id] ?? 0) > 0;
+                    return (
+                      <div key={line.staging_line_id} className="flex items-center gap-toolbar px-control-x py-list-row">
+                        <Checkbox
+                          id={`staging-pack-line-${line.staging_line_id}`}
+                          aria-label={t('staging.selectLine', { defaultValue: 'Select {{item}}', item: stagingLineTitle(line) })}
+                          checked={checked}
+                          onChange={(event) => {
+                            const on = (event.target as HTMLInputElement).checked;
+                            setPicked((prev) => ({ ...prev, [line.staging_line_id]: on ? max : 0 }));
+                          }}
+                        />
+                        <div className="flex-1 min-w-0 text-sm">
+                          <div className="font-medium truncate">{stagingLineTitle(line)}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {line.serial_number || line.asset_tag || line.sku || ''}
+                          </div>
+                        </div>
+                        {!isSingletonLine(line) && (
+                          <NumericInput
+                            id={`staging-pack-qty-${line.staging_line_id}`}
+                            maxDecimals={0}
+                            className="w-20"
+                            min={1}
+                            max={max}
+                            disabled={!checked}
+                            value={picked[line.staging_line_id] || max}
+                            onChange={(value) => {
+                              // 0 stands for "not packed"; only the checkbox says that.
+                              if (value) setPicked((prev) => ({ ...prev, [line.staging_line_id]: value }));
+                            }}
+                            aria-label={st('quantityFor', 'Quantity of {{item}}', { item: stagingLineTitle(line) })}
+                          />
+                        )}
+                        {!isSingletonLine(line) && <span className="text-xs text-muted-foreground">/ {max}</span>}
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
-        )}
-        {error && (
-          <Alert variant="destructive" id="staging-pack-error">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+              </FormFieldBoundary>
+            </FormField>
+          )}
+        </Form>
       </DialogContent>
-      <DialogFooter>
-        <Button id="staging-pack-cancel" variant="outline" onClick={onClose}>
-          {t('common:actions.cancel', 'Cancel')}
-        </Button>
-        <Button id="staging-pack-submit" onClick={handlePack} disabled={isSaving || candidates.length === 0}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-          {st('submit', 'Pack')}
-        </Button>
-      </DialogFooter>
     </Dialog>
   );
 }
