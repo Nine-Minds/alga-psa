@@ -6016,6 +6016,12 @@
       "empty": "No connected clients.",
       "meta": "{{host}} · connected {{date}}",
       "disconnect": "Disconnect",
+      "serverUrl": {
+        "label": "MCP server address",
+        "help": "Add this address in your AI app to connect it.",
+        "copied": "Address copied",
+        "copyFailed": "The address could not be copied."
+      },
       "errors": {
         "load": "Failed to load connections.",
         "disconnect": "Failed to disconnect."

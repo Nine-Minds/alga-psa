@@ -6016,6 +6016,12 @@
       "empty": "No hay clientes conectados.",
       "meta": "{{host}} · conectado el {{date}}",
       "disconnect": "Desconectar",
+      "serverUrl": {
+        "label": "Dirección del servidor MCP",
+        "help": "Añada esta dirección en su aplicación de IA para conectarla.",
+        "copied": "Dirección copiada",
+        "copyFailed": "No se pudo copiar la dirección."
+      },
       "errors": {
         "load": "No se pudieron cargar las conexiones.",
         "disconnect": "No se pudo desconectar."

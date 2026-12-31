@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import McpOwnSubscriptions from './McpOwnSubscriptions';
 
@@ -40,6 +42,7 @@ export default function ConnectedClientsCard() {
   const [subscriptionsVersion, setSubscriptionsVersion] = useState(0);
   const { t } = useTranslation('msp/settings');
   const [connections, setConnections] = useState<Connection[]>([]);
+  const [serverUrl, setServerUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<Connection | null>(null);
@@ -48,8 +51,11 @@ export default function ConnectedClientsCard() {
   const reload = useCallback(() => {
     setLoading(true);
     setError(null);
-    api<{ data: Connection[] }>('/api/v1/mcp/connections')
-      .then((r) => setConnections(r.data))
+    api<{ data: Connection[]; serverUrl: string }>('/api/v1/mcp/connections')
+      .then((r) => {
+        setConnections(r.data);
+        setServerUrl(r.serverUrl);
+      })
       .catch((e) => {
         console.error('Failed to load MCP connections:', e);
         setError(t('mcpServer.connectedClients.errors.load', { defaultValue: 'Failed to load connections.' }));
@@ -60,6 +66,14 @@ export default function ConnectedClientsCard() {
   useEffect(() => {
     reload();
   }, [reload]);
+
+  const copyServerUrl = async (url: string) => {
+    if (await copyTextToClipboard(url)) {
+      toast.success(t('mcpServer.connectedClients.serverUrl.copied', { defaultValue: 'Address copied' }));
+    } else {
+      toast.error(t('mcpServer.connectedClients.serverUrl.copyFailed', { defaultValue: 'The address could not be copied.' }));
+    }
+  };
 
   const disconnect = useCallback(async () => {
     if (!removeTarget) return;
@@ -87,6 +101,23 @@ export default function ConnectedClientsCard() {
           'Apps you\'ve authorized to access AlgaPSA as you over MCP (e.g. Claude). Disconnect any you no longer use.',
       })}
     >
+      {serverUrl && (
+        <SettingsField
+          label={t('mcpServer.connectedClients.serverUrl.label', { defaultValue: 'MCP server address' })}
+          help={t('mcpServer.connectedClients.serverUrl.help', {
+            defaultValue: 'Add this address in your AI app to connect it.',
+          })}
+        >
+          <SettingsRow>
+            <code className="flex min-h-control min-w-0 flex-[1_1_12rem] items-center break-all rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-control-x text-sm">
+              {serverUrl}
+            </code>
+            <Button id="mcp-server-url-copy" variant="outline" onClick={() => void copyServerUrl(serverUrl)}>
+              {t('common:actions.copy', { defaultValue: 'Copy' })}
+            </Button>
+          </SettingsRow>
+        </SettingsField>
+      )}
       {error && <p className="text-sm text-[rgb(var(--color-accent-600))]">{error}</p>}
       {loading ? (
         <p className="text-sm text-[rgb(var(--color-text-500))]">

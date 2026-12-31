@@ -6016,6 +6016,12 @@
       "empty": "Geen verbonden clients.",
       "meta": "{{host}} · verbonden op {{date}}",
       "disconnect": "Verbinding verbreken",
+      "serverUrl": {
+        "label": "MCP-serveradres",
+        "help": "Voeg dit adres toe in uw AI-app om deze te verbinden.",
+        "copied": "Adres gekopieerd",
+        "copyFailed": "Het adres kon niet worden gekopieerd."
+      },
       "errors": {
         "load": "Kan verbindingen niet laden.",
         "disconnect": "Kan de verbinding niet verbreken."

@@ -123,6 +123,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
 import UserProfile from '@/components/settings/profile/UserProfile';
 import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
 
+const serverUrl = 'https://psa.example.com/api/mcp';
+
 describe('UserProfile tab visibility and actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -148,7 +150,7 @@ describe('UserProfile tab visibility and actions', () => {
   it('loads MCP data only when the user opens the tab and updates the profile URL', async () => {
     useProductMock.mockReturnValue({ isPsa: true, edition: 'enterprise', surfaceKind: null });
     useSearchParamsMock.mockReturnValue(new URLSearchParams());
-    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ data: [] }));
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ data: [], serverUrl }));
     listOwnMcpSubscriptions.mockResolvedValue([]);
     const pushState = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
     render(<UserProfile />);
@@ -168,9 +170,9 @@ describe('UserProfile tab visibility and actions', () => {
       grantId: 'grant-1', clientName: 'My client', clientId: 'https://client.example.org', consentedAt: '2026-12-15',
     };
     const fetch = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(Response.json({ data: [connection] }))
+      .mockResolvedValueOnce(Response.json({ data: [connection], serverUrl }))
       .mockResolvedValueOnce(Response.json({ ok: true, revoked: 1 }))
-      .mockResolvedValueOnce(Response.json({ data: [] }));
+      .mockResolvedValueOnce(Response.json({ data: [], serverUrl }));
     listOwnMcpSubscriptions.mockResolvedValueOnce([{
       webhookId: 'event-1', eventName: 'ticket.created', url: 'https://client.example.org/events', isActive: true,
     }]).mockResolvedValue([]);
@@ -197,11 +199,12 @@ describe('UserProfile tab visibility and actions', () => {
   it('shows connected clients above the API keys in the Enterprise PSA', async () => {
     useProductMock.mockReturnValue({ isPsa: true, edition: 'enterprise', surfaceKind: null });
     useSearchParamsMock.mockReturnValue(new URLSearchParams('tab=api-keys'));
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ data: [] }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ data: [], serverUrl }));
     listOwnMcpSubscriptions.mockResolvedValue([]);
     render(<UserProfile />);
     expect(await screen.findByRole('tab', { name: 'API & MCP' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('No connected clients.')).toBeInTheDocument();
+    expect(screen.getByText(serverUrl)).toBeInTheDocument();
     const clients = document.getElementById('mcp-connected-clients-card')!;
     const keys = screen.getByTestId('api-keys-setup');
     expect(clients.compareDocumentPosition(keys) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
