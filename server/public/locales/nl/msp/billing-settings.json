@@ -1509,6 +1509,8 @@
       "reset": "Opnieuw beginnen",
       "default": "standaard",
       "done": "Import voltooid",
+      "doneWithFailures": "Import voltooid met fouten. Geslaagd: {{succeeded}}. Mislukt: {{failed}}.",
+      "noneImported": "Import mislukt. Er zijn geen klanten geïmporteerd. Mislukt: {{failed}}.",
       "methodAttest": "De klant heeft terugkerende betalingen met deze betaalmethode gemachtigd",
       "alreadyEnrolled": "Al ingeschreven",
       "scaRisk": "SCA-risico: geen bewijs dat de kaart is opgeslagen voor gebruik zonder sessie",
@@ -1579,7 +1581,8 @@
       "warnings": {
         "no-payment-methods": "De klant heeft geen betaalmethoden",
         "customer-currency-mismatch": "De valuta van de Stripe-klant wijkt af van de factureringsvaluta",
-        "no-importable-method": "Geen betaalmethoden komen in aanmerking voor import"
+        "no-importable-method": "Geen betaalmethoden komen in aanmerking voor import",
+        "no-billing-email": "Geen factuur-e-mailadres gevonden. Betaallinks mislukken totdat u er een toevoegt."
       },
       "resultStatus": {
         "imported": "Geïmporteerd",

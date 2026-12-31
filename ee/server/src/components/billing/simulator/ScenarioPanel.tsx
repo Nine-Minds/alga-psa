@@ -37,6 +37,7 @@ import type {
 import {
   baselineFixedRateCents,
   resolveScenarioUnitPricing,
+  scenarioUsageRateCents,
 } from "../../../lib/billing/simulator/scenarioUnitPricing";
 
 interface ScenarioPanelProps {
@@ -235,18 +236,19 @@ const serviceRateEditor = (
     );
   }
   if (configuration.configuration_type === "Usage") {
+    const shownUsageRate = scenarioUsageRateCents(service) ?? service.default_rate;
     return (
       <InlineRateEditor
         id={`edit-rate-${line.key}-${service.service_id}`}
         label={label}
-        cents={
-          configuration.base_rate ?? service.custom_rate ?? service.default_rate
-        }
+        cents={shownUsageRate}
         suffix={`/${configuration.unit_of_measure}`}
         currencyCode={currencyCode}
-        onCommit={(cents) =>
-          onRateChange(line.key, service.service_id, "Usage", cents)
-        }
+        onCommit={(cents) => {
+          // An untouched field must not store the catalog price as an override.
+          if (cents === shownUsageRate) return;
+          onRateChange(line.key, service.service_id, "Usage", cents);
+        }}
       />
     );
   }

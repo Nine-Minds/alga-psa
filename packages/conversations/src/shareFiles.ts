@@ -82,6 +82,13 @@ export async function listProtectedShareFiles(trx: Knex.Transaction, actor: Conv
   return files;
 }
 
+/** The native ticket documents this actor may open, under the rule sharing applies. */
+export async function readReadableTicketDocuments(trx: Knex.Transaction, actor: ConversationActor,
+  owner: ConversationOwnerRef, documentIds: readonly string[]) {
+  const { readNativeShareDocuments } = await import('./nativeShareFiles');
+  return readNativeShareDocuments(trx, actor, owner, documentIds);
+}
+
 /** Describes only files that the current actor can read from this exact published message. */
 export async function listConversationShareFiles(db: Knex, actor: ConversationActor, owner: ConversationOwnerRef, commentId: string) {
   return db.transaction(async trx => {
