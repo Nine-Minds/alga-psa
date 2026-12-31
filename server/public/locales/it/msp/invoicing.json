@@ -1352,6 +1352,13 @@
       "paymentPending": "Il pagamento è già in elaborazione.",
       "summary": "{{successCount}} inviate, {{pendingCount}} in attesa, {{failureCount}} non riuscite, {{uncertainCount}} non confermate, {{suppressedCount}} omesse",
       "missingNumber": "Fattura selezionata {{position}}",
+      "previousDeliveryPending": "Verifica l’esito dell’invio precedente prima di inviare un PDF aggiornato.",
+      "providerRefused": "Il fornitore di posta ha rifiutato la consegna. Risolvi il motivo del rifiuto prima di riprovare.",
+      "preflightExhausted": "L’email non è stata inviata. Risolvi il problema di configurazione dell’invio o dell’allegato prima di riprovare.",
+      "reconcileDelivery": "Verifica la consegna con il fornitore di posta.",
+      "deliveryRecorded": "Il fornitore di posta ha accettato la consegna e il PDF è stato archiviato.",
+      "manualReconciliation": "La consegna è stata accettata. Riconciliala manualmente usando il riferimento di consegna {{reference}}.",
+      "progressRecordingFailed": "Non è stato possibile registrare alcuni dettagli dell’attività. Rimane valido l’esito di consegna indicato sopra.",
       "finishing": "L’invio è stato accettato. Il sistema completerà automaticamente la registrazione.",
       "close": "Chiudi"
     },

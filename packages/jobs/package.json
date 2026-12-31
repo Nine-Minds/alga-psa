@@ -71,6 +71,11 @@
       "import": "./dist/lib/jobRunnerAccessor.mjs",
       "require": "./dist/lib/jobRunnerAccessor.js"
     },
+    "./lib/invoiceEmailDeliveryProgress": {
+      "types": "./src/lib/invoiceEmailDeliveryProgress.ts",
+      "import": "./dist/lib/invoiceEmailDeliveryProgress.mjs",
+      "require": "./dist/lib/invoiceEmailDeliveryProgress.js"
+    },
     "./lib/forwardedJobCompletion": {
       "types": "./src/lib/forwardedJobCompletion.ts",
       "import": "./dist/lib/forwardedJobCompletion.mjs",

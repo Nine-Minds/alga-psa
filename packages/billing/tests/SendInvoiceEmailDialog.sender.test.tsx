@@ -36,7 +36,11 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, options, onValueChange }: any) => <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, opts?: { reference?: string }) => opts?.reference ? `${key} ${opts.reference}` : key,
+  }),
+}));
 vi.mock('react-hot-toast', () => ({ default: { loading: mocks.toastLoading, success: vi.fn(), error: mocks.toastError, dismiss: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   getErrorMessage: (value: any) => value?.permissionError || value?.actionError || 'error', handleError: vi.fn(), isActionMessageError: (value: any) => Boolean(value?.actionError), isActionPermissionError: (value: any) => Boolean(value?.permissionError),
@@ -129,6 +133,43 @@ describe('SendInvoiceEmailDialog sender selection', () => {
     expect(screen.getAllByText('sendEmail.outcomes.retry')).toHaveLength(1);
     expect(onClose).not.toHaveBeenCalled();
     expect(document.getElementById('send-invoice-email-send')).toBeNull();
+  });
+
+  it('shows accepted manual reconciliation with a reference and closes the send controls', async () => {
+    mocks.send.mockResolvedValueOnce({
+      successCount: 1, pendingCount: 0, failureCount: 0, uncertainCount: 0, suppressedCount: 0,
+      results: [{ invoiceNumber: 'INV-1', success: true, manualReconciliationReference: 'attempt-101' }],
+    });
+    render(<SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={['invoice-1']} />);
+    await screen.findByLabelText('sendEmail.fields.from');
+    fireEvent.click(document.getElementById('send-invoice-email-send')!);
+
+    const row = (await screen.findByText('sendEmail.outcomes.manualReconciliation attempt-101')).closest('li')!;
+    expect(row.textContent).toContain('sendEmail.outcomes.sent');
+    expect(row.textContent).not.toMatch(/finishing|retry|leaveQueued/);
+    expect(document.getElementById('send-invoice-email-send')).toBeNull();
+  });
+
+  it('shows settled guidance and a progress recording failure in reopened job results', () => {
+    const deliverySummary = {
+      successCount: 1, pendingCount: 0, failureCount: 2, uncertainCount: 1, suppressedCount: 0,
+      results: [
+        { invoiceNumber: 'INV-ACCEPTED', status: 'sent', guidance: 'deliveryRecorded', progressRecordingFailed: true },
+        { invoiceNumber: 'INV-REFUSED', status: 'failed', guidance: 'providerRefused' },
+        { invoiceNumber: 'INV-EXHAUSTED', status: 'failed', guidance: 'preflightExhausted' },
+        { invoiceNumber: 'INV-UNCERTAIN', status: 'uncertain', guidance: 'reconcileDelivery' },
+      ],
+    };
+    mocks.job.mockReturnValue({ job: { header: { status: 'completed', type: 'Invoice Email' }, deliverySummary } });
+    render(<JobProgress jobId="job-1" />);
+
+    for (const result of deliverySummary.results) {
+      const row = screen.getByText(result.invoiceNumber).closest('li')!;
+      expect(row.textContent).toContain(`sendEmail.outcomes.${result.guidance}`);
+      expect(row.textContent).not.toMatch(/leaveQueued|checkDelivery/);
+    }
+    expect(screen.getByText('INV-ACCEPTED').closest('li')?.textContent)
+      .toContain('sendEmail.outcomes.progressRecordingFailed');
   });
 
   it('shows the stored mixed job summary without displaying invoice IDs', () => {

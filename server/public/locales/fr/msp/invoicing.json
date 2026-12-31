@@ -1352,6 +1352,13 @@
       "paymentPending": "Le paiement est déjà en cours de traitement.",
       "summary": "{{successCount}} envoyées, {{pendingCount}} en attente, {{failureCount}} en échec, {{uncertainCount}} non confirmées, {{suppressedCount}} ignorées",
       "missingNumber": "Facture sélectionnée {{position}}",
+      "previousDeliveryPending": "Vérifiez l’issue de l’envoi précédent avant d’envoyer un PDF actualisé.",
+      "providerRefused": "Le fournisseur de messagerie a refusé la livraison. Corrigez le problème avant de réessayer.",
+      "preflightExhausted": "Le courriel n’a pas été envoyé. Corrigez le problème de configuration de l’envoi ou de pièce jointe avant de réessayer.",
+      "reconcileDelivery": "Vérifiez la livraison auprès du fournisseur de messagerie.",
+      "deliveryRecorded": "Le fournisseur de messagerie a accepté la livraison et le PDF a été archivé.",
+      "manualReconciliation": "La livraison a été acceptée. Effectuez le rapprochement manuel avec la référence d’envoi {{reference}}.",
+      "progressRecordingFailed": "Certains détails de la tâche n’ont pas pu être enregistrés. Le résultat de l’envoi affiché ci-dessus reste valable.",
       "finishing": "L’envoi a été accepté. Le système terminera automatiquement son enregistrement.",
       "close": "Fermer"
     },

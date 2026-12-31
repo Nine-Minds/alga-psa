@@ -1402,6 +1402,13 @@
       "paymentPending": "Płatność jest już przetwarzana.",
       "summary": "{{successCount}} wysłanych, {{pendingCount}} oczekujących, {{failureCount}} nieudanych, {{uncertainCount}} niepotwierdzonych, {{suppressedCount}} pominiętych",
       "missingNumber": "Wybrana faktura {{position}}",
+      "previousDeliveryPending": "Wyjaśnij status poprzedniej wysyłki przed wysłaniem zaktualizowanego PDF-u.",
+      "providerRefused": "Dostawca poczty odrzucił wysyłkę. Usuń przyczynę odrzucenia przed ponowieniem próby.",
+      "preflightExhausted": "Wiadomość nie została wysłana. Przed ponowieniem próby rozwiąż problem z konfiguracją wysyłki lub załącznikiem.",
+      "reconcileDelivery": "Wyjaśnij status wysyłki z dostawcą poczty.",
+      "deliveryRecorded": "Dostawca poczty zaakceptował wysyłkę, a PDF został zapisany.",
+      "manualReconciliation": "Wysyłka została zaakceptowana. Uzgodnij ją ręcznie, używając numeru referencyjnego {{reference}}.",
+      "progressRecordingFailed": "Nie udało się zapisać części szczegółów zadania. Wynik wysyłki widoczny powyżej jest aktualny.",
       "finishing": "Wysyłka została przyjęta. System automatycznie dokończy jej rejestrację.",
       "close": "Zamknij"
     },

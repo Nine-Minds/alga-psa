@@ -101,6 +101,7 @@ async function main() {
       documentId: 'document',
       fileId: 'file',
       sha256: 'digest',
+      job: { id: 'scheduled-job', invoiceNumber: 'INV-TEST' },
     };
     const claim = await action.beginImmediatePdfDelivery(reservation);
     assert.equal(typeof claim.retain, 'function', 'The billing action could not claim a delivery');

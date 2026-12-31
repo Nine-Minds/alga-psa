@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
+import { summarizeInvoiceDelivery } from '@alga-psa/jobs/lib/invoiceEmailDeliveryProgress';
 import type { InvoiceEmailDeliverySummary } from '@alga-psa/jobs';
 import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
-import { createPDFGenerationService, isDefinitivelyUnsent, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachmentForRetry, sendPreparedPdfAttachment } from '@alga-psa/billing/services';
+import { createPDFGenerationService, isDefinitivelyUnsent, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachmentForRetry, readPreparedPdfDeliveryOutcome, sendPreparedPdfAttachment, PendingPdfDeliveryError } from '@alga-psa/billing/services';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services';
 import type { InvoiceCopyOptions } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { buildInvoiceCc, resolveInvoiceCopyRecipients } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
@@ -152,6 +153,7 @@ export class InvoiceEmailHandler {
         let pdfCompleted = false;
         let transportOutcome: InvoiceEmailDeliverySummary['results'][number] | undefined;
         const invoiceId = invoiceIds[i];
+        const jobOperationId = `job:${pgBossJobId}:${invoiceId}`;
         const pdfStep = steps[i * 2]; // PDF generation step
         const emailStep = steps[i * 2 + 1]; // Email sending step
 
@@ -162,16 +164,18 @@ export class InvoiceEmailHandler {
             throw new Error(`Failed to get details for Invoice ID ${invoiceId}`);
           }
 
+          const invoiceNumber = invoice.invoice_number;
+
           // A job can be queued without passing through the MSP send action, so
           // this is the last gate: a voided invoice is never emailed. Gates on
           // `cancelled` only; paid and autopay/replenishment sends are unchanged.
           if (String(invoice.status ?? '').toLowerCase() === 'cancelled') {
-            throw new Error(`Invoice #${invoice.invoice_number} has been voided, so it cannot be emailed.`);
+            throw new Error(`Invoice #${invoiceNumber} has been voided, so it cannot be emailed.`);
           }
 
           const client = await getClientRow(tenantId, invoice.client_id);
           if (!client) {
-            throw new Error(`Client not found for Invoice #${invoice.invoice_number}`);
+            throw new Error(`Client not found for Invoice #${invoiceNumber}`);
           }
 
           const knex = await getConnection(tenantId);
@@ -182,9 +186,9 @@ export class InvoiceEmailHandler {
             logger.info('[InvoiceEmailHandler] Suppressing invoice email while AlgaPay payment is pending', {
               tenantId,
               invoiceId,
-              invoiceNumber: invoice.invoice_number,
+              invoiceNumber,
             });
-            results.push({ invoiceId, invoiceNumber: invoice.invoice_number, status: 'suppressed' });
+            results.push({ invoiceId, invoiceNumber, status: 'suppressed' });
             continue;
           }
 
@@ -201,7 +205,7 @@ export class InvoiceEmailHandler {
           let recipientName = resolved.recipientName || client.client_name;
 
           if (!recipientEmail) {
-            throw new Error(`No valid email address found for ${client.client_name} (Invoice #${invoice.invoice_number})`);
+            throw new Error(`No valid email address found for ${client.client_name} (Invoice #${invoiceNumber})`);
           }
 
           // Resolve shared S8 delivery policy BEFORE PDF generation or dispatch.
@@ -213,7 +217,7 @@ export class InvoiceEmailHandler {
             userId: data.metadata?.user_id,
             invoice: {
               invoice_id: invoice.invoice_id,
-              invoice_number: invoice.invoice_number,
+              invoice_number: invoiceNumber,
               client_id: invoice.client_id,
               billing_profile_id: invoice.billing_profile_id ?? null,
               status: invoice.status,
@@ -247,7 +251,7 @@ export class InvoiceEmailHandler {
             'pending',
             {
               invoiceId,
-              details: `Preparing to generate PDF for Invoice #${invoice.invoice_number} (${client.client_name})`
+              details: `Preparing to generate PDF for Invoice #${invoiceNumber} (${client.client_name})`
             }
           );
 
@@ -258,18 +262,18 @@ export class InvoiceEmailHandler {
             {
               invoiceId,
               recipientEmail,
-              details: `Preparing to send Invoice #${invoice.invoice_number} to ${recipientName} (${recipientEmail}) at ${client.client_name}`
+              details: `Preparing to send Invoice #${invoiceNumber} to ${recipientName} (${recipientEmail}) at ${client.client_name}`
             }
           );
 
           // Start PDF generation
           const pdfProcessingDetails = {
             invoiceId,
-            details: `Generating PDF for Invoice #${invoice.invoice_number} (${client.client_name})`
+            details: `Generating PDF for Invoice #${invoiceNumber} (${client.client_name})`
           };
 
           await jobService.updateJobDetailRecord(
-            pdfDetailId,
+            pdfDetailId!,
             'processing',
             pdfProcessingDetails
           );
@@ -285,72 +289,81 @@ export class InvoiceEmailHandler {
             }
           });
 
-          // Generate PDF with invoice number
-          const filedPdf = await pdfService.generateAndStore({
-            forEmailDelivery: true,
-            invoiceId,
-            invoiceNumber: invoice.invoice_number,
-            version: 1,
-            userId: data.metadata?.user_id || 'system',
-            renderAsService: !data.metadata?.user_id
-          });
+          const fileInvoicePdf = async () => {
+            // Generate PDF with invoice number
+            const filedPdf = await pdfService.generateAndStore({
+              forEmailDelivery: true,
+              invoiceId,
+              invoiceNumber,
+              version: 1,
+              userId: data.metadata?.user_id || 'system',
+              renderAsService: !data.metadata?.user_id
+            });
 
-          const { file_id } = filedPdf;
-          const pdfCompleteDetails = {
-            invoiceId,
-            file_id,
-            details: `Generated PDF for Invoice #${invoice.invoice_number} (${client.client_name})`
+            const { file_id } = filedPdf;
+            const pdfCompleteDetails = {
+              invoiceId,
+              file_id,
+              details: `Generated PDF for Invoice #${invoiceNumber} (${client.client_name})`
+            };
+
+            // Update the existing job detail record for PDF generation
+            await jobService.updateJobDetailRecord(
+              pdfDetailId!,
+              'completed',
+              pdfCompleteDetails
+            );
+
+            pdfCompleted = true;
+
+            await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
+              tenantId,
+              pgBossJobId,
+              forwardedExecutionId: data.forwardedExecutionId,
+              stepResult: {
+                step: pdfStep.type,
+                status: 'completed',
+                ...pdfCompleteDetails
+              }
+            });
+
+            return filedPdf;
           };
+          const startEmailStep = async () => {
+            // Start email sending
+            const emailProcessingDetails = {
+              invoiceId,
+              recipientEmail,
+              details: `Sending Invoice #${invoiceNumber} to ${recipientName} (${recipientEmail}) at ${client.client_name}`
+            };
 
-          // Update the existing job detail record for PDF generation
-          await jobService.updateJobDetailRecord(
-            pdfDetailId,
-            'completed',
-            pdfCompleteDetails
-          );
+            await jobService.updateJobDetailRecord(
+              emailDetailId!,
+              'processing',
+              emailProcessingDetails
+            );
 
-          pdfCompleted = true;
-
-          await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
-            tenantId,
-            pgBossJobId,
-            forwardedExecutionId: data.forwardedExecutionId,
-            stepResult: {
-              step: pdfStep.type,
-              status: 'completed',
-              ...pdfCompleteDetails
-            }
-          });
-
-          // Start email sending
-          const emailProcessingDetails = {
-            invoiceId,
-            recipientEmail,
-            details: `Sending Invoice #${invoice.invoice_number} to ${recipientName} (${recipientEmail}) at ${client.client_name}`
+            await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
+              tenantId,
+              pgBossJobId,
+              forwardedExecutionId: data.forwardedExecutionId,
+              stepResult: {
+                step: emailStep.type,
+                status: 'started',
+                ...emailProcessingDetails
+              }
+            });
           };
-
-          await jobService.updateJobDetailRecord(
-            emailDetailId,
-            'processing',
-            emailProcessingDetails
-          );
-
-          await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
-            tenantId,
-            pgBossJobId,
-            forwardedExecutionId: data.forwardedExecutionId,
-            stepResult: {
-              step: emailStep.type,
-              status: 'started',
-              ...emailProcessingDetails
-            }
-          });
           const recordAwaitingDelivery = async (
             detailId: string,
             outcome: 'pending' | 'uncertain',
             record: AlgapayDeliveryRecordRow | null,
+            deliveryAttemptId?: string,
           ) => {
-            results.push({ invoiceId, invoiceNumber: invoice.invoice_number ?? undefined, status: outcome });
+            results.push({
+              invoiceId, invoiceNumber, status: outcome,
+              ...(deliveryAttemptId ? { deliveryAttemptId } : {}),
+            });
             const details = {
               invoiceId,
               recipientEmail,
@@ -396,6 +409,8 @@ export class InvoiceEmailHandler {
             activeDeliveryPlan.decision.owner === 'algapay' &&
             activeDeliveryPlan.delegation
           ) {
+            await fileInvoicePdf();
+            await startEmailStep();
             const delegated = await executeDelegatedInvoiceDelivery({
               knex,
               tenant: tenantId,
@@ -406,8 +421,18 @@ export class InvoiceEmailHandler {
               shareContactWithAlgaPay: activeDeliveryPlan.decision.shareContactWithAlgaPay,
               locale: amountLocale,
               isResend: data.isResend,
+              ...(data.isResend ? {
+                sendReference: 'send_job_' + createHash('sha256')
+                  .update(JSON.stringify([tenantId, pgBossJobId, invoiceId, activeDeliveryPlan.communicationKey]))
+                  .digest('hex'),
+              } : {}),
             });
 
+            transportOutcome = {
+              invoiceId, invoiceNumber,
+              status: delegated.acknowledged ? 'sent' : 'uncertain',
+              ...(!delegated.acknowledged ? { guidance: 'reconcileDelivery' } : {}),
+            };
             if (delegated.acknowledged) {
               await publishGeneratedDocumentsToClient(tenantId, 'invoice', invoiceId).catch((visibilityError) => {
                 logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
@@ -420,12 +445,14 @@ export class InvoiceEmailHandler {
 
             const emailCompleteDetails = {
               invoiceId,
-              deliveryOutcome: 'sent' as const,
+              deliveryOutcome: transportOutcome.status === 'sent' ? 'sent' as const : 'uncertain' as const,
               recipientEmail,
               deliveryOwner: 'algapay',
               sendReference: delegated.record.send_reference,
               deliveryStatus: delegated.record.status,
-              details: `Successfully dispatched Invoice #${invoice.invoice_number} via AlgaPay to ${recipientName} at ${client.client_name}`,
+              details: delegated.acknowledged
+                ? `Successfully dispatched Invoice #${invoiceNumber} via AlgaPay to ${recipientName} at ${client.client_name}`
+                : `AlgaPay delivery for Invoice #${invoiceNumber} is unconfirmed`,
             };
 
             await jobService.updateJobDetailRecord(
@@ -444,7 +471,7 @@ export class InvoiceEmailHandler {
                 ...emailCompleteDetails,
               },
             });
-            results.push({ invoiceId, invoiceNumber: invoice.invoice_number, status: 'sent' });
+            results.push(transportOutcome);
             continue;
           }
 
@@ -486,12 +513,27 @@ export class InvoiceEmailHandler {
             localDeliveryRecord = prepared.record;
 
             if (prepared.resendDeferred || isQueuedLocalInvoiceDelivery(prepared.record)) {
-              await recordAwaitingDelivery(emailDetailId, 'pending', prepared.record);
+              // A queued replay keeps the original attempt identity for progress reconciliation.
+              const replay = await readPreparedPdfDeliveryOutcome(tenantId, `algapay:${prepared.record.send_reference}`);
+              if (replay?.manualReconciliationReference) {
+                results.push({
+                  invoiceId, invoiceNumber, status: 'sent',
+                  deliveryAttemptId: replay.deliveryAttemptId,
+                  manualReconciliationReference: replay.manualReconciliationReference,
+                });
+              } else {
+                await recordAwaitingDelivery(emailDetailId, replay && !replay.queued && !replay.success ? 'uncertain' : 'pending',
+                  prepared.record, replay?.deliveryAttemptId);
+              }
               continue;
             }
 
             // Idempotent retry of an already-acknowledged local send: skip duplicate email.
             if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
+              transportOutcome = { invoiceId, invoiceNumber, status: 'sent' };
+              await jobService.updateJobDetailRecord(pdfDetailId, 'completed', {
+                invoiceId, details: `Using the previously acknowledged PDF for Invoice #${invoiceNumber}`,
+              });
               const priorAttachment = prepared.record.invoice_attachment;
               const publicationError = await publishInvoicePdfAttachmentForRetry(tenantId, invoiceId, priorAttachment).catch((visibilityError) => {
                 logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
@@ -510,7 +552,7 @@ export class InvoiceEmailHandler {
                 deliveryOwner: 'psa',
                 sendReference: prepared.record.send_reference,
                 deliveryStatus: prepared.record.status,
-                details: `Invoice #${invoice.invoice_number} was already sent to ${recipientName} at ${client.client_name}`,
+                details: `Invoice #${invoiceNumber} was already sent to ${recipientName} at ${client.client_name}`,
               };
 
               await jobService.updateJobDetailRecord(
@@ -529,7 +571,7 @@ export class InvoiceEmailHandler {
                   ...emailCompleteDetails,
                 },
               });
-              results.push({ invoiceId, invoiceNumber: invoice.invoice_number, status: 'sent' });
+              results.push(transportOutcome);
               continue;
             }
           }
@@ -575,20 +617,37 @@ export class InvoiceEmailHandler {
               amountLocale,
               currencyCode,
             );
-            const subject = `Invoice ${invoice.invoice_number} from ${companyName}`;
-            const html = `<p>Dear ${client.client_name},</p><p>Please find attached your invoice ${invoice.invoice_number} for ${amount}.</p>${linkContext.paymentUrl ? `<p><a href="${linkContext.paymentUrl}">Pay invoice</a></p>` : ''}${linkContext.portalUrl ? `<p><a href="${linkContext.portalUrl}">View invoice in the client portal</a></p>` : ''}<p>Thank you for your business!</p><p>Best regards,<br>${companyName}</p>`;
+            const subject = `Invoice ${invoiceNumber} from ${companyName}`;
+            const html = `<p>Dear ${client.client_name},</p><p>Please find attached your invoice ${invoiceNumber} for ${amount}.</p>${linkContext.paymentUrl ? `<p><a href="${linkContext.paymentUrl}">Pay invoice</a></p>` : ''}${linkContext.portalUrl ? `<p><a href="${linkContext.portalUrl}">View invoice in the client portal</a></p>` : ''}<p>Thank you for your business!</p><p>Best regards,<br>${companyName}</p>`;
             const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
             const emailService = TenantEmailService.getInstance(tenantId);
             const templateProcessor = new StaticTemplateProcessor(subject, html, text);
-            const attachment = await prepareInvoicePdfAttachment(tenantId, invoiceId, filedPdf);
-            const { identity, buffer } = attachment;
             const operationId = localDeliveryRecord
               ? `algapay:${localDeliveryRecord.send_reference}`
-              : `job:${pgBossJobId}:${invoiceId}`;
+              : jobOperationId;
+            const filedPdf = await fileInvoicePdf().catch(async (error: unknown) => {
+              if (!(error instanceof PendingPdfDeliveryError)) throw error;
+              const replay = await readPreparedPdfDeliveryOutcome(tenantId, operationId);
+              if (!replay) throw error;
+              const outcome: InvoiceEmailDeliverySummary['results'][number] = {
+                invoiceId, invoiceNumber,
+                status: replay.success ? 'sent' : replay.queued ? 'pending' : 'uncertain',
+                deliveryAttemptId: replay.deliveryAttemptId,
+                finalizationPending: replay.finalizationPending,
+                manualReconciliationReference: replay.manualReconciliationReference,
+              };
+              results.push(outcome);
+              return undefined;
+            });
+            if (!filedPdf) continue;
+            await startEmailStep();
+            const attachment = await prepareInvoicePdfAttachment(tenantId, invoiceId, filedPdf);
+            const { identity, buffer } = attachment;
             const reservation = {
               ...identity,
               attemptId: attachment.attemptId,
               operationId,
+              job: { id: jobServiceId, invoiceNumber },
               ...(localDeliveryRecord && activeDeliveryPlan ? {
                 localDelivery: {
                   sendReference: localDeliveryRecord.send_reference,
@@ -604,7 +663,7 @@ export class InvoiceEmailHandler {
               to: { email: recipientEmail, name: recipientName },
               ...(cc.length ? { cc } : {}),
               templateProcessor,
-              attachments: [{ filename: `invoice_${invoice.invoice_number}.pdf`, content: buffer, contentType: 'application/pdf' }],
+              attachments: [{ filename: `invoice_${invoiceNumber}.pdf`, content: buffer, contentType: 'application/pdf' }],
               entityType: 'invoice',
               entityId: invoiceId,
               userId: data.metadata?.user_id,
@@ -613,8 +672,8 @@ export class InvoiceEmailHandler {
               logger.warn('[InvoiceEmailHandler] Invoice email delivery is uncertain', {
                 tenantId, invoiceId, attemptId: attachment.attemptId,
               });
-              transportOutcome = { invoiceId, invoiceNumber: invoice.invoice_number, status: 'uncertain' };
-              await recordAwaitingDelivery(emailDetailId, 'uncertain', localDeliveryRecord);
+              transportOutcome = { invoiceId, invoiceNumber, status: 'uncertain' };
+              await recordAwaitingDelivery(emailDetailId, 'uncertain', localDeliveryRecord, sendResult.deliveryAttemptId);
               continue;
             }
             if (!sendResult.success || sendResult.queued) {
@@ -640,31 +699,38 @@ export class InvoiceEmailHandler {
                 });
               }
               if (sendResult.queued) {
-                transportOutcome = { invoiceId, invoiceNumber: invoice.invoice_number, status: 'pending' };
-                await recordAwaitingDelivery(emailDetailId, 'pending', localDeliveryRecord);
+                transportOutcome = { invoiceId, invoiceNumber, status: 'pending' };
+                await recordAwaitingDelivery(emailDetailId, 'pending', localDeliveryRecord, sendResult.deliveryAttemptId ?? attachment.attemptId);
                 continue;
               }
               throw new Error(sendResult.error || 'Failed to send invoice email');
             }
 
             transportOutcome = {
-              invoiceId, invoiceNumber: invoice.invoice_number, status: 'sent',
+              invoiceId, invoiceNumber, status: 'sent',
+              deliveryAttemptId: sendResult.deliveryAttemptId,
               ...(sendResult.finalizationPending ? { finalizationPending: true } : {}),
+              ...(sendResult.manualReconciliationReference ? {
+                manualReconciliationReference: sendResult.manualReconciliationReference,
+              } : {}),
             };
             const emailCompleteDetails = {
               invoiceId,
               deliveryOutcome: 'sent' as const,
               recipientEmail,
               ...(sendResult.finalizationPending ? { finalizationPending: true } : {}),
+              ...(sendResult.manualReconciliationReference ? {
+                manualReconciliationReference: sendResult.manualReconciliationReference,
+              } : {}),
               ...(cc.length ? { ccEmails: cc.map((copy) => copy.email) } : {}),
               ...(localDeliveryRecord
                 ? {
                     deliveryOwner: 'psa',
                     sendReference: localDeliveryRecord.send_reference,
-                    deliveryStatus: sendResult.finalizationPending ? localDeliveryRecord.status : 'sent',
+                    deliveryStatus: sendResult.finalizationPending || sendResult.manualReconciliationReference ? localDeliveryRecord.status : 'sent',
                   }
                 : {}),
-              details: `Successfully sent Invoice #${invoice.invoice_number} to ${recipientName} at ${client.client_name}`,
+              details: `Successfully sent Invoice #${invoiceNumber} to ${recipientName} at ${client.client_name}`,
             };
 
             // Update the existing job detail record for email sending
@@ -690,7 +756,8 @@ export class InvoiceEmailHandler {
 
         } catch (error) {
           if (transportOutcome) {
-            if (!results.some((result) => result.invoiceId === invoiceId)) results.push(transportOutcome);
+            results.push(transportOutcome);
+            transportOutcome.progressRecordingFailed = true;
             logger.warn('[InvoiceEmailHandler] Failed to record job progress after dispatch', { tenantId, invoiceId, error });
             continue;
           }
@@ -730,7 +797,10 @@ export class InvoiceEmailHandler {
             );
           }
 
-          results.push({ invoiceId, status: 'failed', invoiceNumber: invoice?.invoice_number ?? undefined, error: contextualError });
+          results.push({
+            invoiceId, status: 'failed', invoiceNumber: invoice?.invoice_number ?? undefined, error: contextualError,
+            ...(error instanceof PendingPdfDeliveryError ? { guidance: 'previousDeliveryPending' } : {}),
+          });
           firstFailure ??= { error, message: contextualError };
         }
       }
@@ -744,23 +814,28 @@ export class InvoiceEmailHandler {
       throw error;
     }
 
-    const deliverySummary: InvoiceEmailDeliverySummary = {
-      results,
-      successCount: results.filter((result) => result.status === 'sent').length,
-      pendingCount: results.filter((result) => result.status === 'pending').length,
-      uncertainCount: results.filter((result) => result.status === 'uncertain').length,
-      failureCount: results.filter((result) => result.status === 'failed').length,
-      suppressedCount: results.filter((result) => result.status === 'suppressed').length,
-    };
+    const deliverySummary = summarizeInvoiceDelivery(results);
     // Retrying a partially processed batch could resend acknowledged or queued mail.
     const allFailed = deliverySummary.failureCount === invoiceIds.length;
-    await jobService.updateJobStatus(jobServiceId, allFailed ? JobStatus.Failed : JobStatus.Completed, {
+    const writeSummary = () => jobService.updateJobStatus(jobServiceId, allFailed ? JobStatus.Failed : JobStatus.Completed, {
       tenantId,
       pgBossJobId,
       forwardedExecutionId: data.forwardedExecutionId,
       deliverySummary,
       ...(allFailed ? { error: firstFailure?.message } : {}),
     });
+    try {
+      await writeSummary();
+    } catch (error) {
+      if (allFailed) throw error;
+      logger.warn('[InvoiceEmailHandler] Could not persist the delivery summary', { tenantId, jobServiceId, error });
+      for (const outcome of results) {
+        if (outcome.status === 'sent') outcome.progressRecordingFailed = true;
+      }
+      await writeSummary().catch((retryError: unknown) => {
+        logger.error('[InvoiceEmailHandler] Delivery summary recording failed again', { tenantId, jobServiceId, error: retryError });
+      });
+    }
     if (allFailed && firstFailure) throw firstFailure.error;
     return deliverySummary;
   }

@@ -221,7 +221,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
         }));
       }
 
-      if (result.results.length > 1 || result.results.some((sent) => sent.finalizationPending || sent.suppressed)) {
+      if (result.results.length > 1 || result.results.some((sent) => sent.finalizationPending || sent.manualReconciliationReference || sent.guidance || sent.suppressed)) {
         toast.dismiss(toastId);
         setDeliveryResults({
           successCount: result.successCount,
@@ -233,6 +233,8 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
             invoiceNumber: sent.invoiceNumber,
             status: sent.success ? 'sent' : sent.pending ? 'pending' : sent.uncertain ? 'uncertain' : sent.suppressed ? 'suppressed' : 'failed',
             finalizationPending: sent.finalizationPending,
+            manualReconciliationReference: sent.manualReconciliationReference,
+            guidance: sent.guidance,
           })),
         });
         if (result.successCount || result.pendingCount) onSuccess?.();

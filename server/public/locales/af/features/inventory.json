@@ -1654,6 +1654,8 @@
       "emailPermissionDenied": "Toegang geweier. U kan nie verkoopsbesteldokumente per e-pos stuur nie.",
       "emailDeliveryUnconfirmed": "Bevestig asseblief die aflewering voordat jy weer stuur. Die aflewering van die bevestiging kon nie geverifieer word nie.",
       "emailRateLimited": "Die stuur van e-pos is tydelik beperk. Probeer oor ’n paar minute weer.",
+      "emailPreviousDeliveryPending": "Klaar die vorige aflewering uit voordat jy ’n bygewerkte PDF stuur.",
+      "emailManualReconciliation": "Die aflewering is aanvaar. Rekonsilieer dit handmatig met afleweringsverwysing {{reference}}.",
       "emailFinalizationPending": "Die aflewering is aanvaar. Die stelsel sal dit outomaties aanmeld.",
       "emailPdfPublicationFailed": "Die bevestiging is per e-pos gestuur, maar die PDF kon nie in die kliënteportaal gepubliseer word nie.",
       "emailPdfFilingFailed": "Die PDF van die bestellingsbevestiging kon nie geliasseer of geverifieer word nie. Geen e-pos is gestuur nie. Probeer asseblief weer.",

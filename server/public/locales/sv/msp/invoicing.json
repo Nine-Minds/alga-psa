@@ -1352,6 +1352,13 @@
       "paymentPending": "Betalningen behandlas redan.",
       "summary": "{{successCount}} skickade, {{pendingCount}} väntar, {{failureCount}} misslyckade, {{uncertainCount}} obekräftade, {{suppressedCount}} överhoppade",
       "missingNumber": "Vald faktura {{position}}",
+      "previousDeliveryPending": "Red ut det tidigare utskicket innan du skickar en uppdaterad PDF.",
+      "providerRefused": "E-postleverantören avvisade leveransen. Åtgärda orsaken innan du försöker igen.",
+      "preflightExhausted": "E-postmeddelandet skickades aldrig. Åtgärda problemet med utskicksinställningarna eller bilagan innan du försöker igen.",
+      "reconcileDelivery": "Stäm av leveransen med e-postleverantören.",
+      "deliveryRecorded": "E-postleverantören accepterade leveransen och PDF-filen sparades.",
+      "manualReconciliation": "Leveransen accepterades. Stäm av den manuellt med leveransreferens {{reference}}.",
+      "progressRecordingFailed": "Vissa jobbdetaljer kunde inte sparas. Leveransresultatet ovan gäller fortfarande.",
       "finishing": "Utskicket har accepterats. Systemet slutför registreringen automatiskt.",
       "close": "Stäng"
     },

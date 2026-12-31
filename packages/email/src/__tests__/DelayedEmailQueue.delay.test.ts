@@ -66,4 +66,34 @@ describe('DelayedEmailQueue.calculateDelay', () => {
     expect(entry.params).toMatchObject({ mailClass: 'ticket', boardId: 'board-1', senderId: 'sender-1' });
     await queue.shutdown();
   });
+  it('serializes the scheduled job identity on a reserved invoice entry', async () => {
+    const evalScript = vi.fn(async (_script: string, _options: { arguments: string[] }) => 1);
+    const redis = {
+      get: async () => null,
+      set: async () => undefined,
+      del: async () => 0,
+      zAdd: async () => 1,
+      zRem: async () => 1,
+      zRangeByScore: async () => [],
+      zCard: async () => 0,
+      eval: evalScript,
+    };
+    const queue = DelayedEmailQueue.getInstance({ checkIntervalMs: 1_000_000 });
+    await queue.initialize(async () => redis, async () => undefined);
+    try {
+      const invoicePdfReservation = {
+        tenant: 'tenant-1', invoiceId: 'invoice-1', documentId: 'document-1', fileId: 'file-1',
+        sha256: 'digest', generationKey: 'generated-invoice', attemptId: 'attempt-1',
+        operationId: 'job:execution-1:invoice-1', job: { id: 'job-1', invoiceNumber: 'INV-1' },
+      };
+      await queue.enqueue('tenant-1', {
+        mailClass: 'billing', to: 'client@example.test', entityType: 'invoice', entityId: 'invoice-1',
+        invoicePdfReservation,
+      });
+      const entry = JSON.parse(evalScript.mock.calls[0][1].arguments[2]);
+      expect(entry.params.invoicePdfReservation).toEqual(invoicePdfReservation);
+    } finally {
+      await queue.shutdown();
+    }
+  });
 });

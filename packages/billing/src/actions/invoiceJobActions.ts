@@ -1,11 +1,11 @@
 'use server';
 
-import { sendPreparedPdfAttachment } from '../services/pdfDeliverySettlement';
+import { readPreparedPdfDeliveryOutcome, sendPreparedPdfAttachment } from '../services/pdfDeliverySettlement';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
-import { createPDFGenerationService, isDefinitivelyUnsent, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachmentForRetry } from '../services/pdfGenerationService';
+import { createPDFGenerationService, isDefinitivelyUnsent, PendingPdfDeliveryError, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachmentForRetry } from '../services/pdfGenerationService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -455,6 +455,8 @@ export interface SendInvoiceEmailResult {
   ccEmails?: string[];
   /** Acknowledged email with a separate portal publication failure. */
   finalizationPending?: true;
+  manualReconciliationReference?: string;
+  guidance?: 'previousDeliveryPending';
   publicationError?: 'invoice-pdf-publication-failed';
   error?: string;
   messageKey?: string;
@@ -832,9 +834,13 @@ export const sendInvoiceEmailAction = withAuth(async (
           localDeliveryRecord = prepared.record;
 
           if (prepared.resendDeferred || isQueuedLocalInvoiceDelivery(prepared.record)) {
+            const replay = await readPreparedPdfDeliveryOutcome(tenant, `algapay:${prepared.record.send_reference}`);
             results.push({
-              success: false,
-              pending: true,
+              ...(replay?.manualReconciliationReference
+                ? { success: true, manualReconciliationReference: replay.manualReconciliationReference }
+                : replay && !replay.success && !replay.queued
+                  ? { success: false, uncertain: true }
+                  : { success: false, pending: true }),
               invoiceNumber: invoice.invoice_number,
               recipientEmail,
               deliveryOwner: 'psa',
@@ -887,13 +893,28 @@ export const sendInvoiceEmailAction = withAuth(async (
         invoiceNumber: invoice.invoice_number,
       });
 
+      const operationId = localDeliveryRecord ? `algapay:${localDeliveryRecord.send_reference}` : undefined;
       const filedPdf = await pdfService.generateAndStore({
         forEmailDelivery: true,
         invoiceId,
         invoiceNumber: invoice.invoice_number,
         version: 1,
         userId: user.user_id,
+      }).catch(async (error: unknown) => {
+        if (!(error instanceof PendingPdfDeliveryError) || !operationId) throw error;
+        const replay = await readPreparedPdfDeliveryOutcome(tenant, operationId);
+        if (!replay || isDefinitivelyUnsent(replay.metadata)) throw error;
+        results.push({
+          success: replay.success,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail,
+          ...(replay.queued ? { pending: true } : !replay.success ? { uncertain: true } : {}),
+          finalizationPending: replay.finalizationPending,
+          manualReconciliationReference: replay.manualReconciliationReference,
+        });
+        return undefined;
       });
+      if (!filedPdf) continue;
 
       const currencyCode = (invoice as any).currencyCode || 'USD';
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails
@@ -971,7 +992,6 @@ export const sendInvoiceEmailAction = withAuth(async (
       const templateProcessor = new StaticTemplateProcessor(subject, html, text);
       const attachment = await prepareInvoicePdfAttachment(tenant, invoiceId, filedPdf);
       const { identity, buffer } = attachment;
-      const operationId = localDeliveryRecord ? `algapay:${localDeliveryRecord.send_reference}` : undefined;
       const reservation = {
         ...identity,
         attemptId: attachment.attemptId,
@@ -1061,12 +1081,13 @@ export const sendInvoiceEmailAction = withAuth(async (
         invoiceNumber: invoice.invoice_number,
         recipientEmail,
         ...(result.finalizationPending ? { finalizationPending: true as const } : {}),
+        ...(result.manualReconciliationReference ? { manualReconciliationReference: result.manualReconciliationReference } : {}),
         ...(cc.length ? { ccEmails: cc.map((copy) => copy.email) } : {}),
         ...(localDeliveryRecord
           ? {
               deliveryOwner: 'psa' as const,
               sendReference: localDeliveryRecord.send_reference,
-              deliveryStatus: result.finalizationPending ? localDeliveryRecord.status : 'sent',
+              deliveryStatus: result.finalizationPending || result.manualReconciliationReference ? localDeliveryRecord.status : 'sent',
             }
           : {}),
       });
@@ -1080,8 +1101,11 @@ export const sendInvoiceEmailAction = withAuth(async (
         success: false,
         invoiceNumber,
         recipientEmail: '',
-        error: INVOICE_EMAIL_SEND_FAILURE,
-        messageKey: 'msp/invoicing:errors.jobs.sendFailed',
+        ...(error instanceof PendingPdfDeliveryError ? {
+          error: error.message,
+          messageKey: 'msp/invoicing:sendEmail.outcomes.previousDeliveryPending',
+          guidance: 'previousDeliveryPending' as const,
+        } : { error: INVOICE_EMAIL_SEND_FAILURE, messageKey: 'msp/invoicing:errors.jobs.sendFailed' }),
       });
     }
   }

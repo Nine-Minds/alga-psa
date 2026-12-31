@@ -1352,6 +1352,13 @@
       "paymentPending": "Payment is already processing.",
       "summary": "{{successCount}} sent, {{pendingCount}} pending, {{failureCount}} failed, {{uncertainCount}} unconfirmed, {{suppressedCount}} suppressed",
       "missingNumber": "Selected invoice {{position}}",
+      "previousDeliveryPending": "Resolve the previous delivery before sending an updated PDF.",
+      "providerRefused": "The email provider refused delivery. Resolve the refusal before retrying.",
+      "preflightExhausted": "The email was never sent. Resolve the delivery setup or attachment issue before retrying.",
+      "reconcileDelivery": "Reconcile the delivery with the email provider.",
+      "deliveryRecorded": "The email provider accepted delivery and the PDF was filed.",
+      "manualReconciliation": "Delivery was accepted. Reconcile it manually using delivery reference {{reference}}.",
+      "progressRecordingFailed": "Some job details could not be recorded. The delivery outcome above still applies.",
       "finishing": "Delivery was accepted. The system will finish recording it automatically.",
       "close": "Close"
     },

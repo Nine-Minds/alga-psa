@@ -34,6 +34,7 @@ export {
   createPDFGenerationService,
   readGeneratedPdfForDelivery,
   GeneratedPdfIntegrityError,
+  PendingPdfDeliveryError,
   publishGeneratedDocumentsToClient,
   prepareInvoicePdfAttachment,
   isDefinitivelyUnsent,
@@ -271,4 +272,4 @@ export {
 // Quotes already ordered in an outside quoting tool: accept, convert, win the opportunity.
 export * from './orderedQuoteImport';
 
-export { sendPreparedPdfAttachment } from './pdfDeliverySettlement';
+export { readPreparedPdfDeliveryOutcome, sendPreparedPdfAttachment } from './pdfDeliverySettlement';

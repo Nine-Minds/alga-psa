@@ -61,8 +61,21 @@ export interface ScheduleOptions {
   runAt?: Date;
 }
 
+export interface InvoiceEmailDeliveryResult {
+  invoiceId: string;
+  status: 'sent' | 'pending' | 'uncertain' | 'failed' | 'suppressed';
+  invoiceNumber?: string;
+  error?: string;
+  finalizationPending?: true;
+  manualReconciliationReference?: string;
+  progressRecordingFailed?: true;
+  deliveryAttemptId?: string;
+  settledByWorker?: true;
+  guidance?: 'previousDeliveryPending' | 'providerRefused' | 'preflightExhausted' | 'reconcileDelivery' | 'deliveryRecorded';
+}
+
 export interface InvoiceEmailDeliverySummary {
-  results: Array<{ invoiceId: string; status: 'sent' | 'pending' | 'uncertain' | 'failed' | 'suppressed'; invoiceNumber?: string; error?: string; finalizationPending?: true }>;
+  results: InvoiceEmailDeliveryResult[];
   successCount: number;
   pendingCount: number;
   uncertainCount: number;

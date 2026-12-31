@@ -5,7 +5,8 @@ import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from 'react-i18next';
 import type { InvoiceEmailDeliverySummary } from '../lib/jobService';
 
-type Outcome = Pick<InvoiceEmailDeliverySummary['results'][number], 'status' | 'invoiceNumber' | 'finalizationPending'>;
+type Outcome = Pick<InvoiceEmailDeliverySummary['results'][number], 'status' | 'invoiceNumber' | 'finalizationPending' |
+  'manualReconciliationReference' | 'progressRecordingFailed' | 'guidance'>;
 
 const variants: Record<Outcome['status'], BadgeVariant> = {
   sent: 'success',
@@ -36,6 +37,26 @@ export function InvoiceDeliveryOutcomes({
     suppressed: t('sendEmail.outcomes.paymentPending', { defaultValue: 'Payment is already processing.' }),
   };
 
+  const specificGuidance = {
+    previousDeliveryPending: t('sendEmail.outcomes.previousDeliveryPending', { defaultValue: 'Resolve the previous delivery before sending an updated PDF.' }),
+    providerRefused: t('sendEmail.outcomes.providerRefused', { defaultValue: 'The email provider refused delivery. Resolve the refusal before retrying.' }),
+    preflightExhausted: t('sendEmail.outcomes.preflightExhausted', { defaultValue: 'The email was never sent. Resolve the delivery setup or attachment issue before retrying.' }),
+    reconcileDelivery: t('sendEmail.outcomes.reconcileDelivery', { defaultValue: 'Reconcile the delivery with the email provider.' }),
+    deliveryRecorded: t('sendEmail.outcomes.deliveryRecorded', { defaultValue: 'The email provider accepted delivery and the PDF was filed.' }),
+  };
+  const guidanceFor = (outcome: Outcome) => {
+    if (outcome.manualReconciliationReference) {
+      return t('sendEmail.outcomes.manualReconciliation', {
+        defaultValue: 'Delivery was accepted. Reconcile it manually using delivery reference {{reference}}.',
+        reference: outcome.manualReconciliationReference,
+      });
+    }
+    if (outcome.finalizationPending) return t('sendEmail.outcomes.finishing', {
+      defaultValue: 'Delivery was accepted. The system will finish recording it automatically.',
+    });
+    return outcome.guidance ? specificGuidance[outcome.guidance] : guidance[outcome.status];
+  };
+
   return (
     <div className="space-y-3 text-sm">
       <p>
@@ -49,7 +70,10 @@ export function InvoiceDeliveryOutcomes({
         })}
       </p>
       <ul className="divide-y rounded-md border">
-        {summary.results.map(({ invoiceNumber, status, finalizationPending }, index) => (
+        {summary.results.map((outcome, index) => {
+          const { invoiceNumber, status, progressRecordingFailed } = outcome;
+          const message = guidanceFor(outcome);
+          return (
           <li key={index} className="space-y-1 px-3 py-2">
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium">
@@ -59,15 +83,15 @@ export function InvoiceDeliveryOutcomes({
               </span>
               <Badge variant={variants[status]}>{outcomes[status]}</Badge>
             </div>
-            {(guidance[status] || finalizationPending) && (
-              <p className="text-muted-foreground">
-                {finalizationPending
-                  ? t('sendEmail.outcomes.finishing', { defaultValue: 'Delivery was accepted. The system will finish recording it automatically.' })
-                  : guidance[status]}
-              </p>
-            )}
+            {message && <p className="text-muted-foreground">{message}</p>}
+            {progressRecordingFailed && <p className="text-muted-foreground">
+              {t('sendEmail.outcomes.progressRecordingFailed', {
+                defaultValue: 'Some job details could not be recorded. The delivery outcome above still applies.',
+              })}
+            </p>}
           </li>
-        ))}
+          );
+        })}
       </ul>
     </div>
   );

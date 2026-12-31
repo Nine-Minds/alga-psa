@@ -858,13 +858,15 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       tenant: TENANT, invoice_id: invoiceId, invoice_number: invoiceNumber, client_id: CLIENT,
       status: 'sent', currency_code: 'USD', subtotal: 10000, tax: 0, total_amount: 10000,
     });
+    const jobId = randomUUID();
     return {
       options,
+      jobId,
       doc: () => db('documents').where({ tenant: TENANT, document_name: `Invoice_${invoiceNumber}.pdf` }).first(),
-      deliver: (path: 'immediate' | 'background') => path === 'immediate'
+      deliver: (path: 'immediate' | 'background', executionId = randomUUID()) => path === 'immediate'
         ? sendInvoiceEmailAction([invoiceId])
-        : InvoiceEmailHandler.handle(randomUUID(), {
-          jobServiceId: 'job', tenantId: TENANT, invoiceIds: [invoiceId], includeCopies: false,
+        : InvoiceEmailHandler.handle(executionId, {
+          jobServiceId: jobId, tenantId: TENANT, invoiceIds: [invoiceId], includeCopies: false,
           metadata: { tenantId: TENANT, user_id: USER },
           steps: ['pdf', 'email'].map((type) => ({ stepName: type, type, metadata: { invoiceId } })),
         }),
@@ -1019,9 +1021,14 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     const original = await doc();
     expect(original.invoice_delivery_attempts).toHaveLength(1);
 
-    sendEmail.mockResolvedValueOnce({ success: false, metadata: { definitelyNotSent: true } });
-    await expectFailedInvoiceDelivery(fixture, path, 'Failed to send invoice email');
-    expect(sendEmail).toHaveBeenCalledTimes(2);
+    if (outcome === 'queued') {
+      sendEmail.mockResolvedValueOnce({ success: false, metadata: { definitelyNotSent: true } });
+      await expectFailedInvoiceDelivery(fixture, path, 'Failed to send invoice email');
+      expect(sendEmail).toHaveBeenCalledTimes(2);
+    } else {
+      await expect(fixture.deliver(path)).resolves.toMatchObject({ uncertainCount: 1, failureCount: 0 });
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+    }
     expect(await doc()).toMatchObject({
       invoice_delivery_attempts: original.invoice_delivery_attempts,
       is_client_visible: false,
@@ -1036,6 +1043,98 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     expect(await pdfText(Buffer.from(download.pdfData))).toContain('Fresh client render');
     expect(await doc()).toMatchObject({ file_id: original.file_id, is_client_visible: false });
   }, 45_000);
+
+  it.runIf(Boolean(redisUrl)).each(['immediate', 'background'] as const)(
+    'blocks an edited amount on a distinct %s send while the original attachment is unresolved',
+    async (path) => {
+      const { options, doc, deliver } = await invoiceDeliveryFixture(`EDITED-${path}`);
+      const invoice = db('invoices').where({ tenant: TENANT, invoice_id: options.invoiceId });
+      mockInvoiceDeliveryRender(async () => `Total ${(await invoice.clone().first()).total_amount}`);
+      sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+        await queue.enqueue(TENANT, params);
+        return { success: true, queued: true };
+      });
+      const executionId = randomUUID();
+      await expect(deliver(path, executionId)).resolves.toMatchObject({ pendingCount: 1 });
+      const original = await doc();
+      const bytes = await storage.download(original.storage_path);
+      await invoice.clone().update({ total_amount: 20000 });
+      if (path === 'background') {
+        await expect(deliver(path, executionId)).resolves.toMatchObject({ pendingCount: 1, failureCount: 0 });
+      }
+      if (path === 'immediate') {
+        await expect(deliver(path)).resolves.toMatchObject({
+          results: [{ messageKey: 'msp/invoicing:sendEmail.outcomes.previousDeliveryPending' }],
+        });
+      } else {
+        await expect(deliver(path)).rejects.toThrow('Resolve the previous delivery');
+      }
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+      expect(await doc()).toMatchObject(original);
+      expect(await storage.download(original.storage_path)).toEqual(bytes);
+
+      sendEmail.mockImplementationOnce(async (_params, beforeDispatch) => {
+        expect(await beforeDispatch()).toBe(true);
+        return { success: false, metadata: { definitelyNotSent: true } };
+      });
+      expect(await queue.processReady()).toBe(1);
+      expect((await doc()).invoice_delivery_attempts).toEqual([]);
+      sendEmail.mockResolvedValueOnce({ success: true });
+      await expect(deliver(path)).resolves.toMatchObject({ successCount: 1 });
+      expect(await pdfText(sendEmail.mock.calls.at(-1)?.[0].attachments[0].content)).toContain('Total 20000');
+    }, 45_000,
+  );
+
+  it.runIf(Boolean(redisUrl)).each(['immediate', 'background'] as const)(
+    'reports %s acceptance requiring manual reconciliation when both writes fail',
+    async (path) => {
+      const { options, jobId, doc, deliver } = await invoiceDeliveryFixture(`MANUAL-ACCEPTED-${path}`);
+      const executionId = randomUUID();
+      if (path === 'background') {
+        await db('jobs').insert({ tenant: TENANT, job_id: jobId, type: 'invoice_email', status: 'pending' });
+        const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
+        const service = await JobService.create();
+        updateJobStatus.mockImplementation(service.updateJobStatus.bind(service));
+        onTestFinished(() => { updateJobStatus.mockReset(); });
+      }
+      mockInvoiceDeliveryRender(() => 'Accepted attachment');
+      const dbAccess = vi.spyOn(databaseAccess, 'createTenantKnex');
+      const redisEval = vi.spyOn(redis, 'eval');
+      onTestFinished(() => { dbAccess.mockRestore(); redisEval.mockRestore(); });
+      sendEmail.mockImplementationOnce(async () => {
+        redisEval.mockRejectedValue(new Error('Redis unavailable after dispatch'));
+        dbAccess.mockRejectedValue(new Error('PostgreSQL unavailable after dispatch'));
+        return { success: true };
+      });
+      const result = await deliver(path, executionId);
+      const original = await doc();
+      const attemptId = original.invoice_delivery_attempts[0];
+      expect(result).toMatchObject({
+        successCount: 1,
+        results: [{ ...(path === 'immediate' ? { success: true } : { status: 'sent' }), manualReconciliationReference: attemptId }],
+      });
+      expect('results' in result && result.results[0]).not.toHaveProperty('finalizationPending');
+      redisEval.mockRestore();
+      dbAccess.mockRestore();
+      const worker = await freshDeliveryWorker();
+      expect(await worker.processReady()).toBe(0);
+      expect(await doc()).toMatchObject(original);
+      const claimId = path === 'immediate' ? `pdf-attempt:${attemptId}` : `pdf-delivery:job:${executionId}:${options.invoiceId}`;
+      const journal = await redis.get(`alga-psa:email-ratelimit:data:${TENANT}:${claimId}`);
+      expect(JSON.parse(journal!)).toMatchObject({ immediate: true, settlement: { attemptId } });
+      expect(JSON.parse(journal!)).not.toHaveProperty('accepted');
+      if (path === 'background') {
+        await deliver(path, executionId);
+        await expect(getJobProgressAction(jobId)).resolves.toMatchObject({
+          deliverySummary: { successCount: 1, results: [{ status: 'sent', manualReconciliationReference: attemptId }] },
+        });
+      }
+      await expect(deliver('immediate')).resolves.toMatchObject({ uncertainCount: 1 });
+      expect((await doc()).invoice_delivery_attempts).toEqual([attemptId]);
+      expect(await storage.download(original.storage_path)).toEqual(sendEmail.mock.calls[0][0].attachments[0].content);
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+    }, 45_000,
+  );
 
   it('releases only the cancelled attempt while another sender is still in flight', async () => {
     const fixture = await invoiceDeliveryFixture('PIN-OVERLAP');
@@ -1213,6 +1312,103 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     }, 45_000,
   );
 
+  it.runIf(Boolean(redisUrl))('reopens a settled mixed delayed batch after concurrent workers and restart', async () => {
+    const { options } = await invoiceDeliveryFixture('DELAY-ACCEPTED');
+    const invoiceIds = [options.invoiceId, randomUUID(), randomUUID(), randomUUID()];
+    const invoiceNumbers = ['DELAY-ACCEPTED', 'DELAY-REFUSED', 'DELAY-EXHAUSTED', 'DELAY-UNCERTAIN'];
+    await db('invoices').insert(invoiceIds.slice(1).map((invoice_id, index) => ({
+      tenant: TENANT, invoice_id, invoice_number: invoiceNumbers[index + 1],
+      client_id: CLIENT, status: 'sent', currency_code: 'USD', total_amount: 10000,
+    })));
+    mockInvoiceDeliveryRender(() => 'Mixed delayed attachment');
+    let worker = await freshDeliveryWorker(1);
+    const jobId = randomUUID();
+    await db('jobs').insert({ tenant: TENANT, job_id: jobId, type: 'invoice_email', status: 'pending' });
+    const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
+    const service = await JobService.create();
+
+    const providerSend = vi.fn(async (message: { subject: string }) => {
+      const refused = message.subject.includes('DELAY-REFUSED');
+      const uncertain = message.subject.includes('DELAY-UNCERTAIN');
+      return {
+        success: !refused && !uncertain,
+        metadata: { definitelyNotSent: refused, requiresReconciliation: uncertain },
+        providerId: 'fixture', providerType: 'smtp', sentAt: new Date(),
+      };
+    });
+    class MixedBatchEmail extends BaseEmailService {
+      protected getServiceName() { return 'MixedBatchEmail'; }
+      protected getFromAddress() { return 'sender@example.test'; }
+      protected async getEmailProvider() {
+        return { providerId: 'fixture', providerType: 'smtp', sendEmail: providerSend } as import('@alga-psa/types').IEmailProvider;
+      }
+      protected override async logEmailSendResult() {}
+    }
+    const mail = new MixedBatchEmail();
+    const reservations: Array<NonNullable<BaseEmailParams['invoicePdfReservation']>> = [];
+    sendEmail.mockImplementation(async (params: BaseEmailParams, beforeDispatch, observe) => {
+      if (params._retryCount === undefined) {
+        reservations.push(params.invoicePdfReservation!);
+        await worker.enqueue(TENANT, params);
+        return { success: true, queued: true };
+      }
+      if (params.entityId === invoiceIds[2]) {
+        return { success: false, metadata: { definitelyNotSent: true, retryable: true } };
+      }
+      return mail.sendEmail(params, beforeDispatch, observe);
+    });
+
+    const { recordScheduledPdfOutcome } = await import('../src/services/pdfDeliverySettlement');
+    let initial: Parameters<typeof service.updateJobStatus> | undefined;
+    updateJobStatus.mockImplementation(async (...args: Parameters<typeof service.updateJobStatus>) => {
+      if (args[2].deliverySummary && !initial) {
+        initial = args;
+        expect(args[2].deliverySummary.pendingCount).toBe(4);
+        // Win the settlement race before the initial summary lands in Postgres.
+        await Promise.all([worker.processReady(), worker.processReady()]);
+        // The production worker takes at most one entry per tenant per cycle.
+        for (let cycle = 0; cycle < 5 && (await worker.getStats()).pendingCount; cycle++) {
+          await worker.processReady();
+        }
+        expect(await worker.getStats()).toMatchObject({ pendingCount: 0 });
+      }
+      return service.updateJobStatus(...args);
+    });
+    onTestFinished(() => { updateJobStatus.mockReset(); });
+
+    await InvoiceEmailHandler.handle(randomUUID(), {
+      jobServiceId: jobId, tenantId: TENANT, invoiceIds, includeCopies: false,
+      metadata: { tenantId: TENANT, user_id: USER },
+      steps: invoiceIds.flatMap((invoiceId) => ['pdf', 'email'].map((type) => ({
+        stepName: type, type, metadata: { invoiceId, tenantId: TENANT },
+      }))),
+    });
+    const result = {
+      successCount: 1, failureCount: 2, uncertainCount: 1, pendingCount: 0, suppressedCount: 0,
+      results: [
+        { status: 'sent', guidance: 'deliveryRecorded' },
+        { status: 'failed', guidance: 'providerRefused' },
+        { status: 'failed', guidance: 'preflightExhausted' },
+        { status: 'uncertain', guidance: 'reconcileDelivery' },
+      ].map((record, i) => ({ ...record, invoiceId: invoiceIds[i], invoiceNumber: invoiceNumbers[i] })),
+    };
+    await expect(getJobProgressAction(jobId)).resolves.toMatchObject({ deliverySummary: result });
+
+    await Promise.all([
+      recordScheduledPdfOutcome(reservations[0], 'accepted'),
+      recordScheduledPdfOutcome(reservations[1], 'refused'),
+      recordScheduledPdfOutcome(reservations[2], 'exhausted'),
+      recordScheduledPdfOutcome(reservations[3], 'unconfirmed'),
+      service.updateJobStatus(...initial!),
+    ]);
+    worker = await freshDeliveryWorker();
+    expect(await worker.processReady()).toBe(0);
+    await expect(getJobProgressAction(jobId)).resolves.toMatchObject({ deliverySummary: result });
+    expect(providerSend.mock.calls.map(([{ subject }]) => subject).sort()).toEqual(
+      [invoiceNumbers[0], invoiceNumbers[1], invoiceNumbers[3]].map((n) => expect.stringContaining(n)),
+    );
+  }, 45_000);
+
   it.runIf(Boolean(redisUrl)).each(['immediate', 'background'] as const)('reports a mixed %s invoice batch', async (path) => {
     const { options, doc } = await invoiceDeliveryFixture('MIXED-SENT');
     const invoiceIds = [options.invoiceId, randomUUID(), randomUUID(), randomUUID()];
@@ -1223,6 +1419,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     mockInvoiceDeliveryRender(() => 'Mixed invoice batch');
     const reservationDb = vi.spyOn(databaseAccess, 'createTenantKnex');
     onTestFinished(() => { reservationDb.mockRestore(); });
+    let owningJobId: string | undefined;
     sendEmail.mockImplementationOnce(async () => {
       reservationDb.mockRejectedValueOnce(new Error('Publication temporarily unavailable'));
       return { success: true };
@@ -1241,7 +1438,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         ],
       });
     } else {
-      const jobId = randomUUID();
+      const jobId = owningJobId = randomUUID();
       await db('jobs').insert({ tenant: TENANT, job_id: jobId, type: 'invoice-email', status: 'pending' });
       const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
       const service = await JobService.create();
@@ -1268,6 +1465,15 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       });
     }
     expect(await queue.processReady()).toBe(1);
+    if (owningJobId) {
+      const progress = await getJobProgressAction(owningJobId);
+      expect(progress).toMatchObject({
+        deliverySummary: { successCount: 1, pendingCount: 1, failureCount: 1, uncertainCount: 1,
+          results: [{ invoiceId: invoiceIds[0], status: 'sent' }, ...invoiceIds.slice(1).map((invoiceId) => ({ invoiceId }))],
+        },
+      });
+      expect('deliverySummary' in progress && progress.deliverySummary?.results[0]).not.toHaveProperty('finalizationPending');
+    }
     expect(sendEmail).toHaveBeenCalledTimes(4);
     expect(await doc()).toMatchObject({ is_client_visible: true, invoice_delivery_attempts: [] });
     for (const [number, count] of [['MIXED-PENDING', 1], ['MIXED-FAILED', 0], ['MIXED-UNCONFIRMED', 1]] as const) {
@@ -1326,7 +1532,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     }
 
     if (path === 'immediate') expect(await delivery).toMatchObject({ successCount: 1, failureCount: 0 });
-    else expect(updateJobStatus).toHaveBeenCalledWith('job', 'completed', expect.anything());
+    else expect(updateJobStatus).toHaveBeenCalledWith(expect.any(String), 'completed', expect.anything());
     expect(sendEmail).toHaveBeenCalledOnce();
     expect(sendEmail.mock.calls[0][0].attachments).toHaveLength(1);
     const issued = await doc();
@@ -1566,6 +1772,34 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       send: () => emailSalesOrderConfirmation(soId),
     };
   }
+
+  it.runIf(Boolean(redisUrl))('blocks a changed sales-order confirmation while the prior send is in flight', async () => {
+    const fixture = await salesConfirmationFixture('EDITED');
+    const started = Promise.withResolvers<Buffer>();
+    const refused = Promise.withResolvers<{ success: false; metadata: { definitelyNotSent: true } }>();
+    sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+      started.resolve(params.attachments![0].content);
+      return refused.promise;
+    });
+    const originalSend = fixture.send();
+    const bytes = await started.promise;
+    try {
+      const original = await fixture.document();
+      await fixture.setAmount(20000);
+      await expect(fixture.send()).resolves.toMatchObject({
+        success: false, retryable: false, error: expect.stringContaining('Resolve the previous delivery'),
+      });
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+      expect(await fixture.document()).toMatchObject(original);
+      expect(await storage.download(original.storage_path)).toEqual(bytes);
+    } finally {
+      refused.resolve({ success: false, metadata: { definitelyNotSent: true } });
+      await originalSend;
+    }
+    sendEmail.mockResolvedValueOnce({ success: true });
+    await expect(fixture.send()).resolves.toMatchObject({ success: true });
+    expect(await pdfText(sendEmail.mock.calls.at(-1)?.[0].attachments[0].content)).toContain('Total 20000');
+  }, 45_000);
 
   it.runIf(Boolean(redisUrl))('retains the sales confirmation attachment during staff download regeneration', async () => {
     const fixture = await salesConfirmationFixture('RACE');

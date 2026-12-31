@@ -1352,6 +1352,13 @@
       "paymentPending": "Die Zahlung wird bereits verarbeitet.",
       "summary": "{{successCount}} gesendet, {{pendingCount}} ausstehend, {{failureCount}} fehlgeschlagen, {{uncertainCount}} unbestätigt, {{suppressedCount}} unterdrückt",
       "missingNumber": "Ausgewählte Rechnung {{position}}",
+      "previousDeliveryPending": "Klären Sie die vorherige Zustellung, bevor Sie eine aktualisierte PDF-Datei senden.",
+      "providerRefused": "Der E-Mail-Anbieter hat die Zustellung abgelehnt. Beheben Sie die Ursache vor einem erneuten Versuch.",
+      "preflightExhausted": "Die E-Mail wurde nicht gesendet. Beheben Sie das Problem mit der Versandkonfiguration oder dem Anhang vor einem erneuten Versuch.",
+      "reconcileDelivery": "Klären Sie die Zustellung mit dem E-Mail-Anbieter.",
+      "deliveryRecorded": "Der E-Mail-Anbieter hat die Zustellung angenommen und die PDF-Datei wurde abgelegt.",
+      "manualReconciliation": "Die Zustellung wurde angenommen. Gleichen Sie sie anhand der Zustellreferenz {{reference}} manuell ab.",
+      "progressRecordingFailed": "Einige Auftragsdetails konnten nicht gespeichert werden. Das oben angezeigte Zustellergebnis gilt weiterhin.",
       "finishing": "Die Zustellung wurde angenommen. Das System schließt die Erfassung automatisch ab.",
       "close": "Schließen"
     },

@@ -15,6 +15,8 @@ export interface DelayedEmailEntry {
   queuedAt: number;
   leaseId?: string;
   preflightExhausted?: boolean;
+  unconfirmed?: true;
+  failureReason?: 'preflight' | 'refused';
   failureSettlementPending?: boolean;
   accepted?: PdfDeliveryReceipt;
   settlement?: PdfDeliveryIdentity;
@@ -123,6 +125,8 @@ export type PdfProviderResult = (result: EmailSendResult, audit?: PdfDeliveryAud
 
 export interface DelayedEmailDispatch {
   preflightExhausted: boolean;
+  unconfirmed?: true;
+  failureReason?: 'preflight' | 'refused';
   failureSettlementPending: boolean;
   accepted?: PdfDeliveryReceipt;
   settlement?: PdfDeliveryIdentity;
@@ -130,25 +134,37 @@ export interface DelayedEmailDispatch {
   /** Take an irreversible dispatch claim immediately before transport. */
   beginDispatch(): Promise<boolean>;
   /** Retain cleanup work after a definitive refusal, even if the provider was called. */
-  beginFailureSettlement(): Promise<boolean>;
+  beginFailureSettlement(exhausted?: boolean): Promise<boolean>;
   beginAcceptedSettlement(receipt: PdfDeliveryReceipt): Promise<boolean>;
 }
 
-export type EmailSendCallback = (tenantId: string, params: BaseEmailParams, dispatch?: DelayedEmailDispatch) => Promise<void>;
+export type EmailSendCallback = (tenantId: string, params: BaseEmailParams, dispatch?: DelayedEmailDispatch) => Promise<void | 'accepted' | 'manual'>;
 
 const ENQUEUE_RESERVED_EMAIL = `
   if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
   if KEYS[3] and redis.call('SCARD', KEYS[3]) > 0 then return -1 end
+  if KEYS[4] and redis.call('EXISTS', KEYS[4]) == 1 then return -2 end
   redis.call('SET', KEYS[2], ARGV[3])
+  if KEYS[4] then redis.call('SET', KEYS[4], ARGV[1]) end
   if ARGV[2] ~= '' then redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1]) end
   return 1
 `;
 
 // Compare the serialized entry, including its lease, on every transition.
 const UPDATE_RESERVED_EMAIL = `
-  if redis.call('GET', KEYS[2]) ~= ARGV[2] then return 0 end
+  local current = redis.call('GET', KEYS[2])
+  if current ~= ARGV[2] then
+    -- A worker can exhaust preflight before the immediate caller records 'queued'.
+    if not ARGV[8] or not current or string.sub(current, 1, 1) ~= '{' then return 0 end
+    local entry = cjson.decode(current)
+    if not entry.immediate or entry.leaseId ~= ARGV[8] or entry.accepted or entry.failureSettlementPending then return 0 end
+  end
   local score = redis.call('ZSCORE', KEYS[1], ARGV[1])
   if ARGV[3] ~= '' and (not score or tonumber(score) > tonumber(ARGV[3])) then return 0 end
+  if KEYS[4] and ARGV[7] == 'claim' then
+    if redis.call('EXISTS', KEYS[4]) == 1 then return -2 end
+    redis.call('SET', KEYS[4], ARGV[1])
+  end
   if ARGV[4] == '' then
     redis.call('ZREM', KEYS[1], ARGV[1])
     if ARGV[5] == '' then
@@ -162,6 +178,9 @@ const UPDATE_RESERVED_EMAIL = `
   end
   if KEYS[3] and ARGV[6] == 'refused' then redis.call('SADD', KEYS[3], ARGV[1]) end
   if KEYS[3] and ARGV[6] == 'released' then redis.call('SREM', KEYS[3], ARGV[1]) end
+  if KEYS[4] and ARGV[7] == 'release' and redis.call('GET', KEYS[4]) == ARGV[1] then
+    redis.call('DEL', KEYS[4])
+  end
   return 1
 `;
 
@@ -537,17 +556,38 @@ export class DelayedEmailQueue {
     return Number(count) > 0;
   }
 
-  async hasUnsettledPdfOperation(tenant: string, operationId: string): Promise<boolean> {
+  async readPdfOperation(tenant: string, operationId: string) {
     if (!this.redis) throw new Error('PDF delivery queue is unavailable');
     const value = await withTimeout(this.redis.get(this.getDataKey(this.immediateOperationKey(tenant, operationId))),
       this.config.redisTimeoutMs, 'read PDF delivery operation');
-    return value !== null && value !== 'accepted';
+    return this.pdfOperationState(value);
   }
 
-  private evalReservedEmail(script: string, id: string, args: string[], generationKey?: string) {
+  private pdfOperationState(value: string | null) {
+    if (!value) return undefined;
+    if (value === 'accepted') return { status: 'accepted', attemptId: undefined } as const;
+    if (value.startsWith('accepted:')) return { status: 'accepted', attemptId: value.slice(9) } as const;
+    if (value.startsWith('queued:')) return { status: 'queued', attemptId: value.slice(7) } as const;
+    if (value.startsWith('manual:')) return { status: 'manual', attemptId: value.slice(7) } as const;
+    if (value.startsWith('unconfirmed:')) return { status: 'unconfirmed', attemptId: value.slice(12) } as const;
+
+    const entry = JSON.parse(value) as DelayedEmailEntry;
+    return {
+      status: entry.accepted ? 'finalizing' : entry.failureSettlementPending ? 'failed' : 'unconfirmed',
+      attemptId: entry.settlement?.attemptId,
+    } as const;
+  }
+
+  async hasUnsettledPdfOperation(tenant: string, operationId: string): Promise<boolean> {
+    const existing = await this.readPdfOperation(tenant, operationId);
+    return !!existing && existing.status !== 'accepted';
+  }
+
+  private evalReservedEmail(script: string, id: string, args: string[], generationKey?: string, guardDispatch = false) {
     if (!this.redis?.eval) throw new Error('Redis scripting is unavailable for reserved emails');
     return withTimeout(this.redis.eval(script, {
-      keys: [this.getQueueKey(), this.getDataKey(id), ...(generationKey ? [this.refusalKey(generationKey)] : [])],
+      keys: [this.getQueueKey(), this.getDataKey(id), ...(generationKey ? [this.refusalKey(generationKey)] : []),
+        ...(generationKey && guardDispatch ? [`${this.prefix}dispatch:${generationKey}`] : [])],
       arguments: [id, ...args],
     }), this.config.redisTimeoutMs, 'reserved email transition');
   }
@@ -569,17 +609,14 @@ export class DelayedEmailQueue {
     };
     let value = JSON.stringify({ ...entry, leaseId: identity.attemptId });
     const created = await this.evalReservedEmail(
-      ENQUEUE_RESERVED_EMAIL, id, ['', value], cleanupOnly ? undefined : identity.generationKey,
+      ENQUEUE_RESERVED_EMAIL, id, ['', value], cleanupOnly ? undefined : identity.generationKey, !cleanupOnly,
     );
-    if (created === -1) return { existing: 'refusal-cleanup' } as const;
+    if (created === -1) return { existing: 'refusal-cleanup', existingAttemptId: undefined } as const;
+    if (created === -2) return { existing: 'unconfirmed', existingAttemptId: undefined } as const;
     if (created !== 1) {
       const previous = await withTimeout(this.redis!.get(this.getDataKey(id)), this.config.redisTimeoutMs, 'read PDF dispatch claim');
-      const pending = previous?.startsWith('{') ? JSON.parse(previous) as DelayedEmailEntry : undefined;
-      const existing = previous === 'accepted' ? 'accepted'
-        : previous?.startsWith('queued:') ? 'queued'
-        : pending?.accepted ? 'finalizing'
-        : pending?.failureSettlementPending ? 'failed' : 'unconfirmed';
-      return { existing } as const;
+      const state = this.pdfOperationState(previous);
+      return { existing: state?.status ?? 'unconfirmed', existingAttemptId: state?.attemptId } as const;
     }
     const retain = async (result: 'failed' | PdfDeliveryReceipt) => {
       const pending = JSON.stringify(result === 'failed'
@@ -590,13 +627,14 @@ export class DelayedEmailQueue {
       ], identity.generationKey) !== 1) throw new Error('PDF delivery settlement claim lost');
       value = pending;
     };
-    const finish = async (result: 'accepted' | 'queued' | 'failed') => {
+    const finish = async (result: 'accepted' | 'queued' | 'failed' | 'manual') => {
       await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, id, [
-        value, '', '', operationId && result !== 'failed'
-          ? result === 'queued' ? `queued:${identity.attemptId}` : 'accepted'
+        value, '', '', (operationId || result === 'manual') && result !== 'failed'
+          ? `${result}:${identity.attemptId}`
           : '',
         result === 'failed' ? 'released' : '',
-      ], identity.generationKey);
+        result === 'manual' ? '' : 'release',
+      ], identity.generationKey, !cleanupOnly);
     };
     const retry = async () => {
       await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, id, [
@@ -616,20 +654,26 @@ export class DelayedEmailQueue {
     ]);
     if (claimed !== 1) return false;
 
-    const dispatchClaim = JSON.stringify({ ...leased, params: { mailClass: 'billing', to: [] }, settlement: entry.params.invoicePdfReservation });
+    const reservation = entry.settlement ?? entry.params.invoicePdfReservation;
+    const tracksProgress = reservation && 'invoiceId' in reservation && !!reservation.job;
+    // If the dispatcher disappears, the lease can only resume reconciliation.
+    const dispatchEntry: DelayedEmailEntry = {
+      ...leased, params: { mailClass: 'billing', to: [] }, settlement: reservation, unconfirmed: true,
+    };
+    const dispatchClaim = JSON.stringify(dispatchEntry);
     let currentValue = lease;
-    let recoveryEntry = leased;
+    let recoveryEntry: DelayedEmailEntry = leased;
     let failureSettlementPending = entry.failureSettlementPending === true;
     let dispatchStarted = false;
     let accepted = entry.accepted;
-    const finish = (value: string, releasedGenerationKey?: string) =>
+    const finish = (value: string, releaseRefusal = false, releaseDispatch = false) =>
       this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [
-        currentValue, '', '', value, releasedGenerationKey ? 'released' : '',
-      ], releasedGenerationKey);
+        currentValue, '', '', value, releaseRefusal ? 'released' : '', releaseDispatch ? 'release' : '',
+      ], reservation?.generationKey, releaseDispatch);
     try {
-      const retain = async (state: Pick<DelayedEmailEntry, 'accepted' | 'failureSettlementPending'>) => {
+      const retain = async (state: Pick<DelayedEmailEntry, 'accepted' | 'failureSettlementPending' | 'failureReason'>) => {
         const entry = {
-          ...leased, ...state,
+          ...leased, ...state, unconfirmed: undefined,
           settlement: leased.settlement ?? leased.params.invoicePdfReservation,
           params: { mailClass: 'billing', to: [] } satisfies BaseEmailParams,
         };
@@ -643,25 +687,34 @@ export class DelayedEmailQueue {
         recoveryEntry = entry;
         return true;
       };
-      await withTimeout(this.sendCallback(entry.tenantId, {
+      const outcome = await withTimeout(this.sendCallback(entry.tenantId, {
         ...entry.params,
         _retryCount: entry.retryCount + 1,
         _originalTimestamp: entry.originalTimestamp,
       }, {
         preflightExhausted: entry.preflightExhausted === true,
+        unconfirmed: entry.unconfirmed,
+        failureReason: entry.failureReason,
         failureSettlementPending,
         accepted,
         settlement: entry.settlement,
         immediate: entry.immediate,
         beginDispatch: async () => {
-          if (dispatchStarted || failureSettlementPending || accepted || entry.immediate) return false;
-          dispatchStarted = await finish(dispatchClaim) === 1;
-          if (dispatchStarted) currentValue = dispatchClaim;
+          if (dispatchStarted || failureSettlementPending || accepted || entry.immediate || entry.unconfirmed) return false;
+          const claimed = await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [
+            currentValue, '', tracksProgress ? String(Date.now() + 2 * this.config.sendTimeoutMs) : '', dispatchClaim, '', 'claim',
+          ], reservation?.generationKey, true);
+          if (claimed === -2) throw new Error('Another delivery is awaiting reconciliation');
+          dispatchStarted = claimed === 1;
+          if (dispatchStarted) {
+            currentValue = dispatchClaim;
+            recoveryEntry = dispatchEntry;
+          }
           return dispatchStarted;
         },
-        beginFailureSettlement: async () => {
+        beginFailureSettlement: async (exhausted) => {
           if (failureSettlementPending) return true;
-          if (accepted || !await retain({ failureSettlementPending: true })) return false;
+          if (accepted || !await retain({ failureSettlementPending: true, failureReason: exhausted ? 'preflight' : 'refused' })) return false;
           failureSettlementPending = true;
           return true;
         },
@@ -672,22 +725,27 @@ export class DelayedEmailQueue {
           return true;
         },
       }), this.config.sendTimeoutMs, 'reserved email callback');
-      if (dispatchStarted && !failureSettlementPending && !accepted) return true;
-      const reservation = recoveryEntry.settlement ?? recoveryEntry.params.invoicePdfReservation;
-      if (!entry.immediate && reservation && 'invoiceId' in reservation && reservation.operationId &&
-          (accepted || failureSettlementPending)) {
-        const operationKey = this.immediateOperationKey(entry.tenantId, reservation.operationId);
+      const confirmed = Boolean(accepted) || outcome === 'accepted';
+      const manual = outcome === 'manual';
+      const unconfirmed = (dispatchStarted || entry.unconfirmed) && !failureSettlementPending && !confirmed;
+      if (!entry.immediate && reservation && 'invoiceId' in reservation &&
+          (confirmed || failureSettlementPending || unconfirmed)) {
+        const operationKey = reservation.operationId
+          ? this.immediateOperationKey(entry.tenantId, reservation.operationId)
+          : `${entry.tenantId}:pdf-attempt:${reservation.attemptId}`;
+        const state = confirmed && reservation.operationId ? `accepted:${reservation.attemptId}`
+          : manual ? `manual:${reservation.attemptId}` : unconfirmed ? `unconfirmed:${reservation.attemptId}` : '';
         await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, operationKey, [
-          `queued:${reservation.attemptId}`, '', '', accepted ? 'accepted' : '',
-        ]);
+          `queued:${reservation.attemptId}`, '', '', state, '', 'release', reservation.attemptId,
+        ], reservation.generationKey, true);
       }
-      return await finish(entry.deduplicate && accepted ? 'accepted' : '',
-        failureSettlementPending ? reservation?.generationKey : undefined) === 1;
+      return await finish(unconfirmed ? dispatchClaim : entry.deduplicate && accepted ? `accepted:${reservation?.attemptId}` : '',
+        failureSettlementPending, !unconfirmed) === 1;
     } catch (error) {
-      if (dispatchStarted && !failureSettlementPending && !accepted) throw error;
+      if (dispatchStarted && !failureSettlementPending && !accepted && !tracksProgress) throw error;
 
-      // A dispatch claim is never retried. A preflight lease or a cleanup
-      // lease can be rescheduled only while this worker still owns it.
+      // A preflight or reconciliation lease can be rescheduled only while
+      // this worker still owns it. A dispatch claim resumes without a payload.
       const retryCount = Math.min(entry.retryCount + 1, this.config.maxRetries);
       const next = {
         ...recoveryEntry, retryCount, failureSettlementPending, accepted,

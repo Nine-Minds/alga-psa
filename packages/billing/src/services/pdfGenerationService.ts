@@ -285,6 +285,26 @@ export class GeneratedPdfIntegrityError extends Error {
   }
 }
 
+export class PendingPdfDeliveryError extends GeneratedPdfIntegrityError {
+  constructor() {
+    super(undefined, 'Resolve the previous delivery before sending an updated PDF.');
+    this.name = 'PendingPdfDeliveryError';
+  }
+}
+
+// Chromium writes the time of the render into its leading Info dictionary.
+// Ignore only that metadata when comparing two verified artifacts. Preserve the
+// original bytes and digest for provenance and attachment delivery.
+function matchesRenderedPdf(original: Buffer, rendered: Buffer): boolean {
+  const endOfHeader = 4096;
+  const withoutTimes = (bytes: Buffer) => bytes.subarray(0, endOfHeader).toString('latin1').replace(
+    /^(%PDF-[^\r\n]+\r?\n%[^\r\n]+\r?\n1 0 obj\s*<<[^>]*?\/Producer \(Skia\/PDF[^)]*\)\s*)\/CreationDate \(D:\d{14}[^)]*\)\s*\/ModDate \(D:\d{14}[^)]*\)(?=\s*>>)/,
+    '$1',
+  );
+  return original.length === rendered.length && original.subarray(endOfHeader).equals(rendered.subarray(endOfHeader)) &&
+    withoutTimes(original) === withoutTimes(rendered);
+}
+
 export class GeneratedPdfVerificationUnavailableError extends GeneratedPdfIntegrityError {
   readonly retryable = true;
 
@@ -643,7 +663,10 @@ export class PDFGenerationService {
 
         if (target.mode === 'refresh' && !options.regenerate) {
           const issued = await this.findStoredPdf(knex, target, true);
-          if (issued && this.matchesRequest(issued, options.templateId)) {
+          if (issued && this.matchesRequest(issued, options.templateId) &&
+              (!options.forEmailDelivery || !await tenantDb(knex, this.tenant).table('documents')
+                .where({ document_id: issued.document_id })
+                .whereRaw('cardinality(invoice_delivery_attempts) > 0').first('document_id'))) {
             return issued;
           }
         }
@@ -701,7 +724,7 @@ export class PDFGenerationService {
             fileRecord,
             rendered,
             options.userId,
-            { regenerate: Boolean(options.regenerate), templateId: options.templateId }
+            { regenerate: Boolean(options.regenerate), templateId: options.templateId, forEmailDelivery: options.forEmailDelivery }
           );
           documentId = filed.document_id;
           // Lost a filing race: the document was published while we rendered, so
@@ -961,6 +984,7 @@ export class PDFGenerationService {
     });
     const columns = ['document_id', 'file_id', 'generation_sha256', 'source_template_id', 'mime_type'];
     if (reservedOnly) columns.push('invoice_delivery_reserved', 'invoice_delivery_attempts');
+    if (reservedOnly && clientVisible) query.whereRaw('cardinality(invoice_delivery_attempts) > 0');
     const existing = await query.first(...columns);
     if (reservedOnly && !existing?.invoice_delivery_reserved && !existing?.invoice_delivery_attempts?.length) return null;
     if (existing && reservedOnly && (existing.mime_type !== PDF_MIME_TYPE ||
@@ -1018,7 +1042,7 @@ export class PDFGenerationService {
     fileRecord: FileStore,
     rendered: RenderedPdf,
     userId: string,
-    options: { regenerate: boolean; templateId?: string }
+    options: { regenerate: boolean; templateId?: string; forEmailDelivery?: boolean }
   ): Promise<{ document_id: string; issuedFile: StoredPdfResult | null; supersededFileId?: string }> {
     const renderedLocale = rendered.renderedLocale;
     const generationHash = createHash('sha256').update(rendered.buffer).digest('hex');
@@ -1034,8 +1058,15 @@ export class PDFGenerationService {
         if (target.sourceType === 'invoice' || target.sourceType === 'sales_order') {
           // A send may still be pending or have an ambiguous transport outcome.
           // Keep its sealed bytes available until acknowledgement publishes them.
-          const reserved = await this.findStoredPdf(trx, target, false, true);
+          const reserved = await this.findStoredPdf(trx, target, false, true) ??
+            (options.forEmailDelivery ? await this.findStoredPdf(trx, target, true, true) : null);
           if (reserved?.document_id) {
+            if (options.forEmailDelivery && reserved.generation_sha256 !== generationHash) {
+              const original = await readGeneratedPdfForDelivery(reserved);
+              if (!matchesRenderedPdf(original, rendered.buffer)) {
+                throw new PendingPdfDeliveryError();
+              }
+            }
             return { document_id: reserved.document_id, issuedFile: reserved, supersededFileId: fileRecord.file_id };
           }
         }

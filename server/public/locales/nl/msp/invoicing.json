@@ -1352,6 +1352,13 @@
       "paymentPending": "De betaling wordt al verwerkt.",
       "summary": "{{successCount}} verzonden, {{pendingCount}} in afwachting, {{failureCount}} mislukt, {{uncertainCount}} onbevestigd, {{suppressedCount}} overgeslagen",
       "missingNumber": "Geselecteerde factuur {{position}}",
+      "previousDeliveryPending": "Controleer de vorige bezorging voordat je een bijgewerkte pdf verzendt.",
+      "providerRefused": "De e-mailprovider heeft de bezorging geweigerd. Verhelp de oorzaak voordat je het opnieuw probeert.",
+      "preflightExhausted": "De e-mail is niet verzonden. Los het probleem met de verzendinstellingen of de bijlage op voordat je het opnieuw probeert.",
+      "reconcileDelivery": "Controleer de bezorging bij de e-mailprovider.",
+      "deliveryRecorded": "De e-mailprovider heeft de bezorging geaccepteerd en de pdf is opgeslagen.",
+      "manualReconciliation": "De bezorging is geaccepteerd. Stem deze handmatig af met bezorgreferentie {{reference}}.",
+      "progressRecordingFailed": "Sommige taakdetails zijn niet vastgelegd. De bezorgstatus hierboven blijft geldig.",
       "finishing": "De verzending is geaccepteerd. Het systeem rondt de registratie automatisch af.",
       "close": "Sluiten"
     },

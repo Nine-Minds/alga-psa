@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   updateJobDetailRecord: vi.fn(),
   updateJobStatus: vi.fn(),
   jobServiceCreate: vi.fn(),
+  resolveInvoiceDeliveryPlan: vi.fn(),
+  executeDelegatedInvoiceDelivery: vi.fn(),
+  prepareAlgaPayDeliveryRecord: vi.fn(),
   // Email
   sendInvoiceEmail: vi.fn(),
   // PDF generation
@@ -76,6 +79,8 @@ vi.mock('@alga-psa/billing/services', async () => ({
   createPDFGenerationService: mocks.createPDFGenerationService,
   publishGeneratedDocumentsToClient: mocks.publishGeneratedDocumentsToClient,
   PDFGenerationService: class {},
+  PendingPdfDeliveryError: class extends Error {},
+  readPreparedPdfDeliveryOutcome: async () => undefined,
   resolveInvoiceBillingRecipient: mocks.resolveInvoiceBillingRecipient,
 }));
 
@@ -131,6 +136,13 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     }),
   };
 });
+
+vi.mock('@alga-psa/billing/services/algapay', async (original) => ({
+  ...await original<typeof import('@alga-psa/billing/services/algapay')>(),
+  resolveInvoiceDeliveryPlan: mocks.resolveInvoiceDeliveryPlan,
+  executeDelegatedInvoiceDelivery: mocks.executeDelegatedInvoiceDelivery,
+  prepareAlgaPayDeliveryRecord: mocks.prepareAlgaPayDeliveryRecord,
+}));
 
 vi.mock('@alga-psa/billing/actions/invoiceQueries', () => ({
   getInvoiceForRendering: mocks.getInvoiceForRendering,
@@ -213,9 +225,10 @@ describe('InvoiceEmailHandler', () => {
     mocks.createJobDetail.mockReset()
       .mockResolvedValueOnce('pdf-detail-1')
       .mockResolvedValueOnce('email-detail-1');
-    mocks.updateJobDetailRecord.mockResolvedValue(undefined);
-    mocks.updateJobStatus.mockResolvedValue(undefined);
+    mocks.updateJobDetailRecord.mockReset().mockResolvedValue(undefined);
+    mocks.updateJobStatus.mockReset().mockResolvedValue(undefined);
 
+    mocks.resolveInvoiceDeliveryPlan.mockResolvedValue({ active: false });
     mocks.sendInvoiceEmail.mockResolvedValue({ success: true, messageId: 'invoice-message-1' });
 
     mocks.createPDFGenerationService.mockReturnValue({ generateAndStore: mocks.generateAndStore });
@@ -253,6 +266,32 @@ describe('InvoiceEmailHandler', () => {
       phone: null,
       logo_url: null,
     });
+  });
+
+  it.each([
+    ['algapay', 'detail'], ['algapay', 'progress'], ['psa', 'detail'], ['psa', 'progress'],
+  ] as const)('preserves an acknowledged %s delivery when the %s write fails', async (owner, write) => {
+    const record = { send_reference: 'send-acknowledged', acknowledged_at: new Date(), status: 'sent' };
+    mocks.resolveInvoiceDeliveryPlan.mockResolvedValue({
+      active: true, decision: { ok: true, owner }, delegation: { connection_id: 'connection', delegation_id: 'delegation' },
+    });
+    mocks.executeDelegatedInvoiceDelivery.mockResolvedValue({ acknowledged: true, record });
+    mocks.prepareAlgaPayDeliveryRecord.mockResolvedValue({ created: false, resent: false, record });
+    if (write === 'detail') {
+      mocks.updateJobDetailRecord.mockImplementation(async (_id, _status, details) => {
+        if (details.deliveryOutcome === 'sent') throw new Error('Acknowledged detail write failed');
+      });
+    } else {
+      mocks.updateJobStatus.mockImplementation(async (_id, _status, updates) => {
+        if (updates.stepResult?.deliveryOutcome === 'sent') throw new Error('Acknowledged progress write failed');
+      });
+    }
+    await expect(InvoiceEmailHandler.handle('pg-ack', buildJobData())).resolves.toMatchObject({
+      successCount: 1, failureCount: 0,
+      results: [{ invoiceId: 'invoice-1', status: 'sent', progressRecordingFailed: true }],
+    });
+    expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
+    expect(mocks.updateJobStatus).toHaveBeenLastCalledWith('job-service-1', JobStatus.Completed, expect.anything());
   });
 
   describe('input validation', () => {

@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import algapay from '@alga-psa/emulator-algapay';
@@ -982,6 +982,57 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       expect(testRuntime.sentEmails).toHaveLength(1);
     }, 60_000,
   );
+
+  it.each([
+    ['algapay', 'detail'], ['algapay', 'progress'], ['psa', 'detail'], ['psa', 'progress'],
+  ] as const)('keeps %s acknowledgement through a failed %s write and replays progress without sending', async (owner, write) => {
+    const tenant = await createTenant(db, `Acknowledged ${owner} ${write}`);
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+      ach_debit: true, card: true, delegated_delivery: true, pdf_transfer: true,
+    });
+    const invoice = await seedDraftInvoice(tenant, {
+      billingEmail: 'progress-fault@client.example',
+      totalAmount: 31000,
+      algapayPreferences: { share_contact: true, share_pdf: true },
+    });
+    const delegation = await finalizeAndPublish(tenant, connectionId, invoice.invoiceId);
+    const job = buildJobData(tenant, userId, [invoice.invoiceId], { isResend: owner === 'algapay' });
+    if (owner === 'psa') {
+      await seedLocalSmtpSender(tenant);
+      await expect(sendInvoiceEmailAction([invoice.invoiceId])).resolves.toMatchObject({ successCount: 1 });
+      expect(testRuntime.sentEmails).toHaveLength(1);
+      await makeEngine().dispatchOutbox(tenant, connectionId, { limit: 10 });
+    }
+    const delegatedDispatch = vi.spyOn(AlgaPayClient.prototype, 'createDelivery');
+    onTestFinished(() => { delegatedDispatch.mockRestore(); });
+    const { JobService } = await import('server/src/services/job.service');
+    const create = vi.mocked(JobService.create);
+    const detail = vi.fn(async (_id: string, _status: unknown, metadata?: Record<string, unknown>) => {
+      if (write === 'detail' && metadata?.deliveryOutcome === 'sent') throw new Error('Injected detail outage');
+    });
+    const progress = vi.fn(async (_id: string, _status: unknown, metadata: { stepResult?: { deliveryOutcome?: string } }) => {
+      if (write === 'progress' && metadata.stepResult?.deliveryOutcome === 'sent') throw new Error('Injected progress outage');
+    });
+    create.mockResolvedValueOnce({
+      createJobDetail: async () => randomUUID(), updateJobDetailRecord: detail, updateJobStatus: progress,
+    } as unknown as Awaited<ReturnType<typeof JobService.create>>);
+
+    await expect(InvoiceEmailHandler.handle('acknowledged-progress', job)).resolves.toMatchObject({
+      successCount: 1, failureCount: 0,
+      results: [{ invoiceId: invoice.invoiceId, status: 'sent', progressRecordingFailed: true }],
+    });
+    await expect(InvoiceEmailHandler.handle('acknowledged-progress', job)).resolves.toMatchObject({
+      successCount: 1, failureCount: 0, results: [{ invoiceId: invoice.invoiceId, status: 'sent' }],
+    });
+    const remote = (await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries'))
+      .filter((row) => row.connection_id === remoteConnectionId && row.request_id === delegation.remote_request_id);
+    expect(remote).toHaveLength(1);
+    expect(delegatedDispatch).toHaveBeenCalledTimes(owner === 'algapay' ? 1 : 0);
+    expect(testRuntime.sentEmails).toHaveLength(owner === 'psa' ? 1 : 0);
+  }, 60_000);
 
   it('T003 lost remote acknowledgement recovery (zero duplicates), retry vs explicit resend, owner pinning, and inbound bounce/delay events', async () => {
     const tenant = await createTenant(db, `T003 Fault ${randomUUID().slice(0, 6)}`);

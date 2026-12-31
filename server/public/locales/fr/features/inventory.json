@@ -1654,6 +1654,8 @@
       "emailPermissionDenied": "Autorisation refusée : impossible d'envoyer les documents de commande client par e-mail",
       "emailDeliveryUnconfirmed": "Impossible de vérifier la remise de la confirmation. Vérifiez la remise avant tout nouvel envoi.",
       "emailRateLimited": "L’envoi d’e-mails est temporairement limité. Réessayez dans quelques minutes.",
+      "emailPreviousDeliveryPending": "Vérifiez l’issue de l’envoi précédent avant d’envoyer un PDF actualisé.",
+      "emailManualReconciliation": "La livraison a été acceptée. Effectuez le rapprochement manuel avec la référence d’envoi {{reference}}.",
       "emailFinalizationPending": "L’envoi a été accepté. Le système terminera automatiquement son enregistrement.",
       "emailPdfPublicationFailed": "La confirmation a été envoyée par e-mail, mais le PDF n’a pas pu être publié sur le portail client.",
       "emailPdfFilingFailed": "Le PDF de confirmation de commande n’a pas pu être archivé ou vérifié. Aucun e-mail n’a été envoyé. Veuillez réessayer.",

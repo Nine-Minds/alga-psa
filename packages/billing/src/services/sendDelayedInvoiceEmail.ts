@@ -8,19 +8,26 @@ import {
   isInvoicePdfAttemptPending,
   releaseInvoicePdfAttempt,
 } from './pdfGenerationService';
-import { settlePdfDelivery } from './pdfDeliverySettlement';
+import { recordScheduledPdfOutcome, settlePdfDelivery } from './pdfDeliverySettlement';
 
 /** The startup callback for delayed mail. Invoice settlement is scoped to the original queued send. */
 export async function sendDelayedEmail(
   tenant: string,
   params: BaseEmailParams,
   dispatch?: DelayedEmailDispatch,
-): Promise<void> {
+): Promise<void | 'accepted' | 'manual'> {
   if (dispatch?.settlement) {
-    if (dispatch.settlement.tenant !== tenant || (!dispatch.accepted && !dispatch.failureSettlementPending)) {
+    const identity = dispatch.settlement;
+    if (identity.tenant !== tenant || (!dispatch.accepted && !dispatch.failureSettlementPending && !dispatch.unconfirmed)) {
       throw new GeneratedPdfIntegrityError();
     }
-    await settlePdfDelivery(dispatch.settlement, dispatch.accepted ?? 'failed', dispatch.immediate === true);
+    if (dispatch.unconfirmed) {
+      await recordScheduledPdfOutcome(identity, 'unconfirmed');
+    } else {
+      await settlePdfDelivery(identity, dispatch.accepted ?? 'failed', dispatch.immediate === true);
+      await recordScheduledPdfOutcome(identity, dispatch.accepted ? 'accepted' :
+        dispatch.failureReason === 'preflight' ? 'exhausted' : 'refused');
+    }
     return;
   }
   const send = (beforeProviderDispatch?: () => Promise<boolean>, onProviderResult?: PdfProviderResult) =>
@@ -37,6 +44,8 @@ export async function sendDelayedEmail(
   }
   if (dispatch?.accepted || dispatch?.failureSettlementPending) {
     await settlePdfDelivery(reservation, dispatch.accepted ?? 'failed', false);
+    await recordScheduledPdfOutcome(reservation, dispatch.accepted ? 'accepted' :
+      dispatch.failureReason === 'preflight' ? 'exhausted' : 'refused');
     return;
   }
   if (!await isInvoicePdfAttemptPending(identity, attemptId)) return;
@@ -44,7 +53,7 @@ export async function sendDelayedEmail(
   const release = () => releaseInvoicePdfAttempt(identity, attemptId);
   const buffer: unknown = params.attachments?.[0]?.content;
 
-  await runWithTenant(tenant, async () => {
+  return runWithTenant(tenant, async () => {
     const { knex } = await createTenantKnex();
     const record = localDelivery && await algapayTables(knex, tenant).deliveryRecords()
       .where({ send_reference: localDelivery.sendReference, owner: 'psa' }).first();
@@ -59,8 +68,9 @@ export async function sendDelayedEmail(
       params.attachments[0].contentType !== 'application/pdf' ||
       createHash('sha256').update(buffer).digest('hex') !== identity.sha256;
     if (dispatch?.preflightExhausted || invalidAttachment) {
-      if (!dispatch || await dispatch.beginFailureSettlement()) {
+      if (!dispatch || await dispatch.beginFailureSettlement(true)) {
         await settlePdfDelivery(reservation, 'failed', false);
+        await recordScheduledPdfOutcome(reservation, 'exhausted');
       }
       return;
     }
@@ -92,15 +102,30 @@ export async function sendDelayedEmail(
         logger.warn('Delayed invoice email outcome is uncertain. Its PDF reservation remains active.', {
           tenant, invoiceId: identity.invoiceId, attemptId, error,
         });
-        // An unknown transport error must not trigger the queue's preflight retry.
-        return;
+        if (receipt) result = { success: true };
+        else if (providerStarted || !dispatch) {
+          await recordScheduledPdfOutcome(reservation, 'unconfirmed');
+          return;
+        } else {
+          throw error;
+        }
+      } else {
+        result = { success: false, metadata, error: error instanceof Error ? error.message : String(error) };
       }
-      result = { success: false, metadata, error: error instanceof Error ? error.message : String(error) };
     }
     if (result.queued) return;
     if (receipt || result.success) {
       if (!retained) await observe({ ...result, success: true });
-      if (retained) await settlePdfDelivery(reservation, receipt!, false);
+      try {
+        await settlePdfDelivery(reservation, receipt!, false);
+      } catch (error) {
+        if (retained) throw error;
+        logger.error('Accepted delayed PDF requires manual reconciliation', { attemptId, error });
+        await recordScheduledPdfOutcome(reservation, 'manual');
+        return 'manual';
+      }
+      await recordScheduledPdfOutcome(reservation, 'accepted');
+      return 'accepted';
     } else if (isDefinitivelyUnsent(result.metadata)) {
       if (result.metadata?.errorCode === 'DISPATCH_CLAIM_LOST') return;
       if (dispatch && !providerStarted && result.metadata?.retryable !== false) {
@@ -108,8 +133,10 @@ export async function sendDelayedEmail(
       }
       if (retained || !dispatch || await dispatch.beginFailureSettlement()) {
         await settlePdfDelivery(reservation, 'failed', false);
+        await recordScheduledPdfOutcome(reservation, 'refused');
       }
     } else {
+      await recordScheduledPdfOutcome(reservation, 'unconfirmed');
       logger.warn('Delayed invoice email outcome is uncertain. Its PDF reservation remains active.', {
         tenant, invoiceId: identity.invoiceId, attemptId,
       });

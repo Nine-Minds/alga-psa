@@ -1654,6 +1654,8 @@
       "emailPermissionDenied": "Permission denied: cannot email sales order documents",
       "emailDeliveryUnconfirmed": "Confirmation delivery could not be verified. Check delivery before sending again.",
       "emailRateLimited": "Email sending is temporarily rate limited. Try again in a few minutes.",
+      "emailPreviousDeliveryPending": "Resolve the previous delivery before sending an updated PDF.",
+      "emailManualReconciliation": "Delivery was accepted. Reconcile it manually using delivery reference {{reference}}.",
       "emailFinalizationPending": "Delivery was accepted. The system will finish recording it automatically.",
       "emailPdfPublicationFailed": "The confirmation was emailed, but its PDF could not be published to the client portal.",
       "emailPdfFilingFailed": "The order confirmation PDF could not be filed or verified. No email was sent. Please try again.",

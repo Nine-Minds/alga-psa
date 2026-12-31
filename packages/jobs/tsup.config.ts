@@ -25,6 +25,7 @@ export default defineConfig({
     'src/lib/jobSchedulerAccessor.ts',
     'src/lib/forwardedJobCompletion.ts',
     'src/lib/jobService.ts',
+    'src/lib/invoiceEmailDeliveryProgress.ts',
     'src/types/job.ts',
     '!src/**/*.test.ts',
     '!src/**/*.test.tsx',

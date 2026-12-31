@@ -10,6 +10,7 @@ import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import {
   createPDFGenerationService,
   isDefinitivelyUnsent,
+  PendingPdfDeliveryError,
   prepareSalesOrderConfirmationAttachment,
   readGeneratedPdfForDelivery,
 } from '../services/pdfGenerationService';
@@ -194,6 +195,10 @@ export const emailSalesOrderConfirmation = withAuth(
       });
       attachment = await prepareSalesOrderConfirmationAttachment(tenant, soId, stored);
     } catch (error) {
+      if (error instanceof PendingPdfDeliveryError) return {
+        success: false, recipients, retryable: false,
+        error: t('salesOrders.errors.emailPreviousDeliveryPending', error.message),
+      };
       console.error('[salesOrderDocument] Could not prepare the filed confirmation for email:', error);
       return {
         success: false,
@@ -253,7 +258,11 @@ export const emailSalesOrderConfirmation = withAuth(
 
     const publicationError = result.finalizationPending
       ? t('salesOrders.errors.emailFinalizationPending', 'The confirmation was emailed. The system will finish filing it automatically.')
-      : undefined;
-    return { success: true, recipients, messageId: result.messageId, publicationError: publicationError ?? undefined };
+      : result.manualReconciliationReference
+        ? t('salesOrders.errors.emailManualReconciliation', 'Delivery was accepted. Reconcile it manually using delivery reference {{reference}}.', {
+            reference: result.manualReconciliationReference,
+          })
+        : undefined;
+    return { success: true, recipients, messageId: result.messageId, publicationError };
   },
 );

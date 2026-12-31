@@ -1654,6 +1654,8 @@
       "emailPermissionDenied": "Toegang geweigerd: verkooporderdocumenten kunnen niet per e-mail worden verzonden",
       "emailDeliveryUnconfirmed": "De bezorging van de bevestiging kon niet worden gecontroleerd. Controleer de bezorging voordat je opnieuw verzendt.",
       "emailRateLimited": "Het verzenden van e-mail is tijdelijk beperkt. Probeer het over een paar minuten opnieuw.",
+      "emailPreviousDeliveryPending": "Controleer de vorige bezorging voordat je een bijgewerkte pdf verzendt.",
+      "emailManualReconciliation": "De bezorging is geaccepteerd. Stem deze handmatig af met bezorgreferentie {{reference}}.",
       "emailFinalizationPending": "De verzending is geaccepteerd. Het systeem rondt de registratie automatisch af.",
       "emailPdfPublicationFailed": "De bevestiging is per e-mail verzonden, maar de pdf kon niet in het klantenportaal worden gepubliceerd.",
       "emailPdfFilingFailed": "De pdf van de orderbevestiging kon niet worden opgeslagen of geverifieerd. Er is geen e-mail verzonden. Probeer het opnieuw.",

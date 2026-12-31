@@ -1,5 +1,6 @@
 import { Knex } from 'knex';
 import type { InvoiceEmailDeliverySummary } from '@alga-psa/jobs';
+import { mergeInvoiceDeliverySummary } from '@alga-psa/jobs/lib/invoiceEmailDeliveryProgress';
 import { JobScheduler } from '../lib/jobs/jobScheduler';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { JobStatus } from '../types/job';
@@ -434,7 +435,9 @@ export class JobService {
       const updatedMetadata = {
         ...currentMetadata,
         scheduledJobId: updates.scheduledJobId ?? currentMetadata.scheduledJobId,
-        ...(updates.deliverySummary ? { deliverySummary: updates.deliverySummary } : {}),
+        ...(updates.deliverySummary ? {
+          deliverySummary: mergeInvoiceDeliverySummary(currentMetadata.deliverySummary, updates.deliverySummary),
+        } : {}),
         stepResults: [...(currentMetadata.stepResults || []), ...(updates.stepResults || [])],
       };
       const updateData: Record<string, any> = {
