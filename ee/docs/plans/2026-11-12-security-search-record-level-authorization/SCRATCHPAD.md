@@ -141,3 +141,39 @@ All 20 features (`F001`–`F020`) and 20 test cases (`T001`–`T020`) implemente
 | Client-portal user (all portal-allowed types incl. bounded `document`) | all 5 types | 208.02 | 205.60 | 221.99 | 228.92 | 79 | 1 | 5 / 230 |
 
 *Observation:* Before batching document bundle-rule/attachment lookups and memoizing `verifyResultVisibility` scopes, the redacted fallback path executed 1,118 SQL queries/call (p50 1,001ms) and the document-inclusive restricted path executed 494 SQL queries/call (p50 346ms). After repair, SQL-compiled paths issue 0 `jsonb_to_recordset` queries, fallback paths issue exactly 1 `jsonb_to_recordset` statement per typeahead call (down from 2 concurrent), and the remaining ~621ms on the worst-case all-4-families-redacted path comes primarily from rebuilding `tsvector` (`process_large_lexemes`) for 310 redacted rows in PostgreSQL.
+
+## Repair round: portal record visibility, schedule fallback, staff documents (2026-12-31)
+
+### What changed
+
+1. **Portal project, phase, task and asset search follows the portal.** `packages/search/src/portalRecordScope.ts` applies `applyProjectVisibilityFilter` / `applyAssetVisibilityFilter` (with the shared-workspace grant), `is_inactive`, `show_phases`, `show_tasks`, status-mapping visibility and `visible_task_fields` to every client-type subject, in the authorized relation, the compiled predicates and the per-row verifiers. A hidden task description is removed from body and `search_vector` before matching. An unresolved visibility context returns nothing.
+2. **Schedule-entry fallback is reachable.** `compileScheduleScopeOnto` compiled inside a lazy knex callback, so `supported` was read before it was set. It now compiles once eagerly. Old behaviour: an unsupported rule following a supported one was dropped from the SQL relation (the per-row verifier then removed the rows and logged `search.acl_drift`); an unsupported rule alone denied everything. Other family planners read the compiler result directly.
+3. **Staff documents match `authorizeAndRedactDocuments`.** `shared/lib/staffDocumentReadSql.ts` decides ticket/task/template parents, every linked asset, call media and comment attachments in SQL for staff with no rules. It is a second copy of those rules: the parity test in `searchRecordAuthorization.integration.test.ts` compares the two. Staff with a ticket or project rule (not only a document rule) now take the per-record path.
+4. **JIT is off for searches that include documents** (`query.ts`, `withoutJit`). The added subqueries pushed the cost estimate past `jit_optimize_above_cost`; unrestricted staff document search took about 5.8 s, of which 5.4 s was JIT compilation. On Citus, `citus.propagate_set_commands = 'local'` carries the setting to workers; not verified on a Citus cluster.
+
+### Latency
+
+Document search p95 in ms at 150 / 500 / 1500 candidates, 20 samples, temporary variant of the production benchmark (not committed). "Parent links" adds to every readable document a ticket link, a task link or an attached ticket-comment attachment (one third each). "Before" is `1bb665a662`.
+
+| Reader | Variant | Client links, before | Client links, after | Parent links, before | Parent links, after |
+| --- | --- | --- | --- | --- | --- |
+| Staff, no rules | typeahead | 56 / 56 / 52 | 130 / 133 / 133 | 61 / 54 / 54 | 169 / 163 / 171 |
+| Staff, no rules | full | 55 / 59 / 56 | 136 / 129 / 132 | 59 / 56 / 62 | 165 / 166 / 167 |
+| Staff, ticket rule | typeahead | 70 / 70 / 67 | 83 / 90 / 97 | 71 / 66 / 69 | 352 / 256 / 297 |
+| Staff, ticket rule | full | 70 / 67 / 76 | 88 / 160 / 395 | 70 / 69 / 71 | 408 / 1112 / 3321 |
+
+- Staff with no rules: the extra time is planning (~25 ms) plus correlated parent and attachment checks. The predicate runs on every indexed document of the tenant, before the text match, in both the page and count branches, so it grows with the tenant's document count. Not measured above 1,500.
+- Staff with a ticket rule: full search reads every candidate in batches of 100 and runs the canonical check, so it grows with matches and with parent links. Before, these rows were not checked against the ticket or task at all. Typeahead counts are a lower bound past 100 candidates, and the 10,000-candidate ceiling now applies to these readers' document searches.
+- Portal (committed benchmark, 5 samples, client links): typeahead 147 / 151 / 168, full 149 / 255 / 635 (was 331 / 353 / 365 and 339 / 497 / 796 at `1bb665a662`), from the JIT change.
+
+### Test changes
+
+- T008 gained the contact-scoped project `tests.json` names; the internal reader now finds two comments, not one.
+- Production benchmark: its "unrestricted" reader still held the ticket bundle from `beforeEach`. The bundle is now removed for that context, and a `ticket-rule-internal` context was added, asserted like other per-record readers. It also asserts that document searches disable JIT.
+
+### Seen, not changed
+
+- The asset indexer puts `attributes` into the body; `PORTAL_ASSET_COLUMNS` does not include it, so a portal user can match and read attributes in a snippet.
+- The schedule row facet does not load assignees, so an `assigned` rule decided per row denies entries the SQL facet admits (fails closed).
+- Redacting `project_number` on a project removes the project and its descendants from search (fails closed).
+- `authorizeDocumentFamily` does not select `audience` for the per-record check (fails closed for seat readers).

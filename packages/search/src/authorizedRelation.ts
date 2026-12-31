@@ -68,6 +68,15 @@ import {
   type SearchAclPrincipal,
   type SearchPolicySubject,
 } from './acl';
+import {
+  applyPortalRecordScope,
+  loadPortalScope,
+  portalTaskFieldSql,
+  portalVisibleRecords,
+  requiresPortalScope,
+  type PortalRecordType,
+} from './portalRecordScope';
+import type { ContactVisibilityContext } from '@alga-psa/authorization/portal/visibility';
 import { flattenBlockNote, flattenJsonbPayload, truncateForIndex } from './normalize';
 import { parseQuery, type ParsedSearchQuery, type SearchQueryOptions } from './query';
 
@@ -312,8 +321,10 @@ function determineReplacedTypes(
     acl.isInternal === false
     || restrictedAudienceReader(acl) !== undefined
     || subjects.some((s) => subjectRestrictsResource(s, 'ticket'));
-  const needProject = subjects.some((s) => subjectRestrictsResource(s, 'project'));
-  const needAsset = subjects.some((s) => subjectRestrictsResource(s, 'asset'));
+  // Portal contact visibility narrows projects and assets for every client-type subject, rules or not.
+  const portal = requiresPortalScope(acl);
+  const needProject = portal || subjects.some((s) => subjectRestrictsResource(s, 'project'));
+  const needAsset = portal || subjects.some((s) => subjectRestrictsResource(s, 'asset'));
   const needDocument =
     acl.isInternal === false
     || restrictedAudienceReader(acl) !== undefined
@@ -321,6 +332,9 @@ function determineReplacedTypes(
       (s) =>
         subjectRestrictsResource(s, 'document')
         || subjectRestrictsResource(s, 'asset')
+        // A document attached to a ticket or task is only as readable as that parent.
+        || subjectRestrictsResource(s, 'ticket')
+        || subjectRestrictsResource(s, 'project')
         || Boolean(s.subject && resolveAppliedBuiltinResolvers({ subject: s.subject, resource: { type: 'document', action: 'read' } }).length > 0),
     );
   const needSchedule = subjects.some((s) => subjectRestrictsResource(s, 'schedule_entry'));
@@ -535,6 +549,46 @@ function unmaskedRow(row: Pick<CandidateIndexRow, 'object_type' | 'object_id'>):
     metadata: null,
     rebuild_vector: false,
   };
+}
+
+/**
+ * The portal rules for rows a fallback verifier admitted: drop what the portal subjects cannot read,
+ * and withhold a hidden task description from the rows that stay.
+ */
+async function applyPortalToAdmitted(
+  knex: Knex,
+  tenant: string,
+  portal: readonly ContactVisibilityContext[],
+  candidates: readonly CandidateIndexRow[],
+  admitted: AdmittedRowProjection[],
+): Promise<AdmittedRowProjection[]> {
+  if (portal.length === 0 || admitted.length === 0) return admitted;
+  const types: PortalRecordType[] = ['project', 'project_phase', 'project_task', 'asset'];
+  const visible = new Map(await Promise.all(types.map(async (type) => [
+    type as SearchObjectType,
+    await portalVisibleRecords(
+      knex, tenant, portal, type,
+      admitted.filter((row) => row.object_type === type).map((row) => row.object_id),
+    ),
+  ] as const)));
+  const candidateByKey = new Map(candidates.map((row) => [`${row.object_type}:${row.object_id}`, row]));
+
+  return admitted.flatMap((row) => {
+    const record = visible.get(row.object_type)?.get(row.object_id);
+    if (!record) return [];
+    if (row.object_type !== 'project_task' || record.descriptionVisible) return [row];
+    if (row.rebuild_vector) return [{ ...row, body: null }];
+    const candidate = candidateByKey.get(`${row.object_type}:${row.object_id}`)!;
+    return [{
+      ...row,
+      title: candidate.title,
+      vector_title: candidate.title,
+      subtitle: candidate.subtitle,
+      body: null,
+      metadata: parseMetadata(candidate.metadata),
+      rebuild_vector: true,
+    }];
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -964,6 +1018,27 @@ function compileProjectPolicyOnto(
   return compiled.supported;
 }
 
+/**
+ * A task description the portal does not show must not match, rank or appear: the body is dropped
+ * and the vector rebuilt from the title and subtitle, before ranking and counts.
+ */
+function maskHiddenTaskDescription(query: Knex.QueryBuilder, knex: Knex, projectAlias: string): void {
+  const visible = () => portalTaskFieldSql(knex, projectAlias, 'description');
+  query.clearSelect().select(SEARCH_INDEX_COLUMNS.map((column) => {
+    if (column === 'body') return knex.raw('CASE WHEN ? THEN s.body END as body', [visible()]);
+    if (column === 'search_vector') {
+      return knex.raw(
+        `CASE WHEN ? THEN s.search_vector ELSE (
+          setweight(public.process_large_lexemes(COALESCE(s.title, '')), 'A')
+          || setweight(public.process_large_lexemes(COALESCE(s.subtitle, '')), 'B')
+        ) END as search_vector`,
+        [visible()],
+      );
+    }
+    return `s.${column}`;
+  }));
+}
+
 function buildProjectSqlBranches(
   knex: Knex,
   tenant: string,
@@ -971,6 +1046,7 @@ function buildProjectSqlBranches(
   base: SqlRelation,
   projectTypes: readonly SearchObjectType[],
   policies: readonly ResolvedSubjectPolicy[],
+  portal: readonly ContactVisibilityContext[],
 ): SqlRelation[] {
   const branches: SqlRelation[] = [];
 
@@ -983,6 +1059,7 @@ function buildProjectSqlBranches(
       .where('auth_p.tenant', tenant)
       .where('s.object_type', 'project');
     for (const policy of policies) compileProjectPolicyOnto(q, policy, 'auth_p');
+    applyPortalRecordScope(q, knex, portal, 'project', { project: 'auth_p' });
     branches.push(queryToSqlRelation(q));
   }
 
@@ -1000,6 +1077,7 @@ function buildProjectSqlBranches(
       .where('auth_p.tenant', tenant)
       .where('s.object_type', 'project_phase');
     for (const policy of policies) compileProjectPolicyOnto(q, policy, 'auth_p');
+    applyPortalRecordScope(q, knex, portal, 'project_phase', { project: 'auth_p' });
     branches.push(queryToSqlRelation(q));
   }
 
@@ -1022,10 +1100,18 @@ function buildProjectSqlBranches(
       .where('auth_p.tenant', tenant)
       .where('s.object_type', 'project_task');
     for (const policy of policies) compileProjectPolicyOnto(q, policy, 'auth_p');
+    if (portal.length > 0) {
+      q.join('project_status_mappings as auth_psm', function joinTaskStatus() {
+        this.on('auth_psm.tenant', '=', 'auth_pt.tenant')
+          .andOn('auth_psm.project_status_mapping_id', '=', 'auth_pt.project_status_mapping_id');
+      }).where('auth_psm.tenant', tenant);
+      applyPortalRecordScope(q, knex, portal, 'project_task', { project: 'auth_p', statusMapping: 'auth_psm' });
+      maskHiddenTaskDescription(q, knex, 'auth_p');
+    }
     branches.push(queryToSqlRelation(q));
   }
 
-  if (acl.isInternal && projectTypes.includes('project_task_comment')) {
+  if (acl.isInternal && portal.length === 0 && projectTypes.includes('project_task_comment')) {
     const q = buildBranchFromBase(knex, base)
       .join('project_task_comments as auth_ptc', function joinTaskComment() {
         this.on('auth_ptc.tenant', '=', 's.tenant')
@@ -1063,8 +1149,9 @@ async function planProjectFamily(
   base: SqlRelation,
   subjects: readonly SearchPolicySubject[],
   projectTypes: readonly SearchObjectType[],
+  portal: readonly ContactVisibilityContext[] | null,
 ): Promise<FamilyPlan> {
-  if (projectTypes.length === 0) return { kind: 'empty' };
+  if (projectTypes.length === 0 || portal === null) return { kind: 'empty' };
 
   const policies = await Promise.all(
     subjects.map((entry) =>
@@ -1077,12 +1164,12 @@ async function planProjectFamily(
   const anyRedactions = policies.some((policy) => hasResourceReadRedactions(policy.subject, policy.rules, 'project'));
 
   if (allCompiled && !anyRedactions) {
-    const branches = buildProjectSqlBranches(knex, tenant, acl, base, projectTypes, policies);
+    const branches = buildProjectSqlBranches(knex, tenant, acl, base, projectTypes, policies, portal);
     return branches.length > 0 ? { kind: 'sql', branches } : { kind: 'empty' };
   }
 
   const prefilterBranches = allCompiled
-    ? buildProjectSqlBranches(knex, tenant, acl, base, projectTypes, policies)
+    ? buildProjectSqlBranches(knex, tenant, acl, base, projectTypes, policies, portal)
     : undefined;
   if (prefilterBranches && prefilterBranches.length === 0) {
     return { kind: 'empty' };
@@ -1093,7 +1180,10 @@ async function planProjectFamily(
     family: 'project',
     types: [...projectTypes],
     prefilterRelation: prefilterBranches ? unionBranchesAsRelation(prefilterBranches) : undefined,
-    authorize: (batch) => authorizeProjectFamily(knex, tenant, acl, subjects, batch, policies),
+    authorize: async (batch) => applyPortalToAdmitted(
+      knex, tenant, portal, batch,
+      await authorizeProjectFamily(knex, tenant, acl, subjects, batch, policies),
+    ),
   };
 }
 
@@ -1479,6 +1569,7 @@ function buildAssetSqlBranch(
   tenant: string,
   base: SqlRelation,
   policies: readonly ResolvedSubjectPolicy[],
+  portal: readonly ContactVisibilityContext[],
 ): SqlRelation {
   const q = buildBranchFromBase(knex, base)
     .join('assets as auth_a', function joinAsset() {
@@ -1488,6 +1579,7 @@ function buildAssetSqlBranch(
     .where('auth_a.tenant', tenant)
     .where('s.object_type', 'asset');
   for (const policy of policies) compileAssetPolicyOnto(q, policy, 'auth_a', tenant);
+  applyPortalRecordScope(q, knex, portal, 'asset', { asset: 'auth_a' });
   return queryToSqlRelation(q);
 }
 
@@ -1497,8 +1589,9 @@ async function planAssetFamily(
   base: SqlRelation,
   subjects: readonly SearchPolicySubject[],
   assetTypes: readonly SearchObjectType[],
+  portal: readonly ContactVisibilityContext[] | null,
 ): Promise<FamilyPlan> {
-  if (assetTypes.length === 0) return { kind: 'empty' };
+  if (assetTypes.length === 0 || portal === null) return { kind: 'empty' };
 
   const policies = await Promise.all(
     subjects.map((entry) =>
@@ -1511,7 +1604,7 @@ async function planAssetFamily(
   const anyRedactions = policies.some((policy) => hasResourceReadRedactions(policy.subject, policy.rules, 'asset'));
 
   if (allCompiled && !anyRedactions) {
-    return { kind: 'sql', branches: [buildAssetSqlBranch(knex, tenant, base, policies)] };
+    return { kind: 'sql', branches: [buildAssetSqlBranch(knex, tenant, base, policies, portal)] };
   }
 
   return {
@@ -1519,9 +1612,12 @@ async function planAssetFamily(
     family: 'asset',
     types: [...assetTypes],
     prefilterRelation: allCompiled
-      ? unionBranchesAsRelation([buildAssetSqlBranch(knex, tenant, base, policies)])
+      ? unionBranchesAsRelation([buildAssetSqlBranch(knex, tenant, base, policies, portal)])
       : undefined,
-    authorize: (batch) => authorizeAssetFamily(knex, tenant, subjects, batch, policies),
+    authorize: async (batch) => applyPortalToAdmitted(
+      knex, tenant, portal, batch,
+      await authorizeAssetFamily(knex, tenant, subjects, batch, policies),
+    ),
   };
 }
 
@@ -1770,6 +1866,8 @@ export async function authorizeDocumentFamily(
       'd.content',
       'd.created_by',
       'd.is_client_visible',
+      // Inline task images are recognised by file id (deniedTaskDocuments).
+      'd.file_id',
       'dbc.block_data',
       'dc.content as side_content',
     )) as LiveDocumentRow[];
@@ -1895,24 +1993,26 @@ function compileScheduleScopeOnto(
   tenant: string,
 ): boolean {
   if (!scope.restricted) return true;
-  let supported = true;
+  const params = {
+    resourceType: 'schedule_entry',
+    action: 'read',
+    builtinRules: [],
+    bundleRules: scope.rules,
+    ctx: { subject: scope.subject, adapter: scheduleEntrySqlAdapter(alias, tenant) },
+  };
+  // The predicate below is built inside lazy where-callbacks, so support is decided on a throwaway
+  // builder first: a rule SQL cannot express must send the family to the fallback, never be dropped.
+  if (!compileResourceReadAuthorizationSql(builder.client.queryBuilder(), params).supported) return false;
   builder.andWhere(function scheduleScopeOrClientless(this: Knex.QueryBuilder) {
     // Clientless-by-design entries pass scheduleEntryReadAuthorization; client-restricted / portal
     // principals are still bounded by strict client_scope_id in aclPredicateSql (SEARCH_TYPE_POLICY).
     this.whereNull(`${alias}.work_item_type`)
       .orWhereRaw('?? = ANY(?::text[])', [`${alias}.work_item_type`, [...CLIENTLESS_WORK_ITEM_TYPES]])
       .orWhere(function compiledSchedulePredicate(this: Knex.QueryBuilder) {
-        const res = compileResourceReadAuthorizationSql(this, {
-          resourceType: 'schedule_entry',
-          action: 'read',
-          builtinRules: [],
-          bundleRules: scope.rules,
-          ctx: { subject: scope.subject, adapter: scheduleEntrySqlAdapter(alias, tenant) },
-        });
-        if (!res.supported) supported = false;
+        compileResourceReadAuthorizationSql(this, params);
       });
   });
-  return supported;
+  return true;
 }
 
 async function planScheduleFamily(
@@ -2007,11 +2107,12 @@ export async function buildAuthorizedSearchIndex(
   const subjects = acl.policySubjects ?? [];
   try {
     const base = baseRelationSql(knex, tenant, baseSearchIndex);
+    const portal = projectTypes.length > 0 || assetTypes.length > 0 ? await loadPortalScope(knex, acl) : [];
 
     const plans = await Promise.all([
       planTicketFamily(knex, tenant, acl, base, subjects, ticketTypes, input.requestCache ?? new RequestLocalAuthorizationCache()),
-      planProjectFamily(knex, tenant, acl, base, subjects, projectTypes),
-      planAssetFamily(knex, tenant, base, subjects, assetTypes),
+      planProjectFamily(knex, tenant, acl, base, subjects, projectTypes, portal),
+      planAssetFamily(knex, tenant, base, subjects, assetTypes, portal),
       planDocumentFamily(knex, tenant, base, subjects, documentTypes),
       planScheduleFamily(knex, tenant, base, subjects, scheduleTypes),
     ]);

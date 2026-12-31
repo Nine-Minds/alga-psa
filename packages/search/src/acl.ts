@@ -6,6 +6,9 @@ import User from '@alga-psa/db/models/user';
 import type { IDocument, IUser, IUserWithRoles } from '@alga-psa/types';
 import { authorizeAndRedactDocuments } from '@alga-psa/shared/lib/documentAuthorization';
 import { deniedTaskDescriptionDrafts } from '@alga-psa/shared/lib/taskDescriptionDraftAuthorization';
+import { applyStaffDocumentReadSql, type StaffDocumentReader } from '@alga-psa/shared/lib/staffDocumentReadSql';
+import { loadMergedClients, type MergedClients } from '@alga-psa/shared/lib/callClients';
+import { hasPermission } from '@alga-psa/authorization/rbac';
 import type { Knex } from 'knex';
 import {
   commentAudienceSql,
@@ -70,6 +73,15 @@ import {
   resolveClientScopes,
   type ClientScopedObjectType,
 } from './clientScope';
+import {
+  loadPortalScope,
+  peekPortalScope,
+  portalRecordQuery,
+  portalTaskFieldSql,
+  portalVisibleRecords,
+  requiresPortalScope,
+  type PortalRecordType,
+} from './portalRecordScope';
 import {
   PORTAL_DISALLOWED_SEARCH_OBJECT_TYPES,
   SEARCH_TYPE_POLICY,
@@ -575,6 +587,13 @@ export async function prepareSearchVisibility(
 ): Promise<void> {
   const fragments: SqlFragment[] = [];
   user.fallbackTypes = [];
+  // The record compilers are synchronous; they read the portal scope resolved here.
+  if (requiresPortalScope(user) && allowedTypes.some((type) => PORTAL_RECORD_TYPES.includes(type))) {
+    await loadPortalScope(knex, user);
+  }
+  if (allowedTypes.includes('document') && !relationDecidedTypes.includes('document')) {
+    await prepareStaffDocumentAccess(knex, user);
+  }
   for (const [type, registration] of visibilityVerifiers) {
     if (!allowedTypes.includes(type)) continue;
     const fragment = registration.compiler?.(knex, user, relationDecidedTypes.includes(type));
@@ -608,6 +627,50 @@ export async function prepareSearchVisibility(
     }
   }
   user.sourceVisibility = { sql: fragments.map(fragment => fragment.sql).join(' AND ') || 'TRUE', bindings: fragments.flatMap(fragment => fragment.bindings) };
+}
+
+const PORTAL_RECORD_TYPES: readonly SearchObjectType[] = ['project', 'project_phase', 'project_task', 'asset'];
+
+/**
+ * The portal rules for one record type as a predicate over the index row, or undefined when no
+ * subject is a portal user. Where the authorized relation has not masked hidden task descriptions,
+ * only tasks whose description is visible are admitted.
+ */
+function portalRecordSql(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  type: PortalRecordType,
+  relationDecided: boolean,
+): SqlFragment | undefined {
+  if (!requiresPortalScope(user)) return undefined;
+  const scopes = peekPortalScope(user);
+  if (!scopes || !user.tenant) return DENY_ALL;
+  const { query, idColumn, projectAlias } = portalRecordQuery(knex, user.tenant, scopes, type);
+  query.select(idColumn).whereRaw(`?? = ${INDEX_OBJECT_UUID}`, [idColumn]);
+  if (type === 'project_task' && !relationDecided) {
+    query.whereRaw('?', [portalTaskFieldSql(knex, projectAlias, 'description')]);
+  }
+  const compiled = query.toSQL();
+  return { sql: `EXISTS (${compiled.sql})`, bindings: [...compiled.bindings] };
+}
+
+function andSql(first: SqlFragment, second: SqlFragment | undefined): SqlFragment {
+  return second
+    ? { sql: `(${first.sql}) AND (${second.sql})`, bindings: [...first.bindings, ...second.bindings] }
+    : first;
+}
+
+/** Live portal check of one row, for the per-row verifiers; true when no subject is a portal user. */
+async function portalRecordVisible(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  type: PortalRecordType,
+  id: string,
+): Promise<boolean> {
+  if (!requiresPortalScope(user)) return true;
+  const scopes = await loadPortalScope(knex, user);
+  if (!scopes || !user.tenant || !UUID_PATTERN.test(id)) return false;
+  return (await portalVisibleRecords(knex, user.tenant, scopes, type, [id])).has(id);
 }
 
 function compileRecordVisibilitySql(user: SearchAclPrincipal, onlyType: SearchObjectType): SqlFragment {
@@ -1031,10 +1094,12 @@ const verifyTicketComment: SearchVisibilityVerifier = async (knex, user, row) =>
 };
 
 const verifyProject: SearchVisibilityVerifier = async (knex, user, row) => {
+  if (!(await portalRecordVisible(knex, user, 'project', row.id))) return false;
   return projectVisibleToPrincipal(knex, user, 'project', row.id);
 };
 
 const verifyProjectPhase: SearchVisibilityVerifier = async (knex, user, row) => {
+  if (!(await portalRecordVisible(knex, user, 'project_phase', row.id))) return false;
   const phase = await tenantScopedRoot<{ project_id: string }>(knex, user, 'project_phases')
     .select('project_id')
     .where('phase_id', row.id)
@@ -1045,6 +1110,7 @@ const verifyProjectPhase: SearchVisibilityVerifier = async (knex, user, row) => 
 
 const verifyProjectTask: SearchVisibilityVerifier = async (knex, user, row) => {
   if (!user.tenant) return false;
+  if (!(await portalRecordVisible(knex, user, 'project_task', row.id))) return false;
 
   const db = tenantDb(knex, user.tenant);
   const query = db.table<{ project_id: string }>('project_tasks as pt')
@@ -1060,7 +1126,7 @@ const verifyProjectTask: SearchVisibilityVerifier = async (knex, user, row) => {
 
 const verifyProjectTaskComment: SearchVisibilityVerifier = async (knex, user, row) => {
   // F008: project_task_comment is internal-only until a canonical portal relation exists.
-  if (!user.isInternal || !user.tenant) return false;
+  if (!user.isInternal || !user.tenant || requiresPortalScope(user)) return false;
 
   const db = tenantDb(knex, user.tenant);
   const query = db.table<{ project_id: string }>('project_task_comments as ptc')
@@ -1077,6 +1143,7 @@ const verifyProjectTaskComment: SearchVisibilityVerifier = async (knex, user, ro
 };
 
 const verifyAsset: SearchVisibilityVerifier = async (knex, user, row) => {
+  if (!(await portalRecordVisible(knex, user, 'asset', row.id))) return false;
   const asset = await tenantScopedRoot<{
     asset_id: string;
     client_id: string | null;
@@ -1423,6 +1490,33 @@ function pendingDraftExclusionSql(knex: Knex, principal: SearchAclPrincipal, ten
   return { sql: `NOT EXISTS (${sessions.sql})`, bindings: [...sessions.bindings] };
 }
 
+const staffDocumentAccess = new WeakMap<
+  SearchAclPrincipal,
+  { readers: StaffDocumentReader[]; mergedClients: MergedClients }
+>();
+
+/**
+ * What the unrestricted staff document predicate needs: each subject's parent permissions. A single
+ * subject's are the principal's own; act-as intersects those, so each side is asked again.
+ */
+async function prepareStaffDocumentAccess(knex: Knex, user: SearchAclPrincipal): Promise<void> {
+  const tenant = user.tenant;
+  if (!tenant || requiresPortalScope(user) || restrictedAudienceReader(user) !== undefined) return;
+  const subjects = user.policySubjects ?? [];
+  const resources = ['ticket', 'project', 'project_task', 'asset'] as const;
+  const readers = await Promise.all(
+    (subjects.length > 1 ? subjects.map((entry) => entry.user) : [null]).map(async (subject) => {
+      const [ticketRead, projectRead, projectTaskRead, assetRead] = await Promise.all(resources.map((resource) => (
+        subject
+          ? hasPermission({ ...subject, tenant }, resource, 'read', knex)
+          : user.permissions.includes(`${resource}:read`)
+      )));
+      return { userId: subject?.user_id ?? user.userId, ticketRead, projectRead, projectTaskRead, assetRead };
+    }),
+  );
+  staffDocumentAccess.set(user, { readers, mergedClients: await loadMergedClients(tenantDb(knex, tenant)) });
+}
+
 function compileDocumentVisibilitySql(
   knex: Knex,
   principal: SearchAclPrincipal,
@@ -1434,6 +1528,13 @@ function compileDocumentVisibilitySql(
   const ids = clientIdsForObjectType(principal.clientAccess, 'document');
   const document = tenantDb(knex, principal.tenant).table('documents as d')
     .select('d.document_id').whereRaw(`d.document_id = ${INDEX_OBJECT_UUID}`);
+  // Where the authorized relation has not decided the record, this predicate is the decision: it
+  // must deny what the canonical document check denies on parent and attachment state.
+  if (!relationDecided) {
+    const access = staffDocumentAccess.get(principal);
+    if (!access) return undefined;
+    applyStaffDocumentReadSql(document, knex, { tenant: principal.tenant, documentAlias: 'd', ...access });
+  }
   let ownership: SqlFragment = ADMIT_ALL;
   if (ids !== null) {
     const owner = clientResolvers.clientSql(knex, 'document_entity', {
@@ -1472,7 +1573,14 @@ function defaultCompiler(objectType: SearchObjectType): VisibilityCompiler | und
     case 'project':
     case 'project_phase':
     case 'project_task':
+      return (knex, principal, relationDecided) => andSql(
+        compileRecordVisibilitySql(principal, objectType),
+        portalRecordSql(knex, principal, objectType as PortalRecordType, relationDecided),
+      );
     case 'project_task_comment':
+      return (_knex, principal) => (requiresPortalScope(principal)
+        ? DENY_ALL
+        : compileRecordVisibilitySql(principal, objectType));
     case 'workflow_task':
     case 'status':
       return (_knex, principal) => compileRecordVisibilitySql(principal, objectType);
@@ -1494,8 +1602,10 @@ function defaultCompiler(objectType: SearchObjectType): VisibilityCompiler | und
         return restrictedAudienceReader(principal) === undefined ? ADMIT_ALL : undefined;
       };
     case 'asset':
-      return (knex, principal) =>
-        liveSourceSql(knex, principal, 'assets', 'asset_id', clientIdsForObjectType(principal.clientAccess, objectType));
+      return (knex, principal, relationDecided) => andSql(
+        liveSourceSql(knex, principal, 'assets', 'asset_id', clientIdsForObjectType(principal.clientAccess, objectType)),
+        portalRecordSql(knex, principal, 'asset', relationDecided),
+      );
     case 'schedule_entry':
       return (knex, principal) => (clientIdsForObjectType(principal.clientAccess, objectType) === null
         ? liveSourceSql(knex, principal, 'schedule_entries', 'entry_id', null)

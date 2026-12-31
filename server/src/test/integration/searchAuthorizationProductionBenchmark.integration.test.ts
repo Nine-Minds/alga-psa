@@ -1016,6 +1016,13 @@ describe('production search authorization PostgreSQL benchmark', () => {
       expect(prefilterStatements).toBe(1);
       console.log(JSON.stringify({ document_visibility_plan_evidence: associationPlanEvidence }));
 
+      // beforeEach assigns a ticket bundle rule. Staff with no rule are measured without it, and again with it:
+      // a ticket rule narrows ticket-linked documents, so that reader is decided per record.
+      await tenantDb(db, ctx.tenantId).table('authorization_bundle_assignments').where({ bundle_id: bundleId }).delete();
+      const assignTicketRule = () => createBundleAssignment(db, {
+        tenant: ctx.tenantId, bundleId, targetType: 'user', targetId: ctx.user.user_id, actorUserId: ctx.user.user_id,
+      });
+
       const scenarios: Array<{ size: typeof sizes[number]; query: string }> = [
         { size: 150, query: 'small' },
         { size: 500, query: 'medium' },
@@ -1023,8 +1030,10 @@ describe('production search authorization PostgreSQL benchmark', () => {
       ];
       const measurements: Array<Record<string, unknown>> = [];
       for (const scenario of scenarios) {
+        const staffExpected = documentIds.slice(0, scenario.size).filter((_, index) => (index + 1) % 10 !== 0);
         const contexts = [
-          { name: 'unrestricted-internal', user: ctx.user, expected: documentIds.slice(0, scenario.size).filter((_, index) => (index + 1) % 10 !== 0) },
+          { name: 'unrestricted-internal', user: ctx.user, expected: staffExpected },
+          { name: 'ticket-rule-internal', user: ctx.user, expected: staffExpected },
           { name: 'client-portal-scoped', user: portalUser, expected: documentIds.slice(0, scenario.size).filter((id, index) => {
             if ((index + 1) % 10 === 0) return false;
             const linked = associationsByDocument.get(id) ?? [];
@@ -1032,6 +1041,9 @@ describe('production search authorization PostgreSQL benchmark', () => {
           }) },
         ];
         for (const context of contexts) {
+          const perRecord = context.name !== 'unrestricted-internal';
+          if (context.name === 'ticket-rule-internal') await assignTicketRule();
+          else await tenantDb(db, ctx.tenantId).table('authorization_bundle_assignments').where({ bundle_id: bundleId }).delete();
           for (const variant of ['typeahead', 'full'] as const) {
             const expectedDocumentIds = context.expected;
             const expectedTotal = expectedDocumentIds.length;
@@ -1043,7 +1055,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
             const validate = async (result: Awaited<ReturnType<typeof runAppSearch>> | Awaited<ReturnType<typeof runAppTypeahead>>) => {
               const groups = result.groups;
               const hits = result.results.slice(0, variant === 'typeahead' ? 5 : 100);
-              if (context.name === 'client-portal-scoped' && variant === 'typeahead') {
+              if (perRecord && variant === 'typeahead') {
                 // Per-record decisions in typeahead cover a 100-candidate window, so the count is a lower bound.
                 expect(groups.document).toBeGreaterThan(0);
                 expect(groups.document).toBeLessThanOrEqual(Math.min(100, expectedTotal));
@@ -1065,8 +1077,10 @@ describe('production search authorization PostgreSQL benchmark', () => {
               let statements = 0;
               let documentReads = 0;
               let associationReads = 0;
+              let jitDisabled = 0;
               const onQuery = (query: { sql: string }) => {
                 statements += 1;
+                if (query.sql === 'SET LOCAL jit = off') jitDisabled += 1;
                 if (/^\s*select\b[\s\S]*\bfrom\s+["']?documents\b/i.test(query.sql)) documentReads += 1;
                 if (/^\s*select\b[\s\S]*\bfrom\s+["']?document_associations\b/i.test(query.sql)) associationReads += 1;
               };
@@ -1079,12 +1093,14 @@ describe('production search authorization PostgreSQL benchmark', () => {
               } finally {
                 db.removeListener('query', onQuery);
               }
+              // Compiling the document checks costs seconds: every document search statement runs without JIT.
+              expect(jitDisabled, `${context.name}/${variant}/${scenario.size} JIT disabled`).toBeGreaterThan(0);
               statementCounts.push(statements);
               documentSourceStatements.push(documentReads);
               associationSourceStatements.push(associationReads);
-              // Staff are admitted entirely in SQL. Portal requests read each batch of
+              // Unrestricted staff are admitted entirely in SQL. Per-record readers read each batch of
               // 100 candidates once: typeahead one batch, full search all of them.
-              const batches = context.name === 'unrestricted-internal' ? 0
+              const batches = !perRecord ? 0
                 : variant === 'typeahead' ? 1 : Math.ceil(scenario.size / 100);
               expect(documentReads, `${context.name}/${variant}/${scenario.size} document verification SELECTs`).toBeLessThanOrEqual(batches);
               expect(associationReads, `${context.name}/${variant}/${scenario.size} association verification SELECTs`).toBeLessThanOrEqual(3 * batches);
@@ -1119,7 +1135,9 @@ describe('production search authorization PostgreSQL benchmark', () => {
               scenario: `${scenario.size}-${context.name}-${variant}`,
               authorization_context: context.name === 'client-portal-scoped'
                 ? `Client portal scoped to ${fixture.clientId}; denied and multiply-associated documents are excluded.`
-                : 'Internal user with unrestricted client access.',
+                : context.name === 'ticket-rule-internal'
+                  ? 'Internal user with a ticket bundle rule and unrestricted document client access.'
+                  : 'Internal user with no bundle rules.',
               entry_point: variant === 'typeahead' ? 'runAppTypeahead, page size 5, no snippets' : 'runAppSearch first page, page size 100',
               matching_document_candidates: scenario.size,
               authorized_total: expectedTotal,
@@ -1157,7 +1175,6 @@ describe('production search authorization PostgreSQL benchmark', () => {
         }
       }
 
-      await tenantDb(db, ctx.tenantId).table('authorization_bundle_assignments').where({ bundle_id: bundleId }).delete();
       console.log(JSON.stringify({
         revision: process.env.SEARCH_BENCH_REVISION ?? 'unrecorded',
         postgresVersion: (await db.raw('SHOW server_version')).rows[0].server_version,
@@ -1173,7 +1190,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
           statement_method: 'Knex query events on the transaction connection during each timed request; standalone document and association verification SELECTs counted separately from correlated EXISTS predicates.',
           percentile: 'Nearest-rank p95; with five samples the p95 is the maximum.',
           planner_statistics: 'ANALYZE documents, document_associations and app_search_index after fixture population and before any warmup or measured request; setup is outside timing boundaries.',
-          visibility_confirmation: 'Staff requests are admitted entirely in page/count SQL; portal requests also run the canonical per-record document check in bounded batches.',
+          visibility_confirmation: 'Staff with no bundle rules are admitted entirely in page/count SQL; portal and ticket-rule requests also run the canonical per-record document check in bounded batches.',
         },
         measurements,
       }));

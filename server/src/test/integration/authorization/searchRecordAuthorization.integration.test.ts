@@ -34,7 +34,7 @@ import {
   unregisterBuiltinRuleResolver,
 } from '@alga-psa/authorization/kernel';
 import { getIndexer } from '@alga-psa/search';
-import { prepareSearchVisibility, visibleCommentsForReader } from '@alga-psa/search/acl';
+import { prepareSearchVisibility, verifyResultVisibility, visibleCommentsForReader } from '@alga-psa/search/acl';
 import { buildAuthorizedSearchIndex } from '@alga-psa/search/authorizedRelation';
 import { runSearchPage } from '@alga-psa/search/query';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
@@ -45,6 +45,7 @@ import {
   type SearchPrincipalInput,
 } from '@alga-psa/search/runAppSearch';
 import type { IUserWithRoles, SearchObjectType } from '@alga-psa/types';
+import { authorizeAndRedactDocuments } from '@alga-psa/shared/lib/documentAuthorization';
 import { ApiSearchController } from '../../../lib/api/controllers/ApiSearchController';
 import { loadTicketCandidates } from '../../../../../ee/server/src/services/smartSearch/entities/ticket';
 import { loadProjectCandidates } from '../../../../../ee/server/src/services/smartSearch/entities/project';
@@ -2116,5 +2117,539 @@ describe('search record-level authorization, redaction, portal visibility & REST
     for (const reader of [plain, scoped, portal]) {
       expectOnly(await answers(reader, term, ['document']), [saved]);
     }
+  }, HOOK_TIMEOUT);
+
+  // ---------------------------------------------------------------------------
+  // Portal contact visibility for projects and assets
+  // ---------------------------------------------------------------------------
+
+  const PORTAL_TYPES: SearchObjectType[] = ['project', 'project_phase', 'project_task', 'asset'];
+  const SHOW_ALL = { show_phases: true, show_tasks: true };
+
+  /** Full search returns exactly `expected`; typeahead shows five of them and counts them all. */
+  async function expectExactly(reader: IUserWithRoles | SearchPrincipalInput, query: string, types: SearchObjectType[], expected: string[]) {
+    const { full, typeahead } = await answers(reader, query, types);
+    expect(full.results.map((r) => r.id).sort()).toEqual([...expected].sort());
+    expect(full.totalCount).toBe(expected.length);
+    expect(typeahead.totalCount).toBe(expected.length);
+    expect(typeahead.groups).toEqual(full.groups);
+    expect(typeahead.results).toHaveLength(Math.min(5, expected.length));
+    for (const result of typeahead.results) expect(expected).toContain(result.id);
+    return full;
+  }
+
+  async function seedPortalProject(options: {
+    name: string;
+    contactId: string | null;
+    config?: Record<string, unknown> | null;
+    inactive?: boolean;
+    description?: string;
+    /** `null` leaves the task without a status mapping. */
+    mappingVisible?: boolean | null;
+  }) {
+    const projectId = randomUUID();
+    const phaseId = randomUUID();
+    const taskId = randomUUID();
+    await insertRow('projects', {
+      project_id: projectId, project_number: `PV-${projectId.slice(0, 8)}`, project_name: `${options.name} project`,
+      status: projectStatusId, wbs_code: `W-${projectId.slice(0, 8)}`, client_id: clientA,
+      contact_name_id: options.contactId, is_inactive: options.inactive ?? false,
+      client_portal_config: options.config === null ? null : JSON.stringify(options.config ?? SHOW_ALL),
+    });
+    await insertRow('project_phases', {
+      phase_id: phaseId, project_id: projectId, phase_name: `${options.name} phase`, status: 'active',
+      order_number: 1, wbs_code: '1.1',
+    });
+    let mappingId: string | null = null;
+    if (options.mappingVisible !== null) {
+      mappingId = randomUUID();
+      await insertRow('project_status_mappings', {
+        project_status_mapping_id: mappingId, project_id: projectId, status_id: projectStatusId,
+        display_order: 1, is_visible: options.mappingVisible ?? true,
+      });
+    }
+    await insertRow('project_tasks', {
+      task_id: taskId, phase_id: phaseId, task_name: `${options.name} task`, wbs_code: '1.1.1',
+      task_type_key: 'task', project_status_mapping_id: mappingId, description: options.description ?? null,
+    });
+    await indexEntity('project', projectId);
+    await indexEntity('project_phase', phaseId);
+    await indexEntity('project_task', taskId);
+    return { projectId, phaseId, taskId };
+  }
+
+  async function seedPortalAsset(name: string, contactId: string | null) {
+    const assetId = randomUUID();
+    await insertRow('assets', {
+      asset_id: assetId, asset_tag: `PA-${assetId.slice(0, 8)}`, name: `${name} asset`, status: 'active',
+      asset_type: 'workstation', client_id: clientA, ownership: 'client', contact_name_id: contactId,
+    });
+    await indexEntity('asset', assetId);
+    return assetId;
+  }
+
+  async function seedContactScopedPortal(label: string) {
+    const contactId = randomUUID();
+    const otherContactId = randomUUID();
+    const groupId = randomUUID();
+    for (const [id, name] of [[contactId, `${label} me`], [otherContactId, `${label} colleague`]] as const) {
+      await insertRow('contacts', {
+        contact_name_id: id, full_name: name, client_id: clientA, is_client_admin: false, contact_kind: 'person',
+      });
+    }
+    await insertRow('client_portal_visibility_groups', {
+      group_id: groupId, client_id: clientA, name: `${label} contact scope`,
+      ticket_scope: 'contact', asset_scope: 'contact', project_scope: 'contact',
+    });
+    await insertRow('client_portal_visibility_group_contacts', { group_id: groupId, contact_name_id: contactId });
+    const user = await seedUser(label, [['project', 'read'], ['asset', 'read']], {
+      userType: 'client', clientId: clientA, contactId,
+    });
+    return { user, contactId, otherContactId };
+  }
+
+  async function verifiedIds(user: IUserWithRoles, records: Array<{ type: SearchObjectType; id: string }>) {
+    return runWithTenant(tenant, async () => {
+      const principal = await resolveSearchPrincipal(db, tenant, user);
+      return (await verifyResultVisibility(db, principal, records)).map((record) => record.id);
+    });
+  }
+
+  it('limits portal project, phase, task and asset search to what the portal shows the contact', async () => {
+    const term = 'portalrecordscopetoken';
+    const { user, contactId, otherContactId } = await seedContactScopedPortal('portal-records');
+
+    const mine = await seedPortalProject({ name: `${term} mine`, contactId });
+    const theirs = await seedPortalProject({ name: `${term} theirs`, contactId: otherContactId });
+    const inactive = await seedPortalProject({ name: `${term} inactive`, contactId, inactive: true });
+    const noPhases = await seedPortalProject({ name: `${term} nophases`, contactId, config: { show_tasks: true } });
+    const noTasks = await seedPortalProject({ name: `${term} notasks`, contactId, config: { show_phases: true } });
+    const hiddenStatus = await seedPortalProject({ name: `${term} hiddenstatus`, contactId, mappingVisible: false });
+    const unmapped = await seedPortalProject({ name: `${term} unmapped`, contactId, mappingVisible: null });
+    const nameless = await seedPortalProject({
+      name: `${term} nameless`, contactId, config: { ...SHOW_ALL, visible_task_fields: ['due_date'] },
+    });
+    // A null config is the portal default: neither phases nor tasks.
+    const unconfigured = await seedPortalProject({ name: `${term} unconfigured`, contactId, config: null });
+
+    const myAsset = await seedPortalAsset(`${term} mine`, contactId);
+    const theirAsset = await seedPortalAsset(`${term} theirs`, otherContactId);
+    const unassignedAsset = await seedPortalAsset(`${term} unassigned`, null);
+    const sharedAsset = await seedPortalAsset(`${term} shared`, null);
+    const groupId = randomUUID();
+    await insertRow('asset_groups', { group_id: groupId, client_id: clientA, name: 'Hot desk', kind: 'shared_workspace' });
+    await insertRow('asset_group_members', { group_id: groupId, asset_id: sharedAsset });
+    await insertRow('asset_group_contacts', { group_id: groupId, contact_name_id: contactId, role: 'user' });
+
+    const visibleProjects = [mine, noPhases, noTasks, hiddenStatus, unmapped, nameless, unconfigured].map((p) => p.projectId);
+    const visiblePhases = [mine, noTasks, hiddenStatus, unmapped, nameless].map((p) => p.phaseId);
+    const visibleTasks = [mine, noPhases].map((p) => p.taskId);
+    const visible = [...visibleProjects, ...visiblePhases, ...visibleTasks, myAsset, sharedAsset];
+
+    const full = await expectExactly(user, term, PORTAL_TYPES, visible);
+    expect(full.groups.project).toBe(visibleProjects.length);
+    expect(full.groups.project_phase).toBe(visiblePhases.length);
+    expect(full.groups.project_task).toBe(visibleTasks.length);
+    expect(full.groups.asset).toBe(2);
+    await expectExactly(user, 'theirs', PORTAL_TYPES, []);
+    await expectExactly(user, 'inactive', PORTAL_TYPES, []);
+
+    // The per-row verifiers, asked directly.
+    const records = [mine, theirs, inactive, noPhases, noTasks, hiddenStatus, unmapped, nameless, unconfigured].flatMap((p) => [
+      { type: 'project' as const, id: p.projectId },
+      { type: 'project_phase' as const, id: p.phaseId },
+      { type: 'project_task' as const, id: p.taskId },
+    ]).concat([myAsset, theirAsset, unassignedAsset, sharedAsset].map((id) => ({ type: 'asset' as const, id })) as never);
+    expect((await verifiedIds(user, records)).sort()).toEqual([...visible].sort());
+
+    // A portal user acting through a staff key, and staff acting for the portal user, get the portal view.
+    const staff = await seedUser('portal-records-staff', ALL_MSP_PERMISSIONS);
+    await expectExactly({ user: staff, viaPrincipalUserId: user.user_id, viaPrincipalUser: user }, term, PORTAL_TYPES, visible);
+    await expectExactly({ user, viaPrincipalUserId: staff.user_id }, term, PORTAL_TYPES, visible);
+
+    // Redaction rules send these families through the per-record path; the same portal rules hold there.
+    await assignBundle('user', user.user_id, [
+      { resourceType: 'project', templateKey: 'selected_clients', constraintKey: 'hide_sensitive_fields',
+        config: { selectedClientIds: [clientA], redactedFields: ['assigned_to'] } },
+      { resourceType: 'asset', templateKey: 'selected_clients', constraintKey: 'hide_sensitive_fields',
+        config: { selectedClientIds: [clientA], redactedFields: ['serial_number'] } },
+    ]);
+    await expectExactly(user, term, PORTAL_TYPES, visible);
+
+    // No resolvable visibility context means nothing, never the client-only answer.
+    const lost = { ...user, contact_id: randomUUID() } as IUserWithRoles;
+    await expectExactly(lost, term, PORTAL_TYPES, []);
+    expect(await verifiedIds(lost, records)).toEqual([]);
+  }, HOOK_TIMEOUT);
+
+  it('keeps a hidden portal task description out of matches, ranking and snippets', async () => {
+    const hiddenTerm = 'qvxjzkwhorl';
+    const shownTerm = 'plmoknbvcrx';
+    const name = 'maskedfieldcase';
+    const { user, contactId } = await seedContactScopedPortal('portal-description');
+    const hidden = await seedPortalProject({ name: `${name} hidden`, contactId, description: `${hiddenTerm} internal` });
+    const shown = await seedPortalProject({
+      name: `${name} shown`, contactId, description: `${shownTerm} published`,
+      config: { ...SHOW_ALL, visible_task_fields: ['task_name', 'description'] },
+    });
+
+    const check = async () => {
+      await expectExactly(user, hiddenTerm, ['project_task'], []);
+      const found = await expectExactly(user, shownTerm, ['project_task'], [shown.taskId]);
+      expect(found.results[0]!.snippet).toContain(shownTerm);
+      const byName = await expectExactly(user, name, ['project_task'], [hidden.taskId, shown.taskId]);
+      expect(JSON.stringify(byName)).not.toContain(hiddenTerm);
+    };
+    await check();
+    const staff = await seedUser('description-staff', ALL_MSP_PERMISSIONS);
+    await expectExactly(staff, hiddenTerm, ['project_task'], [hidden.taskId]);
+
+    // The same on the per-record path.
+    await assignBundle('user', user.user_id, [
+      { resourceType: 'project', templateKey: 'selected_clients', constraintKey: 'hide_sensitive_fields',
+        config: { selectedClientIds: [clientA], redactedFields: ['assigned_to'] } },
+    ]);
+    await check();
+  }, HOOK_TIMEOUT);
+
+  // ---------------------------------------------------------------------------
+  // Schedule entry rules SQL cannot express
+  // ---------------------------------------------------------------------------
+
+  async function seedScheduleEntry(title: string, clientId: string, number: string) {
+    const ticketId = randomUUID();
+    await insertRow('tickets', { ticket_id: ticketId, ticket_number: number, title: 'work', client_id: clientId, board_id: boardA });
+    const entryId = randomUUID();
+    await insertRow('schedule_entries', {
+      entry_id: entryId, title, status: 'scheduled', work_item_id: ticketId, work_item_type: 'ticket',
+      scheduled_start: new Date(), scheduled_end: new Date(Date.now() + 3_600_000),
+    });
+    await indexEntity('schedule_entry', entryId);
+    return { entryId, ticketId };
+  }
+
+  async function scheduleRule(userId: string, templateKey: string, config: Record<string, unknown>, constraintKey?: string) {
+    await assignBundle('user', userId, [{ resourceType: 'schedule_entry', templateKey, config }]);
+    if (constraintKey) await table('authorization_bundle_rules').where({ resource_type: 'schedule_entry' }).update({ constraint_key: constraintKey });
+  }
+
+  async function searchSql<T>(run: () => Promise<T>): Promise<{ result: T; fallbackRan: boolean }> {
+    const queries: string[] = [];
+    const listener = (query: { sql?: string }) => { if (query.sql) queries.push(query.sql); };
+    db.on('query', listener);
+    try {
+      const result = await run();
+      return { result, fallbackRan: queries.some((sql) => sql.includes('jsonb_to_recordset')) };
+    } finally {
+      db.removeListener('query', listener);
+    }
+  }
+
+  /** The ids the authorized relation holds, before the ACL's client filter or any verifier. */
+  async function relationIds(user: IUserWithRoles, query: string) {
+    return runWithTenant(tenant, async () => {
+      const principal = await resolveSearchPrincipal(db, tenant, user);
+      const relation = await buildAuthorizedSearchIndex({
+        knex: db, tenant, query, allowedTypes: ['schedule_entry'], acl: principal,
+      });
+      // The builder returns no relation at all when nothing is admitted.
+      if (!relation.searchIndex) return [];
+      const rows = await db.raw(`SELECT s.object_id FROM ${relation.searchIndex.sql} WHERE s.object_type = 'schedule_entry'`,
+        relation.searchIndex.bindings as never);
+      return (rows.rows as Array<{ object_id: string }>).map((row) => row.object_id).sort();
+    });
+  }
+
+  it('sends a schedule entry rule SQL cannot express to the per-record path, and keeps a supported rule in SQL', async () => {
+    const term = 'schedulefallbacktoken';
+    const perms = [...ALL_MSP_PERMISSIONS, ['user_schedule', 'read']] as const;
+    const reader = await seedUser('schedule-unsupported', perms);
+    const own = await seedScheduleEntry(`${term} own`, clientA, 'SC-1');
+    await seedScheduleEntry(`${term} other`, clientB, 'SC-2');
+    // The index still says client A, but the work item has since moved to client B.
+    const moved = await seedScheduleEntry(`${term} moved`, clientA, 'SC-3');
+    await table('tickets').where({ ticket_id: moved.ticketId }).update({ client_id: clientB });
+    await scheduleRule(reader.user_id, 'selected_clients', { selectedClientIds: [clientA] }, 'future_schedule_visibility');
+
+    const captureMessage = vi.fn();
+    const previousSentry = (globalThis as { Sentry?: unknown }).Sentry;
+    (globalThis as { Sentry?: unknown }).Sentry = { captureMessage };
+    try {
+      const unsupported = await searchSql(() => answers(reader, term, ['schedule_entry']));
+      expect(unsupported.fallbackRan).toBe(true);
+      expectOnly(unsupported.result, [own.entryId]);
+      expect(unsupported.result.full.groups.schedule_entry).toBe(1);
+      expect(await relationIds(reader, term)).toEqual([own.entryId]);
+      expect(captureMessage).not.toHaveBeenCalledWith('search.acl_drift', expect.anything());
+
+      await table('authorization_bundle_rules').where({ resource_type: 'schedule_entry' }).update({ constraint_key: null });
+      const supported = await searchSql(() => answers(reader, term, ['schedule_entry']));
+      expect(supported.fallbackRan).toBe(false);
+      expectOnly(supported.result, [own.entryId]);
+    } finally {
+      (globalThis as { Sentry?: unknown }).Sentry = previousSentry;
+    }
+  }, HOOK_TIMEOUT);
+
+  it('never drops an unsupported schedule entry rule that follows one SQL can express', async () => {
+    const term = 'scheduledroppedruletoken';
+    const reader = await seedUser('schedule-dropped', [['user_schedule', 'read']]);
+    const one = await seedScheduleEntry(`${term} one`, clientA, 'SD-1');
+    await seedScheduleEntry(`${term} two`, clientB, 'SD-2');
+    // The client rule compiles to SQL and admits client A's entry; the unsupported rule narrows that to assigned
+    // work. A SQL plan built from the first rule alone would hand client A's entry to a reader assigned to nothing.
+    const control = await seedUser('schedule-client-only', [['user_schedule', 'read']]);
+    await scheduleRule(control.user_id, 'selected_clients', { selectedClientIds: [clientA] });
+    expectOnly(await answers(control, term, ['schedule_entry']), [one.entryId]);
+
+    await assignBundle('user', reader.user_id, [
+      { resourceType: 'schedule_entry', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } },
+      { resourceType: 'schedule_entry', templateKey: 'assigned', config: {} },
+    ]);
+    // Rewriting the row also keeps it after the client rule, the order in which SQL compilation used to drop it.
+    await table('authorization_bundle_rules')
+      .where({ template_key: 'assigned' })
+      .update({ constraint_key: 'future_schedule_visibility' });
+
+    const captureMessage = vi.fn();
+    const previousSentry = (globalThis as { Sentry?: unknown }).Sentry;
+    (globalThis as { Sentry?: unknown }).Sentry = { captureMessage };
+    try {
+      // The relation is what gets ranked and counted: a verifier removing the row afterwards is too late.
+      expect(await relationIds(reader, term)).toEqual([]);
+      expectOnly(await answers(reader, term, ['schedule_entry']), []);
+      expect(captureMessage).not.toHaveBeenCalledWith('search.acl_drift', expect.anything());
+    } finally {
+      (globalThis as { Sentry?: unknown }).Sentry = previousSentry;
+    }
+  }, HOOK_TIMEOUT);
+
+  // ---------------------------------------------------------------------------
+  // Staff document search matches the canonical document decision
+  // ---------------------------------------------------------------------------
+
+  const DOC_TERM = 'staffparitytoken';
+  const HOUR = 3_600_000;
+
+  async function seedStaffDocument(label: string, links: Array<[string, string]> = []) {
+    const documentId = randomUUID();
+    await insertRow('documents', {
+      document_id: documentId, document_name: `${DOC_TERM} ${label}`, user_id: ctx.user.user_id, created_by: ctx.user.user_id,
+    });
+    for (const [entityType, entityId] of [['client', clientA], ...links] as Array<[string, string]>) {
+      await insertRow('document_associations', {
+        association_id: randomUUID(), document_id: documentId, entity_type: entityType, entity_id: entityId,
+      });
+    }
+    await indexEntity('document', documentId);
+    return documentId;
+  }
+
+  async function seedMixedDocuments(authorId: string) {
+    const docs: Record<string, string> = {};
+    const doc = async (label: string, links: Array<[string, string]> = []) => {
+      docs[label] = await seedStaffDocument(label, links);
+      return docs[label]!;
+    };
+    const ticketId = randomUUID();
+    await insertRow('tickets', { ticket_id: ticketId, ticket_number: 'SP-1', title: 'parent', client_id: clientA, board_id: boardA });
+    const task = await seedPortalProject({ name: 'parity parent', contactId: null });
+    const assetId = await seedPortalAsset('parity parent', null);
+
+    await doc('plain');
+    await doc('ticket-parent', [['ticket', ticketId]]);
+    await doc('ticket-gone', [['ticket', randomUUID()]]);
+    await doc('task-parent', [['project_task', task.taskId]]);
+    await doc('task-gone', [['project_task', randomUUID()]]);
+    await doc('either-parent', [['ticket', randomUUID()], ['project_task', task.taskId]]);
+    await doc('both-parents', [['ticket', ticketId], ['project_task', task.taskId]]);
+    await doc('asset', [['asset', assetId]]);
+    await doc('asset-gone', [['asset', randomUUID()]]);
+    await doc('asset-and-gone', [['asset', assetId], ['asset', randomUUID()]]);
+    await doc('ticket-and-asset-gone', [['ticket', ticketId], ['asset', randomUUID()]]);
+    const templateId = randomUUID();
+    const templatePhaseId = randomUUID();
+    const templateTaskId = randomUUID();
+    await insertRow('project_templates', { template_id: templateId, template_name: `Parity ${templateId}`, created_by: authorId });
+    await insertRow('project_template_phases', { template_phase_id: templatePhaseId, template_id: templateId, phase_name: 'p', order_key: 'a0' });
+    await insertRow('project_template_tasks', { template_task_id: templateTaskId, template_phase_id: templatePhaseId, task_name: 't', order_key: 'a0' });
+    for (const label of ['template-image', 'template-image-dead-ticket']) {
+      const documentId = await doc(label, label === 'template-image' ? [] : [['ticket', randomUUID()]]);
+      await insertRow('project_template_task_images', { template_task_id: templateTaskId, document_id: documentId });
+    }
+
+    const ticketComment = async (values: Record<string, unknown> = {}, conversationId: string | null = null) => {
+      const commentId = randomUUID();
+      const threadId = randomUUID();
+      await insertRow('comment_threads', {
+        thread_id: threadId, ticket_id: ticketId, root_comment_id: commentId, conversation_id: conversationId,
+        is_internal: false, collaboration_audience: 'requester',
+      });
+      await insertRow('comments', {
+        comment_id: commentId, ticket_id: ticketId, thread_id: threadId, user_id: ctx.user.user_id, note: 'x',
+        is_internal: false, is_resolution: false, is_system_generated: false, publish_state: 'published', ...values,
+      });
+      return commentId;
+    };
+    const attachment = async (label: string, values: Record<string, unknown>) => {
+      await insertRow('ticket_comment_attachments', {
+        ticket_id: ticketId, document_id: await doc(label), created_by: authorId,
+        expires_at: new Date(Date.now() + HOUR), ...values,
+      });
+    };
+    await attachment('attached', { state: 'attached', comment_id: await ticketComment() });
+    await attachment('attached-internal', { state: 'attached', comment_id: await ticketComment({ is_internal: true }) });
+    await attachment('attached-deleted', { state: 'attached', comment_id: await ticketComment({ deleted_at: new Date() }) });
+    await attachment('attached-canceled', { state: 'attached', comment_id: await ticketComment({ publish_state: 'canceled' }) });
+    await attachment('attached-no-comment', { state: 'attached', comment_id: randomUUID() });
+    const conversationId = randomUUID();
+    await insertRow('conversations', {
+      conversation_id: conversationId, owner_type: 'ticket', owner_id: ticketId, name: 'Vendor thread',
+      kind: 'internal', audience: 'organization_private', created_by: authorId, creation_operation_id: randomUUID(),
+    });
+    await attachment('attached-sidebar', { state: 'attached', comment_id: await ticketComment({}, conversationId) });
+    await attachment('draft-own', { state: 'draft' });
+    await attachment('draft-other', { state: 'draft', created_by: ctx.user.user_id });
+    await attachment('draft-expired', { state: 'draft', expires_at: new Date(Date.now() - HOUR) });
+    await attachment('removed', { state: 'removed' });
+    await attachment('ticket-gone-attachment', { state: 'draft', ticket_id: randomUUID() });
+
+    const taskComment = async (values: Record<string, unknown> = {}) => {
+      const commentId = randomUUID();
+      const threadId = randomUUID();
+      await insertRow('comment_threads', { thread_id: threadId, project_task_id: task.taskId, root_comment_id: commentId, is_internal: true });
+      await insertRow('project_task_comments', {
+        task_comment_id: commentId, task_id: task.taskId, thread_id: threadId, user_id: ctx.user.user_id,
+        author_type: 'internal', note: 'x', markdown_content: 'x', ...values,
+      });
+      return commentId;
+    };
+    const taskAttachment = async (label: string, values: Record<string, unknown>) => {
+      await insertRow('comment_attachment_drafts', {
+        entity_type: 'project_task', entity_id: task.taskId, document_id: await doc(label), created_by: authorId,
+        expires_at: new Date(Date.now() + HOUR), ...values,
+      });
+    };
+    await taskAttachment('task-attached', { state: 'attached', comment_id: await taskComment() });
+    await taskAttachment('task-attached-deleted', { state: 'attached', comment_id: await taskComment({ deleted_at: new Date() }) });
+    await taskAttachment('task-attached-no-comment', { state: 'attached', comment_id: randomUUID() });
+    await taskAttachment('task-draft-own', { state: 'draft' });
+    await taskAttachment('task-draft-other', { state: 'draft', created_by: ctx.user.user_id });
+    await taskAttachment('task-draft-expired', { state: 'draft', expires_at: new Date(Date.now() - HOUR) });
+    await taskAttachment('task-removed', { state: 'removed' });
+
+    const callDocument = async (label: string, callClientId: string | null, links: Array<[string, string]>) => {
+      const callId = randomUUID();
+      await insertRow('telephony_call_records', {
+        call_record_id: callId, provider: 'teams', provider_call_id: callId, direction: 'inbound', matched_client_id: callClientId,
+      });
+      await insertRow('telephony_call_artifacts', {
+        artifact_id: randomUUID(), call_record_id: callId, artifact_type: 'transcript',
+        provider_artifact_id: randomUUID(), document_id: await doc(label, links),
+      });
+    };
+    await callDocument('call-same-client', clientA, [['ticket', ticketId]]);
+    await callDocument('call-other-client', clientB, [['ticket', ticketId]]);
+    await callDocument('call-unknown-client', null, [['ticket', ticketId]]);
+    await callDocument('call-no-ticket', clientB, []);
+    return docs;
+  }
+
+  async function canonicalDocumentIds(userIds: string[], documentIds: string[]) {
+    return runWithTenant(tenant, async () => {
+      let allowed = documentIds;
+      for (const userId of userIds) {
+        const user = await table('users').where({ user_id: userId }).first();
+        const documents = await table('documents').whereIn('document_id', allowed);
+        allowed = (await db.transaction((trx) => authorizeAndRedactDocuments(trx, tenant, { ...user, tenant }, documents)))
+          .map((document) => document.document_id);
+      }
+      return allowed;
+    });
+  }
+
+  async function withoutDrift<T>(run: () => Promise<T>): Promise<T> {
+    const captureMessage = vi.fn();
+    const previousSentry = (globalThis as { Sentry?: unknown }).Sentry;
+    (globalThis as { Sentry?: unknown }).Sentry = { captureMessage };
+    try {
+      const result = await run();
+      expect(captureMessage).not.toHaveBeenCalledWith('search.acl_drift', expect.anything());
+      return result;
+    } finally {
+      (globalThis as { Sentry?: unknown }).Sentry = previousSentry;
+    }
+  }
+
+  it('gives unrestricted staff exactly the documents the canonical document decision allows', async () => {
+    const reader = await seedUser('parity-full', ALL_MSP_PERMISSIONS);
+    const docs = await seedMixedDocuments(reader.user_id);
+    const all = Object.values(docs);
+    const labelOf = new Map(Object.entries(docs).map(([label, id]) => [id, label]));
+    const labels = (ids: string[]) => ids.map((id) => labelOf.get(id)!).sort();
+
+    const without = (resource: string) => ALL_MSP_PERMISSIONS.filter(([name]) => name !== resource);
+    const readers = [
+      reader,
+      await seedUser('parity-task-comments', [...ALL_MSP_PERMISSIONS, ['project_task', 'read']]),
+      await seedUser('parity-no-ticket', without('ticket')),
+      await seedUser('parity-no-project', without('project')),
+      await seedUser('parity-no-asset', without('asset')),
+      await seedUser('parity-documents-only', [['document', 'read']]),
+    ];
+
+    await withoutDrift(async () => {
+      for (const user of readers) {
+        const expected = await canonicalDocumentIds([user.user_id], all);
+        const full = await expectExactly(user, DOC_TERM, ['document'], expected);
+        expect(labels(full.results.map((r) => r.id)), user.first_name).toEqual(labels(expected));
+      }
+      // Act-as needs both subjects to admit a document, each by their own permissions.
+      const [, , noTicket, noProject] = readers;
+      await expectExactly(
+        { user: noTicket!, viaPrincipalUserId: noProject!.user_id }, DOC_TERM, ['document'],
+        await canonicalDocumentIds([noTicket!.user_id, noProject!.user_id], all),
+      );
+    });
+
+    // Guard the fixture itself: the comparison means something only if both outcomes occur.
+    const allowed = labels(await canonicalDocumentIds([reader.user_id], all));
+    expect(allowed).toEqual(expect.arrayContaining([
+      'plain', 'ticket-parent', 'task-parent', 'either-parent', 'asset', 'template-image', 'attached', 'draft-own',
+      'task-draft-own', 'call-same-client', 'call-no-ticket',
+    ]));
+    for (const denied of [
+      'ticket-gone', 'task-gone', 'asset-gone', 'attached-deleted', 'attached-sidebar', 'draft-other', 'removed',
+      'task-attached', 'task-draft-other', 'call-other-client',
+    ]) expect(allowed).not.toContain(denied);
+  }, HOOK_TIMEOUT);
+
+  it('denies documents on tickets and tasks a technician with only ticket or project rules cannot read', async () => {
+    const ticketOnA = randomUUID();
+    const ticketOnB = randomUUID();
+    await insertRow('tickets', { ticket_id: ticketOnA, ticket_number: 'TR-1', title: 'a', client_id: clientA, board_id: boardA });
+    await insertRow('tickets', { ticket_id: ticketOnB, ticket_number: 'TR-2', title: 'b', client_id: clientA, board_id: boardB });
+    const ticketUser = await seedUser('only-ticket-rule', ALL_MSP_PERMISSIONS);
+    const projectUser = await seedUser('only-project-rule', ALL_MSP_PERMISSIONS);
+    const hiddenProject = await seedPortalProject({ name: 'rule hidden', contactId: null });
+    const shownProject = await seedPortalProject({ name: 'rule shown', contactId: null });
+    await table('projects').where({ project_id: hiddenProject.projectId }).update({ client_id: clientB });
+
+    const plain = await seedStaffDocument('plain');
+    const onShownTicket = await seedStaffDocument('shown-ticket', [['ticket', ticketOnA]]);
+    const onHiddenTicket = await seedStaffDocument('hidden-ticket', [['ticket', ticketOnB]]);
+    const onShownTask = await seedStaffDocument('shown-task', [['project_task', shownProject.taskId]]);
+    const onHiddenTask = await seedStaffDocument('hidden-task', [['project_task', hiddenProject.taskId]]);
+    await assignBundle('user', ticketUser.user_id, [
+      { resourceType: 'ticket', templateKey: 'selected_boards', config: { selectedBoardIds: [boardA] } },
+    ]);
+    await assignBundle('user', projectUser.user_id, [
+      { resourceType: 'project', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } },
+    ]);
+
+    await withoutDrift(async () => {
+      await expectExactly(ticketUser, DOC_TERM, ['document'], [plain, onShownTicket, onShownTask, onHiddenTask]);
+      await expectExactly(projectUser, DOC_TERM, ['document'], [plain, onShownTicket, onHiddenTicket, onShownTask]);
+    });
   }, HOOK_TIMEOUT);
 });

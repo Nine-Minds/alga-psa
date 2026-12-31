@@ -380,7 +380,22 @@ async function queryMatched<T>(
     const { sql, bindings } = statement(matchedRelationSql(options, parsed, projected, access !== undefined));
     return (await knex.raw(sql, bindings)) as T;
   };
-  return access ? withServiceRequestSearchProjection(options.knex, access, run) : run(options.knex);
+  const search = (knex: Knex) => (access ? withServiceRequestSearchProjection(knex, access, run) : run(knex));
+  return options.allowedTypes.includes('document') ? withoutJit(options.knex, search) : search(options.knex);
+}
+
+/**
+ * Run `statement` with PostgreSQL JIT off. The document source checks are many correlated subqueries: their
+ * estimated cost passes `jit_optimize_above_cost`, and compiling them then takes seconds for a statement that
+ * runs in tens of milliseconds. Both settings end with the transaction; on Citus the first makes the second
+ * reach the workers, which plan the statement.
+ */
+async function withoutJit<T>(knex: Knex, statement: (connection: Knex) => Promise<T>): Promise<T> {
+  return knex.transaction(async (trx) => {
+    await trx.raw(`SET LOCAL citus.propagate_set_commands = 'local'`);
+    await trx.raw('SET LOCAL jit = off');
+    return statement(trx);
+  });
 }
 
 /** The `ranked` CTE (score and snippet over `matched`) and the `page` CTE (cursor, order, limit). */

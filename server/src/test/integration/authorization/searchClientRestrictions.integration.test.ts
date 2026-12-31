@@ -856,6 +856,44 @@ describe('search respects client and board restrictions (T018)', () => {
     expect(doc).not.toBeNull();
     await upsertSearchDoc(db, doc!);
 
+    // A second project of the same client that a contact-scoped portal user cannot see: it is a colleague's.
+    const colleagueId = randomUUID();
+    const hiddenProjectId = randomUUID();
+    const hiddenPhaseId = randomUUID();
+    const hiddenTaskId = randomUUID();
+    const hiddenCommentId = randomUUID();
+    const hiddenThreadId = randomUUID();
+    const groupId = randomUUID();
+    await insertRow('contacts', { contact_name_id: colleagueId, full_name: 'Alpha colleague', client_id: a.clientId });
+    await insertRow('client_portal_visibility_groups', {
+      group_id: groupId, client_id: a.clientId, name: 'Own projects only',
+      ticket_scope: 'contact', asset_scope: 'contact', project_scope: 'contact',
+    });
+    await insertRow('client_portal_visibility_group_contacts', { group_id: groupId, contact_name_id: a.contactId });
+    await table('projects').where({ project_id: projectAId }).update({ contact_name_id: a.contactId });
+    await insertRow('projects', {
+      project_id: hiddenProjectId, project_number: `PRJ-${hiddenProjectId.slice(0, 6)}`, project_name: 'Alpha Private Project',
+      status: projectStatusId, wbs_code: `WBS-${hiddenProjectId.slice(0, 8)}`, client_id: a.clientId, contact_name_id: colleagueId,
+    });
+    await insertRow('project_phases', {
+      phase_id: hiddenPhaseId, project_id: hiddenProjectId, phase_name: 'Phase 1', status: 'active', order_number: 1, wbs_code: '1.1',
+    });
+    await insertRow('project_tasks', {
+      task_id: hiddenTaskId, phase_id: hiddenPhaseId, task_name: 'Private Task', wbs_code: '1.1.1', task_type_key: 'task',
+    });
+    await insertRow('comment_threads', {
+      thread_id: hiddenThreadId, project_task_id: hiddenTaskId, root_comment_id: hiddenCommentId, is_internal: true,
+    });
+    await insertRow('project_task_comments', {
+      task_comment_id: hiddenCommentId, task_id: hiddenTaskId, thread_id: hiddenThreadId, user_id: ctx.user.user_id,
+      author_type: 'internal', note: `${taskCommentTerm} on the private project`,
+      markdown_content: `${taskCommentTerm} on the private project`,
+    });
+    await upsertSearchDoc(db, (await getIndexer('project_task_comment')!.loadOne(db, tenant, hiddenCommentId))!);
+    for (const projectId of [projectAId, hiddenProjectId]) {
+      await upsertSearchDoc(db, (await getIndexer('project')!.loadOne(db, tenant, projectId))!);
+    }
+
     // Seed portal user with project:read for Client A.
     const portalUserId = await createUser(db, tenant, { first_name: 'PortalProj', user_type: 'client' });
     const portalRoleId = randomUUID();
@@ -873,12 +911,22 @@ describe('search respects client and board restrictions (T018)', () => {
     expect(portalRes.results).toEqual([]);
     expect(portalRes.groups.project_task_comment).toBe(0);
     expect(portalRes.totalCount).toBe(0);
+    expect((await runWithTenant(tenant, () =>
+      runAppTypeahead(db, tenant, portalUser, { query: taskCommentTerm, types: ['project_task_comment'] }),
+    )).totalCount).toBe(0);
+
+    // The portal user does see the project assigned to them, and not the colleague's.
+    const projects = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, portalUser, { query: 'Alpha', types: ['project'], limit: 20 }),
+    );
+    expect(projects.results.map((r) => r.id)).toEqual([projectAId]);
+    expect(projects.totalCount).toBe(1);
 
     // Internal user with project:read still finds the task comment.
     const internalRes = await runWithTenant(tenant, () =>
       runAppSearch(db, tenant, unrestrictedUser, { query: taskCommentTerm, types: ['project_task_comment'], limit: 20 }),
     );
-    expect(internalRes.results.map((r) => r.id)).toEqual([commentAId]);
-    expect(internalRes.groups.project_task_comment).toBe(1);
+    expect(internalRes.results.map((r) => r.id).sort()).toEqual([commentAId, hiddenCommentId].sort());
+    expect(internalRes.groups.project_task_comment).toBe(2);
   }, HOOK_TIMEOUT);
 });
