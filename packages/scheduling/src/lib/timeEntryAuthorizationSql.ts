@@ -31,6 +31,7 @@ import { createTicketReadScope, narrowTicketQueryToReadable } from '@alga-psa/au
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject/resolver';
 import { probeTenantAuthorizationScope } from '@alga-psa/authorization/subject/tenantScope';
+import { whereOwnClientlessScheduleEntry } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { projectReadableRecord, isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
 
@@ -503,14 +504,20 @@ export async function resolveTimeSheetEntryAuthorizationScope(
       }
 
       if (scheduleScope) {
-        const readableAdHoc = scopedDb.table('schedule_entries as se_authz');
-        applyReadScope(readableAdHoc, scheduleScope, {
+        const policyReadable = scopedDb.table('schedule_entries as se_policy');
+        applyReadScope(policyReadable, scheduleScope, {
           resourceType: 'schedule_entry',
           action: 'read',
-          adapter: createScheduleEntryWorkItemAdapter('se_authz', tenant),
+          adapter: createScheduleEntryWorkItemAdapter('se_policy', tenant),
+        });
+        // Own clientless entries stay readable whatever the schedule_entry policy says.
+        const readableAdHoc = scopedDb.table('schedule_entries as se_authz').where(function () {
+          whereOwnClientlessScheduleEntry(this, 'se_authz', scheduleScope.subject.userId);
+          this.orWhereIn('se_authz.entry_id', policyReadable.select('se_policy.entry_id'));
         });
         builder.andWhere(function narrowAdHocEntries(this: Knex.QueryBuilder) {
           this.whereNull(`${alias}.work_item_type`)
+            .orWhereNull(`${alias}.work_item_id`)
             .orWhereNot(`${alias}.work_item_type`, 'ad_hoc')
             .orWhereIn(`${alias}.work_item_id`, readableAdHoc.select('se_authz.entry_id'));
         });

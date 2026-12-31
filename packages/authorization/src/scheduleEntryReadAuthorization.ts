@@ -47,9 +47,14 @@ import {
  *      - `interaction`: `interaction:read` policy (plus any derived client-scope rules).
  *      - Other registered client-owned work-item types (`appointment_request`, `opportunity_step`, ...):
  *        derived client-scope predicates resolved via `clientResolvers`.
- *      - Explicit clientless types (no work item, `ad_hoc`, `non_billable_category`) are exempt ONLY
- *        from leg 2 (work-item / derived client predicates), never from leg 1.
+ *      - Explicit clientless types (no work item type, `ad_hoc`, `non_billable_category`) have no
+ *        work item to consult, so leg 2 does not apply to them.
  *      - Unknown/unregistered work-item types or deleted/cross-tenant work items fail closed.
+ *
+ * A user can always read their own clientless entries: one that is clientless by design and has the
+ * subject among its stored assignees passes leg 1 whatever the bundle says. Other people's clientless
+ * entries are decided by leg 1 as usual. A typed entry with no work item id is not clientless and fails
+ * closed.
  *
  * A policy the SQL compiler cannot express falls back to the row facet and fails closed on
  * unsupported constraints — never to "allow".
@@ -197,7 +202,30 @@ export async function createScheduleEntryReadScope(
 }
 
 function isClientlessByDesign(entry: ScheduleEntryRef): boolean {
-  return !entry.work_item_id || !entry.work_item_type || CLIENTLESS_WORK_ITEM_TYPES.includes(entry.work_item_type);
+  return !entry.work_item_type || CLIENTLESS_WORK_ITEM_TYPES.includes(entry.work_item_type);
+}
+
+/**
+ * The SQL form of "this is the user's own clientless entry", for list queries over
+ * `schedule_entries as <alias>` that narrow by the `schedule_entry` policy themselves: OR it with that
+ * narrowing so it cannot hide a user's own entries.
+ */
+export function whereOwnClientlessScheduleEntry(
+  builder: Knex.QueryBuilder,
+  alias: string,
+  userId: string
+): void {
+  builder.where(function ownClientlessEntry(this: Knex.QueryBuilder) {
+    this.where(function clientlessByDesign(this: Knex.QueryBuilder) {
+      this.whereNull(`${alias}.work_item_type`).orWhereIn(`${alias}.work_item_type`, [...CLIENTLESS_WORK_ITEM_TYPES]);
+    }).whereExists(function assignedToUser(this: Knex.QueryBuilder) {
+      this.select(this.client.raw('1'))
+        .from('schedule_entry_assignees as sea_own')
+        .whereRaw('sea_own.tenant = ??', [`${alias}.tenant`])
+        .whereRaw('sea_own.entry_id = ??', [`${alias}.entry_id`])
+        .where('sea_own.user_id', userId);
+    });
+  });
 }
 
 function scheduleEntrySqlAdapter(alias: string, tenant?: string): RelationshipSqlAdapter {
@@ -268,16 +296,20 @@ async function isDirectScheduleEntryReadable(
   entry: ScheduleEntryRef
 ): Promise<boolean> {
   if (!needsDirectScheduleEntryLeg(scope, entry)) return true;
-  if (hasUnsupportedReadConstraint(scope.rules, 'schedule_entry')) return false;
+  const clientless = isClientlessByDesign(entry);
+  const unsupported = hasUnsupportedReadConstraint(scope.rules, 'schedule_entry');
+  if (unsupported && !clientless) return false;
 
   const assigneeRows = (await tenantDb(trx, scope.tenant)
     .scoped('schedule_entry_assignees as sea')
     .builder.where('sea.entry_id', entry.entry_id)
     .select('sea.user_id')) as Array<{ user_id: string }>;
   const assignedUserIds = assigneeRows.map((row) => String(row.user_id));
+  if (clientless && assignedUserIds.includes(scope.subject.userId)) return true;
+  if (unsupported) return false;
 
   const clientId =
-    !isClientlessByDesign(entry) && entry.work_item_id
+    !clientless && entry.work_item_id
       ? await clientResolvers.resolveClient(trx, scope.tenant, 'work_item', entry.work_item_type as string, entry.work_item_id)
       : null;
 
@@ -468,7 +500,20 @@ export async function unreadableScheduleEntryIds(
   // `schedule_entry` restrictions apply to clientless entries and work-item types without a
   // dedicated Leg 2 resource authorizer (dedicated work items evaluate that closed baseline
   // via their own resource policy in Leg 2).
-  const directCandidates = stored.filter((entry) => needsDirectScheduleEntryLeg(scope, entry));
+  let directCandidates = stored.filter((entry) => needsDirectScheduleEntryLeg(scope, entry));
+
+  // The user's own clientless entries pass leg 1 whatever the policy says.
+  const clientlessIds = directCandidates.filter(isClientlessByDesign).map((entry) => entry.entry_id);
+  if (clientlessIds.length > 0) {
+    const ownRows = (await tenantDb(trx, scope.tenant)
+      .scoped('schedule_entry_assignees as sea')
+      .builder.whereIn('sea.entry_id', clientlessIds)
+      .where('sea.user_id', scope.subject.userId)
+      .select('sea.entry_id')) as Array<{ entry_id: string }>;
+    const ownIds = new Set(ownRows.map((row) => row.entry_id));
+    directCandidates = directCandidates.filter((entry) => !ownIds.has(entry.entry_id));
+  }
+
   if (directCandidates.length > 0) {
     if (hasUnsupportedReadConstraint(scope.rules, 'schedule_entry')) {
       directCandidates.forEach((entry) => unreadable.add(entry.entry_id));

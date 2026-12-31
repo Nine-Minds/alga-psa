@@ -101,6 +101,20 @@ describe('unreadableScheduleEntryIds & isScheduleEntryReadable (F011 / F012 / T0
     }
   ) as any;
 
+  /** A database whose assignee lookup answers with `userIds`. */
+  const assigneeDb = (userIds: string[]) => {
+    const rows = userIds.map((user_id) => ({ user_id }));
+    return Object.assign(
+      () => ({
+        where: () => ({
+          where: () => ({ select: async () => rows }),
+          select: async () => rows,
+        }),
+      }),
+      { isTransaction: false }
+    ) as any;
+  };
+
   it('costs no query for an unrestricted reader', async () => {
     const ids = await unreadableScheduleEntryIds(noDb, unrestricted, ['e1']);
     expect(ids.size).toBe(0);
@@ -126,13 +140,17 @@ describe('unreadableScheduleEntryIds & isScheduleEntryReadable (F011 / F012 / T0
       restricted: true,
       requestCache: new RequestLocalAuthorizationCache(),
     };
+    // A typed entry is refused without a query; another user's clientless entry after its assignee lookup.
     expect(
       await isScheduleEntryReadable(noDb, unsupportedScheduleScope, {
         entry_id: 'e1',
-        work_item_type: 'ad_hoc',
-        work_item_id: null,
+        work_item_type: 'appointment_request',
+        work_item_id: 'a1',
       })
     ).toBe(false);
+    const adHoc = { entry_id: 'e1', work_item_type: 'ad_hoc', work_item_id: null };
+    expect(await isScheduleEntryReadable(assigneeDb(['someone-else']), unsupportedScheduleScope, adHoc)).toBe(false);
+    expect(await isScheduleEntryReadable(assigneeDb(['u1']), unsupportedScheduleScope, adHoc)).toBe(true);
 
     const unsupportedTicketScope: ScheduleEntryReadScope = {
       tenant: 't1',
@@ -157,31 +175,33 @@ describe('unreadableScheduleEntryIds & isScheduleEntryReadable (F011 / F012 / T0
     ).toBe(false);
   });
 
-  it('denies clientless entries when a closed bundle does not name schedule_entry (F012 row facet)', async () => {
-    const emptyAssigneeDb = Object.assign(
-      () => ({
-        where: () => ({
-          where: () => ({ select: async () => [] }),
-          select: async () => [],
-        }),
-      }),
-      { isTransaction: false }
-    ) as any;
+  const closedScope = (): ScheduleEntryReadScope => ({
+    tenant: 't1',
+    subject,
+    rules: [rule({ resource: 'document', action: 'read', baseline: 'closed', bundleId: 'b-closed' })],
+    restricted: true,
+    requestCache: new RequestLocalAuthorizationCache(),
+  });
+  const clientlessRefs = [
+    { entry_id: 'e-adhoc', work_item_type: 'ad_hoc', work_item_id: null },
+    { entry_id: 'e-nonbill', work_item_type: 'non_billable_category', work_item_id: null },
+    { entry_id: 'e-none', work_item_type: null, work_item_id: null },
+  ];
 
-    const closedScope: ScheduleEntryReadScope = {
-      tenant: 't1',
-      subject,
-      rules: [rule({ resource: 'document', action: 'read', baseline: 'closed', bundleId: 'b-closed' })],
-      restricted: true,
-      requestCache: new RequestLocalAuthorizationCache(),
-    };
-
-    for (const ref of [
-      { entry_id: 'e-adhoc', work_item_type: 'ad_hoc', work_item_id: null },
-      { entry_id: 'e-nonbill', work_item_type: 'non_billable_category', work_item_id: null },
-      { entry_id: 'e-none', work_item_type: null, work_item_id: null },
-    ]) {
-      expect(await isScheduleEntryReadable(emptyAssigneeDb, closedScope, ref)).toBe(false);
+  it("denies another user's clientless entries when a closed bundle does not name schedule_entry (F012 row facet)", async () => {
+    for (const ref of clientlessRefs) {
+      expect(await isScheduleEntryReadable(assigneeDb(['someone-else']), closedScope(), ref)).toBe(false);
     }
+  });
+
+  it("allows the user's own clientless entries under that bundle", async () => {
+    for (const ref of clientlessRefs) {
+      expect(await isScheduleEntryReadable(assigneeDb(['someone-else', 'u1']), closedScope(), ref)).toBe(true);
+    }
+  });
+
+  it('refuses a typed entry with no work item id, even to its assignee', async () => {
+    const ref = { entry_id: 'e-ticket', work_item_type: 'ticket', work_item_id: null };
+    expect(await isScheduleEntryReadable(assigneeDb(['u1']), closedScope(), ref)).toBe(false);
   });
 });

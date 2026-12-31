@@ -14,6 +14,8 @@ import {
 import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
 import { narrowQueryToReadable, resolveClosedFields } from '@alga-psa/authorization/operationScope';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { applyReadScope, resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
+import { whereOwnClientlessScheduleEntry } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
 import { createInteractionRelationshipSqlAdapter, createProjectRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
 import { resolveSeatAssigneeAudience } from '@alga-psa/shared/lib/humanWork/seatAssigneeAudience';
 import { canReadScheduleEntry } from '../lib/scheduleEntryReadMask';
@@ -769,9 +771,18 @@ export const searchPickerWorkItems = withAuth(async (
           },
           applyClients: polymorphicClientsHook('schedule_entries', 'se', undefined, tenant),
         };
-        await narrowQueryToReadable(db, {
-          tenant, user, resourceType: 'schedule_entry', adapter: adHocAdapter, requestCache,
-        }, adHocQuery);
+        const scheduleScope = await resolveNarrowedReadScope(db, {
+          tenant, user, resourceType: 'schedule_entry', requestCache,
+        });
+        if (scheduleScope) {
+          const policyReadable = tenantScopedDb.table('schedule_entries as se');
+          applyReadScope(policyReadable, scheduleScope, { resourceType: 'schedule_entry', adapter: adHocAdapter });
+          // Own clientless entries stay offered whatever the schedule_entry policy says.
+          adHocQuery.where(function () {
+            whereOwnClientlessScheduleEntry(this, 'se', scheduleScope.subject.userId);
+            this.orWhereIn('se.entry_id', policyReadable.select('se.entry_id'));
+          });
+        }
       }
     }
 
