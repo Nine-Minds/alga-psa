@@ -794,6 +794,102 @@ describe('Quote item catalog-description snapshot', () => {
     expectCarried(await QuoteItem.listByQuoteId(context.db, context.tenantId, revision.quote_id));
   });
 
+  it('TR-6: editing or refreshing a description leaves quantity, prices, tax and the line image untouched (merged with the line-image and tax work)', async () => {
+    const quote = await createQuote('Money and image quote');
+    const productServiceId = await seedCatalogService({
+      service_name: 'Firewall Appliance',
+      item_kind: 'product',
+      default_rate: 125000,
+      description: 'Hardened firewall appliance.',
+    });
+    const item = await createCatalogItem(quote.quote_id, productServiceId, {
+      quantity: 3,
+      unit_price: 125000,
+      is_taxable: true,
+      tax_region: 'US-NY',
+    });
+    // The merged line-image columns: a hidden picture is a state the description write must not disturb.
+    await context.db('quote_items')
+      .where({ tenant: context.tenantId, quote_item_id: item.quote_item_id })
+      .update({ image_hidden: true });
+
+    const guarded = ['quantity', 'unit_price', 'total_price', 'net_amount', 'tax_amount', 'image_document_id', 'image_file_id', 'image_hidden'] as const;
+    const read = async () => context.db('quote_items')
+      .where({ tenant: context.tenantId, quote_item_id: item.quote_item_id })
+      .first();
+    const before = await read();
+    expect(before.image_hidden).toBe(true);
+
+    const edited = await QuoteItem.update(context.db, context.tenantId, item.quote_item_id, {
+      catalog_description: 'Quote-specific appliance wording.',
+    });
+    expect(edited.catalog_description).toBe('Quote-specific appliance wording.');
+    expect(edited.catalog_description_edited).toBe(true);
+    const afterEdit = await read();
+    for (const column of guarded) expect(afterEdit[column]).toEqual(before[column]);
+
+    // Refresh: send the product's current text.
+    const refreshed = await QuoteItem.update(context.db, context.tenantId, item.quote_item_id, {
+      catalog_description: 'Hardened firewall appliance.',
+    });
+    expect(refreshed.catalog_description).toBe('Hardened firewall appliance.');
+    expect(refreshed.catalog_description_edited).toBe(false);
+    const afterRefresh = await read();
+    for (const column of guarded) expect(afterRefresh[column]).toEqual(before[column]);
+  });
+
+  it('TR-7: an edited description and its flag survive create, update, duplicate, create-from-template and revision', async () => {
+    const source = await createQuote('Edited through every path');
+    const serviceId = await seedCatalogService();
+
+    // create: explicit write on a new line.
+    const created = await createCatalogItem(source.quote_id, serviceId, { catalog_description: 'Written on create' });
+    expect([created.catalog_description, created.catalog_description_edited]).toEqual(['Written on create', true]);
+
+    // update: explicit write on an existing line.
+    const other = await createCatalogItem(source.quote_id, serviceId);
+    const updated = await QuoteItem.update(context.db, context.tenantId, other.quote_item_id, {
+      catalog_description: 'Written on update',
+    });
+    expect([updated.catalog_description, updated.catalog_description_edited]).toEqual(['Written on update', true]);
+
+    const expected = [
+      ['Written on create', true],
+      ['Written on update', true],
+    ];
+    const pairs = (items: Array<{ catalog_description?: string | null; catalog_description_edited?: boolean }>) =>
+      items.map((i) => [i.catalog_description, i.catalog_description_edited]);
+    expect(pairs(await QuoteItem.listByQuoteId(context.db, context.tenantId, source.quote_id))).toEqual(expected);
+
+    await context.db('service_catalog')
+      .where({ tenant: context.tenantId, service_id: serviceId })
+      .update({ description: 'Catalog moved on.' });
+
+    const copyInto = async (fromQuoteId: string, toQuoteId: string, fromTemplate = false) => {
+      const items = await QuoteItem.listByQuoteId(context.db, context.tenantId, fromQuoteId);
+      await copyQuoteItemsToQuote(context.db as any, context.tenantId, toQuoteId, items, {
+        createdBy: context.userId,
+        ...(fromTemplate ? { fromTemplate: true } : {}),
+      });
+      return QuoteItem.listByQuoteId(context.db, context.tenantId, toQuoteId);
+    };
+
+    const duplicate = await createQuote('Duplicate');
+    expect(pairs(await copyInto(source.quote_id, duplicate.quote_id))).toEqual(expected);
+
+    const template = await createQuote('Template', true);
+    expect(pairs(await copyInto(source.quote_id, template.quote_id))).toEqual(expected);
+
+    const fromTemplate = await createQuote('From template');
+    expect(pairs(await copyInto(template.quote_id, fromTemplate.quote_id, true))).toEqual(expected);
+
+    await context.db('quotes')
+      .where({ tenant: context.tenantId, quote_id: source.quote_id })
+      .update({ status: 'sent' });
+    const revision = await Quote.createRevision(context.db, context.tenantId, source.quote_id, context.userId);
+    expect(pairs(await QuoteItem.listByQuoteId(context.db, context.tenantId, revision.quote_id))).toEqual(expected);
+  });
+
   it('T008: seeded standard templates are updated additively and tenant custom ASTs are untouched', async () => {
     const standardRows = await context.db('standard_quote_document_templates')
       .whereIn('standard_quote_document_template_code', [
