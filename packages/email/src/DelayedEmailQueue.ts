@@ -131,8 +131,8 @@ export interface DelayedEmailDispatch {
   accepted?: PdfDeliveryReceipt;
   settlement?: PdfDeliveryIdentity;
   immediate?: boolean;
-  /** Take an irreversible dispatch claim immediately before transport. */
-  beginDispatch(): Promise<boolean>;
+  /** Claim Redis dispatch coordination. Reclaiming requires a locked queued journal row. */
+  beginDispatch(reclaimQueued?: boolean): Promise<boolean>;
   /** Retain cleanup work after a definitive refusal, even if the provider was called. */
   beginFailureSettlement(exhausted?: boolean): Promise<boolean>;
   beginAcceptedSettlement(receipt: PdfDeliveryReceipt): Promise<boolean>;
@@ -170,8 +170,10 @@ const UPDATE_RESERVED_EMAIL = `
   local score = redis.call('ZSCORE', KEYS[1], ARGV[1])
   if ARGV[3] ~= '' and (not score or tonumber(score) > tonumber(ARGV[3])) then return 0 end
   if KEYS[4] and ARGV[7] == 'claim' then
-    if redis.call('EXISTS', KEYS[4]) == 1 then return -2 end
-    redis.call('SET', KEYS[4], ARGV[1] .. '|' .. ARGV[10])
+    local owner = redis.call('GET', KEYS[4])
+    local suffix = '|' .. ARGV[10]
+    if owner and not (ARGV[11] == 'queued' and string.sub(owner, -#suffix) == suffix) then return -2 end
+    redis.call('SET', KEYS[4], ARGV[1] .. suffix)
   end
   if ARGV[4] == '' then
     redis.call('ZREM', KEYS[1], ARGV[1])
@@ -633,7 +635,10 @@ export class DelayedEmailQueue {
     if (created !== 1) {
       const previous = await withTimeout(this.redis!.get(this.getDataKey(id)), this.config.redisTimeoutMs, 'read PDF dispatch claim');
       const state = this.pdfOperationState(previous);
-      return { existing: state?.status ?? 'unconfirmed', existingAttemptId: state?.attemptId } as const;
+      return {
+        existing: state?.status ?? 'unconfirmed', existingAttemptId: state?.attemptId,
+        matchesOperation: Boolean(operationId && state),
+      } as const;
     }
     const retain = async (result: 'failed' | PdfDeliveryReceipt) => {
       const pending = JSON.stringify(result === 'failed'
@@ -661,14 +666,28 @@ export class DelayedEmailQueue {
     return { retain, finish, retry };
   }
 
-  async hasQueuedPdf(id: string) {
-    if (!this.redis) throw new Error('PDF delivery queue is unavailable');
-    return await withTimeout(this.redis.get(this.getDataKey(id)),
-      this.config.redisTimeoutMs, 'check queued PDF delivery') !== null;
-  }
-
+  /** Repair a queued entry while its PostgreSQL attempt is locked in queued state. */
   async restoreQueuedPdf(entry: DelayedEmailEntry) {
-    await this.evalReservedEmail(ENQUEUE_RESERVED_EMAIL, entry.id, [String(Date.now()), JSON.stringify(entry)]);
+    const reservation = entry.params.invoicePdfReservation;
+    if (!reservation) throw new Error('A queued PDF reservation is required');
+
+    await this.evalReservedEmail(`
+      local owner = redis.call('GET', KEYS[4])
+      local suffix = '|' .. ARGV[4]
+      local ownsDispatch = owner and string.sub(owner, -#suffix) == suffix
+      local current = redis.call('GET', KEYS[2])
+      if current then
+        local entry = cjson.decode(current)
+        local identity = entry.settlement or entry.params.invoicePdfReservation
+        if not identity or identity.attemptId ~= ARGV[4] then return 0 end
+        if entry.accepted or entry.failureSettlementPending then return 0 end
+        if not ownsDispatch and not entry.unconfirmed and redis.call('ZSCORE', KEYS[1], ARGV[1]) then return 0 end
+      end
+      if ownsDispatch then redis.call('DEL', KEYS[4]) end
+      redis.call('SET', KEYS[2], ARGV[3])
+      redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])
+      return 1
+    `, entry.id, [String(Date.now()), JSON.stringify(entry), reservation.attemptId], reservation.generationKey, true);
   }
 
   /** Remove only Redis state owned by a PostgreSQL terminal attempt. */
@@ -777,10 +796,10 @@ export class DelayedEmailQueue {
         accepted,
         settlement: entry.settlement,
         immediate: entry.immediate,
-        beginDispatch: async () => {
+        beginDispatch: async (reclaimQueued) => {
           if (dispatchStarted || failureSettlementPending || accepted || entry.immediate || entry.unconfirmed) return false;
           const claimed = await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [
-            currentValue, '', tracksProgress ? String(Date.now() + 2 * this.config.sendTimeoutMs) : '', dispatchClaim, '', 'claim', '', '', reservation?.attemptId ?? '',
+            currentValue, '', tracksProgress ? String(Date.now() + 2 * this.config.sendTimeoutMs) : '', dispatchClaim, '', 'claim', '', '', reservation?.attemptId ?? '', reclaimQueued ? 'queued' : '',
           ], reservation?.generationKey, true);
           if (claimed === -2) throw new Error('Another delivery is awaiting reconciliation');
           dispatchStarted = claimed === 1;

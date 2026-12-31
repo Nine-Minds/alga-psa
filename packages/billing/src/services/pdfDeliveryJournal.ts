@@ -61,7 +61,11 @@ export function beginPdfAttempt(
     const jobOperation = !cleanupOnly && job?.operationId !== operationId ? job?.operationId : undefined;
     if (jobOperation) {
       const existing = await operations.clone().where({ operation_id: jobOperation }).first('attempt_id');
-      if (existing) return table.where({ attempt_id: existing.attempt_id }).first();
+      if (existing) {
+        const attempt = await table.where({ attempt_id: existing.attempt_id }).first();
+        if (!attempt) throw new Error('PDF delivery operation has no journal attempt');
+        return { attempt, replay: true };
+      }
     }
     const next = nextPdfRecovery();
     const [created] = await table.clone().insert({
@@ -83,12 +87,13 @@ export function beginPdfAttempt(
       }
       return undefined;
     }
+    const matchingOperation = operationId && await table.clone().where({ operation_id: operationId }).first();
+    if (matchingOperation) return { attempt: matchingOperation, replay: true };
     const previous = await table.clone().where({ attempt_id: attemptId }).first()
-      ?? (operationId ? await table.clone().where({ operation_id: operationId }).first() : undefined)
       ?? await table.clone().where({ generation_key: generationKey, cleanup_only: false })
         .whereIn('state', ['dispatching', 'uncertain', 'accepting', 'refusing']).first();
     if (!previous) throw new Error('PDF delivery claim changed while acquiring it');
-    return previous;
+    return { attempt: previous, replay: false };
   }));
 }
 
@@ -129,7 +134,8 @@ export function retainQueuedPdf(entry: DelayedEmailEntry, readyAt: number) {
   };
   return withPdfJournal(entry.tenantId, async (knex) => {
     const updated = await pdfAttempts(knex, entry.tenantId).where({ attempt_id: reservation.attemptId })
-      .whereIn('state', ['dispatching', 'queued']).update({
+      .where((claim) => claim.where('state', 'queued').orWhere({ state: 'dispatching', immediate: true }))
+      .update({
         state: 'queued', immediate: false, queued_entry: queuedEntry,
         next_recovery_at: new Date(readyAt + RECOVERY_LEASE_MS),
         lease_until: new Date(readyAt + RECOVERY_LEASE_MS),
@@ -141,27 +147,35 @@ export function retainQueuedPdf(entry: DelayedEmailEntry, readyAt: number) {
 export function queuePdfAttempt(reservation: PdfDeliveryIdentity) {
   return withPdfJournal(reservation.tenant, async (knex) => {
     const next = nextPdfRecovery();
-    await pdfAttempts(knex, reservation.tenant).where({ attempt_id: reservation.attemptId, state: 'dispatching' })
+    // A ready worker can claim the durable entry before the enqueue caller returns.
+    await pdfAttempts(knex, reservation.tenant)
+      .where({ attempt_id: reservation.attemptId, state: 'dispatching', immediate: true })
       .update({ state: 'queued', immediate: false, lease_until: next, next_recovery_at: next });
   });
 }
 
-export async function beginDelayedPdfAttempt(reservation: PdfDeliveryIdentity) {
+export async function beginDelayedPdfAttempt(
+  reservation: PdfDeliveryIdentity,
+  claimDispatch: (reclaimQueued: boolean) => Promise<boolean>,
+) {
   const { tenant, attemptId } = reservation;
-  const existing = await withPdfJournal(tenant, async (knex) => {
-    const table = pdfAttempts(knex, tenant).where({ attempt_id: attemptId });
+  const existing = await withPdfJournal(tenant, (knex) => knex.transaction(async (trx) => {
+    const table = pdfAttempts(trx, tenant).where({ attempt_id: attemptId });
+    const attempt = await table.clone().forUpdate().first('state');
+    if (!attempt) return undefined;
+    // Recovery takes the same row lock before repairing Redis. A queued row
+    // proves transport could not start even if a Redis claim survived rollback.
+    if (attempt.state !== 'queued' || !await claimDispatch(true)) return false;
     const next = nextPdfRecovery();
-    const updated = await table.clone().where({ state: 'queued' })
-      .update({ state: 'dispatching', immediate: false, queued_entry: null, lease_until: next, next_recovery_at: next })
-      .returning('attempt_id');
-    if (updated.length) return true;
-    if (await table.first('attempt_id')) return false;
-    return undefined;
-  });
+    await table.update({
+      state: 'dispatching', immediate: false, queued_entry: null, lease_until: next, next_recovery_at: next,
+    });
+    return true;
+  }));
   if (existing !== undefined) return existing;
   // Adopt a queued message from before the migration before invoking transport.
   const operation = 'invoiceId' in reservation ? reservation.operationId : undefined;
-  return !await beginPdfAttempt(reservation, operation, false, false);
+  return await claimDispatch(false) && !await beginPdfAttempt(reservation, operation, false, false);
 }
 
 export async function duePdfAttempts() {

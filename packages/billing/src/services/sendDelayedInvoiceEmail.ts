@@ -31,7 +31,7 @@ export async function sendDelayedEmail(
       throw new GeneratedPdfIntegrityError();
     }
     if (dispatch.unconfirmed) {
-      await recordScheduledPdfOutcome(identity, 'unconfirmed');
+      if (attempt?.state !== 'queued') await recordScheduledPdfOutcome(identity, 'unconfirmed');
     } else {
       await retainPdfOutcome(identity, dispatch.accepted ?? 'failed', dispatch.immediate === true,
         dispatch.failureReason === 'preflight');
@@ -119,8 +119,8 @@ export async function sendDelayedEmail(
     let result: EmailSendResult;
     try {
       result = await send(async () => {
-        if (dispatch && !await dispatch.beginDispatch()) return false;
-        providerStarted = await beginDelayedPdfAttempt(reservation);
+        providerStarted = await beginDelayedPdfAttempt(reservation,
+          (reclaimQueued) => dispatch?.beginDispatch(reclaimQueued) ?? Promise.resolve(true));
         return providerStarted;
       }, observe);
     } catch (error) {

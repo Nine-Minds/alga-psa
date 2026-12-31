@@ -230,6 +230,10 @@ export const emailSalesOrderConfirmation = withAuth(
         }, undefined, observe),
       );
     } catch (error) {
+      if (error instanceof PendingPdfDeliveryError) return {
+        success: false, recipients, retryable: false,
+        error: t('salesOrders.errors.emailPreviousDeliveryPending', error.message),
+      };
       const metadata = (error as { metadata?: Record<string, unknown> } | null)?.metadata;
       console.error('[salesOrderDocument] Confirmation email failed:', error);
       result = { success: false, metadata };

@@ -922,6 +922,148 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     return render;
   }
 
+  it.runIf(Boolean(redisUrl)).each(['dispatch write', 'enqueue acknowledgement'] as const)(
+    'recovers the same queued PDF after a failed %s without duplicating delivery',
+    async (fault) => {
+      const fixture = await invoiceDeliveryFixture(`RECOVER-QUEUED-${fault.toUpperCase().replaceAll(' ', '-')}`);
+      mockInvoiceDeliveryRender(() => 'Reserved queued PDF');
+      const worker = await freshDeliveryWorker();
+      const provider = vi.fn();
+      let reservedParams!: BaseEmailParams;
+      sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+        reservedParams = params;
+        await worker.enqueue(TENANT, params);
+        if (fault === 'enqueue acknowledgement') await redis.disconnect();
+        return { success: true, queued: true };
+      }).mockImplementation(async (params, begin, observe) => {
+        if (!await begin()) return { success: false, metadata: { definitelyNotSent: true, errorCode: 'DISPATCH_CLAIM_LOST' } };
+        provider(params);
+        const receipt = { success: true, providerMessageId: 'queued-recovery-accepted' };
+        await observe(receipt);
+        return receipt;
+      });
+      try {
+        await expect(fixture.deliver('immediate')).resolves.toMatchObject({ pendingCount: 1 });
+      } finally {
+        if (!redis.isOpen) await redis.connect();
+      }
+
+      const identity = reservedParams.invoicePdfReservation!;
+      const attempt = () => db('pdf_delivery_attempts').where({ tenant: TENANT, attempt_id: identity.attemptId });
+      const dispatchKey = `alga-psa:email-ratelimit:dispatch:${identity.generationKey}`;
+      expect(await attempt().first()).toMatchObject({ state: 'queued' });
+      if (fault === 'dispatch write') {
+        const constraint = 'fixture_fail_queued_dispatch';
+        await db.raw("ALTER TABLE pdf_delivery_attempts ADD CONSTRAINT ?? CHECK (state <> 'dispatching') NOT VALID", [constraint]);
+        try {
+          expect(await worker.processReady()).toBe(0);
+          expect(await attempt().first()).toMatchObject({ state: 'queued' });
+        } finally {
+          await db.raw('ALTER TABLE pdf_delivery_attempts DROP CONSTRAINT ??', [constraint]);
+        }
+      }
+      expect(await redis.get(dispatchKey)).toMatch(new RegExp(`\\|${identity.attemptId}$`));
+      expect(provider).not.toHaveBeenCalled();
+      if (fault === 'enqueue acknowledgement') {
+        // A ready retry can run before the journal's next recovery sweep.
+        expect(await worker.processReady()).toBe(1);
+      }
+
+      for (let sweep = 0; sweep < 3; sweep++) {
+        const restarted = await freshDeliveryWorker();
+        await attempt().where('state', 'queued').update({ next_recovery_at: new Date(0) });
+        await restarted.processReady();
+      }
+      expect(provider).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        attachments: reservedParams.attachments,
+      }));
+      expect(await attempt().first()).toMatchObject({
+        state: 'accepted', receipt: { providerMessageId: 'queued-recovery-accepted' },
+        reservation: { documentId: identity.documentId, fileId: identity.fileId, sha256: identity.sha256 },
+      });
+      expect(await fixture.doc()).toMatchObject({
+        document_id: identity.documentId, file_id: identity.fileId, generation_sha256: identity.sha256,
+        is_client_visible: true, invoice_delivery_attempts: [],
+      });
+      expect(await redis.get(dispatchKey)).toBeNull();
+    }, 45_000,
+  );
+
+  it.runIf(Boolean(redisUrl))('keeps a claimed delayed dispatch when the enqueue caller returns', async () => {
+    const fixture = await invoiceDeliveryFixture('QUEUE-DISPATCH-OVERLAP');
+    mockInvoiceDeliveryRender(() => 'Reserved PDF during enqueue overlap');
+    const worker = await freshDeliveryWorker();
+    const provider = vi.fn();
+    const started = Promise.withResolvers<void>();
+    const complete = Promise.withResolvers<void>();
+    let processing: Promise<number> | undefined;
+    sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+      await worker.enqueue(TENANT, params);
+      processing = worker.processReady();
+      await Promise.race([started.promise, processing.then(() => { throw new Error('Queued provider did not start'); })]);
+      return { success: true, queued: true };
+    }).mockImplementation(async (params, begin, observe) => {
+      if (!await begin()) return { success: false, metadata: { definitelyNotSent: true, errorCode: 'DISPATCH_CLAIM_LOST' } };
+      provider(params);
+      started.resolve();
+      await complete.promise;
+      const receipt = { success: true, providerMessageId: 'overlapping-queue-accepted' };
+      await observe(receipt);
+      return receipt;
+    });
+    const journal = () => db('pdf_delivery_attempts').where({
+      tenant: TENANT, attempt_id: sendEmail.mock.calls[0][0].invoicePdfReservation.attemptId,
+    });
+    try {
+      await expect(fixture.deliver('immediate')).resolves.toMatchObject({ pendingCount: 1 });
+      expect(await journal().first()).toMatchObject({ state: 'dispatching', immediate: false, queued_entry: null });
+    } finally {
+      complete.resolve();
+      await processing;
+    }
+    expect(await journal().first()).toMatchObject({ state: 'accepted' });
+    expect(await worker.processReady()).toBe(0);
+    expect(provider).toHaveBeenCalledOnce();
+  }, 45_000);
+
+  it.runIf(Boolean(redisUrl))('blocks an unrelated scheduled send while the same PDF is being published', async () => {
+    const fixture = await invoiceDeliveryFixture('UNRELATED-SAME-PDF');
+    mockInvoiceDeliveryRender(() => 'Same PDF, different send');
+    const publish = vi.spyOn(pdfGeneration, 'publishPdfAttachment').mockRejectedValueOnce(new Error('temporary filing outage'));
+    onTestFinished(() => { publish.mockRestore(); });
+    sendEmail.mockResolvedValueOnce({ success: true });
+    await expect(fixture.deliver('immediate')).resolves.toMatchObject({
+      successCount: 1, results: [{ finalizationPending: true }],
+    });
+    const original = sendEmail.mock.calls[0][0].invoicePdfReservation!;
+    const journal = () => db('pdf_delivery_attempts').where({ tenant: TENANT, attempt_id: original.attemptId });
+    expect(await journal().first()).toMatchObject({ state: 'accepting', jobs: {} });
+
+    const executionId = randomUUID();
+    await expect(fixture.deliver('background', executionId)).rejects.toThrow('Resolve the previous delivery');
+    expect(updateJobStatus).toHaveBeenCalledWith(fixture.jobId, 'failed', expect.objectContaining({
+      deliverySummary: expect.objectContaining({
+        successCount: 0, failureCount: 1, pendingCount: 0, uncertainCount: 0,
+        results: [expect.objectContaining({ status: 'failed', guidance: 'previousDeliveryPending' })],
+      }),
+    }));
+    expect(await journal().first()).toMatchObject({ state: 'accepting', jobs: {} });
+    expect(await db('pdf_delivery_job_operations').where({ tenant: TENANT, attempt_id: original.attemptId })).toEqual([]);
+    expect(await fixture.doc()).toMatchObject({ invoice_delivery_attempts: [original.attemptId] });
+    expect(sendEmail).toHaveBeenCalledOnce();
+
+    await journal().update({ next_recovery_at: new Date(0) });
+    const restarted = await freshDeliveryWorker();
+    await restarted.processReady();
+    expect(await journal().first()).toMatchObject({ state: 'accepted' });
+    sendEmail.mockResolvedValueOnce({ success: true });
+    await expect(fixture.deliver('background', executionId)).resolves.toMatchObject({ successCount: 1 });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    expect(sendEmail.mock.calls[1][0].invoicePdfReservation.attemptId).not.toBe(original.attemptId);
+    await expect(fixture.deliver('background', executionId)).resolves.toMatchObject({ successCount: 1 });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+  }, 45_000);
+
   async function expectFailedInvoiceDelivery(
     fixture: Awaited<ReturnType<typeof invoiceDeliveryFixture>>,
     path: 'immediate' | 'background',
@@ -1062,7 +1204,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await expectFailedInvoiceDelivery(fixture, path, 'Failed to send invoice email');
       expect(sendEmail).toHaveBeenCalledTimes(2);
     } else {
-      await expect(fixture.deliver(path)).resolves.toMatchObject({ uncertainCount: 1, failureCount: 0 });
+      await expect(fixture.deliver(path)).rejects.toThrow('Resolve the previous delivery');
       expect(sendEmail).toHaveBeenCalledTimes(1);
     }
     expect(await doc()).toMatchObject({
@@ -1373,7 +1515,10 @@ describe.skipIf(!url)('generated document DB provenance', () => {
           deliverySummary: { successCount: 1, results: [{ status: 'sent', manualReconciliationReference: attemptId }] },
         });
       }
-      await expect(deliver('immediate')).resolves.toMatchObject({ uncertainCount: 1 });
+      await expect(deliver('immediate')).resolves.toMatchObject({
+        failureCount: 1, uncertainCount: 0,
+        results: [{ success: false, guidance: 'previousDeliveryPending' }],
+      });
       expect((await doc()).invoice_delivery_attempts).toEqual([attemptId]);
       expect(await storage.download(original.storage_path)).toEqual(sendEmail.mock.calls[0][0].attachments[0].content);
       expect(sendEmail).toHaveBeenCalledTimes(1);

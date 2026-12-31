@@ -4,7 +4,7 @@ import {
   DelayedEmailQueue, type EmailSendResult, type PdfDeliveryIdentity, type PdfDeliveryReceipt, type PdfProviderResult, type PdfDeliveryRecovery,
 } from '@alga-psa/email';
 import {
-  GeneratedPdfIntegrityError, isDefinitivelyUnsent, publishPdfAttachment, readGeneratedPdfForDelivery, releasePdfAttempt,
+  GeneratedPdfIntegrityError, isDefinitivelyUnsent, PendingPdfDeliveryError, publishPdfAttachment, readGeneratedPdfForDelivery, releasePdfAttempt,
 } from './pdfGenerationService';
 import { recordInvoiceDeliverySettlement } from '@alga-psa/jobs/lib/invoiceEmailDeliveryProgress';
 import { createKnexAlgaPaySyncStore } from './algapay/syncStore';
@@ -213,18 +213,22 @@ export const pdfDeliveryRecovery: PdfDeliveryRecovery = {
           await clearSettledPdfClaim(queue, attempt);
         } else if (attempt.state === 'queued' && attempt.queued_entry) {
           const entry = attempt.queued_entry;
-          if (!await queue.hasQueuedPdf(entry.id)) {
-            const [attachment] = entry.params.attachments ?? [];
-            if (!attachment) throw new GeneratedPdfIntegrityError();
-            const content = await runWithTenant(attempt.tenant, () => readGeneratedPdfForDelivery({
-              document_id: attempt.reservation.documentId, file_id: attempt.reservation.fileId,
-              mime_type: 'application/pdf', generation_sha256: attempt.reservation.sha256,
-            }));
-            await queue.restoreQueuedPdf({
-              ...entry,
-              params: { ...entry.params, attachments: [{ ...attachment, content }] },
-            });
-          }
+          const [attachment] = entry.params.attachments ?? [];
+          if (!attachment) throw new GeneratedPdfIntegrityError();
+          const content = await runWithTenant(attempt.tenant, () => readGeneratedPdfForDelivery({
+            document_id: attempt.reservation.documentId, file_id: attempt.reservation.fileId,
+            mime_type: 'application/pdf', generation_sha256: attempt.reservation.sha256,
+          }));
+          await withPdfJournal(attempt.tenant, (knex) => knex.transaction(async (trx) => {
+            const current = await pdfAttempts(trx, attempt.tenant)
+              .where({ attempt_id: attempt.attempt_id, state: 'queued' }).forUpdate().first('queued_entry');
+            if (current?.queued_entry?.id === entry.id) {
+              await queue.restoreQueuedPdf({
+                ...entry,
+                params: { ...entry.params, attachments: [{ ...attachment, content }] },
+              });
+            }
+          }));
         } else if (attempt.state === 'accepting' || attempt.state === 'refusing') {
           await settlePdfDelivery(attempt.reservation, attempt.receipt ?? 'failed', attempt.immediate,
             attempt.failure_reason === 'preflight');
@@ -299,15 +303,17 @@ export async function sendPreparedPdfAttachment(
     await clearSettledPdfClaims(queue, reservation.tenant, reservation.generationKey).catch(() => undefined);
     const existing = await beginPdfAttempt(reservation, operationId, cleanupOnly);
     if (existing) {
-      if (existing.attempt_id !== reservation.attemptId && !cleanupOnly) {
+      if (existing.attempt.attempt_id !== reservation.attemptId && !cleanupOnly) {
         await sendPreparedPdfAttachment(reservation, async () => ({
           success: false, metadata: { definitelyNotSent: true },
         }), undefined, true);
       }
-      return replayAttempt(existing);
+      if (existing.replay) return replayAttempt(existing.attempt);
+      throw new PendingPdfDeliveryError();
     }
     claim = await queue.beginImmediatePdfDelivery(reservation, operationId, cleanupOnly);
   } catch (error) {
+    if (error instanceof PendingPdfDeliveryError) throw error;
     try {
       if (await retainPdfOutcome(reservation, 'failed', true)) await settlePdfDelivery(reservation, 'failed', true);
       else await releaseUnsent();
@@ -323,7 +329,8 @@ export async function sendPreparedPdfAttachment(
     await settlePdfDelivery(reservation, 'failed', true);
     await withPdfJournal(reservation.tenant, (knex) => pdfAttempts(knex, reservation.tenant)
       .where({ attempt_id: reservation.attemptId }).update({ operation_id: null }));
-    return replayPdfOutcome(claim.existing === 'refusal-cleanup' ? 'failed' : claim.existing, claim.existingAttemptId);
+    if (!('matchesOperation' in claim && claim.matchesOperation)) throw new PendingPdfDeliveryError();
+    return replayPdfOutcome(claim.existing, claim.existingAttemptId);
   }
 
   let terminal: 'failed' | PdfDeliveryReceipt | undefined;
