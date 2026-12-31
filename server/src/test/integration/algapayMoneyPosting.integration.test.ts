@@ -2896,6 +2896,100 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
   }, 60_000);
 
+  it.each(['verified', 'unavailable', 'conflicting', 'deleted-observation'] as const)(
+    'T025 revalidates a repaired same-owner mapping (%s)', async proof => {
+      const f = await reconciliationFixture('split');
+      const [, credit] = f.operations;
+      await f.run();
+      expect(await f.state(credit)).toMatchObject({ state: 'synced' });
+      const writes = [...f.writes];
+      const note = f.remote.get(credit.algapay_effect_id!)!;
+      const mapping = () => db('tenant_external_entity_mappings').where({
+        tenant: f.tenant, integration_type: f.scope.adapterType, external_realm_id: f.scope.targetRealm,
+        alga_entity_type: 'algapay_adjustment_effect', external_entity_id: note.remoteId,
+      });
+      const original = await mapping().first('alga_entity_id', 'metadata');
+      const metadata = { ...original.metadata };
+      delete metadata.organisationId;
+      await mapping().update({ alga_entity_id: randomUUID(), metadata });
+
+      const change = {
+        entityType: note.entityType, externalId: note.remoteId, deleted: false,
+        syncToken: note.version, adjustmentReference: note.reference,
+      } satisfies AccountingExternalChange;
+      expect(await filterAdjustmentEchoes(f.scope, [change])).toEqual([]);
+      const row = () => f.rows().where({ op_id: credit.op_id }).first();
+      const [dispute] = (await row()).pending_inbound;
+      expect(dispute).toMatchObject({
+        reference: note.reference, version: note.version,
+        ownershipConflict: { mappedOperationIds: [], referenceOperationId: credit.op_id },
+      });
+
+      const corrected = { ...note, version: '2' };
+      f.remote.set(note.reference, corrected);
+      await f.run();
+      expect((await row()).pending_inbound).toEqual([dispute]);
+      await mapping().update(original);
+      const echo = { ...change, syncToken: corrected.version };
+      if (proof === 'deleted-observation') {
+        expect(await filterAdjustmentEchoes(f.scope, [{ ...echo, deleted: true }])).toEqual([]);
+      }
+      expect(await filterAdjustmentEchoes(f.scope, [echo])).toEqual([]);
+      const before = await row();
+      const provider: AdjustmentAccountingProvider = {
+        ...f.provider,
+        lookup: async request => {
+          if (request.reference !== note.reference) return f.provider.lookup(request);
+          if (proof === 'unavailable') return { kind: 'unavailable' };
+          if (proof === 'conflicting') {
+            return { kind: 'found', record: { ...corrected, binding: { ...corrected.binding, organisationId: 'other-company' } } };
+          }
+          return f.provider.lookup(request);
+        },
+      };
+      const economics = f.observedAmounts.get(credit.op_id)!;
+      if (proof === 'verified') economics.remainingCreditMinor -= 1;
+      await Promise.all([f.run(db, provider), f.run(db, provider)]);
+      const after = await row();
+      const journal = await db('algapay_accounting_evidence').where({
+        tenant: f.tenant, op_id: credit.op_id, kind: 'inbound_ownership_verified',
+      });
+      if (proof === 'unavailable' || proof === 'conflicting') {
+        expect(after).toMatchObject({
+          state: 'review', reason: 'inbound_adjustment_identity_conflict', pending_inbound: before.pending_inbound,
+        });
+        expect(journal).toHaveLength(0);
+        expect((await mapping().first('metadata')).metadata.syncToken).toBe(note.version);
+      } else {
+        expect(journal).toMatchObject([{ evidence: {
+          inbound: [dispute, expect.objectContaining({ deleted: false, version: corrected.version })],
+          mapped: { kind: 'found', record: corrected },
+        } }]);
+        expect((await mapping().first('metadata')).metadata.syncToken).toBe(corrected.version);
+        if (proof === 'verified') {
+          expect(after).toMatchObject({
+            state: 'review', reason: 'accounting_economics_mismatch', pending_inbound: [],
+            evidence: { differences: [expect.objectContaining({ field: 'remainingCreditMinor' })] },
+          });
+          economics.remainingCreditMinor += 1;
+          await f.run();
+          expect(await f.state(credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+        } else {
+          expect(after).toMatchObject({
+            state: 'review', reason: 'provider_observation_not_confirmed',
+            pending_inbound: [expect.objectContaining({ deleted: true, version: corrected.version })],
+          });
+        }
+      }
+      expect(f.writes).toEqual(writes);
+      captureReconciliationEvidence({
+        scenario: 'repaired same owner', proof, writesBefore: writes.length, writesAfter: f.writes.length,
+        pendingBefore: before.pending_inbound.length, pendingAfter: after.pending_inbound.length,
+        afterProof: after.reason, state: (await row()).state,
+      });
+    }, 60_000,
+  );
+
   it.each(['verified', 'conflicting', 'mixed-reference'] as const)('T025 recovers an accepted cash note after an early %s echo', async echoKind => {
     const f = await reconciliationFixture('split', 'xero');
     const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;

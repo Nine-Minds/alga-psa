@@ -711,7 +711,7 @@ async function readOwnershipProof(
   const binding = bindingFor(operation);
   if (!binding || !issue.destination || binding.tenantId !== issue.destination.tenantId ||
     binding.adapterType !== issue.destination.adapterType || binding.organisationId !== issue.destination.organisationId) return;
-  const readLocal = async (knex: Knex) => {
+  const readLocal = async (knex: Knex, lockMapping = false) => {
     const work = await workFor({ ...scope, knex, targetRealm: binding.targetRealm }, operation, reader, provider.cashNoteRefund);
     const records = await recordsFor(knex, operation, binding, work);
     if (!records) return;
@@ -720,7 +720,8 @@ async function readOwnershipProof(
     if (!step || step.state !== 'ready') return;
     const request = requestFor(operation, binding, step);
     const saved = records.find(record => record.reference === step.reference && record.step === step.step);
-    const mappings = await stepMappings(knex, request);
+    const query = stepMappings(knex, request);
+    const mappings = await (lockMapping ? query.forUpdate() : query);
     if (mappings.length > 1) return;
     return { step, request, saved, mappings };
   };
@@ -737,7 +738,7 @@ async function readOwnershipProof(
     if (role === 'mapped' ? !disputedIdentity || record.version === issue.version : disputedIdentity) return;
   } else if (role !== 'reference' || result.kind !== 'absent' || !identityMatches(result, local.request) ||
     local.saved || local.mappings.length || local.step.linkedCreditNoteId) return;
-  return { result, unchanged: async (knex: Knex) => isDeepStrictEqual(local, await readLocal(knex)) };
+  return { result, unchanged: async (knex: Knex, lockMapping = false) => isDeepStrictEqual(local, await readLocal(knex, lockMapping)) };
 }
 
 async function revalidateOwnershipConflicts(
@@ -769,11 +770,14 @@ async function revalidateOwnershipConflicts(
       if (mappedIds.length !== 1) continue;
       const mappedOwner = await db.table<AccountingSyncOperation>('accounting_sync_operations')
         .where({ op_id: mappedIds[0], adapter_type: scope.adapterType }).first();
-      if (!mappedOwner || mappedOwner.op_id === referenceOwner.op_id) continue;
+      if (!mappedOwner) continue;
+      const sameOwner = mappedOwner.op_id === referenceOwner.op_id;
+      if (sameOwner && (!orphaned || issue.deleted)) continue;
       // Keep the corrected observation available for two-sided verification.
       // A mapped owner discovered from the durable step has no conflict row of its own yet.
-      if (orphaned) orphanHolds.set(issue, mappedOwner.op_id);
-      const owners = [referenceOwner, mappedOwner].sort((a, b) => a.op_id.localeCompare(b.op_id));
+      if (orphaned && !sameOwner) orphanHolds.set(issue, mappedOwner.op_id);
+      const owners = sameOwner ? [referenceOwner] :
+        [referenceOwner, mappedOwner].sort((a, b) => a.op_id.localeCompare(b.op_id));
       const rows: (ReconciliationRow | undefined)[] = await Promise.all(owners.map(owner =>
         context(scope.knex, owner).row().first()));
       if (owners.some((owner, index) => (!orphaned || owner.op_id === referenceOwner.op_id) &&
@@ -782,11 +786,14 @@ async function revalidateOwnershipConflicts(
       const localReader = async () => connections;
       const [mapped, reference] = await Promise.all([
         readOwnershipProof(scope, mappedOwner, issue, localReader, provider, 'mapped'),
-        readOwnershipProof(scope, referenceOwner, issue, localReader, provider, 'reference'),
+        sameOwner ? undefined : readOwnershipProof(scope, referenceOwner, issue, localReader, provider, 'reference'),
       ]);
-      if (mapped?.result.kind !== 'found' || !reference) continue;
+      if (mapped?.result.kind !== 'found' || (!sameOwner && !reference)) continue;
       const corrected = mapped.result.record;
-      const mappedRow = rows[owners.indexOf(mappedOwner)];
+      // For a repaired same-owner orphan, the mapped lookup must also attest
+      // the exact disputed reference. A different step of this operation is insufficient.
+      if (sameOwner && corrected.reference !== issue.reference) continue;
+      const mappedRow = rows[owners.findIndex(owner => owner.op_id === mappedOwner.op_id)];
       // Require the provider read and the corrected attestation to agree. A
       // lookup returning an older, previously mapped record is insufficient.
       if (!mappedRow?.pending_inbound.some(pending => !pending.deleted && pending.version === corrected.version &&
@@ -796,7 +803,7 @@ async function revalidateOwnershipConflicts(
         const current: ReconciliationRow[] = [];
         for (const owner of owners) current.push(await lockedRow(trx, owner));
         if (current.some((row, index) => row.leased || row.revision !== rows[index]?.revision) ||
-          !await mapped.unchanged(trx) || !await reference.unchanged(trx)) return;
+          !await mapped.unchanged(trx, sameOwner) || (reference && !await reference.unchanged(trx))) return;
         await updateEchoVersions(trx, [corrected]);
         for (const [index, owner] of owners.entries()) {
           const ctx = context(trx, owner);
@@ -804,14 +811,14 @@ async function revalidateOwnershipConflicts(
             isDeepStrictEqual(pending, issue) ||
             // A replay after the orphaned mapping is repaired can identify
             // both owners. Only the same observation is superseded by proof.
-            (owner.op_id === referenceOwner.op_id && pending.ownershipConflict &&
+            (!sameOwner && owner.op_id === referenceOwner.op_id && pending.ownershipConflict &&
               (pending.ownershipConflict.mappedOperationIds.length === 0 ||
                 (orphaned && isDeepStrictEqual(pending.ownershipConflict.mappedOperationIds, mappedIds))) &&
               isDeepStrictEqual({ ...pending, ownershipConflict: conflict }, issue)) ||
             (owner.op_id === mappedOwner.op_id &&
               !pending.deleted && pending.version === corrected.version && inboundIdentityMatches(pending, corrected)));
           await ctx.journal('inbound_ownership_verified', {
-            inbound: explained, mapped: mapped.result, reference: reference.result,
+            inbound: explained, mapped: mapped.result, ...(reference ? { reference: reference.result } : { sameOwner: true }),
           });
           await ctx.row().update({
             pending_inbound: JSON.stringify(current[index].pending_inbound.filter(pending => !explained.includes(pending))),
