@@ -42,6 +42,10 @@
       "import": "./dist/bundles/starterBundles.js",
       "types": "./src/bundles/starterBundles.ts"
     },
+    "./bundles/billingAreaFence": {
+      "import": "./dist/bundles/billingAreaFence.js",
+      "types": "./src/bundles/billingAreaFence.ts"
+    },
     "./adapters/rbac": {
       "import": "./dist/adapters/rbac.js",
       "types": "./src/adapters/rbac.ts"

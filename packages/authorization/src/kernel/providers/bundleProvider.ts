@@ -34,6 +34,8 @@ export interface BundleNarrowingRule {
   selectedClientIds?: string[];
   selectedBoardIds?: string[];
   selectedRecordIds?: string[];
+  /** Billing sections a `billing_areas` rule admits; enforced at billing permission checks, not per record. */
+  billingAreas?: string[];
 }
 
 export interface BundleProviderConfig {

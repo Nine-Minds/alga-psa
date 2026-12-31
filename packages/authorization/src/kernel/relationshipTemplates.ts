@@ -442,10 +442,13 @@ function compileBundleRuleSql(
   // `not_self_approver` only constrains mutations and `hide_sensitive_fields` only redacts fields of rows
   // the rule already lets through: neither denies a read, so neither stops the rule narrowing in SQL.
   // Redaction is applied afterwards as a projection over the narrowed page (see `projectNarrowedPage`).
+  // `billing_areas` is enforced at billing permission checks (see `billingAreaFence`), not per row, so it
+  // narrows rows like a plain template rule, matching `BundleAuthorizationKernelProvider.evaluateNarrowing`.
   if (
     rule.constraintKey &&
     rule.constraintKey !== 'not_self_approver' &&
-    rule.constraintKey !== 'hide_sensitive_fields'
+    rule.constraintKey !== 'hide_sensitive_fields' &&
+    rule.constraintKey !== 'billing_areas'
   ) {
     return { supported: false, reason: `unsupported bundle constraint ${rule.constraintKey}` };
   }
