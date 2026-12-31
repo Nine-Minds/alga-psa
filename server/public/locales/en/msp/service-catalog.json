@@ -40,15 +40,15 @@
       "cancel": "Cancel"
     },
     "dialog": {
-      "addTitle": "Add new tax rate",
+      "addTitle": "New tax rate",
       "editTitle": "Edit tax rate",
       "description": "Enter the details for the tax rate.",
       "fields": {
         "region": "Tax region *",
-        "percentage": "Tax percentage *",
+        "percentage": "Tax percentage",
         "description": "Description",
-        "startDate": "Start date *",
-        "endDate": "End date (optional)",
+        "startDate": "Start date",
+        "endDate": "End date",
         "active": "Active"
       },
       "placeholders": {

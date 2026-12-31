@@ -3,10 +3,13 @@
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   handleError,
@@ -106,23 +109,6 @@ export function CatalogTaxRateBackfill() {
       ).toFixed(2)}%`
     : '';
 
-  const footer = (
-    <div className="flex justify-end gap-2">
-      <Button id="cancel-catalog-tax-backfill-button" variant="ghost" onClick={() => setIsOpen(false)}>
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id="apply-catalog-tax-backfill-button"
-        onClick={handleApply}
-        disabled={isApplying || isLoading || Boolean(error) || !preview || eligibleIds.length === 0}
-      >
-        {isApplying
-          ? t('tax.backfill.actions.applying', { defaultValue: 'Applying...' })
-          : t('tax.backfill.actions.apply', { defaultValue: 'Apply selected' })}
-      </Button>
-    </div>
-  );
-
   return (
     <>
       <SettingsSection
@@ -143,10 +129,22 @@ export function CatalogTaxRateBackfill() {
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         title={t('tax.backfill.dialog.title', { defaultValue: 'Apply default tax rate' })}
-        className="max-w-2xl"
-        footer={footer}
+        footer={
+          error || preview?.items.length === 0 ? undefined : (
+            <FormActions
+              id="catalog-tax-rate-backfill"
+              cancelId="cancel-catalog-tax-backfill-button"
+              saveId="apply-catalog-tax-backfill-button"
+              mode="create"
+              saveLabel={t('tax.backfill.actions.apply', { defaultValue: 'Apply selected' })}
+              isSaving={isApplying}
+              onCancel={() => setIsOpen(false)}
+              form="catalog-tax-rate-backfill-form"
+            />
+          )
+        }
       >
-        <DialogContent>
+        <Form id="catalog-tax-rate-backfill-form" onSubmit={() => void handleApply()}>
           {isLoading ? (
             <div className="p-empty text-center text-muted-foreground">
               {t('tax.backfill.loading', { defaultValue: 'Loading preview...' })}
@@ -164,7 +162,7 @@ export function CatalogTaxRateBackfill() {
               </AlertDescription>
             </Alert>
           ) : preview ? (
-            <div className="space-y-block">
+            <>
               <Alert variant="warning" showIcon>
                 <AlertDescription>
                   {t('tax.backfill.warning', {
@@ -179,33 +177,32 @@ export function CatalogTaxRateBackfill() {
                   rate: targetLabel,
                 })}
               </p>
-              <p className="text-sm text-muted-foreground">
-                {t('tax.backfill.count', {
+              <FormField
+                label={t('tax.backfill.count', {
                   defaultValue: '{{count}} eligible item(s)',
                   count: eligibleIds.length,
                 })}
-              </p>
-              <div className="max-h-[45vh] overflow-y-auto rounded border border-[rgb(var(--color-border-200))]">
-                {preview.items.map((item) => (
-                  <label
-                    key={item.service_id}
-                    className="flex items-center gap-toolbar border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row last:border-b-0"
-                  >
-                    <Checkbox
-                      id={`catalog-tax-backfill-${item.service_id}`}
-                      checked={!excluded.has(item.service_id)}
-                      onChange={() => toggle(item.service_id)}
-                    />
-                    <span className="text-sm">
-                      <span className="font-medium">{item.service_name}</span>
-                      <span className="ml-2 text-muted-foreground">({item.item_kind})</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
+                error={eligibleIds.length > 0 ? null : t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' })}
+              >
+                <div className="max-h-[45vh] space-y-head overflow-y-auto rounded border border-[rgb(var(--color-border-200))] p-tile">
+                  {preview.items.map((item) => (
+                    <FormField
+                      key={item.service_id}
+                      layout="inline"
+                      label={`${item.service_name} (${item.item_kind})`}
+                    >
+                      <Checkbox
+                        id={`catalog-tax-backfill-${item.service_id}`}
+                        checked={!excluded.has(item.service_id)}
+                        onChange={() => toggle(item.service_id)}
+                      />
+                    </FormField>
+                  ))}
+                </div>
+              </FormField>
+            </>
           ) : null}
-        </DialogContent>
+        </Form>
       </Dialog>
     </>
   );

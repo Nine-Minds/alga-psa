@@ -180,7 +180,36 @@
     "attention_one": "{{count}} campo precisa de atenção",
     "attention_many": "{{count}} campos precisam de atenção",
     "attention_other": "{{count}} campos precisam de atenção",
-    "helpFor": "Ajuda para {{label}}"
+    "helpFor": "Ajuda para {{label}}",
+    "label": {
+      "servicesAndProducts": "Serviços e produtos",
+      "presets": "Predefinições",
+      "reason": "Motivo",
+      "billingModel": "Modelo de cobrança"
+    },
+    "missing": {
+      "enterName": "Digite um nome.",
+      "enterDisplayOrder": "Digite uma ordem de exibição.",
+      "selectUser": "Selecione um usuário.",
+      "enterHourlyCost": "Digite um custo por hora.",
+      "selectEffectiveFrom": "Selecione a data de início da vigência.",
+      "enterReason": "Digite um motivo.",
+      "enterResolutionNote": "Digite uma nota de resolução.",
+      "enterComment": "Digite um comentário.",
+      "enterQuantity": "Digite uma quantidade.",
+      "selectClient": "Selecione um cliente.",
+      "enterAmount": "Digite um valor.",
+      "enterTaxPercentage": "Digite um percentual de imposto.",
+      "selectItem": "Selecione pelo menos um item.",
+      "selectUnit": "Selecione uma unidade de medida.",
+      "enterQuickBooksName": "Digite um nome sem tabulações, quebras de linha ou aspas.",
+      "selectStartDate": "Selecione uma data de início.",
+      "enterValue": "Digite um valor.",
+      "selectService": "Selecione um serviço.",
+      "confirmOverpayment": "Confirme que o pagamento a maior está correto ou digite um valor menor.",
+      "selectDate": "Selecione uma data.",
+      "selectContractLine": "Selecione uma linha de contrato."
+    }
   },
   "pickers": {
     "addNewClient": "Novo cliente",

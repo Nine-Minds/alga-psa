@@ -10,7 +10,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import {
@@ -19,6 +19,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { CheckCircle, MoreVertical, PauseCircle, Receipt, XCircle } from 'lucide-react';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -537,37 +540,33 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
         onClose={closeHoldDialog}
         title={holdDialog.entryIds.length > 1
           ? t('projectBilling.holdDialog.titlePlural', {
-              count: holdDialog.entryIds.length,
-              defaultValue: 'Hold {{count}} entries',
-            })
+            count: holdDialog.entryIds.length,
+            defaultValue: 'Hold {{count}} entries',
+          })
           : t('projectBilling.holdDialog.title', { defaultValue: 'Hold entry' })}
-        footer={(
-          <>
-            <Button
-              id="project-billing-hold-cancel"
-              variant="ghost"
-              onClick={closeHoldDialog}
-              disabled={isConfirming}
-            >
-              {t('projectBilling.holdDialog.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="project-billing-hold-confirm"
-              onClick={handleHoldConfirm}
-              disabled={isConfirming || !holdReason.trim()}
-            >
-              {t('projectBilling.holdDialog.confirm', { defaultValue: 'Hold' })}
-            </Button>
-          </>
-        )}
+        footer={
+          <FormActions
+            id="project-billing-hold"
+            saveId="project-billing-hold-confirm"
+            mode="create"
+            saveLabel={t('projectBilling.holdDialog.confirm', { defaultValue: 'Hold' })}
+            isSaving={isConfirming}
+            onCancel={closeHoldDialog}
+            form="project-billing-hold-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-field">
-            <p className="text-sm text-muted-foreground">
-              {t('projectBilling.holdDialog.description', {
-                defaultValue: 'Holding returns the entry to pending until it is made ready again. A reason is required.',
-              })}
-            </p>
+        <Form id="project-billing-hold-form" onSubmit={() => void handleHoldConfirm()}>
+          <p className="text-sm text-muted-foreground">
+            {t('projectBilling.holdDialog.description', {
+              defaultValue: 'Holding returns the entry to pending until it is made ready again. A reason is required.',
+            })}
+          </p>
+          <FormField
+            label={t('common:form.label.reason', { defaultValue: 'Reason' })}
+            required
+            error={holdReason.trim() ? null : t('common:form.missing.enterReason', { defaultValue: 'Enter a reason.' })}
+          >
             <TextArea
               id="project-billing-hold-reason"
               value={holdReason}
@@ -577,8 +576,8 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
               })}
               rows={3}
             />
-          </div>
-        </DialogContent>
+          </FormField>
+        </Form>
       </Dialog>
 
       <ConfirmationDialog

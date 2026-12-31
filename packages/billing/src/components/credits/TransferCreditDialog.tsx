@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCurrencyFromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { toast } from 'react-hot-toast';
@@ -46,25 +46,9 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
   const { client: targetClient } = useBillingClient(targetClientId);
 
   const handleTransfer = async () => {
-    if (!credit || !targetClientId) {
-      setError(t('transferDialog.errors.selectClient', { defaultValue: 'Select a client to transfer to' }));
-      return;
-    }
+    if (!credit || !targetClientId || amount === undefined) return;
 
-    const parsed = amount;
-    if (parsed === undefined || isNaN(parsed) || parsed <= 0) {
-      setError(t('transferDialog.errors.validAmount', { defaultValue: 'Enter an amount greater than zero' }));
-      return;
-    }
-
-    const amountInCents = toMinorUnits(parsed, i18n.language);
-    if (amountInCents > remaining) {
-      setError(t('transferDialog.errors.exceedsRemaining', {
-        amount: formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency),
-        defaultValue: 'The transfer cannot exceed the remaining {{amount}}',
-      }));
-      return;
-    }
+    const amountInCents = toMinorUnits(amount, i18n.language);
 
     setIsSubmitting(true);
     setError(null);
@@ -96,23 +80,38 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
   const newRemaining = amount === undefined || isNaN(amount) ? remaining : remaining - toMinorUnits(amount, i18n.language);
 
   return (
-    <Dialog isOpen={Boolean(credit)} onClose={onClose}>
-      <DialogContent>
-        <h2 className="text-xl font-semibold mb-title">
-          {t('transferDialog.title', { defaultValue: 'Transfer credit' })}
-        </h2>
-        <p className="text-sm text-[rgb(var(--color-text-500))] mb-block">
+    <Dialog
+      isOpen={Boolean(credit)}
+      onClose={onClose}
+      title={t('transferDialog.title', { defaultValue: 'Transfer credit' })}
+      footer={
+        <FormActions
+          id="transfer-credit"
+          cancelId="cancel-transfer-credit-button"
+          saveId="confirm-transfer-credit-button"
+          mode="create"
+          saveLabel={t('transferDialog.confirm', { defaultValue: 'Transfer credit' })}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          form="transfer-credit-form"
+        />
+      }
+    >
+      <Form id="transfer-credit-form" onSubmit={() => void handleTransfer()} error={error}>
+        <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('transferDialog.description', { defaultValue: 'Move credit from this client to another.' })}
         </p>
 
         {credit && (
-          <div className="space-y-field">
-            <div>
-              <Label className="text-sm font-medium">
-                {t('transferDialog.fields.targetClient', { defaultValue: 'To client' })}{' '}
-                <span className="text-[rgb(var(--color-destructive))]">*</span>
-              </Label>
-              <div className="mt-label">
+          <>
+            <FormField
+              label={t('transferDialog.fields.targetClient', { defaultValue: 'To client' })}
+              required
+              error={!targetClientId
+                ? t('transferDialog.errors.selectClient', { defaultValue: 'Select a client to transfer to' })
+                : null}
+            >
+              <div>
                 <ClientPicker
                   id="transfer-credit-client-picker"
                   selectedClientId={targetClientId}
@@ -130,38 +129,45 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                   </p>;
                 })()}
               </div>
-            </div>
+            </FormField>
 
-            <div>
-              <CurrencyInput
-                id="transfer-credit-amount"
-                label={t('transferDialog.fields.amount', { defaultValue: 'Amount' })}
-                required
-                value={amount}
-                onChange={setAmount}
-                currencyCode={creditCurrency}
-              />
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
-                {t('transferDialog.hints.amount', {
-                  amount: formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency),
-                  defaultValue: 'Up to {{amount}} available',
-                })}
-              </p>
-            </div>
+            <FormField
+              label={t('transferDialog.fields.amount', { defaultValue: 'Amount' })}
+              required
+              error={(amount === undefined || isNaN(amount) || amount <= 0)
+                ? t('transferDialog.errors.validAmount', { defaultValue: 'Enter an amount greater than zero' })
+                : (toMinorUnits(amount, i18n.language) > (credit ? Number(credit.remaining_amount) : 0))
+                  ? t('transferDialog.errors.exceedsRemaining', {
+                    amount: formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency),
+                    defaultValue: 'The transfer cannot exceed the remaining {{amount}}',
+                  })
+                  : null}
+            >
+              <div className="space-y-head">
+                <CurrencyInput
+                  id="transfer-credit-amount"
+                  value={amount}
+                  onChange={setAmount}
+                  currencyCode={creditCurrency}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t('transferDialog.hints.amount', {
+                    amount: formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency),
+                    defaultValue: 'Up to {{amount}} available',
+                  })}
+                </p>
+              </div>
+            </FormField>
 
-            <div>
-              <Label className="text-sm font-medium">
-                {t('transferDialog.fields.reason', { defaultValue: 'Reason (optional)' })}
-              </Label>
+            <FormField label={t('transferDialog.fields.reason', { defaultValue: 'Reason' })}>
               <TextArea
                 id="transfer-credit-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={t('transferDialog.placeholders.reason', { defaultValue: 'Why is this credit being transferred?' })}
-                className="w-full mt-label"
                 rows={2}
               />
-            </div>
+            </FormField>
 
             <div className="bg-[rgb(var(--color-border-100))] p-tile rounded-md">
               <div className="grid grid-cols-2 gap-2 text-sm">
@@ -175,30 +181,9 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                 <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Math.max(0, newRemaining), undefined, creditCurrency)}</span>
               </div>
             </div>
-
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-          </div>
+          </>
         )}
-
-        <DialogFooter>
-          <Button id="cancel-transfer-credit-button" variant="outline" onClick={onClose}>
-            {t('actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="confirm-transfer-credit-button"
-            onClick={handleTransfer}
-            disabled={isSubmitting || !targetClientId || !amount}
-          >
-            {isSubmitting
-              ? t('transferDialog.transferring', { defaultValue: 'Transferring...' })
-              : t('transferDialog.confirm', { defaultValue: 'Transfer credit' })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

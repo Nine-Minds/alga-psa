@@ -1,13 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { AlertCircle } from 'lucide-react';
 import type {
   FixedPricingBasis,
   IContractLineService,
@@ -15,6 +11,9 @@ import type {
   IService,
 } from '@alga-psa/types';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import {
   getTemplateServicePriceCurrencies,
   updateContractLineService,
@@ -86,8 +85,19 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
     }
   };
 
-  /** Problems the server would refuse, reported before any price-removal warning. */
-  const unitPricingError = (parsedQuantity: number): string | null => {
+  const parsedQuantity = quantity.trim() === '' ? NaN : Number(quantity);
+
+  /** Problems the server would refuse, each under its own field. */
+  const quantityError = !Number.isFinite(parsedQuantity) || parsedQuantity < 0
+    ? t('forms.templateServiceForm.quantityInvalid', { defaultValue: 'Enter a quantity of zero or greater.' })
+    : !isProduct && pricing.pricing_basis === 'unit' && !Number.isInteger(parsedQuantity)
+      ? t('errors.service.unitQuantityNotWhole', {
+          defaultValue: 'Recurring quantity for "{{service}}" must be a whole number.',
+          service: service?.service_name ?? planService.service_id,
+        })
+      : null;
+
+  const unitRateError = (): string | null => {
     if (isProduct || pricing.pricing_basis !== 'unit') return null;
     const name = { service: service?.service_name ?? planService.service_id };
     if (pricing.base_rate === 0) {
@@ -97,31 +107,15 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
       });
     }
     const issue = getFixedServiceBasisIssue(
-      { pricing_basis: 'unit', quantity: parsedQuantity, unit_rate: pricing.base_rate },
+      { pricing_basis: 'unit', quantity: 1, unit_rate: pricing.base_rate },
       { requireUnitRate: false },
     );
-    if (issue === 'unit_quantity_not_whole') {
-      return t('errors.service.unitQuantityNotWhole', {
-        defaultValue: 'Recurring quantity for "{{service}}" must be a whole number.',
-        ...name,
-      });
-    }
     return issue
       ? t('errors.service.unitRateInvalid', { defaultValue: 'Enter a valid unit rate for "{{service}}".', ...name })
       : null;
   };
 
   const handleSubmit = async () => {
-    const parsedQuantity = quantity.trim() === '' ? NaN : Number(quantity);
-    if (!Number.isFinite(parsedQuantity) || parsedQuantity < 0) {
-      setError(t('forms.templateServiceForm.quantityInvalid', { defaultValue: 'Enter a quantity of zero or greater.' }));
-      return;
-    }
-    const pricingError = unitPricingError(parsedQuantity);
-    if (pricingError) {
-      setError(pricingError);
-      return;
-    }
     const updates: ServiceUpdates = {
       quantity: parsedQuantity,
       // A product has no basis choice, so its stored pricing is left alone.
@@ -156,73 +150,63 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
     await save(updates);
   };
 
-  const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button id="cancel-template-service-button" type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-        {tCatalog('serviceConfig.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button id="save-template-service-button" type="button" onClick={handleSubmit} disabled={isSubmitting}>
-        {isSubmitting
-          ? t('common:actions.saving')
-          : tCatalog('serviceConfig.actions.save', { defaultValue: 'Save configuration' })}
-      </Button>
-    </div>
-  );
-
   return (
     <>
     <Dialog
       isOpen={true}
       onClose={onClose}
       title={t('forms.serviceForm.title', { defaultValue: 'Edit service configuration' })}
-      className="max-w-2xl"
-      footer={footer}
+      footer={
+        <FormActions
+          id="template-line-service-form"
+          cancelId="cancel-template-service-button"
+          saveId="save-template-service-button"
+          mode="edit"
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          form="template-line-service-form-form"
+        />
+      }
     >
-      <DialogContent>
-        <div className="space-y-field">
-          {error && (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          {service && <p className="font-medium">{service.service_name}</p>}
-          <div>
-            <Label htmlFor="template-service-quantity">
-              {tCatalog('serviceConfig.fields.quantity.label', { defaultValue: 'Quantity' })}
-            </Label>
-            <NumericInput
-              id="template-service-quantity"
-              min={0}
-              value={textToNumber(quantity)}
-              onChange={(next) => setQuantity(numberToText(next))}
+      <Form id="template-line-service-form-form" onSubmit={() => void handleSubmit()} error={error}>
+        {service && <p className="font-medium">{service.service_name}</p>}
+        <FormField
+          label={tCatalog('serviceConfig.fields.quantity.label', { defaultValue: 'Quantity' })}
+          required
+          error={quantityError}
+        >
+          <NumericInput
+            id="template-service-quantity"
+            min={0}
+            value={textToNumber(quantity)}
+            onChange={(next) => setQuantity(numberToText(next))}
+            disabled={isSubmitting}
+          />
+        </FormField>
+        {!isProduct && (
+          <>
+            <FixedServiceConfigPanel
+              idPrefix="template-"
+              configuration={pricing}
+              planFixedConfig={NO_LINE_CONFIG}
+              quantity={Number(quantity) || 0}
+              currencyCode={currencyCode}
+              onConfigurationChange={(updates) => setPricing((current) => ({ ...current, ...updates } as typeof current))}
+              onPlanFixedConfigChange={() => {}}
               disabled={isSubmitting}
+              hideProration
+              unitRateError={unitRateError()}
             />
-          </div>
-          {!isProduct && (
-            <>
-              <FixedServiceConfigPanel
-                idPrefix="template-"
-                configuration={pricing}
-                planFixedConfig={NO_LINE_CONFIG}
-                quantity={Number(quantity) || 0}
-                currencyCode={currencyCode}
-                onConfigurationChange={(updates) => setPricing((current) => ({ ...current, ...updates } as typeof current))}
-                onPlanFixedConfigChange={() => {}}
-                disabled={isSubmitting}
-                hideProration
-              />
-              {pricing.pricing_basis === 'unit' && (
-                <p className="text-sm text-muted-foreground">
-                  {t('forms.templateServiceForm.blankUnitRate', {
-                    defaultValue: "Leave the unit rate blank to use the catalog price in the client's currency.",
-                  })}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-      </DialogContent>
+            {pricing.pricing_basis === 'unit' && (
+              <p className="text-sm text-muted-foreground">
+                {t('forms.templateServiceForm.blankUnitRate', {
+                  defaultValue: "Leave the unit rate blank to use the catalog price in the client's currency.",
+                })}
+              </p>
+            )}
+          </>
+        )}
+      </Form>
     </Dialog>
     <ConfirmationDialog
       id="template-service-price-removal"

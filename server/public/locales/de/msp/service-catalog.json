@@ -36,17 +36,17 @@
     "dialog": {
       "fields": {
         "description": "Beschreibung",
-        "startDate": "Startdatum *",
-        "endDate": "Enddatum (optional)",
+        "startDate": "Startdatum",
+        "endDate": "Enddatum",
         "region": "Steuerregion *",
-        "percentage": "Steuerprozentsatz *",
+        "percentage": "Steuerprozentsatz",
         "active": "Aktiv"
       },
       "placeholders": {
         "loadingRegions": "Regionen werden geladen...",
         "selectRegion": "Wählen Sie Steuerregion aus"
       },
-      "addTitle": "Neuen Steuersatz hinzufügen",
+      "addTitle": "Neuer Steuersatz",
       "editTitle": "Steuersatz bearbeiten",
       "description": "Geben Sie die Details zum Steuersatz ein.",
       "activeHint": "Inaktive Sätze werden bei der Besteuerung von Rechnungen ignoriert.",

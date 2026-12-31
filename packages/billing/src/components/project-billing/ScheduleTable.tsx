@@ -4,9 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { AlertTriangle, LockKeyhole, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import type { IProjectBillingConfig, IProjectPhase } from '@alga-psa/types';
@@ -34,6 +33,9 @@ import {
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { getEntryDisplayPercentage } from './billingViewHelpers';
 import { recalculateProjectTotalFromSchedule } from '../../actions/projectBillingConfigActions';
 import { getCurrentDateInUserTimeZone, isPhaseBillingOverdue } from '@alga-psa/core';
@@ -133,10 +135,6 @@ export default function ScheduleTable({
 
   const submitHold = async () => {
     if (!holdTarget) return;
-    if (!holdReason.trim()) {
-      toast.error(t('billing.schedule.holdReasonRequired', 'A hold reason is required'));
-      return;
-    }
     const target = holdTarget;
     setHoldTarget(null);
     await run(
@@ -523,18 +521,20 @@ export default function ScheduleTable({
           onClose={() => setRecalculateOpen(false)}
           id="billing-recalculate-project-total-dialog"
           title={t('billing.schedule.recalculateTitle', 'Recalculate project total')}
-          footer={(
-            <div className="flex justify-end gap-toolbar">
-              <Button id="billing-recalculate-total-cancel" variant="outline" onClick={() => setRecalculateOpen(false)} disabled={recalculating}>
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button id="billing-recalculate-total-confirm" onClick={confirmRecalculation} disabled={recalculating}>
-                {t('billing.schedule.confirmSetProjectTotal', 'Set project total')}
-              </Button>
-            </div>
-          )}
+          footer={
+            <FormActions
+              id="billing-recalculate-project-total"
+              cancelId="billing-recalculate-total-cancel"
+              saveId="billing-recalculate-total-confirm"
+              mode="create"
+              saveLabel={t('billing.schedule.confirmSetProjectTotal', 'Set project total')}
+              isSaving={recalculating}
+              onCancel={() => setRecalculateOpen(false)}
+              form="billing-recalculate-project-total-form"
+            />
+          }
         >
-          <DialogContent>
+          <Form id="billing-recalculate-project-total-form" onSubmit={() => void confirmRecalculation()}>
             <dl className="grid grid-cols-2 gap-block text-sm">
               <dt className="text-[rgb(var(--color-text-500))]">{t('billing.schedule.currentProjectTotal', 'Current project total')}</dt>
               <dd className="text-right font-medium">{money(allocation.total, currency ?? undefined)}</dd>
@@ -543,10 +543,10 @@ export default function ScheduleTable({
               <dt className="text-[rgb(var(--color-text-500))]">{t('billing.schedule.resultingProjectTotal', 'Resulting project total')}</dt>
               <dd className="text-right font-semibold">{money(allocation.sum, currency ?? undefined)}</dd>
             </dl>
-            <p className="mt-block rounded-md bg-amber-50 p-tile text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+            <p className="rounded-md bg-amber-50 p-tile text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
               {t('billing.schedule.recalculateWarning', 'Editable percentage entries will become fixed-dollar entries so the displayed amounts do not move.')}
             </p>
-          </DialogContent>
+          </Form>
         </Dialog>
       )}
 
@@ -556,26 +556,31 @@ export default function ScheduleTable({
           onClose={() => setHoldTarget(null)}
           id="billing-hold-dialog"
           title={t('billing.schedule.holdTitle', 'Hold entry')}
-          footer={(
-            <>
-              <Button id="billing-hold-cancel" variant="outline" onClick={() => setHoldTarget(null)}>
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button id="billing-hold-confirm" onClick={submitHold}>
-                {t('billing.schedule.hold', 'Hold')}
-              </Button>
-            </>
-          )}
-        >
-          <DialogContent>
-            <Label htmlFor="billing-hold-reason">{t('billing.schedule.holdReason', 'Reason')}</Label>
-            <Input
-              id="billing-hold-reason"
-              value={holdReason}
-              onChange={(e) => setHoldReason(e.target.value)}
-              placeholder={t('billing.schedule.holdReasonPlaceholder', 'Why is this entry being held?')}
+          footer={
+            <FormActions
+              id="billing-hold"
+              saveId="billing-hold-confirm"
+              mode="create"
+              saveLabel={t('billing.schedule.hold', 'Hold')}
+              onCancel={() => setHoldTarget(null)}
+              form="billing-hold-form"
             />
-          </DialogContent>
+          }
+        >
+          <Form id="billing-hold-form" onSubmit={() => void submitHold()}>
+            <FormField
+              label={t('billing.schedule.holdReason', 'Reason')}
+              required
+              error={holdReason.trim() ? null : t('billing.schedule.holdReasonRequired', 'A hold reason is required')}
+            >
+              <Input
+                id="billing-hold-reason"
+                value={holdReason}
+                onChange={(e) => setHoldReason(e.target.value)}
+                placeholder={t('billing.schedule.holdReasonPlaceholder', 'Why is this entry being held?')}
+              />
+            </FormField>
+          </Form>
         </Dialog>
       )}
     </div>

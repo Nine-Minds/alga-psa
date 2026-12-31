@@ -36,17 +36,17 @@
     "dialog": {
       "fields": {
         "description": "Descrizione",
-        "startDate": "Data di inizio *",
-        "endDate": "Data di fine (facoltativa)",
+        "startDate": "Data di inizio",
+        "endDate": "Data di fine",
         "region": "Regione fiscale *",
-        "percentage": "Percentuale d'imposta *",
+        "percentage": "Percentuale d'imposta",
         "active": "Attiva"
       },
       "placeholders": {
         "loadingRegions": "Caricamento regioni...",
         "selectRegion": "Seleziona regione fiscale"
       },
-      "addTitle": "Aggiungi nuova aliquota fiscale",
+      "addTitle": "Nuova aliquota fiscale",
       "editTitle": "Modifica aliquota fiscale",
       "description": "Inserisci i dettagli dell'aliquota fiscale.",
       "activeHint": "Le aliquote inattive vengono ignorate nel calcolo delle imposte sulle fatture.",

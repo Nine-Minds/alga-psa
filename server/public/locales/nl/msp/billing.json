@@ -170,14 +170,14 @@
       "noActiveBucketPlans": "Geen actieve bucketplannen gevonden."
     },
     "dialog": {
-      "addTitle": "Gebruiksrecord toevoegen",
+      "addTitle": "Nieuw gebruiksrecord",
       "editTitle": "Gebruiksrecord bewerken",
       "fields": {
         "client": "Klant",
         "service": "Dienst",
         "quantity": "Hoeveelheid",
         "usageDate": "Gebruiksdatum",
-        "comments": "Opmerkingen (optioneel)",
+        "comments": "Opmerkingen",
         "contractLine": "Contractregel"
       },
       "servicePlaceholder": "Selecteer dienst"

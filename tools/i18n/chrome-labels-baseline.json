@@ -65,10 +65,9 @@
   "msp/billing-settings": {
     "cancel": 12,
     "back": 1,
-    "addNew": 2,
     "createNew": 1,
     "createA": 2,
-    "requiredStar": 20
+    "requiredStar": 1
   },
   "msp/billing": {
     "cancel": 5,
@@ -103,15 +102,14 @@
   "msp/contract-lines": {
     "cancel": 1,
     "createA": 1,
-    "requiredStar": 18
+    "requiredStar": 14
   },
   "msp/contracts": {
     "cancel": 7,
     "back": 2,
     "typedPlus": 1,
-    "createNew": 1,
     "createA": 3,
-    "requiredStar": 11
+    "requiredStar": 5
   },
   "msp/core": {
     "cancel": 2,
@@ -200,8 +198,7 @@
   },
   "msp/service-catalog": {
     "cancel": 4,
-    "addNew": 1,
-    "requiredStar": 3
+    "requiredStar": 1
   },
   "msp/service-requests": {
     "cancel": 1

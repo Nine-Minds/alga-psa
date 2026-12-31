@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { getNextContractServiceBoundary, setUsageMeasurementMode } from '@alga-psa/billing/actions/contractLineSemanticsActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -125,34 +127,27 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
       });
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title={title} footer={(<>
-        <Button
-          id="usage-legacy-transition-cancel"
-          type="button"
-          variant="ghost"
-          onClick={onClose}
-          disabled={isSubmitting || boundaryLoading}
-        >
-          {mode === 'recurring_seats'
-            ? t('contractOverview.legacyTransition.actions.close', { defaultValue: 'Close' })
-            : t('contractOverview.legacyTransition.actions.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-        {mode === 'period_count' && (
-          <Button
-            id="usage-legacy-transition-confirm"
-            type="button"
-            onClick={handleReportPeriodCount}
-            disabled={isSubmitting || boundaryLoading}
-          >
-            {isSubmitting
-              ? t('contractOverview.legacyTransition.actions.switching', { defaultValue: 'Switching…' })
-              : t('contractOverview.legacyTransition.actions.confirmPeriodCount', {
-                  defaultValue: 'Switch to period counts',
-                })}
-          </Button>
-        )}
-      </>)}>
-      <DialogContent className="space-y-field">
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      footer={
+        mode !== 'period_count' ? undefined : (
+          <FormActions
+            id="usage-legacy-transition"
+            saveId="usage-legacy-transition-confirm"
+            mode="create"
+            saveLabel={t('contractOverview.legacyTransition.actions.confirmPeriodCount', {
+              defaultValue: 'Switch to period counts',
+            })}
+            isSaving={isSubmitting}
+            onCancel={onClose}
+            form="usage-legacy-transition-form"
+          />
+        )
+      }
+    >
+      <Form id="usage-legacy-transition-form" onSubmit={() => void handleReportPeriodCount()} error={error}>
         <p className="text-sm text-muted-foreground">{serviceName}</p>
 
         <div
@@ -203,31 +198,32 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
             </p>
           </div>
         ) : (
-          <div className="space-y-label text-sm" data-testid="legacy-transition-period-count">
-            <label htmlFor="usage-legacy-effective-boundary">{t('contractOverview.legacyTransition.effectiveFrom', {defaultValue: 'Measurement change effective from'})}</label>
-            <Input id="usage-legacy-effective-boundary" type="date" value={effectiveBoundary} onChange={event => setEffectiveBoundary(event.target.value)} disabled={boundaryLoading || isSubmitting} />
-            <p>
+          <>
+            <FormField
+              label={t('contractOverview.legacyTransition.effectiveFrom', {defaultValue: 'Measurement change effective from'})}
+            >
+              <DatePicker
+                id="usage-legacy-effective-boundary"
+                value={dateFromString(effectiveBoundary)}
+                onChange={(date) => setEffectiveBoundary(dateToString(date))}
+                disabled={boundaryLoading || isSubmitting}
+              />
+            </FormField>
+            <p className="text-sm text-muted-foreground">
               {t('contractOverview.legacyTransition.periodCount.explanation', {
                 defaultValue:
                   'Reporting a period count switches this service to one replaceable count per service period: correcting 10 to 12 bills 12, never 22, and the minimum applies once. The next period starts unreported — no count carries forward.',
               })}
             </p>
-            <p>
+            <p className="text-sm text-muted-foreground">
               {t('contractOverview.legacyTransition.periodCount.nextStep', {
                 defaultValue:
                   'Confirming changes only how this service is measured from the next unbilled service period. Existing entries stay additive, and no count is created — report the count for the period in Usage tracking afterwards.',
               })}
             </p>
-          </div>
+          </>
         )}
-
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription data-testid="legacy-transition-error">{error}</AlertDescription>
-          </Alert>
-        )}
-      </DialogContent>
-
+      </Form>
     </Dialog>
   );
 };

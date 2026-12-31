@@ -1577,7 +1577,36 @@
     "attention_one": "{{count}} champ à corriger",
     "attention_many": "{{count}} champs à corriger",
     "attention_other": "{{count}} champs à corriger",
-    "helpFor": "Aide pour {{label}}"
+    "helpFor": "Aide pour {{label}}",
+    "label": {
+      "servicesAndProducts": "Services et produits",
+      "presets": "Préréglages",
+      "reason": "Motif",
+      "billingModel": "Modèle de facturation"
+    },
+    "missing": {
+      "enterName": "Saisissez un nom.",
+      "enterDisplayOrder": "Saisissez un ordre d’affichage.",
+      "selectUser": "Sélectionnez un utilisateur.",
+      "enterHourlyCost": "Saisissez un coût horaire.",
+      "selectEffectiveFrom": "Sélectionnez la date d’entrée en vigueur.",
+      "enterReason": "Saisissez un motif.",
+      "enterResolutionNote": "Saisissez une note de résolution.",
+      "enterComment": "Saisissez un commentaire.",
+      "enterQuantity": "Saisissez une quantité.",
+      "selectClient": "Sélectionnez un client.",
+      "enterAmount": "Saisissez un montant.",
+      "enterTaxPercentage": "Saisissez un pourcentage de taxe.",
+      "selectItem": "Sélectionnez au moins un élément.",
+      "selectUnit": "Sélectionnez une unité de mesure.",
+      "enterQuickBooksName": "Saisissez un nom sans tabulation, saut de ligne ni guillemet.",
+      "selectStartDate": "Sélectionnez une date de début.",
+      "enterValue": "Saisissez une valeur.",
+      "selectService": "Sélectionnez un service.",
+      "confirmOverpayment": "Confirmez le trop-perçu ou saisissez un montant inférieur.",
+      "selectDate": "Sélectionnez une date.",
+      "selectContractLine": "Sélectionnez une ligne de contrat."
+    }
   },
   "pickers": {
     "addNewClient": "Nouveau client",

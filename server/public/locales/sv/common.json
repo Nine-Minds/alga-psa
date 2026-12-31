@@ -179,7 +179,36 @@
     "useCustomValue": "Använd ”{{value}}”",
     "attention_one": "{{count}} fält behöver åtgärdas",
     "attention_other": "{{count}} fält behöver åtgärdas",
-    "helpFor": "Hjälp för {{label}}"
+    "helpFor": "Hjälp för {{label}}",
+    "label": {
+      "servicesAndProducts": "Tjänster och produkter",
+      "presets": "Förinställningar",
+      "reason": "Orsak",
+      "billingModel": "Debiteringsmodell"
+    },
+    "missing": {
+      "enterName": "Ange ett namn.",
+      "enterDisplayOrder": "Ange en visningsordning.",
+      "selectUser": "Välj en användare.",
+      "enterHourlyCost": "Ange en timkostnad.",
+      "selectEffectiveFrom": "Välj datumet då det börjar gälla.",
+      "enterReason": "Ange en orsak.",
+      "enterResolutionNote": "Ange en lösningsanteckning.",
+      "enterComment": "Ange en kommentar.",
+      "enterQuantity": "Ange ett antal.",
+      "selectClient": "Välj en kund.",
+      "enterAmount": "Ange ett belopp.",
+      "enterTaxPercentage": "Ange en skatteprocent.",
+      "selectItem": "Välj minst ett objekt.",
+      "selectUnit": "Välj en måttenhet.",
+      "enterQuickBooksName": "Ange ett namn utan tabbar, radbrytningar eller citattecken.",
+      "selectStartDate": "Välj ett startdatum.",
+      "enterValue": "Ange ett värde.",
+      "selectService": "Välj en tjänst.",
+      "confirmOverpayment": "Bekräfta att överbetalningen stämmer eller ange ett lägre belopp.",
+      "selectDate": "Välj ett datum.",
+      "selectContractLine": "Välj en avtalsrad."
+    }
   },
   "pickers": {
     "addNewClient": "Ny kund",

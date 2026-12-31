@@ -1764,12 +1764,12 @@
       "deposit": "Deposit treatment",
       "depositCredit": "Apply as credit",
       "depositDeduct": "Deduct from final",
-      "cap": "Budget cap (optional)",
+      "cap": "Budget cap",
       "noCap": "No cap",
       "invoiceMode": "Invoicing",
       "standalone": "Standalone project invoices",
       "recurring": "Roll into client's recurring invoice",
-      "contract": "Link a contract (optional)",
+      "contract": "Link a contract",
       "noContract": "No contract",
       "enabling": "Enabling...",
       "enabled": "Project billing enabled",
@@ -1827,7 +1827,7 @@
       "totalRecalculated": "Project total updated from the schedule"
     },
     "entry": {
-      "addTitle": "Add milestone or deposit",
+      "addTitle": "New milestone or deposit",
       "editTitle": "Edit schedule entry",
       "description": "Description",
       "descriptionPlaceholder": "e.g. Discovery complete",

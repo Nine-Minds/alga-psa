@@ -215,7 +215,7 @@
       "updatePreset": "Update contract line preset"
     },
     "basics": {
-      "billingFrequencyLabel": "Billing frequency *",
+      "billingFrequencyLabel": "Billing frequency",
       "billingFrequencyPlaceholder": "Select billing frequency",
       "billingTiming": {
         "options": {
@@ -223,11 +223,11 @@
           "arrears": "Arrears - invoice after the period closes"
         }
       },
-      "billingTimingLabel": "Billing timing *",
+      "billingTimingLabel": "Billing timing",
       "billingTimingPlaceholder": "Select billing timing",
       "description": "Create a reusable template that can be quickly added to contracts or contract templates. Define the billing model, services, and default rates that will be copied when this preset is used.",
       "heading": "Contract line preset basics",
-      "nameLabel": "Contract line preset name *",
+      "nameLabel": "Contract line preset name",
       "namePlaceholder": "e.g. Managed support - Gold"
     },
     "billingModel": {
@@ -246,7 +246,7 @@
         }
       },
       "description": "Select the billing behavior that fits this offering. Services and overlays can be attached once the line exists.",
-      "heading": "Choose a billing model *",
+      "heading": "Choose a billing model",
       "timingHelp": {
         "fixed": "Advance billing invoices the upcoming period at the cycle start.",
         "nonFixed": "Hourly and usage-based lines always bill in arrears."
@@ -265,7 +265,7 @@
       "alertBody": "The contract line's base rate is the billed amount. You can also attach products here; product quantities are billed as units, while fixed-fee service quantities are used for tax allocation only.",
       "alertTitle": "Fixed fee services:",
       "baseRateHelp": "Suggested recurring fee for all fixed services. Can be overridden when adding this preset to a contract.",
-      "baseRateLabel": "Recurring base rate (optional)",
+      "baseRateLabel": "Recurring base rate",
       "description": "Set up services that are billed at a fixed recurring rate, regardless of usage.",
       "emptyState": "No fixed fee items added yet. Click \"Add item\" above to get started.",
       "heading": "Fixed fee services",
@@ -296,7 +296,7 @@
       "servicesHeading": "Hourly services"
     },
     "title": {
-      "add": "Add contract line preset",
+      "add": "New contract line preset",
       "edit": "Edit contract line preset"
     },
     "usage": {
@@ -360,7 +360,7 @@
       "helperText": "Leave blank to use the product catalog price for this contract's currency.",
       "labels": {
         "quantity": "Quantity",
-        "unitPriceOverrideOptional": "Unit price override (optional)"
+        "unitPriceOverrideOptional": "Unit price override"
       }
     },
     "hourlyConfig": {

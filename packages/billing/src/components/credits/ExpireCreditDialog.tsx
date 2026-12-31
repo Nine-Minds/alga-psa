@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Label } from '@alga-psa/ui/components/Label';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { toast } from 'react-hot-toast';
@@ -59,12 +60,30 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
   };
 
   return (
-    <Dialog isOpen={Boolean(credit)} onClose={onClose}>
-      <DialogContent>
-        <h2 className="text-xl font-semibold mb-head">
-          {t('expireDialog.title', { defaultValue: 'Expire credit' })}
-        </h2>
-
+    <Dialog
+      isOpen={Boolean(credit)}
+      onClose={onClose}
+      title={t('expireDialog.title', { defaultValue: 'Expire credit' })}
+      footer={
+        <>
+          <Button id="cancel-expire-credit-button" variant="outline" onClick={onClose}>
+            {t('actions.cancel', { defaultValue: 'Cancel' })}
+          </Button>
+          <Button
+            id="confirm-expire-credit-button"
+            variant="destructive"
+            type="submit"
+            form="expire-credit-form"
+            disabled={isExpiring}
+          >
+            {isExpiring
+              ? t('expireDialog.expiring', { defaultValue: 'Expiring...' })
+              : t('expireDialog.confirm', { defaultValue: 'Expire credit' })}
+          </Button>
+        </>
+      }
+    >
+      <Form id="expire-credit-form" onSubmit={() => void handleExpire()} error={error}>
         {credit && (
           <div className="space-y-field">
             <Alert variant="destructive">
@@ -87,44 +106,19 @@ export default function ExpireCreditDialog({ credit, onClose }: ExpireCreditDial
               <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Number(credit.remaining_amount), undefined, creditCurrency)}</span>
             </div>
 
-            <div>
-              <Label className="text-sm font-medium">
-                {t('expireDialog.reasonLabel', { defaultValue: 'Reason (optional)' })}
-              </Label>
+            <FormField label={t('expireDialog.reasonLabel', { defaultValue: 'Reason' })}>
               <TextArea
                 id="expire-credit-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={t('expireDialog.reasonPlaceholder', { defaultValue: 'Explain why this credit is being expired...' })}
-                className="w-full mt-label"
                 rows={3}
               />
-            </div>
+            </FormField>
 
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
           </div>
         )}
-
-        <DialogFooter>
-          <Button id="cancel-expire-credit-button" variant="outline" onClick={onClose}>
-            {t('actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="confirm-expire-credit-button"
-            variant="destructive"
-            onClick={handleExpire}
-            disabled={isExpiring}
-          >
-            {isExpiring
-              ? t('expireDialog.expiring', { defaultValue: 'Expiring...' })
-              : t('expireDialog.confirm', { defaultValue: 'Expire credit' })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

@@ -170,14 +170,14 @@
       "noActiveBucketPlans": "Nie znaleziono aktywnych planów zasobników."
     },
     "dialog": {
-      "addTitle": "Dodaj zapis użycia",
+      "addTitle": "Nowy zapis użycia",
       "editTitle": "Edytuj zapis użytkowania",
       "fields": {
         "client": "Klient",
         "service": "Usługa",
         "quantity": "Ilość",
         "usageDate": "Data użycia",
-        "comments": "Komentarze (opcjonalnie)",
+        "comments": "Komentarze",
         "contractLine": "Linia kontraktowa"
       },
       "servicePlaceholder": "Wybierz usługę"

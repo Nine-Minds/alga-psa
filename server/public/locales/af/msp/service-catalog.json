@@ -40,15 +40,15 @@
       "cancel": "Kanselleer"
     },
     "dialog": {
-      "addTitle": "Voeg nuwe belastingtarief by",
+      "addTitle": "Nuwe belastingtarief",
       "editTitle": "Wysig belastingtarief",
       "description": "Voer die besonderhede van die belastingtarief in.",
       "fields": {
         "region": "Belastingstreek *",
-        "percentage": "Belastingpersentasie *",
+        "percentage": "Belastingpersentasie",
         "description": "Beskrywing",
-        "startDate": "Begindatum *",
-        "endDate": "Einddatum (opsioneel)",
+        "startDate": "Begindatum",
+        "endDate": "Einddatum",
         "active": "Aktief"
       },
       "placeholders": {

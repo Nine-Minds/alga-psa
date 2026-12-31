@@ -86,6 +86,7 @@ vi.mock('@alga-psa/ui/components/Label', () => ({
 vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: any) => <div>{children}</div>,
+  AlertTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/EditableServiceTypeSelect', () => ({

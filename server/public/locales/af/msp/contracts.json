@@ -931,7 +931,7 @@
     "adjustForPartialPeriodsHelp": "As dit geaktiveer is en die kontrak binne ’n dienstydperk begin of eindig, word die herhalende fooi aangepas volgens die gedeelte wat gedek word.",
     "basicsDescription": "Skep ’n pasgemaakte kontrakreël direk vir hierdie kontrak.",
     "basicsTitle": "Basiese kontrakreëlbesonderhede",
-    "billingFrequencyLabel": "Faktureringsfrekwensie *",
+    "billingFrequencyLabel": "Faktureringsfrekwensie",
     "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
     "billingModel": {
       "fixedDescription": "Hef elke faktureringstydperk ’n vaste bedrag.",
@@ -949,9 +949,9 @@
       "arrears": "Agterna (faktureer aan die einde van die tydperk)"
     },
     "billingTimingHelp": "Vaste reëls kan vooruit of agterna gefaktureer word. Uur- en verbruiksreëls word altyd agterna gefaktureer, nadat die werk gedoen is.",
-    "chooseBillingModel": "Kies ’n faktureringsmodel *",
+    "chooseBillingModel": "Kies ’n faktureringsmodel",
     "chooseBillingModelDescription": "Kies hoe hierdie aanbod gefaktureer moet word.",
-    "contractLineNameLabel": "Kontrakreëlnaam *",
+    "contractLineNameLabel": "Kontrakreëlnaam",
     "contractLineNamePlaceholder": "bv. Bestuurde ondersteuning – Goud",
     "create": "Skep kontrakreël",
     "creating": "Skep tans...",
@@ -985,7 +985,7 @@
     "selectServicePlaceholder": "Kies ’n diens",
     "serviceLabel": "Diens {{index}}",
     "servicesAndProductsLabel": "Dienste en produkte",
-    "title": "Skep pasgemaakte kontrakreël",
+    "title": "Nuwe pasgemaakte kontrakreël",
     "unitOfMeasureLabel": "Maateenheid",
     "unitOfMeasurePlaceholder": "bv. GB, API-oproep, gebruiker",
     "unitRateDisplay": "{{rate}}/{{unit}}",
@@ -1101,7 +1101,7 @@
         "lineFeeHelpWholeContract": "Verstekfooi vir elke aktiewe reël met ’n vaste fooi gedurende die gedekte faktureringstydperke. Skedules vir individuele reëls geniet voorrang."
       },
       "title": {
-        "addPricingSchedule": "Voeg prysskedule by",
+        "addPricingSchedule": "Nuwe prysskedule",
         "editPricingSchedule": "Wysig prysskedule"
       },
       "validation": {
@@ -1657,7 +1657,7 @@
       "usageBasedServices": "Verbruiksgebaseerde dienste"
     },
     "title": {
-      "createNewContract": "Skep nuwe kontrak",
+      "createNewContract": "Nuwe kontrak",
       "editContract": "Wysig kontrak"
     },
     "validation": {
@@ -1711,13 +1711,13 @@
     },
     "fixedLines": {
       "addLine": "Voeg vaste reël by",
-      "nameLabel": "Reëlnaam (opsioneel)",
+      "nameLabel": "Reëlnaam",
       "namePlaceholder": "Vaste reël {{number}}",
       "removeLine": "Verwyder vaste reël",
       "noServiceWarning": "Hierdie reël het ’n herhalende bedrag, maar geen diens waarteen dit gefaktureer kan word nie. Voeg ’n diens by voordat u klaarmaak. U kan dit steeds as ’n konsep stoor.",
-      "invoiceTitleLabel": "Faktuurtitel (opsioneel)",
+      "invoiceTitleLabel": "Faktuurtitel",
       "invoiceTitlePlaceholder": "Gebruik by verstek die reëlnaam",
-      "invoiceSubtitleLabel": "Faktuursubtitel (opsioneel)",
+      "invoiceSubtitleLabel": "Faktuursubtitel",
       "invoiceSubtitlePlaceholder": "bv. Bestuurde eindpunt- en rugsteundienste"
     },
     "recurringChange": {
@@ -1741,7 +1741,7 @@
   "wizardBasics": {
     "additionalDescription": {
       "hint": "Interne notas of kontrakbesonderhede.",
-      "label": "Beskrywing (opsioneel)",
+      "label": "Beskrywing",
       "placeholder": "Voeg bykomende notas oor hierdie kontrak by..."
     },
     "billingFrequency": {
@@ -1781,7 +1781,7 @@
     },
     "dates": {
       "endDateAfterStartValidation": "Die einddatum moet ná die begindatum wees.",
-      "endDateLabel": "Einddatum (opsioneel)",
+      "endDateLabel": "Einddatum",
       "endDateOngoingHint": "Laat leeg vir ’n deurlopende kontrak.",
       "endDateTooltip": "Laat leeg vir deurlopende kontrakte sonder ’n vaste einddatum. U kan later ’n einddatum instel wanneer die kontrak beëindig word of verval.",
       "startDateHint": "Wanneer word hierdie kontrak aktief?",
@@ -1930,7 +1930,7 @@
     "heading": "Produkte",
     "labels": {
       "defaultCatalogPrice": "Verstekkatalogusprys:",
-      "overrideUnitPriceOptional": "Oorskryf eenheidsprys (opsioneel)",
+      "overrideUnitPriceOptional": "Oorskryf eenheidsprys",
       "productItem": "Produk {{index}}",
       "products": "Produkte",
       "quantity": "Hoeveelheid",
@@ -2241,7 +2241,7 @@
   },
   "templateWizard": {
     "title": {
-      "createContractTemplate": "Skep kontraksjabloon"
+      "createContractTemplate": "Nuwe kontraksjabloon"
     },
     "steps": {
       "templateBasics": "Basiese sjabloonbesonderhede",
@@ -2284,15 +2284,15 @@
       "recurringQuantityInvalid": "Die herhalende hoeveelheid vir “{{serviceName}}” moet ’n heelgetal van nul of meer wees en enige eenheidstarief moet ’n geldige bedrag wees.",
       "currencyRequired": "’n Basisgeldeenheid word vereis."
     },
-    "currency": "Basisgeldeenheid *"
+    "currency": "Basisgeldeenheid"
   },
   "templateBasics": {
     "heading": "Basiese sjabloonbesonderhede",
     "description": "Gee hierdie kontraksjabloon ’n naam en teken algemene riglyne aan. Pryse en kliëntbesonderhede word gefinaliseer wanneer die sjabloon op ’n kliënt toegepas word.",
     "fields": {
-      "templateName": "Sjabloonnaam *",
+      "templateName": "Sjabloonnaam",
       "internalNotes": "Interne notas",
-      "recommendedBillingFrequency": "Aanbevole faktureringsfrekwensie *"
+      "recommendedBillingFrequency": "Aanbevole faktureringsfrekwensie"
     },
     "placeholders": {
       "templateName": "Beginpakket vir bestuurde dienste, premiumondersteuningsbondel, ens.",
@@ -2336,7 +2336,7 @@
       "adjustPartialPeriods": "Pas aan vir gedeeltelike tydperke",
       "services": "Dienste",
       "serviceNumber": "Diens {{index}}",
-      "quantityOptional": "Hoeveelheid (opsioneel)",
+      "quantityOptional": "Hoeveelheid",
       "recurringQuantity": "Herhalende hoeveelheid"
     },
     "placeholders": {
@@ -2359,9 +2359,9 @@
     "actions": {
       "addService": "Voeg diens by"
     },
-    "invoiceTitleLabel": "Faktuurtitel (opsioneel)",
+    "invoiceTitleLabel": "Faktuurtitel",
     "invoiceTitlePlaceholder": "Gebruik by verstek die reëlnaam",
-    "invoiceSubtitleLabel": "Faktuursubtitel (opsioneel)",
+    "invoiceSubtitleLabel": "Faktuursubtitel",
     "invoiceSubtitlePlaceholder": "bv. Bestuurde eindpunt- en rugsteundienste"
   },
   "templateProducts": {
@@ -2370,7 +2370,7 @@
     "fields": {
       "products": "Produkte",
       "productNumber": "Produk {{index}}",
-      "quantityOptional": "Hoeveelheid (opsioneel)"
+      "quantityOptional": "Hoeveelheid"
     },
     "placeholders": {
       "selectProduct": "Kies ’n produk"
@@ -2424,7 +2424,7 @@
     "fields": {
       "services": "Dienste",
       "serviceNumber": "Diens {{index}}",
-      "unitOfMeasureOptional": "Maateenheid (opsioneel)",
+      "unitOfMeasureOptional": "Maateenheid",
       "setBucketAllocation": "Stel toedeling vir verbruikspoel in"
     },
     "placeholders": {
@@ -2910,7 +2910,7 @@
       "noMembers": "Geen dienste gekoppel nie.",
       "noServicesOnLine": "Voeg ’n diens by hierdie kontrakreël voordat u ’n urepoel skep.",
       "selectService": "Kies ’n diens…",
-      "poolName": "Poelnaam (opsioneel)",
+      "poolName": "Poelnaam",
       "poolNamePlaceholder": "bv. Standaardure",
       "coversAll": "Dek alle dienste op hierdie reël",
       "burnMultiplier": "Verbruiksvermenigvuldiger"
@@ -3070,7 +3070,7 @@
     "sharedEditNotice": "Wysigings geld slegs vir hierdie kliëntkontrak. Wysigings aan die sjabloon verander nie bestaande kontrakkopieë nie.",
     "dialog": {
       "contractAttachmentLineScopeLocked": "Hierdie afslag is aan die kliëntkontrak gekoppel. Om dit tot ’n reël te beperk, ontkoppel dit en skep afslag vir die betrokke reël.",
-      "createTitle": "Voeg afslag by",
+      "createTitle": "Nuwe afslag",
       "editTitle": "Wysig afslag"
     },
     "actions": {
@@ -3247,7 +3247,7 @@
     "heading": "Reëls vir vooruitbetaalde blokke",
     "description": "Verkoop ure vooruit. Op elke reël word ’n blok ure teen ’n vaste prys gefaktureer. Aangetekende tyd word van die blok afgetrek en bykomende ure word teen die uurtarief gefaktureer.",
     "templateDescription": "Verkoop ure vooruit. Op elke reël word ’n blok ure teen ’n vaste prys gefaktureer. Aangetekende tyd word van die blok afgetrek. Wanneer ’n kontrak uit hierdie sjabloon geskep word, word die prys in die kliënt se geldeenheid uitgedruk.",
-    "lineName": "Reëlnaam (opsioneel)",
+    "lineName": "Reëlnaam",
     "lineNamePlaceholder": "Vooruitbetaalde blok",
     "removeLine": "Verwyder reël vir vooruitbetaalde blok",
     "serviceItem": "Diens {{index}}",

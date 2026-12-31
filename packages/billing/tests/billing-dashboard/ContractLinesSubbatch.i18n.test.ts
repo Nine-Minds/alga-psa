@@ -87,7 +87,6 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
       'dialog.basics.nameLabel',
       'dialog.basics.billingFrequencyLabel',
       'dialog.basics.billingTimingLabel',
-      'dialog.validation.prefix',
     ]);
   });
 
@@ -473,7 +472,7 @@ describe('MSP contract-lines sub-batch i18n wiring contract', () => {
   it('T048: english namespace exists with organized keys and expected baseline strings', () => {
     const allKeys = flattenLeafKeys(EN);
     expect(allKeys.length).toBeGreaterThan(400);
-    expect(getLeaf(EN, 'dialog.title.add')).toBe('Add contract line preset');
+    expect(getLeaf(EN, 'dialog.title.add')).toBe('New contract line preset');
     expect(getLeaf(EN, 'forms.tierEditor.cardTitle')).toBe('Pricing tiers');
   });
 

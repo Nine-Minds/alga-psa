@@ -43,12 +43,12 @@
     "expiringSoon": "Vence en {{count}} días"
   },
   "sell": {
-    "expirationLabel": "Vencimiento (opcional)",
+    "expirationLabel": "Vencimiento",
     "hoursLabel": "Horas",
     "hoursRequired": "Introduce el número de horas.",
     "invoiceError": "No se pudo crear la factura de compra del bloque.",
     "noServices": "No hay servicios disponibles",
-    "notesLabel": "Notas (opcional)",
+    "notesLabel": "Notas",
     "rateLabel": "Tarifa por hora ({{currency}})",
     "rateRequired": "Introduce una tarifa válida.",
     "scopeLabel": "Cobertura: servicios que cubre este bloque (vacío = toda la mano de obra)",

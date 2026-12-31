@@ -43,12 +43,12 @@
     "expiringSoon": "Expire dans {{count}} jours"
   },
   "sell": {
-    "expirationLabel": "Expiration (facultatif)",
+    "expirationLabel": "Expiration",
     "hoursLabel": "Heures",
     "hoursRequired": "Saisissez le nombre d'heures.",
     "invoiceError": "Impossible de créer la facture d'achat du bloc.",
     "noServices": "Aucun service disponible",
-    "notesLabel": "Notes (facultatif)",
+    "notesLabel": "Notes",
     "rateLabel": "Taux horaire ({{currency}})",
     "rateRequired": "Saisissez un taux valide.",
     "scopeLabel": "Périmètre — services couverts par ce bloc (vide = toute la main-d'œuvre)",

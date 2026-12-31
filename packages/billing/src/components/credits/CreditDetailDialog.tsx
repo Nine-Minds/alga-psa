@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCurrencyFromMinorUnits, formatDateOnly } from '@alga-psa/core';
@@ -66,105 +65,98 @@ export default function CreditDetailDialog({ creditId, clientName, onClose }: Cr
   const creditCurrency = credit?.currency_code || 'USD';
 
   return (
-    <Dialog isOpen={Boolean(creditId)} onClose={onClose}>
-      <DialogContent className="max-w-2xl">
-        <h2 className="text-xl font-semibold mb-head">
-          {t('viewDialog.title', { defaultValue: 'Credit details' })}
-        </h2>
+    <Dialog
+      isOpen={Boolean(creditId)}
+      onClose={onClose}
+      title={t('viewDialog.title', { defaultValue: 'Credit details' })}
+    >
+      {isLoading && (
+        <div className="space-y-block">
+          <Skeleton className="h-6 w-1/2" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      )}
 
-        {isLoading && (
-          <div className="space-y-block">
-            <Skeleton className="h-6 w-1/2" />
-            <Skeleton className="h-24 w-full" />
+
+      {credit && (
+        <div className="space-y-field">
+          <div className="grid grid-cols-2 gap-field">
+            <DetailField
+              label={t('columns.creditId', { defaultValue: 'Credit ID' })}
+              value={credit.credit_id}
+              mono
+            />
+            <DetailField
+              label={t('columns.client', { defaultValue: 'Client' })}
+              value={clientName || t('status.na', { defaultValue: 'N/A' })}
+            />
+            <DetailField
+              label={t('columns.originalAmount', { defaultValue: 'Original amount' })}
+              value={formatCurrencyFromMinorUnits(Number(credit.amount), undefined, creditCurrency)}
+            />
+            <DetailField
+              label={t('columns.remaining', { defaultValue: 'Remaining' })}
+              value={formatCurrencyFromMinorUnits(Number(credit.remaining_amount), undefined, creditCurrency)}
+            />
+            <DetailField
+              label={t('columns.created', { defaultValue: 'Created' })}
+              value={formatDateOnly(new Date(credit.created_at))}
+            />
+            <DetailField
+              label={t('columns.expires', { defaultValue: 'Expires' })}
+              value={
+                credit.expiration_date
+                  ? formatDateOnly(new Date(credit.expiration_date))
+                  : t('status.never', { defaultValue: 'Never' })
+              }
+            />
+            <DetailField
+              label={t('columns.status', { defaultValue: 'Status' })}
+              value={
+                credit.is_expired
+                  ? t('status.expired', { defaultValue: 'Expired' })
+                  : t('status.active', { defaultValue: 'Active' })
+              }
+            />
+            {detail?.invoice?.invoice_number && (
+              <DetailField
+                label={t('viewDialog.invoice', { defaultValue: 'Invoice' })}
+                value={detail.invoice.invoice_number}
+              />
+            )}
           </div>
-        )}
 
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
-        {credit && (
-          <div className="space-y-field">
-            <div className="grid grid-cols-2 gap-field">
-              <DetailField
-                label={t('columns.creditId', { defaultValue: 'Credit ID' })}
-                value={credit.credit_id}
-                mono
-              />
-              <DetailField
-                label={t('columns.client', { defaultValue: 'Client' })}
-                value={clientName || t('status.na', { defaultValue: 'N/A' })}
-              />
-              <DetailField
-                label={t('columns.originalAmount', { defaultValue: 'Original amount' })}
-                value={formatCurrencyFromMinorUnits(Number(credit.amount), undefined, creditCurrency)}
-              />
-              <DetailField
-                label={t('columns.remaining', { defaultValue: 'Remaining' })}
-                value={formatCurrencyFromMinorUnits(Number(credit.remaining_amount), undefined, creditCurrency)}
-              />
-              <DetailField
-                label={t('columns.created', { defaultValue: 'Created' })}
-                value={formatDateOnly(new Date(credit.created_at))}
-              />
-              <DetailField
-                label={t('columns.expires', { defaultValue: 'Expires' })}
-                value={
-                  credit.expiration_date
-                    ? formatDateOnly(new Date(credit.expiration_date))
-                    : t('status.never', { defaultValue: 'Never' })
-                }
-              />
-              <DetailField
-                label={t('columns.status', { defaultValue: 'Status' })}
-                value={
-                  credit.is_expired
-                    ? t('status.expired', { defaultValue: 'Expired' })
-                    : t('status.active', { defaultValue: 'Active' })
-                }
-              />
-              {detail?.invoice?.invoice_number && (
-                <DetailField
-                  label={t('viewDialog.invoice', { defaultValue: 'Invoice' })}
-                  value={detail.invoice.invoice_number}
-                />
-              )}
-            </div>
-
-            <div>
-              <h3 className="text-sm font-semibold mb-head">
-                {t('viewDialog.transactions', { defaultValue: 'Related transactions' })}
-              </h3>
-              {detail && detail.transactions.length > 0 ? (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-[rgb(var(--color-border-200))] text-left">
-                      <th className="px-2 py-1">{t('viewDialog.transactionType', { defaultValue: 'Type' })}</th>
-                      <th className="px-2 py-1">{t('viewDialog.date', { defaultValue: 'Date' })}</th>
-                      <th className="px-2 py-1 text-right">{t('viewDialog.amount', { defaultValue: 'Amount' })}</th>
+          <div>
+            <p className="text-sm font-semibold mb-head">
+              {t('viewDialog.transactions', { defaultValue: 'Related transactions' })}
+            </p>
+            {detail && detail.transactions.length > 0 ? (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[rgb(var(--color-border-200))] text-left">
+                    <th className="px-2 py-1">{t('viewDialog.transactionType', { defaultValue: 'Type' })}</th>
+                    <th className="px-2 py-1">{t('viewDialog.date', { defaultValue: 'Date' })}</th>
+                    <th className="px-2 py-1 text-right">{t('viewDialog.amount', { defaultValue: 'Amount' })}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.transactions.map((tx) => (
+                    <tr key={tx.transaction_id} className="border-b border-[rgb(var(--color-border-200))]">
+                      <td className="px-2 py-1">{tx.description || tx.type}</td>
+                      <td className="px-2 py-1">{formatDateOnly(new Date(tx.created_at))}</td>
+                      <td className="px-2 py-1 text-right">{formatCurrencyFromMinorUnits(Number(tx.amount), undefined, creditCurrency)}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {detail.transactions.map((tx) => (
-                      <tr key={tx.transaction_id} className="border-b border-[rgb(var(--color-border-200))]">
-                        <td className="px-2 py-1">{tx.description || tx.type}</td>
-                        <td className="px-2 py-1">{formatDateOnly(new Date(tx.created_at))}</td>
-                        <td className="px-2 py-1 text-right">{formatCurrencyFromMinorUnits(Number(tx.amount), undefined, creditCurrency)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <p className="text-sm text-[rgb(var(--color-text-500))]">
-                  {t('viewDialog.noTransactions', { defaultValue: 'No related transactions found.' })}
-                </p>
-              )}
-            </div>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-sm text-[rgb(var(--color-text-500))]">
+                {t('viewDialog.noTransactions', { defaultValue: 'No related transactions found.' })}
+              </p>
+            )}
           </div>
-        )}
-      </DialogContent>
+        </div>
+      )}
     </Dialog>
   );
 }

@@ -40,16 +40,11 @@ describe('EditContractLineServiceQuantityDialog i18n wiring contract', () => {
       '../../../../server/public/locales/xx/msp/billing.json'
     );
 
-    expect(source).toContain("t('editQuantityDialog.actions.cancel', { defaultValue: 'Cancel' })");
-    expect(source).toContain("t('editQuantityDialog.actions.saveQuantity', { defaultValue: 'Save quantity' })");
-    expect(source).toContain("t('common:actions.saving')");
 
     const pseudoKeys = [
       'editQuantityDialog.fields.quantity',
       'editQuantityDialog.validation.empty',
       'editQuantityDialog.validation.positiveWholeNumber',
-      'editQuantityDialog.actions.cancel',
-      'editQuantityDialog.actions.saveQuantity',
     ];
 
     for (const key of pseudoKeys) {

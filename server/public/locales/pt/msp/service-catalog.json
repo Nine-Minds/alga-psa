@@ -40,15 +40,15 @@
       "cancel": "Cancelar"
     },
     "dialog": {
-      "addTitle": "Adicionar nova taxa de imposto",
+      "addTitle": "Nova taxa de imposto",
       "editTitle": "Editar taxa de imposto",
       "description": "Insira os detalhes da taxa de imposto.",
       "fields": {
         "region": "Região fiscal *",
-        "percentage": "Porcentagem de imposto *",
+        "percentage": "Porcentagem de imposto",
         "description": "Descrição",
-        "startDate": "Data de início *",
-        "endDate": "Data de término (opcional)",
+        "startDate": "Data de início",
+        "endDate": "Data de término",
         "active": "Ativa"
       },
       "placeholders": {

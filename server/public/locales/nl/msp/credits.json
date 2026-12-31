@@ -119,7 +119,7 @@
   },
   "expireDialog": {
     "title": "Krediet laten vervallen",
-    "reasonLabel": "Reden (optioneel)",
+    "reasonLabel": "Reden",
     "reasonPlaceholder": "Leg uit waarom dit krediet vervalt...",
     "success": "Krediet vervallen",
     "error": "Er is een fout opgetreden bij het laten vervallen van het krediet",
@@ -135,7 +135,7 @@
     "fields": {
       "targetClient": "Naar klant",
       "amount": "Bedrag",
-      "reason": "Reden (optioneel)"
+      "reason": "Reden"
     },
     "placeholders": {
       "reason": "Waarom wordt dit krediet overgeboekt?"
@@ -174,8 +174,8 @@
     "fields": {
       "client": "Klant",
       "amount": "Bedrag",
-      "description": "Omschrijving (optioneel)",
-      "expirationDate": "Vervaldatum (optioneel)"
+      "description": "Omschrijving",
+      "expirationDate": "Vervaldatum"
     },
     "placeholders": {
       "description": "Reden voor het krediet",
@@ -191,7 +191,8 @@
       "validAmount": "Voer een geldig bedrag in",
       "loadClientsFailed": "Klanten konden niet worden geladen. Probeer het opnieuw.",
       "submitFailed": "Krediet kon niet worden toegevoegd. Probeer het opnieuw."
-    }
+    },
+    "title": "Nieuw krediet"
   },
   "errors": {
     "credit": {

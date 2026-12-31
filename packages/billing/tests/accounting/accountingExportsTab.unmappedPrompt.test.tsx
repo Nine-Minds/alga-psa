@@ -162,7 +162,9 @@ describe('AccountingExportsTab unmapped QuickBooks prompt', () => {
     fireEvent.change(document.getElementById('accounting-exports-unmapped-service-svc-1-name') as HTMLInputElement, {
       target: { value: '' },
     });
-    expect(screen.getByRole('button', { name: 'Save mappings and export' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save mappings and export' }));
+    expect(await screen.findByText('Enter a name without tabs, line breaks or quotes.')).toBeInTheDocument();
+    expect(mocks.execute).toHaveBeenCalledTimes(1);
   });
 
   it('does not prompt for adapters other than QuickBooks Desktop and CSV', async () => {

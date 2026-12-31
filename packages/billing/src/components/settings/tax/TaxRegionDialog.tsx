@@ -13,10 +13,11 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { ITaxRegion } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { createTaxRegion, updateTaxRegion } from '../../../actions/taxSettingsActions';
@@ -107,9 +108,8 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
       onClose={onClose}
       title={isEditing
         ? t('tax.regions.dialog.editTitle', { defaultValue: 'Edit tax region' })
-        : t('tax.regions.dialog.addTitle', { defaultValue: 'Add new tax region' })}
+        : t('tax.regions.dialog.addTitle', { defaultValue: 'New tax region' })}
       id="tax-region"
-      className="max-w-md"
       footer={
         <FormActions
           id="tax-region-dialog"
@@ -122,35 +122,33 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
         />
       }
     >
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-region-form">
-        <div className="space-y-label">
-          <Label htmlFor="tax-region-code-field">
-            {t('tax.regions.fields.code.label', { defaultValue: 'Region code' })}
-          </Label>
-          <Input
-            id="tax-region-code-field"
-            placeholder={t('tax.regions.fields.code.placeholder', { defaultValue: 'e.g., CA, NY, VAT-UK' })}
-            {...form.register('region_code')}
-            disabled={isSubmitting || isEditing}
-            readOnly={isEditing}
-            aria-invalid={errors.region_code ? 'true' : 'false'}
-          />
-          {isEditing && (
-            <p className="text-sm text-muted-foreground" id="tax-region-code-immutable-hint">
-              {t('tax.regions.fields.code.immutableHint', {
-                defaultValue: 'The region code identifies this region to tax rates, clients and locations, so it cannot be changed.',
-              })}
-            </p>
-          )}
-          {errors.region_code && (
-            <p className="text-sm text-red-600" role="alert">{errors.region_code.message}</p>
-          )}
-        </div>
+      <Form id="tax-region-form" onSubmit={form.handleSubmit(onSubmit)}>
+        <FormField
+          label={t('tax.regions.fields.code.label', { defaultValue: 'Region code' })}
+          error={errors.region_code?.message}
+        >
+          <div className="space-y-head">
+            <Input
+              id="tax-region-code-field"
+              placeholder={t('tax.regions.fields.code.placeholder', { defaultValue: 'e.g., CA, NY, VAT-UK' })}
+              {...form.register('region_code')}
+              disabled={isSubmitting || isEditing}
+              readOnly={isEditing}
+            />
+            {isEditing && (
+              <p className="text-xs text-muted-foreground">
+                {t('tax.regions.fields.code.immutableHint', {
+                  defaultValue: 'The region code identifies this region to tax rates, clients and locations, so it cannot be changed.',
+                }) }
+              </p>
+            )}
+          </div>
+        </FormField>
 
-        <div className="space-y-label">
-          <Label htmlFor="tax-region-name-field">
-            {t('tax.regions.fields.name.label', { defaultValue: 'Region name' })}
-          </Label>
+        <FormField
+          label={t('tax.regions.fields.name.label', { defaultValue: 'Region name' })}
+          error={errors.region_name?.message}
+        >
           <Input
             id="tax-region-name-field"
             placeholder={t('tax.regions.fields.name.placeholder', {
@@ -158,21 +156,17 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
             })}
             {...form.register('region_name')}
             disabled={isSubmitting}
-            aria-invalid={errors.region_name ? 'true' : 'false'}
           />
-          {errors.region_name && (
-            <p className="text-sm text-red-600" role="alert">{errors.region_name.message}</p>
-          )}
-        </div>
+        </FormField>
 
         <Controller
           name="is_active"
           control={form.control}
           render={({ field: { onChange, value, ref } }) => (
-            <div className="flex items-center justify-between">
-              <Label htmlFor="tax-region-active-field">
-                {t('tax.regions.fields.active.label', { defaultValue: 'Active' })}
-              </Label>
+            <FormField
+              layout="inline"
+              label={t('tax.regions.fields.active.label', { defaultValue: 'Active' })}
+            >
               <Switch
                 id="tax-region-active-field"
                 checked={value}
@@ -180,10 +174,10 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
                 disabled={isSubmitting}
                 ref={ref}
               />
-            </div>
+            </FormField>
           )}
         />
-      </form>
+      </Form>
     </Dialog>
   );
 }

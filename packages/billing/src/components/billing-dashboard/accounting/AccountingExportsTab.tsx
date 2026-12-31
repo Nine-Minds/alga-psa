@@ -4,12 +4,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Card, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { useSearchParams } from 'next/navigation';
@@ -18,6 +17,10 @@ import { getErrorMessage, handleError, isActionMessageError, isActionPermissionE
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ListCard, ListCardBody, ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { cancelAccountingExportBatch, createAccountingExportBatch, downloadAccountingExportArtifact, executeAccountingExportBatch, getAccountingExportBatch, getAccountingExportConnections, listAccountingExportBatches } from '@alga-psa/billing/actions/accountingExportActions';
 import type { AccountingExportActionError } from '@alga-psa/billing/actions/accountingExportActions';
 import { getUnmappedQuickBooksEntities, saveQuickBooksExportMappings } from '../../../actions/quickBooksExportMappingActions';
@@ -364,21 +367,13 @@ export default function AccountingExportsTab(): React.JSX.Element {
   const realmSelectionRequired = liveProvider !== null;
   // A live export cannot be submitted until its provider's connections have
   // loaded and a target is selected for that provider.
-  const realmSelectionReady = !realmSelectionRequired || Boolean(targetRealm);
-  const canSubmit = !creating && !realmLoading && !connectionError && realmSelectionReady;
   const showRealmPicker =
-    realmSelectionRequired && (availableRealms.length > 1 || (availableRealms.length > 0 && !targetRealm));
+    realmSelectionRequired && (availableRealms.length > 1 || !targetRealm);
   const retryConnectionLoad = useCallback(() => {
     setRealmReloadNonce((nonce) => nonce + 1);
   }, []);
 
   const onCreate = async () => {
-    if (realmSelectionRequired && (realmLoading || !targetRealm)) {
-      handleError(t('accountingExports.toast.realmRequired', {
-        defaultValue: 'Choose a connected accounting company before creating the export.',
-      }));
-      return;
-    }
     setCreating(true);
     try {
       const filters: Record<string, unknown> = {
@@ -655,197 +650,176 @@ export default function AccountingExportsTab(): React.JSX.Element {
         }}
         title={t('accountingExports.createDialog.title', { defaultValue: 'New accounting export' })}
         id="accounting-exports-create"
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="accounting-export-create-cancel"
-              variant="outline"
-              onClick={() => setCreateOpen(false)}
-              disabled={creating}
-            >
-              {t('common.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button onClick={() => void onCreate()} disabled={!canSubmit} id="accounting-export-create-submit">
-              {creating
-                ? t('accountingExports.actions.creating', { defaultValue: 'Creating...' })
-                : t('accountingExports.actions.createBatch', { defaultValue: 'Create batch' })}
-            </Button>
-          </div>
-        )}
+        footer={
+          <FormActions
+            id="accounting-exports-create"
+            cancelId="accounting-export-create-cancel"
+            saveId="accounting-export-create-submit"
+            mode="create"
+            isSaving={creating}
+            onCancel={() => setCreateOpen(false)}
+            form="accounting-exports-create-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-field">
-            <div className="space-y-label">
-              <Label htmlFor="accounting-export-adapter">
-                {t('accountingExports.createDialog.fields.adapter', { defaultValue: 'Adapter' })}
-              </Label>
+        <Form id="accounting-exports-create-form" onSubmit={() => void onCreate()}>
+          <FormField label={t('accountingExports.createDialog.fields.adapter', { defaultValue: 'Adapter' })}>
+            <CustomSelect
+              id="accounting-export-adapter"
+              value={adapterType}
+              onValueChange={(value) => setAdapterType(value as (typeof DEFAULT_ADAPTERS)[number]['id'])}
+              options={DEFAULT_ADAPTERS.map((opt) => ({
+                value: opt.id,
+                label: opt.label,
+              }))}
+            />
+          </FormField>
+
+          {realmSelectionRequired && realmLoading && (
+            <div className="text-sm text-muted-foreground" role="status" id="accounting-export-connections-loading">
+              {t('accountingExports.createDialog.loadingConnections', {
+                defaultValue: 'Loading accounting connections...',
+              })}
+            </div>
+          )}
+
+          {connectionError && (
+            <div
+              id="accounting-export-connections-error"
+              role="alert"
+              className="flex items-start justify-between gap-toolbar rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-tile text-sm text-[rgb(var(--badge-error-text))]"
+            >
+              <span>{connectionError}</span>
+              <Button
+                id="accounting-export-connections-retry"
+                variant="outline"
+                size="sm"
+                onClick={retryConnectionLoad}
+              >
+                {t('accountingExports.actions.retry', { defaultValue: 'Retry' })}
+              </Button>
+            </div>
+          )}
+
+          {!connectionError && connectionIssue === 'ambiguous' && !targetRealm && (
+            <div
+              id="accounting-export-realm-guidance"
+              role="status"
+              className="rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm text-[rgb(var(--color-text-700))]"
+            >
+              {t('accountingExports.createDialog.ambiguousRealm', {
+                defaultValue:
+                  'Your saved default accounting organisation is shared by more than one connection. Choose a connection to continue.',
+              })}
+            </div>
+          )}
+
+          {!connectionError && connectionIssue === 'none_connected' && (
+            <div
+              id="accounting-export-realm-guidance"
+              role="status"
+              className="rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm text-[rgb(var(--color-text-700))]"
+            >
+              {liveProvider === 'xero'
+                ? t('accountingExports.createDialog.noXeroConnection', {
+                  defaultValue:
+                    'No Xero connection is available. Connect Xero in accounting settings to export.',
+                })
+                : t('accountingExports.createDialog.noQboConnection', {
+                  defaultValue:
+                    'No QuickBooks Online connection is available. Connect it in accounting settings to export.',
+                })}
+            </div>
+          )}
+
+          {showRealmPicker && (
+            <FormField
+              label={t('accountingExports.createDialog.fields.realm', { defaultValue: 'Target company (realm)' })}
+              required
+              error={targetRealm ? null : t('accountingExports.toast.realmRequired', {
+                defaultValue: 'Choose a connected accounting company before creating the export.',
+              })}
+            >
               <CustomSelect
-                id="accounting-export-adapter"
-                value={adapterType}
-                onValueChange={(value) => setAdapterType(value as (typeof DEFAULT_ADAPTERS)[number]['id'])}
-                options={DEFAULT_ADAPTERS.map((opt) => ({
-                  value: opt.id,
-                  label: opt.label,
+                id="accounting-export-realm"
+                value={targetRealm}
+                onValueChange={(value) => setTargetRealm(value)}
+                options={availableRealms.map((r) => ({
+                  value: r.realmId,
+                  label: r.isDefault
+                    ? t('accountingExports.createDialog.defaultRealmLabel', {
+                      realmId: r.realmId,
+                      defaultValue: `${r.realmId} (default)`,
+                    })
+                    : r.realmId,
                 }))}
               />
-            </div>
+            </FormField>
+          )}
 
-            {realmSelectionRequired && realmLoading && (
-              <div className="text-sm text-muted-foreground" role="status" id="accounting-export-connections-loading">
-                {t('accountingExports.createDialog.loadingConnections', {
-                  defaultValue: 'Loading accounting connections...',
-                })}
-              </div>
-            )}
-
-            {connectionError && (
-              <div
-                id="accounting-export-connections-error"
-                role="alert"
-                className="flex items-start justify-between gap-toolbar rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-tile text-sm text-[rgb(var(--badge-error-text))]"
-              >
-                <span>{connectionError}</span>
-                <Button
-                  id="accounting-export-connections-retry"
-                  variant="outline"
-                  size="sm"
-                  onClick={retryConnectionLoad}
-                >
-                  {t('accountingExports.actions.retry', { defaultValue: 'Retry' })}
-                </Button>
-              </div>
-            )}
-
-            {!connectionError && connectionIssue === 'ambiguous' && !targetRealm && (
-              <div
-                id="accounting-export-realm-guidance"
-                role="status"
-                className="rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm text-[rgb(var(--color-text-700))]"
-              >
-                {t('accountingExports.createDialog.ambiguousRealm', {
-                  defaultValue:
-                    'Your saved default accounting organisation is shared by more than one connection. Choose a connection to continue.',
-                })}
-              </div>
-            )}
-
-            {!connectionError && connectionIssue === 'none_connected' && (
-              <div
-                id="accounting-export-realm-guidance"
-                role="status"
-                className="rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm text-[rgb(var(--color-text-700))]"
-              >
-                {liveProvider === 'xero'
-                  ? t('accountingExports.createDialog.noXeroConnection', {
-                      defaultValue:
-                        'No Xero connection is available. Connect Xero in accounting settings to export.',
-                    })
-                  : t('accountingExports.createDialog.noQboConnection', {
-                      defaultValue:
-                        'No QuickBooks Online connection is available. Connect it in accounting settings to export.',
-                    })}
-              </div>
-            )}
-
-            {showRealmPicker && !connectionError && (
-              <div className="space-y-label" id="accounting-export-realm-picker">
-                <Label htmlFor="accounting-export-realm">
-                  {t('accountingExports.createDialog.fields.realm', { defaultValue: 'Target company (realm)' })}
-                </Label>
-                <CustomSelect
-                  id="accounting-export-realm"
-                  value={targetRealm}
-                  onValueChange={(value) => setTargetRealm(value)}
-                  options={availableRealms.map((r) => ({
-                    value: r.realmId,
-                    label: r.isDefault
-                      ? t('accountingExports.createDialog.defaultRealmLabel', {
-                          realmId: r.realmId,
-                          defaultValue: `${r.realmId} (default)`,
-                        })
-                      : r.realmId,
-                  }))}
-                />
-              </div>
-            )}
-
-            <div className="grid gap-field md:grid-cols-2">
-              <div className="space-y-label">
-                <Label htmlFor="accounting-export-start-date">
-                  {t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
-                </Label>
-                <DatePicker
-                  id="accounting-export-start-date"
-                  label={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
-                  placeholder={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
-                  clearable
-                  className="w-full"
-                  value={dateFromString(startDate)}
-                  onChange={(date) => setStartDate(dateToString(date))}
-                />
-              </div>
-              <div className="space-y-label">
-                <Label htmlFor="accounting-export-end-date">
-                  {t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
-                </Label>
-                <DatePicker
-                  id="accounting-export-end-date"
-                  label={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
-                  placeholder={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
-                  clearable
-                  className="w-full"
-                  value={dateFromString(endDate)}
-                  onChange={(date) => setEndDate(dateToString(date))}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-label">
-              <Label htmlFor="accounting-export-client-search">
-                {t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client search' })}
-              </Label>
-              <SearchInput
-                id="accounting-export-client-search"
-                placeholder={t('accountingExports.createDialog.placeholders.clientSearch', {
-                  defaultValue: 'Optional client name filter',
-                })}
-                value={clientSearch}
-                onChange={(e) => setClientSearch(e.target.value)}
-                onClear={() => setClientSearch('')}
-                className="w-full text-sm"
+          <FormRow>
+            <FormField
+              label={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
+            >
+              <DatePicker
+                id="accounting-export-start-date"
+                clearable
+                value={dateFromString(startDate)}
+                onChange={(date) => setStartDate(dateToString(date))}
               />
-            </div>
-
-            <div className="space-y-label">
-              <Label htmlFor="accounting-export-statuses">
-                {t('accountingExports.createDialog.fields.invoiceStatuses', { defaultValue: 'Invoice statuses' })}
-              </Label>
-              <Input
-                id="accounting-export-statuses"
-                placeholder={t('accountingExports.createDialog.placeholders.invoiceStatuses', {
-                  defaultValue: 'Comma-separated (optional), e.g. finalized,posted',
-                })}
-                value={invoiceStatuses}
-                onChange={(e) => setInvoiceStatuses(e.target.value)}
+            </FormField>
+            <FormField
+              label={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
+            >
+              <DatePicker
+                id="accounting-export-end-date"
+                clearable
+                value={dateFromString(endDate)}
+                onChange={(date) => setEndDate(dateToString(date))}
               />
-            </div>
+            </FormField>
+          </FormRow>
 
-            <div className="space-y-label">
-              <Label htmlFor="accounting-export-notes">
-                {t('accountingExports.createDialog.fields.notes', { defaultValue: 'Notes' })}
-              </Label>
-              <Input
-                id="accounting-export-notes"
-                placeholder={t('accountingExports.createDialog.placeholders.notes', {
-                  defaultValue: 'Optional notes',
-                })}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-          </div>
+          <FormField
+            label={t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client search' })}
+          >
+            <SearchInput
+              id="accounting-export-client-search"
+              onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+              placeholder={t('accountingExports.createDialog.placeholders.clientSearch', {
+                defaultValue: 'Optional client name filter',
+              })}
+              value={clientSearch}
+              onChange={(e) => setClientSearch(e.target.value)}
+              onClear={() => setClientSearch('')}
+              className="w-full text-sm"
+            />
+          </FormField>
 
-        </DialogContent>
+          <FormField
+            label={t('accountingExports.createDialog.fields.invoiceStatuses', { defaultValue: 'Invoice statuses' })}
+          >
+            <Input
+              id="accounting-export-statuses"
+              placeholder={t('accountingExports.createDialog.placeholders.invoiceStatuses', {
+                defaultValue: 'Comma-separated (optional), e.g. finalized,posted',
+              })}
+              value={invoiceStatuses}
+              onChange={(e) => setInvoiceStatuses(e.target.value)}
+            />
+          </FormField>
+
+          <FormField label={t('accountingExports.createDialog.fields.notes', { defaultValue: 'Notes' })}>
+            <Input
+              id="accounting-export-notes"
+              placeholder={t('accountingExports.createDialog.placeholders.notes', {
+                defaultValue: 'Optional notes',
+              })}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </FormField>
+        </Form>
       </Dialog>
 
       <Dialog
@@ -856,8 +830,48 @@ export default function AccountingExportsTab(): React.JSX.Element {
         }}
         title={t('accountingExports.detailDialog.title', { defaultValue: 'Accounting export batch' })}
         id="accounting-exports-detail"
+        footer={
+          selectedBatch ? (
+            <FormActions
+              id="accounting-exports-detail"
+              saveId="accounting-exports-detail-execute"
+              mode="create"
+              saveLabel={t('accountingExports.actions.execute', { defaultValue: 'Execute' })}
+              form="accounting-exports-detail-form"
+              extra={<><Button
+                id="accounting-exports-detail-refresh"
+                variant="outline"
+                onClick={() => void loadBatchDetail(selectedBatch.batch_id)}
+                disabled={detailLoading}
+              >
+                {t('accountingExports.actions.refresh', { defaultValue: 'Refresh' })}
+              </Button>
+                {isCancellable(selectedBatch.status) && (
+                  <Button
+                    id="accounting-exports-detail-cancel"
+                    variant="destructive"
+                    onClick={() => void onCancel(selectedBatch.batch_id)}
+                  >
+                    {t('accountingExports.actions.cancelBatch', { defaultValue: 'Cancel batch' })}
+                  </Button>
+                )}
+                {QUICKBOOKS_FILE_ADAPTERS.includes(selectedBatch.adapter_type) &&
+                  (selectedDetail?.errors ?? []).some(
+                    (error) => error.resolution_state === 'open' && UNMAPPED_ERROR_CODES.has(error.code)
+                  ) && (
+                    <Button
+                      id="accounting-exports-detail-resolve-unmapped"
+                      variant="outline"
+                      onClick={() => void openUnmappedPrompt(selectedBatch.batch_id, selectedBatch.adapter_type)}
+                    >
+                      {t('accountingExports.actions.resolveUnmapped', { defaultValue: 'Resolve unmapped items' })}
+                    </Button>
+                  )}</>}
+            />
+          ) : undefined
+        }
       >
-        <DialogContent>
+        <Form id="accounting-exports-detail-form" onSubmit={() => { if (selectedBatch) void onExecute(selectedBatch.batch_id, selectedBatch.adapter_type); }}>
           {detailLoading ? (
             <div className="text-sm text-muted-foreground">
               {t('accountingExports.states.loadingDetails', { defaultValue: 'Loading batch details...' })}
@@ -965,46 +979,9 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 </div>
               ) : null}
 
-              <DialogFooter>
-                <Button
-                  id="accounting-exports-detail-refresh"
-                  variant="outline"
-                  onClick={() => void loadBatchDetail(selectedBatch.batch_id)}
-                  disabled={detailLoading}
-                >
-                  {t('accountingExports.actions.refresh', { defaultValue: 'Refresh' })}
-                </Button>
-                {isCancellable(selectedBatch.status) && (
-                  <Button
-                    id="accounting-exports-detail-cancel"
-                    variant="destructive"
-                    onClick={() => void onCancel(selectedBatch.batch_id)}
-                  >
-                    {t('accountingExports.actions.cancelBatch', { defaultValue: 'Cancel batch' })}
-                  </Button>
-                )}
-                {QUICKBOOKS_FILE_ADAPTERS.includes(selectedBatch.adapter_type) &&
-                  (selectedDetail?.errors ?? []).some(
-                    (error) => error.resolution_state === 'open' && UNMAPPED_ERROR_CODES.has(error.code)
-                  ) && (
-                  <Button
-                    id="accounting-exports-detail-resolve-unmapped"
-                    variant="outline"
-                    onClick={() => void openUnmappedPrompt(selectedBatch.batch_id, selectedBatch.adapter_type)}
-                  >
-                    {t('accountingExports.actions.resolveUnmapped', { defaultValue: 'Resolve unmapped items' })}
-                  </Button>
-                )}
-                <Button
-                  id="accounting-exports-detail-execute"
-                  onClick={() => void onExecute(selectedBatch.batch_id, selectedBatch.adapter_type)}
-                >
-                  {t('accountingExports.actions.execute', { defaultValue: 'Execute' })}
-                </Button>
-              </DialogFooter>
             </div>
           )}
-        </DialogContent>
+        </Form>
       </Dialog>
 
       <QuickBooksUnmappedItemsDialog

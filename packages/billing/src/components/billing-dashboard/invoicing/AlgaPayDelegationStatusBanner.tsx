@@ -5,8 +5,11 @@ import type { TFunction } from 'i18next';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -490,9 +493,9 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         title={t('invoicePreview.algapay.withdrawDialogTitle', {
           defaultValue: 'Withdraw invoice from AlgaPay',
         })}
-        className="max-w-md"
+        width="small"
         footer={
-          <div className="flex justify-end gap-toolbar">
+          <>
             <Button
               id="algapay-delegation-withdraw-cancel"
               type="button"
@@ -504,37 +507,43 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
             </Button>
             <Button
               id="algapay-delegation-withdraw-confirm"
-              type="button"
+              disabled={busyAction === 'withdraw'}
               variant="destructive"
-              disabled={busyAction === 'withdraw' || !withdrawReason.trim()}
-              onClick={handleWithdrawSubmit}
+
+              type="submit"
+              form="algapay-delegation-withdraw-form"
             >
               {busyAction === 'withdraw'
                 ? t('invoicePreview.algapay.withdrawing', { defaultValue: 'Withdrawing...' })
                 : t('invoicePreview.algapay.confirmWithdraw', { defaultValue: 'Confirm withdrawal' })}
             </Button>
-          </div>
+          </>
         }
       >
-        <DialogContent>
-          <div className="space-y-field">
-            <p className="text-sm text-[rgb(var(--color-text-600))]">
-              {t('invoicePreview.algapay.withdrawDialogBody', {
-                defaultValue:
-                  'Withdrawing stops AlgaPay collection for this invoice. The invoice remains in AlgaPSA for manual or alternative collection.',
-              })}
-            </p>
+        <Form id="algapay-delegation-withdraw-form" onSubmit={() => void handleWithdrawSubmit()}>
+          <p className="text-sm text-[rgb(var(--color-text-600))]">
+            {t('invoicePreview.algapay.withdrawDialogBody', {
+              defaultValue:
+                'Withdrawing stops AlgaPay collection for this invoice. The invoice remains in AlgaPSA for manual or alternative collection.',
+            })}
+          </p>
+          <FormField
+            label={t('invoicePreview.algapay.withdrawReasonLabel', { defaultValue: 'Reason' })}
+            required
+            error={!withdrawReason.trim()
+              ? t('common:form.missing.enterReason', { defaultValue: 'Enter a reason.' })
+              : null}
+          >
             <Input
               id="algapay-delegation-withdraw-reason"
-              label={t('invoicePreview.algapay.withdrawReasonLabel', { defaultValue: 'Reason' })}
               value={withdrawReason}
               onChange={(event) => setWithdrawReason(event.target.value)}
               placeholder={t('invoicePreview.algapay.withdrawReasonPlaceholder', {
                 defaultValue: 'e.g. Customer paying by wire transfer',
               })}
             />
-          </div>
-        </DialogContent>
+          </FormField>
+        </Form>
       </Dialog>
 
       <Dialog
@@ -547,52 +556,45 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         title={t('invoicePreview.algapay.reconcileDialogTitle', {
           defaultValue: 'Mark AlgaPay discrepancy reconciled',
         })}
-        className="max-w-md"
+        width="small"
         footer={
-          <div className="flex justify-end gap-toolbar">
-            <Button
-              id="algapay-delegation-reconcile-cancel"
-              type="button"
-              variant="outline"
-              disabled={busyAction === 'reconcile'}
-              onClick={() => setReconcileDialogOpen(false)}
-            >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="algapay-delegation-reconcile-confirm"
-              type="button"
-              disabled={busyAction === 'reconcile' || !reconcileNote.trim()}
-              onClick={handleReconcileSubmit}
-            >
-              {busyAction === 'reconcile'
-                ? t('common:actions.saving')
-                : t('invoicePreview.algapay.confirmReconcile', { defaultValue: 'Confirm reconciled' })}
-            </Button>
-          </div>
+          <FormActions
+            id="algapay-delegation-reconcile"
+            saveId="algapay-delegation-reconcile-confirm"
+            mode="create"
+            saveLabel={t('invoicePreview.algapay.confirmReconcile', { defaultValue: 'Confirm reconciled' })}
+            isSaving={busyAction === 'reconcile'}
+            onCancel={() => setReconcileDialogOpen(false)}
+            form="algapay-delegation-reconcile-form"
+          />
         }
       >
-        <DialogContent>
-          <div className="space-y-field">
-            <p className="text-sm text-[rgb(var(--color-text-600))]">
-              {t('invoicePreview.algapay.reconcileDialogBody', {
-                defaultValue:
-                  'Confirm that outside payments and AlgaPay records have been reviewed and reconciled. This clears the renewal hold without issuing automatic refunds or write-offs.',
-              })}
-            </p>
+        <Form id="algapay-delegation-reconcile-form" onSubmit={() => void handleReconcileSubmit()}>
+          <p className="text-sm text-[rgb(var(--color-text-600))]">
+            {t('invoicePreview.algapay.reconcileDialogBody', {
+              defaultValue:
+                'Confirm that outside payments and AlgaPay records have been reviewed and reconciled. This clears the renewal hold without issuing automatic refunds or write-offs.',
+            })}
+          </p>
+          <FormField
+            label={t('invoicePreview.algapay.reconcileNoteLabel', {
+              defaultValue: 'Resolution note',
+            })}
+            required
+            error={!reconcileNote.trim()
+              ? t('common:form.missing.enterResolutionNote', { defaultValue: 'Enter a resolution note.' })
+              : null}
+          >
             <Input
               id="algapay-delegation-reconcile-note"
-              label={t('invoicePreview.algapay.reconcileNoteLabel', {
-                defaultValue: 'Resolution note',
-              })}
               value={reconcileNote}
               onChange={(event) => setReconcileNote(event.target.value)}
               placeholder={t('invoicePreview.algapay.reconcileNotePlaceholder', {
                 defaultValue: 'e.g. Verified check payment against AlgaPay ledger',
               })}
             />
-          </div>
-        </DialogContent>
+          </FormField>
+        </Form>
       </Dialog>
     </div>
   );

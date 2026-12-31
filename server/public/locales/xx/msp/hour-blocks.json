@@ -43,12 +43,12 @@
     "expiringSoon": "⟦Ḗẋƥīřḗş īƞ {{count}} ḓȧẏş⟧"
   },
   "sell": {
-    "expirationLabel": "⟦Ḗẋƥīřȧŧīȯƞ (ȯƥŧīȯƞȧŀ)⟧",
+    "expirationLabel": "⟦Ḗẋƥīřȧŧīȯƞ⟧",
     "hoursLabel": "⟦Ħȯŭřş⟧",
     "hoursRequired": "⟦Ḗƞŧḗř ŧħḗ ƞŭḿƀḗř ȯƒ ħȯŭřş.⟧",
     "invoiceError": "⟦Ƈȯŭŀḓ ƞȯŧ ƈřḗȧŧḗ ŧħḗ ƀŀȯƈķ ƥŭřƈħȧşḗ īƞṽȯīƈḗ.⟧",
     "noServices": "⟦Ƞȯ şḗřṽīƈḗş ȧṽȧīŀȧƀŀḗ⟧",
-    "notesLabel": "⟦Ƞȯŧḗş (ȯƥŧīȯƞȧŀ)⟧",
+    "notesLabel": "⟦Ƞȯŧḗş⟧",
     "rateLabel": "⟦Řȧŧḗ ƥḗř ħȯŭř ({{currency}})⟧",
     "rateRequired": "⟦Ḗƞŧḗř ȧ ṽȧŀīḓ řȧŧḗ.⟧",
     "scopeLabel": "⟦Şƈȯƥḗ — şḗřṽīƈḗş ŧħīş ƀŀȯƈķ ƈȯṽḗřş (ḗḿƥŧẏ = ȧŀŀ ŀȧƀȯř)⟧",

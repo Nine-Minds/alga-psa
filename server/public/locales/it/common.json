@@ -1577,7 +1577,36 @@
     "attention_one": "{{count}} campo da correggere",
     "attention_many": "{{count}} campi da correggere",
     "attention_other": "{{count}} campi da correggere",
-    "helpFor": "Aiuto per {{label}}"
+    "helpFor": "Aiuto per {{label}}",
+    "label": {
+      "servicesAndProducts": "Servizi e prodotti",
+      "presets": "Preimpostazioni",
+      "reason": "Motivo",
+      "billingModel": "Modello di fatturazione"
+    },
+    "missing": {
+      "enterName": "Inserisci un nome.",
+      "enterDisplayOrder": "Inserisci un ordine di visualizzazione.",
+      "selectUser": "Seleziona un utente.",
+      "enterHourlyCost": "Inserisci un costo orario.",
+      "selectEffectiveFrom": "Seleziona la data di decorrenza.",
+      "enterReason": "Inserisci un motivo.",
+      "enterResolutionNote": "Inserisci una nota di risoluzione.",
+      "enterComment": "Inserisci un commento.",
+      "enterQuantity": "Inserisci una quantità.",
+      "selectClient": "Seleziona un cliente.",
+      "enterAmount": "Inserisci un importo.",
+      "enterTaxPercentage": "Inserisci una percentuale di imposta.",
+      "selectItem": "Seleziona almeno un elemento.",
+      "selectUnit": "Seleziona un’unità di misura.",
+      "enterQuickBooksName": "Inserisci un nome senza tabulazioni, interruzioni di riga o virgolette.",
+      "selectStartDate": "Seleziona una data di inizio.",
+      "enterValue": "Inserisci un valore.",
+      "selectService": "Seleziona un servizio.",
+      "confirmOverpayment": "Conferma che il pagamento in eccesso è corretto o inserisci un importo inferiore.",
+      "selectDate": "Seleziona una data.",
+      "selectContractLine": "Seleziona una linea di contratto."
+    }
   },
   "pickers": {
     "addNewClient": "Nuovo cliente",

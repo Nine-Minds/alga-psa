@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { Label } from '@alga-psa/ui/components/Label';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
-import { X, Package } from 'lucide-react';
+import { X } from 'lucide-react';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { TemplateWizardData } from '../TemplateWizard';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
@@ -104,80 +104,72 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
           onRemoveService={handlePreviewRemove}
         />
 
-        <div className="space-y-field">
-          <Label className="flex items-center gap-toolbar">
-            <Package className="h-4 w-4" />
-            {t('templateProducts.fields.products', { defaultValue: 'Products' })}
-          </Label>
-
-          {data.product_services.map((product, index) => (
-            <div
-              key={index}
-              className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
-            >
-              <div className="flex-1 space-y-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`template-product-${index}`} className="text-sm">
-                    {t('templateProducts.fields.productNumber', {
+        <FormField label={t('templateProducts.fields.products', { defaultValue: 'Products' })}>
+          <div className="space-y-head">
+            {data.product_services.map((product, index) => (
+              <div
+                key={index}
+                className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+              >
+                <div className="flex-1 space-y-field">
+                  <FormField
+                    label={t('templateProducts.fields.productNumber', {
                       index: index + 1,
                       defaultValue: 'Product {{index}}',
                     })}
-                  </Label>
-                  <ServiceCatalogPicker
-                    id={`template-product-${index}`}
-                    value={product.service_id}
-                    selectedLabel={product.service_name}
-                    onSelect={(item) => handleProductChange(index, item)}
-                    itemKinds={['product']}
-                    placeholder={t('templateProducts.placeholders.selectProduct', {
-                      defaultValue: 'Select a product',
-                    })}
-                  />
-                </div>
+                  >
+                    <ServiceCatalogPicker
+                      id={`template-product-${index}`}
+                      value={product.service_id}
+                      selectedLabel={product.service_name}
+                      onSelect={(item) => handleProductChange(index, item)}
+                      itemKinds={['product']}
+                      placeholder={t('templateProducts.placeholders.selectProduct', {
+                        defaultValue: 'Select a product',
+                      })}
+                    />
+                  </FormField>
 
-                <div className="space-y-label">
-                  <Label htmlFor={`template-product-quantity-${index}`} className="text-sm">
-                    {t('templateProducts.fields.quantityOptional', {
-                      defaultValue: 'Quantity (optional)',
+                  <FormField
+                    label={t('templateProducts.fields.quantityOptional', {
+                      defaultValue: 'Quantity',
                     })}
-                  </Label>
-                  <NumericInput
-                    id={`template-product-quantity-${index}`}
-                    className="w-24"
-                    maxDecimals={0}
-                    min={1}
-                    value={product.quantity ?? 1}
-                    onChange={(quantity) => handleQuantityChange(index, quantity || 1)}
-                  />
-                  <p className="text-xs text-[rgb(var(--color-text-400))]">
-                    {t('templateProducts.help.quantity', {
+                    help={t('templateProducts.help.quantity', {
                       defaultValue: 'Suggested quantity when creating contracts',
                     })}
-                  </p>
+                  >
+                    <NumericInput
+                      id={`template-product-quantity-${index}`}
+                      className="w-24"
+                      maxDecimals={0}
+                      min={1}
+                      value={product.quantity ?? 1}
+                      onChange={(quantity) => handleQuantityChange(index, quantity || 1)}
+                    />
+                  </FormField>
                 </div>
+
+                <Button
+                  id={`template-products-remove-${index}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveProduct(index)}
+                  className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
-
-              <Button
-                id={`template-products-remove-${index}`}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemoveProduct(index)}
-                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-
-          <CreateButton
-            id="template-products-add"
-            type="button"
-            variant="secondary"
-            onClick={handleAddProduct}
-            label={t('templateProducts.actions.addProduct', { defaultValue: 'Add product' })}
-          />
-        </div>
+            ))}
+            <CreateButton
+              id="template-products-add"
+              type="button"
+              variant="secondary"
+              onClick={handleAddProduct}
+              label={t('templateProducts.actions.addProduct', { defaultValue: 'Add product' })}
+            />
+          </div>
+        </FormField>
       </div>
     </ReflectionContainer>
   );

@@ -174,7 +174,7 @@
       "additionalEmails": "Bykomende e-posadresse (deur kommas geskei)",
       "clientNotes": "Notas aan kliënt",
       "createFromTemplate": "Skep uit sjabloon",
-      "messageOptional": "Boodskap (opsioneel)",
+      "messageOptional": "Boodskap",
       "quoteLayoutHelp": "Kies die uitleg vir hierdie kwotasie se PDF. Laat die veld leeg om die verstekuitleg te gebruik.",
       "recipients": "Ontvangers"
     },
@@ -198,7 +198,7 @@
       "approval": {
         "approveDescription": "Keur hierdie kwotasie goed sodat dit aan die kliënt gestuur kan word.",
         "approveTitle": "Keur kwotasie goed",
-        "approveComment": "Opmerking (opsioneel)",
+        "approveComment": "Opmerking",
         "approveCommentPlaceholder": "Voeg ’n opsionele nota by...",
         "changesDescription": "Stel die kwotasie se status terug na “Konsep” en versoek wysigings.",
         "changesTitle": "Versoek wysigings",
@@ -221,7 +221,7 @@
       "markAccepted": {
         "title": "Merk kwotasie as aanvaar",
         "description": "Teken aan dat die kliënt hierdie kwotasie buite die kliënteportaal aanvaar het (byvoorbeeld telefonies of per e-pos). Die kwotasie se status verander na “Aanvaar” en u kan dit soos enige ander aanvaarde kwotasie omskakel. U naam en die tyd word aangeteken.",
-        "note": "Nota (opsioneel)",
+        "note": "Nota",
         "notePlaceholder": "Bv. op die derde per e-pos aanvaar"
       }
     },

@@ -549,6 +549,12 @@
     "unknownService": "Factureerbaar item",
     "errors": {
       "ticketNotFound": "Dit ticket bestaat niet meer."
+    },
+    "sections": {
+      "billableTime": "Tijdregistraties op dit ticket die nog niet op een factuur staan.",
+      "fixedFeeServices": "Diensten met één vaste prijs die aan dit ticket zijn toegevoegd.",
+      "products": "Producten die aan dit ticket zijn toegevoegd en nog niet op een factuur staan.",
+      "existingInvoices": "Facturen die al posten van dit ticket bevatten."
     }
   },
   "draftsTab": {

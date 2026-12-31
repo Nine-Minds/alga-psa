@@ -174,7 +174,7 @@
       "additionalEmails": "Direcciones de correo electrónico adicionales (separadas por comas)",
       "clientNotes": "Notas al cliente",
       "createFromTemplate": "Crear desde plantilla",
-      "messageOptional": "Mensaje (opcional)",
+      "messageOptional": "Mensaje",
       "quoteLayoutHelp": "Elija qué diseño utilizar para el PDF de esta cotización. Déjelo vacío para usar el valor predeterminado.",
       "recipients": "Destinatarios"
     },
@@ -198,7 +198,7 @@
       "approval": {
         "approveDescription": "Aprobar esta cotización para que pueda ser enviada al cliente.",
         "approveTitle": "Aprobar cotización",
-        "approveComment": "Comentario (opcional)",
+        "approveComment": "Comentario",
         "approveCommentPlaceholder": "Añade una nota opcional...",
         "changesDescription": "Devuelva esta cotización al borrador con los cambios solicitados.",
         "changesTitle": "Solicitar cambios",
@@ -221,7 +221,7 @@
       "markAccepted": {
         "title": "Marcar cotización como aceptada",
         "description": "Indique que el cliente aceptó esta cotización fuera del portal del cliente (por ejemplo, por teléfono o correo electrónico). La cotización pasa a Aceptada y se puede convertir como cualquier cotización aceptada. Se registran su nombre y la hora.",
-        "note": "Nota (opcional)",
+        "note": "Nota",
         "notePlaceholder": "Por ejemplo: aceptada por correo electrónico el día 3"
       }
     },

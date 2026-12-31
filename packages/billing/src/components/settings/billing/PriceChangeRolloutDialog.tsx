@@ -4,9 +4,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -182,7 +185,8 @@ export default function PriceChangeRolloutDialog({
   }, [isReview, money, moneySigned, serviceName, t]);
 
   const handleApply = async () => {
-    if (!onApply) return;
+    // Nothing is applied before the numbers it would change are on screen.
+    if (!onApply || isLoading) return;
     setIsSaving(true);
     setError(null);
     try {
@@ -219,36 +223,6 @@ export default function PriceChangeRolloutDialog({
     }
   };
 
-  const footer = isReview ? (
-    <div className="flex items-center justify-end gap-toolbar">
-      <Button id="price-change-close" type="button" variant="outline" onClick={onClose}>
-        {t('priceChangeRollout.close', { defaultValue: 'Close' })}
-      </Button>
-    </div>
-  ) : (
-    <div className="flex items-center justify-end gap-toolbar">
-      <Button
-        id="price-change-skip"
-        type="button"
-        variant="outline"
-        onClick={handleSkip}
-        disabled={isSaving}
-      >
-        {t('priceChangeRollout.skip', { defaultValue: 'Just save the price' })}
-      </Button>
-      <Button
-        id="price-change-apply"
-        type="button"
-        onClick={handleApply}
-        disabled={isSaving || isLoading}
-      >
-        {isSaving
-          ? t('common:actions.saving')
-          : t('priceChangeRollout.apply', { defaultValue: 'Apply to inherited lines' })}
-      </Button>
-    </div>
-  );
-
   return (
     <Dialog
       isOpen={isOpen}
@@ -259,186 +233,194 @@ export default function PriceChangeRolloutDialog({
           ? t('priceChangeRollout.usageTitle', { defaultValue: 'Service usage' })
           : t('priceChangeRollout.title', { defaultValue: 'Price change rollout' })
       }
-      footer={footer}
       className="max-w-4xl"
-    >
-      <DialogContent>
-        <div className="space-y-field">
-          <div>
-            <p className="text-sm text-muted-foreground">
-              {serviceName}: {money(preview?.oldRateCents ?? newRateCents, currency)}
-              {!isReview && (
-                <>
-                  {' '}
-                  &rarr; {money(newRateCents, currency)}
-                </>
-              )}
-            </p>
-          </div>
-
-          <div className="space-y-label">
-            <label
-              htmlFor="price-change-effective-date"
-              className="text-sm font-medium text-foreground"
+      footer={
+        isReview ? undefined : (
+          <FormActions
+            id="price-change-rollout"
+            cancelId="price-change-close"
+            saveId="price-change-apply"
+            mode="create"
+            saveLabel={t('priceChangeRollout.apply', { defaultValue: 'Apply to inherited lines' })}
+            isSaving={isSaving}
+            onCancel={onClose}
+            form="price-change-rollout-form"
+            extra={<><Button
+              id="price-change-skip"
+              type="button"
+              variant="outline"
+              onClick={handleSkip}
+              disabled={isSaving}
             >
-              {t('priceChangeRollout.effectiveDate', { defaultValue: 'Effective date' })}
-            </label>
-            <DatePicker
-              id="price-change-effective-date"
-              value={effectiveDate}
-              onChange={(date) => {
-                setEffectiveDate(date);
-                void loadPreview(date);
-              }}
-            />
-            <p className="text-xs text-muted-foreground">
-              {t('priceChangeRollout.effectiveDateHint', {
-                defaultValue: 'Defaults to the next billing period boundary.',
-              })}
-            </p>
+              {t('priceChangeRollout.skip', { defaultValue: 'Just save the price' })}
+            </Button></>}
+          />
+        )
+      }
+    >
+      <Form id="price-change-rollout-form" onSubmit={() => void handleApply()} error={error}>
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {serviceName}: {money(preview?.oldRateCents ?? newRateCents, currency)}
+            {!isReview && (
+              <>
+                {' '}
+                &rarr; {money(newRateCents, currency)}
+              </>
+            )}
+          </p>
+        </div>
+
+        <FormField
+          label={t('priceChangeRollout.effectiveDate', { defaultValue: 'Effective date' })}
+          help={t('priceChangeRollout.effectiveDateHint', {
+            defaultValue: 'Defaults to the next billing period boundary.',
+          })}
+        >
+          <DatePicker
+            id="price-change-effective-date"
+            value={effectiveDate}
+            onChange={(date) => {
+              setEffectiveDate(date);
+              void loadPreview(date);
+            }}
+          />
+        </FormField>
+
+        {isLoading ? (
+          <div className="flex justify-center py-empty">
+            <LoadingIndicator />
           </div>
-
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          {isLoading ? (
-            <div className="flex justify-center py-empty">
-              <LoadingIndicator />
-            </div>
-          ) : preview ? (
-            <div className="space-y-block">
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-foreground">
-                  {isReview
-                    ? t('priceChangeRollout.followsCatalog', {
-                        defaultValue: 'Follows the catalog',
-                      })
-                    : t('priceChangeRollout.willChange', { defaultValue: 'Will change' })}{' '}
-                  <span className="text-muted-foreground">({preview.willChange.length})</span>
+        ) : preview ? (
+          <>
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-foreground">
+                {isReview
+                  ? t('priceChangeRollout.followsCatalog', {
+                    defaultValue: 'Follows the catalog',
+                  })
+                  : t('priceChangeRollout.willChange', { defaultValue: 'Will change' })}{' '}
+                <span className="text-muted-foreground">({preview.willChange.length})</span>
+              </p>
+              {preview.willChange.length > 0 ? (
+                <DataTable
+                  id="price-change-affected-grid"
+                  data={preview.willChange}
+                  columns={columns}
+                  pagination={false}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t('priceChangeRollout.noInheritedLines', {
+                    defaultValue: 'No inherited lines change at this date.',
+                  })}
                 </p>
-                {preview.willChange.length > 0 ? (
-                  <DataTable
-                    id="price-change-affected-grid"
-                    data={preview.willChange}
-                    columns={columns}
-                    pagination={false}
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {t('priceChangeRollout.noInheritedLines', {
-                      defaultValue: 'No inherited lines change at this date.',
-                    })}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-foreground">
-                  {t('priceChangeRollout.custom', { defaultValue: "Won't change — custom" })}{' '}
-                  <span className="text-muted-foreground">({preview.custom.length})</span>
-                </p>
-                {preview.custom.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t('priceChangeRollout.none', { defaultValue: 'None.' })}
-                  </p>
-                ) : (
-                  <ul className="space-y-fact text-sm">
-                    {preview.custom.map((row) => (
-                      <li key={row.contractLineId} className="flex justify-between gap-block">
-                        <span>
-                          {row.clientName ?? '—'} · {row.contractName ?? '—'}
-                        </span>
-                        <span>
-                          {row.currentRateCents === null
-                            ? '—'
-                            : money(row.currentRateCents, row.currency)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-foreground">
-                  {t('priceChangeRollout.unreviewed', {
-                    defaultValue: "Won't change — not yet classified",
-                  })}{' '}
-                  <span className="text-muted-foreground">({preview.unreviewed.length})</span>
-                </p>
-                {preview.unreviewed.length > 0 && (
-                  <Alert variant="info">
-                    <AlertDescription>
-                      {t('priceChangeRollout.unreviewedAlert', {
-                        defaultValue: 'These lines bill unchanged until you review them.',
-                      })}{' '}
-                      {onReviewRates && (
-                        <button
-                          type="button"
-                          id="price-change-review-rates"
-                          className="underline"
-                          onClick={onReviewRates}
-                        >
-                          {t('priceChangeRollout.reviewRates', { defaultValue: 'Review rates' })}
-                        </button>
-                      )}
-                    </AlertDescription>
-                  </Alert>
-                )}
-                {preview.unreviewed.length === 0 && (
-                  <p className="text-sm text-muted-foreground">
-                    {t('priceChangeRollout.none', { defaultValue: 'None.' })}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-foreground">
-                  {t('priceChangeRollout.excluded', { defaultValue: 'Excluded — already invoiced' })}{' '}
-                  <span className="text-muted-foreground">({preview.excluded.length})</span>
-                </p>
-                {preview.excluded.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t('priceChangeRollout.none', { defaultValue: 'None.' })}
-                  </p>
-                ) : (
-                  <ul className="space-y-fact text-sm text-muted-foreground">
-                    {preview.excluded.map((row) => (
-                      <li key={row.contractLineId}>
-                        {row.clientName ?? '—'} · {row.contractName ?? '—'} — {row.reason}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              {!isReview && (
-                <div className="rounded-md border p-tile text-sm">
-                  <div className="flex justify-between">
-                    <span>
-                      {t('priceChangeRollout.totalMonthlyDelta', {
-                        defaultValue: 'Total monthly revenue delta',
-                      })}
-                    </span>
-                    <span className="font-medium">
-                      {moneySigned(preview.totalMonthlyDeltaCents, preview.currency)}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {t('priceChangeRollout.acrossAllInherited', {
-                      lines: preview.willChange.length,
-                      defaultValue: 'Across all {{lines}} inherited line(s).',
-                    })}
-                  </p>
-                </div>
               )}
             </div>
-          ) : null}
-        </div>
-      </DialogContent>
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-foreground">
+                {t('priceChangeRollout.custom', { defaultValue: "Won't change — custom" })}{' '}
+                <span className="text-muted-foreground">({preview.custom.length})</span>
+              </p>
+              {preview.custom.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t('priceChangeRollout.none', { defaultValue: 'None.' })}
+                </p>
+              ) : (
+                <ul className="space-y-fact text-sm">
+                  {preview.custom.map((row) => (
+                    <li key={row.contractLineId} className="flex justify-between gap-block">
+                      <span>
+                        {row.clientName ?? '—'} · {row.contractName ?? '—'}
+                      </span>
+                      <span>
+                        {row.currentRateCents === null
+                          ? '—'
+                          : money(row.currentRateCents, row.currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-foreground">
+                {t('priceChangeRollout.unreviewed', {
+                  defaultValue: "Won't change — not yet classified",
+                })}{' '}
+                <span className="text-muted-foreground">({preview.unreviewed.length})</span>
+              </p>
+              {preview.unreviewed.length > 0 && (
+                <Alert variant="info">
+                  <AlertDescription>
+                    {t('priceChangeRollout.unreviewedAlert', {
+                      defaultValue: 'These lines bill unchanged until you review them.',
+                    })}{' '}
+                    {onReviewRates && (
+                      <button
+                        type="button"
+                        id="price-change-review-rates"
+                        className="underline"
+                        onClick={onReviewRates}
+                      >
+                        {t('priceChangeRollout.reviewRates', { defaultValue: 'Review rates' })}
+                      </button>
+                    )}
+                  </AlertDescription>
+                </Alert>
+              )}
+              {preview.unreviewed.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {t('priceChangeRollout.none', { defaultValue: 'None.' })}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-foreground">
+                {t('priceChangeRollout.excluded', { defaultValue: 'Excluded — already invoiced' })}{' '}
+                <span className="text-muted-foreground">({preview.excluded.length})</span>
+              </p>
+              {preview.excluded.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t('priceChangeRollout.none', { defaultValue: 'None.' })}
+                </p>
+              ) : (
+                <ul className="space-y-fact text-sm text-muted-foreground">
+                  {preview.excluded.map((row) => (
+                    <li key={row.contractLineId}>
+                      {row.clientName ?? '—'} · {row.contractName ?? '—'} — {row.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {!isReview && (
+              <div className="rounded-md border p-tile text-sm">
+                <div className="flex justify-between">
+                  <span>
+                    {t('priceChangeRollout.totalMonthlyDelta', {
+                      defaultValue: 'Total monthly revenue delta',
+                    })}
+                  </span>
+                  <span className="font-medium">
+                    {moneySigned(preview.totalMonthlyDeltaCents, preview.currency)}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t('priceChangeRollout.acrossAllInherited', {
+                    lines: preview.willChange.length,
+                    defaultValue: 'Across all {{lines}} inherited line(s).',
+                  })}
+                </p>
+              </div>
+            )}
+          </>
+        ) : null}
+      </Form>
     </Dialog>
   );
 }

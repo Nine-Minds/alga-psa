@@ -34,9 +34,7 @@ describe('ContractLineEditDialog i18n wiring contract', () => {
     const keyChecks = [
       'contractLineEdit.title',
       'contractLineEdit.values.unnamedLine',
-      'contractLineEdit.sections.pricing',
       'contractLineEdit.fields.rate',
-      'contractLineEdit.sections.billingTiming',
       'contractLineEdit.fields.billingTimingQuestion',
       'billingTimingField.nonFixedHelp',
       'contractLineEdit.timingDescriptions.arrears',

@@ -931,7 +931,7 @@
     "adjustForPartialPeriodsHelp": "Wenn aktiviert, skaliert die wiederkehrende Gebühr auf den abgedeckten Anteil einer Serviceperiode, wenn der Vertrag innerhalb dieser Periode beginnt oder endet.",
     "basicsDescription": "Erstellen Sie eine benutzerdefinierte Vertragslinie direkt für diesen Vertrag.",
     "basicsTitle": "Vertragsliniengrundlagen",
-    "billingFrequencyLabel": "Abrechnungsfrequenz *",
+    "billingFrequencyLabel": "Abrechnungsfrequenz",
     "billingFrequencyPlaceholder": "Abrechnungsfrequenz auswählen",
     "billingModel": {
       "fixedDescription": "Pauschalbetrag in jeder Abrechnungsperiode berechnen.",
@@ -949,9 +949,9 @@
       "arrears": "Nachträglich (Abrechnung am Periodenende)"
     },
     "billingTimingHelp": "Festpreispositionen können im Voraus oder nachträglich abgerechnet werden. Stunden- und Nutzungspositionen werden immer nachträglich abgerechnet, nachdem die Arbeit erbracht wurde.",
-    "chooseBillingModel": "Abrechnungsmodell auswählen *",
+    "chooseBillingModel": "Abrechnungsmodell auswählen",
     "chooseBillingModelDescription": "Wählen Sie das Abrechnungsverhalten aus, das zu diesem Angebot passt.",
-    "contractLineNameLabel": "Name der Vertragslinie *",
+    "contractLineNameLabel": "Name der Vertragslinie",
     "contractLineNamePlaceholder": "z. B. Managed Support - Gold",
     "create": "Vertragslinie erstellen",
     "creating": "Wird erstellt...",
@@ -985,7 +985,7 @@
     "selectServicePlaceholder": "Service auswählen",
     "serviceLabel": "Dienst {{index}}",
     "servicesAndProductsLabel": "Services & Produkte",
-    "title": "Benutzerdefinierte Vertragslinie erstellen",
+    "title": "Neue benutzerdefinierte Vertragslinie",
     "unitOfMeasureLabel": "Maßeinheit",
     "unitOfMeasurePlaceholder": "z. B. GB, API-Aufruf, Benutzer",
     "unitRateDisplay": "{{rate}}/{{unit}}",
@@ -1101,7 +1101,7 @@
         "lineFeeHelpWholeContract": "Ersatzgebühr für jede aktive Vertragslinie mit Festpreis in den abgedeckten Abrechnungszeiträumen. Linienspezifische Preispläne haben Vorrang."
       },
       "title": {
-        "addPricingSchedule": "Preisplan hinzufügen",
+        "addPricingSchedule": "Neuer Preisplan",
         "editPricingSchedule": "Preisplan bearbeiten"
       },
       "validation": {
@@ -1657,7 +1657,7 @@
       "usageBasedServices": "Nutzungsbasierte Services"
     },
     "title": {
-      "createNewContract": "Neuen Vertrag erstellen",
+      "createNewContract": "Neuer Vertrag",
       "editContract": "Vertrag bearbeiten"
     },
     "validation": {
@@ -1711,13 +1711,13 @@
     },
     "fixedLines": {
       "addLine": "Feste Position hinzufügen",
-      "nameLabel": "Positionsname (optional)",
+      "nameLabel": "Positionsname",
       "namePlaceholder": "Feste Position {{number}}",
       "removeLine": "Feste Position entfernen",
       "noServiceWarning": "Diese Position hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu; als Entwurf können Sie sie weiterhin speichern.",
-      "invoiceTitleLabel": "Rechnungstitel (optional)",
+      "invoiceTitleLabel": "Rechnungstitel",
       "invoiceTitlePlaceholder": "Standardmäßig der Positionsname",
-      "invoiceSubtitleLabel": "Rechnungsuntertitel (optional)",
+      "invoiceSubtitleLabel": "Rechnungsuntertitel",
       "invoiceSubtitlePlaceholder": "z. B. Verwaltete Endgeräte und Backup"
     },
     "recurringChange": {
@@ -1741,7 +1741,7 @@
   "wizardBasics": {
     "additionalDescription": {
       "hint": "Interne Notizen oder Vertragsdetails.",
-      "label": "Beschreibung (optional)",
+      "label": "Beschreibung",
       "placeholder": "Zusätzliche Notizen zu diesem Vertrag hinzufügen..."
     },
     "billingFrequency": {
@@ -1781,7 +1781,7 @@
     },
     "dates": {
       "endDateAfterStartValidation": "Enddatum muss nach dem Startdatum liegen",
-      "endDateLabel": "Enddatum (optional)",
+      "endDateLabel": "Enddatum",
       "endDateOngoingHint": "Leer lassen für einen laufenden Vertrag.",
       "endDateTooltip": "Leer lassen für laufende Verträge ohne festes Enddatum. Sie können später jederzeit ein Enddatum festlegen, wenn der Vertrag beendet wird oder abläuft.",
       "startDateHint": "Wann wird dieser Vertrag aktiv?",
@@ -1930,7 +1930,7 @@
     "heading": "Produkte",
     "labels": {
       "defaultCatalogPrice": "Standard-Katalogpreis:",
-      "overrideUnitPriceOptional": "Einheitspreis überschreiben (optional)",
+      "overrideUnitPriceOptional": "Einheitspreis überschreiben",
       "productItem": "Produkt {{index}}",
       "products": "Produkte",
       "quantity": "Menge",
@@ -2241,7 +2241,7 @@
   },
   "templateWizard": {
     "title": {
-      "createContractTemplate": "Vertragsvorlage erstellen"
+      "createContractTemplate": "Neue Vertragsvorlage"
     },
     "steps": {
       "templateBasics": "Vorlagengrundlagen",
@@ -2284,15 +2284,15 @@
       "recurringQuantityInvalid": "Die wiederkehrende Menge für „{{serviceName}}“ muss eine ganze Zahl ab null sein, und ein Stückpreis muss ein gültiger Betrag sein.",
       "currencyRequired": "Die Basiswährung ist erforderlich"
     },
-    "currency": "Basiswährung *"
+    "currency": "Basiswährung"
   },
   "templateBasics": {
     "heading": "Vorlagengrundlagen",
     "description": "Benennen Sie diese Vertragsvorlage und erfassen Sie übergeordnete Hinweise. Preise und kundenspezifische Details werden festgelegt, wenn die Vorlage auf einen Kunden angewendet wird.",
     "fields": {
-      "templateName": "Vorlagenname *",
+      "templateName": "Vorlagenname",
       "internalNotes": "Interne Notizen",
-      "recommendedBillingFrequency": "Empfohlene Abrechnungsfrequenz *"
+      "recommendedBillingFrequency": "Empfohlene Abrechnungsfrequenz"
     },
     "placeholders": {
       "templateName": "Managed Services Starter, Premium Support Bundle usw.",
@@ -2336,7 +2336,7 @@
       "adjustPartialPeriods": "Für Teilperioden anpassen",
       "services": "Dienste",
       "serviceNumber": "Dienst {{index}}",
-      "quantityOptional": "Menge (optional)",
+      "quantityOptional": "Menge",
       "recurringQuantity": "Wiederkehrende Menge"
     },
     "placeholders": {
@@ -2359,9 +2359,9 @@
     "actions": {
       "addService": "Service hinzufügen"
     },
-    "invoiceTitleLabel": "Rechnungstitel (optional)",
+    "invoiceTitleLabel": "Rechnungstitel",
     "invoiceTitlePlaceholder": "Standardmäßig der Positionsname",
-    "invoiceSubtitleLabel": "Rechnungsuntertitel (optional)",
+    "invoiceSubtitleLabel": "Rechnungsuntertitel",
     "invoiceSubtitlePlaceholder": "z. B. Verwaltete Endgeräte und Backup"
   },
   "templateProducts": {
@@ -2370,7 +2370,7 @@
     "fields": {
       "products": "Produkte",
       "productNumber": "Produkt {{index}}",
-      "quantityOptional": "Menge (optional)"
+      "quantityOptional": "Menge"
     },
     "placeholders": {
       "selectProduct": "Produkt auswählen"
@@ -2424,7 +2424,7 @@
     "fields": {
       "services": "Dienste",
       "serviceNumber": "Dienst {{index}}",
-      "unitOfMeasureOptional": "Maßeinheit (optional)",
+      "unitOfMeasureOptional": "Maßeinheit",
       "setBucketAllocation": "Kontingentzuweisung festlegen"
     },
     "placeholders": {
@@ -2910,7 +2910,7 @@
       "noMembers": "Keine Dienste zugeordnet.",
       "noServicesOnLine": "Fügen Sie dieser Vertragszeile einen Dienst hinzu, bevor Sie ein Stundenkontingent erstellen.",
       "selectService": "Dienst auswählen…",
-      "poolName": "Kontingentname (optional)",
+      "poolName": "Kontingentname",
       "poolNamePlaceholder": "z. B. Standardstunden",
       "coversAll": "Deckt alle Dienste dieser Vertragslinie ab",
       "burnMultiplier": "Verbrauchsmultiplikator"
@@ -3099,7 +3099,7 @@
     },
     "dialog": {
       "contractAttachmentLineScopeLocked": "Dieser Rabatt ist diesem Kundenvertrag zugeordnet. Um ihn auf eine Position zu beschränken, lösen Sie ihn und erstellen Sie einen positionsbezogenen Rabatt.",
-      "createTitle": "Rabatt hinzufügen",
+      "createTitle": "Neuer Rabatt",
       "editTitle": "Rabatt bearbeiten"
     },
     "columns": {
@@ -3247,7 +3247,7 @@
     "heading": "Vorausbezahlte Stundenblöcke",
     "description": "Verkaufen Sie Stunden im Voraus. Jede Position stellt einen Stundenblock zu einem Festpreis in Rechnung, erfasste Zeit verbraucht den Block; Stunden über den Block hinaus werden zum Stundensatz abgerechnet.",
     "templateDescription": "Verkaufen Sie Stunden im Voraus. Jede Position stellt einen Stundenblock zu einem Festpreis in Rechnung, erfasste Zeit verbraucht den Block. Der Preis übernimmt die Währung des Kunden, wenn aus dieser Vorlage ein Vertrag erstellt wird.",
-    "lineName": "Positionsname (optional)",
+    "lineName": "Positionsname",
     "lineNamePlaceholder": "Prepaid-Block",
     "removeLine": "Prepaid-Block-Position entfernen",
     "serviceItem": "Leistung {{index}}",

@@ -21,7 +21,6 @@ import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
@@ -33,7 +32,11 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { SettingsField, SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useLiveFormErrors } from '@alga-psa/ui/lib/useLiveFormErrors';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
 import { ITaxRateThreshold } from '@alga-psa/types';
@@ -113,6 +116,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
       rate: 0,
     },
   });
+  useLiveFormErrors(form, isDialogOpen);
 
   const fetchThresholds = useCallback(async () => {
     if (!taxRateId) return;
@@ -505,10 +509,9 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
         title={
           editingThreshold
             ? t('tax.thresholds.dialog.editTitle', { defaultValue: 'Edit tax bracket' })
-            : t('tax.thresholds.dialog.addTitle', { defaultValue: 'Add tax bracket' })
+            : t('tax.thresholds.dialog.addTitle', { defaultValue: 'New tax bracket' })
         }
         id="tax-threshold"
-        className="max-w-md"
         footer={
           <FormActions
             id="tax-threshold-dialog"
@@ -521,12 +524,13 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
           />
         }
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-threshold-form">
-          <div className="grid grid-cols-2 gap-field">
-            <div className="space-y-label">
-              <Label htmlFor="tax-threshold-min-field">
-                {t('tax.thresholds.fields.minAmount.label', { defaultValue: 'Min amount *' })}
-              </Label>
+        <Form id="tax-threshold-form" onSubmit={form.handleSubmit(onSubmit)}>
+          <FormRow>
+            <FormField
+              label={t('tax.thresholds.fields.minAmount.label', { defaultValue: 'Min amount' })}
+              required
+              error={form.formState.errors.min_amount?.message}
+            >
               <Controller
                 name="min_amount"
                 control={form.control}
@@ -534,7 +538,6 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                   <NumericInput
                     id="tax-threshold-min-field"
                     disabled={isSubmitting}
-                    aria-invalid={form.formState.errors.min_amount ? "true" : "false"}
                     maxDecimals={0}
                     min={0}
                     value={field.value}
@@ -542,19 +545,14 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                   />
                 )}
               />
-              {form.formState.errors.min_amount && (
-                <p className="text-sm text-red-600" role="alert">
-                  {form.formState.errors.min_amount?.message}
-                </p>
-              )}
-            </div>
+            </FormField>
 
-            <div className="space-y-label">
-              <Label htmlFor="tax-threshold-max-field">
-                {t('tax.thresholds.fields.maxAmount.label', {
-                  defaultValue: 'Max amount (leave empty for no limit)'
-                })}
-              </Label>
+            <FormField
+              label={t('tax.thresholds.fields.maxAmount.label', {
+                defaultValue: 'Max amount (leave empty for no limit)'
+              })}
+              error={form.formState.errors.max_amount?.message}
+            >
               <Controller
                 name="max_amount"
                 control={form.control}
@@ -562,7 +560,6 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                   <NumericInput
                     id="tax-threshold-max-field"
                     disabled={isSubmitting}
-                    aria-invalid={form.formState.errors.max_amount ? "true" : "false"}
                     maxDecimals={0}
                     min={0}
                     placeholder={t('tax.thresholds.noLimit', { defaultValue: 'No limit' })}
@@ -571,18 +568,14 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                   />
                 )}
               />
-              {form.formState.errors.max_amount && (
-                <p className="text-sm text-red-600" role="alert">
-                  {form.formState.errors.max_amount?.message}
-                </p>
-              )}
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
 
-          <div className="space-y-label">
-            <Label htmlFor="tax-threshold-rate-field">
-              {t('tax.thresholds.fields.rate.label', { defaultValue: 'Rate (%) *' })}
-            </Label>
+          <FormField
+            label={t('tax.thresholds.fields.rate.label', { defaultValue: 'Rate (%)' })}
+            required
+            error={form.formState.errors.rate?.message}
+          >
             <Controller
               name="rate"
               control={form.control}
@@ -590,7 +583,6 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                 <NumericInput
                   id="tax-threshold-rate-field"
                   disabled={isSubmitting}
-                  aria-invalid={form.formState.errors.rate ? "true" : "false"}
                   maxDecimals={0}
                   min={0}
                   max={100}
@@ -599,13 +591,8 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
                 />
               )}
             />
-            {form.formState.errors.rate && (
-              <p className="text-sm text-red-600" role="alert">
-                {form.formState.errors.rate?.message}
-              </p>
-            )}
-          </div>
-        </form>
+          </FormField>
+        </Form>
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
@@ -614,7 +601,6 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
         onClose={handleCloseDeleteDialog}
         title={t('tax.thresholds.dialog.deleteTitle', { defaultValue: 'Delete tax bracket' })}
         id="tax-threshold-delete"
-        className="max-w-md"
         footer={
           <>
             <Button type="button" variant="outline" onClick={handleCloseDeleteDialog} id="cancel-delete-tax-threshold-button">
@@ -646,7 +632,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
             })}
           </p>
           {thresholds.length <= 1 && (
-            <Alert variant="destructive" showIcon={false} className="mt-block">
+            <Alert variant="destructive" showIcon={false} >
               <AlertTriangle className="h-4 w-4 absolute left-4 top-4" />
               <AlertDescription>
                 {t('tax.thresholds.delete.lastWarning', {

@@ -162,6 +162,7 @@ vi.mock('@alga-psa/ui/components/DatePicker', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ variant: _variant, ...props }: any) => <div {...props}>{props.children}</div>,
+  AlertTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
@@ -1317,7 +1318,7 @@ describe('AutomaticInvoices grouped parent rows', () => {
     await openSelectedPreview();
     expect(await screen.findByTestId('preview-calculation-diagnostics')).toHaveTextContent('Reported seats: 2026-02-01 to 2026-02-28');
     expect(screen.queryByRole('textbox', {name: /Period count/})).not.toBeInTheDocument();
-    expect(screen.getByRole('button', {name: 'Generate invoice'})).toBeDisabled();
+    expect(screen.queryByRole('button', {name: 'Generate invoice'})).not.toBeInTheDocument();
   });
   it.each(['billable', 'explicit_zero', 'minimum_raised_zero'])('corrects a reported %s total with the displayed revision and re-previews', async status => {
     const user = userEvent.setup();

@@ -4,13 +4,9 @@ import React, { useState } from 'react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Card } from '@alga-psa/ui/components/Card';
 import { CheckCircle, Coins, Clock, BarChart3, Package } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter
-} from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogDescription } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export type ConfigurationType = 'Fixed' | 'Hourly' | 'Usage' | 'Bucket';
@@ -151,29 +147,32 @@ export function ConfigurationTypeSelector({
         </div>
 
         {/* Warning Dialog */}
-        <Dialog 
-          isOpen={showWarningDialog} 
-          onClose={() => setShowWarningDialog(false)} 
+        <Dialog
+          isOpen={showWarningDialog}
+          onClose={() => setShowWarningDialog(false)}
           title={t('configType.warningDialog.title', {
             defaultValue: 'Change configuration type?',
           })}
-          >
-          <DialogContent>
+          footer={
+            <FormActions
+              id="configuration-type-selector"
+              cancelId="cancel-type-change"
+              saveId="confirm-type-change"
+              mode="create"
+              saveLabel={t('configType.warningDialog.confirm', { defaultValue: 'Change type' })}
+              onCancel={cancelTypeChange}
+              form="configuration-type-selector-form"
+            />
+          }
+        >
+          <Form id="configuration-type-selector-form" onSubmit={() => void confirmTypeChange()}>
             <DialogDescription>
               {t('configType.warningDialog.description', {
                 defaultValue:
                   'Changing the configuration type will reset any type-specific settings. This action cannot be undone.',
               })}
             </DialogDescription>
-            <DialogFooter>
-              <Button id="cancel-type-change" variant="outline" onClick={cancelTypeChange}>
-                {t('configType.warningDialog.cancel', { defaultValue: 'Cancel' })}
-              </Button>
-              <Button id="confirm-type-change" variant="default" onClick={confirmTypeChange}>
-                {t('configType.warningDialog.confirm', { defaultValue: 'Change type' })}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
+          </Form>
         </Dialog>
       </div>
     );
@@ -202,29 +201,32 @@ export function ConfigurationTypeSelector({
       )}
 
       {/* Warning Dialog */}
-      <Dialog 
-        isOpen={showWarningDialog} 
-        onClose={() => setShowWarningDialog(false)} 
+      <Dialog
+        isOpen={showWarningDialog}
+        onClose={() => setShowWarningDialog(false)}
         title={t('configType.warningDialog.title', {
           defaultValue: 'Change configuration type?',
         })}
+        footer={
+          <FormActions
+            id="configuration-type-selector-2"
+            cancelId="cancel-type-change-dropdown"
+            saveId="confirm-type-change-dropdown"
+            mode="create"
+            saveLabel={t('configType.warningDialog.confirm', { defaultValue: 'Change type' })}
+            onCancel={cancelTypeChange}
+            form="configuration-type-selector-2-form"
+          />
+        }
       >
-        <DialogContent>
+        <Form id="configuration-type-selector-2-form" onSubmit={() => void confirmTypeChange()}>
           <DialogDescription>
             {t('configType.warningDialog.description', {
               defaultValue:
                 'Changing the configuration type will reset any type-specific settings. This action cannot be undone.',
             })}
           </DialogDescription>
-          <DialogFooter>
-            <Button id="cancel-type-change-dropdown" variant="outline" onClick={cancelTypeChange}>
-              {t('configType.warningDialog.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="confirm-type-change-dropdown" variant="default" onClick={confirmTypeChange}>
-              {t('configType.warningDialog.confirm', { defaultValue: 'Change type' })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
+        </Form>
       </Dialog>
     </div>
   );

@@ -549,6 +549,12 @@
     "unknownService": "Élément facturable",
     "errors": {
       "ticketNotFound": "Ce ticket n'existe plus."
+    },
+    "sections": {
+      "billableTime": "Entrées de temps de ce ticket qui ne figurent pas encore sur une facture.",
+      "fixedFeeServices": "Services à prix fixe ajoutés à ce ticket.",
+      "products": "Produits ajoutés à ce ticket qui ne figurent pas encore sur une facture.",
+      "existingInvoices": "Factures qui contiennent déjà des éléments de ce ticket."
     }
   },
   "draftsTab": {

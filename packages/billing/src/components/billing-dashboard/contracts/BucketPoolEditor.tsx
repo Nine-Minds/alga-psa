@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2, AlertTriangle, Layers } from 'lucide-react';
+import { Plus, Trash2, AlertTriangle } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -10,6 +10,8 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import {
   listBucketPoolsForLine,
   createBucketPool,
@@ -210,11 +212,7 @@ export function BucketPoolEditor({
 
   return (
     <div className="space-y-field">
-      <div className="flex items-center justify-between">
-        <Label className="flex items-center gap-toolbar font-semibold">
-          <Layers className="h-4 w-4" />
-          {t('bucketPools.heading', { defaultValue: 'Bucket pools' })}
-        </Label>
+      <FormField label={t('bucketPools.heading', { defaultValue: 'Bucket pools' })}>
         <CreateButton
           type="button"
           variant="outline"
@@ -223,7 +221,7 @@ export function BucketPoolEditor({
           id="add-bucket-pool-button"
           label={t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
         />
-      </div>
+      </FormField>
 
       <SellHourBlockNote id="bucket-pools-sell-hour-block-note" />
 
@@ -387,17 +385,15 @@ function PoolCard({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-field">
-        <div className="space-y-label">
-          <Label className="text-xs">{t('bucketPools.labels.totalHours', { defaultValue: 'Total hours' })}</Label>
+        <FormField label={t('bucketPools.labels.totalHours', { defaultValue: 'Total hours' })}>
           <NumericInput
             onBlur={applyHours}
             min={0}
             value={hours}
             onChange={setHours}
           />
-        </div>
-        <div className="space-y-label">
-          <Label className="text-xs">{t('bucketPools.labels.overageRate', { defaultValue: 'Overage rate per hour' })}</Label>
+        </FormField>
+        <FormField label={t('bucketPools.labels.overageRate', { defaultValue: 'Overage rate per hour' })}>
           <CurrencyInput
             currencyCode={currencyCode}
             min={0}
@@ -405,7 +401,7 @@ function PoolCard({
             value={rate}
             onChange={setRate}
           />
-        </div>
+        </FormField>
         <div className="space-y-fact flex items-end">
           <SwitchWithLabel
             label={t('bucketPools.labels.rollover', { defaultValue: 'Allow rollover' })}
@@ -435,17 +431,17 @@ function PoolCard({
         )}
         {ruleEnabled && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-            <div className="space-y-label">
-              <Label className="text-xs">{t('bucketPools.labels.afterHoursMultiplier', { defaultValue: 'Multiplier (e.g. 1.5)' })}</Label>
+            <FormField
+              label={t('bucketPools.labels.afterHoursMultiplier', { defaultValue: 'Multiplier (e.g. 1.5)' })}
+            >
               <NumericInput
                 maxDecimals={3}
                 min={0.001}
                 value={ruleMultiplier}
                 onChange={setRuleMultiplier}
               />
-            </div>
-            <div className="space-y-label">
-              <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
+            </FormField>
+            <FormField label={t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}>
               <select
                 className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
                 value={effectiveScheduleId}
@@ -457,7 +453,7 @@ function PoolCard({
                   </option>
                 ))}
               </select>
-            </div>
+            </FormField>
             <Button id="apply-after-hours-rule-button" type="button" variant="outline" size="sm" className="md:col-span-2 justify-self-start" onClick={applyRule}>
               {t('bucketPools.actions.applyRule', { defaultValue: 'Apply after-hours rule' })}
             </Button>
@@ -467,79 +463,77 @@ function PoolCard({
       </div>
 
       {/* Members */}
-      <div className="space-y-label">
-        <Label className="text-xs font-semibold">
-          {t('bucketPools.labels.members', { defaultValue: 'Member services' })}
-        </Label>
-        {pool.members.length > 0 ? (
-          <ul className="space-y-fact">
-            {pool.members.map((member) => (
-              <li key={member.service_id} className="flex items-center justify-between text-sm">
-                <span>{member.service_name}</span>
-                <span className="flex items-center gap-toolbar">
-                  <span className="text-[rgb(var(--color-text-400))]">
-                    {t('bucketPools.labels.multiplier', { defaultValue: '×' })} {member.burn_multiplier}
+      <FormField label={t('bucketPools.labels.members', { defaultValue: 'Member services' })}>
+        <div className="space-y-head">
+          {pool.members.length > 0 ? (
+            <ul className="space-y-fact">
+              {pool.members.map((member) => (
+                <li key={member.service_id} className="flex items-center justify-between text-sm">
+                  <span>{member.service_name}</span>
+                  <span className="flex items-center gap-toolbar">
+                    <span className="text-[rgb(var(--color-text-400))]">
+                      {t('bucketPools.labels.multiplier', { defaultValue: '×' })} {member.burn_multiplier}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-[rgb(var(--color-destructive))] hover:underline"
+                      onClick={() => onRemoveMember(member.service_id)}
+                    >
+                      {t('bucketPools.actions.remove', { defaultValue: 'Remove' })}
+                    </button>
                   </span>
-                  <button
-                    type="button"
-                    className="text-[rgb(var(--color-destructive))] hover:underline"
-                    onClick={() => onRemoveMember(member.service_id)}
-                  >
-                    {t('bucketPools.actions.remove', { defaultValue: 'Remove' })}
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          !pool.covers_all_services && (
-            <p className="text-xs text-[rgb(var(--color-text-400))]">
-              {t('bucketPools.labels.noMembers', { defaultValue: 'No member services attached.' })}
-            </p>
-          )
-        )}
-
-        {!pool.covers_all_services && unpooledServices.length > 0 && (
-          <div className="flex items-center gap-toolbar">
-            <select
-              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
-              value={selectedServiceId}
-              onChange={(e) => setSelectedServiceId(e.target.value)}
-            >
-              <option value="">
-                {t('bucketPools.labels.selectService', { defaultValue: 'Select a service…' })}
-              </option>
-              {unpooledServices.map((service) => (
-                <option key={service.service_id} value={service.service_id}>
-                  {service.service_name}
-                </option>
+                </li>
               ))}
-            </select>
-            <NumericInput
-              className="w-20"
-              aria-label={t('bucketPools.labels.multiplier', { defaultValue: '×' })}
-              maxDecimals={3}
-              min={0.001}
-              value={newMultiplier}
-              onChange={(multiplier) => setNewMultiplier(multiplier ?? 1)}
-            />
-            <Button
-              id="add-pool-member-button"
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!selectedServiceId}
-              onClick={() => {
-                onAddMember(selectedServiceId, newMultiplier > 0 ? newMultiplier : 1);
-                setSelectedServiceId('');
-                setNewMultiplier(1);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
-          </div>
-        )}
-      </div>
+            </ul>
+          ) : (
+            !pool.covers_all_services && (
+              <p className="text-xs text-[rgb(var(--color-text-400))]">
+                {t('bucketPools.labels.noMembers', { defaultValue: 'No member services attached.' })}
+              </p>
+            )
+          )}
+          {!pool.covers_all_services && unpooledServices.length > 0 && (
+            <div className="flex items-center gap-toolbar">
+              <select
+                className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+                value={selectedServiceId}
+                onChange={(e) => setSelectedServiceId(e.target.value)}
+              >
+                <option value="">
+                  {t('bucketPools.labels.selectService', { defaultValue: 'Select a service…' })}
+                </option>
+                {unpooledServices.map((service) => (
+                  <option key={service.service_id} value={service.service_id}>
+                    {service.service_name}
+                  </option>
+                ))}
+              </select>
+              <NumericInput
+                className="w-20"
+                aria-label={t('bucketPools.labels.multiplier', { defaultValue: '×' })}
+                maxDecimals={3}
+                min={0.001}
+                value={newMultiplier}
+                onChange={(multiplier) => setNewMultiplier(multiplier ?? 1)}
+              />
+              <Button
+                id="add-pool-member-button"
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!selectedServiceId}
+                onClick={() => {
+                  onAddMember(selectedServiceId, newMultiplier > 0 ? newMultiplier : 1);
+                  setSelectedServiceId('');
+                  setNewMultiplier(1);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+      </FormField>
     </div>
   );
 }
@@ -606,29 +600,26 @@ function CreatePoolForm({
         {t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
       </Label>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-field">
-        <div className="space-y-label">
-          <Label className="text-xs">{t('bucketPools.labels.poolName', { defaultValue: 'Pool name (optional)' })}</Label>
+      <FormRow columns={3}>
+        <FormField label={t('bucketPools.labels.poolName', { defaultValue: 'Pool name' })}>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('bucketPools.labels.poolNamePlaceholder', { defaultValue: 'e.g. Standard hours' })} />
-        </div>
-        <div className="space-y-label">
-          <Label className="text-xs">{t('bucketPools.labels.totalHours', { defaultValue: 'Total hours' })}</Label>
+        </FormField>
+        <FormField label={t('bucketPools.labels.totalHours', { defaultValue: 'Total hours' })}>
           <NumericInput
             min={0}
             value={totalHours}
             onChange={setTotalHours}
           />
-        </div>
-        <div className="space-y-label">
-          <Label className="text-xs">{t('bucketPools.labels.overageRate', { defaultValue: 'Overage rate per hour' })}</Label>
+        </FormField>
+        <FormField label={t('bucketPools.labels.overageRate', { defaultValue: 'Overage rate per hour' })}>
           <CurrencyInput
             currencyCode={currencyCode}
             min={0}
             value={overageRate}
             onChange={setOverageRate}
           />
-        </div>
-      </div>
+        </FormField>
+      </FormRow>
 
       <div className="flex items-center gap-field">
         <SwitchWithLabel
@@ -652,57 +643,56 @@ function CreatePoolForm({
       )}
 
       {!coversAll && (
-        <div className="space-y-2">
-          <Label className="text-xs font-semibold">
-            {t('bucketPools.labels.members', { defaultValue: 'Member services' })}
-          </Label>
-          {members.map((member, index) => (
-            <div key={member.service_id} className="flex items-center justify-between text-sm">
-              <span>{availableServices.find((service) => service.service_id === member.service_id)?.service_name ?? member.service_id}</span>
-              <span className="flex items-center gap-toolbar">
-                <span>{t('bucketPools.labels.multiplier', { defaultValue: '×' })} {member.burn_multiplier}</span>
-                <button type="button" className="text-[rgb(var(--color-destructive))] hover:underline" onClick={() => setMembers(members.filter((_, i) => i !== index))}>
-                  {t('bucketPools.actions.remove', { defaultValue: 'Remove' })}
-                </button>
-              </span>
+        <FormField label={t('bucketPools.labels.members', { defaultValue: 'Member services' })}>
+          <div className="space-y-head">
+            {members.map((member, index) => (
+              <div key={member.service_id} className="flex items-center justify-between text-sm">
+                <span>{availableServices.find((service) => service.service_id === member.service_id)?.service_name ?? member.service_id}</span>
+                <span className="flex items-center gap-toolbar">
+                  <span>{t('bucketPools.labels.multiplier', { defaultValue: '×' })} {member.burn_multiplier}</span>
+                  <button type="button" className="text-[rgb(var(--color-destructive))] hover:underline" onClick={() => setMembers(members.filter((_, i) => i !== index))}>
+                    {t('bucketPools.actions.remove', { defaultValue: 'Remove' })}
+                  </button>
+                </span>
+              </div>
+            ))}
+            <div className="flex items-center gap-toolbar">
+              <select
+                className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+                value={selectedServiceId}
+                onChange={(e) => setSelectedServiceId(e.target.value)}
+              >
+                <option value="">{t('bucketPools.labels.selectService', { defaultValue: 'Select a service…' })}</option>
+                {availableServices.map((service) => (
+                  <option key={service.service_id} value={service.service_id}>
+                    {service.service_name}
+                  </option>
+                ))}
+              </select>
+              <NumericInput
+                className="w-20"
+                maxDecimals={3}
+                min={0.001}
+                value={multiplier}
+                onChange={(value) => setMultiplier(value ?? 1)}
+              />
+              <Button
+                id="create-pool-member-button"
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!selectedServiceId}
+                onClick={() => {
+                  setMembers([...members, { service_id: selectedServiceId, burn_multiplier: multiplier > 0 ? multiplier : 1 }]);
+                  setSelectedServiceId('');
+                  setMultiplier(1);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
             </div>
-          ))}
-          <div className="flex items-center gap-toolbar">
-            <select
-              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
-              value={selectedServiceId}
-              onChange={(e) => setSelectedServiceId(e.target.value)}
-            >
-              <option value="">{t('bucketPools.labels.selectService', { defaultValue: 'Select a service…' })}</option>
-              {availableServices.map((service) => (
-                <option key={service.service_id} value={service.service_id}>
-                  {service.service_name}
-                </option>
-              ))}
-            </select>
-            <NumericInput
-              className="w-20"
-              maxDecimals={3}
-              min={0.001}
-              value={multiplier}
-              onChange={(value) => setMultiplier(value ?? 1)}
-            />
-            <Button
-              id="create-pool-member-button"
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!selectedServiceId}
-              onClick={() => {
-                setMembers([...members, { service_id: selectedServiceId, burn_multiplier: multiplier > 0 ? multiplier : 1 }]);
-                setSelectedServiceId('');
-                setMultiplier(1);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
           </div>
-        </div>
+        </FormField>
       )}
 
       <div className="space-y-field">
@@ -722,18 +712,18 @@ function CreatePoolForm({
           </p>
         )}
         {afterHoursOn && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-            <div className="space-y-label">
-              <Label className="text-xs">{t('bucketPools.labels.afterHoursMultiplier', { defaultValue: 'Multiplier (e.g. 1.5)' })}</Label>
+          <FormRow>
+            <FormField
+              label={t('bucketPools.labels.afterHoursMultiplier', { defaultValue: 'Multiplier (e.g. 1.5)' })}
+            >
               <NumericInput
                 maxDecimals={3}
                 min={0.001}
                 value={afterHoursMultiplier}
                 onChange={setAfterHoursMultiplier}
               />
-            </div>
-            <div className="space-y-label">
-              <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
+            </FormField>
+            <FormField label={t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}>
               <select
                 className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
                 value={scheduleId}
@@ -745,8 +735,8 @@ function CreatePoolForm({
                   </option>
                 ))}
               </select>
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
         )}
       </div>
 

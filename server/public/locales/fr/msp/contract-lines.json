@@ -215,7 +215,7 @@
       "updatePreset": "Mettre à jour le préréglage de la ligne de contrat"
     },
     "basics": {
-      "billingFrequencyLabel": "Fréquence de facturation *",
+      "billingFrequencyLabel": "Fréquence de facturation",
       "billingFrequencyPlaceholder": "Sélectionnez la fréquence de facturation",
       "billingTiming": {
         "options": {
@@ -223,11 +223,11 @@
           "arrears": "Arriérés - facture après la clôture de la période"
         }
       },
-      "billingTimingLabel": "Délai de facturation *",
+      "billingTimingLabel": "Délai de facturation",
       "billingTimingPlaceholder": "Sélectionnez le calendrier de facturation",
       "description": "Créez un modèle réutilisable qui peut être rapidement ajouté aux contrats ou aux modèles de contrat. Définissez le modèle de facturation, les services et les tarifs par défaut qui seront copiés lorsque ce préréglage sera utilisé.",
       "heading": "Bases des préréglages de ligne de contrat",
-      "nameLabel": "Nom du préréglage de la ligne de contrat *",
+      "nameLabel": "Nom du préréglage de la ligne de contrat",
       "namePlaceholder": "par ex. Support géré - Or"
     },
     "billingModel": {
@@ -246,7 +246,7 @@
         }
       },
       "description": "Sélectionnez le comportement de facturation qui correspond à cette offre. Les services et les superpositions peuvent être attachés une fois la ligne existante.",
-      "heading": "Choisissez un modèle de facturation *",
+      "heading": "Choisissez un modèle de facturation",
       "timingHelp": {
         "fixed": "La facturation anticipée facture la période à venir au début du cycle.",
         "nonFixed": "Les lignes horaires et basées sur l'utilisation sont toujours facturées à terme échu."
@@ -265,7 +265,7 @@
       "alertBody": "Le tarif de base de la ligne de contrat est le montant facturé. Vous pouvez également joindre des produits ici ; les quantités de produits sont facturées sous forme d'unités, tandis que les quantités de services à frais fixes sont utilisées uniquement à des fins de répartition des taxes.",
       "alertTitle": "Services à frais fixes :",
       "baseRateHelp": "Frais récurrents suggérés pour tous les services fixes. Peut être remplacé lors de l’ajout de ce préréglage à un contrat.",
-      "baseRateLabel": "Tarif de base récurrent (facultatif)",
+      "baseRateLabel": "Tarif de base récurrent",
       "description": "Configurez des services facturés à un tarif récurrent fixe, quelle que soit l'utilisation.",
       "emptyState": "Aucun élément à frais fixes ajouté pour l'instant. Cliquez sur « Ajouter un article » ci-dessus pour commencer.",
       "heading": "Services à frais fixes",
@@ -296,7 +296,7 @@
       "servicesHeading": "Services horaires"
     },
     "title": {
-      "add": "Ajouter un préréglage de ligne de contrat",
+      "add": "Nouveau préréglage de ligne de contrat",
       "edit": "Modifier le préréglage de ligne de contrat"
     },
     "usage": {
@@ -360,7 +360,7 @@
       "helperText": "Laissez ce champ vide pour utiliser le prix du catalogue de produits dans la devise de ce contrat.",
       "labels": {
         "quantity": "Quantité",
-        "unitPriceOverrideOptional": "Remplacement du prix unitaire (facultatif)"
+        "unitPriceOverrideOptional": "Remplacement du prix unitaire"
       }
     },
     "hourlyConfig": {

@@ -36,17 +36,17 @@
     "dialog": {
       "fields": {
         "description": "Description",
-        "startDate": "Date de début *",
-        "endDate": "Date de fin (facultatif)",
+        "startDate": "Date de début",
+        "endDate": "Date de fin",
         "region": "Région fiscale *",
-        "percentage": "Pourcentage de taxe *",
+        "percentage": "Pourcentage de taxe",
         "active": "Actif"
       },
       "placeholders": {
         "loadingRegions": "Chargement des régions...",
         "selectRegion": "Sélectionnez la région fiscale"
       },
-      "addTitle": "Ajouter un nouveau taux de taxe",
+      "addTitle": "Nouveau taux de taxe",
       "editTitle": "Modifier le taux de taxe",
       "description": "Saisissez les détails du taux de taxe.",
       "activeHint": "Les taux inactifs sont ignorés lors de la taxation des factures.",

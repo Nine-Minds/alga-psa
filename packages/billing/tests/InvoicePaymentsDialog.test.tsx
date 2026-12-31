@@ -255,7 +255,6 @@ describe('InvoicePaymentsDialog', () => {
       'invoice-payments-alga-only-pay-qbo',
       'invoice-payments-confirm-reverse-pay-qbo',
       'invoice-payments-cancel-reverse-pay-qbo',
-      'invoice-payments-close',
     ]) {
       expect(container.querySelector(`#${id}`)).not.toBeNull();
     }

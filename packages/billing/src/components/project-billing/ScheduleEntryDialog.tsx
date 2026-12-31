@@ -2,16 +2,18 @@
 
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { toast } from 'react-hot-toast';
 import { toMinorUnits } from '@alga-psa/core';
 import type { IProjectPhase } from '@alga-psa/types';
@@ -107,34 +109,14 @@ export default function ScheduleEntryDialog({
   );
 
   const handleSave = async () => {
-    if (!description.trim()) {
-      toast.error(t('billing.entry.errorDescription', 'A description is required'));
-      return;
-    }
     let amount: number | undefined;
     let percentage: number | undefined;
     if (valueMode === 'amount') {
       const major = Number(amountText);
-      if (!Number.isFinite(major) || major < 0) {
-        toast.error(t('billing.entry.errorAmount', 'Enter an amount of zero or greater'));
-        return;
-      }
       amount = toMinorUnits(major, i18n.language, resolvedCurrency);
     } else {
       const value = Number(percentageText);
-      if (!Number.isFinite(value) || value <= 0 || value > 100) {
-        toast.error(t('billing.entry.errorPercentage', 'Enter a percentage between 0 and 100'));
-        return;
-      }
       percentage = value;
-    }
-    if (triggerType === 'phase' && !phaseId) {
-      toast.error(t('billing.entry.errorPhase', 'Select a phase for a phase trigger'));
-      return;
-    }
-    if (triggerType === 'date' && !triggerDate) {
-      toast.error(t('billing.entry.errorDate', 'Select a date for a date trigger'));
-      return;
     }
 
     const payload = {
@@ -175,21 +157,6 @@ export default function ScheduleEntryDialog({
     }
   };
 
-  const footer = (
-    <div className="flex justify-end gap-toolbar">
-      <Button id="billing-entry-cancel" variant="outline" onClick={onClose} disabled={saving}>
-        {t('common:actions.cancel', 'Cancel')}
-      </Button>
-      <Button id="billing-entry-save" onClick={handleSave} disabled={saving}>
-        {saving
-          ? t('common:actions.saving')
-          : isEdit
-            ? t('common:actions.saveChanges')
-            : t('billing.entry.add', 'Add entry')}
-      </Button>
-    </div>
-  );
-
   return (
     <Dialog
       isOpen
@@ -197,53 +164,65 @@ export default function ScheduleEntryDialog({
       id="project-billing-entry-dialog"
       title={isEdit
         ? t('billing.entry.editTitle', 'Edit schedule entry')
-        : t('billing.entry.addTitle', 'Add milestone or deposit')}
-      footer={footer}
+        : t('billing.entry.addTitle', 'New milestone or deposit')}
+      footer={
+        <FormActions
+          id="project-billing-entry"
+          cancelId="billing-entry-cancel"
+          saveId="billing-entry-save"
+          mode={isEdit ? 'edit' : 'create'}
+          isSaving={saving}
+          onCancel={onClose}
+          form="project-billing-entry-form"
+        />
+      }
     >
-      <DialogContent>
-        <div className="flex flex-col gap-field">
-          <div>
-            <Label htmlFor="billing-entry-description">{t('billing.entry.description', 'Description')}</Label>
-            <Input
-              id="billing-entry-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={t('billing.entry.descriptionPlaceholder', 'e.g. Discovery complete')}
+      <Form id="project-billing-entry-form" onSubmit={() => void handleSave()}>
+        <FormField
+          label={t('billing.entry.description', 'Description')}
+          required
+          error={!description.trim() ? t('billing.entry.errorDescription', 'A description is required') : null}
+        >
+          <Input
+            id="billing-entry-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={t('billing.entry.descriptionPlaceholder', 'e.g. Discovery complete')}
+          />
+        </FormField>
+
+        <FormRow>
+          <FormField label={t('billing.entry.type', 'Type')}>
+            <CustomSelect
+              id="billing-entry-type"
+              value={entryType}
+              onValueChange={(v) => setEntryType(v as EntryType)}
+              options={[
+                { value: 'milestone', label: t('billing.entry.typeMilestone', 'Milestone') },
+                { value: 'deposit', label: t('billing.entry.typeDeposit', 'Deposit') },
+              ]}
             />
-          </div>
+          </FormField>
+          <FormField label={t('billing.entry.valueMode', 'Value as')}>
+            <CustomSelect
+              id="billing-entry-value-mode"
+              value={valueMode}
+              onValueChange={(v) => setValueMode(v as ValueMode)}
+              options={[
+                { value: 'amount', label: t('billing.entry.valueAmount', 'Fixed amount') },
+                { value: 'percentage', label: t('billing.entry.valuePercentage', 'Percentage of total') },
+              ]}
+            />
+          </FormField>
+        </FormRow>
 
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <Label htmlFor="billing-entry-type">{t('billing.entry.type', 'Type')}</Label>
-              <CustomSelect
-                id="billing-entry-type"
-                value={entryType}
-                onValueChange={(v) => setEntryType(v as EntryType)}
-                options={[
-                  { value: 'milestone', label: t('billing.entry.typeMilestone', 'Milestone') },
-                  { value: 'deposit', label: t('billing.entry.typeDeposit', 'Deposit') },
-                ]}
-              />
-            </div>
-            <div>
-              <Label htmlFor="billing-entry-value-mode">{t('billing.entry.valueMode', 'Value as')}</Label>
-              <CustomSelect
-                id="billing-entry-value-mode"
-                value={valueMode}
-                onValueChange={(v) => setValueMode(v as ValueMode)}
-                options={[
-                  { value: 'amount', label: t('billing.entry.valueAmount', 'Fixed amount') },
-                  { value: 'percentage', label: t('billing.entry.valuePercentage', 'Percentage of total') },
-                ]}
-              />
-            </div>
-          </div>
-
-          {valueMode === 'amount' ? (
-            <div>
-              <Label htmlFor="billing-entry-amount">
-                {t('billing.entry.amount', 'Amount ({{currency}})', { currency: resolvedCurrency })}
-              </Label>
+        {valueMode === 'amount' ? (
+          <>
+            <FormField
+              label={t('billing.entry.amount', 'Amount ({{currency}})', { currency: resolvedCurrency })}
+              required
+              error={amountText.trim() !== '' && Number(amountText) >= 0 ? null : t('billing.entry.errorAmount', 'Enter an amount of zero or greater')}
+            >
               <CurrencyInput
                 id="billing-entry-amount"
                 currencyCode={resolvedCurrency}
@@ -251,99 +230,107 @@ export default function ScheduleEntryDialog({
                 value={textToNumber(amountText)}
                 onChange={(amount) => setAmountText(numberToText(amount))}
               />
-              {!isEdit && Number(amountText) > 0 && (
-                <div className="mt-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
-                  <Checkbox
-                    id="billing-entry-increase-total"
-                    checked={increaseTotal}
-                    onChange={(event) => setIncreaseTotal(event.currentTarget.checked)}
-                    label={t(
-                      'billing.entry.increaseTotal',
-                      'Increase project total by this amount',
-                    )}
-                  />
-                  <p className="mt-help pl-6 text-xs text-[rgb(var(--color-text-500))]">
-                    {t(
-                      'billing.entry.increaseTotalHint',
-                      'For add-on / scope-change work. The project total increases and existing percentage allocations are recalculated against the new total.',
-                    )}
-                  </p>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div>
-              <Label htmlFor="billing-entry-percentage">{t('billing.entry.percentage', 'Percentage')}</Label>
-              <NumericInput
-                id="billing-entry-percentage"
-                maxDecimals={4}
-                min={0}
-                max={100}
-                value={textToNumber(percentageText)}
-                onChange={(value) => setPercentageText(numberToText(value))}
-              />
-            </div>
-          )}
+            </FormField>
+            {!isEdit && Number(amountText) > 0 && (
+              <FormField
+                layout="inline"
+                label={t(
+                  'billing.entry.increaseTotal',
+                  'Increase project total by this amount',
+                )}
+                help={t(
+                  'billing.entry.increaseTotalHint',
+                  'For add-on / scope-change work. The project total increases and existing percentage allocations are recalculated against the new total.',
+                )}
+              >
+                <Checkbox
+                  id="billing-entry-increase-total"
+                  checked={increaseTotal}
+                  onChange={(event) => setIncreaseTotal(event.currentTarget.checked)}
+                />
+              </FormField>
+            )}
+          </>
+        ) : (
+          <FormField
+            label={t('billing.entry.percentage', 'Percentage')}
+            required
+            error={Number(percentageText) > 0 && Number(percentageText) <= 100 ? null : t('billing.entry.errorPercentage', 'Enter a percentage between 0 and 100')}
+          >
+            <NumericInput
+              id="billing-entry-percentage"
+              maxDecimals={4}
+              min={0}
+              max={100}
+              value={textToNumber(percentageText)}
+              onChange={(value) => setPercentageText(numberToText(value))}
+            />
+          </FormField>
+        )}
 
-          <div>
-            <Label htmlFor="billing-entry-trigger">{t('billing.entry.trigger', 'Trigger')}</Label>
+        <FormField label={t('billing.entry.trigger', 'Trigger')}>
+          <CustomSelect
+            id="billing-entry-trigger"
+            value={triggerType}
+            onValueChange={(v) => setTriggerType(v as TriggerType)}
+            options={[
+              { value: 'phase', label: t('billing.entry.triggerPhase', 'Phase completion') },
+              { value: 'date', label: t('billing.entry.triggerDate', 'On a date') },
+              { value: 'manual', label: t('billing.entry.triggerManual', 'Manual') },
+            ]}
+          />
+        </FormField>
+
+        {triggerType === 'phase' && (
+          <FormField
+            label={t('billing.entry.phase', 'Phase')}
+            required
+            error={phaseId ? null : t('billing.entry.errorPhase', 'Select a phase for a phase trigger')}
+          >
             <CustomSelect
-              id="billing-entry-trigger"
-              value={triggerType}
-              onValueChange={(v) => setTriggerType(v as TriggerType)}
-              options={[
-                { value: 'phase', label: t('billing.entry.triggerPhase', 'Phase completion') },
-                { value: 'date', label: t('billing.entry.triggerDate', 'On a date') },
-                { value: 'manual', label: t('billing.entry.triggerManual', 'Manual') },
-              ]}
+              id="billing-entry-phase"
+              value={phaseId}
+              onValueChange={setPhaseId}
+              options={phaseOptions}
+              placeholder={t('billing.entry.phasePlaceholder', 'Select a phase')}
             />
-          </div>
+          </FormField>
+        )}
 
-          {triggerType === 'phase' && (
-            <div>
-              <Label htmlFor="billing-entry-phase">{t('billing.entry.phase', 'Phase')}</Label>
-              <CustomSelect
-                id="billing-entry-phase"
-                value={phaseId}
-                onValueChange={setPhaseId}
-                options={phaseOptions}
-                placeholder={t('billing.entry.phasePlaceholder', 'Select a phase')}
-              />
-            </div>
-          )}
-
-          {triggerType === 'date' && (
-            <div>
-              <Label htmlFor="billing-entry-date">{t('billing.entry.date', 'Trigger date')}</Label>
-              <DatePicker
-                id="billing-entry-date"
-                value={triggerDate}
-                onChange={setTriggerDate}
-                clearable
-                placeholder={t('billing.entry.datePlaceholder', 'Select a date')}
-              />
-            </div>
-          )}
-
-          <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
-            <Checkbox
-              id="billing-entry-requires-payment"
-              checked={requiresPaymentBeforeWork}
-              onChange={(event) => setRequiresPaymentBeforeWork(event.currentTarget.checked)}
-              label={t(
-                'billing.entry.requiresPaymentBeforeWork',
-                'Payment required before continuing work',
-              )}
+        {triggerType === 'date' && (
+          <FormField
+            label={t('billing.entry.date', 'Trigger date')}
+            required
+            error={triggerDate ? null : t('billing.entry.errorDate', 'Select a date for a date trigger')}
+          >
+            <DatePicker
+              id="billing-entry-date"
+              value={triggerDate}
+              onChange={setTriggerDate}
+              clearable
+              placeholder={t('billing.entry.datePlaceholder', 'Select a date')}
             />
-            <p className="mt-help pl-6 text-xs text-[rgb(var(--color-text-500))]">
-              {t(
-                'billing.entry.requiresPaymentBeforeWorkHint',
-                'Show a warning to technicians until the linked invoice is paid. This warning does not block work.',
-              )}
-            </p>
-          </div>
-        </div>
-      </DialogContent>
+          </FormField>
+        )}
+
+        <FormField
+          layout="inline"
+          label={t(
+            'billing.entry.requiresPaymentBeforeWork',
+            'Payment required before continuing work',
+          )}
+          help={t(
+            'billing.entry.requiresPaymentBeforeWorkHint',
+            'Show a warning to technicians until the linked invoice is paid. This warning does not block work.',
+          )}
+        >
+          <Checkbox
+            id="billing-entry-requires-payment"
+            checked={requiresPaymentBeforeWork}
+            onChange={(event) => setRequiresPaymentBeforeWork(event.currentTarget.checked)}
+          />
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

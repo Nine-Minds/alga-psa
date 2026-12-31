@@ -8,8 +8,12 @@ import { toast } from 'react-hot-toast';
 import { Receipt, ExternalLink } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormSection } from '@alga-psa/ui/components/FormSection';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -142,7 +146,11 @@ export default function QuickInvoiceTicketDialog({
   }, [selectedKeys, timeItems, materialItems, fixedFeeItems]);
 
   const handleCreate = async () => {
-    if (!ticketId || selectedCount === 0) return;
+    if (!ticketId) return;
+    if (selectedCount === 0) {
+      setSubmitError(t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' }));
+      return;
+    }
     setIsSubmitting(true);
     setSubmitError(null);
     try {
@@ -190,55 +198,6 @@ export default function QuickInvoiceTicketDialog({
 
   const hasItems = timeItems.length > 0 || materialItems.length > 0 || fixedFeeItems.length > 0;
 
-  const footer = createdInvoiceId ? (
-    <div className="flex justify-end gap-toolbar">
-      <Button
-        id={`${id}-quick-invoice-close-button`}
-        type="button"
-        variant="outline"
-        onClick={() => setIsOpen(false)}
-      >
-        {t('quickInvoice.done', { defaultValue: 'Done' })}
-      </Button>
-      <Link href={`/msp/invoices/${createdInvoiceId}`}>
-        <Button id={`${id}-quick-invoice-view-button`} type="button">
-          {t('quickInvoice.viewInvoice', { defaultValue: 'View invoice' })}
-          <ExternalLink className="ml-toolbar h-4 w-4" />
-        </Button>
-      </Link>
-    </div>
-  ) : (
-    <div className="flex items-center justify-between gap-block">
-      <div className="text-sm text-[rgb(var(--color-text-600))]">
-        {t('quickInvoice.selectedTotal', { defaultValue: 'Selected total' })}:{' '}
-        <span className="font-semibold text-[rgb(var(--color-text-900))]">
-          {formatCurrency(selectedTotal / 100, currencyCode)}
-        </span>
-      </div>
-      <div className="flex gap-toolbar">
-        <Button
-          id={`${id}-quick-invoice-cancel-button`}
-          type="button"
-          variant="outline"
-          onClick={() => setIsOpen(false)}
-          disabled={isSubmitting}
-        >
-          {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-        <Button
-          id={`${id}-quick-invoice-create-button`}
-          type="button"
-          onClick={() => void handleCreate()}
-          disabled={isSubmitting || isLoading || selectedCount === 0}
-        >
-          {isSubmitting
-            ? t('quickInvoice.creating', { defaultValue: 'Creating…' })
-            : t('quickInvoice.create', { defaultValue: 'Create invoice' })}
-        </Button>
-      </div>
-    </div>
-  );
-
   return (
     <>
       <ActionTrigger
@@ -253,10 +212,42 @@ export default function QuickInvoiceTicketDialog({
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         title={t('quickInvoice.title', { defaultValue: 'Quick invoice this ticket' })}
-        className="max-w-2xl"
-        footer={footer}
+        width="sections"
+        footer={
+          createdInvoiceId ? (
+            <>
+              <Button id={`${id}-quick-invoice-close-button`} variant="outline" onClick={() => setIsOpen(false)}>
+                {t('quickInvoice.done', { defaultValue: 'Done' })}
+              </Button>
+              <Link href={`/msp/invoices/${createdInvoiceId}`}>
+                <Button id={`${id}-quick-invoice-view-button`}>
+                  {t('quickInvoice.viewInvoice', { defaultValue: 'View invoice' })}
+                  <ExternalLink className="ml-toolbar h-4 w-4" />
+                </Button>
+              </Link>
+            </>
+          ) : !hasItems ? undefined : (
+            <FormActions
+              id="quick-invoice-ticket"
+              cancelId={`${id}-quick-invoice-cancel-button`}
+              saveId={`${id}-quick-invoice-create-button`}
+              mode="create"
+              isSaving={isSubmitting}
+              onCancel={() => setIsOpen(false)}
+              form="quick-invoice-ticket-form"
+              extra={
+                <p className="text-sm text-[rgb(var(--color-text-600))]">
+                  {t('quickInvoice.selectedTotal', { defaultValue: 'Selected total' })}:{' '}
+                  <span className="font-semibold text-[rgb(var(--color-text-900))]">
+                    {formatCurrency(selectedTotal / 100, currencyCode)}
+                  </span>
+                </p>
+              }
+            />
+          )
+        }
       >
-        <DialogContent>
+        <Form id="quick-invoice-ticket-form" onSubmit={() => void handleCreate()} error={submitError}>
           {isLoading ? (
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('quickInvoice.loading', { defaultValue: 'Loading billable items…' })}
@@ -274,7 +265,7 @@ export default function QuickInvoiceTicketDialog({
               </AlertDescription>
             </Alert>
           ) : (
-            <div className="space-y-block">
+            <>
               {(billable?.excludedMaterialCount ?? 0) > 0 ? (
                 <Alert variant="warning">
                   <AlertDescription>
@@ -295,27 +286,22 @@ export default function QuickInvoiceTicketDialog({
               ) : null}
 
               {timeItems.length > 0 ? (
-                <section>
-                  <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">
-                    {t('quickInvoice.billableTime', { defaultValue: 'Billable time' })}
-                  </h3>
+                <FormSection
+                  title={t('quickInvoice.billableTime', { defaultValue: 'Billable time' })}
+                  description={t('quickInvoice.sections.billableTime', { defaultValue: 'Time entries on this ticket that are not on an invoice yet.' })}
+                >
                   <div className="divide-y divide-[rgb(var(--color-border-200))] rounded-md border border-[rgb(var(--color-border-200))]">
                     {timeItems.map((item) => (
-                      <label
-                        key={item.id}
-                        className="flex cursor-pointer items-center gap-toolbar px-3 py-2"
-                      >
-                        <Checkbox
-                          id={`quick-invoice-time-${item.id}`}
-                          checked={selectedKeys.has(`time:${item.id}`)}
-                          onChange={() => toggle(`time:${item.id}`)}
-                          skipRegistration
-                        />
+                      <div key={item.id} className="flex items-center gap-toolbar px-3 py-2">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm text-[rgb(var(--color-text-900))]">
-                            {item.serviceName ||
-                              t('quickInvoice.unknownService', { defaultValue: 'Billable item' })}
-                          </div>
+                          <FormField layout="inline" label={item.serviceName || t('quickInvoice.unknownService', { defaultValue: 'Billable item' })}>
+                            <Checkbox
+                              id={`quick-invoice-time-${item.id}`}
+                              checked={selectedKeys.has(`time:${item.id}`)}
+                              onChange={() => toggle(`time:${item.id}`)}
+                              skipRegistration
+                            />
+                          </FormField>
                           <div className="text-xs text-[rgb(var(--color-text-500))]">
                             {item.entryDate
                               ? new Date(item.entryDate).toLocaleDateString()
@@ -329,56 +315,53 @@ export default function QuickInvoiceTicketDialog({
                         <div className="w-24 whitespace-nowrap text-right text-sm font-medium text-[rgb(var(--color-text-900))]">
                           {formatCurrency(item.amount / 100, currencyCode)}
                         </div>
-                      </label>
+                      </div>
                     ))}
                   </div>
-                </section>
+                </FormSection>
               ) : null}
 
               {(billable?.excludedFixedFeeCount ?? 0) > 0 && (
                 <Alert><AlertDescription>{t('quickInvoice.excludedFixedFees', { count: billable!.excludedFixedFeeCount })}</AlertDescription></Alert>
               )}
               {fixedFeeItems.length > 0 && (
-                <section>
-                  <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">{t('quickInvoice.fixedFeeServices')}</h3>
+                <FormSection
+                  title={t('quickInvoice.fixedFeeServices')}
+                  description={t('quickInvoice.sections.fixedFeeServices', { defaultValue: 'Services with one fixed price that were added to this ticket.' })}
+                >
                   <div className="divide-y divide-[rgb(var(--color-border-200))] rounded-md border border-[rgb(var(--color-border-200))]">
                     {fixedFeeItems.map((item) => (
-                      <label key={item.id} className="flex cursor-pointer items-center gap-toolbar px-3 py-2">
-                        <Checkbox id={`quick-invoice-fixed-fee-${item.id}`}
-                          checked={selectedKeys.has(`fixed:${item.id}`)} onChange={() => toggle(`fixed:${item.id}`)} skipRegistration />
+                      <div key={item.id} className="flex items-center gap-toolbar px-3 py-2">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm text-[rgb(var(--color-text-900))]">{item.description || item.serviceName}</div>
+                          <FormField layout="inline" label={item.description || item.serviceName || ''}>
+                            <Checkbox id={`quick-invoice-fixed-fee-${item.id}`}
+                              checked={selectedKeys.has(`fixed:${item.id}`)} onChange={() => toggle(`fixed:${item.id}`)} skipRegistration />
+                          </FormField>
                           <div className="text-xs text-[rgb(var(--color-text-500))]">{item.quantity} × {formatCurrency(item.rate / 100, currencyCode)}</div>
                         </div>
                         <div className="text-right text-sm font-medium">{formatCurrency(item.amount / 100, currencyCode)}</div>
-                      </label>
+                      </div>
                     ))}
                   </div>
-                </section>
+                </FormSection>
               )}
               {materialItems.length > 0 ? (
-                <section>
-                  <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">
-                    {t('quickInvoice.products', { defaultValue: 'Products' })}
-                  </h3>
+                <FormSection
+                  title={t('quickInvoice.products', { defaultValue: 'Products' })}
+                  description={t('quickInvoice.sections.products', { defaultValue: 'Products that were added to this ticket and are not on an invoice yet.' })}
+                >
                   <div className="divide-y divide-[rgb(var(--color-border-200))] rounded-md border border-[rgb(var(--color-border-200))]">
                     {materialItems.map((item) => (
-                      <label
-                        key={item.id}
-                        className="flex cursor-pointer items-center gap-toolbar px-3 py-2"
-                      >
-                        <Checkbox
-                          id={`quick-invoice-material-${item.id}`}
-                          checked={selectedKeys.has(`material:${item.id}`)}
-                          onChange={() => toggle(`material:${item.id}`)}
-                          skipRegistration
-                        />
+                      <div key={item.id} className="flex items-center gap-toolbar px-3 py-2">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm text-[rgb(var(--color-text-900))]">
-                            {item.description ||
-                              item.serviceName ||
-                              t('quickInvoice.unknownService', { defaultValue: 'Billable item' })}
-                          </div>
+                          <FormField layout="inline" label={item.description || item.serviceName || t('quickInvoice.unknownService', { defaultValue: 'Billable item' })}>
+                            <Checkbox
+                              id={`quick-invoice-material-${item.id}`}
+                              checked={selectedKeys.has(`material:${item.id}`)}
+                              onChange={() => toggle(`material:${item.id}`)}
+                              skipRegistration
+                            />
+                          </FormField>
                           <div className="text-xs text-[rgb(var(--color-text-500))]">
                             {item.quantity} × {formatCurrency(item.rate / 100, currencyCode)}
                           </div>
@@ -386,23 +369,17 @@ export default function QuickInvoiceTicketDialog({
                         <div className="w-24 whitespace-nowrap text-right text-sm font-medium text-[rgb(var(--color-text-900))]">
                           {formatCurrency(item.amount / 100, currencyCode)}
                         </div>
-                      </label>
+                      </div>
                     ))}
                   </div>
-                </section>
-              ) : null}
-
-              {submitError ? (
-                <Alert variant="destructive">
-                  <AlertDescription>{submitError}</AlertDescription>
-                </Alert>
+                </FormSection>
               ) : null}
 
               {existingInvoices.length > 0 ? (
-                <section>
-                  <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">
-                    {t('quickInvoice.existingInvoices', { defaultValue: 'Invoices for this ticket' })}
-                  </h3>
+                <FormSection
+                  title={t('quickInvoice.existingInvoices', { defaultValue: 'Invoices for this ticket' })}
+                  description={t('quickInvoice.sections.existingInvoices', { defaultValue: 'Invoices that already hold items of this ticket.' })}
+                >
                   <ul className="space-y-fact text-sm">
                     {existingInvoices.map((invoice) => (
                       <li key={invoice.invoiceId} className="flex items-center gap-toolbar">
@@ -421,11 +398,11 @@ export default function QuickInvoiceTicketDialog({
                       </li>
                     ))}
                   </ul>
-                </section>
+                </FormSection>
               ) : null}
-            </div>
+            </>
           )}
-        </DialogContent>
+        </Form>
       </Dialog>
     </>
   );

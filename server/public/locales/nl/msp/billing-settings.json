@@ -330,7 +330,7 @@
         }
       },
       "dialog": {
-        "addTitle": "Nieuwe belastingregio toevoegen",
+        "addTitle": "Nieuwe belastingregio",
         "editTitle": "Belastingregio bewerken"
       },
       "actions": {
@@ -435,19 +435,19 @@
         "effective": "Effectief: {{rate}}%"
       },
       "dialog": {
-        "addTitle": "Belastingschijf toevoegen",
+        "addTitle": "Nieuwe belastingschijf",
         "editTitle": "Belastingschijf bewerken",
         "deleteTitle": "Belastingschijf verwijderen"
       },
       "fields": {
         "minAmount": {
-          "label": "Min. bedrag *"
+          "label": "Min. bedrag"
         },
         "maxAmount": {
           "label": "Max. bedrag (leeg laten voor geen limiet)"
         },
         "rate": {
-          "label": "Tarief (%) *"
+          "label": "Tarief (%)"
         }
       },
       "actions": {
@@ -491,30 +491,30 @@
         "effective": "Effectief: {{rate}}%"
       },
       "dialog": {
-        "addTitle": "Belastingcomponent toevoegen",
+        "addTitle": "Nieuwe belastingcomponent",
         "editTitle": "Belastingcomponent bewerken",
         "deleteTitle": "Belastingcomponent verwijderen"
       },
       "fields": {
         "name": {
-          "label": "Naam *",
+          "label": "Naam",
           "placeholder": "bijvoorbeeld federale belasting, staatsbelasting"
         },
         "rate": {
-          "label": "Tarief (%) *"
+          "label": "Tarief (%)"
         },
         "sequence": {
-          "label": "Reeks *"
+          "label": "Reeks"
         },
         "compound": {
           "label": "Samengestelde belasting",
           "help": "Bereken op basis + voorgaande belastingen"
         },
         "startDate": {
-          "label": "Startdatum (optioneel)"
+          "label": "Startdatum"
         },
         "endDate": {
-          "label": "Einddatum (optioneel)"
+          "label": "Einddatum"
         }
       },
       "dateRange": {
@@ -563,19 +563,19 @@
         "expired": "{{count}} is verlopen"
       },
       "dialog": {
-        "addTitle": "Belastingvrijstelling toevoegen",
+        "addTitle": "Nieuwe belastingvrijstelling",
         "editTitle": "Belastingvrijstelling bewerken",
         "deleteTitle": "Belastingvrijstelling verwijderen"
       },
       "fields": {
         "startDate": {
-          "label": "Startdatum *"
+          "label": "Startdatum"
         },
         "endDate": {
-          "label": "Einddatum *"
+          "label": "Einddatum"
         },
         "description": {
-          "label": "Beschrijving (optioneel)",
+          "label": "Beschrijving",
           "placeholder": "bijvoorbeeld Black Friday-uitverkoop, overheidsbelastingvrijstelling"
         }
       },
@@ -657,13 +657,13 @@
   "serviceCategories": {
     "description": "Optionele groepen voor uw producten. Categorieën bepalen de kolom en het filter Categorie op het tabblad Producten en staan los van Servicetypen, die verplicht zijn en worden gebruikt in rapportages en tijdregistratie.",
     "dialog": {
-      "addTitle": "Servicecategorie toevoegen",
+      "addTitle": "Nieuwe servicecategorie",
       "editTitle": "Servicecategorie bewerken",
       "deleteTitle": "Servicecategorie verwijderen"
     },
     "fields": {
       "categoryName": {
-        "label": "Categorienaam *",
+        "label": "Categorienaam",
         "placeholder": "Voer de categorienaam in"
       },
       "description": {
@@ -720,17 +720,17 @@
   "serviceTypes": {
     "loading": "Servicetypen laden...",
     "dialog": {
-      "addTitle": "Aangepast servicetype toevoegen",
+      "addTitle": "Nieuw aangepast servicetype",
       "editTitle": "Aangepast servicetype bewerken",
       "deleteTitle": "Servicetype verwijderen"
     },
     "fields": {
       "name": {
-        "label": "Naam *",
-        "placeholder": "bijvoorbeeld aangepaste ondersteuningsniveau *"
+        "label": "Naam",
+        "placeholder": "bijvoorbeeld aangepaste ondersteuningsniveau"
       },
       "description": {
-        "label": "Beschrijving (optioneel)",
+        "label": "Beschrijving",
         "placeholder": "Beschrijf dit servicetype"
       },
       "billingMethod": {
@@ -738,7 +738,7 @@
         "placeholder": "Selecteer factureringsmethode..."
       },
       "displayOrder": {
-        "label": "Weergavevolgorde *",
+        "label": "Weergavevolgorde",
         "help": "Bepaalt de volgorde waarin servicetypen verschijnen in vervolgkeuzemenu's op het hele platform. Lagere cijfers verschijnen eerst.",
         "usedOrders": "Gebruikte bestellingen: {{orders}}"
       }
@@ -815,7 +815,7 @@
         "placeholder": "Beschrijving"
       },
       "pricing": {
-        "label": "Prijzen *",
+        "label": "Prijzen",
         "primaryRateHelp": "De eerste valuta is de primaire koers.",
         "multiCurrencyHelp": "Voeg prijzen toe in meerdere valuta's. De eerste valuta is de primaire koers.",
         "placeholders": {
@@ -829,12 +829,12 @@
         }
       },
       "unitOfMeasure": {
-        "label": "Maateenheid *",
+        "label": "Maateenheid",
         "placeholder": "bijvoorbeeld GB, API-oproep, gebruiker",
         "help": "De meetbare eenheid voor facturering (bijvoorbeeld GB, API-oproep, gebruiker)"
       },
       "taxRate": {
-        "label": "Belastingtarief (optioneel)",
+        "label": "Belastingtarief",
         "placeholder": "Selecteer belastingtarief (of laat leeg voor niet-belastbaar)",
         "loading": "Tarieven laden..."
       },
@@ -1003,7 +1003,7 @@
   },
   "quickAddService": {
     "dialog": {
-      "title": "Nieuwe dienst toevoegen"
+      "title": "Nieuwe dienst"
     },
     "actions": {
       "trigger": "Nieuwe dienst",
@@ -1014,15 +1014,15 @@
     },
     "fields": {
       "serviceName": {
-        "label": "Servicenaam *",
+        "label": "Servicenaam",
         "placeholder": "Dienstnaam"
       },
       "serviceType": {
-        "label": "Servicetype *",
+        "label": "Servicetype",
         "placeholder": "Selecteer servicetype..."
       },
       "billingMethod": {
-        "label": "Factureringsmethode *",
+        "label": "Factureringsmethode",
         "placeholder": "Selecteer factureringsmethode..."
       },
       "description": {
@@ -1030,7 +1030,7 @@
         "placeholder": "Dienstbeschrijving"
       },
       "pricing": {
-        "label": "Prijzen *",
+        "label": "Prijzen",
         "help": "Voeg prijzen toe in meerdere valuta's. De eerste valuta is de primaire koers.",
         "placeholders": {
           "currency": "Munteenheid"
@@ -1048,7 +1048,7 @@
         "help": "De meetbare eenheid voor facturering (bijvoorbeeld GB, API-oproep, gebruiker)"
       },
       "taxRate": {
-        "label": "Belastingtarief (optioneel)",
+        "label": "Belastingtarief",
         "placeholder": "Selecteer belastingtarief (optioneel)",
         "loading": "Belastingtarieven laden...",
         "inherit": "Tenantstandaard gebruiken",
@@ -1090,7 +1090,7 @@
   },
   "quickAddProduct": {
     "dialog": {
-      "addTitle": "Product toevoegen",
+      "addTitle": "Nieuw product",
       "editTitle": "Product bewerken"
     },
     "actions": {
@@ -1101,10 +1101,10 @@
     },
     "fields": {
       "productName": {
-        "label": "Productnaam *"
+        "label": "Productnaam"
       },
       "type": {
-        "label": "Type *",
+        "label": "Type",
         "placeholder": "Selecteer soort..."
       },
       "sku": {
@@ -1133,7 +1133,7 @@
         "label": "Factureringsmethode"
       },
       "pricing": {
-        "label": "Prijzen *",
+        "label": "Prijzen",
         "help": "Voeg prijzen toe in meerdere valuta's. De eerste valuta is de primaire koers.",
         "rateType": {
           "rate": "Tarief"

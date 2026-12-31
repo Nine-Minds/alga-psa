@@ -174,7 +174,7 @@
       "additionalEmails": "Ytterligare e-postadresser (kommaseparerade)",
       "clientNotes": "Anteckningar till kund",
       "createFromTemplate": "Skapa från mall",
-      "messageOptional": "Meddelande (valfritt)",
+      "messageOptional": "Meddelande",
       "quoteLayoutHelp": "Välj layout för offertens PDF-fil. Lämna tomt för att använda standardlayouten.",
       "recipients": "Mottagare"
     },
@@ -198,7 +198,7 @@
       "approval": {
         "approveDescription": "Godkänn offerten så att den kan skickas till kunden.",
         "approveTitle": "Godkänn offert",
-        "approveComment": "Kommentar (valfri)",
+        "approveComment": "Kommentar",
         "approveCommentPlaceholder": "Lägg till en valfri anteckning…",
         "changesDescription": "Återställ offerten till utkast med begärda ändringar.",
         "changesTitle": "Begär ändringar",
@@ -221,7 +221,7 @@
       "markAccepted": {
         "title": "Markera offert som accepterad",
         "description": "Registrera att kunden har accepterat offerten utanför kundportalen (till exempel per telefon eller e-post). Offerten flyttas till Accepterad och kan konverteras som vilken accepterad offert som helst. Ditt namn och tidpunkten registreras.",
-        "note": "Anteckning (valfritt)",
+        "note": "Anteckning",
         "notePlaceholder": "Till exempel: Accepterad via e-post den 3:e"
       }
     },

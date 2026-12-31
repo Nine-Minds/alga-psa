@@ -119,7 +119,7 @@
   },
   "expireDialog": {
     "title": "Expirar crédito",
-    "reasonLabel": "Motivo (opcional)",
+    "reasonLabel": "Motivo",
     "reasonPlaceholder": "Explique por que este crédito está expirando...",
     "success": "Crédito expirado",
     "error": "Ocorreu um erro ao expirar o crédito",
@@ -135,7 +135,7 @@
     "fields": {
       "targetClient": "Para o cliente",
       "amount": "Valor",
-      "reason": "Motivo (opcional)"
+      "reason": "Motivo"
     },
     "placeholders": {
       "reason": "Por que este crédito está sendo transferido?"
@@ -174,8 +174,8 @@
     "fields": {
       "client": "Cliente",
       "amount": "Valor",
-      "description": "Descrição (opcional)",
-      "expirationDate": "Data de expiração (opcional)"
+      "description": "Descrição",
+      "expirationDate": "Data de expiração"
     },
     "placeholders": {
       "description": "Motivo do crédito",
@@ -191,7 +191,8 @@
       "validAmount": "Insira um valor válido",
       "loadClientsFailed": "Não foi possível carregar os clientes. Tente novamente.",
       "submitFailed": "Não foi possível adicionar o crédito. Tente novamente."
-    }
+    },
+    "title": "Novo crédito"
   },
   "errors": {
     "credit": {

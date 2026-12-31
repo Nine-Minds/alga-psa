@@ -13,7 +13,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import type { IContact, IQuote, QuoteConversionPreview } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
@@ -41,6 +41,9 @@ import { QuoteTermsContent } from '@alga-psa/ui/editor';
 import { QuoteSendDialog, type QuoteSendDialogPayload } from './QuoteSendDialog';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
 import { PageActions, RecordHeading, RecordPage, type PageAction } from '@alga-psa/ui/components/RecordPage';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 
 interface QuoteDetailProps {
   quoteId: string;
@@ -1393,6 +1396,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
       <Dialog
         id="quote-conversion-preview"
         isOpen={isConversionDialogOpen}
+        title={t('quoteForm.dialogs.conversion.title', { defaultValue: 'Conversion preview' })}
         onClose={() => setIsConversionDialogOpen(false)}
         footer={(
           <div className="flex flex-wrap justify-end gap-toolbar">
@@ -1423,188 +1427,182 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
           </div>
         )}
       >
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{t('quoteForm.dialogs.conversion.title', { defaultValue: 'Conversion preview' })}</DialogTitle>
-            <DialogDescription>
-              {t('quoteForm.dialogs.conversion.description', {
-                defaultValue: 'Review what this quote conversion will create before confirming.',
-              })}
-            </DialogDescription>
-          </DialogHeader>
+        <DialogDescription>
+          {t('quoteForm.dialogs.conversion.description', {
+            defaultValue: 'Review what this quote conversion will create before confirming.',
+          })}
+        </DialogDescription>
 
-          {conversionPreview ? (
-            <div className="space-y-block">
-              {conversionPreview.invoice_error && (
-                <Alert variant="destructive">
-                  <AlertDescription>{conversionPreview.invoice_error}</AlertDescription>
-                </Alert>
-              )}
-              {conversionPreview.contract_blocked_reason && (
-                <Alert variant="destructive" id="quote-conversion-contract-blocked">
-                  <AlertDescription>
-                    {conversionPreview.contract_blocked_item_description != null
-                      ? t('quoteConversion.contractBlockedServiceless', {
-                          defaultValue: conversionPreview.contract_blocked_reason,
-                          description: conversionPreview.contract_blocked_item_description,
-                        })
-                      : conversionPreview.contract_blocked_reason}
-                  </AlertDescription>
-                </Alert>
-              )}
-              {conversionPreview.sales_order_items.length > 0 ? (
-                <div className="rounded-lg border border-border bg-muted/40 p-tile text-sm text-muted-foreground">
-                  {conversionPreview.existing_sales_order
-                    ? t('quoteConversion.salesOrder.existingNote', {
-                        defaultValue: 'This quote was already converted to sales order {{soNumber}}.',
-                        soNumber: conversionPreview.existing_sales_order.so_number ?? '',
-                      })
-                    : t('quoteConversion.salesOrder.note', {
-                        defaultValue:
-                          'Product lines can be billed one of two ways: create a sales order to bill them on fulfillment, or invoice them directly. Creating the sales order removes them from invoice conversion, so nothing double-bills.',
-                      })}
-                </div>
-              ) : null}
-              <div className="grid gap-block md:grid-cols-4">
-                <div className="rounded-lg border border-border p-tile">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.contractItems', { defaultValue: 'Contract items' })}</div>
-                  <div className="mt-label text-lg font-semibold">{conversionPreview.contract_items.length}</div>
-                </div>
-                <div className="rounded-lg border border-border p-tile">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.invoiceItems', { defaultValue: 'Invoice items' })}</div>
-                  <div className="mt-label text-lg font-semibold">{conversionPreview.invoice_items.length}</div>
-                </div>
-                <div className="rounded-lg border border-border p-tile">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.salesOrderItems', { defaultValue: 'Sales order lines' })}</div>
-                  <div className="mt-label text-lg font-semibold">{conversionPreview.sales_order_items.length}</div>
-                </div>
-                <div className="rounded-lg border border-border p-tile">
-                  <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.excludedItems', { defaultValue: 'Excluded items' })}</div>
-                  <div className="mt-label text-lg font-semibold">{conversionPreview.excluded_items.length}</div>
-                </div>
+        {conversionPreview ? (
+          <div className="space-y-block">
+            {conversionPreview.invoice_error && (
+              <Alert variant="destructive">
+                <AlertDescription>{conversionPreview.invoice_error}</AlertDescription>
+              </Alert>
+            )}
+            {conversionPreview.contract_blocked_reason && (
+              <Alert variant="destructive" id="quote-conversion-contract-blocked">
+                <AlertDescription>
+                  {conversionPreview.contract_blocked_item_description != null
+                    ? t('quoteConversion.contractBlockedServiceless', {
+                      defaultValue: conversionPreview.contract_blocked_reason,
+                      description: conversionPreview.contract_blocked_item_description,
+                    })
+                    : conversionPreview.contract_blocked_reason}
+                </AlertDescription>
+              </Alert>
+            )}
+            {conversionPreview.sales_order_items.length > 0 ? (
+              <div className="rounded-lg border border-border bg-muted/40 p-tile text-sm text-muted-foreground">
+                {conversionPreview.existing_sales_order
+                  ? t('quoteConversion.salesOrder.existingNote', {
+                    defaultValue: 'This quote was already converted to sales order {{soNumber}}.',
+                    soNumber: conversionPreview.existing_sales_order.so_number ?? '',
+                  })
+                  : t('quoteConversion.salesOrder.note', {
+                    defaultValue:
+                      'Product lines can be billed one of two ways: create a sales order to bill them on fulfillment, or invoice them directly. Creating the sales order removes them from invoice conversion, so nothing double-bills.',
+                  })}
               </div>
+            ) : null}
+            <div className="grid gap-block md:grid-cols-4">
+              <div className="rounded-lg border border-border p-tile">
+                <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.contractItems', { defaultValue: 'Contract items' })}</div>
+                <div className="mt-label text-lg font-semibold">{conversionPreview.contract_items.length}</div>
+              </div>
+              <div className="rounded-lg border border-border p-tile">
+                <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.invoiceItems', { defaultValue: 'Invoice items' })}</div>
+                <div className="mt-label text-lg font-semibold">{conversionPreview.invoice_items.length}</div>
+              </div>
+              <div className="rounded-lg border border-border p-tile">
+                <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.salesOrderItems', { defaultValue: 'Sales order lines' })}</div>
+                <div className="mt-label text-lg font-semibold">{conversionPreview.sales_order_items.length}</div>
+              </div>
+              <div className="rounded-lg border border-border p-tile">
+                <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('quoteConversion.sections.excludedItems', { defaultValue: 'Excluded items' })}</div>
+                <div className="mt-label text-lg font-semibold">{conversionPreview.excluded_items.length}</div>
+              </div>
+            </div>
 
-              {conversionPreview.sales_order_items.length > 0 && (
-                <section className="space-y-head rounded-lg border border-border p-tile">
-                  <h3 className="text-base font-semibold">
-                    {conversionPreview.existing_sales_order
-                      ? t('quoteConversion.sections.onSalesOrder', {
-                          defaultValue: 'On sales order {{soNumber}}',
-                          soNumber: conversionPreview.existing_sales_order.so_number ?? '',
-                        })
-                      : t('quoteConversion.sections.willBecomeSalesOrderLines', { defaultValue: 'Will become sales order lines' })}
-                  </h3>
-                  {conversionPreview.sales_order_items.length ? (
-                    <div className="space-y-toolbar">
-                      {conversionPreview.sales_order_items.map((item) => (
-                        <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
-                          <div className="font-medium text-foreground">{item.description}</div>
-                          <div className="text-sm text-muted-foreground">
-                            {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatMinorAmount(item.total_price, quote.currency_code || 'USD')}
-                          </div>
-                          {conversionPreview.existing_sales_order ? (
-                            <div className="text-sm text-muted-foreground">
-                              {t('quoteConversion.summary.billedViaSalesOrder', {
-                                defaultValue: 'Billed from sales order {{soNumber}} on fulfillment',
-                                soNumber: conversionPreview.existing_sales_order.so_number ?? '',
-                              })}
-                            </div>
-                          ) : null}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">{t('quoteConversion.empty.salesOrderItems', { defaultValue: 'No product lines will move to a sales order.' })}</p>
-                  )}
-                </section>
-              )}
-
+            {conversionPreview.sales_order_items.length > 0 && (
               <section className="space-y-head rounded-lg border border-border p-tile">
-                <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeContractLines', { defaultValue: 'Will become contract lines' })}</h3>
-                {conversionPreview.contract_items.length ? (
+                <h3 className="text-base font-semibold">
+                  {conversionPreview.existing_sales_order
+                    ? t('quoteConversion.sections.onSalesOrder', {
+                      defaultValue: 'On sales order {{soNumber}}',
+                      soNumber: conversionPreview.existing_sales_order.so_number ?? '',
+                    })
+                    : t('quoteConversion.sections.willBecomeSalesOrderLines', { defaultValue: 'Will become sales order lines' })}
+                </h3>
+                {conversionPreview.sales_order_items.length ? (
                   <div className="space-y-toolbar">
-                    {conversionPreview.contract_items.map((item) => (
+                    {conversionPreview.sales_order_items.map((item) => (
                       <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
                           {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatMinorAmount(item.total_price, quote.currency_code || 'USD')}
                         </div>
+                        {conversionPreview.existing_sales_order ? (
+                          <div className="text-sm text-muted-foreground">
+                            {t('quoteConversion.summary.billedViaSalesOrder', {
+                              defaultValue: 'Billed from sales order {{soNumber}} on fulfillment',
+                              soNumber: conversionPreview.existing_sales_order.so_number ?? '',
+                            })}
+                          </div>
+                        ) : null}
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">{t('quoteConversion.empty.contractItems', { defaultValue: 'No recurring items will convert to a contract.' })}</p>
-                )}
-                {conversionPreview.contract_discounts.length > 0 && (
-                  <div className="space-y-head" data-testid="quote-conversion-contract-discounts">
-                    <h4 className="text-sm font-semibold">{t('quoteConversion.sections.carriedDiscounts', { defaultValue: 'Discounts carried onto contract lines' })}</h4>
-                    {conversionPreview.contract_discounts.map((discount) => (
-                      <div key={`${discount.quote_item_id}:${discount.line_quote_item_id}`} className="rounded-md border border-border p-tile">
-                        <div className="font-medium text-foreground">{discount.description}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage !== null
-                            ? `${discount.percentage}%`
-                            : `-${formatMinorAmount(discount.amount, quote.currency_code || 'USD')}`}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {conversionPreview.contract_items.length > 0 && (
-                  <div className="text-sm font-medium text-foreground" data-testid="quote-conversion-contract-monthly-total">
-                    {t('quoteConversion.summary.monthlyTotal', { defaultValue: 'Monthly total after discounts' })}: {formatMinorAmount(conversionPreview.contract_monthly_total, quote.currency_code || 'USD')}
-                  </div>
+                  <p className="text-sm text-muted-foreground">{t('quoteConversion.empty.salesOrderItems', { defaultValue: 'No product lines will move to a sales order.' })}</p>
                 )}
               </section>
+            )}
 
+            <section className="space-y-head rounded-lg border border-border p-tile">
+              <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeContractLines', { defaultValue: 'Will become contract lines' })}</h3>
+              {conversionPreview.contract_items.length ? (
+                <div className="space-y-toolbar">
+                  {conversionPreview.contract_items.map((item) => (
+                    <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
+                      <div className="font-medium text-foreground">{item.description}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatMinorAmount(item.total_price, quote.currency_code || 'USD')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t('quoteConversion.empty.contractItems', { defaultValue: 'No recurring items will convert to a contract.' })}</p>
+              )}
+              {conversionPreview.contract_discounts.length > 0 && (
+                <div className="space-y-head" data-testid="quote-conversion-contract-discounts">
+                  <h4 className="text-sm font-semibold">{t('quoteConversion.sections.carriedDiscounts', { defaultValue: 'Discounts carried onto contract lines' })}</h4>
+                  {conversionPreview.contract_discounts.map((discount) => (
+                    <div key={`${discount.quote_item_id}:${discount.line_quote_item_id}`} className="rounded-md border border-border p-tile">
+                      <div className="font-medium text-foreground">{discount.description}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage !== null
+                          ? `${discount.percentage}%`
+                          : `-${formatMinorAmount(discount.amount, quote.currency_code || 'USD')}`}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {conversionPreview.contract_items.length > 0 && (
+                <div className="text-sm font-medium text-foreground" data-testid="quote-conversion-contract-monthly-total">
+                  {t('quoteConversion.summary.monthlyTotal', { defaultValue: 'Monthly total after discounts' })}: {formatMinorAmount(conversionPreview.contract_monthly_total, quote.currency_code || 'USD')}
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-head rounded-lg border border-border p-tile">
+              <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeInvoiceCharges', { defaultValue: 'Will become invoice charges' })}</h3>
+              {conversionPreview.invoice_items.length ? (
+                <div className="space-y-toolbar">
+                  {conversionPreview.invoice_items.map((item) => (
+                    <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
+                      <div className="font-medium text-foreground">{item.description}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {item.is_discount
+                          ? t('quoteConversion.summary.discount', { defaultValue: 'Discount' })
+                          : (quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' }))} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatMinorAmount(item.total_price, quote.currency_code || 'USD')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {conversionPreview.existing_sales_order
+                    ? t('quoteConversion.empty.invoiceItemsOnSalesOrder', {
+                      defaultValue: 'All one-time lines are on sales order {{soNumber}} and will be invoiced from there on fulfillment.',
+                      soNumber: conversionPreview.existing_sales_order.so_number ?? '',
+                    })
+                    : t('quoteConversion.empty.invoiceItems', { defaultValue: 'No one-time items will convert to an invoice.' })}
+                </p>
+              )}
+            </section>
+
+            {conversionPreview.excluded_items.length ? (
               <section className="space-y-head rounded-lg border border-border p-tile">
-                <h3 className="text-base font-semibold">{t('quoteConversion.sections.willBecomeInvoiceCharges', { defaultValue: 'Will become invoice charges' })}</h3>
-                {conversionPreview.invoice_items.length ? (
-                  <div className="space-y-toolbar">
-                    {conversionPreview.invoice_items.map((item) => (
-                      <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
-                        <div className="font-medium text-foreground">{item.description}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {item.is_discount
-                            ? t('quoteConversion.summary.discount', { defaultValue: 'Discount' })
-                            : (quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' }))} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatMinorAmount(item.total_price, quote.currency_code || 'USD')}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {conversionPreview.existing_sales_order
-                      ? t('quoteConversion.empty.invoiceItemsOnSalesOrder', {
-                          defaultValue: 'All one-time lines are on sales order {{soNumber}} and will be invoiced from there on fulfillment.',
-                          soNumber: conversionPreview.existing_sales_order.so_number ?? '',
-                        })
-                      : t('quoteConversion.empty.invoiceItems', { defaultValue: 'No one-time items will convert to an invoice.' })}
-                  </p>
-                )}
+                <h3 className="text-base font-semibold">{t('quoteConversion.sections.excludedFromConversion', { defaultValue: 'Excluded from conversion' })}</h3>
+                <div className="space-y-toolbar">
+                  {conversionPreview.excluded_items.map((item) => (
+                    <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
+                      <div className="font-medium text-foreground">{item.description}</div>
+                      <div className="text-sm text-muted-foreground">{item.reason || t('quoteConversion.summary.notConverted', { defaultValue: 'Not converted' })}</div>
+                    </div>
+                  ))}
+                </div>
               </section>
-
-              {conversionPreview.excluded_items.length ? (
-                <section className="space-y-head rounded-lg border border-border p-tile">
-                  <h3 className="text-base font-semibold">{t('quoteConversion.sections.excludedFromConversion', { defaultValue: 'Excluded from conversion' })}</h3>
-                  <div className="space-y-toolbar">
-                    {conversionPreview.excluded_items.map((item) => (
-                      <div key={item.quote_item_id} className="rounded-md border border-border p-tile">
-                        <div className="font-medium text-foreground">{item.description}</div>
-                        <div className="text-sm text-muted-foreground">{item.reason || t('quoteConversion.summary.notConverted', { defaultValue: 'Not converted' })}</div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-            </div>
-          ) : (
-            <div className="flex items-center justify-center py-empty">
-              <LoadingIndicator text={t('quoteConversion.loading', { defaultValue: 'Loading conversion preview...' })} spinnerProps={{ size: 'sm' }} />
-            </div>
-          )}
-
-        </DialogContent>
+            ) : null}
+          </div>
+        ) : (
+          <div className="flex items-center justify-center py-empty">
+            <LoadingIndicator text={t('quoteConversion.loading', { defaultValue: 'Loading conversion preview...' })} spinnerProps={{ size: 'sm' }} />
+          </div>
+        )}
       </Dialog>
       <Dialog
         id="quote-preview-dialog"
@@ -1612,30 +1610,23 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
         onClose={() => setIsPreviewOpen(false)}
         title={t('quotePreview.title', { defaultValue: 'Quote preview' })}
         className="max-w-4xl"
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button id="quote-preview-close" variant="outline" onClick={() => setIsPreviewOpen(false)}>{t('common.actions.close', { defaultValue: 'Close' })}</Button>
-          </div>
-        )}
       >
-        <DialogContent>
-          {previewHtml?.documentHtml ? (
-            <PreviewSheetFrame
-              html={previewHtml.documentHtml}
-              title={t('quotePreview.title', { defaultValue: 'Quote preview' })}
-              zoomMode="fit"
-              automationId="quote-detail-preview-pages"
-            />
-          ) : previewHtml ? (
-            // A single roll beats no preview when the chunking pass could not run.
-            <div className="rounded border border-border p-tile bg-white text-black" style={{ colorScheme: 'light' }}>
-              <style dangerouslySetInnerHTML={{ __html: previewHtml.css }} />
-              <div dangerouslySetInnerHTML={{ __html: previewHtml.html }} />
-            </div>
-          ) : (
-            <div className="p-empty text-center text-sm text-muted-foreground">{t('quoteDetail.preview.loading', { defaultValue: 'Loading preview...' })}</div>
-          )}
-        </DialogContent>
+        {previewHtml?.documentHtml ? (
+          <PreviewSheetFrame
+            html={previewHtml.documentHtml}
+            title={t('quotePreview.title', { defaultValue: 'Quote preview' })}
+            zoomMode="fit"
+            automationId="quote-detail-preview-pages"
+          />
+        ) : previewHtml ? (
+          // A single roll beats no preview when the chunking pass could not run.
+          <div className="rounded border border-border p-tile bg-white text-black" style={{ colorScheme: 'light' }}>
+            <style dangerouslySetInnerHTML={{ __html: previewHtml.css }} />
+            <div dangerouslySetInnerHTML={{ __html: previewHtml.html }} />
+          </div>
+        ) : (
+          <div className="p-empty text-center text-sm text-muted-foreground">{t('quoteDetail.preview.loading', { defaultValue: 'Loading preview...' })}</div>
+        )}
       </Dialog>
       <QuoteSendDialog
         idPrefix="quote-send"
@@ -1664,31 +1655,21 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
         title={approvalDialogMode === 'approve'
           ? t('quoteForm.dialogs.approval.approveTitle', { defaultValue: 'Approve quote' })
           : t('quoteForm.dialogs.approval.changesTitle', { defaultValue: 'Request changes' })}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="quote-approval-cancel"
-              variant="outline"
-              onClick={() => { setApprovalDialogMode(null); setApprovalComment(''); }}
-              disabled={isWorking}
-            >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="quote-approval-confirm"
-              onClick={() => void (approvalDialogMode === 'approve' ? handleApproveQuote() : handleRequestChanges())}
-              disabled={isWorking || (approvalDialogMode === 'changes' && !approvalComment.trim())}
-            >
-              {isWorking
-                ? t('quoteForm.dialogs.approval.processing', { defaultValue: 'Processing...' })
-                : approvalDialogMode === 'approve'
-                  ? t('common.actions.approve', { defaultValue: 'Approve' })
-                  : t('common.actions.requestChanges', { defaultValue: 'Request changes' })}
-            </Button>
-          </div>
-        )}
+        footer={
+          <FormActions
+            id="quote-approval"
+            saveId="quote-approval-confirm"
+            mode="create"
+            saveLabel={approvalDialogMode === 'approve'
+              ? t('common.actions.approve', { defaultValue: 'Approve' })
+              : t('common.actions.requestChanges', { defaultValue: 'Request changes' })}
+            isSaving={isWorking}
+            onCancel={() => { setApprovalDialogMode(null); setApprovalComment(''); }}
+            form="quote-approval-form"
+          />
+        }
       >
-        <DialogContent>
+        <Form id="quote-approval-form" onSubmit={() => void (approvalDialogMode === 'approve' ? handleApproveQuote() : handleRequestChanges())}>
           <DialogDescription>
             {approvalDialogMode === 'approve'
               ? t('quoteDetail.dialogs.approval.approveDescription', {
@@ -1705,22 +1686,24 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
               })}
             </p>
           ) : null}
-          <div className="space-y-field">
-            <label className="flex flex-col gap-fact text-sm font-medium">
-              {approvalDialogMode === 'approve'
-                ? t('quoteForm.dialogs.approval.approveComment', { defaultValue: 'Comment (optional)' })
-                : t('quoteForm.dialogs.approval.changesComment', { defaultValue: 'Requested changes' })}
-              <TextArea
-                value={approvalComment}
-                onChange={(event) => setApprovalComment(event.target.value)}
-                rows={3}
-                placeholder={approvalDialogMode === 'approve'
-                  ? t('quoteForm.dialogs.approval.approveCommentPlaceholder', { defaultValue: 'Add an optional note...' })
-                  : t('quoteForm.dialogs.approval.changesCommentPlaceholder', { defaultValue: 'Describe the changes needed...' })}
-              />
-            </label>
-          </div>
-        </DialogContent>
+          <FormField
+            label={approvalDialogMode === 'approve'
+              ? t('quoteForm.dialogs.approval.approveComment', { defaultValue: 'Comment' })
+              : t('quoteForm.dialogs.approval.changesComment', { defaultValue: 'Requested changes' })}
+            error={(approvalDialogMode === 'changes' && !approvalComment.trim())
+              ? t('common:form.missing.enterComment', { defaultValue: 'Enter a comment.' })
+              : null}
+          >
+            <TextArea
+              value={approvalComment}
+              onChange={(event) => setApprovalComment(event.target.value)}
+              rows={3}
+              placeholder={approvalDialogMode === 'approve'
+                ? t('quoteForm.dialogs.approval.approveCommentPlaceholder', { defaultValue: 'Add an optional note...' })
+                : t('quoteForm.dialogs.approval.changesCommentPlaceholder', { defaultValue: 'Describe the changes needed...' })}
+            />
+          </FormField>
+        </Form>
       </Dialog>
     </RecordPage>
   );

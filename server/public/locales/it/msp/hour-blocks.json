@@ -43,12 +43,12 @@
     "expiringSoon": "Scade tra {{count}} giorni"
   },
   "sell": {
-    "expirationLabel": "Scadenza (facoltativa)",
+    "expirationLabel": "Scadenza",
     "hoursLabel": "Ore",
     "hoursRequired": "Inserisci il numero di ore.",
     "invoiceError": "Impossibile creare la fattura di acquisto del blocco.",
     "noServices": "Nessun servizio disponibile",
-    "notesLabel": "Note (facoltative)",
+    "notesLabel": "Note",
     "rateLabel": "Tariffa oraria ({{currency}})",
     "rateRequired": "Inserisci una tariffa valida.",
     "scopeLabel": "Ambito — servizi coperti da questo blocco (vuoto = tutta la manodopera)",

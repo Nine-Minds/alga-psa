@@ -2,11 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogDescription } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import {
   buildSenderOptions,
   DEFAULT_SENDER_SELECTION,
@@ -116,84 +118,78 @@ export function QuoteSendDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={t('quoteForm.dialogs.send.title', { defaultValue: 'Send quote to client' })}
-      footer={(
-        <div className="flex justify-end space-x-toolbar">
-          <Button id={`${idPrefix}-cancel`} variant="outline" onClick={onClose} disabled={isSending}>
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id={`${idPrefix}-confirm`} onClick={handleConfirm} disabled={isSending}>
-            {isSending
-              ? t('common.states.sending', { defaultValue: 'Sending...' })
-              : t('quoteForm.actions.sendQuote', { defaultValue: 'Send quote' })}
-          </Button>
-        </div>
-      )}
+      footer={
+        <FormActions
+          id="quote-send"
+          cancelId={`${idPrefix}-cancel`}
+          saveId={`${idPrefix}-confirm`}
+          mode="create"
+          saveLabel={t('quoteForm.actions.sendQuote', { defaultValue: 'Send quote' })}
+          isSaving={isSending}
+          onCancel={onClose}
+          form="quote-send-form"
+        />
+      }
     >
-      <DialogContent>
+      <Form id="quote-send-form" onSubmit={() => void handleConfirm()}>
         <DialogDescription>
           {t('quoteForm.dialogs.send.description', {
             defaultValue:
               'This will email the quote to the client\'s billing contacts and change its status to "Sent".',
           })}
         </DialogDescription>
-        <div className="space-y-field">
-          {senders.length > 1 && onSenderChange && (
-            <div className="space-y-label">
-              <label htmlFor={`${idPrefix}-sender`} className="text-sm font-medium">
-                {t('quoteForm.dialogs.send.from', { defaultValue: 'From' })}
-              </label>
-              <CustomSelect
-                id={`${idPrefix}-sender`}
-                value={senderId ?? DEFAULT_SENDER_SELECTION}
-                onValueChange={onSenderChange}
-                options={buildSenderOptions(
-                  senders,
-                  effectiveSenderAddress,
-                  t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default sender' })
-                )}
-                disabled={isSending}
-              />
-            </div>
-          )}
-          <label className="flex flex-col gap-fact text-sm font-medium">
-            {t('quoteForm.fields.recipients', { defaultValue: 'Recipients' })}
-            <QuoteSendRecipientsField
-              id={`${idPrefix}-recipients`}
-              clientId={clientId}
-              value={recipients}
-              onChange={setRecipients}
+        {senders.length > 1 && onSenderChange && (
+          <FormField label={t('quoteForm.dialogs.send.from', { defaultValue: 'From' })}>
+            <CustomSelect
+              id={`${idPrefix}-sender`}
+              value={senderId ?? DEFAULT_SENDER_SELECTION}
+              onValueChange={onSenderChange}
+              options={buildSenderOptions(
+                senders,
+                effectiveSenderAddress,
+                t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default sender' })
+              )}
               disabled={isSending}
             />
-          </label>
-          <label className="flex flex-col gap-fact text-sm font-medium">
-            {t('quoteForm.fields.additionalEmails', {
-              defaultValue: 'Additional email addresses (comma-separated)',
+          </FormField>
+        )}
+        <FormField label={t('quoteForm.fields.recipients', { defaultValue: 'Recipients' })}>
+          <QuoteSendRecipientsField
+            id={`${idPrefix}-recipients`}
+            clientId={clientId}
+            value={recipients}
+            onChange={setRecipients}
+            disabled={isSending}
+          />
+        </FormField>
+        <FormField
+          label={t('quoteForm.fields.additionalEmails', {
+            defaultValue: 'Additional email addresses (comma-separated)',
+          })}
+        >
+          <Input
+            id={`${idPrefix}-additional-emails`}
+            value={additionalEmails}
+            onChange={(event) => setAdditionalEmails(event.target.value)}
+            placeholder={t('quoteForm.placeholders.additionalEmails', {
+              defaultValue: 'email@example.com, another@example.com',
             })}
-            <Input
-              id={`${idPrefix}-additional-emails`}
-              value={additionalEmails}
-              onChange={(event) => setAdditionalEmails(event.target.value)}
-              placeholder={t('quoteForm.placeholders.additionalEmails', {
-                defaultValue: 'email@example.com, another@example.com',
-              })}
-              disabled={isSending}
-            />
-          </label>
-          <label className="flex flex-col gap-fact text-sm font-medium">
-            {t('quoteForm.fields.messageOptional', { defaultValue: 'Message (optional)' })}
-            <TextArea
-              id={`${idPrefix}-message`}
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              rows={3}
-              placeholder={t('quoteForm.placeholders.message', {
-                defaultValue: 'Add a personal note for the client...',
-              })}
-              disabled={isSending}
-            />
-          </label>
-        </div>
-      </DialogContent>
+            disabled={isSending}
+          />
+        </FormField>
+        <FormField label={t('quoteForm.fields.messageOptional', { defaultValue: 'Message' })}>
+          <TextArea
+            id={`${idPrefix}-message`}
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            rows={3}
+            placeholder={t('quoteForm.placeholders.message', {
+              defaultValue: 'Add a personal note for the client...',
+            })}
+            disabled={isSending}
+          />
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

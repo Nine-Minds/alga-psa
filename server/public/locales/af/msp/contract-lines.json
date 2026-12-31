@@ -215,7 +215,7 @@
       "updatePreset": "Werk voorafinstelling by"
     },
     "basics": {
-      "billingFrequencyLabel": "Faktureringsfrekwensie *",
+      "billingFrequencyLabel": "Faktureringsfrekwensie",
       "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
       "billingTiming": {
         "options": {
@@ -223,11 +223,11 @@
           "arrears": "Agterna – faktureer ná afloop van die tydperk"
         }
       },
-      "billingTimingLabel": "Faktureringstydstip *",
+      "billingTimingLabel": "Faktureringstydstip",
       "billingTimingPlaceholder": "Kies faktureringstydstip",
       "description": "Skep ’n herbruikbare sjabloon wat u vinnig by kontrakte of kontraksjablone kan voeg. Stel die faktureringsmodel, dienste en verstektariewe in wat gekopieer word wanneer u hierdie voorafinstelling gebruik.",
       "heading": "Basiese besonderhede van die voorafinstelling",
-      "nameLabel": "Naam van die voorafinstelling *",
+      "nameLabel": "Naam van die voorafinstelling",
       "namePlaceholder": "bv. Bestuurde ondersteuning – Goud"
     },
     "billingModel": {
@@ -246,7 +246,7 @@
         }
       },
       "description": "Kies hoe hierdie aanbod gefaktureer moet word. Sodra die reël geskep is, kan u dienste en bykomende faktureringsreëls daaraan koppel.",
-      "heading": "Kies ’n faktureringsmodel *",
+      "heading": "Kies ’n faktureringsmodel",
       "timingHelp": {
         "fixed": "By vooruitfakturering word die komende tydperk aan die begin van die siklus gefaktureer.",
         "nonFixed": "Kontrakreëls wat op ure of verbruik gebaseer is, word altyd agterna gefaktureer."
@@ -265,7 +265,7 @@
       "alertBody": "Die basistarief van die kontrakreël is die bedrag wat gefaktureer word. U kan ook produkte hier koppel. Produkte word per eenheid gefaktureer. By dienste teen ’n vaste fooi word die hoeveelhede slegs gebruik om belasting toe te deel.",
       "alertTitle": "Dienste teen ’n vaste fooi:",
       "baseRateHelp": "Voorgestelde herhalende fooi vir alle dienste teen ’n vaste fooi. U kan dit verander wanneer u hierdie voorafinstelling by ’n kontrak voeg.",
-      "baseRateLabel": "Herhalende basistarief (opsioneel)",
+      "baseRateLabel": "Herhalende basistarief",
       "description": "Stel dienste op wat teen ’n vaste herhalende tarief gefaktureer word, ongeag verbruik.",
       "emptyState": "Nog geen items teen ’n vaste fooi bygevoeg nie. Klik hierbo op “Voeg item by” om te begin.",
       "heading": "Dienste teen ’n vaste fooi",
@@ -296,7 +296,7 @@
       "servicesHeading": "Dienste per uur"
     },
     "title": {
-      "add": "Voeg voorafinstelling vir kontrakreëls by",
+      "add": "Nuwe voorafinstelling vir kontrakreëls",
       "edit": "Wysig voorafinstelling vir kontrakreëls"
     },
     "usage": {
@@ -360,7 +360,7 @@
       "helperText": "Laat die veld leeg om die produk se katalogusprys vir hierdie kontrak se geldeenheid te gebruik.",
       "labels": {
         "quantity": "Hoeveelheid",
-        "unitPriceOverrideOptional": "Alternatiewe eenheidsprys (opsioneel)"
+        "unitPriceOverrideOptional": "Alternatiewe eenheidsprys"
       }
     },
     "hourlyConfig": {

@@ -330,7 +330,7 @@
         }
       },
       "dialog": {
-        "addTitle": "Aggiungi nuova regione fiscale",
+        "addTitle": "Nuova regione fiscale",
         "editTitle": "Modifica regione fiscale"
       },
       "actions": {
@@ -435,19 +435,19 @@
         "effective": "Efficace: {{rate}}%"
       },
       "dialog": {
-        "addTitle": "Aggiungi fascia fiscale",
+        "addTitle": "Nuova fascia fiscale",
         "editTitle": "Modifica fascia fiscale",
         "deleteTitle": "Elimina fascia fiscale"
       },
       "fields": {
         "minAmount": {
-          "label": "Importo minimo *"
+          "label": "Importo minimo"
         },
         "maxAmount": {
           "label": "Importo massimo (lascia vuoto per nessun limite)"
         },
         "rate": {
-          "label": "Valutare (%) *"
+          "label": "Valutare (%)"
         }
       },
       "actions": {
@@ -491,30 +491,30 @@
         "effective": "Efficace: {{rate}}%"
       },
       "dialog": {
-        "addTitle": "Aggiungi componente fiscale",
+        "addTitle": "Nuovo componente fiscale",
         "editTitle": "Modifica componente fiscale",
         "deleteTitle": "Elimina componente fiscale"
       },
       "fields": {
         "name": {
-          "label": "Nome *",
+          "label": "Nome",
           "placeholder": "ad esempio, imposta federale, imposta statale"
         },
         "rate": {
-          "label": "Valutare (%) *"
+          "label": "Valutare (%)"
         },
         "sequence": {
-          "label": "Sequenza *"
+          "label": "Sequenza"
         },
         "compound": {
           "label": "Imposta composta",
           "help": "Calcola su base + tasse pregresse"
         },
         "startDate": {
-          "label": "Data di inizio (facoltativo)"
+          "label": "Data di inizio"
         },
         "endDate": {
-          "label": "Data di fine (facoltativa)"
+          "label": "Data di fine"
         }
       },
       "dateRange": {
@@ -563,19 +563,19 @@
         "expired": "{{count}} scaduto"
       },
       "dialog": {
-        "addTitle": "Aggiungi esenzione fiscale",
+        "addTitle": "Nuova esenzione fiscale",
         "editTitle": "Modifica esenzione fiscale",
         "deleteTitle": "Elimina ferie fiscali"
       },
       "fields": {
         "startDate": {
-          "label": "Data di inizio *"
+          "label": "Data di inizio"
         },
         "endDate": {
-          "label": "Data di fine *"
+          "label": "Data di fine"
         },
         "description": {
-          "label": "Descrizione (facoltativa)",
+          "label": "Descrizione",
           "placeholder": "ad esempio, saldi del Black Friday, festività fiscali governative"
         }
       },
@@ -657,13 +657,13 @@
   "serviceCategories": {
     "description": "Raggruppamenti opzionali per i tuoi prodotti. Le categorie gestiscono la colonna e il filtro Categoria nella scheda Prodotti e sono distinte dai Tipi di servizio, obbligatori e usati in report e inserimento ore.",
     "dialog": {
-      "addTitle": "Aggiungi categoria di servizio",
+      "addTitle": "Nuova categoria di servizio",
       "editTitle": "Modifica categoria di servizio",
       "deleteTitle": "Elimina categoria di servizio"
     },
     "fields": {
       "categoryName": {
-        "label": "Nome della categoria *",
+        "label": "Nome della categoria",
         "placeholder": "Inserisci il nome della categoria"
       },
       "description": {
@@ -720,17 +720,17 @@
   "serviceTypes": {
     "loading": "Caricamento tipi di servizio...",
     "dialog": {
-      "addTitle": "Aggiungi tipo di servizio personalizzato",
+      "addTitle": "Nuovo tipo di servizio personalizzato",
       "editTitle": "Modifica tipo di servizio personalizzato",
       "deleteTitle": "Elimina tipo di servizio"
     },
     "fields": {
       "name": {
-        "label": "Nome *",
-        "placeholder": "ad esempio, Livello di supporto personalizzato *"
+        "label": "Nome",
+        "placeholder": "ad esempio, Livello di supporto personalizzato"
       },
       "description": {
-        "label": "Descrizione (facoltativa)",
+        "label": "Descrizione",
         "placeholder": "Descrivi questo tipo di servizio"
       },
       "billingMethod": {
@@ -738,7 +738,7 @@
         "placeholder": "Seleziona il metodo di fatturazione..."
       },
       "displayOrder": {
-        "label": "Visualizza ordine *",
+        "label": "Visualizza ordine",
         "help": "Controlla l'ordine in cui i tipi di servizio appaiono nei menu a discesa in tutta la piattaforma. I numeri più bassi vengono visualizzati per primi.",
         "usedOrders": "Ordini utilizzati: {{orders}}"
       }
@@ -815,7 +815,7 @@
         "placeholder": "Descrizione"
       },
       "pricing": {
-        "label": "Prezzo *",
+        "label": "Prezzo",
         "primaryRateHelp": "La prima valuta è il tasso primario.",
         "multiCurrencyHelp": "Aggiungi prezzi in più valute. La prima valuta è il tasso primario.",
         "placeholders": {
@@ -829,12 +829,12 @@
         }
       },
       "unitOfMeasure": {
-        "label": "Unità di misura *",
+        "label": "Unità di misura",
         "placeholder": "ad esempio GB, chiamata API, utente",
         "help": "L'unità misurabile per la fatturazione (ad esempio GB, chiamata API, utente)"
       },
       "taxRate": {
-        "label": "Aliquota fiscale (facoltativa)",
+        "label": "Aliquota fiscale",
         "placeholder": "Seleziona l'aliquota fiscale (o lascia vuoto per non imponibile)",
         "loading": "Caricamento tariffe..."
       },
@@ -1003,7 +1003,7 @@
   },
   "quickAddService": {
     "dialog": {
-      "title": "Aggiungi nuovo servizio"
+      "title": "Nuovo servizio"
     },
     "actions": {
       "trigger": "Nuovo servizio",
@@ -1014,15 +1014,15 @@
     },
     "fields": {
       "serviceName": {
-        "label": "Nome del servizio *",
+        "label": "Nome del servizio",
         "placeholder": "Nome del servizio"
       },
       "serviceType": {
-        "label": "Tipo di servizio *",
+        "label": "Tipo di servizio",
         "placeholder": "Seleziona il tipo di servizio..."
       },
       "billingMethod": {
-        "label": "Metodo di fatturazione *",
+        "label": "Metodo di fatturazione",
         "placeholder": "Seleziona il metodo di fatturazione..."
       },
       "description": {
@@ -1030,7 +1030,7 @@
         "placeholder": "Descrizione del servizio"
       },
       "pricing": {
-        "label": "Prezzo *",
+        "label": "Prezzo",
         "help": "Aggiungi prezzi in più valute. La prima valuta è il tasso primario.",
         "placeholders": {
           "currency": "Valuta"
@@ -1048,7 +1048,7 @@
         "help": "L'unità misurabile per la fatturazione (ad esempio GB, chiamata API, utente)"
       },
       "taxRate": {
-        "label": "Aliquota fiscale (facoltativa)",
+        "label": "Aliquota fiscale",
         "placeholder": "Seleziona aliquota fiscale (facoltativo)",
         "loading": "Caricamento aliquote fiscali...",
         "inherit": "Usa predefinita del tenant",
@@ -1090,7 +1090,7 @@
   },
   "quickAddProduct": {
     "dialog": {
-      "addTitle": "Aggiungi prodotto",
+      "addTitle": "Nuovo prodotto",
       "editTitle": "Modifica prodotto"
     },
     "actions": {
@@ -1101,10 +1101,10 @@
     },
     "fields": {
       "productName": {
-        "label": "Nome del prodotto *"
+        "label": "Nome del prodotto"
       },
       "type": {
-        "label": "Tipo *",
+        "label": "Tipo",
         "placeholder": "Seleziona tipo..."
       },
       "sku": {
@@ -1133,7 +1133,7 @@
         "label": "Metodo di fatturazione"
       },
       "pricing": {
-        "label": "Prezzo *",
+        "label": "Prezzo",
         "help": "Aggiungi prezzi in più valute. La prima valuta è il tasso primario.",
         "rateType": {
           "rate": "Valutare"

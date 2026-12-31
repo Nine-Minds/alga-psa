@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { copyPresetToContractLine } from '@alga-psa/billing/actions/contractLinePresetActions';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -101,13 +102,6 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
   const handleAdd = async () => {
     if (selectedPresetIds.size === 0 || awaitsClientCycle) return;
 
-    // Presets are copied in parallel, each in its own transaction, so a refusal
-    // during the copy would add some and not others. Ask before the first write.
-    const divergentBlocker = divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle);
-    if (divergentBlocker) {
-      setError(`${divergentBlocker.presetName}: ${intentMessage(divergentBlocker.intent)}`);
-      return;
-    }
 
     setIsAdding(true);
     setError(null);
@@ -141,46 +135,42 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
     }
   };
 
+  // Presets are copied in parallel, each in its own transaction, so a refusal
+  // during the copy would add some and not others. Ask before the first write.
+  const divergentBlocker = divergentPresetFrequencyBlocker(presetSelection, clientBillingCycle);
+
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
       title={t('addLines.title', { defaultValue: 'Add contract lines from presets' })}
       className="max-w-4xl"
-      footer={(
-        <div className="flex justify-end space-x-toolbar">
-          <Button
-            id="cancel-add-contract-lines"
-            variant="outline"
-            onClick={onClose}
-            disabled={isAdding}
-          >
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="confirm-add-contract-lines"
-            onClick={handleAdd}
-            disabled={selectedPresetIds.size === 0 || isAdding || awaitsClientCycle}
-          >
-            {isAdding
-              ? t('addLines.actions.adding', { defaultValue: 'Adding...' })
-              : selectedPresetIds.size === 1
-              ? t('addLines.actions.addSingle', { defaultValue: 'Add ({{count}}) preset', count: selectedPresetIds.size })
-              : t('addLines.actions.addPlural', { defaultValue: 'Add ({{count}}) presets', count: selectedPresetIds.size })}
-          </Button>
-        </div>
-      )}
+      footer={
+        awaitsClientCycle ? undefined : (
+          <FormActions
+            id="add-contract-lines"
+            cancelId="cancel-add-contract-lines"
+            saveId="confirm-add-contract-lines"
+            mode="create"
+            isSaving={isAdding}
+            onCancel={onClose}
+            form="add-contract-lines-form"
+          />
+        )
+      }
     >
-      <DialogContent className="flex flex-col">
-        <div className="space-y-field flex flex-col h-full">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          {isClientCycleUnreadable ? (
-            <ClientCadenceCycleUnavailableNotice automationId="add-contract-lines-client-cycle-unavailable" />
-          ) : null}
+      <Form id="add-contract-lines-form" onSubmit={() => void handleAdd()} error={error}>
+        {isClientCycleUnreadable ? (
+          <ClientCadenceCycleUnavailableNotice automationId="add-contract-lines-client-cycle-unavailable" />
+        ) : null}
+        <FormField
+          label={t('common:form.label.presets', { defaultValue: 'Presets' })}
+          error={selectedPresetIds.size === 0
+            ? t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' })
+            : divergentBlocker
+              ? `${divergentBlocker.presetName}: ${intentMessage(divergentBlocker.intent)}`
+              : null}
+        >
           <ContractLinePresetPicker
             selection={presetSelection}
             currencyCode={currencyCode}
@@ -196,29 +186,29 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
               noMatches: t('addLines.empty.noMatches', { defaultValue: 'No presets match your search.' }),
             }}
           />
+        </FormField>
 
-          <DivergentPresetFrequencyChoice
-            presetSelection={presetSelection}
-            clientBillingCycle={clientBillingCycle}
-            currencyCode={currencyCode}
-          />
+        <DivergentPresetFrequencyChoice
+          presetSelection={presetSelection}
+          clientBillingCycle={clientBillingCycle}
+          currencyCode={currencyCode}
+        />
 
-          {/* Selected count */}
-          {selectedPresetIds.size > 0 && (
-            <div className="text-sm text-blue-600 font-medium">
-              {selectedPresetIds.size === 1
-                ? t('addLines.selection.selectedSingle', {
-                  defaultValue: '{{count}} preset selected',
-                  count: selectedPresetIds.size,
-                })
-                : t('addLines.selection.selectedPlural', {
-                  defaultValue: '{{count}} presets selected',
-                  count: selectedPresetIds.size,
-                })}
-            </div>
-          )}
-        </div>
-      </DialogContent>
+        {/* Selected count */}
+        {selectedPresetIds.size > 0 && (
+          <div className="text-sm text-blue-600 font-medium">
+            {selectedPresetIds.size === 1
+              ? t('addLines.selection.selectedSingle', {
+                defaultValue: '{{count}} preset selected',
+                count: selectedPresetIds.size,
+              })
+              : t('addLines.selection.selectedPlural', {
+                defaultValue: '{{count}} presets selected',
+                count: selectedPresetIds.size,
+              })}
+          </div>
+        )}
+      </Form>
     </Dialog>
   );
 };

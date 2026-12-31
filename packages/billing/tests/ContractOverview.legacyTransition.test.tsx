@@ -43,6 +43,7 @@ const translate = (key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: translate }),
   useFormatters: () => ({
     formatCurrency: (amount: number, currencyCode: string) =>
@@ -161,7 +162,6 @@ describe('contract overview legacy usage transition', () => {
     // on the Fixed line, not silently from this dialog.
     expect(document.getElementById('usage-legacy-transition-confirm')).toBeNull();
 
-    fireEvent.click(document.getElementById('usage-legacy-transition-cancel')!);
     expect(actionMocks.setUsageMeasurementMode).not.toHaveBeenCalled();
   });
 
@@ -187,8 +187,6 @@ describe('contract overview legacy usage transition', () => {
       effective_period_start: '2026-10-01',
     });
 
-    expect((await screen.findByTestId('legacy-transition-error')).textContent).toContain(
-      'unbilled additive entries'
-    );
+    expect(await screen.findByText(/unbilled additive entries/)).toBeTruthy();
   });
 });

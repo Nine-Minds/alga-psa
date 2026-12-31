@@ -931,7 +931,7 @@
     "adjustForPartialPeriodsHelp": "Si activé, les frais récurrents sont ajustés à la portion couverte d'une période de service lorsque le contrat commence ou se termine à l'intérieur de cette période.",
     "basicsDescription": "Créez une ligne de contrat personnalisée directement pour ce contrat.",
     "basicsTitle": "Informations de base de la ligne de contrat",
-    "billingFrequencyLabel": "Fréquence de facturation *",
+    "billingFrequencyLabel": "Fréquence de facturation",
     "billingFrequencyPlaceholder": "Sélectionnez la fréquence de facturation",
     "billingModel": {
       "fixedDescription": "Facturer un montant fixe à chaque période de facturation.",
@@ -949,9 +949,9 @@
       "arrears": "À terme échu (facturer en fin de période)"
     },
     "billingTimingHelp": "Les lignes fixes peuvent être facturées à l’avance ou à terme échu. Les lignes horaires et d’utilisation sont toujours facturées à terme échu, une fois le travail effectué.",
-    "chooseBillingModel": "Choisir un modèle de facturation *",
+    "chooseBillingModel": "Choisir un modèle de facturation",
     "chooseBillingModelDescription": "Sélectionnez le comportement de facturation qui correspond à cette offre.",
-    "contractLineNameLabel": "Nom de la ligne de contrat *",
+    "contractLineNameLabel": "Nom de la ligne de contrat",
     "contractLineNamePlaceholder": "par ex. Support géré - Or",
     "create": "Créer une ligne de contrat",
     "creating": "Création en cours...",
@@ -985,7 +985,7 @@
     "selectServicePlaceholder": "Sélectionnez un service",
     "serviceLabel": "Service {{index}}",
     "servicesAndProductsLabel": "Services & produits",
-    "title": "Créer une ligne de contrat personnalisée",
+    "title": "Nouvelle ligne de contrat personnalisée",
     "unitOfMeasureLabel": "Unité de mesure",
     "unitOfMeasurePlaceholder": "par ex., Go, appel API, utilisateur",
     "unitRateDisplay": "{{rate}}/{{unit}}",
@@ -1101,7 +1101,7 @@
         "lineFeeHelpWholeContract": "Tarif de repli pour chaque ligne active à tarif fixe pendant les périodes de facturation couvertes. Les barèmes propres à chaque ligne sont prioritaires."
       },
       "title": {
-        "addPricingSchedule": "Ajouter un barème de prix",
+        "addPricingSchedule": "Nouveau barème de prix",
         "editPricingSchedule": "Modifier le barème de prix"
       },
       "validation": {
@@ -1657,7 +1657,7 @@
       "usageBasedServices": "Services à l'usage"
     },
     "title": {
-      "createNewContract": "Créer un nouveau contrat",
+      "createNewContract": "Nouveau contrat",
       "editContract": "Modifier le contrat"
     },
     "validation": {
@@ -1711,13 +1711,13 @@
     },
     "fixedLines": {
       "addLine": "Ajouter une ligne fixe",
-      "nameLabel": "Nom de la ligne (facultatif)",
+      "nameLabel": "Nom de la ligne",
       "namePlaceholder": "Ligne fixe {{number}}",
       "removeLine": "Supprimer la ligne fixe",
       "noServiceWarning": "Cette ligne a un montant récurrent mais aucun service sur lequel le facturer. Ajoutez un service avant de terminer ; vous pouvez toujours l'enregistrer comme brouillon.",
-      "invoiceTitleLabel": "Titre de la facture (facultatif)",
+      "invoiceTitleLabel": "Titre de la facture",
       "invoiceTitlePlaceholder": "Par défaut, le nom de la ligne",
-      "invoiceSubtitleLabel": "Sous-titre de la facture (facultatif)",
+      "invoiceSubtitleLabel": "Sous-titre de la facture",
       "invoiceSubtitlePlaceholder": "p. ex. Postes gérés et sauvegarde"
     },
     "recurringChange": {
@@ -1741,7 +1741,7 @@
   "wizardBasics": {
     "additionalDescription": {
       "hint": "Notes internes ou détails du contrat.",
-      "label": "Description (facultatif)",
+      "label": "Description",
       "placeholder": "Ajoutez toute note supplémentaire concernant ce contrat..."
     },
     "billingFrequency": {
@@ -1781,7 +1781,7 @@
     },
     "dates": {
       "endDateAfterStartValidation": "La date de fin doit être postérieure à la date de début",
-      "endDateLabel": "Date de fin (facultatif)",
+      "endDateLabel": "Date de fin",
       "endDateOngoingHint": "Laisser vide pour un contrat en cours.",
       "endDateTooltip": "Laisser vide pour les contrats en cours qui n'ont pas de date de fin fixe. Vous pouvez toujours définir une date de fin plus tard lorsque le contrat est résilié ou expire.",
       "startDateHint": "Quand ce contrat devient-il actif ?",
@@ -1930,7 +1930,7 @@
     "heading": "Produits",
     "labels": {
       "defaultCatalogPrice": "Prix catalogue par défaut :",
-      "overrideUnitPriceOptional": "Remplacer le prix unitaire (facultatif)",
+      "overrideUnitPriceOptional": "Remplacer le prix unitaire",
       "productItem": "Produit {{index}}",
       "products": "Produits",
       "quantity": "Quantité",
@@ -2241,7 +2241,7 @@
   },
   "templateWizard": {
     "title": {
-      "createContractTemplate": "Créer un modèle de contrat"
+      "createContractTemplate": "Nouveau modèle de contrat"
     },
     "steps": {
       "templateBasics": "Informations de base du modèle",
@@ -2284,15 +2284,15 @@
       "recurringQuantityInvalid": "La quantité récurrente de « {{serviceName}} » doit être un nombre entier supérieur ou égal à zéro, et tout tarif unitaire doit être un montant valide.",
       "currencyRequired": "La devise de base est obligatoire"
     },
-    "currency": "Devise de base *"
+    "currency": "Devise de base"
   },
   "templateBasics": {
     "heading": "Informations de base du modèle",
     "description": "Nommez ce modèle de contrat et consignez les conseils généraux. La tarification et les spécificités client seront finalisées lorsque le modèle sera appliqué à un client.",
     "fields": {
-      "templateName": "Nom du modèle *",
+      "templateName": "Nom du modèle",
       "internalNotes": "Notes internes",
-      "recommendedBillingFrequency": "Fréquence de facturation recommandée *"
+      "recommendedBillingFrequency": "Fréquence de facturation recommandée"
     },
     "placeholders": {
       "templateName": "Services gérés de base, offre de support premium, etc.",
@@ -2336,7 +2336,7 @@
       "adjustPartialPeriods": "Ajuster pour les périodes partielles",
       "services": "Services",
       "serviceNumber": "Service {{index}}",
-      "quantityOptional": "Quantité (facultatif)",
+      "quantityOptional": "Quantité",
       "recurringQuantity": "Quantité récurrente"
     },
     "placeholders": {
@@ -2359,9 +2359,9 @@
     "actions": {
       "addService": "Ajouter un service"
     },
-    "invoiceTitleLabel": "Titre de la facture (facultatif)",
+    "invoiceTitleLabel": "Titre de la facture",
     "invoiceTitlePlaceholder": "Par défaut, le nom de la ligne",
-    "invoiceSubtitleLabel": "Sous-titre de la facture (facultatif)",
+    "invoiceSubtitleLabel": "Sous-titre de la facture",
     "invoiceSubtitlePlaceholder": "p. ex. Postes gérés et sauvegarde"
   },
   "templateProducts": {
@@ -2370,7 +2370,7 @@
     "fields": {
       "products": "Produits",
       "productNumber": "Produit {{index}}",
-      "quantityOptional": "Quantité (facultatif)"
+      "quantityOptional": "Quantité"
     },
     "placeholders": {
       "selectProduct": "Sélectionnez un produit"
@@ -2424,7 +2424,7 @@
     "fields": {
       "services": "Services",
       "serviceNumber": "Service {{index}}",
-      "unitOfMeasureOptional": "Unité de mesure (facultatif)",
+      "unitOfMeasureOptional": "Unité de mesure",
       "setBucketAllocation": "Définir l'allocation de la banque"
     },
     "placeholders": {
@@ -2910,7 +2910,7 @@
       "noMembers": "Aucun service membre associé.",
       "noServicesOnLine": "Ajoutez un service à cette ligne de contrat avant de créer un forfait d’heures.",
       "selectService": "Sélectionner un service…",
-      "poolName": "Nom du forfait (facultatif)",
+      "poolName": "Nom du forfait",
       "poolNamePlaceholder": "p. ex. Heures standard",
       "coversAll": "Couvre tous les services de cette ligne",
       "burnMultiplier": "Multiplicateur de consommation"
@@ -3094,7 +3094,7 @@
     },
     "dialog": {
       "contractAttachmentLineScopeLocked": "Cette remise est associée à ce contrat client. Pour la limiter à une ligne, dissociez-la et créez une remise propre à cette ligne.",
-      "createTitle": "Ajouter une remise",
+      "createTitle": "Nouvelle remise",
       "editTitle": "Modifier la remise"
     },
     "scopes": {
@@ -3247,7 +3247,7 @@
     "heading": "Lignes de blocs prépayés",
     "description": "Vendez des heures à l'avance. Chaque ligne facture un bloc d'heures à un prix fixe et le temps saisi consomme le bloc ; les heures au-delà du bloc sont facturées au taux horaire.",
     "templateDescription": "Vendez des heures à l'avance. Chaque ligne facture un bloc d'heures à un prix fixe et le temps saisi consomme le bloc. Le prix prend la devise du client lorsqu'un contrat est créé à partir de ce modèle.",
-    "lineName": "Nom de la ligne (facultatif)",
+    "lineName": "Nom de la ligne",
     "lineNamePlaceholder": "Bloc prépayé",
     "removeLine": "Supprimer la ligne de bloc prépayé",
     "serviceItem": "Service {{index}}",

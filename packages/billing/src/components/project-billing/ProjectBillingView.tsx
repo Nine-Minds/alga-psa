@@ -6,11 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { Loader2, Pencil } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { toast } from 'react-hot-toast';
 import { toMinorUnits } from '@alga-psa/core';
 import type { IProjectBillingConfig, IProjectPhase, ProjectBillingInvoiceMode } from '@alga-psa/types';
@@ -263,10 +264,6 @@ function TermsDialog({
 
   const handleSave = async () => {
     const major = Number(totalText);
-    if (!Number.isFinite(major) || major <= 0) {
-      toast.error(t('billing.setup.errorTotal', 'Enter a total price greater than zero'));
-      return;
-    }
     setSaving(true);
     try {
       const result = await updateProjectBillingConfig(configId, {
@@ -292,61 +289,57 @@ function TermsDialog({
     }
   };
 
-  const footer = (
-    <FormActions
-      id="billing-terms"
-      mode="edit"
-      isSaving={saving}
-      onCancel={onClose}
-      onSave={handleSave}
-    />
-  );
-
   return (
     <Dialog
       isOpen
       onClose={onClose}
       id="billing-terms-dialog"
       title={t('billing.terms.dialogTitle', 'Edit billing terms')}
-      footer={footer}
+      footer={
+        <FormActions
+          id="billing-terms"
+          mode="edit"
+          isSaving={saving}
+          onCancel={onClose}
+          form="billing-terms-form"
+        />
+      }
     >
-      <DialogContent>
-        <div className="flex flex-col gap-field">
-          <div>
-            <Label htmlFor="billing-terms-total">
-              {t('billing.setup.total', 'Total price')} ({resolvedCurrency})
-            </Label>
-            <CurrencyInput
-              id="billing-terms-total"
-              currencyCode={resolvedCurrency}
-              min={0}
-              value={textToNumber(totalText)}
-              onChange={(total) => setTotalText(numberToText(total))}
-            />
+      <Form id="billing-terms-form" onSubmit={() => void handleSave()}>
+        <FormField
+          label={`${t('billing.setup.total', 'Total price')} (${resolvedCurrency})`}
+          required
+          error={Number(totalText) > 0 ? null : t('billing.setup.errorTotal', 'Enter a total price greater than zero')}
+        >
+          <CurrencyInput
+            id="billing-terms-total"
+            currencyCode={resolvedCurrency}
+            min={0}
+            value={textToNumber(totalText)}
+            onChange={(total) => setTotalText(numberToText(total))}
+          />
+        </FormField>
+        {frozenEntryCount > 0 && (
+          <div className="rounded-md border border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] px-3 py-2 text-xs text-[rgb(var(--badge-info-text))]">
+            {t(
+              'billing.terms.lockedSummary',
+              '{{count}} entries totaling {{amount}} are locked and will not change.',
+              { count: frozenEntryCount, amount: money(frozenTotal, currency ?? undefined) },
+            )}
           </div>
-          {frozenEntryCount > 0 && (
-            <div className="rounded-md border border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] px-3 py-2 text-xs text-[rgb(var(--badge-info-text))]">
-              {t(
-                'billing.terms.lockedSummary',
-                '{{count}} entries totaling {{amount}} are locked and will not change.',
-                { count: frozenEntryCount, amount: money(frozenTotal, currency ?? undefined) },
-              )}
-            </div>
-          )}
-          <div>
-            <Label htmlFor="billing-terms-mode">{t('billing.setup.invoiceMode', 'Invoicing')}</Label>
-            <CustomSelect
-              id="billing-terms-mode"
-              value={mode}
-              onValueChange={(v) => setMode(v as ProjectBillingInvoiceMode)}
-              options={[
-                { value: 'standalone', label: t('billing.setup.standalone', 'Standalone project invoices') },
-                { value: 'recurring', label: t('billing.setup.recurring', "Roll into client's recurring invoice") },
-              ]}
-            />
-          </div>
-        </div>
-      </DialogContent>
+        )}
+        <FormField label={t('billing.setup.invoiceMode', 'Invoicing')}>
+          <CustomSelect
+            id="billing-terms-mode"
+            value={mode}
+            onValueChange={(v) => setMode(v as ProjectBillingInvoiceMode)}
+            options={[
+              { value: 'standalone', label: t('billing.setup.standalone', 'Standalone project invoices') },
+              { value: 'recurring', label: t('billing.setup.recurring', "Roll into client's recurring invoice") },
+            ]}
+          />
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

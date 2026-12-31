@@ -571,6 +571,12 @@
     "unknownService": "Pozycja do rozliczenia",
     "errors": {
       "ticketNotFound": "To zgłoszenie już nie istnieje."
+    },
+    "sections": {
+      "billableTime": "Wpisy czasu w tym zgłoszeniu, których nie ma jeszcze na fakturze.",
+      "fixedFeeServices": "Usługi o stałej cenie dodane do tego zgłoszenia.",
+      "products": "Produkty dodane do tego zgłoszenia, których nie ma jeszcze na fakturze.",
+      "existingInvoices": "Faktury, które zawierają już pozycje z tego zgłoszenia."
     }
   },
   "draftsTab": {

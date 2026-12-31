@@ -931,7 +931,7 @@
     "adjustForPartialPeriodsHelp": "När detta är aktiverat anpassas den återkommande avgiften till den del av tjänsteperioden som omfattas när avtalet börjar eller slutar under perioden.",
     "basicsDescription": "Skapa en anpassad avtalsrad direkt för det här avtalet.",
     "basicsTitle": "Grunduppgifter för avtalsrad",
-    "billingFrequencyLabel": "Faktureringsintervall *",
+    "billingFrequencyLabel": "Faktureringsintervall",
     "billingFrequencyPlaceholder": "Välj faktureringsintervall",
     "billingModel": {
       "fixedDescription": "Debitera ett fast belopp varje faktureringsperiod.",
@@ -949,9 +949,9 @@
       "arrears": "Efterskott (debitera vid periodens slut)"
     },
     "billingTimingHelp": "Fasta rader kan faktureras i förskott eller i efterskott. Timbaserade rader och användningsrader faktureras alltid i efterskott, efter att arbetet har utförts.",
-    "chooseBillingModel": "Välj debiteringsmodell *",
+    "chooseBillingModel": "Välj debiteringsmodell",
     "chooseBillingModelDescription": "Välj den debiteringsmodell som passar erbjudandet.",
-    "contractLineNameLabel": "Avtalsradsnamn *",
+    "contractLineNameLabel": "Avtalsradsnamn",
     "contractLineNamePlaceholder": "T.ex. Drift och support – Guld",
     "create": "Skapa avtalsrad",
     "creating": "Skapar…",
@@ -985,7 +985,7 @@
     "selectServicePlaceholder": "Välj en tjänst",
     "serviceLabel": "Tjänst {{index}}",
     "servicesAndProductsLabel": "Tjänster och produkter",
-    "title": "Skapa anpassad avtalsrad",
+    "title": "Ny anpassad avtalsrad",
     "unitOfMeasureLabel": "Måttenhet",
     "unitOfMeasurePlaceholder": "T.ex. GB, API-anrop, användare",
     "unitRateDisplay": "{{rate}}/{{unit}}",
@@ -1101,7 +1101,7 @@
         "lineFeeHelpWholeContract": "Reservavgift för varje aktiv avtalsrad med fast avgift under de faktureringsperioder som omfattas. Radspecifika prisscheman har företräde."
       },
       "title": {
-        "addPricingSchedule": "Lägg till prisschema",
+        "addPricingSchedule": "Nytt prisschema",
         "editPricingSchedule": "Redigera prisschema"
       },
       "validation": {
@@ -1657,7 +1657,7 @@
       "usageBasedServices": "Förbrukningsbaserade tjänster"
     },
     "title": {
-      "createNewContract": "Skapa nytt avtal",
+      "createNewContract": "Nytt avtal",
       "editContract": "Redigera avtal"
     },
     "validation": {
@@ -1711,13 +1711,13 @@
     },
     "fixedLines": {
       "addLine": "Lägg till fast rad",
-      "nameLabel": "Radnamn (valfritt)",
+      "nameLabel": "Radnamn",
       "namePlaceholder": "Fast rad {{number}}",
       "removeLine": "Ta bort fast rad",
       "noServiceWarning": "Den här raden har ett återkommande belopp men ingen tjänst att fakturera det på. Lägg till en tjänst innan du slutför; du kan fortfarande spara den som utkast.",
-      "invoiceTitleLabel": "Fakturatitel (valfri)",
+      "invoiceTitleLabel": "Fakturatitel",
       "invoiceTitlePlaceholder": "Standard är radens namn",
-      "invoiceSubtitleLabel": "Fakturaundertitel (valfri)",
+      "invoiceSubtitleLabel": "Fakturaundertitel",
       "invoiceSubtitlePlaceholder": "t.ex. Hanterade slutpunkter och säkerhetskopiering"
     },
     "recurringChange": {
@@ -1741,7 +1741,7 @@
   "wizardBasics": {
     "additionalDescription": {
       "hint": "Interna anteckningar eller avtalsdetaljer.",
-      "label": "Beskrivning (valfri)",
+      "label": "Beskrivning",
       "placeholder": "Lägg till ytterligare anteckningar om avtalet…"
     },
     "billingFrequency": {
@@ -1781,7 +1781,7 @@
     },
     "dates": {
       "endDateAfterStartValidation": "Slutdatum måste vara efter startdatum",
-      "endDateLabel": "Slutdatum (valfritt)",
+      "endDateLabel": "Slutdatum",
       "endDateOngoingHint": "Lämna tomt för ett löpande avtal.",
       "endDateTooltip": "Lämna tomt för löpande avtal utan fast slutdatum. Du kan alltid ange ett slutdatum senare när avtalet avslutas eller löper ut.",
       "startDateHint": "När börjar avtalet gälla?",
@@ -1930,7 +1930,7 @@
     "heading": "Produkter",
     "labels": {
       "defaultCatalogPrice": "Standardpris i katalogen:",
-      "overrideUnitPriceOptional": "Åsidosätt enhetspris (valfritt)",
+      "overrideUnitPriceOptional": "Åsidosätt enhetspris",
       "productItem": "Produkt {{index}}",
       "products": "Produkter",
       "quantity": "Antal",
@@ -2241,7 +2241,7 @@
   },
   "templateWizard": {
     "title": {
-      "createContractTemplate": "Skapa avtalsmall"
+      "createContractTemplate": "Ny avtalsmall"
     },
     "steps": {
       "templateBasics": "Mallens grunduppgifter",
@@ -2284,15 +2284,15 @@
       "recurringQuantityInvalid": "Det återkommande antalet för \"{{serviceName}}\" måste vara ett heltal, noll eller mer, och ett eventuellt enhetspris måste vara ett giltigt belopp.",
       "currencyRequired": "Basvaluta krävs"
     },
-    "currency": "Basvaluta *"
+    "currency": "Basvaluta"
   },
   "templateBasics": {
     "heading": "Mallens grunduppgifter",
     "description": "Namnge avtalsmallen och ange övergripande vägledning. Prissättning och kundspecifika uppgifter fastställs när mallen tillämpas på en kund.",
     "fields": {
-      "templateName": "Mallnamn *",
+      "templateName": "Mallnamn",
       "internalNotes": "Interna anteckningar",
-      "recommendedBillingFrequency": "Rekommenderat faktureringsintervall *"
+      "recommendedBillingFrequency": "Rekommenderat faktureringsintervall"
     },
     "placeholders": {
       "templateName": "Startpaket för drift och support, premiumpaket för support osv.",
@@ -2336,7 +2336,7 @@
       "adjustPartialPeriods": "Justera för delperioder",
       "services": "Tjänster",
       "serviceNumber": "Tjänst {{index}}",
-      "quantityOptional": "Antal (valfritt)",
+      "quantityOptional": "Antal",
       "recurringQuantity": "Återkommande antal"
     },
     "placeholders": {
@@ -2359,9 +2359,9 @@
     "actions": {
       "addService": "Lägg till tjänst"
     },
-    "invoiceTitleLabel": "Fakturatitel (valfri)",
+    "invoiceTitleLabel": "Fakturatitel",
     "invoiceTitlePlaceholder": "Standard är radens namn",
-    "invoiceSubtitleLabel": "Fakturaundertitel (valfri)",
+    "invoiceSubtitleLabel": "Fakturaundertitel",
     "invoiceSubtitlePlaceholder": "t.ex. Hanterade slutpunkter och säkerhetskopiering"
   },
   "templateProducts": {
@@ -2370,7 +2370,7 @@
     "fields": {
       "products": "Produkter",
       "productNumber": "Produkt {{index}}",
-      "quantityOptional": "Antal (valfritt)"
+      "quantityOptional": "Antal"
     },
     "placeholders": {
       "selectProduct": "Välj en produkt"
@@ -2424,7 +2424,7 @@
     "fields": {
       "services": "Tjänster",
       "serviceNumber": "Tjänst {{index}}",
-      "unitOfMeasureOptional": "Måttenhet (valfri)",
+      "unitOfMeasureOptional": "Måttenhet",
       "setBucketAllocation": "Ange pottilldelning"
     },
     "placeholders": {
@@ -2910,7 +2910,7 @@
       "noMembers": "Inga medlemstjänster är kopplade.",
       "noServicesOnLine": "Lägg till en tjänst på avtalsraden innan du skapar en timpott.",
       "selectService": "Välj en tjänst…",
-      "poolName": "Pottens namn (valfritt)",
+      "poolName": "Pottens namn",
       "poolNamePlaceholder": "T.ex. Standardtimmar",
       "coversAll": "Omfattar alla tjänster på raden",
       "burnMultiplier": "Förbrukningsmultiplikator"
@@ -3122,7 +3122,7 @@
       "active": "Aktiv"
     },
     "dialog": {
-      "createTitle": "Lägg till rabatt",
+      "createTitle": "Ny rabatt",
       "editTitle": "Redigera rabatt",
       "contractAttachmentLineScopeLocked": "Den här rabatten är kopplad till kundavtalet. Koppla bort den och skapa en radbegränsad rabatt om den bara ska gälla en rad."
     },
@@ -3247,7 +3247,7 @@
     "heading": "Rader för förbetalda block",
     "description": "Sälj timmar i förväg. Varje rad fakturerar ett block timmar till ett fast pris och registrerad tid förbrukar blocket; timmar utöver blocket faktureras till timpriset.",
     "templateDescription": "Sälj timmar i förväg. Varje rad fakturerar ett block timmar till ett fast pris och registrerad tid förbrukar blocket. Priset tar kundens valuta när ett avtal skapas från den här mallen.",
-    "lineName": "Radnamn (valfritt)",
+    "lineName": "Radnamn",
     "lineNamePlaceholder": "Förbetalt block",
     "removeLine": "Ta bort rad för förbetalt block",
     "serviceItem": "Tjänst {{index}}",

@@ -215,7 +215,7 @@
       "updatePreset": "Uppdatera förinställning för avtalsrad"
     },
     "basics": {
-      "billingFrequencyLabel": "Faktureringsintervall *",
+      "billingFrequencyLabel": "Faktureringsintervall",
       "billingFrequencyPlaceholder": "Välj faktureringsintervall",
       "billingTiming": {
         "options": {
@@ -223,11 +223,11 @@
           "arrears": "Efterskott – fakturera efter periodens slut"
         }
       },
-      "billingTimingLabel": "Faktureringstidpunkt *",
+      "billingTimingLabel": "Faktureringstidpunkt",
       "billingTimingPlaceholder": "Välj faktureringstidpunkt",
       "description": "Skapa en återanvändbar mall som snabbt kan läggas till i avtal eller avtalsmallar. Ange debiteringsmodell, tjänster och standardtaxor som ska kopieras när förinställningen används.",
       "heading": "Grunduppgifter för avtalsradsförinställning",
-      "nameLabel": "Namn på avtalsradsförinställning *",
+      "nameLabel": "Namn på avtalsradsförinställning",
       "namePlaceholder": "T.ex. Drift och support – Guld"
     },
     "billingModel": {
@@ -246,7 +246,7 @@
         }
       },
       "description": "Välj det debiteringssätt som passar erbjudandet. Tjänster och tillägg kan kopplas till raden när den har skapats.",
-      "heading": "Välj debiteringsmodell *",
+      "heading": "Välj debiteringsmodell",
       "timingHelp": {
         "fixed": "Vid förskottsfakturering faktureras den kommande perioden i början av faktureringscykeln.",
         "nonFixed": "Timdebiterade och förbrukningsbaserade avtalsrader faktureras alltid i efterskott."
@@ -265,7 +265,7 @@
       "alertBody": "Avtalsradens grundavgift är det belopp som debiteras. Du kan även koppla produkter här. Produktantal debiteras per enhet, medan antalet tjänster med fast avgift endast används för skattefördelning.",
       "alertTitle": "Tjänster med fast avgift:",
       "baseRateHelp": "Föreslagen återkommande avgift för alla tjänster med fast avgift. Kan åsidosättas när förinställningen läggs till i ett avtal.",
-      "baseRateLabel": "Återkommande grundavgift (valfri)",
+      "baseRateLabel": "Återkommande grundavgift",
       "description": "Konfigurera tjänster som debiteras med en fast återkommande avgift, oavsett förbrukning.",
       "emptyState": "Inga poster med fast avgift har lagts till ännu. Klicka på ”Lägg till post” ovan för att komma igång.",
       "heading": "Tjänster med fast avgift",
@@ -296,7 +296,7 @@
       "servicesHeading": "Timdebiterade tjänster"
     },
     "title": {
-      "add": "Lägg till förinställning för avtalsrad",
+      "add": "Ny förinställning för avtalsrad",
       "edit": "Redigera förinställning för avtalsrad"
     },
     "usage": {
@@ -360,7 +360,7 @@
       "helperText": "Lämna tomt för att använda produktkatalogens pris i avtalets valuta.",
       "labels": {
         "quantity": "Antal",
-        "unitPriceOverrideOptional": "Åsidosätt enhetspris (valfritt)"
+        "unitPriceOverrideOptional": "Åsidosätt enhetspris"
       }
     },
     "hourlyConfig": {

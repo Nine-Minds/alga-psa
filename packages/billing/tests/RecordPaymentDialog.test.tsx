@@ -9,6 +9,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
+import { useFormFieldControl as nameField } from '@alga-psa/ui/components/FormFieldContext';
 
 const mocks = vi.hoisted(() => ({
   getInvoicePaymentSummary: vi.fn(),
@@ -18,6 +19,12 @@ const mocks = vi.hoisted(() => ({
 
 // Only the server actions are mocked: the method list is a plain module the
 // client imports for real, because a 'use server' file cannot export it.
+/** A mocked control names itself to its field, as the real one does. */
+const fieldId = (id: string) => {
+  nameField(id);
+  return id;
+};
+
 vi.mock('@alga-psa/billing/actions/invoicePaymentActions', () => ({
   getInvoicePaymentSummary: mocks.getInvoicePaymentSummary,
   recordManualInvoicePayment: mocks.recordManualInvoicePayment,
@@ -39,19 +46,20 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  AlertTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AlertDescription: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({ default: ({ text }: { text: string }) => <div>{text}</div> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: ({ label, ...props }: any) => <input aria-label={label} {...props} />,
+  Input: ({ label, ...props }: any) => <input aria-label={label} {...props} id={fieldId(props.id)} />,
 }));
 vi.mock('@alga-psa/ui/components/TextArea', () => ({
-  TextArea: ({ label, ...props }: any) => <textarea aria-label={label} {...props} />,
+  TextArea: ({ label, ...props }: any) => <textarea aria-label={label} {...props} id={fieldId(props.id)} />,
 }));
 vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({
   CurrencyInput: ({ id, label, value, onChange, disabled }: any) => (
     <input
-      id={id}
+      id={fieldId(id)}
       aria-label={label}
       disabled={disabled}
       value={value ?? ''}
@@ -68,11 +76,11 @@ vi.mock('@alga-psa/ui/components/Checkbox', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({
-  DatePicker: ({ id, label }: any) => <input id={id} aria-label={label} readOnly />,
+  DatePicker: ({ id, label }: any) => <input id={fieldId(id)} aria-label={label} readOnly />,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, onValueChange, options, disabled }: any) => (
-    <select id={id} value={value} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}>
+    <select id={fieldId(id)} value={value} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}>
       {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
   ),
@@ -110,7 +118,7 @@ describe('RecordPaymentDialog', () => {
   it('defaults the amount to the balance due and submits it in minor units', async () => {
     render(<RecordPaymentDialog isOpen onClose={vi.fn()} invoiceId="inv-1" invoiceNumber="INV-000008" />);
 
-    const amount = await screen.findByLabelText('Amount');
+    const amount = await screen.findByLabelText(/Amount$/);
     await waitFor(() => expect(amount).toHaveValue('100'));
 
     fireEvent.click(screen.getByText('Record payment'));
@@ -125,8 +133,8 @@ describe('RecordPaymentDialog', () => {
   it('offers every manual payment method', async () => {
     render(<RecordPaymentDialog isOpen onClose={vi.fn()} invoiceId="inv-1" />);
 
-    await screen.findByLabelText('Amount');
-    const options = Array.from(screen.getByLabelText('Payment method').querySelectorAll('option'));
+    await screen.findByLabelText(/Amount$/);
+    const options = Array.from(screen.getByLabelText(/Payment method$/).querySelectorAll('option'));
     expect(options.map((option) => option.getAttribute('value'))).toEqual([...MANUAL_PAYMENT_METHODS]);
   });
 
@@ -134,9 +142,9 @@ describe('RecordPaymentDialog', () => {
     const onClose = vi.fn();
     render(<RecordPaymentDialog isOpen onClose={onClose} invoiceId="inv-1" />);
 
-    const amount = await screen.findByLabelText('Amount');
+    const amount = await screen.findByLabelText(/Amount$/);
     fireEvent.change(amount, { target: { value: '40' } });
-    fireEvent.change(screen.getByLabelText('Payment method') ?? screen.getByRole('combobox'), { target: { value: 'check' } });
+    fireEvent.change(screen.getByLabelText(/Payment method$/) ?? screen.getByRole('combobox'), { target: { value: 'check' } });
     fireEvent.change(screen.getByLabelText('Reference'), { target: { value: '1042' } });
 
     fireEvent.click(screen.getByText('Record payment'));
@@ -152,12 +160,10 @@ describe('RecordPaymentDialog', () => {
   it('warns about an amount above the balance due and holds the submit', async () => {
     render(<RecordPaymentDialog isOpen onClose={vi.fn()} invoiceId="inv-1" />);
 
-    const amount = await screen.findByLabelText('Amount');
+    const amount = await screen.findByLabelText(/Amount$/);
     fireEvent.change(amount, { target: { value: '150' } });
 
     expect(screen.getByText(/more than the balance due/)).toBeInTheDocument();
-    expect(screen.getByText('Record payment').closest('button')).toBeDisabled();
-
     fireEvent.click(screen.getByText('Record payment'));
     expect(mocks.recordManualInvoicePayment).not.toHaveBeenCalled();
   });
@@ -165,7 +171,7 @@ describe('RecordPaymentDialog', () => {
   it('records the overpayment with an explicit acknowledgement once confirmed', async () => {
     render(<RecordPaymentDialog isOpen onClose={vi.fn()} invoiceId="inv-1" />);
 
-    const amount = await screen.findByLabelText('Amount');
+    const amount = await screen.findByLabelText(/Amount$/);
     fireEvent.change(amount, { target: { value: '150' } });
     fireEvent.click(screen.getByRole('checkbox'));
 
@@ -179,20 +185,19 @@ describe('RecordPaymentDialog', () => {
   it('withdraws the acknowledgement when the amount is edited again', async () => {
     render(<RecordPaymentDialog isOpen onClose={vi.fn()} invoiceId="inv-1" />);
 
-    const amount = await screen.findByLabelText('Amount');
+    const amount = await screen.findByLabelText(/Amount$/);
     fireEvent.change(amount, { target: { value: '150' } });
     fireEvent.click(screen.getByRole('checkbox'));
-    expect(screen.getByText('Record payment').closest('button')).toBeEnabled();
-
     fireEvent.change(amount, { target: { value: '250' } });
     expect(screen.getByRole('checkbox')).not.toBeChecked();
-    expect(screen.getByText('Record payment').closest('button')).toBeDisabled();
+    fireEvent.click(screen.getByText('Record payment'));
+    expect(mocks.recordManualInvoicePayment).not.toHaveBeenCalled();
   });
 
   it('says nothing about overpayment for an amount within the balance', async () => {
     render(<RecordPaymentDialog isOpen onClose={vi.fn()} invoiceId="inv-1" />);
 
-    const amount = await screen.findByLabelText('Amount');
+    const amount = await screen.findByLabelText(/Amount$/);
     fireEvent.change(amount, { target: { value: '40' } });
 
     expect(screen.queryByText(/more than the balance due/)).not.toBeInTheDocument();
@@ -212,7 +217,7 @@ describe('RecordPaymentDialog', () => {
     const onClose = vi.fn();
     render(<RecordPaymentDialog isOpen onClose={onClose} invoiceId="inv-1" />);
 
-    await screen.findByLabelText('Amount');
+    await screen.findByLabelText(/Amount$/);
     fireEvent.click(screen.getByText('Record payment'));
 
     expect(await screen.findByText('Cannot record a payment for an invoice with status: cancelled.')).toBeInTheDocument();
@@ -228,8 +233,8 @@ describe('RecordPaymentDialog', () => {
     render(<RecordPaymentDialog isOpen onClose={vi.fn()} invoiceId="inv-1" />);
 
     expect(await screen.findByText('This invoice has no balance due.')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument();
-    expect(screen.getByText('Record payment').closest('button')).toBeDisabled();
+    expect(screen.queryByLabelText(/Amount$/)).not.toBeInTheDocument();
+    expect(document.getElementById('record-payment-submit')).toBeNull();
   });
 
   it('names the status when the invoice can never take a payment', async () => {
@@ -239,7 +244,7 @@ describe('RecordPaymentDialog', () => {
     render(<RecordPaymentDialog isOpen onClose={vi.fn()} invoiceId="inv-1" />);
 
     expect(await screen.findByText(/Cannot record a payment for an invoice with status/)).toBeInTheDocument();
-    expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Amount$/)).not.toBeInTheDocument();
   });
 
   it('surfaces a failed summary load rather than a disabled form', async () => {
@@ -250,7 +255,7 @@ describe('RecordPaymentDialog', () => {
     render(<RecordPaymentDialog isOpen onClose={vi.fn()} invoiceId="inv-1" />);
 
     expect(await screen.findByText(/Permission denied/)).toBeInTheDocument();
-    expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument();
-    expect(screen.getByText('Record payment').closest('button')).toBeDisabled();
+    expect(screen.queryByLabelText(/Amount$/)).not.toBeInTheDocument();
+    expect(document.getElementById('record-payment-submit')).toBeNull();
   });
 });

@@ -12,7 +12,7 @@ import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -69,6 +69,8 @@ import {
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const BILLING_METHOD_OPTION_VALUES = ['fixed', 'hourly', 'usage'] as const;
@@ -386,17 +388,7 @@ const ServiceCatalogManager: React.FC = () => {
 
   const handleUpdateService = async () => {
     if (!editingService) return;
-    // Check for custom_service_type_id
-    if (!editingService.custom_service_type_id) {
-      setError(t('serviceCatalog.errors.serviceTypeRequired', { defaultValue: 'Service type is required' }));
-      return;
-    }
 
-    // Validate at least one price is set
-    if (editingPrices.length === 0) {
-      setError(t('serviceCatalog.errors.priceRequired', { defaultValue: 'At least one price is required' }));
-      return;
-    }
 
     // Ensure editingService is not null and has an ID
     if (!editingService?.service_id) {
@@ -1188,47 +1180,48 @@ const ServiceCatalogManager: React.FC = () => {
         isConfirming={isBulkProcessing}
       />
         <Dialog
-        isOpen={isEditDialogOpen}
-        onClose={() => setIsEditDialogOpen(false)}
-        title={t('serviceCatalog.dialog.editTitle', { defaultValue: 'Edit service' })}
-        footer={(
-          <FormActions
-            id="edit-service"
-            cancelId="cancel-button"
-            saveId="save-button"
-            mode="edit"
-            onCancel={() => {
-              setIsEditDialogOpen(false);
-              setEditingService(null);
-              setRateInput('');
-              setEditingPrices([]);
-            }}
-            onSave={() => {
-              // Just call handleUpdateService - it will close the dialog
-              handleUpdateService();
-              // Don't call setIsEditDialogOpen(false) here as it's already done in handleUpdateService
-              // and might cause race conditions with the pagination state
-            }}
-          />
-        )}
-      >
-        <DialogContent>
-          <div className="space-y-field">
-            <div>
-              <label htmlFor="service-name" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('serviceCatalog.fields.serviceName.label', { defaultValue: 'Service name' })}
-              </label>
+          isOpen={isEditDialogOpen}
+          onClose={() => setIsEditDialogOpen(false)}
+          title={t('serviceCatalog.dialog.editTitle', { defaultValue: 'Edit service' })}
+          footer={
+            <FormActions
+              id="edit-service"
+              cancelId="cancel-button"
+              saveId="save-button"
+              mode="edit"
+              onCancel={() => {
+                setIsEditDialogOpen(false);
+                setEditingService(null);
+                setRateInput('');
+                setEditingPrices([]);
+              }}
+              form="service-catalog-manager-form"
+            />
+          }
+        >
+          <Form id="service-catalog-manager-form" onSubmit={() => {
+            // Just call handleUpdateService - it will close the dialog
+            handleUpdateService();
+            // Don't call setIsEditDialogOpen(false) here as it's already done in handleUpdateService
+            // and might cause race conditions with the pagination state
+          }}>
+            <FormField label={t('serviceCatalog.fields.serviceName.label', { defaultValue: 'Service name' })}>
               <Input
                 id="service-name"
                 placeholder={t('serviceCatalog.fields.serviceName.placeholder', { defaultValue: 'Service name' })}
                 value={editingService?.service_name || ''}
                 onChange={(e) => setEditingService({ ...editingService!, service_name: e.target.value })}
               />
-            </div>
+            </FormField>
             {/* Updated to use EditableServiceTypeSelect */}
-            <div>
+            <FormField
+              label={t('serviceCatalog.fields.serviceType.label', { defaultValue: 'Service type' })}
+              required
+              error={!editingService?.custom_service_type_id
+                ? t('serviceCatalog.errors.serviceTypeRequired', { defaultValue: 'Service type is required' })
+                : null}
+            >
               <EditableServiceTypeSelect
-                label={t('serviceCatalog.fields.serviceType.label', { defaultValue: 'Service type' })}
                 value={editingService?.custom_service_type_id || ''}
                 onChange={(value) => {
                   setEditingService({
@@ -1262,12 +1255,11 @@ const ServiceCatalogManager: React.FC = () => {
                   defaultValue: 'Select service type...'
                 })}
               />
-            </div>
+            </FormField>
             {/* Added Billing Method dropdown */}
-            <div>
-              <label htmlFor="billing-method" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('serviceCatalog.fields.billingMethod.label', { defaultValue: 'Billing method' })}
-              </label>
+            <FormField
+              label={t('serviceCatalog.fields.billingMethod.label', { defaultValue: 'Billing method' })}
+            >
               <CustomSelect
                 id="billing-method"
                 options={billingMethodOptions}
@@ -1277,67 +1269,45 @@ const ServiceCatalogManager: React.FC = () => {
                   defaultValue: 'Select billing method...'
                 })}
               />
-            </div>
-            
-            <div>
-              <label htmlFor="description" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('serviceCatalog.fields.description.label', { defaultValue: 'Description' })}
-              </label>
+            </FormField>
+
+            <FormField label={t('serviceCatalog.fields.description.label', { defaultValue: 'Description' })}>
               <Input
                 id="description"
                 placeholder={t('serviceCatalog.fields.description.placeholder', { defaultValue: 'Description' })}
                 value={editingService?.description || ''}
                 onChange={(e) => setEditingService({ ...editingService!, description: e.target.value })}
               />
-            </div>
+            </FormField>
             {/* Multi-Currency Pricing Section */}
-            <div className="col-span-2 border rounded-lg p-tile bg-muted">
-              <div className="flex justify-between items-center mb-field">
-                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                  {t('serviceCatalog.fields.pricing.label', { defaultValue: 'Pricing *' })}
-                  <span className="text-xs font-normal text-muted-foreground ml-2">
-                    (
-                    {editingService?.billing_method === 'fixed'
-                      ? t('serviceCatalog.fields.pricing.rateType.monthly', { defaultValue: 'Monthly' })
-                      : editingService?.billing_method === 'hourly'
-                        ? t('serviceCatalog.fields.pricing.rateType.perHour', { defaultValue: 'Per hour' })
-                        : t('serviceCatalog.fields.pricing.rateType.usage', { defaultValue: 'Usage' })}
-                    )
-                  </span>
-                </label>
-                <CreateButton
-                  id="add-currency-btn"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    // Find currencies not yet added
-                    const usedCurrencies = editingPrices.map(p => p.currency_code);
-                    const availableCurrency = CURRENCY_OPTIONS.find(c => !usedCurrencies.includes(c.value));
-                    if (availableCurrency) {
-                      setEditingPrices([...editingPrices, { currency_code: availableCurrency.value, rate: 0 }]);
-                    }
-                  }}
-                  disabled={editingPrices.length >= CURRENCY_OPTIONS.length}
-                  label={t('serviceCatalog.actions.addCurrency', { defaultValue: 'Add currency' })}
-                />
-              </div>
-
-              {editingService?.scheduled_prices && editingService.scheduled_prices.length > 0 && (
-                <Alert variant="info" id="scheduled-price-notice" className="mb-block">
-                  <AlertDescription>
-                    {t('serviceCatalog.scheduledPriceNotice', {
-                      date: editingService.scheduled_prices[0].effective_date
-                        ? formatDate(editingService.scheduled_prices[0].effective_date)
-                        : '',
-                      defaultValue:
-                        'A price change is scheduled for {{date}}. Saving here updates the current price and does not cancel the scheduled change.',
-                    })}
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              <div className="space-y-block">
+            <FormField
+              label={`${t('serviceCatalog.fields.pricing.label', { defaultValue: 'Pricing' })} (${editingService?.billing_method === 'fixed'
+                ? t('serviceCatalog.fields.pricing.rateType.monthly', { defaultValue: 'Monthly' })
+                : editingService?.billing_method === 'hourly'
+                  ? t('serviceCatalog.fields.pricing.rateType.perHour', { defaultValue: 'Per hour' })
+                  : t('serviceCatalog.fields.pricing.rateType.usage', { defaultValue: 'Usage' })})`}
+              required
+              help={t('serviceCatalog.fields.pricing.multiCurrencyHelp', {
+                defaultValue: 'Add prices in multiple currencies. The first currency is the primary rate.'
+              })}
+              error={editingPrices.length > 0
+                ? null
+                : t('serviceCatalog.errors.priceRequired', { defaultValue: 'At least one price is required' })}
+            >
+              <div className="space-y-head">
+                {editingService?.scheduled_prices && editingService.scheduled_prices.length > 0 && (
+                  <Alert variant="info" id="scheduled-price-notice">
+                    <AlertDescription>
+                      {t('serviceCatalog.scheduledPriceNotice', {
+                        date: editingService.scheduled_prices[0].effective_date
+                          ? formatDate(editingService.scheduled_prices[0].effective_date)
+                          : '',
+                        defaultValue:
+                          'A price change is scheduled for {{date}}. Saving here updates the current price and does not cancel the scheduled change.',
+                      })}
+                    </AlertDescription>
+                  </Alert>
+                )}
                 {editingPrices.map((price, index) => (
                   <div key={index} className="flex items-center gap-toolbar">
                     <div className="w-32">
@@ -1427,53 +1397,64 @@ const ServiceCatalogManager: React.FC = () => {
                     )}
                   </div>
                 ))}
+                <CreateButton
+                  id="add-currency-btn"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    // Find currencies not yet added
+                    const usedCurrencies = editingPrices.map(p => p.currency_code);
+                    const availableCurrency = CURRENCY_OPTIONS.find(c => !usedCurrencies.includes(c.value));
+                    if (availableCurrency) {
+                      setEditingPrices([...editingPrices, { currency_code: availableCurrency.value, rate: 0 }]);
+                    }
+                  }}
+                  disabled={editingPrices.length >= CURRENCY_OPTIONS.length}
+                  label={t('serviceCatalog.actions.addCurrency', { defaultValue: 'Add currency' })}
+                />
               </div>
-              <p className="text-xs text-muted-foreground mt-2">
-                {t('serviceCatalog.fields.pricing.multiCurrencyHelp', {
-                  defaultValue: 'Add prices in multiple currencies. The first currency is the primary rate.'
-                })}
-              </p>
-            </div>
+            </FormField>
 
             {/* Catalog unit */}
             {editingService && (
               <>
-                <div>
-                  <label htmlFor="unit-of-measure" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                    {t('serviceCatalog.fields.unitOfMeasure.label', { defaultValue: `Unit of measure${editingService.billing_method === 'usage' ? ' *' : ''}` })}
-                  </label>
+                <FormField
+                  label={t('serviceCatalog.fields.unitOfMeasure.label', { defaultValue: 'Unit of measure' })}
+                  required
+                  help={t('serviceCatalog.fields.unitOfMeasure.help', {
+                    defaultValue: 'The measurable unit for billing (e.g., GB, API call, user)'
+                  })}
+                  error={editingService.unit_of_measure?.trim() ? null : t('common:form.missing.selectUnit', { defaultValue: 'Select a unit of measure.' })}
+                >
                   <UnitOfMeasureInput
                     id="unit-of-measure"
                     value={{ code: editingService.unit_code || '', label: editingService.unit_of_measure || '' }}
                     onChange={(value: UnitSelection | string) => { if (typeof value !== 'string') setEditingService({ ...editingService, unit_of_measure: value.label, unit_code: value.code }); }}
                     loadCustomUnits={listTenantUnitsOfMeasure}
                     registerCustomUnit={registerTenantUnitOfMeasure}
-                    required={editingService.billing_method === 'usage'}
                     serviceType={editingService.billing_method}
                     placeholder={t('serviceCatalog.fields.unitOfMeasure.placeholder', {
                       defaultValue: 'e.g., GB, API call, user'
                     })}
                   />
-                  <p className="text-xs text-muted-foreground mt-help">
-                    {t('serviceCatalog.fields.unitOfMeasure.help', {
-                      defaultValue: 'The measurable unit for billing (e.g., GB, API call, user)'
-                    })}
-                  </p>
-                </div>
+                </FormField>
               </>
             )}
             {/* Category dropdown removed - using Service Types for organization */}
             {/* Replaced Tax Region/Is Taxable with Tax Rate Selector */}
-            <CustomSelect
+            <FormField
+              label={t('serviceCatalog.fields.taxRate.label', { defaultValue: 'Tax rate' })}
+            >
+              <CustomSelect
                 id="edit-service-tax-rate-select"
-                label={t('serviceCatalog.fields.taxRate.label', { defaultValue: 'Tax rate (optional)' })}
                 value={editingService?.tax_rate_id || ''} // Bind to tax_rate_id from IService
                 placeholder={
                   isLoadingTaxRates
                     ? t('serviceCatalog.fields.taxRate.loading', { defaultValue: 'Loading rates...' })
                     : t('serviceCatalog.fields.taxRate.placeholder', {
-                        defaultValue: 'Select tax rate (or leave blank for non-taxable)'
-                      })
+                      defaultValue: 'Select tax rate (or leave blank for non-taxable)'
+                    })
                 }
                 onValueChange={(value) => {
                   if (editingService) { // Ensure editingService is not null
@@ -1482,28 +1463,26 @@ const ServiceCatalogManager: React.FC = () => {
                 }}
                 // Populate with fetched tax rates, construct label using available fields
                 options={taxRates.map(r => { // r is ITaxRate
-                   const descriptionPart =
-                     r.description || r.region_code || t('common.notAvailable', { defaultValue: 'N/A' });
-                   const percentageValue = typeof r.tax_percentage === 'string' ? parseFloat(r.tax_percentage) : Number(r.tax_percentage);
-                   const percentagePart = !isNaN(percentageValue) ? percentageValue.toFixed(2) : '0.00';
-                   return {
-                     value: r.tax_rate_id,
-                     label: `${descriptionPart} - ${percentagePart}%`
-                   };
+                  const descriptionPart =
+                    r.description || r.region_code || t('common.notAvailable', { defaultValue: 'N/A' });
+                  const percentageValue = typeof r.tax_percentage === 'string' ? parseFloat(r.tax_percentage) : Number(r.tax_percentage);
+                  const percentagePart = !isNaN(percentageValue) ? percentageValue.toFixed(2) : '0.00';
+                  return {
+                    value: r.tax_rate_id,
+                    label: `${descriptionPart} - ${percentagePart}%`
+                  };
                 })}
                 disabled={isLoadingTaxRates}
                 allowClear={true} // Allow clearing the selection
-            />
+              />
+            </FormField>
 
             {/* Removed conditional rendering based on old service_type */}
             {/* Conditional Fields based on Service Type Name */}
             {/* Get the service type for conditional rendering */}
             {selectedServiceTypeName === 'Hardware' && (
               <>
-                <div>
-                  <label htmlFor="sku" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                    {t('serviceCatalog.fields.sku.label', { defaultValue: 'SKU' })}
-                  </label>
+                <FormField label={t('serviceCatalog.fields.sku.label', { defaultValue: 'SKU' })}>
                   <Input
                     id="sku"
                     placeholder={t('serviceCatalog.fields.sku.placeholder', { defaultValue: 'SKU' })}
@@ -1517,11 +1496,10 @@ const ServiceCatalogManager: React.FC = () => {
                       }
                     }}
                   />
-                </div>
-                <div>
-                  <label htmlFor="inventory-count" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                    {t('serviceCatalog.fields.inventoryCount.label', { defaultValue: 'Inventory count' })}
-                  </label>
+                </FormField>
+                <FormField
+                  label={t('serviceCatalog.fields.inventoryCount.label', { defaultValue: 'Inventory count' })}
+                >
                   <NumericInput
                     id="inventory-count"
                     maxDecimals={0}
@@ -1532,16 +1510,13 @@ const ServiceCatalogManager: React.FC = () => {
                       }
                     }}
                   />
-                </div>
+                </FormField>
               </>
             )}
             {/* Get the service type for conditional rendering */}
             {selectedServiceTypeName === 'Software License' && (
               <>
-                <div>
-                  <label htmlFor="seat-limit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                    {t('serviceCatalog.fields.seatLimit.label', { defaultValue: 'Seat limit' })}
-                  </label>
+                <FormField label={t('serviceCatalog.fields.seatLimit.label', { defaultValue: 'Seat limit' })}>
                   <NumericInput
                     id="seat-limit"
                     maxDecimals={0}
@@ -1552,11 +1527,10 @@ const ServiceCatalogManager: React.FC = () => {
                       }
                     }}
                   />
-                </div>
-                <div>
-                  <label htmlFor="license-term" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                    {t('serviceCatalog.fields.licenseTerm.label', { defaultValue: 'License term' })}
-                  </label>
+                </FormField>
+                <FormField
+                  label={t('serviceCatalog.fields.licenseTerm.label', { defaultValue: 'License term' })}
+                >
                   <CustomSelect
                     id="license-term"
                     options={licenseTermOptions}
@@ -1573,12 +1547,11 @@ const ServiceCatalogManager: React.FC = () => {
                       defaultValue: 'Select license term...'
                     })}
                   />
-                </div>
+                </FormField>
               </>
             )}
-          </div>
-        </DialogContent>
-      </Dialog>
+          </Form>
+        </Dialog>
       <DeleteEntityDialog
         id="delete-service-dialog"
         isOpen={isDeleteDialogOpen}

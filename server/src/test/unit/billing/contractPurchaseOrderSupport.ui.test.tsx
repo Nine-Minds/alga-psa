@@ -679,7 +679,7 @@ describe('Contract PO UI flows', () => {
       expect(screen.getByRole('button', { name: /^Generate invoice$/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Close preview/i }));
+    fireEvent.click(document.getElementById('close-preview-dialog-button')!);
 
     // The dialog close schedules a state update. Wait for that update before
     // starting the next preview so this test models a real reopen rather than

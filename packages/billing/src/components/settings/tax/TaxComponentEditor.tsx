@@ -23,7 +23,6 @@ import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -36,7 +35,11 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useLiveFormErrors } from '@alga-psa/ui/lib/useLiveFormErrors';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
 import { ITaxComponent } from '@alga-psa/types';
@@ -108,6 +111,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
       end_date: null,
     },
   });
+  useLiveFormErrors(form, isDialogOpen);
 
   const fetchComponents = useCallback(async () => {
     if (!taxRateId) return;
@@ -454,10 +458,9 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
         title={
           editingComponent
             ? t('tax.components.dialog.editTitle', { defaultValue: 'Edit tax component' })
-            : t('tax.components.dialog.addTitle', { defaultValue: 'Add tax component' })
+            : t('tax.components.dialog.addTitle', { defaultValue: 'New tax component' })
         }
         id="tax-component"
-        className="max-w-md"
         footer={
           <FormActions
             id="tax-component-dialog"
@@ -470,11 +473,12 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
           />
         }
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-component-form">
-          <div className="space-y-label">
-            <Label htmlFor="tax-component-name-field">
-              {t('tax.components.fields.name.label', { defaultValue: 'Name *' })}
-            </Label>
+        <Form id="tax-component-form" onSubmit={form.handleSubmit(onSubmit)}>
+          <FormField
+            label={t('tax.components.fields.name.label', { defaultValue: 'Name' })}
+            required
+            error={form.formState.errors.name?.message}
+          >
             <Input
               id="tax-component-name-field"
               placeholder={t('tax.components.fields.name.placeholder', {
@@ -482,20 +486,15 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
               })}
               {...form.register('name')}
               disabled={isSubmitting}
-              aria-invalid={form.formState.errors.name ? "true" : "false"}
             />
-            {form.formState.errors.name && (
-              <p className="text-sm text-red-600" role="alert">
-                {form.formState.errors.name?.message}
-              </p>
-            )}
-          </div>
+          </FormField>
 
-          <div className="grid grid-cols-2 gap-field">
-            <div className="space-y-label">
-              <Label htmlFor="tax-component-rate-field">
-                {t('tax.components.fields.rate.label', { defaultValue: 'Rate (%) *' })}
-              </Label>
+          <FormRow>
+            <FormField
+              label={t('tax.components.fields.rate.label', { defaultValue: 'Rate (%)' })}
+              required
+              error={form.formState.errors.rate?.message}
+            >
               <Controller
                 name="rate"
                 control={form.control}
@@ -503,7 +502,6 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                   <NumericInput
                     id="tax-component-rate-field"
                     disabled={isSubmitting}
-                    aria-invalid={form.formState.errors.rate ? "true" : "false"}
                     maxDecimals={0}
                     min={0}
                     max={100}
@@ -512,17 +510,13 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                   />
                 )}
               />
-              {form.formState.errors.rate && (
-                <p className="text-sm text-red-600" role="alert">
-                  {form.formState.errors.rate?.message}
-                </p>
-              )}
-            </div>
+            </FormField>
 
-            <div className="space-y-label">
-              <Label htmlFor="tax-component-sequence-field">
-                {t('tax.components.fields.sequence.label', { defaultValue: 'Sequence *' })}
-              </Label>
+            <FormField
+              label={t('tax.components.fields.sequence.label', { defaultValue: 'Sequence' })}
+              required
+              error={form.formState.errors.sequence?.message}
+            >
               <Controller
                 name="sequence"
                 control={form.control}
@@ -530,7 +524,6 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                   <NumericInput
                     id="tax-component-sequence-field"
                     disabled={isSubmitting}
-                    aria-invalid={form.formState.errors.sequence ? "true" : "false"}
                     maxDecimals={0}
                     min={1}
                     value={field.value}
@@ -538,29 +531,20 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                   />
                 )}
               />
-              {form.formState.errors.sequence && (
-                <p className="text-sm text-red-600" role="alert">
-                  {form.formState.errors.sequence?.message}
-                </p>
-              )}
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
 
           <Controller
             name="is_compound"
             control={form.control}
             render={({ field: { onChange, value, ref } }) => (
-              <div className="flex flex-row items-center justify-between rounded-lg border p-tile shadow-sm">
-                <div className="space-y-label">
-                  <Label htmlFor="tax-component-compound-field">
-                    {t('tax.components.fields.compound.label', { defaultValue: 'Compound tax' })}
-                  </Label>
-                  <p className="text-sm text-muted-foreground">
-                    {t('tax.components.fields.compound.help', {
-                      defaultValue: 'Calculate on base + previous taxes'
-                    })}
-                  </p>
-                </div>
+              <FormField
+                layout="inline"
+                label={t('tax.components.fields.compound.label', { defaultValue: 'Compound tax' })}
+                help={t('tax.components.fields.compound.help', {
+                  defaultValue: 'Calculate on base + previous taxes'
+                })}
+              >
                 <Switch
                   id="tax-component-compound-field"
                   checked={value}
@@ -568,56 +552,48 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                   disabled={isSubmitting}
                   ref={ref}
                 />
-              </div>
+              </FormField>
             )}
           />
 
-          <div className="grid grid-cols-2 gap-field">
-            <div className="space-y-label">
-              <Label htmlFor="tax-component-start-date-field">
-                {t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
-              </Label>
+          <FormRow>
+            <FormField
+              label={t('tax.components.fields.startDate.label', { defaultValue: 'Start date' })}
+            >
               <Controller
                 control={form.control}
                 name="start_date"
                 render={({ field }) => (
                   <DatePicker
                     id="tax-component-start-date-field"
-                    label={t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
-                    placeholder={t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
                     clearable
-                    className="w-full"
                     disabled={isSubmitting}
                     value={dateFromString(field.value)}
                     onChange={(date) => field.onChange(dateToString(date))}
                   />
                 )}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-label">
-              <Label htmlFor="tax-component-end-date-field">
-                {t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
-              </Label>
+            <FormField
+              label={t('tax.components.fields.endDate.label', { defaultValue: 'End date' })}
+            >
               <Controller
                 control={form.control}
                 name="end_date"
                 render={({ field }) => (
                   <DatePicker
                     id="tax-component-end-date-field"
-                    label={t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
-                    placeholder={t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
                     clearable
-                    className="w-full"
                     disabled={isSubmitting}
                     value={dateFromString(field.value)}
                     onChange={(date) => field.onChange(dateToString(date))}
                   />
                 )}
               />
-            </div>
-          </div>
-        </form>
+            </FormField>
+          </FormRow>
+        </Form>
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
@@ -626,7 +602,6 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
         onClose={handleCloseDeleteDialog}
         title={t('tax.components.dialog.deleteTitle', { defaultValue: 'Delete tax component' })}
         id="tax-component-delete"
-        className="max-w-md"
         footer={
           <>
             <Button type="button" variant="outline" onClick={handleCloseDeleteDialog} id="cancel-delete-tax-component-button">

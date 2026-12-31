@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -11,7 +10,9 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { Loader2 } from 'lucide-react';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import toast from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatInvoiceStatus } from '@alga-psa/ui/hooks/useInvoiceEnumOptions';
@@ -122,12 +123,6 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
     ? Math.max(amountMinorUnits - summary.balanceDue, 0)
     : 0;
   const isOverpayment = overpaymentMinorUnits > 0;
-  const canSubmit = Boolean(invoiceId)
-    && !loading
-    && !saving
-    && amountMinorUnits > 0
-    && canRecord
-    && (!isOverpayment || confirmOverpayment);
 
   // A disabled form with no explanation is a dead end: whenever the invoice
   // cannot take a payment the dialog says why instead of swallowing input.
@@ -155,7 +150,7 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
   };
 
   const handleSubmit = async () => {
-    if (!invoiceId || !canSubmit) return;
+    if (!invoiceId) return;
     setSaving(true);
     setError(null);
     try {
@@ -195,29 +190,21 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
         })
         : t('recordPayment.title', { defaultValue: 'Record payment' })}
       id="record-payment-dialog"
-      className="max-w-lg"
-      footer={(
-        <div className="flex justify-end space-x-toolbar">
-          <Button
-            id="record-payment-cancel"
-            variant="outline"
-            onClick={onClose}
-            disabled={saving}
-          >
-            {t('recordPayment.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="record-payment-submit"
-            onClick={() => { void handleSubmit(); }}
-            disabled={!canSubmit}
-          >
-            {saving && <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />}
-            {t('recordPayment.actions.record', { defaultValue: 'Record payment' })}
-          </Button>
-        </div>
-      )}
+      footer={
+        !canRecord ? undefined : (
+          <FormActions
+            id="record-payment"
+            saveId="record-payment-submit"
+            mode="create"
+            saveLabel={t('recordPayment.actions.record', { defaultValue: 'Record payment' })}
+            isSaving={saving}
+            onCancel={onClose}
+            form="record-payment-form"
+          />
+        )
+      }
     >
-      <DialogContent>
+      <Form id="record-payment-form" onSubmit={() => { void handleSubmit(); }} error={error}>
         {loading ? (
           <div className="py-empty flex items-center justify-center">
             <LoadingIndicator
@@ -229,11 +216,6 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
           </div>
         ) : (
           <div className="space-y-field">
-            {error && (
-              <Alert variant="destructive" id="record-payment-error">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
 
             {blockedMessage && (
               <Alert variant="warning" id="record-payment-blocked">
@@ -263,18 +245,22 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
             )}
 
             {/* No form at all when nothing can be recorded — the reason above
-                stands on its own rather than fronting a row of dead fields. */}
+              stands on its own rather than fronting a row of dead fields. */}
             {canRecord && (
               <>
-                <CurrencyInput
-                  id="record-payment-amount"
+                <FormField
                   label={t('recordPayment.fields.amount', { defaultValue: 'Amount' })}
-                  value={amount}
-                  onChange={handleAmountChange}
-                  currencyCode={currencyCode}
-                  disabled={saving}
                   required
-                />
+                  error={amountMinorUnits > 0 ? null : t('common:form.missing.enterAmount', { defaultValue: 'Enter an amount.' })}
+                >
+                  <CurrencyInput
+                    id="record-payment-amount"
+                    value={amount}
+                    onChange={handleAmountChange}
+                    currencyCode={currencyCode}
+                    disabled={saving}
+                  />
+                </FormField>
 
                 {isOverpayment && summary && (
                   <Alert variant="warning" id="record-payment-overpayment-warning">
@@ -287,37 +273,35 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
                             balanceDue: formatCurrencyFromMinorUnits(summary.balanceDue, locale, summary.currencyCode),
                           })}
                         </p>
-                        <Checkbox
-                          id="record-payment-confirm-overpayment"
-                          checked={confirmOverpayment}
-                          onChange={(event) => setConfirmOverpayment(event.target.checked)}
-                          disabled={saving}
+                        <FormField
+                          layout="inline"
                           label={t('recordPayment.overpayment.confirm', {
                             defaultValue: 'Record this overpayment anyway',
                           })}
-                        />
+                          error={confirmOverpayment ? null : t('common:form.missing.confirmOverpayment', { defaultValue: 'Confirm that the overpayment is right, or enter a smaller amount.' })}
+                        >
+                          <Checkbox
+                            id="record-payment-confirm-overpayment"
+                            checked={confirmOverpayment}
+                            onChange={(event) => setConfirmOverpayment(event.target.checked)}
+                            disabled={saving}
+                          />
+                        </FormField>
                       </div>
                     </AlertDescription>
                   </Alert>
                 )}
 
-                <div className="space-y-label">
-                  <label htmlFor="record-payment-date" className="block text-sm font-medium">
-                    {t('recordPayment.fields.paymentDate', { defaultValue: 'Payment date' })}
-                  </label>
+                <FormField label={t('recordPayment.fields.paymentDate', { defaultValue: 'Payment date' })}>
                   <DatePicker
                     id="record-payment-date"
-                    label={t('recordPayment.fields.paymentDate', { defaultValue: 'Payment date' })}
                     value={paymentDate}
                     onChange={(date: Date) => setPaymentDate(date)}
                     disabled={saving}
                   />
-                </div>
+                </FormField>
 
-                <div className="space-y-label">
-                  <label htmlFor="record-payment-method" className="block text-sm font-medium">
-                    {t('recordPayment.fields.method', { defaultValue: 'Payment method' })}
-                  </label>
+                <FormField label={t('recordPayment.fields.method', { defaultValue: 'Payment method' })}>
                   <CustomSelect
                     id="record-payment-method"
                     value={method}
@@ -325,30 +309,32 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
                     options={methodOptions}
                     disabled={saving}
                   />
-                </div>
+                </FormField>
 
-                <Input
-                  id="record-payment-reference"
-                  label={t('recordPayment.fields.reference', { defaultValue: 'Reference' })}
-                  value={reference}
-                  onChange={(event) => setReference(event.target.value)}
-                  placeholder={t('recordPayment.placeholders.reference', { defaultValue: 'Check or transaction number' })}
-                  disabled={saving}
-                />
+                <FormField label={t('recordPayment.fields.reference', { defaultValue: 'Reference' })}>
+                  <Input
+                    id="record-payment-reference"
+                    value={reference}
+                    onChange={(event) => setReference(event.target.value)}
+                    placeholder={t('recordPayment.placeholders.reference', { defaultValue: 'Check or transaction number' })}
+                    disabled={saving}
+                  />
+                </FormField>
 
-                <TextArea
-                  id="record-payment-notes"
-                  label={t('recordPayment.fields.notes', { defaultValue: 'Notes' })}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  rows={3}
-                  disabled={saving}
-                />
+                <FormField label={t('recordPayment.fields.notes', { defaultValue: 'Notes' })}>
+                  <TextArea
+                    id="record-payment-notes"
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    rows={3}
+                    disabled={saving}
+                  />
+                </FormField>
               </>
             )}
           </div>
         )}
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 };

@@ -1764,12 +1764,12 @@
       "deposit": "Hantering av förskott",
       "depositCredit": "Använd som tillgodohavande",
       "depositDeduct": "Dra av från slutfakturan",
-      "cap": "Budgettak (valfritt)",
+      "cap": "Budgettak",
       "noCap": "Inget tak",
       "invoiceMode": "Fakturering",
       "standalone": "Separata projektfakturor",
       "recurring": "Inkludera i kundens återkommande faktura",
-      "contract": "Länka ett avtal (valfritt)",
+      "contract": "Länka ett avtal",
       "noContract": "Inget avtal",
       "enabling": "Aktiverar…",
       "enabled": "Projektfakturering har aktiverats",
@@ -1827,7 +1827,7 @@
       "totalRecalculated": "Projektets totalsumma har uppdaterats utifrån betalningsplanen"
     },
     "entry": {
-      "addTitle": "Lägg till milstolpe eller förskott",
+      "addTitle": "Ny milstolpe eller nytt förskott",
       "editTitle": "Redigera post i betalningsplanen",
       "description": "Beskrivning",
       "descriptionPlaceholder": "T.ex. Förstudie slutförd",

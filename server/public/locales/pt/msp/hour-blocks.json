@@ -43,12 +43,12 @@
     "expiringSoon": "Expira em {{count}} dias"
   },
   "sell": {
-    "expirationLabel": "Expiração (opcional)",
+    "expirationLabel": "Expiração",
     "hoursLabel": "Horas",
     "hoursRequired": "Introduza o número de horas.",
     "invoiceError": "Não foi possível criar a fatura de compra do bloco.",
     "noServices": "Nenhum serviço disponível",
-    "notesLabel": "Notas (opcional)",
+    "notesLabel": "Notas",
     "rateLabel": "Taxa por hora ({{currency}})",
     "rateRequired": "Introduza uma taxa válida.",
     "scopeLabel": "Escopo — serviços que este bloco cobre (vazio = toda a mão de obra)",

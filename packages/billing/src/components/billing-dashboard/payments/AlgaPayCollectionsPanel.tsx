@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -27,6 +27,8 @@ import {
 import { AlgaPayRefundDialog } from './AlgaPayRefundDialog';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 export interface AlgaPayCollectionsPanelProps {
@@ -468,9 +470,9 @@ export function AlgaPayCollectionsPanel({
         title={t('payments.collections.withdrawDialogTitle', {
           defaultValue: 'Withdraw invoice from AlgaPay',
         })}
-        className="max-w-md"
+        width="small"
         footer={
-          <div className="flex justify-end gap-toolbar">
+          <>
             <Button
               id="algapay-collections-withdraw-cancel"
               type="button"
@@ -482,43 +484,47 @@ export function AlgaPayCollectionsPanel({
             </Button>
             <Button
               id="algapay-collections-withdraw-confirm"
-              type="button"
               variant="destructive"
-              disabled={withdrawBusy || !withdrawReason.trim()}
-              onClick={() => void handleConfirmWithdraw()}
+              disabled={withdrawBusy}
+              type="submit"
+              form="algapay-collections-withdraw-form"
             >
               {withdrawBusy
                 ? t('payments.collections.withdrawing', { defaultValue: 'Withdrawing...' })
                 : t('payments.collections.confirmWithdraw', { defaultValue: 'Confirm withdrawal' })}
             </Button>
-          </div>
+          </>
         }
       >
-        <DialogContent>
-          <div className="space-y-field">
-            {withdrawTarget ? (
-              <p className="text-xs font-medium text-[rgb(var(--color-text-800))]">
-                {withdrawTarget.invoiceNumber} · {withdrawTarget.clientName}
-              </p>
-            ) : null}
-            <p className="text-xs text-[rgb(var(--color-text-600))]">
-              {t('payments.collections.withdrawDialogBody', {
-                defaultValue:
-                  'Withdrawing stops online collection at AlgaPay and records your reason in the audit log.',
-              })}
+        <Form id="algapay-collections-withdraw-form" onSubmit={() => void handleConfirmWithdraw()}>
+          {withdrawTarget ? (
+            <p className="text-xs font-medium text-[rgb(var(--color-text-800))]">
+              {withdrawTarget.invoiceNumber} · {withdrawTarget.clientName}
             </p>
+          ) : null}
+          <p className="text-xs text-[rgb(var(--color-text-600))]">
+            {t('payments.collections.withdrawDialogBody', {
+              defaultValue:
+                'Withdrawing stops online collection at AlgaPay and records your reason in the audit log.',
+            })}
+          </p>
+          <FormField
+            label={t('payments.collections.withdrawReasonLabel', { defaultValue: 'Reason (audited)' })}
+            required
+            error={!withdrawReason.trim()
+              ? t('common:form.missing.enterReason', { defaultValue: 'Enter a reason.' })
+              : null}
+          >
             <TextArea
               id="algapay-collections-withdraw-reason"
-              label={t('payments.collections.withdrawReasonLabel', { defaultValue: 'Reason (audited)' })}
               value={withdrawReason}
               onChange={(e) => setWithdrawReason(e.target.value)}
               placeholder={t('payments.collections.withdrawReasonPlaceholder', {
                 defaultValue: 'e.g. Client paying directly by wire transfer',
               })}
-              required
             />
-          </div>
-        </DialogContent>
+          </FormField>
+        </Form>
       </Dialog>
     </div>
   );

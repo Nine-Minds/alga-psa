@@ -2,6 +2,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useFormFieldControl as nameField } from '@alga-psa/ui/components/FormFieldContext';
 
 const mocks = vi.hoisted(() => ({
   recipients: vi.fn(),
@@ -13,6 +14,12 @@ const mocks = vi.hoisted(() => ({
   toastLoading: vi.fn(() => 'toast-1'),
   algaPayEnabled: false,
 }));
+
+/** A mocked control names itself to its field, as the real one does. */
+const fieldId = (id: string) => {
+  nameField(id);
+  return id;
+};
 
 vi.mock('@alga-psa/email/senderActions', () => ({ listSelectableSenders: mocks.senders }));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
@@ -47,7 +54,7 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, options, onValueChange }: any) => (
-    <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}>
+    <select id={fieldId(id)} value={value} onChange={(event) => onValueChange(event.target.value)}>
       {options.map((option: any) => (
         <option key={option.value} value={option.value}>
           {option.label}

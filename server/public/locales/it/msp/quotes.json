@@ -174,7 +174,7 @@
       "additionalEmails": "Indirizzi email aggiuntivi (separati da virgole)",
       "clientNotes": "Note al cliente",
       "createFromTemplate": "Crea da modello",
-      "messageOptional": "Messaggio (facoltativo)",
+      "messageOptional": "Messaggio",
       "quoteLayoutHelp": "Scegli quale layout utilizzare per il PDF di questo preventivo. Lascia vuoto per utilizzare l'impostazione predefinita.",
       "recipients": "Destinatari"
     },
@@ -198,7 +198,7 @@
       "approval": {
         "approveDescription": "Approva questo preventivo in modo che possa essere inviato al cliente.",
         "approveTitle": "Approva preventivo",
-        "approveComment": "Commento (facoltativo)",
+        "approveComment": "Commento",
         "approveCommentPlaceholder": "Aggiungi una nota facoltativa...",
         "changesDescription": "Restituisci questo preventivo alla bozza con le modifiche richieste.",
         "changesTitle": "Richiedi modifiche",
@@ -221,7 +221,7 @@
       "markAccepted": {
         "title": "Segna il preventivo come accettato",
         "description": "Registra che il cliente ha accettato questo preventivo al di fuori del portale clienti (ad esempio per telefono o via e-mail). Il preventivo passa ad Accettato e può essere convertito come qualsiasi preventivo accettato. Vengono registrati il tuo nome e l'ora.",
-        "note": "Nota (facoltativa)",
+        "note": "Nota",
         "notePlaceholder": "Ad esempio: accettato via e-mail il 3"
       }
     },

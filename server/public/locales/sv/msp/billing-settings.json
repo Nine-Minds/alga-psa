@@ -330,7 +330,7 @@
         }
       },
       "dialog": {
-        "addTitle": "Lägg till ny skatteregion",
+        "addTitle": "Ny skatteregion",
         "editTitle": "Redigera skatteregion"
       },
       "actions": {
@@ -435,19 +435,19 @@
         "effective": "Effektiv skattesats: {{rate}} %"
       },
       "dialog": {
-        "addTitle": "Lägg till skatteintervall",
+        "addTitle": "Nytt skatteintervall",
         "editTitle": "Redigera skatteintervall",
         "deleteTitle": "Radera skatteintervall"
       },
       "fields": {
         "minAmount": {
-          "label": "Minimibelopp *"
+          "label": "Minimibelopp"
         },
         "maxAmount": {
           "label": "Maximibelopp (lämna tomt för ingen gräns)"
         },
         "rate": {
-          "label": "Skattesats (%) *"
+          "label": "Skattesats (%)"
         }
       },
       "actions": {
@@ -491,30 +491,30 @@
         "effective": "Effektiv skattesats: {{rate}} %"
       },
       "dialog": {
-        "addTitle": "Lägg till skattekomponent",
+        "addTitle": "Ny skattekomponent",
         "editTitle": "Redigera skattekomponent",
         "deleteTitle": "Radera skattekomponent"
       },
       "fields": {
         "name": {
-          "label": "Namn *",
+          "label": "Namn",
           "placeholder": "T.ex. federal skatt, delstatsskatt"
         },
         "rate": {
-          "label": "Skattesats (%) *"
+          "label": "Skattesats (%)"
         },
         "sequence": {
-          "label": "Ordning *"
+          "label": "Ordning"
         },
         "compound": {
           "label": "Skatt på skatt",
           "help": "Beräkna på grundbelopp + tidigare skatter"
         },
         "startDate": {
-          "label": "Startdatum (valfritt)"
+          "label": "Startdatum"
         },
         "endDate": {
-          "label": "Slutdatum (valfritt)"
+          "label": "Slutdatum"
         }
       },
       "dateRange": {
@@ -563,19 +563,19 @@
         "expired": "Utgångna: {{count}}"
       },
       "dialog": {
-        "addTitle": "Lägg till skattebefrielseperiod",
+        "addTitle": "Ny skattebefrielseperiod",
         "editTitle": "Redigera skattebefrielseperiod",
         "deleteTitle": "Radera skattebefrielseperiod"
       },
       "fields": {
         "startDate": {
-          "label": "Startdatum *"
+          "label": "Startdatum"
         },
         "endDate": {
-          "label": "Slutdatum *"
+          "label": "Slutdatum"
         },
         "description": {
-          "label": "Beskrivning (valfri)",
+          "label": "Beskrivning",
           "placeholder": "T.ex. Black Friday-rea, statlig skattebefrielseperiod"
         }
       },
@@ -657,13 +657,13 @@
   "serviceCategories": {
     "description": "Valfria grupper för dina produkter. Kategorier används i kolumnen och filtret Kategori på fliken Produkter. De är separata från tjänstetyper, som är obligatoriska och används i rapportering och tidregistrering.",
     "dialog": {
-      "addTitle": "Lägg till tjänstekategori",
+      "addTitle": "Ny tjänstekategori",
       "editTitle": "Redigera tjänstekategori",
       "deleteTitle": "Radera tjänstekategori"
     },
     "fields": {
       "categoryName": {
-        "label": "Kategorinamn *",
+        "label": "Kategorinamn",
         "placeholder": "Ange kategorinamn"
       },
       "description": {
@@ -720,17 +720,17 @@
   "serviceTypes": {
     "loading": "Läser in tjänstetyper…",
     "dialog": {
-      "addTitle": "Lägg till anpassad tjänstetyp",
+      "addTitle": "Ny anpassad tjänstetyp",
       "editTitle": "Redigera anpassad tjänstetyp",
       "deleteTitle": "Radera tjänstetyp"
     },
     "fields": {
       "name": {
-        "label": "Namn *",
-        "placeholder": "T.ex. anpassad supportnivå *"
+        "label": "Namn",
+        "placeholder": "T.ex. anpassad supportnivå"
       },
       "description": {
-        "label": "Beskrivning (valfri)",
+        "label": "Beskrivning",
         "placeholder": "Beskriv den här tjänstetypen"
       },
       "billingMethod": {
@@ -738,7 +738,7 @@
         "placeholder": "Välj debiteringsmetod…"
       },
       "displayOrder": {
-        "label": "Visningsordning *",
+        "label": "Visningsordning",
         "help": "Styr i vilken ordning tjänstetyper visas i rullgardinsmenyer på hela plattformen. Lägre nummer visas först.",
         "usedOrders": "Använda ordningsnummer: {{orders}}"
       }
@@ -815,7 +815,7 @@
         "placeholder": "Beskrivning"
       },
       "pricing": {
-        "label": "Prissättning *",
+        "label": "Prissättning",
         "primaryRateHelp": "Priset i den första valutan är det primära priset.",
         "multiCurrencyHelp": "Lägg till priser i flera valutor. Priset i den första valutan är det primära priset.",
         "placeholders": {
@@ -834,7 +834,7 @@
         "help": "Den mätbara enheten för debitering (t.ex. GB, API-anrop, användare)"
       },
       "taxRate": {
-        "label": "Skattesats (valfri)",
+        "label": "Skattesats",
         "placeholder": "Välj skattesats (eller lämna tomt för skattefri)",
         "loading": "Läser in skattesatser…"
       },
@@ -1003,7 +1003,7 @@
   },
   "quickAddService": {
     "dialog": {
-      "title": "Lägg till ny tjänst"
+      "title": "Ny tjänst"
     },
     "actions": {
       "trigger": "Ny tjänst",
@@ -1014,15 +1014,15 @@
     },
     "fields": {
       "serviceName": {
-        "label": "Tjänstenamn *",
+        "label": "Tjänstenamn",
         "placeholder": "Tjänstenamn"
       },
       "serviceType": {
-        "label": "Tjänstetyp *",
+        "label": "Tjänstetyp",
         "placeholder": "Välj tjänstetyp…"
       },
       "billingMethod": {
-        "label": "Debiteringsmetod *",
+        "label": "Debiteringsmetod",
         "placeholder": "Välj debiteringsmetod…"
       },
       "description": {
@@ -1030,7 +1030,7 @@
         "placeholder": "Tjänstebeskrivning"
       },
       "pricing": {
-        "label": "Prissättning *",
+        "label": "Prissättning",
         "help": "Lägg till priser i flera valutor. Priset i den första valutan är det primära priset.",
         "placeholders": {
           "currency": "Valuta"
@@ -1048,7 +1048,7 @@
         "help": "Den mätbara enheten för debitering (t.ex. GB, API-anrop, användare)"
       },
       "taxRate": {
-        "label": "Skattesats (valfri)",
+        "label": "Skattesats",
         "placeholder": "Välj skattesats (valfritt)",
         "loading": "Läser in skattesatser…",
         "inherit": "Använd organisationens standardinställning",
@@ -1090,7 +1090,7 @@
   },
   "quickAddProduct": {
     "dialog": {
-      "addTitle": "Lägg till produkt",
+      "addTitle": "Ny produkt",
       "editTitle": "Redigera produkt"
     },
     "actions": {
@@ -1101,10 +1101,10 @@
     },
     "fields": {
       "productName": {
-        "label": "Produktnamn *"
+        "label": "Produktnamn"
       },
       "type": {
-        "label": "Typ *",
+        "label": "Typ",
         "placeholder": "Välj typ…"
       },
       "sku": {
@@ -1133,7 +1133,7 @@
         "label": "Debiteringsmetod"
       },
       "pricing": {
-        "label": "Prissättning *",
+        "label": "Prissättning",
         "help": "Lägg till priser i flera valutor. Priset i den första valutan är det primära priset.",
         "rateType": {
           "rate": "Pris"

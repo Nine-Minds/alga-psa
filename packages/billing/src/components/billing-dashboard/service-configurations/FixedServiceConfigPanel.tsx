@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
-import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { IContractLineServiceFixedConfig } from '@alga-psa/types';
 import { IContractLineFixedConfig } from '@alga-psa/types';
 import type { FixedPricingBasis } from '@alga-psa/types';
@@ -36,6 +36,9 @@ interface FixedServiceConfigPanelProps {
    * says quantities are not billable seats) is never offered for it.
    */
   isProduct?: boolean;
+  /** Message under the unit rate, for a form that needs one. */
+  unitRateError?: string | null;
+  unitRateRequired?: boolean;
 }
 
 export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
@@ -51,6 +54,8 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
     disabled = false,
     hideProration = false,
     isProduct = false,
+    unitRateError,
+    unitRateRequired = false,
   } = props;
   const { t } = useTranslation('msp/service-catalog');
   const { money } = useCurrencyFormat();
@@ -112,18 +117,14 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
   return (
     <Card className={`p-card ${className}`}>
       <div className="space-y-field">
-        <h3 className="text-md font-medium">
-          {t('fixedConfig.title', { defaultValue: 'Fixed price configuration' })}
-        </h3>
 
         {/* Pricing basis is the operator's billing intent: one bundle total
             split across allocations, or a standing quantity billed at a unit
             rate every period. The copy names the quantity source explicitly so
             an allocation is never read as a billable seat count. */}
-        <div data-testid="fixed-pricing-basis">
-          <Label>
-            {t('fixedConfig.pricingBasis.label', { defaultValue: 'How does this service price?' })}
-          </Label>
+        <FormField
+          label={t('fixedConfig.pricingBasis.label', { defaultValue: 'How does this service price?' })}
+        >
           <RadioGroup
             id={`${idPrefix}fixed-pricing-basis`}
             name={`${idPrefix}fixed-pricing-basis`}
@@ -151,23 +152,26 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
               },
             ]}
           />
-        </div>
+        </FormField>
 
         {pricingBasis === 'unit' && (
           <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))] space-y-label">
-            <Label htmlFor={`${idPrefix}fixed-service-unit-rate`}>
-              {t('fixedConfig.fields.unitRate.label', { defaultValue: 'Unit rate' })}
-            </Label>
-            <CurrencyInput
-              id={`${idPrefix}fixed-service-unit-rate`}
-              disabled={disabled}
-              currencyCode={currencyCode}
-              min={0}
-              value={unitRateCents === null ? undefined : unitRateCents / 100}
-              onChange={(rate) =>
-                onConfigurationChange({ base_rate: rate === undefined ? null : Math.round(rate * 100) })
-              }
-            />
+            <FormField
+              label={t('fixedConfig.fields.unitRate.label', { defaultValue: 'Unit rate' })}
+              required={unitRateRequired}
+              error={unitRateError}
+            >
+              <CurrencyInput
+                id={`${idPrefix}fixed-service-unit-rate`}
+                disabled={disabled}
+                currencyCode={currencyCode}
+                min={0}
+                value={unitRateCents === null ? undefined : unitRateCents / 100}
+                onChange={(rate) =>
+                  onConfigurationChange({ base_rate: rate === undefined ? null : Math.round(rate * 100) })
+                }
+              />
+            </FormField>
             <p className="text-sm text-muted-foreground" data-testid="fixed-unit-pricing-summary">
               {unitRateCents == null
                 ? t('fixedConfig.fields.unitRate.help', {
@@ -194,39 +198,40 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
         )}
 
         {!hideProration && (
-        <div className="flex items-center space-x-toolbar pt-2">
+        <FormField
+          layout="inline"
+          label={t('fixedConfig.fields.adjustForPartialPeriods', {
+            defaultValue: 'Adjust for partial periods',
+          })}
+        >
           <Switch
             id={`${idPrefix}fixed-service-enable-proration`}
             checked={enableProration}
             onCheckedChange={handleEnableProrateChange}
             disabled={disabled}
           />
-          <Label htmlFor={`${idPrefix}fixed-service-enable-proration`} className="cursor-pointer">
-            {t('fixedConfig.fields.adjustForPartialPeriods', {
-              defaultValue: 'Adjust for partial periods',
-            })}
-          </Label>
-        </div>
+        </FormField>
         )}
 
         {!hideProration && enableProration && (
           <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))]">
-            <Label htmlFor={`${idPrefix}fixed-service-billing-cycle-alignment`}>
-              {t('fixedConfig.fields.billingCycleAlignment.label', {
+            <FormField
+              label={t('fixedConfig.fields.billingCycleAlignment.label', {
                 defaultValue: 'Billing cycle alignment',
               })}
-            </Label>
-            <CustomSelect
-              id={`${idPrefix}fixed-service-billing-cycle-alignment`}
-              options={alignmentOptions}
-              onValueChange={handleBillingCycleAlignmentChange}
-              value={billingCycleAlignment}
-              placeholder={t('fixedConfig.fields.billingCycleAlignment.placeholder', {
-                defaultValue: 'Select alignment',
-              })}
-              className="w-full"
-              disabled={disabled}
-            />
+            >
+              <CustomSelect
+                id={`${idPrefix}fixed-service-billing-cycle-alignment`}
+                options={alignmentOptions}
+                onValueChange={handleBillingCycleAlignmentChange}
+                value={billingCycleAlignment}
+                placeholder={t('fixedConfig.fields.billingCycleAlignment.placeholder', {
+                  defaultValue: 'Select alignment',
+                })}
+                className="w-full"
+                disabled={disabled}
+              />
+            </FormField>
             <p className="text-sm text-muted-foreground mt-help">
               {t('fixedConfig.fields.billingCycleAlignment.help', {
                 defaultValue:

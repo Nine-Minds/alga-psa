@@ -330,7 +330,7 @@
         }
       },
       "dialog": {
-        "addTitle": "Add new tax region",
+        "addTitle": "New tax region",
         "editTitle": "Edit tax region"
       },
       "actions": {
@@ -435,19 +435,19 @@
         "effective": "Effective: {{rate}}%"
       },
       "dialog": {
-        "addTitle": "Add tax bracket",
+        "addTitle": "New tax bracket",
         "editTitle": "Edit tax bracket",
         "deleteTitle": "Delete tax bracket"
       },
       "fields": {
         "minAmount": {
-          "label": "Min amount *"
+          "label": "Min amount"
         },
         "maxAmount": {
           "label": "Max amount (leave empty for no limit)"
         },
         "rate": {
-          "label": "Rate (%) *"
+          "label": "Rate (%)"
         }
       },
       "actions": {
@@ -491,30 +491,30 @@
         "effective": "Effective: {{rate}}%"
       },
       "dialog": {
-        "addTitle": "Add tax component",
+        "addTitle": "New tax component",
         "editTitle": "Edit tax component",
         "deleteTitle": "Delete tax component"
       },
       "fields": {
         "name": {
-          "label": "Name *",
+          "label": "Name",
           "placeholder": "e.g., Federal tax, State tax"
         },
         "rate": {
-          "label": "Rate (%) *"
+          "label": "Rate (%)"
         },
         "sequence": {
-          "label": "Sequence *"
+          "label": "Sequence"
         },
         "compound": {
           "label": "Compound tax",
           "help": "Calculate on base + previous taxes"
         },
         "startDate": {
-          "label": "Start date (optional)"
+          "label": "Start date"
         },
         "endDate": {
-          "label": "End date (optional)"
+          "label": "End date"
         }
       },
       "dateRange": {
@@ -563,19 +563,19 @@
         "expired": "{{count}} expired"
       },
       "dialog": {
-        "addTitle": "Add tax holiday",
+        "addTitle": "New tax holiday",
         "editTitle": "Edit tax holiday",
         "deleteTitle": "Delete tax holiday"
       },
       "fields": {
         "startDate": {
-          "label": "Start date *"
+          "label": "Start date"
         },
         "endDate": {
-          "label": "End date *"
+          "label": "End date"
         },
         "description": {
-          "label": "Description (optional)",
+          "label": "Description",
           "placeholder": "e.g., Black Friday sale, Government tax holiday"
         }
       },
@@ -657,13 +657,13 @@
   "serviceCategories": {
     "description": "Optional groups for your products. Categories drive the Category column and filter on the Products tab, and are separate from Service types, which are required and used in reporting and time entry.",
     "dialog": {
-      "addTitle": "Add service category",
+      "addTitle": "New service category",
       "editTitle": "Edit service category",
       "deleteTitle": "Delete service category"
     },
     "fields": {
       "categoryName": {
-        "label": "Category name *",
+        "label": "Category name",
         "placeholder": "Enter category name"
       },
       "description": {
@@ -720,17 +720,17 @@
   "serviceTypes": {
     "loading": "Loading service types...",
     "dialog": {
-      "addTitle": "Add custom service type",
+      "addTitle": "New custom service type",
       "editTitle": "Edit custom service type",
       "deleteTitle": "Delete service type"
     },
     "fields": {
       "name": {
-        "label": "Name *",
-        "placeholder": "e.g., Custom support tier *"
+        "label": "Name",
+        "placeholder": "e.g., Custom support tier"
       },
       "description": {
-        "label": "Description (optional)",
+        "label": "Description",
         "placeholder": "Describe this service type"
       },
       "billingMethod": {
@@ -738,7 +738,7 @@
         "placeholder": "Select billing method..."
       },
       "displayOrder": {
-        "label": "Display order *",
+        "label": "Display order",
         "help": "Controls the order in which service types appear in dropdown menus throughout the platform. Lower numbers appear first.",
         "usedOrders": "Used orders: {{orders}}"
       }
@@ -815,7 +815,7 @@
         "placeholder": "Description"
       },
       "pricing": {
-        "label": "Pricing *",
+        "label": "Pricing",
         "primaryRateHelp": "The first currency is the primary rate.",
         "multiCurrencyHelp": "Add prices in multiple currencies. The first currency is the primary rate.",
         "placeholders": {
@@ -834,7 +834,7 @@
         "help": "The measurable unit for billing (e.g., GB, API call, user)"
       },
       "taxRate": {
-        "label": "Tax rate (optional)",
+        "label": "Tax rate",
         "placeholder": "Select tax rate (or leave blank for non-taxable)",
         "loading": "Loading rates..."
       },
@@ -1003,7 +1003,7 @@
   },
   "quickAddService": {
     "dialog": {
-      "title": "Add new service"
+      "title": "New service"
     },
     "actions": {
       "trigger": "New service",
@@ -1014,15 +1014,15 @@
     },
     "fields": {
       "serviceName": {
-        "label": "Service name *",
+        "label": "Service name",
         "placeholder": "Service name"
       },
       "serviceType": {
-        "label": "Service type *",
+        "label": "Service type",
         "placeholder": "Select service type..."
       },
       "billingMethod": {
-        "label": "Billing method *",
+        "label": "Billing method",
         "placeholder": "Select billing method..."
       },
       "description": {
@@ -1030,7 +1030,7 @@
         "placeholder": "Service description"
       },
       "pricing": {
-        "label": "Pricing *",
+        "label": "Pricing",
         "help": "Add prices in multiple currencies. The first currency is the primary rate.",
         "placeholders": {
           "currency": "Currency"
@@ -1048,7 +1048,7 @@
         "help": "The measurable unit for billing (e.g., GB, API call, user)"
       },
       "taxRate": {
-        "label": "Tax rate (optional)",
+        "label": "Tax rate",
         "placeholder": "Select tax rate (optional)",
         "loading": "Loading tax rates...",
         "inherit": "Use tenant default",
@@ -1090,7 +1090,7 @@
   },
   "quickAddProduct": {
     "dialog": {
-      "addTitle": "Add product",
+      "addTitle": "New product",
       "editTitle": "Edit product"
     },
     "actions": {
@@ -1101,10 +1101,10 @@
     },
     "fields": {
       "productName": {
-        "label": "Product name *"
+        "label": "Product name"
       },
       "type": {
-        "label": "Type *",
+        "label": "Type",
         "placeholder": "Select type..."
       },
       "sku": {
@@ -1133,7 +1133,7 @@
         "label": "Billing method"
       },
       "pricing": {
-        "label": "Pricing *",
+        "label": "Pricing",
         "help": "Add prices in multiple currencies. The first currency is the primary rate.",
         "rateType": {
           "rate": "Rate"

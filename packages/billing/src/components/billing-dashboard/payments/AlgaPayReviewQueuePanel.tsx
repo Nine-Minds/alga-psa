@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { AlgapayDiscrepancyConflictKind } from '@alga-psa/db';
@@ -20,6 +20,9 @@ import {
 } from './algaPayFormatting';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 export interface AlgaPayReviewQueuePanelProps {
@@ -352,58 +355,50 @@ export function AlgaPayReviewQueuePanel({
         title={t('payments.reviewQueue.resolveDialogTitle', {
           defaultValue: 'Resolve reconciliation conflict',
         })}
-        className="max-w-md"
+        width="small"
         footer={
-          <div className="flex justify-end gap-toolbar">
-            <Button
-              id="algapay-review-resolve-cancel"
-              type="button"
-              variant="outline"
-              disabled={submitting}
-              onClick={() => setResolveTarget(null)}
-            >
-              {t('payments.refund.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="algapay-review-resolve-confirm"
-              type="button"
-              disabled={submitting || !resolutionNote.trim()}
-              onClick={() => void handleConfirmResolve()}
-            >
-              {submitting
-                ? t('common:actions.saving')
-                : t('payments.reviewQueue.confirmResolve', { defaultValue: 'Mark resolved' })}
-            </Button>
-          </div>
+          <FormActions
+            id="algapay-review-resolve"
+            saveId="algapay-review-resolve-confirm"
+            mode="create"
+            saveLabel={t('payments.reviewQueue.confirmResolve', { defaultValue: 'Mark resolved' })}
+            isSaving={submitting}
+            onCancel={() => setResolveTarget(null)}
+            form="algapay-review-resolve-form"
+          />
         }
       >
-        <DialogContent>
-          <div className="space-y-field">
-            {resolveTarget ? (
-              <p className="text-xs text-[rgb(var(--color-text-700))]">
-                <strong>{conflictKindLabel(resolveTarget.conflictKind, t)}</strong>
-                {resolveTarget.invoiceNumber ? ` · ${resolveTarget.invoiceNumber}` : ''}
-                {resolveTarget.clientName ? ` (${resolveTarget.clientName})` : ''}
-              </p>
-            ) : null}
-            <p className="text-xs text-[rgb(var(--color-text-600))]">
-              {t('payments.reviewQueue.resolveDialogBody', {
-                defaultValue:
-                  'Record how this conflict was reviewed and resolved. Prior history and financial ledger records remain immutable.',
-              })}
+        <Form id="algapay-review-resolve-form" onSubmit={() => void handleConfirmResolve()}>
+          {resolveTarget ? (
+            <p className="text-xs text-[rgb(var(--color-text-700))]">
+              <strong>{conflictKindLabel(resolveTarget.conflictKind, t)}</strong>
+              {resolveTarget.invoiceNumber ? ` · ${resolveTarget.invoiceNumber}` : ''}
+              {resolveTarget.clientName ? ` (${resolveTarget.clientName})` : ''}
             </p>
+          ) : null}
+          <p className="text-xs text-[rgb(var(--color-text-600))]">
+            {t('payments.reviewQueue.resolveDialogBody', {
+              defaultValue:
+                'Record how this conflict was reviewed and resolved. Prior history and financial ledger records remain immutable.',
+            })}
+          </p>
+          <FormField
+            label={t('payments.reviewQueue.resolveNoteLabel', { defaultValue: 'Resolution note' })}
+            required
+            error={!resolutionNote.trim()
+              ? t('common:form.missing.enterResolutionNote', { defaultValue: 'Enter a resolution note.' })
+              : null}
+          >
             <TextArea
               id="algapay-review-resolve-note"
-              label={t('payments.reviewQueue.resolveNoteLabel', { defaultValue: 'Resolution note' })}
               value={resolutionNote}
               onChange={(e) => setResolutionNote(e.target.value)}
               placeholder={t('payments.reviewQueue.resolveNotePlaceholder', {
                 defaultValue: 'e.g. Verified wrong-currency payment refunded in merchant console',
               })}
-              required
             />
-          </div>
-        </DialogContent>
+          </FormField>
+        </Form>
       </Dialog>
     </div>
   );

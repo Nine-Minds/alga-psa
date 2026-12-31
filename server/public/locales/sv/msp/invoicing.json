@@ -549,6 +549,12 @@
     "unknownService": "Debiterbar post",
     "errors": {
       "ticketNotFound": "Det ärendet finns inte längre."
+    },
+    "sections": {
+      "billableTime": "Tidsposter på det här ärendet som ännu inte finns på en faktura.",
+      "fixedFeeServices": "Tjänster med ett fast pris som lagts till i det här ärendet.",
+      "products": "Produkter som lagts till i det här ärendet och ännu inte finns på en faktura.",
+      "existingInvoices": "Fakturor som redan innehåller poster från det här ärendet."
     }
   },
   "draftsTab": {

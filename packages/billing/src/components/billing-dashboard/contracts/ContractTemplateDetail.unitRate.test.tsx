@@ -249,7 +249,7 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     await vi.waitFor(() => expect(document.getElementById('contract-line-rate'), document.body.textContent ?? '').not.toBeNull());
     const input = document.getElementById('contract-line-rate') as HTMLInputElement;
     expect(input.value).toBe('100.00');
-    const wrapper = screen.getByText('Rate').parentElement as HTMLElement;
+    const wrapper = input.closest('[data-form-field]') as HTMLElement;
     expect(wrapper.textContent).toContain('€');
 
     fireEvent.change(input, { target: { value: '200.00' } });

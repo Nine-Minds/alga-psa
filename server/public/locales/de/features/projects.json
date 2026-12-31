@@ -1764,12 +1764,12 @@
       "deposit": "Behandlung der Anzahlung",
       "depositCredit": "Als Gutschrift anrechnen",
       "depositDeduct": "Von der Schlussrechnung abziehen",
-      "cap": "Budgetobergrenze (optional)",
+      "cap": "Budgetobergrenze",
       "noCap": "Keine Obergrenze",
       "invoiceMode": "Rechnungsstellung",
       "standalone": "Eigenständige Projektrechnungen",
       "recurring": "In die wiederkehrende Kundenrechnung aufnehmen",
-      "contract": "Vertrag verknüpfen (optional)",
+      "contract": "Vertrag verknüpfen",
       "noContract": "Kein Vertrag",
       "enabling": "Wird aktiviert...",
       "enabled": "Projektabrechnung aktiviert",
@@ -1827,7 +1827,7 @@
       "totalRecalculated": "Projektsumme anhand des Zeitplans aktualisiert"
     },
     "entry": {
-      "addTitle": "Meilenstein oder Anzahlung hinzufügen",
+      "addTitle": "Neuer Meilenstein oder neue Anzahlung",
       "editTitle": "Planeintrag bearbeiten",
       "description": "Beschreibung",
       "descriptionPlaceholder": "z. B. Erkundung abgeschlossen",

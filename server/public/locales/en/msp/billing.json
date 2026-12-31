@@ -170,14 +170,14 @@
       "noActiveBucketPlans": "No active bucket plans found."
     },
     "dialog": {
-      "addTitle": "Add usage record",
+      "addTitle": "New usage record",
       "editTitle": "Edit usage record",
       "fields": {
         "client": "Client",
         "service": "Service",
         "quantity": "Quantity",
         "usageDate": "Usage date",
-        "comments": "Comments (optional)",
+        "comments": "Comments",
         "contractLine": "Contract line"
       },
       "servicePlaceholder": "Select service"

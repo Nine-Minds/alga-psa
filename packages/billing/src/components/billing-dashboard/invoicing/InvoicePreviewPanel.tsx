@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -27,9 +27,14 @@ import CreditApplicationUI from '../CreditApplicationUI';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import {
@@ -1237,40 +1242,27 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               isOpen={delegateTaxDialogOpen}
               onClose={() => setDelegateTaxDialogOpen(false)}
               title={t('invoicePreview.delegateTaxDialog.title', { defaultValue: 'Use accounting system tax' })}
+              footer={
+                <FormActions
+                  id="delegate-tax"
+                  cancelId="delegate-tax-cancel-button"
+                  saveId="delegate-tax-confirm-button"
+                  mode="create"
+                  saveLabel={t('invoicePreview.delegateTaxDialog.confirm', { defaultValue: 'Switch to accounting system tax' })}
+                  isSaving={delegateTaxLoading}
+                  onCancel={() => setDelegateTaxDialogOpen(false)}
+                  form="delegate-tax-form"
+                />
+              }
             >
-              <div className="space-y-block">
+              <Form id="delegate-tax-form" onSubmit={() => void handleDelegateTaxConfirm()} error={delegateTaxError}>
                 <p className="text-sm text-muted-foreground">
                   {t('invoicePreview.delegateTaxDialog.description', {
                     defaultValue:
                       'The accounting system will calculate tax for this invoice on its next export, and AlgaPSA will then replace the tax and total with that result. Numbers, lines, prices and recorded payments stay as they are.',
                   })}
                 </p>
-                {delegateTaxError && (
-                  <Alert variant="destructive">
-                    <AlertDescription className="text-sm">{delegateTaxError}</AlertDescription>
-                  </Alert>
-                )}
-                <DialogFooter>
-                  <Button
-                    id="delegate-tax-cancel-button"
-                    variant="outline"
-                    onClick={() => setDelegateTaxDialogOpen(false)}
-                    disabled={delegateTaxLoading}
-                  >
-                    {t('invoicePreview.delegateTaxDialog.cancel', { defaultValue: 'Cancel' })}
-                  </Button>
-                  <Button
-                    id="delegate-tax-confirm-button"
-                    variant="default"
-                    onClick={handleDelegateTaxConfirm}
-                    disabled={delegateTaxLoading}
-                  >
-                    {delegateTaxLoading
-                      ? t('invoicePreview.delegateTaxDialog.switching', { defaultValue: 'Switching...' })
-                      : t('invoicePreview.delegateTaxDialog.confirm', { defaultValue: 'Switch to accounting system tax' })}
-                  </Button>
-                </DialogFooter>
-              </div>
+              </Form>
             </Dialog>
 
             <Dialog
@@ -1278,61 +1270,8 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               isOpen={voidDialogOpen}
               onClose={() => setVoidDialogOpen(false)}
               title={t('invoicePreview.voidDialog.title', { defaultValue: 'Void invoice' })}
-            >
-              <div className="space-y-field">
-                <p className="text-sm text-muted-foreground">
-                  {t('invoicePreview.voidDialog.description', {
-                    defaultValue: 'Voiding this invoice is permanent. Please provide a reason.',
-                  })}
-                </p>
-                <textarea
-                  id="void-invoice-reason"
-                  className="w-full rounded border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                  rows={3}
-                  placeholder={t('invoicePreview.voidDialog.reasonPlaceholder', { defaultValue: 'Reason for voiding...' })}
-                  value={voidReason}
-                  onChange={(e) => setVoidReason(e.target.value)}
-                  disabled={voidLoading}
-                />
-                {/* An invoice linked to the accounting system normally carries
-                    its void into those books. A test invoice, or one the
-                    onboarding wizard matched to the wrong remote document,
-                    must not — so unlinking is offered explicitly, to the same
-                    admin-level capability that may change remote records. */}
-                {isInvoiceMappedToAccounting && accountingCapabilities.remoteMutate && (
-                  <div className="space-y-help rounded border border-border p-tile">
-                    <label htmlFor="void-invoice-alga-only" className="flex items-start gap-toolbar text-sm">
-                      <input
-                        id="void-invoice-alga-only"
-                        type="checkbox"
-                        className="mt-1"
-                        checked={voidAlgaOnly}
-                        onChange={(e) => setVoidAlgaOnly(e.target.checked)}
-                        disabled={voidLoading}
-                      />
-                      <span>
-                        {t('invoicePreview.voidDialog.algaOnly', {
-                          defaultValue: 'Void in AlgaPSA only (unlink from {{provider}})',
-                          provider: syncProviderLabel,
-                        })}
-                      </span>
-                    </label>
-                    {voidAlgaOnly && (
-                      <p className="text-xs text-muted-foreground" id="void-invoice-alga-only-warning">
-                        {t('invoicePreview.voidDialog.algaOnlyWarning', {
-                          defaultValue: 'The {{provider}} document is left exactly as it is and this invoice is unlinked from it, so AlgaPSA and {{provider}} will disagree about it.',
-                          provider: syncProviderLabel,
-                        })}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {voidError && (
-                  <Alert variant="destructive">
-                    <AlertDescription className="text-sm">{voidError}</AlertDescription>
-                  </Alert>
-                )}
-                <DialogFooter>
+              footer={
+                <>
                   <Button
                     id="void-invoice-cancel-button"
                     variant="outline"
@@ -1344,15 +1283,63 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   <Button
                     id="void-invoice-confirm-button"
                     variant="destructive"
-                    onClick={handleVoidConfirm}
-                    disabled={voidLoading || !voidReason.trim()}
+                    type="submit"
+                    form="void-invoice-form"
+                    disabled={voidLoading}
                   >
                     {voidLoading
                       ? t('invoicePreview.voidDialog.voiding', { defaultValue: 'Voiding...' })
                       : t('invoicePreview.voidDialog.confirm', { defaultValue: 'Void invoice' })}
                   </Button>
-                </DialogFooter>
-              </div>
+                </>
+              }
+            >
+              <Form id="void-invoice-form" onSubmit={() => void handleVoidConfirm()} error={voidError}>
+                <p className="text-sm text-muted-foreground">
+                  {t('invoicePreview.voidDialog.description', {
+                    defaultValue: 'Voiding this invoice is permanent. Please provide a reason.',
+                  })}
+                </p>
+                <FormField
+                  label={t('common:form.label.reason', { defaultValue: 'Reason' })}
+                  required
+                  error={voidReason.trim() ? null : t('common:form.missing.enterReason', { defaultValue: 'Enter a reason.' })}
+                >
+                  <TextArea
+                    id="void-invoice-reason"
+                    rows={3}
+                    placeholder={t('invoicePreview.voidDialog.reasonPlaceholder', { defaultValue: 'Reason for voiding...' })}
+                    value={voidReason}
+                    onChange={(e) => setVoidReason(e.target.value)}
+                    disabled={voidLoading}
+                  />
+                </FormField>
+                {/* An invoice linked to the accounting system normally carries
+                  its void into those books. A test invoice, or one the
+                  onboarding wizard matched to the wrong remote document,
+                  must not — so unlinking is offered explicitly, to the same
+                  admin-level capability that may change remote records. */}
+                {isInvoiceMappedToAccounting && accountingCapabilities.remoteMutate && (
+                  <FormField
+                    layout="inline"
+                    label={t('invoicePreview.voidDialog.algaOnly', {
+                      defaultValue: 'Void in AlgaPSA only (unlink from {{provider}})',
+                      provider: syncProviderLabel,
+                    })}
+                    warnings={voidAlgaOnly ? [t('invoicePreview.voidDialog.algaOnlyWarning', {
+                      defaultValue: 'The {{provider}} document is left exactly as it is and this invoice is unlinked from it, so AlgaPSA and {{provider}} will disagree about it.',
+                      provider: syncProviderLabel,
+                    })] : []}
+                  >
+                    <Checkbox
+                      id="void-invoice-alga-only"
+                      checked={voidAlgaOnly}
+                      onChange={(e) => setVoidAlgaOnly(e.target.checked)}
+                      disabled={voidLoading}
+                    />
+                  </FormField>
+                )}
+              </Form>
             </Dialog>
 
             <div className="mb-block max-h-[80vh] overflow-y-auto overflow-x-auto">

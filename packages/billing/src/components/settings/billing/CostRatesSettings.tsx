@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -8,13 +8,15 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Label } from '@alga-psa/ui/components/Label';
 import { SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -453,27 +455,29 @@ export default function CostRatesSettings(): React.JSX.Element {
         onClose={() => setIsRateDialogOpen(false)}
         title={t('costRates.dialog.title', { defaultValue: 'Cost rate' })}
         draggable={false}
-        footer={(
+        footer={
           <FormActions
             id="cost-rate"
             cancelId="cancel-cost-rate"
             saveId="save-cost-rate"
             mode={form.rateId ? 'edit' : 'create'}
             isSaving={saving}
-            saveDisabled={!form.userId || !form.costRate || !form.effectiveFrom}
             onCancel={() => setIsRateDialogOpen(false)}
-            onSave={submitRate}
+            form="cost-rate-editor-form"
           />
-        )}
+        }
       >
-        <DialogContent className="space-y-field">
+        <Form id="cost-rate-editor-form" onSubmit={() => void submitRate()}>
           <DialogDescription>
             {t('costRates.dialog.description', {
               defaultValue: 'Enter fully burdened hourly labor cost in the tenant default currency.',
             })}
           </DialogDescription>
-          <div className="space-y-label">
-            <Label htmlFor="cost-rate-user">{t('costRates.fields.user.label', { defaultValue: 'User' })}</Label>
+          <FormField
+            label={t('costRates.fields.user.label', { defaultValue: 'User' })}
+            required
+            error={!form.userId ? t('common:form.missing.selectUser', { defaultValue: 'Select a user.' }) : null}
+          >
             <CustomSelect
               id="cost-rate-user"
               options={[
@@ -484,10 +488,15 @@ export default function CostRatesSettings(): React.JSX.Element {
               disabled={Boolean(form.rateId)}
               onValueChange={(value) => updateForm('userId', value)}
             />
-          </div>
-          <div className="grid gap-field md:grid-cols-3">
-            <div className="space-y-label">
-              <Label htmlFor="cost-rate-amount">{t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' })}</Label>
+          </FormField>
+          <FormRow columns={3}>
+            <FormField
+              label={t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' })}
+              required
+              error={!form.costRate
+                ? t('common:form.missing.enterHourlyCost', { defaultValue: 'Enter an hourly cost.' })
+                : null}
+            >
               <CurrencyInput
                 id="cost-rate-amount"
                 currencyCode={currencyCode}
@@ -495,30 +504,30 @@ export default function CostRatesSettings(): React.JSX.Element {
                 value={textToNumber(form.costRate)}
                 onChange={(rate) => updateForm('costRate', numberToText(rate))}
               />
-            </div>
-            <div className="space-y-label">
-              <Label htmlFor="cost-rate-effective-from">{t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' })}</Label>
+            </FormField>
+            <FormField
+              label={t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' })}
+              required
+              error={!form.effectiveFrom
+                ? t('common:form.missing.selectEffectiveFrom', { defaultValue: 'Select the date it takes effect.' })
+                : null}
+            >
               <DatePicker
                 id="cost-rate-effective-from"
-                label={t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' })}
                 value={dateFromString(form.effectiveFrom)}
                 onChange={(date) => updateForm('effectiveFrom', dateToString(date))}
-                className="w-full"
               />
-            </div>
-            <div className="space-y-label">
-              <Label htmlFor="cost-rate-effective-to">{t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' })}</Label>
+            </FormField>
+            <FormField label={t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' })}>
               <DatePicker
                 id="cost-rate-effective-to"
-                label={t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' })}
                 clearable
                 value={dateFromString(form.effectiveTo)}
                 onChange={(date) => updateForm('effectiveTo', dateToString(date))}
-                className="w-full"
               />
-            </div>
-          </div>
-        </DialogContent>
+            </FormField>
+          </FormRow>
+        </Form>
       </Dialog>
 
       <Dialog
@@ -527,28 +536,30 @@ export default function CostRatesSettings(): React.JSX.Element {
         onClose={() => setIsWarningDialogOpen(false)}
         title={t('costRates.warning.title', { defaultValue: 'Worked time exists in this range' })}
         draggable={false}
-        footer={(
-          <>
-            <Button id="cancel-cost-rate-warning" variant="outline" onClick={() => setIsWarningDialogOpen(false)}>
-              {t('costRates.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="confirm-cost-rate-warning" onClick={confirmPendingOperation} disabled={saving}>
-              {t('costRates.actions.continue', { defaultValue: 'Continue' })}
-            </Button>
-          </>
-        )}
+        footer={
+          <FormActions
+            id="cost-rate-worked-time-warning"
+            cancelId="cancel-cost-rate-warning"
+            saveId="confirm-cost-rate-warning"
+            mode="create"
+            saveLabel={t('costRates.actions.continue', { defaultValue: 'Continue' })}
+            isSaving={saving}
+            onCancel={() => setIsWarningDialogOpen(false)}
+            form="cost-rate-worked-time-warning-form"
+          />
+        }
       >
-        <DialogContent>
+        <Form id="cost-rate-worked-time-warning-form" onSubmit={() => void confirmPendingOperation()}>
           <DialogDescription>
             {t('costRates.warning.description', {
               defaultValue: 'Changing this rate will change historical profitability for time entries in its effective date range.',
             })}
           </DialogDescription>
-          <div className="mt-block flex items-start gap-toolbar rounded-md border border-amber-300 bg-amber-50 p-tile text-sm text-amber-900">
+          <div className="flex items-start gap-toolbar rounded-md border border-amber-300 bg-amber-50 p-tile text-sm text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{t('costRates.warning.body', { defaultValue: 'Continue only when this is an intentional correction.' })}</span>
           </div>
-        </DialogContent>
+        </Form>
       </Dialog>
     </SettingsSections>
   );

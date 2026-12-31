@@ -43,12 +43,12 @@
     "expiringSoon": "Läuft in {{count}} Tagen ab"
   },
   "sell": {
-    "expirationLabel": "Ablaufdatum (optional)",
+    "expirationLabel": "Ablaufdatum",
     "hoursLabel": "Stunden",
     "hoursRequired": "Geben Sie die Stundenzahl ein.",
     "invoiceError": "Die Rechnung für den Blockkauf konnte nicht erstellt werden.",
     "noServices": "Keine Dienste verfügbar",
-    "notesLabel": "Notizen (optional)",
+    "notesLabel": "Notizen",
     "rateLabel": "Stundensatz ({{currency}})",
     "rateRequired": "Geben Sie einen gültigen Stundensatz ein.",
     "scopeLabel": "Umfang – Dienste, die dieser Block abdeckt (leer = alle Leistungen)",

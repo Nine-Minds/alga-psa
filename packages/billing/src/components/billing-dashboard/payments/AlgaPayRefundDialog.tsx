@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { refundAlgaPayPaymentAction } from '../../../actions/algapayOperationsActions';
 import type { AlgaPayRefundablePaymentView } from '../../../services/algapay/operationsReadModel';
@@ -101,17 +102,9 @@ export function AlgaPayRefundDialog({
     parsedMinor !== null &&
     parsedMinor > selectedPayment.remainingRefundableMinor;
 
-  const canSubmit =
-    !submitting &&
-    selectedPayment !== null &&
-    parsedMinor !== null &&
-    parsedMinor > 0 &&
-    !amountExceedsRemaining &&
-    reason.trim().length > 0;
-
   const handleSubmit = async (event?: React.FormEvent) => {
     event?.preventDefault();
-    if (!selectedPayment || parsedMinor === null || !canSubmit) return;
+    if (!selectedPayment || parsedMinor === null) return;
 
     setSubmitting(true);
     setErrorText(null);
@@ -162,9 +155,9 @@ export function AlgaPayRefundDialog({
         onClose();
       }}
       title={t('payments.refund.title', { defaultValue: 'Issue AlgaPay refund' })}
-      className="max-w-lg"
+      width="small"
       footer={
-        <div className="flex justify-end gap-toolbar">
+        <>
           <Button
             id={`${idPrefix}-cancel-button`}
             type="button"
@@ -176,88 +169,81 @@ export function AlgaPayRefundDialog({
           </Button>
           <Button
             id={`${idPrefix}-confirm-button`}
-            type="button"
+            disabled={submitting}
             variant="destructive"
-            disabled={!canSubmit}
-            onClick={() => {
-              const form = document.getElementById(formId) as HTMLFormElement | null;
-              if (form) {
-                form.requestSubmit();
-              } else {
-                void handleSubmit();
-              }
-            }}
+
+            type="submit"
+            form={formId}
           >
             {submitting
               ? t('payments.refund.submitting', { defaultValue: 'Submitting refund...' })
               : t('payments.refund.confirm', { defaultValue: 'Confirm refund' })}
           </Button>
-        </div>
+        </>
       }
     >
-      <DialogContent>
-        <form id={formId} onSubmit={(e) => void handleSubmit(e)} className="space-y-field">
-          <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-xs text-[rgb(var(--color-text-600))]">
-            <div className="flex flex-wrap items-center justify-between gap-toolbar">
-              <span className="font-semibold text-[rgb(var(--color-text-900))]">
-                {invoiceNumber}
-                {clientName ? ` · ${clientName}` : ''}
-              </span>
-              {selectedPayment ? (
-                <span>
-                  {t('payments.refund.remainingLabel', { defaultValue: 'Remaining refundable:' })}{' '}
-                  <strong className="text-[rgb(var(--color-text-900))]">
-                    {formatMinorAmount(
-                      selectedPayment.remainingRefundableMinor,
-                      selectedPayment.currencyCode,
-                      locale,
-                    )}
-                  </strong>
-                </span>
-              ) : null}
-            </div>
+      <Form id={formId} onSubmit={(e) => void handleSubmit(e)} error={errorText}>
+        <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-xs text-[rgb(var(--color-text-600))]">
+          <div className="flex flex-wrap items-center justify-between gap-toolbar">
+            <span className="font-semibold text-[rgb(var(--color-text-900))]">
+              {invoiceNumber}
+              {clientName ? ` · ${clientName}` : ''}
+            </span>
             {selectedPayment ? (
-              <div className="mt-1 flex flex-wrap gap-x-block gap-y-1">
-                <span>
-                  {t('payments.refund.originalGross', { defaultValue: 'Original payment:' })}{' '}
+              <span>
+                {t('payments.refund.remainingLabel', { defaultValue: 'Remaining refundable:' })}{' '}
+                <strong className="text-[rgb(var(--color-text-900))]">
                   {formatMinorAmount(
-                    selectedPayment.grossAmountMinor,
+                    selectedPayment.remainingRefundableMinor,
+                    selectedPayment.currencyCode,
+                    locale,
+                  )}
+                </strong>
+              </span>
+            ) : null}
+          </div>
+          {selectedPayment ? (
+            <div className="mt-1 flex flex-wrap gap-x-block gap-y-1">
+              <span>
+                {t('payments.refund.originalGross', { defaultValue: 'Original payment:' })}{' '}
+                {formatMinorAmount(
+                  selectedPayment.grossAmountMinor,
+                  selectedPayment.currencyCode,
+                  locale,
+                )}
+              </span>
+              {selectedPayment.alreadyRefundedOrReversedMinor > 0 ? (
+                <span>
+                  {t('payments.refund.alreadyRefunded', { defaultValue: 'Already refunded/reversed:' })}{' '}
+                  {formatMinorAmount(
+                    selectedPayment.alreadyRefundedOrReversedMinor,
                     selectedPayment.currencyCode,
                     locale,
                   )}
                 </span>
-                {selectedPayment.alreadyRefundedOrReversedMinor > 0 ? (
-                  <span>
-                    {t('payments.refund.alreadyRefunded', { defaultValue: 'Already refunded/reversed:' })}{' '}
-                    {formatMinorAmount(
-                      selectedPayment.alreadyRefundedOrReversedMinor,
-                      selectedPayment.currencyCode,
-                      locale,
-                    )}
-                  </span>
-                ) : null}
-                {selectedPayment.pendingRefundMinor > 0 ? (
-                  <span>
-                    {t('payments.refund.pendingRefund', { defaultValue: 'Pending refund:' })}{' '}
-                    {formatMinorAmount(
-                      selectedPayment.pendingRefundMinor,
-                      selectedPayment.currencyCode,
-                      locale,
-                    )}
-                  </span>
-                ) : null}
+              ) : null}
+              {selectedPayment.pendingRefundMinor > 0 ? (
                 <span>
-                  {t('payments.refund.paymentRef', { defaultValue: 'Reference:' })}{' '}
-                  {selectedPayment.paymentId}
+                  {t('payments.refund.pendingRefund', { defaultValue: 'Pending refund:' })}{' '}
+                  {formatMinorAmount(
+                    selectedPayment.pendingRefundMinor,
+                    selectedPayment.currencyCode,
+                    locale,
+                  )}
                 </span>
-              </div>
-            ) : null}
-          </div>
+              ) : null}
+              <span>
+                {t('payments.refund.paymentRef', { defaultValue: 'Reference:' })}{' '}
+                {selectedPayment.paymentId}
+              </span>
+            </div>
+          ) : null}
+        </div>
 
-          {eligiblePayments.length > 1 ? (
+        {eligiblePayments.length > 1 ? (
+          <FormField label={t('payments.refund.paymentSelectLabel', { defaultValue: 'Settled payment' })}>
             <CustomSelect
               id={`${idPrefix}-payment-select`}
-              label={t('payments.refund.paymentSelectLabel', { defaultValue: 'Settled payment' })}
               value={selectedPayment?.paymentId ?? ''}
               onValueChange={handleSelectPayment}
               options={eligiblePayments.map((p) => ({
@@ -269,58 +255,63 @@ export function AlgaPayRefundDialog({
                 }),
               }))}
             />
-          ) : null}
+          </FormField>
+        ) : null}
 
-          {selectedPayment ? (
-            <div className="space-y-fact">
-              <div className="flex items-end gap-toolbar">
-                <div className="flex-1">
-                  <CurrencyInput
-                    id={`${idPrefix}-amount-input`}
-                    label={t('payments.refund.amountLabel', {
-                      currency: selectedPayment.currencyCode,
-                      defaultValue: `Refund amount (${selectedPayment.currencyCode})`,
-                    })}
-                    required
-                    currencyCode={selectedPayment.currencyCode}
-                    min={0}
-                    value={textToNumber(amountInput)}
-                    onChange={(amount) => {
-                      setAmountInput(numberToText(amount));
-                      setErrorText(null);
-                    }}
-                  />
-                </div>
-                <Button
-                  id={`${idPrefix}-full-amount-button`}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setAmountInput(
-                      formatMinorToMajorInput(
-                        selectedPayment.remainingRefundableMinor,
-                        selectedPayment.currencyCode,
-                      ),
-                    )
-                  }
-                >
-                  {t('payments.refund.fullAmount', { defaultValue: 'Full remaining' })}
-                </Button>
-              </div>
-              {amountExceedsRemaining ? (
-                <p className="text-xs text-[rgb(var(--badge-error-text))]">
-                  {t('payments.refund.exceedsRemaining', {
-                    defaultValue: 'Amount exceeds the remaining refundable balance.',
-                  })}
-                </p>
-              ) : null}
+        {selectedPayment ? (
+          <FormField
+            label={t('payments.refund.amountLabel', {
+              currency: selectedPayment.currencyCode,
+              defaultValue: `Refund amount (${selectedPayment.currencyCode})`,
+            })}
+            required
+            error={parsedMinor === null || parsedMinor <= 0
+              ? t('common:form.missing.enterAmount', { defaultValue: 'Enter an amount.' })
+              : amountExceedsRemaining
+                ? t('payments.refund.exceedsRemaining', { defaultValue: 'Amount exceeds the remaining refundable balance.' })
+                : null}
+          >
+            <div className="flex gap-toolbar">
+              <CurrencyInput
+                containerClassName="flex-1"
+                id={`${idPrefix}-amount-input`}
+                currencyCode={selectedPayment.currencyCode}
+                min={0}
+                value={textToNumber(amountInput)}
+                onChange={(amount) => {
+                  setAmountInput(numberToText(amount));
+                  setErrorText(null);
+                }}
+              />
+              <Button
+                id={`${idPrefix}-full-amount-button`}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setAmountInput(
+                    formatMinorToMajorInput(
+                      selectedPayment.remainingRefundableMinor,
+                      selectedPayment.currencyCode,
+                    ),
+                  )
+                }
+              >
+                {t('payments.refund.fullAmount', { defaultValue: 'Full remaining' })}
+              </Button>
             </div>
-          ) : null}
+          </FormField>
+        ) : null}
 
+        <FormField
+          label={t('payments.refund.reasonLabel', { defaultValue: 'Reason (audited)' })}
+          required
+          error={reason.trim().length === 0
+            ? t('common:form.missing.enterReason', { defaultValue: 'Enter a reason.' })
+            : null}
+        >
           <TextArea
             id={`${idPrefix}-reason-input`}
-            label={t('payments.refund.reasonLabel', { defaultValue: 'Reason (audited)' })}
             value={reason}
             onChange={(e) => {
               setReason(e.target.value);
@@ -329,23 +320,17 @@ export function AlgaPayRefundDialog({
             placeholder={t('payments.refund.reasonPlaceholder', {
               defaultValue: 'e.g. Partial SLA credit approved for client',
             })}
-            required
           />
+        </FormField>
 
-          <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('payments.refund.ledgerNotice', {
-              defaultValue:
-                'Original payment records are preserved. An offsetting refund entry is posted once AlgaPay confirms settlement.',
-            })}
-          </p>
+        <p className="text-xs text-[rgb(var(--color-text-500))]">
+          {t('payments.refund.ledgerNotice', {
+            defaultValue:
+              'Original payment records are preserved. An offsetting refund entry is posted once AlgaPay confirms settlement.',
+          })}
+        </p>
 
-          {errorText ? (
-            <Alert variant="destructive" id={`${idPrefix}-error-alert`}>
-              <AlertDescription className="text-xs">{errorText}</AlertDescription>
-            </Alert>
-          ) : null}
-        </form>
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

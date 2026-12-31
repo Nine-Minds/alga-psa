@@ -346,9 +346,9 @@ describe('quick invoice fixed-fee selection', () => {
     expect(screen.getByText('USD 60')).toBeInTheDocument();
     const feeCheckbox = document.getElementById('quick-invoice-fixed-fee-fee-1');
     expect(feeCheckbox).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'quickInvoice.create' }));
-    await waitFor(() => expect(state.invoice.generate).toHaveBeenCalledWith({
-      ticketId: 'ticket-1', timeEntryIds: [], materialIds: ['material-1'], fixedFeeIds: ['fee-1'],
+    fireEvent.click(document.querySelector('[id$="-quick-invoice-create-button"]')!);
+        await waitFor(() => expect(state.invoice.generate).toHaveBeenCalledWith({
+          ticketId: 'ticket-1', timeEntryIds: [], materialIds: ['material-1'], fixedFeeIds: ['fee-1'],
       sourceVersions: { 'material-1': 'material-v1', 'fee-1': 'fee-v1' },
     }));
     expect(await screen.findByRole('button', { name: /quickInvoice.viewInvoice/ })).toBeInTheDocument();

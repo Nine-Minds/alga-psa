@@ -215,7 +215,7 @@
       "updatePreset": "Zaktualizuj ustawienie wstępne linii kontraktu"
     },
     "basics": {
-      "billingFrequencyLabel": "Częstotliwość rozliczeń *",
+      "billingFrequencyLabel": "Częstotliwość rozliczeń",
       "billingFrequencyPlaceholder": "Wybierz częstotliwość rozliczeń",
       "billingTiming": {
         "options": {
@@ -223,11 +223,11 @@
           "arrears": "Zaległości - faktura po zamknięciu okresu"
         }
       },
-      "billingTimingLabel": "Termin rozliczenia *",
+      "billingTimingLabel": "Termin rozliczenia",
       "billingTimingPlaceholder": "Wybierz termin rozliczenia",
       "description": "Utwórz szablon wielokrotnego użytku, który można szybko dodać do umów lub szablonów umów. Zdefiniuj model rozliczeń, usługi i stawki domyślne, które zostaną skopiowane w przypadku użycia tego ustawienia wstępnego.",
       "heading": "Podstawy gotowych linii kontraktowych",
-      "nameLabel": "Nazwa ustawienia linii kontraktu *",
+      "nameLabel": "Nazwa ustawienia linii kontraktu",
       "namePlaceholder": "np. Zarządzane wsparcie — złoto"
     },
     "billingModel": {
@@ -246,7 +246,7 @@
         }
       },
       "description": "Wybierz sposób rozliczeń pasujący do tej oferty. Usługi i nakładki można dołączać po utworzeniu linii.",
-      "heading": "Wybierz model rozliczeń *",
+      "heading": "Wybierz model rozliczeń",
       "timingHelp": {
         "fixed": "Rozliczenie zaliczkowe fakturuje nadchodzący okres na początku cyklu.",
         "nonFixed": "Linie godzinowe i oparte na wykorzystaniu zawsze są rozliczane z dołu."
@@ -265,7 +265,7 @@
       "alertBody": "Stawką bazową linii kontraktu jest kwota rachunku. Tutaj możesz także załączyć produkty; ilości produktów są fakturowane jako jednostki, natomiast ilości usług z opłatą stałą służą wyłącznie do alokacji podatku.",
       "alertTitle": "Usługi z opłatą stałą:",
       "baseRateHelp": "Sugerowana opłata cykliczna za wszystkie usługi stałe. Można go zastąpić podczas dodawania tego ustawienia wstępnego do kontraktu.",
-      "baseRateLabel": "Cykliczna stawka podstawowa (opcjonalnie)",
+      "baseRateLabel": "Cykliczna stawka podstawowa",
       "description": "Skonfiguruj usługi rozliczane według stałej, cyklicznej stawki, niezależnie od wykorzystania.",
       "emptyState": "Nie dodano jeszcze żadnych pozycji z opłatami stałymi. Kliknij „Dodaj element” powyżej, aby rozpocząć.",
       "heading": "Usługi z opłatą stałą",
@@ -296,7 +296,7 @@
       "servicesHeading": "Usługi godzinowe"
     },
     "title": {
-      "add": "Dodaj ustawienie wstępne linii kontraktu",
+      "add": "Nowe ustawienie wstępne linii kontraktu",
       "edit": "Edytuj ustawienie wstępne linii kontraktu"
     },
     "usage": {
@@ -360,7 +360,7 @@
       "helperText": "Pozostaw puste, aby użyć ceny katalogowej produktu w walucie kontraktu.",
       "labels": {
         "quantity": "Ilość",
-        "unitPriceOverrideOptional": "Zastąpienie ceny jednostkowej (opcjonalnie)"
+        "unitPriceOverrideOptional": "Zastąpienie ceny jednostkowej"
       }
     },
     "hourlyConfig": {

@@ -36,17 +36,17 @@
     "dialog": {
       "fields": {
         "description": "Opis",
-        "startDate": "Data rozpoczęcia *",
-        "endDate": "Data zakończenia (opcjonalnie)",
+        "startDate": "Data rozpoczęcia",
+        "endDate": "Data zakończenia",
         "region": "Region podatkowy *",
-        "percentage": "Procent podatku *",
+        "percentage": "Procent podatku",
         "active": "Aktywna"
       },
       "placeholders": {
         "loadingRegions": "Ładowanie regionów...",
         "selectRegion": "Wybierz region podatkowy"
       },
-      "addTitle": "Dodaj nową stawkę podatku",
+      "addTitle": "Nowa stawka podatku",
       "editTitle": "Edytuj stawkę podatku",
       "description": "Wprowadź szczegóły stawki podatku.",
       "activeHint": "Nieaktywne stawki są pomijane przy naliczaniu podatku na fakturach.",

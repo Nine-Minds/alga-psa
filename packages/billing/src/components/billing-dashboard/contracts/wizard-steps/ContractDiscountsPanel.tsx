@@ -11,6 +11,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { validateDiscountInput } from '../../../../lib/billing/discountAuthoring';
 
@@ -149,22 +150,17 @@ export function ContractDiscountsPanel({
       ))}
 
       <div className="grid gap-field md:grid-cols-2">
-        <Input
-          id="wizard-discount-name"
-          label={t('contractDiscounts.fields.name', { defaultValue: 'Name' })}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder={t('contractDiscounts.fields.namePlaceholder', {
-            defaultValue: 'e.g. Loyalty 10%',
-          })}
-        />
-        <div>
-          <label
-            htmlFor="wizard-discount-kind"
-            className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
-          >
-            {t('contractDiscounts.fields.type', { defaultValue: 'Type' })}
-          </label>
+        <FormField label={t('contractDiscounts.fields.name', { defaultValue: 'Name' })}>
+          <Input
+            id="wizard-discount-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder={t('contractDiscounts.fields.namePlaceholder', {
+              defaultValue: 'e.g. Loyalty 10%',
+            })}
+          />
+        </FormField>
+        <FormField label={t('contractDiscounts.fields.type', { defaultValue: 'Type' })}>
           <CustomSelect
             id="wizard-discount-kind"
             value={kind}
@@ -180,40 +176,44 @@ export function ContractDiscountsPanel({
               },
             ]}
           />
-        </div>
+        </FormField>
         {kind === 'percentage' ? (
-          <NumericInput
-            id="wizard-discount-value"
-            label={t('contractDiscounts.fields.percentValue', { defaultValue: 'Percent (0–100)' })}
-            min={0}
-            max={100}
-            value={textToNumber(value)}
-            onChange={(percent) => setValue(numberToText(percent))}
-          />
+          <FormField label={t('contractDiscounts.fields.percentValue', { defaultValue: 'Percent (0–100)' })}>
+            <NumericInput
+              id="wizard-discount-value"
+              min={0}
+              max={100}
+              value={textToNumber(value)}
+              onChange={(percent) => setValue(numberToText(percent))}
+            />
+          </FormField>
         ) : (
-          <CurrencyInput
-            id="wizard-discount-value"
-            label={t('contractDiscounts.fields.fixedValue', { defaultValue: 'Amount' })}
-            currencyCode={currencyCode || 'USD'}
-            min={0}
-            value={textToNumber(value)}
-            onChange={(amount) => setValue(numberToText(amount))}
-          />
+          <FormField label={t('contractDiscounts.fields.fixedValue', { defaultValue: 'Amount' })}>
+            <CurrencyInput
+              id="wizard-discount-value"
+              currencyCode={currencyCode || 'USD'}
+              min={0}
+              value={textToNumber(value)}
+              onChange={(amount) => setValue(numberToText(amount))}
+            />
+          </FormField>
         )}
-        <Input
-          id="wizard-discount-start-date"
-          label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}
-          type="date"
-          value={startDate}
-          onChange={(event) => setStartDate(event.target.value)}
-        />
-        <Input
-          id="wizard-discount-end-date"
-          label={t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}
-          type="date"
-          value={endDate}
-          onChange={(event) => setEndDate(event.target.value)}
-        />
+        <FormField label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}>
+          <Input
+            id="wizard-discount-start-date"
+            type="date"
+            value={startDate}
+            onChange={(event) => setStartDate(event.target.value)}
+          />
+        </FormField>
+        <FormField label={t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}>
+          <Input
+            id="wizard-discount-end-date"
+            type="date"
+            value={endDate}
+            onChange={(event) => setEndDate(event.target.value)}
+          />
+        </FormField>
       </div>
 
       {error && (

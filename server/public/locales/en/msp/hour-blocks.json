@@ -43,12 +43,12 @@
     "expiringSoon": "Expires in {{count}} days"
   },
   "sell": {
-    "expirationLabel": "Expiration (optional)",
+    "expirationLabel": "Expiration",
     "hoursLabel": "Hours",
     "hoursRequired": "Enter the number of hours.",
     "invoiceError": "Could not create the block purchase invoice.",
     "noServices": "No services available",
-    "notesLabel": "Notes (optional)",
+    "notesLabel": "Notes",
     "rateLabel": "Rate per hour ({{currency}})",
     "rateRequired": "Enter a valid rate.",
     "scopeLabel": "Scope — services this block covers (empty = all labor)",

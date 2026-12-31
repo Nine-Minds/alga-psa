@@ -170,14 +170,14 @@
       "noActiveBucketPlans": "Aucun forfait d'heures actif trouvé."
     },
     "dialog": {
-      "addTitle": "Ajouter un enregistrement d'utilisation",
+      "addTitle": "Nouvel enregistrement d'utilisation",
       "editTitle": "Modifier l'enregistrement d'utilisation",
       "fields": {
         "client": "Client",
         "service": "Service",
         "quantity": "Quantité",
         "usageDate": "Date d'utilisation",
-        "comments": "Commentaires (facultatif)",
+        "comments": "Commentaires",
         "contractLine": "Ligne de contrat"
       },
       "servicePlaceholder": "Sélectionnez une prestation"

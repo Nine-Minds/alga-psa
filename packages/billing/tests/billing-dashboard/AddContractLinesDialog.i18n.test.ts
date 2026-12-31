@@ -52,16 +52,12 @@ describe('AddContractLinesDialog i18n wiring contract', () => {
       'addLines.loading',
       'addLines.empty.noneAvailable',
       'addLines.empty.noMatches',
-      'addLines.actions.adding',
-      'addLines.actions.addSingle',
-      'addLines.actions.addPlural',
       'addLines.selection.selectPreset',
       'addLines.selection.deselectPreset',
       'addLines.selection.selectedSingle',
       'addLines.selection.selectedPlural',
       'addLines.serviceCountSingle',
       'addLines.serviceCountPlural',
-      'common.actions.cancel',
     ];
 
     for (const key of keyChecks) {

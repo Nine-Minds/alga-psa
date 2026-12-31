@@ -36,17 +36,17 @@
     "dialog": {
       "fields": {
         "description": "Descripción",
-        "startDate": "Fecha de inicio *",
-        "endDate": "Fecha de finalización (opcional)",
+        "startDate": "Fecha de inicio",
+        "endDate": "Fecha de finalización",
         "region": "Región fiscal *",
-        "percentage": "Porcentaje de impuestos *",
+        "percentage": "Porcentaje de impuestos",
         "active": "Activa"
       },
       "placeholders": {
         "loadingRegions": "Cargando regiones...",
         "selectRegion": "Seleccionar región fiscal"
       },
-      "addTitle": "Agregar nueva tasa impositiva",
+      "addTitle": "Nueva tasa impositiva",
       "editTitle": "Editar tasa impositiva",
       "description": "Introduzca los detalles de la tasa impositiva.",
       "activeHint": "Las tasas inactivas se ignoran al calcular los impuestos de las facturas.",

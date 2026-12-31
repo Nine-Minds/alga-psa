@@ -37,8 +37,6 @@ describe('Contract line/plan rate dialogs i18n wiring contract', () => {
       'contractLineRate.title',
       'contractLineRate.fields.rate',
       'contractLineRate.validation.validRateRequired',
-      'contractLineRate.actions.cancel',
-      'contractLineRate.actions.saveRate',
     ];
 
     for (const key of keyChecks) {

@@ -1,14 +1,13 @@
 'use client'
 
 import React, { useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { AlertCircle } from 'lucide-react';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Switch } from '@alga-psa/ui/components/Switch';
 import { currencyFractionDigits } from '@alga-psa/core';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BillingTimingField } from './BillingTimingField';
@@ -113,8 +112,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
         defaultValue: 'Edit contract line: {{name}}',
         name: line.contract_line_name ?? t('contractLineEdit.values.unnamedLine', { defaultValue: 'Unnamed line' }),
       })}
-      className="max-w-md"
-      footer={(
+      footer={
         <FormActions
           id="edit-line"
           cancelId="cancel-edit-line-btn"
@@ -122,129 +120,93 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
           mode="edit"
           isSaving={isSaving}
           onCancel={onClose}
-          onSave={() => (document.getElementById('contract-line-edit-form') as HTMLFormElement | null)?.requestSubmit()}
+          form="contract-line-edit-form"
         />
-      )}
+      }
     >
-      <DialogContent>
-        <form id="contract-line-edit-form" onSubmit={handleSubmit} className="space-y-field">
-          {error && (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+      <Form id="contract-line-edit-form" onSubmit={handleSubmit} error={error}>
 
-          {/* Custom Rate Section */}
-          <div className="space-y-field">
-            <h4 className="font-medium text-sm">{t('contractLineEdit.sections.pricing', { defaultValue: 'Pricing' })}</h4>
+        <FormField label={t('contractLineEdit.fields.rate', { defaultValue: 'Rate' })}>
+          <CurrencyInput
+            id="contract-line-rate"
+            currencyCode={currencyCode ?? undefined}
+            min={0}
+            value={rate}
+            onChange={(value) => setRate(value ?? 0)}
+          />
+        </FormField>
 
-            <div>
-              <Label htmlFor="contract-line-rate">{t('contractLineEdit.fields.rate', { defaultValue: 'Rate' })}</Label>
-              <CurrencyInput
-                id="contract-line-rate"
-                currencyCode={currencyCode ?? undefined}
-                min={0}
-                value={rate}
-                onChange={(value) => setRate(value ?? 0)}
-              />
-            </div>
+        <FormField
+          label={t('contractLineEdit.fields.invoiceText', { defaultValue: 'Invoice line text' })}
+          help={t('contractLineEdit.fields.invoiceTextHelp', {
+            defaultValue: 'This text prints verbatim on the recurring invoice line.',
+          })}
+        >
+          <Input
+            id="contract-line-invoice-text"
+            type="text"
+            value={invoiceLineDescription}
+            onChange={(e) => setInvoiceLineDescription(e.target.value)}
+            placeholder={t('contractLineEdit.fields.invoiceTextPlaceholder', {
+              defaultValue: 'Printed on the invoice; defaults to the line name',
+            })}
+          />
+        </FormField>
 
-            <div>
-              <Label htmlFor="contract-line-invoice-text">
-                {t('contractLineEdit.fields.invoiceText', { defaultValue: 'Invoice line text' })}
-              </Label>
-              <Input
-                id="contract-line-invoice-text"
-                type="text"
-                value={invoiceLineDescription}
-                onChange={(e) => setInvoiceLineDescription(e.target.value)}
-                placeholder={t('contractLineEdit.fields.invoiceTextPlaceholder', {
-                  defaultValue: 'Printed on the invoice; defaults to the line name',
-                })}
-              />
-              <p className="text-xs text-muted-foreground mt-help">
-                {t('contractLineEdit.fields.invoiceTextHelp', {
-                  defaultValue: 'This text prints verbatim on the recurring invoice line.',
-                })}
-              </p>
-            </div>
+        {isFixed && (
+          <FormField
+            label={t('contractLineEdit.fields.invoiceSubtitle', { defaultValue: 'Invoice subtitle' })}
+            help={t('contractLineEdit.fields.invoiceSubtitleHelp', {
+              defaultValue: 'A muted second line under the invoice line text.',
+            })}
+          >
+            <Input
+              id="contract-line-invoice-subtitle"
+              type="text"
+              value={invoiceSubtitle}
+              onChange={(e) => setInvoiceSubtitle(e.target.value)}
+            />
+          </FormField>
+        )}
 
-            {isFixed && (
-              <div>
-                <Label htmlFor="contract-line-invoice-subtitle">
-                  {t('contractLineEdit.fields.invoiceSubtitle', { defaultValue: 'Invoice subtitle' })}
-                </Label>
-                <Input
-                  id="contract-line-invoice-subtitle"
-                  type="text"
-                  value={invoiceSubtitle}
-                  onChange={(e) => setInvoiceSubtitle(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground mt-help">
-                  {t('contractLineEdit.fields.invoiceSubtitleHelp', {
-                    defaultValue: 'A muted second line under the invoice line text.',
-                  })}
-                </p>
-              </div>
-            )}
-          </div>
+        <FormField
+          label={t('contractLineEdit.fields.billingTimingQuestion', {
+            defaultValue: 'When should this line be billed?',
+          })}
+          help={!isAdvanceTimingAllowedForLineType(line.contract_line_type)
+            ? t('billingTimingField.nonFixedHelp', {
+              defaultValue: 'Hourly and usage lines always bill in arrears, after the work happens.',
+            })
+            : billingTiming === 'arrears'
+              ? t('contractLineEdit.timingDescriptions.arrears', {
+                defaultValue: 'Charges will be billed after the service is provided',
+              })
+              : t('contractLineEdit.timingDescriptions.advance', {
+                defaultValue: 'Charges will be billed before the service is provided',
+              })}
+        >
+          <BillingTimingField
+            id="billing-timing"
+            lineType={line.contract_line_type}
+            value={billingTiming}
+            onChange={setBillingTiming}
+            hideHelp
+          />
+        </FormField>
 
-          {/* Billing Timing Section */}
-          <div className="space-y-head border-t pt-field">
-            <h4 className="font-medium text-sm">
-              {t('contractLineEdit.sections.billingTiming', { defaultValue: 'Billing timing' })}
-            </h4>
+        {isFixed && (
+          <FormField
+            layout="inline"
+            label={t('wizardFixed.proration.label', { defaultValue: 'Adjust for partial periods' })}
+            help={t('wizardFixed.proration.tooltip', {
+              defaultValue: 'Adjust the recurring fee when contract dates cover only part of a service period.',
+            })}
+          >
+            <Switch id="contract-line-enable-proration" checked={enableProration} onCheckedChange={setEnableProration} />
+          </FormField>
+        )}
 
-            <div>
-              <Label htmlFor="billing-timing">
-                {t('contractLineEdit.fields.billingTimingQuestion', {
-                  defaultValue: 'When should this line be billed?',
-                })}
-              </Label>
-              <BillingTimingField
-                id="billing-timing"
-                lineType={line.contract_line_type}
-                value={billingTiming}
-                onChange={setBillingTiming}
-                hideHelp
-              />
-              <p className="text-xs text-muted-foreground mt-help">
-                {!isAdvanceTimingAllowedForLineType(line.contract_line_type)
-                  ? t('billingTimingField.nonFixedHelp', {
-                    defaultValue: 'Hourly and usage lines always bill in arrears, after the work happens.',
-                  })
-                  : billingTiming === 'arrears'
-                  ? t('contractLineEdit.timingDescriptions.arrears', {
-                    defaultValue: 'Charges will be billed after the service is provided',
-                  })
-                  : t('contractLineEdit.timingDescriptions.advance', {
-                    defaultValue: 'Charges will be billed before the service is provided',
-                  })}
-              </p>
-            </div>
-          </div>
-
-          {isFixed && (
-            <div className="space-y-fact border-t pt-field">
-              <SwitchWithLabel
-                id="contract-line-enable-proration"
-                label={t('wizardFixed.proration.label', {
-                  defaultValue: 'Adjust for partial periods',
-                })}
-                checked={enableProration}
-                onCheckedChange={setEnableProration}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t('wizardFixed.proration.tooltip', {
-                  defaultValue: 'Adjust the recurring fee when contract dates cover only part of a service period.',
-                })}
-              </p>
-            </div>
-          )}
-
-        </form>
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

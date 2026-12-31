@@ -1764,12 +1764,12 @@
       "deposit": "Trattamento dell'anticipo",
       "depositCredit": "Applica come credito",
       "depositDeduct": "Detrai dalla fattura finale",
-      "cap": "Limite di budget (facoltativo)",
+      "cap": "Limite di budget",
       "noCap": "Nessun limite",
       "invoiceMode": "Fatturazione",
       "standalone": "Fatture progetto autonome",
       "recurring": "Includi nella fattura ricorrente del cliente",
-      "contract": "Collega un contratto (facoltativo)",
+      "contract": "Collega un contratto",
       "noContract": "Nessun contratto",
       "enabling": "Abilitazione...",
       "enabled": "Fatturazione progetto abilitata",
@@ -1827,7 +1827,7 @@
       "totalRecalculated": "Totale del progetto aggiornato dalla pianificazione"
     },
     "entry": {
-      "addTitle": "Aggiungi traguardo o anticipo",
+      "addTitle": "Nuovo traguardo o anticipo",
       "editTitle": "Modifica voce del piano",
       "description": "Descrizione",
       "descriptionPlaceholder": "es. analisi completata",

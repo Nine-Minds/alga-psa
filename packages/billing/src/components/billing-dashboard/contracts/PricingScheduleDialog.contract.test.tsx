@@ -87,6 +87,7 @@ vi.mock('@alga-psa/ui/components/SwitchWithLabel', () => ({
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: any) => <div role="alert">{children}</div>,
+  AlertTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
 }));
 
@@ -430,9 +431,7 @@ describe('PricingScheduleDialog scope', () => {
     fireEvent.change(dateInput('effective-date'), { target: { value: '2026-06-01' } });
     submitForm();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Choose a fixed-fee line for this schedule'
-    );
+    expect(await screen.findByText('Choose a fixed-fee line for this schedule')).toBeInTheDocument();
     expect(createPricingScheduleMock).not.toHaveBeenCalled();
 
     fireEvent.change(linePicker(), { target: { value: 'line-1' } });
@@ -522,7 +521,7 @@ describe('PricingScheduleDialog scope', () => {
     expect(screen.queryByText('Whole contract')).not.toBeInTheDocument();
   });
 
-  it('disables create when no line can be repriced, and says where to change the price', () => {
+  it('offers no save when no line can be repriced, and says where to change the price', () => {
     renderDialog({ schedule: null, eligibleLines: [], unitPricedLineCount: 1 });
 
     expect(screen.queryByLabelText('pricing-schedule-contract-line')).toBeNull();
@@ -530,9 +529,7 @@ describe('PricingScheduleDialog scope', () => {
       screen.getByText(/Lines that bill per unit are not listed/)
     ).toBeInTheDocument();
     expect(screen.getByText(/Change the unit price on the line instead/)).toBeInTheDocument();
-    expect(
-      (screen.getByText('Add schedule').closest('button') as HTMLButtonElement)
-    ).toBeDisabled();
+    expect(document.getElementById('save-pricing-schedule-btn')).toBeNull();
   });
 
   it.each([
@@ -552,7 +549,7 @@ describe('PricingScheduleDialog scope', () => {
     expect(linePicker()).toHaveDisplayValue('Managed Services');
     expect(screen.getByRole('option', { name: 'Managed Services' })).toBeDisabled();
     expect(
-      (screen.getByText('Update schedule').closest('button') as HTMLButtonElement)
+      document.getElementById('save-pricing-schedule-btn') as HTMLButtonElement
     ).not.toBeDisabled();
 
     fireEvent.change(dateInput('effective-date'), { target: { value: '2026-02-01' } });

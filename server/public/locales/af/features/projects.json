@@ -1764,12 +1764,12 @@
       "deposit": "Hantering van deposito",
       "depositCredit": "Pas as krediet toe",
       "depositDeduct": "Trek van die laaste mylpaalbedrag af",
-      "cap": "Begrotingsperk (opsioneel)",
+      "cap": "Begrotingsperk",
       "noCap": "Geen perk",
       "invoiceMode": "Fakturering",
       "standalone": "Afsonderlike projekfakture",
       "recurring": "Sluit by die kliënt se herhalende faktuur in",
-      "contract": "Koppel ’n kontrak (opsioneel)",
+      "contract": "Koppel ’n kontrak",
       "noContract": "Geen kontrak",
       "enabling": "Aktiveer tans...",
       "enabled": "Rekeningadministrasie vir projek geaktiveer",
@@ -1827,7 +1827,7 @@
       "totalRecalculated": "Projektotaal volgens die skedule bygewerk"
     },
     "entry": {
-      "addTitle": "Voeg mylpaal of deposito by",
+      "addTitle": "Nuwe mylpaal of deposito",
       "editTitle": "Wysig skedule-inskrywing",
       "description": "Beskrywing",
       "descriptionPlaceholder": "Bv. Behoeftebepaling voltooi",

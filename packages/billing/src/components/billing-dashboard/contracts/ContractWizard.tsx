@@ -18,6 +18,7 @@ import type {
 import { Dialog } from "@alga-psa/ui/components/Dialog";
 import { WizardProgress } from "@alga-psa/ui/components/onboarding/WizardProgress";
 import { WizardNavigation } from "@alga-psa/ui/components/onboarding/WizardNavigation";
+import { Form } from "@alga-psa/ui/components/Form";
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
@@ -1872,19 +1873,19 @@ export function ContractWizard({
             ? t("wizardCreated.title", { defaultValue: "Contract created" })
             : editingContract
               ? t("wizard.title.editContract", {
-                  defaultValue: "Edit contract",
-                })
+                defaultValue: "Edit contract",
+              })
               : t("wizard.title.createNewContract", {
-                  defaultValue: "Create new contract",
-                })
+                defaultValue: "New contract",
+              })
         }
-        className="max-w-4xl max-h-[90vh]"
+        width="sections"
         disableFocusTrap
         footer={wizardFooter}
       >
-        <div>
+        <Form nested onSubmit={() => undefined} error={errors[currentStep]}>
           {!createdContract && (
-            <div className="mb-block">
+            <div>
               <WizardProgress
                 steps={stepLabels as unknown as string[]}
                 currentStep={currentStep}
@@ -1894,8 +1895,8 @@ export function ContractWizard({
             </div>
           )}
 
-          <div>
-            <div className="mb-block">
+          <div className="space-y-field">
+            <div>
               {createdContract ? (
                 <ContractCreatedConfirmation data={createdContract} />
               ) : (
@@ -1906,15 +1907,8 @@ export function ContractWizard({
             {wizardData.client_id && !billingClient.isLoading && !clientBillingCycle && (
               <ClientCadenceCycleUnavailableNotice automationId="contract-wizard-client-cycle-unavailable" />
             )}
-            {errors[currentStep] && (
-              <div className="mb-block p-tile bg-[rgb(var(--color-destructive)/0.1)] border border-[rgb(var(--color-destructive)/0.3)] rounded-md">
-                <p className="text-[rgb(var(--color-destructive))] text-sm">
-                  {errors[currentStep]}
-                </p>
-              </div>
-            )}
           </div>
-        </div>
+        </Form>
       </Dialog>
 
       <ConfirmationDialog

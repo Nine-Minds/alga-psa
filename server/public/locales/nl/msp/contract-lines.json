@@ -215,7 +215,7 @@
       "updatePreset": "Contractregelvoorinstelling bijwerken"
     },
     "basics": {
-      "billingFrequencyLabel": "Factureringsfrequentie *",
+      "billingFrequencyLabel": "Factureringsfrequentie",
       "billingFrequencyPlaceholder": "Selecteer de factureringsfrequentie",
       "billingTiming": {
         "options": {
@@ -223,11 +223,11 @@
           "arrears": "Achterstallige betalingen - factuur na afloop van de periode"
         }
       },
-      "billingTimingLabel": "Factureringstijdstip *",
+      "billingTimingLabel": "Factureringstijdstip",
       "billingTimingPlaceholder": "Selecteer het factureringstijdstip",
       "description": "Creëer een herbruikbare sjabloon die snel kan worden toegevoegd aan contracten of contractsjablonen. Definieer het factureringsmodel, de services en de standaardtarieven die worden gekopieerd wanneer deze voorinstelling wordt gebruikt.",
       "heading": "Basisprincipes van voorinstellingen voor contractregels",
-      "nameLabel": "Vooraf ingestelde naam contractregel *",
+      "nameLabel": "Vooraf ingestelde naam contractregel",
       "namePlaceholder": "bijv. Beheerde ondersteuning - Goud"
     },
     "billingModel": {
@@ -246,7 +246,7 @@
         }
       },
       "description": "Selecteer het factureringsgedrag dat bij dit aanbod past. Services en overlays kunnen worden toegevoegd zodra de lijn bestaat.",
-      "heading": "Kies een factureringsmodel *",
+      "heading": "Kies een factureringsmodel",
       "timingHelp": {
         "fixed": "Voorschotfacturen factureren de komende periode bij de start van de cyclus.",
         "nonFixed": "Uurlijnen en lijnen op basis van verbruik factureren altijd achteraf."
@@ -265,7 +265,7 @@
       "alertBody": "Het basistarief van de contractregel is het gefactureerde bedrag. Ook kunt u hier producten bijvoegen; producthoeveelheden worden gefactureerd als eenheden, terwijl servicehoeveelheden met een vast tarief alleen worden gebruikt voor belastingtoewijzing.",
       "alertTitle": "Diensten met een vast tarief:",
       "baseRateHelp": "Voorgestelde terugkerende vergoeding voor alle vaste diensten. Kan worden overschreven wanneer deze voorinstelling aan een contract wordt toegevoegd.",
-      "baseRateLabel": "Terugkerend basistarief (optioneel)",
+      "baseRateLabel": "Terugkerend basistarief",
       "description": "Stel services in die tegen een vast terugkerend tarief worden gefactureerd, ongeacht het gebruik.",
       "emptyState": "Er zijn nog geen vaste kostenposten toegevoegd. Klik hierboven op 'Item toevoegen' om aan de slag te gaan.",
       "heading": "Diensten met een vast tarief",
@@ -296,7 +296,7 @@
       "servicesHeading": "Diensten per uur"
     },
     "title": {
-      "add": "Contractregelvoorinstelling toevoegen",
+      "add": "Nieuwe contractregelvoorinstelling",
       "edit": "Contractregelvoorinstelling bewerken"
     },
     "usage": {
@@ -360,7 +360,7 @@
       "helperText": "Laat dit veld leeg als u de productcatalogusprijs voor de valuta van dit contract wilt gebruiken.",
       "labels": {
         "quantity": "Hoeveelheid",
-        "unitPriceOverrideOptional": "Eenheidsprijs overschrijven (optioneel)"
+        "unitPriceOverrideOptional": "Eenheidsprijs overschrijven"
       }
     },
     "hourlyConfig": {

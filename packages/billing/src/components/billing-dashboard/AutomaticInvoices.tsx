@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react';
+import { upsertUsagePeriodTotal } from '@alga-psa/billing/actions/usagePeriodTotalActions';
 import { useRouter } from 'next/navigation';
 import { UsagePeriodTotalQuickEntry } from './UsagePeriodTotalQuickEntry';
 import { toPlainDate } from '@alga-psa/core';
@@ -35,7 +36,6 @@ import {
   type RecurringBillingRunInvoiceFailure,
 } from '@alga-psa/billing/actions/recurringBillingRunActions';
 import { repairAllRecurringServicePeriodsForTenant } from '@alga-psa/billing/actions/recurringServicePeriodActions';
-import { upsertUsagePeriodTotal } from '@alga-psa/billing/actions/usagePeriodTotalActions';
 import { WasmInvoiceViewModel, type PreviewInvoiceResponse, type IUsageServicePeriodStatus, type RecurringInvoiceFailureCode } from '@alga-psa/types';
 import {
   getRecurringInvoiceHistoryPaginated,
@@ -51,7 +51,7 @@ import {
 import { normalizeInvoiceScopeValue, recurringInvoiceScopeKey } from '../../lib/billing/recurringInvoiceScopeKey';
 import { InactiveLineWorkNotices } from './InactiveLineWorkNotices';
 import { LateHourlyTimeNotices } from './LateHourlyTimeNotices';
-import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -79,6 +79,8 @@ import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { parseRecurringServicePeriodScheduleKey } from '@alga-psa/shared/billingClients/recurringServicePeriodKeys';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { dateRangeFilter, selectFilter, toggleFilter, type ListDateRange } from '@alga-psa/ui/components/ListFilters';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { dateToString } from '@alga-psa/ui/lib/dateInput';
 
@@ -3230,8 +3232,8 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         title={t('automaticInvoices.dialogs.reverse.title', {
           defaultValue: 'Reverse recurring invoice',
         })}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
+        footer={
+          <>
             <Button
               id='cancel-reverse-billing-cycle-button'
               variant="outline"
@@ -3251,73 +3253,70 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Yes, reverse invoice',
                 })}
             </Button>
-          </div>
-        )}
+          </>
+        }
       >
-        <DialogContent>
-          <div className="flex items-center gap-toolbar text-destructive mb-head">
-            <AlertTriangle className="h-5 w-5" />
-            <span className="font-semibold">
-              {t('automaticInvoices.dialogs.reverse.warningTitle', {
-                defaultValue: 'Warning: Reverse recurring invoice',
-              })}
-            </span>
-          </div>
-          <div className="text-sm space-y-2">
-            <p className="font-semibold">
-              {t('automaticInvoices.dialogs.reverse.description', {
-                defaultValue: 'You are about to reverse the recurring invoice for:',
-              })}
-            </p>
-            <p>
-              {t('automaticInvoices.dialogs.reverse.labels.client', { defaultValue: 'Client' })}: {selectedCycleToReverse?.client}
-            </p>
-            <p>
-              {t('automaticInvoices.dialogs.reverse.labels.cadenceSource', {
-                defaultValue: 'Cadence source',
-              })}: {formatCadenceSourceText(selectedCycleToReverse?.cadenceSource)}
-            </p>
-            <p>
-              {t('automaticInvoices.dialogs.reverse.labels.servicePeriod', {
-                defaultValue: 'Service period',
-              })}: {selectedCycleToReverse?.servicePeriodLabel}
-            </p>
-          </div>
+        <div className="flex items-center gap-toolbar text-destructive mb-head">
+          <AlertTriangle className="h-5 w-5" />
+          <span className="font-semibold">
+            {t('automaticInvoices.dialogs.reverse.warningTitle', {
+              defaultValue: 'Warning: Reverse recurring invoice',
+            })}
+          </span>
+        </div>
+        <div className="text-sm space-y-2">
+          <p className="font-semibold">
+            {t('automaticInvoices.dialogs.reverse.description', {
+              defaultValue: 'You are about to reverse the recurring invoice for:',
+            })}
+          </p>
+          <p>
+            {t('automaticInvoices.dialogs.reverse.labels.client', { defaultValue: 'Client' })}: {selectedCycleToReverse?.client}
+          </p>
+          <p>
+            {t('automaticInvoices.dialogs.reverse.labels.cadenceSource', {
+              defaultValue: 'Cadence source',
+            })}: {formatCadenceSourceText(selectedCycleToReverse?.cadenceSource)}
+          </p>
+          <p>
+            {t('automaticInvoices.dialogs.reverse.labels.servicePeriod', {
+              defaultValue: 'Service period',
+            })}: {selectedCycleToReverse?.servicePeriodLabel}
+          </p>
+        </div>
 
-          <Alert variant="warning" className="mt-block">
-            <AlertDescription className="text-sm space-y-2">
-              <p className="font-semibold">
-                {t('automaticInvoices.dialogs.reverse.impactTitle', {
-                  defaultValue: 'This action will:',
-                })}
-              </p>
-              <ul className="list-disc pl-5">
-                <li>{t('automaticInvoices.dialogs.reverse.effects.deleteDraft', { defaultValue: 'Delete the generated recurring invoice draft' })}</li>
-                <li>{t('automaticInvoices.dialogs.reverse.effects.reissueCredits', { defaultValue: 'Reissue any credits that were applied to that invoice' })}</li>
-                <li>{t('automaticInvoices.dialogs.reverse.effects.unmarkRecords', { defaultValue: 'Unmark linked time entries and usage records as invoiced' })}</li>
-                <li>
-                  {selectedCycleToReverse?.hasBillingCycleBridge
-                    ? t('automaticInvoices.dialogs.reverse.effects.retireBridge', {
-                      defaultValue: 'Retire the linked client cadence bridge record and reopen the linked recurring service periods',
-                    })
-                    : t('automaticInvoices.dialogs.reverse.effects.reopenPeriods', {
-                      defaultValue: 'Reopen the linked recurring service periods without requiring client-cycle bridge metadata',
-                    })}
-                </li>
-              </ul>
-              <p className="text-destructive font-semibold mt-block">
-                {t('automaticInvoices.dialogs.reverse.cannotUndo', {
-                  defaultValue: 'This action cannot be undone!',
-                })}
-              </p>
-            </AlertDescription>
-          </Alert>
-        </DialogContent>
+        <Alert variant="warning" className="mt-block">
+          <AlertDescription className="text-sm space-y-2">
+            <p className="font-semibold">
+              {t('automaticInvoices.dialogs.reverse.impactTitle', {
+                defaultValue: 'This action will:',
+              })}
+            </p>
+            <ul className="list-disc pl-5">
+              <li>{t('automaticInvoices.dialogs.reverse.effects.deleteDraft', { defaultValue: 'Delete the generated recurring invoice draft' })}</li>
+              <li>{t('automaticInvoices.dialogs.reverse.effects.reissueCredits', { defaultValue: 'Reissue any credits that were applied to that invoice' })}</li>
+              <li>{t('automaticInvoices.dialogs.reverse.effects.unmarkRecords', { defaultValue: 'Unmark linked time entries and usage records as invoiced' })}</li>
+              <li>
+                {selectedCycleToReverse?.hasBillingCycleBridge
+                  ? t('automaticInvoices.dialogs.reverse.effects.retireBridge', {
+                    defaultValue: 'Retire the linked client cadence bridge record and reopen the linked recurring service periods',
+                  })
+                  : t('automaticInvoices.dialogs.reverse.effects.reopenPeriods', {
+                    defaultValue: 'Reopen the linked recurring service periods without requiring client-cycle bridge metadata',
+                  })}
+              </li>
+            </ul>
+            <p className="text-destructive font-semibold mt-block">
+              {t('automaticInvoices.dialogs.reverse.cannotUndo', {
+                defaultValue: 'This action cannot be undone!',
+              })}
+            </p>
+          </AlertDescription>
+        </Alert>
       </Dialog>
 
       <Dialog
         isOpen={showPreviewDialog}
-        // Reset preview state when dialog is closed
         onClose={() => {
           setShowPreviewDialog(false);
           setPreviewState({
@@ -3336,12 +3335,16 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         title={t('automaticInvoices.dialogs.preview.title', {
           defaultValue: 'Invoice preview',
         })}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="close-preview-dialog-button"
-              variant="outline" // Use outline for secondary action
-              onClick={() => {
+        footer={
+          errors.preview || previewState.previews.length === 0 ? undefined : (
+            <FormActions
+              id="automatic-invoices-2"
+              cancelId="close-preview-dialog-button"
+              saveId="generate-invoice-from-preview-button"
+              mode="create"
+              saveLabel={t('automaticInvoices.actions.generateInvoice', { defaultValue: 'Generate invoice' })}
+              isSaving={isGeneratingFromPreview}
+              onCancel={() => {
                 setShowPreviewDialog(false);
                 setPreviewState({
                   previews: [],
@@ -3356,30 +3359,12 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 setPreviewFailureUsageRoute({ clientId: null, serviceId: null, periodStart: null, periodEnd: null });
                 setPreviewFailureUsageStatuses([]);
               }}
-              disabled={isGeneratingFromPreview} // Disable while generating
-            >
-              {t('automaticInvoices.actions.closePreview', { defaultValue: 'Close preview' })}
-            </Button>
-            {/* Add Generate Invoice button */}
-            <Button
-              id="generate-invoice-from-preview-button"
-              onClick={handleGenerateFromPreview}
-              // Disable if there's an error, no data, or generation is in progress
-              disabled={
-                !!errors.preview
-                || previewState.previews.length === 0
-                || isGeneratingFromPreview
-                || isPreviewLoading
-              }
-            >
-              {isGeneratingFromPreview
-                ? t('automaticInvoices.dialogs.preview.generating', { defaultValue: 'Generating...' })
-                : t('automaticInvoices.actions.generateInvoice', { defaultValue: 'Generate invoice' })}
-            </Button>
-          </div>
-        )}
+              form="automatic-invoices-2-form"
+            />
+          )
+        }
       >
-        <DialogContent>
+        <Form id="automatic-invoices-2-form" onSubmit={() => void handleGenerateFromPreview()}>
           <DialogDescription>
             {t('automaticInvoices.dialogs.preview.description', {
               defaultValue: 'This is a preview of how the invoice will look when finalized.',
@@ -3750,7 +3735,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               ))}
             </div>
           )}
-        </DialogContent>
+        </Form>
       </Dialog>
 
       <ConfirmationDialog

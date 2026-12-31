@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Label } from '@alga-psa/ui/components/Label';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useClientBillingProfiles } from '@alga-psa/ui/hooks/useClientBillingProfiles';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
@@ -80,10 +80,9 @@ export const AssignmentBillingProfileField: React.FC<AssignmentBillingProfileFie
   })();
 
   return (
-    <div>
-      <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-        {t('contractDetail.clientAssignment.billingProfile', { defaultValue: 'Billing profile' })}
-      </Label>
+    <FormField
+      label={t('contractDetail.clientAssignment.billingProfile', { defaultValue: 'Billing profile' })}
+    >
       {isEditing && isSegmented ? (
         <div className="mt-label w-full md:w-72">
           <BillingProfilePicker
@@ -106,7 +105,7 @@ export const AssignmentBillingProfileField: React.FC<AssignmentBillingProfileFie
           {statement}
         </p>
       )}
-    </div>
+    </FormField>
   );
 };
 

@@ -31,7 +31,7 @@ vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn() } }));
 
 const translate = (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key);
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: translate }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => null, useTranslation: () => ({ t: translate }) }));
 
 // cmdk observes its list and scrolls the active item; jsdom has neither API.
 if (!('ResizeObserver' in globalThis)) {
@@ -87,7 +87,7 @@ describe.each(variants)('$name hour block service picker', ({ renderDialog, trig
     const { container } = renderDialog();
     await waitFor(() => expect(container.querySelector(`#${triggerId}`)).not.toBeNull());
 
-    const trigger = screen.getByLabelText('Service');
+    const trigger = screen.getByRole('combobox', { name: /Service$/ });
     expect(trigger).toBe(container.querySelector(`#${triggerId}`));
     expect(trigger.getAttribute('role')).toBe('combobox');
     expect(trigger.textContent).toContain('Select a service');

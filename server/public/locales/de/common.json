@@ -1576,7 +1576,36 @@
     "useCustomValue": "\"{{value}}\" verwenden",
     "attention_one": "{{count}} Feld muss korrigiert werden",
     "attention_other": "{{count}} Felder müssen korrigiert werden",
-    "helpFor": "Hilfe zu {{label}}"
+    "helpFor": "Hilfe zu {{label}}",
+    "label": {
+      "servicesAndProducts": "Dienste und Produkte",
+      "presets": "Vorgaben",
+      "reason": "Grund",
+      "billingModel": "Abrechnungsmodell"
+    },
+    "missing": {
+      "enterName": "Geben Sie einen Namen ein.",
+      "enterDisplayOrder": "Geben Sie eine Anzeigereihenfolge ein.",
+      "selectUser": "Wählen Sie einen Benutzer aus.",
+      "enterHourlyCost": "Geben Sie Stundenkosten ein.",
+      "selectEffectiveFrom": "Wählen Sie das Datum des Inkrafttretens aus.",
+      "enterReason": "Geben Sie einen Grund ein.",
+      "enterResolutionNote": "Geben Sie eine Lösungsnotiz ein.",
+      "enterComment": "Geben Sie einen Kommentar ein.",
+      "enterQuantity": "Geben Sie eine Menge ein.",
+      "selectClient": "Wählen Sie einen Kunden aus.",
+      "enterAmount": "Geben Sie einen Betrag ein.",
+      "enterTaxPercentage": "Geben Sie einen Steuerprozentsatz ein.",
+      "selectItem": "Wählen Sie mindestens einen Eintrag aus.",
+      "selectUnit": "Wählen Sie eine Maßeinheit aus.",
+      "enterQuickBooksName": "Geben Sie einen Namen ohne Tabulatoren, Zeilenumbrüche oder Anführungszeichen ein.",
+      "selectStartDate": "Wählen Sie ein Startdatum aus.",
+      "enterValue": "Geben Sie einen Wert ein.",
+      "selectService": "Wählen Sie einen Dienst aus.",
+      "confirmOverpayment": "Bestätigen Sie die Überzahlung oder geben Sie einen kleineren Betrag ein.",
+      "selectDate": "Wählen Sie ein Datum aus.",
+      "selectContractLine": "Wählen Sie eine Vertragszeile aus."
+    }
   },
   "pickers": {
     "addNewClient": "Neuer Kunde",

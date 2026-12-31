@@ -324,7 +324,7 @@ async function openEditDialog() {
 }
 
 // Keep the preview pending until the test explicitly releases it. The dialog
-// title appears before this request finishes, while Apply is still disabled.
+// title appears before this request finishes; Apply writes nothing until then.
 function deferPricePreview() {
   let resolvePreview!: (value: typeof preview) => void;
   previewServicePriceChangeMock.mockReturnValue(new Promise<typeof preview>((resolve) => {
@@ -332,7 +332,6 @@ function deferPricePreview() {
   }));
   return async () => {
     const applyButton = screen.getByRole('button', { name: /apply to inherited lines/i });
-    expect(applyButton).toBeDisabled();
     fireEvent.click(applyButton);
     expect(applyServicePriceChangeMock).not.toHaveBeenCalled();
     expect(updateServicePricingMock).not.toHaveBeenCalled();

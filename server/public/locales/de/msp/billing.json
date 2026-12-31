@@ -170,14 +170,14 @@
       "noActiveBucketPlans": "Keine aktiven Stundenkontingentpläne gefunden."
     },
     "dialog": {
-      "addTitle": "Nutzungsdatensatz hinzufügen",
+      "addTitle": "Neuer Nutzungsdatensatz",
       "editTitle": "Nutzungsdatensatz bearbeiten",
       "fields": {
         "client": "Kunde",
         "service": "Dienst",
         "quantity": "Menge",
         "usageDate": "Nutzungsdatum",
-        "comments": "Kommentare (optional)",
+        "comments": "Kommentare",
         "contractLine": "Vertragslinie"
       },
       "servicePlaceholder": "Dienst auswählen"

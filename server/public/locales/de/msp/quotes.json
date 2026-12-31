@@ -174,7 +174,7 @@
       "additionalEmails": "Zusätzliche E-Mail-Adressen (durch Kommas getrennt)",
       "clientNotes": "Hinweise für den Kunden",
       "createFromTemplate": "Aus Vorlage erstellen",
-      "messageOptional": "Nachricht (optional)",
+      "messageOptional": "Nachricht",
       "quoteLayoutHelp": "Wählen Sie das Layout aus, das Sie für die PDF-Datei dieses Angebots verwenden möchten. Lassen Sie das Feld leer, um die Standardeinstellung zu verwenden.",
       "recipients": "Empfänger"
     },
@@ -198,7 +198,7 @@
       "approval": {
         "approveDescription": "Genehmigen Sie dieses Angebot, damit es an den Kunden gesendet werden kann.",
         "approveTitle": "Angebot genehmigen",
-        "approveComment": "Kommentar (optional)",
+        "approveComment": "Kommentar",
         "approveCommentPlaceholder": "Fügen Sie eine optionale Notiz hinzu...",
         "changesDescription": "Senden Sie dieses Angebot mit den gewünschten Änderungen an den Entwurf zurück.",
         "changesTitle": "Änderungen anfordern",
@@ -221,7 +221,7 @@
       "markAccepted": {
         "title": "Angebot als angenommen markieren",
         "description": "Halten Sie fest, dass der Kunde dieses Angebot außerhalb des Kundenportals angenommen hat (z. B. telefonisch oder per E-Mail). Das Angebot wechselt zu Angenommen und kann wie jedes angenommene Angebot umgewandelt werden. Ihr Name und die Uhrzeit werden erfasst.",
-        "note": "Notiz (optional)",
+        "note": "Notiz",
         "notePlaceholder": "Zum Beispiel: Am 3. per E-Mail angenommen"
       }
     },

@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface EditPlanServiceQuantityDialogProps {
@@ -74,57 +76,51 @@ export const EditPlanServiceQuantityDialog: React.FC<EditPlanServiceQuantityDial
       isOpen={isOpen}
       onClose={() => onOpenChange(false)}
       title={t('forms.editQuantity.dialogTitle', { defaultValue: 'Edit service quantity' })}
+      footer={
+        <FormActions
+          id="edit-plan-service-quantity"
+          mode="edit"
+          isSaving={saving}
+          onCancel={() => onOpenChange(false)}
+          form="edit-plan-service-quantity-form"
+        />
+      }
     >
-      <form onSubmit={handleSubmit}>
-        <DialogContent className="space-y-field">
-          <div>
-            <p className="text-sm text-muted-foreground">{serviceName}</p>
-            <label className="block text-sm font-medium mt-block" htmlFor="service-quantity-input">
-              {t('forms.editQuantity.labels.quantity', { defaultValue: 'Quantity' })}
-            </label>
-            <NumericInput
-              id="service-quantity-input"
-              maxDecimals={0}
-              min={1}
-              value={quantity}
-              onChange={setQuantity}
-            />
-
-            {currentUnitRateCents !== undefined && (
-              <>
-                <label className="block text-sm font-medium mt-block" htmlFor="service-rate-input">
-                  {t('forms.editQuantity.labels.unitPriceOverrideOptional', {
-                    defaultValue: 'Unit price override (optional)',
-                  })}
-                </label>
-                <CurrencyInput
-                  id="service-rate-input"
-                  placeholder=""
-                  currencyCode={currencyCode}
-                  min={0}
-                  value={rate}
-                  onChange={setRate}
-                />
-                <p className="mt-help text-xs text-muted-foreground">
-                  {t('forms.editQuantity.helperText', {
-                    defaultValue: "Leave blank to use the product catalog price for this contract's currency.",
-                  })}
-                </p>
-              </>
-            )}
-
-            {error && <p className="mt-fact text-sm text-red-600">{error}</p>}
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <FormActions
-            id="edit-plan-service-quantity"
-            mode="edit"
-            isSaving={saving}
-            onCancel={() => onOpenChange(false)}
+      <Form id="edit-plan-service-quantity-form" onSubmit={handleSubmit} error={error}>
+        <p className="text-sm text-muted-foreground">{serviceName}</p>
+        <FormField
+          label={t('forms.editQuantity.labels.quantity', { defaultValue: 'Quantity' })}
+          required
+          error={quantity === undefined || quantity <= 0
+            ? t('forms.editQuantity.errors.quantityGreaterThanZero', { defaultValue: 'Quantity must be greater than zero' })
+            : null}
+        >
+          <NumericInput
+            id="service-quantity-input"
+            maxDecimals={0}
+            min={1}
+            value={quantity}
+            onChange={setQuantity}
           />
-        </DialogFooter>
-      </form>
+        </FormField>
+        {currentUnitRateCents !== undefined && (
+          <FormField
+            label={t('forms.editQuantity.labels.unitPriceOverrideOptional', { defaultValue: 'Unit price override' })}
+            help={t('forms.editQuantity.helperText', {
+              defaultValue: "Leave blank to use the product catalog price for this contract's currency.",
+            })}
+          >
+            <CurrencyInput
+              id="service-rate-input"
+              placeholder=""
+              currencyCode={currencyCode}
+              min={0}
+              value={rate}
+              onChange={setRate}
+            />
+          </FormField>
+        )}
+      </Form>
     </Dialog>
   );
 };

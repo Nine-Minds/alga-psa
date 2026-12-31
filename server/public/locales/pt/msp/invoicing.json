@@ -549,6 +549,12 @@
     "unknownService": "Item faturável",
     "errors": {
       "ticketNotFound": "Este ticket já não existe."
+    },
+    "sections": {
+      "billableTime": "Registros de tempo deste chamado que ainda não estão em uma fatura.",
+      "fixedFeeServices": "Serviços com preço fixo adicionados a este chamado.",
+      "products": "Produtos adicionados a este chamado que ainda não estão em uma fatura.",
+      "existingInvoices": "Faturas que já contêm itens deste chamado."
     }
   },
   "draftsTab": {

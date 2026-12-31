@@ -2488,7 +2488,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                             {serviceConfig.configuration.configuration_type === 'Hourly'
                                               ? t('contractLines.services.hourlyRate', { defaultValue: 'Hourly rate' })
                                               : isRecurringProduct && isEditing
-                                              ? t('wizardProducts.labels.overrideUnitPriceOptional', { defaultValue: 'Override unit price (optional)' })
+                                              ? t('wizardProducts.labels.overrideUnitPriceOptional', { defaultValue: 'Override unit price' })
                                               : serviceConfig.configuration.configuration_type === 'Usage' || isUnitPriced || isRecurringProduct
                                               ? t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })
                                               : serviceConfig.typeConfig?.base_rate_basis === 'share'

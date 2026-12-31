@@ -174,7 +174,7 @@
       "additionalEmails": "Additional email addresses (comma-separated)",
       "clientNotes": "Notes to client",
       "createFromTemplate": "Create from template",
-      "messageOptional": "Message (optional)",
+      "messageOptional": "Message",
       "quoteLayoutHelp": "Choose which layout to use for this quote's PDF. Leave empty to use the default.",
       "recipients": "Recipients"
     },
@@ -198,7 +198,7 @@
       "approval": {
         "approveDescription": "Approve this quote so it can be sent to the client.",
         "approveTitle": "Approve quote",
-        "approveComment": "Comment (optional)",
+        "approveComment": "Comment",
         "approveCommentPlaceholder": "Add an optional note...",
         "changesDescription": "Return this quote to draft with requested changes.",
         "changesTitle": "Request changes",
@@ -221,7 +221,7 @@
       "markAccepted": {
         "title": "Mark quote as accepted",
         "description": "Record that the client accepted this quote outside the client portal (for example by phone or email). The quote moves to Accepted and can be converted like any accepted quote. Your name and the time are recorded.",
-        "note": "Note (optional)",
+        "note": "Note",
         "notePlaceholder": "For example: Accepted by email on the 3rd"
       }
     },

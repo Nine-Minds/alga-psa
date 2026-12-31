@@ -36,17 +36,17 @@
     "dialog": {
       "fields": {
         "description": "Beschrijving",
-        "startDate": "Startdatum *",
-        "endDate": "Einddatum (optioneel)",
+        "startDate": "Startdatum",
+        "endDate": "Einddatum",
         "region": "Belastingregio *",
-        "percentage": "Belastingpercentage *",
+        "percentage": "Belastingpercentage",
         "active": "Actief"
       },
       "placeholders": {
         "loadingRegions": "Regio's laden...",
         "selectRegion": "Selecteer belastingregio"
       },
-      "addTitle": "Nieuw belastingtarief toevoegen",
+      "addTitle": "Nieuw belastingtarief",
       "editTitle": "Belastingtarief bewerken",
       "description": "Voer de gegevens voor het belastingtarief in.",
       "activeHint": "Inactieve tarieven worden genegeerd bij het belasten van facturen.",

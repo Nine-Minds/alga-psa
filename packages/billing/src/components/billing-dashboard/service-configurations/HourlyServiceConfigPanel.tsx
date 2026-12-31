@@ -3,11 +3,12 @@
 import React, { useState, useEffect } from 'react';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Card } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { IContractLineServiceHourlyConfig, IUserTypeRate } from '@alga-psa/types';
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -170,58 +171,44 @@ export function HourlyServiceConfigPanel({
           {t('hourlyConfig.title', { defaultValue: 'Hourly rate configuration' })}
         </h3>
         <div className="grid gap-field">
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <Label htmlFor="minimum-billable-time">
-                {t('hourlyConfig.fields.minimumBillableTime.label', {
-                  defaultValue: 'Minimum billable time (minutes)',
-                })}
-              </Label>
+          <FormRow>
+            <FormField
+              label={t('hourlyConfig.fields.minimumBillableTime.label', {
+                defaultValue: 'Minimum billable time (minutes)',
+              })}
+              help={t('hourlyConfig.fields.minimumBillableTime.help', {
+                defaultValue: 'Minimum time to bill (e.g., 15 minutes)',
+              })}
+              error={validationErrors.minimumBillableTime}
+            >
               <NumericInput
                 id="minimum-billable-time"
                 disabled={disabled}
-                className={validationErrors.minimumBillableTime ? 'border-red-500' : ''}
                 maxDecimals={0}
                 min={0}
                 value={minimumBillableTime || undefined}
                 onChange={handleMinimumBillableTimeChange}
               />
-              {validationErrors.minimumBillableTime ? (
-                <p className="text-sm text-red-500 mt-help">{validationErrors.minimumBillableTime}</p>
-              ) : (
-                <p className="text-sm text-muted-foreground mt-fact">
-                  {t('hourlyConfig.fields.minimumBillableTime.help', {
-                    defaultValue: 'Minimum time to bill (e.g., 15 minutes)',
-                  })}
-                </p>
-              )}
-            </div>
-            <div>
-              <Label htmlFor="round-up-to-nearest">
-                {t('hourlyConfig.fields.roundUpToNearest.label', {
-                  defaultValue: 'Round up to nearest (minutes)',
-                })}
-              </Label>
+            </FormField>
+            <FormField
+              label={t('hourlyConfig.fields.roundUpToNearest.label', {
+                defaultValue: 'Round up to nearest (minutes)',
+              })}
+              help={t('hourlyConfig.fields.roundUpToNearest.help', {
+                defaultValue: 'Round time entries up to nearest increment',
+              })}
+              error={validationErrors.roundUpToNearest}
+            >
               <NumericInput
                 id="round-up-to-nearest"
                 disabled={disabled}
-                className={validationErrors.roundUpToNearest ? 'border-red-500' : ''}
                 maxDecimals={0}
                 min={0}
                 value={roundUpToNearest || undefined}
                 onChange={handleRoundUpToNearestChange}
               />
-              {validationErrors.roundUpToNearest ? (
-                <p className="text-sm text-red-500 mt-help">{validationErrors.roundUpToNearest}</p>
-              ) : (
-                <p className="text-sm text-muted-foreground mt-fact">
-                  {t('hourlyConfig.fields.roundUpToNearest.help', {
-                    defaultValue: 'Round time entries up to nearest increment',
-                  })}
-                </p>
-              )}
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
 
           {/* User Type Rates Section */}
           {onUserTypeRatesChange && (
@@ -268,12 +255,11 @@ export function HourlyServiceConfigPanel({
               )}
               
               <div className="grid grid-cols-3 gap-field items-end">
-                <div>
-                  <Label htmlFor="new-user-type">
-                    {t('hourlyConfig.fields.newUserType.label', {
-                      defaultValue: 'User type',
-                    })}
-                  </Label>
+                <FormField
+                  label={t('hourlyConfig.fields.newUserType.label', {
+                    defaultValue: 'User type',
+                  })}
+                >
                   <CustomSelect
                     id="new-user-type"
                     options={userTypeOptions}
@@ -284,25 +270,21 @@ export function HourlyServiceConfigPanel({
                     })}
                     disabled={disabled}
                   />
-                </div>
-                <div>
-                  <Label htmlFor="new-user-type-rate">
-                    {t('hourlyConfig.fields.newUserTypeRate.label', {
-                      defaultValue: 'Rate',
-                    })}
-                  </Label>
+                </FormField>
+                <FormField
+                  label={t('hourlyConfig.fields.newUserTypeRate.label', {
+                    defaultValue: 'Rate',
+                  })}
+                  error={validationErrors.newUserTypeRate}
+                >
                   <CurrencyInput
                     id="new-user-type-rate"
                     disabled={disabled}
-                    className={validationErrors.newUserTypeRate ? 'border-red-500' : ''}
                     min={0}
                     value={newUserTypeRate === undefined ? undefined : newUserTypeRate / 100}
                     onChange={(rate) => setNewUserTypeRate(rate === undefined ? undefined : Math.round(rate * 100))}
                   />
-                  {validationErrors.newUserTypeRate && (
-                    <p className="text-sm text-red-500 mt-help">{validationErrors.newUserTypeRate}</p>
-                  )}
-                </div>
+                </FormField>
                 <CreateButton
                   type="button"
                   onClick={handleAddUserTypeRate}

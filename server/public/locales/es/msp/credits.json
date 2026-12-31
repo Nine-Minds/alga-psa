@@ -119,7 +119,7 @@
   },
   "expireDialog": {
     "title": "Vencer crédito",
-    "reasonLabel": "Motivo (opcional)",
+    "reasonLabel": "Motivo",
     "reasonPlaceholder": "Explica por qué se vence este crédito...",
     "success": "Crédito vencido",
     "error": "Se produjo un error al vencer el crédito",
@@ -135,7 +135,7 @@
     "fields": {
       "targetClient": "Al cliente",
       "amount": "Importe",
-      "reason": "Motivo (opcional)"
+      "reason": "Motivo"
     },
     "placeholders": {
       "reason": "¿Por qué se transfiere este crédito?"
@@ -174,8 +174,8 @@
     "fields": {
       "client": "Cliente",
       "amount": "Importe",
-      "description": "Descripción (opcional)",
-      "expirationDate": "Fecha de vencimiento (opcional)"
+      "description": "Descripción",
+      "expirationDate": "Fecha de vencimiento"
     },
     "placeholders": {
       "description": "Motivo del crédito",
@@ -191,7 +191,8 @@
       "validAmount": "Introduzca un importe válido",
       "loadClientsFailed": "No se pudieron cargar los clientes. Inténtelo de nuevo.",
       "submitFailed": "No se pudo añadir el crédito. Inténtelo de nuevo."
-    }
+    },
+    "title": "Nuevo crédito"
   },
   "errors": {
     "credit": {

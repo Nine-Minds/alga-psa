@@ -549,6 +549,12 @@
     "unknownService": "Billable item",
     "errors": {
       "ticketNotFound": "That ticket no longer exists."
+    },
+    "sections": {
+      "billableTime": "Time entries on this ticket that are not on an invoice yet.",
+      "fixedFeeServices": "Services with one fixed price that were added to this ticket.",
+      "products": "Products that were added to this ticket and are not on an invoice yet.",
+      "existingInvoices": "Invoices that already hold items of this ticket."
     }
   },
   "draftsTab": {

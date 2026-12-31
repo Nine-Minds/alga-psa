@@ -36,20 +36,17 @@ describe('UsageTracking i18n wiring contract', () => {
     expect(source).toContain("t('usage.table.actions', { defaultValue: 'Actions' })");
     expect(source).toContain("t('usage.actions.edit', { defaultValue: 'Edit' })");
     expect(source).toContain("t('usage.actions.delete', { defaultValue: 'Delete' })");
-    expect(source).toContain("t('usage.actions.addUsage', { defaultValue: 'Add usage' })");
   });
 
   it('T013: wires the add/edit dialog labels, delete confirmation, and toast messages through msp/billing translations', () => {
     const source = read('../../src/components/billing-dashboard/UsageTracking.tsx');
 
     expect(source).toContain("t('usage.dialog.editTitle', { defaultValue: 'Edit usage record' })");
-    expect(source).toContain("t('usage.dialog.addTitle', { defaultValue: 'Add usage record' })");
+    expect(source).toContain("t('usage.dialog.addTitle', { defaultValue: 'New usage record' })");
     expect(source).toContain("t('usage.dialog.fields.client', { defaultValue: 'Client' })");
     expect(source).toContain("t('usage.dialog.fields.service', { defaultValue: 'Service' })");
     expect(source).toContain("t('usage.dialog.fields.quantity', { defaultValue: 'Quantity' })");
     expect(source).toContain("t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })");
-    expect(source).toContain("t('usage.dialog.fields.comments', { defaultValue: 'Comments (optional)' })");
-    expect(source).toContain("t('usage.actions.updateUsage', { defaultValue: 'Update usage' })");
     expect(source).toContain("t('usage.deleteDialog.title', { defaultValue: 'Delete usage record' })");
     expect(source).toContain("t('usage.deleteDialog.message', { defaultValue: 'Are you sure you want to delete this usage record? This action cannot be undone.' })");
     expect(source).toContain("t('usage.toast.createSuccess', { defaultValue: 'Usage record created successfully' })");
@@ -67,10 +64,6 @@ describe('UsageTracking i18n wiring contract', () => {
     );
 
     expect(source).toContain("t('usage.contractLineGuidance.multipleLines', { defaultValue: 'This service appears in multiple contract lines. Please select which contract line to bill against.' })");
-    expect(source).toContain("t('usage.contractLineGuidance.tooltipNoClient', { defaultValue: 'Client information not available. Usage will route to the system-managed default contract.' })");
-    expect(source).toContain("t('usage.contractLineGuidance.tooltipMultiple', { defaultValue: 'This service appears in multiple contract lines. Please select which contract line to use. When only one of them is a bucket contract line, it is selected by default.' })");
-    expect(source).toContain("t('usage.contractLineGuidance.tooltipSingle', { defaultValue: 'This usage will be billed under the \"{{name}}\" contract line.', name: eligibleContractLines[0].contract_line_name })");
-    expect(source).toContain("t('usage.contractLineGuidance.tooltipNone', { defaultValue: 'No eligible contract lines found for this service.' })");
     expect(source).toContain("t('usage.contractLineGuidance.wrongContractLineWarning', { defaultValue: 'Selecting the wrong contract line may result in incorrect billing' })");
 
     const pseudoKeys = [

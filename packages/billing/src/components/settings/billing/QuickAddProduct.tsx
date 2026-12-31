@@ -29,7 +29,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { EditableServiceTypeSelect } from '@alga-psa/ui/components/EditableServiceTypeSelect';
 import {
   createServiceWithPricing,
@@ -83,6 +83,11 @@ import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { BuiltinAssetSpecFields, useBuiltinAssetTypeOptions } from '@alga-psa/ui/components/BuiltinAssetSpecFields';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { BUILTIN_ASSET_SPEC_FIELDS, normalizeAssetSpecValues, type AssetSpecValues } from '@alga-psa/core/builtinAssetSpecs';
 
 const LICENSE_TERM_OPTION_VALUES = ['monthly', 'annual', 'perpetual'] as const;
@@ -547,24 +552,6 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
   };
 
   const handleSubmit = async () => {
-    if (!formProduct.service_name?.trim()) {
-      setError(t('quickAddProduct.validation.productNameRequired', {
-        defaultValue: 'Product name is required'
-      }));
-      return;
-    }
-    if (!formProduct.custom_service_type_id) {
-      setError(t('quickAddProduct.validation.serviceTypeRequired', {
-        defaultValue: 'Service type is required'
-      }));
-      return;
-    }
-    const priceError = validatePrices(formPrices);
-    if (priceError) {
-      setError(priceError);
-      return;
-    }
-
     try {
       const primary = formPrices[0];
 
@@ -677,31 +664,15 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
     setPrimaryInput: (v: string) => void
   ) => {
     return (
-      <div className="border rounded-lg p-tile bg-muted">
-        <div className="flex justify-between items-center mb-field">
-          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('quickAddProduct.fields.pricing.label', { defaultValue: 'Pricing *' })}
-            <span className="text-xs font-normal text-muted-foreground ml-2">
-              ({t('quickAddProduct.fields.pricing.rateType.rate', { defaultValue: 'Rate' })})
-            </span>
-          </label>
-          <CreateButton
-            id="quick-add-product-price-add-currency"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const usedCurrencies = prices.map(p => p.currency_code);
-              const availableCurrency = CURRENCY_OPTIONS.find(c => !usedCurrencies.includes(c.value));
-              if (availableCurrency) {
-                setPrices([...prices, { currency_code: availableCurrency.value, rate: 0 }]);
-              }
-            }}
-            disabled={prices.length >= CURRENCY_OPTIONS.length}
-            label={t('quickAddProduct.actions.addCurrency', { defaultValue: 'Add currency' })}
-          />
-        </div>
-        <div className="space-y-block">
+      <FormField
+        label={`${t('quickAddProduct.fields.pricing.label', { defaultValue: 'Pricing' })} (${t('quickAddProduct.fields.pricing.rateType.rate', { defaultValue: 'Rate' })})`}
+        required
+        help={t('quickAddProduct.fields.pricing.help', {
+          defaultValue: 'Add prices in multiple currencies. The first currency is the primary rate.',
+        })}
+        error={validatePrices(prices)}
+      >
+        <div className="space-y-head">
           {prices.map((price, index) => (
             <div key={`${price.currency_code}-${index}`} className="flex items-center gap-toolbar">
               <div className="w-28">
@@ -779,13 +750,23 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               )}
             </div>
           ))}
+          <CreateButton
+            id="quick-add-product-price-add-currency"
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const usedCurrencies = prices.map(p => p.currency_code);
+              const availableCurrency = CURRENCY_OPTIONS.find(c => !usedCurrencies.includes(c.value));
+              if (availableCurrency) {
+                setPrices([...prices, { currency_code: availableCurrency.value, rate: 0 }]);
+              }
+            }}
+            disabled={prices.length >= CURRENCY_OPTIONS.length}
+            label={t('quickAddProduct.actions.addCurrency', { defaultValue: 'Add currency' })}
+          />
         </div>
-        <p className="text-xs text-muted-foreground mt-2">
-          {t('quickAddProduct.fields.pricing.help', {
-            defaultValue: 'Add prices in multiple currencies. The first currency is the primary rate.'
-          })}
-        </p>
-      </div>
+      </FormField>
     );
   };
 
@@ -796,364 +777,339 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
       title={
         isEditMode
           ? t('quickAddProduct.dialog.editTitle', { defaultValue: 'Edit product' })
-          : t('quickAddProduct.dialog.addTitle', { defaultValue: 'Add product' })
+          : t('quickAddProduct.dialog.addTitle', { defaultValue: 'New product' })
       }
-      footer={(
-        <div className="flex justify-end space-x-toolbar">
-          <Button id="quick-add-product-cancel-button" variant="outline" onClick={handleClose}>
-            {t('quickAddProduct.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="quick-add-product-submit-button" onClick={handleSubmit}>
-            {isEditMode
-              ? t('common:actions.saveChanges')
-              : t('quickAddProduct.actions.create', { defaultValue: 'Create' })}
-          </Button>
-        </div>
-      )}
+      footer={
+        <FormActions
+          id="quick-add-product"
+          cancelId="quick-add-product-cancel-button"
+          saveId="quick-add-product-submit-button"
+          mode={isEditMode ? 'edit' : 'create'}
+          onCancel={handleClose}
+          form="quick-add-product-form"
+        />
+      }
     >
-      <DialogContent>
-        {error && <div className="mb-block text-red-600 dark:text-red-400">{error}</div>}
-        <div className="space-y-field">
-          <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-              {t('quickAddProduct.fields.productName.label', { defaultValue: 'Product name *' })}
-            </label>
+      <Form id="quick-add-product-form" onSubmit={() => void handleSubmit()} error={error}>
+        <FormField
+          label={t('quickAddProduct.fields.productName.label', { defaultValue: 'Product name' })}
+          required
+          error={(!formProduct.service_name?.trim())
+            ? t('quickAddProduct.validation.productNameRequired', {
+              defaultValue: 'Product name is required'
+            })
+            : null}
+        >
+          <Input
+            id="quick-add-product-name"
+            value={formProduct.service_name || ''}
+            onChange={(e) => setFormProduct({ ...formProduct, service_name: e.target.value })}
+          />
+        </FormField>
+
+        <FormField
+          label={t('quickAddProduct.fields.type.label', { defaultValue: 'Type' })}
+          required
+          error={!formProduct.custom_service_type_id
+            ? t('quickAddProduct.validation.serviceTypeRequired', {
+              defaultValue: 'Service type is required'
+            })
+            : null}
+        >
+          <EditableServiceTypeSelect
+            value={formProduct.custom_service_type_id || ''}
+            onChange={(value) => setFormProduct({ ...formProduct, custom_service_type_id: value })}
+            serviceTypes={productServiceTypes}
+            onCreateType={async (name) => {
+              const result = await createServiceTypeInline(name);
+              if (isActionMessageError(result) || isActionPermissionError(result)) {
+                throw new Error(getErrorMessage(result));
+              }
+              await fetchServiceTypes();
+            }}
+            onUpdateType={async (id, name) => {
+              const result = await updateServiceTypeInline(id, name);
+              if (isActionMessageError(result) || isActionPermissionError(result)) {
+                throw new Error(getErrorMessage(result));
+              }
+              await fetchServiceTypes();
+            }}
+            onDeleteType={async (id) => {
+              const result = await deleteServiceTypeInline(id);
+              if (isActionMessageError(result) || isActionPermissionError(result)) {
+                throw new Error(getErrorMessage(result));
+              }
+              await fetchServiceTypes();
+            }}
+            placeholder={t('quickAddProduct.fields.type.placeholder', {
+              defaultValue: 'Select type...'
+            })}
+          />
+        </FormField>
+
+        <FormRow>
+          <FormField label={t('quickAddProduct.fields.sku.label', { defaultValue: 'SKU' })}>
             <Input
-              id="quick-add-product-name"
-              value={formProduct.service_name || ''}
-              onChange={(e) => setFormProduct({ ...formProduct, service_name: e.target.value })}
+              id="quick-add-product-sku"
+              value={formProduct.sku || ''}
+              onChange={(e) => setFormProduct({ ...formProduct, sku: e.target.value })}
             />
-          </div>
-
-          <div>
-            <EditableServiceTypeSelect
-              label={t('quickAddProduct.fields.type.label', { defaultValue: 'Type *' })}
-              value={formProduct.custom_service_type_id || ''}
-              onChange={(value) => setFormProduct({ ...formProduct, custom_service_type_id: value })}
-              serviceTypes={productServiceTypes}
-              onCreateType={async (name) => {
-                const result = await createServiceTypeInline(name);
-                if (isActionMessageError(result) || isActionPermissionError(result)) {
-                  throw new Error(getErrorMessage(result));
-                }
-                await fetchServiceTypes();
-              }}
-              onUpdateType={async (id, name) => {
-                const result = await updateServiceTypeInline(id, name);
-                if (isActionMessageError(result) || isActionPermissionError(result)) {
-                  throw new Error(getErrorMessage(result));
-                }
-                await fetchServiceTypes();
-              }}
-              onDeleteType={async (id) => {
-                const result = await deleteServiceTypeInline(id);
-                if (isActionMessageError(result) || isActionPermissionError(result)) {
-                  throw new Error(getErrorMessage(result));
-                }
-                await fetchServiceTypes();
-              }}
-              placeholder={t('quickAddProduct.fields.type.placeholder', {
-                defaultValue: 'Select type...'
-              })}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('quickAddProduct.fields.sku.label', { defaultValue: 'SKU' })}
-              </label>
-              <Input
-                id="quick-add-product-sku"
-                value={formProduct.sku || ''}
-                onChange={(e) => setFormProduct({ ...formProduct, sku: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('quickAddProduct.fields.barcode.label', { defaultValue: 'Barcode (UPC/EAN)' })}
-              </label>
-              <Input
-                id="quick-add-product-barcode"
-                value={formProduct.barcode || ''}
-                onChange={(e) => setFormProduct({ ...formProduct, barcode: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('quickAddProduct.fields.category.label', { defaultValue: 'Category' })}
-              </label>
-              <CustomSelect
-                value={formProduct.category_id || ''}
-                placeholder={
-                  isLoadingCategories
-                    ? t('quickAddProduct.fields.category.loading', { defaultValue: 'Loading...' })
-                    : t('quickAddProduct.fields.category.placeholder', { defaultValue: 'Uncategorized' })
-                }
-                onValueChange={(v) => setFormProduct({ ...formProduct, category_id: v || null })}
-                options={categories
-                  .filter((c) => Boolean(c.category_id))
-                  .map((c) => ({ value: c.category_id as string, label: c.category_name }))}
-                disabled={isLoadingCategories}
-                allowClear={true}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-              {t('quickAddProduct.fields.label.label', { defaultValue: 'Category label' })}
-            </label>
+          </FormField>
+          <FormField label={t('quickAddProduct.fields.barcode.label', { defaultValue: 'Barcode (UPC/EAN)' })}>
             <Input
-              id="quick-add-product-label"
-              value={formProduct.product_category || ''}
-              onChange={(e) => setFormProduct({ ...formProduct, product_category: e.target.value })}
-              placeholder={t('quickAddProduct.fields.label.placeholder', {
-                defaultValue: 'Optional freeform label'
-              })}
+              id="quick-add-product-barcode"
+              value={formProduct.barcode || ''}
+              onChange={(e) => setFormProduct({ ...formProduct, barcode: e.target.value })}
             />
-            <p className="text-xs text-muted-foreground mt-help">
-              {t('quickAddProduct.fields.label.help', {
-                defaultValue: 'Internal identifier such as manufacturer/model; searchable, never shown to customers.'
-              })}
-            </p>
-          </div>
+          </FormField>
+          <FormField label={t('quickAddProduct.fields.category.label', { defaultValue: 'Category' })}>
+            <CustomSelect
+              value={formProduct.category_id || ''}
+              placeholder={
+                isLoadingCategories
+                  ? t('quickAddProduct.fields.category.loading', { defaultValue: 'Loading...' })
+                  : t('quickAddProduct.fields.category.placeholder', { defaultValue: 'Uncategorized' })
+              }
+              onValueChange={(v) => setFormProduct({ ...formProduct, category_id: v || null })}
+              options={categories
+                .filter((c) => Boolean(c.category_id))
+                .map((c) => ({ value: c.category_id as string, label: c.category_name }))}
+              disabled={isLoadingCategories}
+              allowClear={true}
+            />
+          </FormField>
+        </FormRow>
 
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('quickAddProduct.fields.vendor.label', { defaultValue: 'Vendor' })}
-              </label>
-              <Input
-                id="quick-add-product-vendor"
-                value={formProduct.vendor || ''}
-                onChange={(e) => setFormProduct({ ...formProduct, vendor: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('quickAddProduct.fields.manufacturer.label', { defaultValue: 'Manufacturer' })}
-              </label>
-              <Input
-                id="quick-add-product-manufacturer"
-                value={formProduct.manufacturer || ''}
-                onChange={(e) => setFormProduct({ ...formProduct, manufacturer: e.target.value })}
-              />
-            </div>
-          </div>
+        <FormField
+          label={t('quickAddProduct.fields.label.label', { defaultValue: 'Category label' })}
+          help={t('quickAddProduct.fields.label.help', {
+            defaultValue: 'Internal identifier such as manufacturer/model; searchable, never shown to customers.'
+          })}
+        >
+          <Input
+            id="quick-add-product-label"
+            value={formProduct.product_category || ''}
+            onChange={(e) => setFormProduct({ ...formProduct, product_category: e.target.value })}
+            placeholder={t('quickAddProduct.fields.label.placeholder', {
+              defaultValue: 'Optional freeform label'
+            })}
+          />
+        </FormField>
 
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('quickAddProduct.fields.cost.label', { defaultValue: 'Cost' })}
-              </label>
-              <div className="flex gap-toolbar">
-                <div className="w-24">
-                  <CurrencyPicker
-                    id="quick-add-product-cost-currency"
-                    value={formProduct.cost_currency || 'USD'}
-                    onValueChange={(v) => setFormProduct({
-                      ...formProduct,
-                      cost_currency: v,
-                      // The typed cost keeps its value; only its minor-unit scale changes.
-                      cost: formProduct.cost == null
-                        ? formProduct.cost
-                        : rescaleRateToCurrency(formProduct.cost, formProduct.cost_currency || 'USD', v),
-                    })}
-                  />
-                </div>
-                <CurrencyInput
-                  id="quick-add-product-cost"
-                  containerClassName="flex-1"
-                  currencyCode={formProduct.cost_currency || 'USD'}
-                  min={0}
-                  onBlur={() => {
-                    if (costInput.trim() === '') {
-                      setFormProduct({ ...formProduct, cost: null });
-                      return;
-                    }
-                    const costCurrency = formProduct.cost_currency || 'USD';
-                    const minorUnits = rateTextToMinorUnits(costInput, costCurrency);
-                    setFormProduct({ ...formProduct, cost: minorUnits });
-                    setCostInput(minorUnitsToRateText(minorUnits, costCurrency));
-                  }}
-                  value={textToNumber(costInput)}
-                  onChange={(cost) => setCostInput(numberToText(cost))}
+        <FormRow>
+          <FormField label={t('quickAddProduct.fields.vendor.label', { defaultValue: 'Vendor' })}>
+            <Input
+              id="quick-add-product-vendor"
+              value={formProduct.vendor || ''}
+              onChange={(e) => setFormProduct({ ...formProduct, vendor: e.target.value })}
+            />
+          </FormField>
+          <FormField label={t('quickAddProduct.fields.manufacturer.label', { defaultValue: 'Manufacturer' })}>
+            <Input
+              id="quick-add-product-manufacturer"
+              value={formProduct.manufacturer || ''}
+              onChange={(e) => setFormProduct({ ...formProduct, manufacturer: e.target.value })}
+            />
+          </FormField>
+        </FormRow>
+
+        <FormRow>
+          <FormField label={t('quickAddProduct.fields.cost.label', { defaultValue: 'Cost' })}>
+            <div className="flex gap-toolbar">
+              <div className="w-24">
+                <CurrencyPicker
+                  id="quick-add-product-cost-currency"
+                  value={formProduct.cost_currency || 'USD'}
+                  onValueChange={(v) => setFormProduct({
+                    ...formProduct,
+                    cost_currency: v,
+                    // The typed cost keeps its value; only its minor-unit scale changes.
+                    cost: formProduct.cost == null
+                      ? formProduct.cost
+                      : rescaleRateToCurrency(formProduct.cost, formProduct.cost_currency || 'USD', v),
+                  })}
                 />
               </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('quickAddProduct.fields.billingMethod.label', { defaultValue: 'Billing method' })}
-              </label>
-              <CustomSelect
-                options={billingMethodOptions}
-                value={(formProduct.billing_method as string) || 'usage'}
-                onValueChange={(v) => setFormProduct({ ...formProduct, billing_method: v as any })}
-              />
-            </div>
-          </div>
-
-          {renderPricesEditor(formPrices, setFormPrices, priceInput, setPriceInput)}
-
-          <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-              {t('quickAddProduct.fields.taxRate.label', { defaultValue: 'Tax rate' })}
-            </label>
-            <CustomSelect
-              value={toTaxRateSelectionValue(formProduct.tax_rate_id)}
-              placeholder={
-                isLoadingTaxRates
-                  ? t('quickAddProduct.fields.taxRate.loading', { defaultValue: 'Loading...' })
-                  : t('quickAddProduct.fields.taxRate.placeholder', { defaultValue: 'Non-taxable' })
-              }
-              onValueChange={(v) => setFormProduct({
-                ...formProduct,
-                tax_rate_id: fromTaxRateSelectionValue(v),
-              })}
-              options={[
-                ...(isEditMode
-                  ? []
-                  : [
-                      {
-                        value: INHERIT_TAX_RATE_VALUE,
-                        label: defaultTaxRateLabel
-                          ? t('quickAddProduct.fields.taxRate.inheritNamed', {
-                              defaultValue: 'Use tenant default ({{rate}})',
-                              rate: defaultTaxRateLabel,
-                            })
-                          : t('quickAddProduct.fields.taxRate.inherit', {
-                              defaultValue: 'Use tenant default',
-                            }),
-                      },
-                    ]),
-                {
-                  value: NON_TAXABLE_VALUE,
-                  label: t('quickAddProduct.fields.taxRate.nonTaxable', { defaultValue: 'Non-taxable' }),
-                },
-                ...taxRates.map((r) => ({ value: r.tax_rate_id, label: formatTaxRateLabel(r) })),
-              ]}
-              disabled={isLoadingTaxRates}
-              allowClear={false}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-field items-end">
-            <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('quickAddProduct.fields.active.label', { defaultValue: 'Active' })}
-              </label>
-              <CustomSelect
-                options={[
-                  { value: 'true', label: t('quickAddProduct.options.active', { defaultValue: 'Active' }) },
-                  { value: 'false', label: t('quickAddProduct.options.inactive', { defaultValue: 'Inactive' }) }
-                ]}
-                value={(formProduct.is_active ?? true) ? 'true' : 'false'}
-                onValueChange={(v) => setFormProduct({ ...formProduct, is_active: v === 'true' })}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('quickAddProduct.fields.unitOfMeasure.label', {
-                  defaultValue: 'Unit of measure'
-                })}
-              </label>
-              <UnitOfMeasureInput
-                id="quick-add-product-unit-of-measure"
-                value={{ code: formProduct.unit_code || 'C62', label: formProduct.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label }}
-                onChange={(value: UnitSelection | string) => {
-                  if (typeof value !== 'string') setFormProduct({ ...formProduct, unit_of_measure: value.label, unit_code: value.code });
+              <CurrencyInput
+                id="quick-add-product-cost"
+                containerClassName="flex-1"
+                currencyCode={formProduct.cost_currency || 'USD'}
+                min={0}
+                onBlur={() => {
+                  if (costInput.trim() === '') {
+                    setFormProduct({ ...formProduct, cost: null });
+                    return;
+                  }
+                  const costCurrency = formProduct.cost_currency || 'USD';
+                  const minorUnits = rateTextToMinorUnits(costInput, costCurrency);
+                  setFormProduct({ ...formProduct, cost: minorUnits });
+                  setCostInput(minorUnitsToRateText(minorUnits, costCurrency));
                 }}
-                loadCustomUnits={listTenantUnitsOfMeasure}
-                registerCustomUnit={registerTenantUnitOfMeasure}
-                serviceType="Product"
-                placeholder={t('quickAddProduct.fields.unitOfMeasure.placeholder', {
-                  defaultValue: 'e.g., each, item, license'
-                })}
+                value={textToNumber(costInput)}
+                onChange={(cost) => setCostInput(numberToText(cost))}
               />
             </div>
-          </div>
+          </FormField>
+          <FormField
+            label={t('quickAddProduct.fields.billingMethod.label', { defaultValue: 'Billing method' })}
+          >
+            <CustomSelect
+              options={billingMethodOptions}
+              value={(formProduct.billing_method as string) || 'usage'}
+              onValueChange={(v) => setFormProduct({ ...formProduct, billing_method: v as any })}
+            />
+          </FormField>
+        </FormRow>
 
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('quickAddProduct.fields.license.label', { defaultValue: 'License?' })}
-              </label>
-              <CustomSelect
-                options={[
-                  { value: 'false', label: t('quickAddProduct.options.no', { defaultValue: 'No' }) },
-                  { value: 'true', label: t('quickAddProduct.options.yes', { defaultValue: 'Yes' }) }
-                ]}
-                value={(formProduct.is_license ?? false) ? 'true' : 'false'}
-                onValueChange={(v) => setFormProduct({ ...formProduct, is_license: v === 'true' })}
-              />
-            </div>
-            <div>
-              <CustomSelect
-                label={t('quickAddProduct.fields.licenseTerm.label', { defaultValue: 'License term' })}
-                options={licenseTermOptions}
-                value={(formProduct.license_term as string) || 'monthly'}
-                onValueChange={(v) => setFormProduct({ ...formProduct, license_term: v })}
-                disabled={!(formProduct.is_license ?? false)}
-              />
-            </div>
-          </div>
+        {renderPricesEditor(formPrices, setFormPrices, priceInput, setPriceInput)}
 
-          {(formProduct.item_kind ?? 'product') === 'product' && (
-            <div className="border rounded-lg">
-              <button
-                id="quick-add-product-inventory-toggle-section"
-                type="button"
-                className="w-full flex justify-between items-center px-tile-x py-tile-y text-sm font-medium text-[rgb(var(--color-text-700))]"
-                onClick={() => setInvSectionOpen((o) => !o)}
-              >
-                <span>{t('quickAddProduct.fields.inventory.label', { defaultValue: 'Inventory' })}</span>
-                <span className="text-muted-foreground">{invSectionOpen ? '▾' : '▸'}</span>
-              </button>
-              {invSectionOpen && (
-                <div className="px-tile-x pb-field pt-field space-y-field border-t">
-                  <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
-                    <input
-                      id="quick-add-product-track-inventory"
-                      type="checkbox"
-                      checked={trackInventory}
-                      onChange={(e) => handleTrackInventoryChange(e.target.checked)}
-                    />
-                    <span>{t('quickAddProduct.fields.inventory.track', { defaultValue: 'Track inventory' })}</span>
-                  </label>
+        <FormField label={t('quickAddProduct.fields.taxRate.label', { defaultValue: 'Tax rate' })}>
+          <CustomSelect
+            value={toTaxRateSelectionValue(formProduct.tax_rate_id)}
+            placeholder={
+              isLoadingTaxRates
+                ? t('quickAddProduct.fields.taxRate.loading', { defaultValue: 'Loading...' })
+                : t('quickAddProduct.fields.taxRate.placeholder', { defaultValue: 'Non-taxable' })
+            }
+            onValueChange={(v) => setFormProduct({
+              ...formProduct,
+              tax_rate_id: fromTaxRateSelectionValue(v),
+            })}
+            options={[
+              ...(isEditMode
+                ? []
+                : [
+                  {
+                    value: INHERIT_TAX_RATE_VALUE,
+                    label: defaultTaxRateLabel
+                      ? t('quickAddProduct.fields.taxRate.inheritNamed', {
+                        defaultValue: 'Use tenant default ({{rate}})',
+                        rate: defaultTaxRateLabel,
+                      })
+                      : t('quickAddProduct.fields.taxRate.inherit', {
+                        defaultValue: 'Use tenant default',
+                      }),
+                  },
+                ]),
+              {
+                value: NON_TAXABLE_VALUE,
+                label: t('quickAddProduct.fields.taxRate.nonTaxable', { defaultValue: 'Non-taxable' }),
+              },
+              ...taxRates.map((r) => ({ value: r.tax_rate_id, label: formatTaxRateLabel(r) })),
+            ]}
+            disabled={isLoadingTaxRates}
+            allowClear={false}
+          />
+        </FormField>
 
-                  {trackInventory && (
-                    <div className="space-y-field">
-                      <div className="grid grid-cols-2 gap-field">
-                        <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
-                          <input
-                            id="quick-add-product-is-serialized"
-                            type="checkbox"
-                            checked={inv.is_serialized}
-                            onChange={(e) => handleSerializedChange(e.target.checked)}
-                          />
-                          <span>{t('quickAddProduct.fields.inventory.serialized', { defaultValue: 'Serialized' })}</span>
-                        </label>
-                        <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
-                          <input
-                            id="quick-add-product-is-kit"
-                            type="checkbox"
-                            checked={inv.is_kit}
-                            onChange={(e) => handleKitChange(e.target.checked)}
-                          />
-                          <span>{t('quickAddProduct.fields.inventory.kit', { defaultValue: 'Kit' })}</span>
-                        </label>
-                      </div>
+        <FormRow>
+          <FormField label={t('quickAddProduct.fields.active.label', { defaultValue: 'Active' })}>
+            <CustomSelect
+              options={[
+                { value: 'true', label: t('quickAddProduct.options.active', { defaultValue: 'Active' }) },
+                { value: 'false', label: t('quickAddProduct.options.inactive', { defaultValue: 'Inactive' }) }
+              ]}
+              value={(formProduct.is_active ?? true) ? 'true' : 'false'}
+              onValueChange={(v) => setFormProduct({ ...formProduct, is_active: v === 'true' })}
+            />
+          </FormField>
+          <FormField
+            label={t('quickAddProduct.fields.unitOfMeasure.label', {
+              defaultValue: 'Unit of measure'
+            })}
+          >
+            <UnitOfMeasureInput
+              id="quick-add-product-unit-of-measure"
+              value={{ code: formProduct.unit_code || 'C62', label: formProduct.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label }}
+              onChange={(value: UnitSelection | string) => {
+                if (typeof value !== 'string') setFormProduct({ ...formProduct, unit_of_measure: value.label, unit_code: value.code });
+              }}
+              loadCustomUnits={listTenantUnitsOfMeasure}
+              registerCustomUnit={registerTenantUnitOfMeasure}
+              serviceType="Product"
+              placeholder={t('quickAddProduct.fields.unitOfMeasure.placeholder', {
+                defaultValue: 'e.g., each, item, license'
+              })}
+            />
+          </FormField>
+        </FormRow>
 
-                      <div>
-                        <label
-                          htmlFor="quick-add-product-asset-role"
-                          className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
-                        >
-                          {t('quickAddProduct.fields.inventory.assetRole', {
-                            defaultValue: 'Asset role',
-                          })}
-                        </label>
+        <FormRow>
+          <FormField label={t('quickAddProduct.fields.license.label', { defaultValue: 'License?' })}>
+            <CustomSelect
+              options={[
+                { value: 'false', label: t('quickAddProduct.options.no', { defaultValue: 'No' }) },
+                { value: 'true', label: t('quickAddProduct.options.yes', { defaultValue: 'Yes' }) }
+              ]}
+              value={(formProduct.is_license ?? false) ? 'true' : 'false'}
+              onValueChange={(v) => setFormProduct({ ...formProduct, is_license: v === 'true' })}
+            />
+          </FormField>
+          <FormField label={t('quickAddProduct.fields.licenseTerm.label', { defaultValue: 'License term' })}>
+            <CustomSelect
+              options={licenseTermOptions}
+              value={(formProduct.license_term as string) || 'monthly'}
+              onValueChange={(v) => setFormProduct({ ...formProduct, license_term: v })}
+              disabled={!(formProduct.is_license ?? false)}
+            />
+          </FormField>
+        </FormRow>
+
+        {(formProduct.item_kind ?? 'product') === 'product' && (
+          <div className="border rounded-lg">
+            <button
+              id="quick-add-product-inventory-toggle-section"
+              type="button"
+              className="w-full flex justify-between items-center px-tile-x py-tile-y text-sm font-medium text-[rgb(var(--color-text-700))]"
+              onClick={() => setInvSectionOpen((o) => !o)}
+            >
+              <span>{t('quickAddProduct.fields.inventory.label', { defaultValue: 'Inventory' })}</span>
+              <span className="text-muted-foreground">{invSectionOpen ? '▾' : '▸'}</span>
+            </button>
+            {invSectionOpen && (
+              <div className="px-tile-x pb-field pt-field space-y-field border-t">
+                <FormField
+                  layout="inline"
+                  label={t('quickAddProduct.fields.inventory.track', { defaultValue: 'Track inventory' })}
+                >
+                  <Checkbox
+                    id="quick-add-product-track-inventory"
+                    checked={trackInventory}
+                    onChange={(e) => handleTrackInventoryChange(e.target.checked)}
+                  />
+                </FormField>
+
+                {trackInventory && (
+                  <div className="space-y-field">
+                    <FormRow>
+                      <FormField
+                        layout="inline"
+                        label={t('quickAddProduct.fields.inventory.serialized', { defaultValue: 'Serialized' })}
+                      >
+                        <Checkbox
+                          id="quick-add-product-is-serialized"
+                          checked={inv.is_serialized}
+                          onChange={(e) => handleSerializedChange(e.target.checked)}
+                        />
+                      </FormField>
+                      <FormField
+                        layout="inline"
+                        label={t('quickAddProduct.fields.inventory.kit', { defaultValue: 'Kit' })}
+                      >
+                        <Checkbox
+                          id="quick-add-product-is-kit"
+                          checked={inv.is_kit}
+                          onChange={(e) => handleKitChange(e.target.checked)}
+                        />
+                      </FormField>
+                    </FormRow>
+
+                    <FormField
+                      label={t('quickAddProduct.fields.inventory.assetRole', {
+                        defaultValue: 'Asset role',
+                      })}
+                    >
+                      <div className="space-y-head">
                         <CustomSelect
                           id="quick-add-product-asset-role"
                           options={[
@@ -1192,255 +1148,230 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                           }}
                         />
                         {inv.is_serialized && inv.asset_role !== 'none' && (
-                          <p
-                            id="quick-add-product-asset-role-serialized-note"
-                            className="text-xs text-muted-foreground mt-help"
-                          >
+                          <p className="text-xs text-muted-foreground">
                             {t('quickAddProduct.fields.inventory.assetRoleSerializedHint', {
                               defaultValue:
                                 'Product checkouts from client stock pools are only supported for non-serialized products.',
-                            })}
+                            }) }
                           </p>
                         )}
                       </div>
+                    </FormField>
 
-                      {assetCheckoutEnabled && inv.asset_role !== 'none' && inv.asset_role !== 'component' && (
-                        <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
-                          <input
-                            id="quick-add-product-requestable"
-                            type="checkbox"
-                            checked={inv.requestable}
-                            onChange={(e) => {
-                              setInv((prev) => ({ ...prev, requestable: e.target.checked }));
-                              persistInventoryPatch({ requestable: e.target.checked });
-                            }}
-                          />
-                          <span>
-                            {t('quickAddProduct.fields.inventory.requestable', {
-                              defaultValue: 'Requestable through service requests',
-                            })}
-                          </span>
-                        </label>
-                      )}
-
-                      <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
-                        <input
-                          id="quick-add-product-creates-asset"
-                          type="checkbox"
-                          checked={inv.creates_asset_on_delivery}
-                          onChange={(e) => handleCreatesAssetChange(e.target.checked)}
+                    {assetCheckoutEnabled && inv.asset_role !== 'none' && inv.asset_role !== 'component' && (
+                      <FormField
+                        layout="inline"
+                        label={t('quickAddProduct.fields.inventory.requestable', {
+                          defaultValue: 'Requestable through service requests',
+                        })}
+                      >
+                        <Checkbox
+                          id="quick-add-product-requestable"
+                          checked={inv.requestable}
+                          onChange={(e) => {
+                            setInv((prev) => ({ ...prev, requestable: e.target.checked }));
+                            persistInventoryPatch({ requestable: e.target.checked });
+                          }}
                         />
-                        <span>
-                          {t('quickAddProduct.fields.inventory.createsAsset', {
-                            defaultValue: 'Creates asset on delivery',
+                      </FormField>
+                    )}
+
+                    <FormField
+                      layout="inline"
+                      label={t('quickAddProduct.fields.inventory.createsAsset', {
+                        defaultValue: 'Creates asset on delivery',
+                      })}
+                    >
+                      <Checkbox
+                        id="quick-add-product-creates-asset"
+                        checked={inv.creates_asset_on_delivery}
+                        onChange={(e) => handleCreatesAssetChange(e.target.checked)}
+                      />
+                    </FormField>
+
+                    {inv.creates_asset_on_delivery && (
+                      <FormField
+                        label={t('quickAddProduct.fields.inventory.defaultAssetType', {
+                          defaultValue: 'Default asset type',
+                        })}
+                      >
+                        <CustomSelect
+                          id="quick-add-product-default-asset-type"
+                          options={defaultAssetTypeOptions}
+                          value={inv.default_asset_type}
+                          onValueChange={(value) => {
+                            setInv((prev) => ({ ...prev, default_asset_type: value, default_asset_metadata: {} }));
+                            persistInventoryPatch({ default_asset_type: value || null, default_asset_metadata: null });
+                          }}
+                        />
+                      </FormField>
+                    )}
+
+                    {inv.creates_asset_on_delivery && (
+                      <FormField
+                        label={t('quickAddProduct.fields.inventory.defaultAssetOwnership', {
+                          defaultValue: 'Default asset ownership',
+                        })}
+                      >
+                        <CustomSelect
+                          id="quick-add-product-default-asset-ownership"
+                          options={[
+                            {
+                              value: 'client',
+                              label: t('quickAddProduct.fields.inventory.assetOwnershipClient', {
+                                defaultValue: 'Client-owned',
+                              }),
+                            },
+                            {
+                              value: 'msp',
+                              label: t('quickAddProduct.fields.inventory.assetOwnershipMsp', {
+                                defaultValue: 'MSP-owned',
+                              }),
+                            },
+                          ]}
+                          value={inv.default_asset_ownership}
+                          onValueChange={(value) => {
+                            const ownership = value === 'msp' ? 'msp' : 'client';
+                            setInv((prev) => ({ ...prev, default_asset_ownership: ownership }));
+                            persistInventoryPatch({ default_asset_ownership: ownership });
+                          }}
+                        />
+                      </FormField>
+                    )}
+
+                    {inv.creates_asset_on_delivery &&
+                      BUILTIN_ASSET_SPEC_FIELDS[inv.default_asset_type] && (
+                        <FormField
+                          label={t('quickAddProduct.fields.inventory.specDefaults', {
+                            defaultValue: 'Default specs for delivered assets',
                           })}
-                        </span>
-                      </label>
-
-                      {inv.creates_asset_on_delivery && (
-                        <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                            {t('quickAddProduct.fields.inventory.defaultAssetType', {
-                              defaultValue: 'Default asset type',
-                            })}
-                          </label>
-                          <CustomSelect
-                            id="quick-add-product-default-asset-type"
-                            options={defaultAssetTypeOptions}
-                            value={inv.default_asset_type}
-                            onValueChange={(value) => {
-                              setInv((prev) => ({ ...prev, default_asset_type: value, default_asset_metadata: {} }));
-                              persistInventoryPatch({ default_asset_type: value || null, default_asset_metadata: null });
+                          help={t('quickAddProduct.fields.inventory.specDefaultsHint', {
+                            defaultValue:
+                              'Applied when a delivered serialized unit automatically creates its asset.',
+                          })}
+                        >
+                          <BuiltinAssetSpecFields
+                            idPrefix="quick-add-product-spec"
+                            assetType={inv.default_asset_type}
+                            values={inv.default_asset_metadata}
+                            onChange={(key, value, commit) => {
+                              const values = { ...inv.default_asset_metadata, [key]: value };
+                              setInv((prev) => ({ ...prev, default_asset_metadata: values }));
+                              if (commit) persistSpecMetadata(values);
                             }}
+                            onBlur={() => persistSpecMetadata(inv.default_asset_metadata)}
                           />
-                        </div>
+                        </FormField>
                       )}
 
-                      {inv.creates_asset_on_delivery && (
-                        <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                            {t('quickAddProduct.fields.inventory.defaultAssetOwnership', {
-                              defaultValue: 'Default asset ownership',
-                            })}
-                          </label>
-                          <CustomSelect
-                            id="quick-add-product-default-asset-ownership"
-                            options={[
-                              {
-                                value: 'client',
-                                label: t('quickAddProduct.fields.inventory.assetOwnershipClient', {
-                                  defaultValue: 'Client-owned',
-                                }),
-                              },
-                              {
-                                value: 'msp',
-                                label: t('quickAddProduct.fields.inventory.assetOwnershipMsp', {
-                                  defaultValue: 'MSP-owned',
-                                }),
-                              },
-                            ]}
-                            value={inv.default_asset_ownership}
-                            onValueChange={(value) => {
-                              const ownership = value === 'msp' ? 'msp' : 'client';
-                              setInv((prev) => ({ ...prev, default_asset_ownership: ownership }));
-                              persistInventoryPatch({ default_asset_ownership: ownership });
-                            }}
-                          />
-                        </div>
-                      )}
+                    <FormRow>
+                      <FormField
+                        label={t('quickAddProduct.fields.inventory.reorderPoint', { defaultValue: 'Reorder point' })}
+                      >
+                        <NumericInput
+                          id="quick-add-product-reorder-point"
+                          onBlur={() => persistInventoryPatch({ reorder_point: reorderToNum(inv.reorder_point) })}
+                          maxDecimals={0}
+                          min={0}
+                          value={textToNumber(inv.reorder_point)}
+                          onChange={(value) => setInv((prev) => ({ ...prev, reorder_point: numberToText(value) }))}
+                        />
+                      </FormField>
+                      <FormField
+                        label={t('quickAddProduct.fields.inventory.reorderQuantity', { defaultValue: 'Reorder quantity' })}
+                      >
+                        <NumericInput
+                          id="quick-add-product-reorder-quantity"
+                          onBlur={() => persistInventoryPatch({ reorder_quantity: reorderToNum(inv.reorder_quantity) })}
+                          maxDecimals={0}
+                          min={0}
+                          value={textToNumber(inv.reorder_quantity)}
+                          onChange={(value) => setInv((prev) => ({ ...prev, reorder_quantity: numberToText(value) }))}
+                        />
+                      </FormField>
+                    </FormRow>
 
-                      {inv.creates_asset_on_delivery &&
-                        BUILTIN_ASSET_SPEC_FIELDS[inv.default_asset_type] && (
-                          <div className="space-y-2">
-                            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                              {t('quickAddProduct.fields.inventory.specDefaults', {
-                                defaultValue: 'Default specs for delivered assets',
-                              })}
-                            </label>
-                            <p className="text-xs text-muted-foreground">
-                              {t('quickAddProduct.fields.inventory.specDefaultsHint', {
-                                defaultValue:
-                                  'Applied when a delivered serialized unit automatically creates its asset.',
-                              })}
-                            </p>
-                            <BuiltinAssetSpecFields
-                              idPrefix="quick-add-product-spec"
-                              assetType={inv.default_asset_type}
-                              values={inv.default_asset_metadata}
-                              onChange={(key, value, commit) => {
-                                const values = { ...inv.default_asset_metadata, [key]: value };
-                                setInv((prev) => ({ ...prev, default_asset_metadata: values }));
-                                if (commit) persistSpecMetadata(values);
-                              }}
-                              onBlur={() => persistSpecMetadata(inv.default_asset_metadata)}
-                            />
-                          </div>
-                        )}
-
-                      <div className="grid grid-cols-2 gap-field">
-                        <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                            {t('quickAddProduct.fields.inventory.reorderPoint', { defaultValue: 'Reorder point' })}
-                          </label>
-                          <NumericInput
-                            id="quick-add-product-reorder-point"
-                            onBlur={() => persistInventoryPatch({ reorder_point: reorderToNum(inv.reorder_point) })}
-                            maxDecimals={0}
-                            min={0}
-                            value={textToNumber(inv.reorder_point)}
-                            onChange={(value) => setInv((prev) => ({ ...prev, reorder_point: numberToText(value) }))}
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                            {t('quickAddProduct.fields.inventory.reorderQuantity', { defaultValue: 'Reorder quantity' })}
-                          </label>
-                          <NumericInput
-                            id="quick-add-product-reorder-quantity"
-                            onBlur={() => persistInventoryPatch({ reorder_quantity: reorderToNum(inv.reorder_quantity) })}
-                            maxDecimals={0}
-                            min={0}
-                            value={textToNumber(inv.reorder_quantity)}
-                            onChange={(value) => setInv((prev) => ({ ...prev, reorder_quantity: numberToText(value) }))}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Vendor offers (read-only — F055): managed on the Vendor's price list. */}
-                      {vendorOffers.length > 0 && (
-                        <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                            {t('quickAddProduct.vendorOffers.title', { defaultValue: 'Vendor offers' })}
-                          </label>
-                          <div className="space-y-fact" id="quick-add-product-vendor-offers">
-                            {vendorOffers.map((o) => (
-                              <div
-                                key={`${o.vendor_id}-${o.service_id}`}
-                                className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]"
-                              >
-                                <span className="font-medium">{o.vendor_name || o.vendor_id}</span>
-                                {o.vendor_sku && (
-                                  <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">
-                                    {o.vendor_sku}
-                                  </span>
-                                )}
-                                <span className="ml-auto tabular-nums">
-                                  {o.unit_cost != null ? money(Number(o.unit_cost), o.cost_currency) : '—'}
-                                </span>
-                                {o.is_preferred && (
-                                  <span className="rounded px-1.5 py-0.5 text-xs border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]">
-                                    {t('quickAddProduct.vendorOffers.preferred', { defaultValue: 'Preferred' })}
-                                  </span>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {inv.is_kit && (
-                        <div>
-                          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                            {t('quickAddProduct.fields.inventory.kitPricingMode', {
-                              defaultValue: 'Kit pricing mode',
-                            })}
-                          </label>
-                          <select
-                            id="quick-add-product-kit-pricing-mode"
-                            value={inv.kit_pricing_mode}
-                            onChange={(e) => handleKitPricingChange(e.target.value as KitPricingMode)}
-                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
+                    {/* Vendor offers (read-only — F055): managed on the Vendor's price list. */}
+                    {vendorOffers.length > 0 && (
+                      <FormField
+                        label={t('quickAddProduct.vendorOffers.title', { defaultValue: 'Vendor offers' })}
+                      >
+                        {vendorOffers.map((o) => (
+                          <div
+                            key={`${o.vendor_id}-${o.service_id}`}
+                            className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]"
                           >
-                            <option value="sum">
-                              {t('quickAddProduct.fields.inventory.kitPricingSum', {
-                                defaultValue: 'Sum of components',
-                              })}
-                            </option>
-                            <option value="fixed">
-                              {t('quickAddProduct.fields.inventory.kitPricingFixed', { defaultValue: 'Fixed price' })}
-                            </option>
-                          </select>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+                            <span className="font-medium">{o.vendor_name || o.vendor_id}</span>
+                            {o.vendor_sku && (
+                              <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">
+                                {o.vendor_sku}
+                              </span>
+                            )}
+                            <span className="ml-auto tabular-nums">
+                              {o.unit_cost != null ? money(Number(o.unit_cost), o.cost_currency) : '—'}
+                            </span>
+                            {o.is_preferred && (
+                              <span className="rounded px-1.5 py-0.5 text-xs border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]">
+                                {t('quickAddProduct.vendorOffers.preferred', { defaultValue: 'Preferred' })}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </FormField>
+                    )}
 
-          {marketplaceSubscriptionsEnabled &&
-            isEditMode &&
-            product?.service_id &&
-            (product.item_kind ?? 'product') === 'product' && (
-              <ProductMarketplacePanel
-                serviceId={product.service_id}
-                onCatalogPriceApplied={onProductAdded}
-              />
+                    {inv.is_kit && (
+                      <FormField
+                        label={t('quickAddProduct.fields.inventory.kitPricingMode', {
+                          defaultValue: 'Kit pricing mode',
+                        })}
+                      >
+                        <CustomSelect
+                          id="quick-add-product-kit-pricing-mode"
+                          value={inv.kit_pricing_mode}
+                          onValueChange={(value) => handleKitPricingChange(value as KitPricingMode)}
+                          options={[
+                            { value: 'sum', label: t('quickAddProduct.fields.inventory.kitPricingSum', { defaultValue: 'Sum of components' }) },
+                            { value: 'fixed', label: t('quickAddProduct.fields.inventory.kitPricingFixed', { defaultValue: 'Fixed price' }) },
+                          ]}
+                        />
+                      </FormField>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
-
-          <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-              {t('quickAddProduct.fields.description.label', { defaultValue: 'Description' })}
-            </label>
-            <Input
-              id="quick-add-product-description"
-              value={formProduct.description || ''}
-              onChange={(e) => setFormProduct({ ...formProduct, description: e.target.value })}
-            />
           </div>
+        )}
 
-          {product ? (
-            <ProductDocumentsSection productId={product.service_id} />
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              {t('quickAddProduct.fields.documents.saveFirst', {
-                defaultValue: 'To add images and files, create the product first, then edit it.',
-              })}
-            </p>
+        {marketplaceSubscriptionsEnabled &&
+          isEditMode &&
+          product?.service_id &&
+          (product.item_kind ?? 'product') === 'product' && (
+            <ProductMarketplacePanel
+              serviceId={product.service_id}
+              onCatalogPriceApplied={onProductAdded}
+            />
           )}
-        </div>
-      </DialogContent>
+
+        <FormField label={t('quickAddProduct.fields.description.label', { defaultValue: 'Description' })}>
+          <Input
+            id="quick-add-product-description"
+            value={formProduct.description || ''}
+            onChange={(e) => setFormProduct({ ...formProduct, description: e.target.value })}
+          />
+        </FormField>
+
+        {product ? (
+          <ProductDocumentsSection productId={product.service_id} />
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {t('quickAddProduct.fields.documents.saveFirst', {
+              defaultValue: 'To add images and files, create the product first, then edit it.',
+            })}
+          </p>
+        )}
+      </Form>
     </Dialog>
   );
 }

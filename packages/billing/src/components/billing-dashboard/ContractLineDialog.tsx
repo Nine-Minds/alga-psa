@@ -3,10 +3,9 @@
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -25,10 +24,13 @@ import {
 } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { IContractLinePreset } from '@alga-psa/types';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
-import { Package, Clock, Activity, X, Coins } from 'lucide-react';
+import { Package, Clock, Activity, X } from 'lucide-react';
 import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { getServiceById } from '@alga-psa/billing/actions/serviceActions';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormSection } from '@alga-psa/ui/components/FormSection';
 import { BucketOverlayFields } from './contracts/BucketOverlayFields';
 import { BucketOverlayInput } from './contracts/ContractWizard';
 import { ServiceCatalogPicker } from './contracts/ServiceCatalogPicker';
@@ -120,9 +122,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
   // preset never stores a value the user was not shown.
   const [minimumBillableTime, setMinimumBillableTime] = useState<number>(DEFAULT_HOURLY_MINUTES);
   const [roundUpToNearest, setRoundUpToNearest] = useState<number>(DEFAULT_HOURLY_MINUTES);
-
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const tenant = useTenant()!;
@@ -146,7 +146,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         getContractLinePresetFixedConfig(editingPlan.preset_id)
           .then((cfg) => {
             if (isReturnedActionError(cfg)) {
-              setValidationErrors([getErrorMessage(cfg)]);
+              setSubmitError(getErrorMessage(cfg));
               return;
             }
             if (cfg) {
@@ -167,7 +167,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         getContractLinePresetServices(editingPlan.preset_id)
           .then(async (presetServices) => {
             if (isReturnedActionError(presetServices)) {
-              setValidationErrors([getErrorMessage(presetServices)]);
+              setSubmitError(getErrorMessage(presetServices));
               return;
             }
             const resolved = await Promise.all(
@@ -253,147 +253,15 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const clearErrorIfSubmitted = () => {
-    if (hasAttemptedSubmit) {
-      setValidationErrors([]);
-    }
-  };
-
-  const validateForm = (): string[] => {
-    const errors: string[] = [];
-    if (!planName.trim()) {
-      errors.push(
-        t('dialog.validation.nameRequired', {
-          defaultValue: 'Contract line preset name is required',
-        }),
-      );
-    }
-    if (!billingFrequency) {
-      errors.push(
-        t('dialog.validation.billingFrequencyRequired', {
-          defaultValue: 'Billing frequency is required',
-        }),
-      );
-    }
-    if (!planType) {
-      errors.push(
-        t('dialog.validation.contractLineTypeRequired', {
-          defaultValue: 'Contract line type is required',
-        }),
-      );
-    }
-
-    if (planType === 'Fixed') {
-      if (fixedServices.length === 0) {
-        errors.push(
-          t('dialog.validation.fixedServiceRequired', {
-            defaultValue: 'At least one fixed service or product is required',
-          }),
-        );
-      }
-      // Base rate is now optional for presets - it can be set when creating actual contracts
-      // Check that all services are selected
-      fixedServices.forEach((service, index) => {
-        if (!service.service_id) {
-          errors.push(
-            t('dialog.validation.serviceSelectRequired', {
-              defaultValue: 'Service {{index}}: Please select a service',
-              index: index + 1,
-            }),
-          );
-        }
-        // The unit rate is optional on a preset (it follows the catalog in the
-        // contract currency), but a seat count must be a whole number >= 0.
-        if (getFixedServiceBasisIssue(service, { requireUnitRate: false })) {
-          errors.push(
-            t('dialog.validation.recurringQuantityInvalid', {
-              defaultValue: 'Service {{index}}: Recurring quantity must be a whole number, zero or more',
-              index: index + 1,
-            }),
-          );
-        }
-      });
-    } else if (planType === 'Hourly') {
-      if (hourlyServices.length === 0) {
-        errors.push(
-          t('dialog.validation.hourlyServiceRequired', {
-            defaultValue: 'At least one hourly service is required',
-          }),
-        );
-      }
-      // Check that all services have rates
-      hourlyServices.forEach((service, index) => {
-        if (!service.service_id) {
-          errors.push(
-            t('dialog.validation.serviceSelectRequired', {
-              defaultValue: 'Service {{index}}: Please select a service',
-              index: index + 1,
-            }),
-          );
-        }
-        if (!service.hourly_rate || service.hourly_rate === 0) {
-          errors.push(
-            t('dialog.validation.hourlyRateRequired', {
-              defaultValue: 'Service {{index}}: Hourly rate is required',
-              index: index + 1,
-            }),
-          );
-        }
-      });
-    } else if (planType === 'Usage') {
-      if (usageServices.length === 0) {
-        errors.push(
-          t('dialog.validation.usageServiceRequired', {
-            defaultValue: 'At least one usage-based service is required',
-          }),
-        );
-      }
-      // Check that all services have rates and units
-      usageServices.forEach((service, index) => {
-        if (!service.service_id) {
-          errors.push(
-            t('dialog.validation.serviceSelectRequired', {
-              defaultValue: 'Service {{index}}: Please select a service',
-              index: index + 1,
-            }),
-          );
-        }
-        if (!service.unit_rate || service.unit_rate === 0) {
-          errors.push(
-            t('dialog.validation.unitRateRequired', {
-              defaultValue: 'Service {{index}}: Unit rate is required',
-              index: index + 1,
-            }),
-          );
-        }
-        if (!service.unit_of_measure?.trim()) {
-          errors.push(
-            t('dialog.validation.unitOfMeasureRequired', {
-              defaultValue: 'Service {{index}}: Unit of measure is required',
-              index: index + 1,
-            }),
-          );
-        }
-      });
-    }
-
-    return errors;
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setHasAttemptedSubmit(true);
-    const errors = validateForm();
-    if (errors.length > 0) {
-      setValidationErrors(errors);
-      return;
-    }
     await savePlan();
   };
 
   const savePlan = async () => {
     setIsSaving(true);
-    setValidationErrors([]);
+    setSubmitError(null);
     try {
       const presetData: Partial<IContractLinePreset> = {
         preset_name: planName,
@@ -414,7 +282,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         const { preset_id, ...updateData } = presetData;
         const updatedPreset = await updateContractLinePreset(editingPlan.preset_id, updateData);
         if (isReturnedActionError(updatedPreset)) {
-          setValidationErrors([getErrorMessage(updatedPreset)]);
+          setSubmitError(getErrorMessage(updatedPreset));
           return;
         }
         savedPresetId = updatedPreset.preset_id;
@@ -422,7 +290,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         const { preset_id, ...createData } = presetData;
         const newPreset = await createContractLinePreset(createData as any);
         if (isReturnedActionError(newPreset)) {
-          setValidationErrors([getErrorMessage(newPreset)]);
+          setSubmitError(getErrorMessage(newPreset));
           return;
         }
         savedPresetId = newPreset.preset_id;
@@ -445,7 +313,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             }),
           });
           if (isReturnedActionError(fixedConfigResult)) {
-            setValidationErrors([getErrorMessage(fixedConfigResult)]);
+            setSubmitError(getErrorMessage(fixedConfigResult));
             return;
           }
 
@@ -502,7 +370,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         // Update services for the preset
         const servicesResult = await updateContractLinePresetServices(savedPresetId, servicesToSave);
         if (isReturnedActionError(servicesResult)) {
-          setValidationErrors([getErrorMessage(servicesResult)]);
+          setSubmitError(getErrorMessage(servicesResult));
           return;
         }
       }
@@ -515,7 +383,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
       const errorMessage = error instanceof Error
         ? error.message
         : t('dialog.errors.saveFailed', { defaultValue: 'Failed to save contract line preset' });
-      setValidationErrors([errorMessage]);
+      setSubmitError(errorMessage);
     } finally {
       setIsSaving(false);
     }
@@ -534,8 +402,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     setFixedServices([]);
     setHourlyServices([]);
     setUsageServices([]);
-    setValidationErrors([]);
-    setHasAttemptedSubmit(false);
+    setSubmitError(null);
     setIsDirty(false);
   };
 
@@ -616,108 +483,130 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-field">
-          <Label className="flex items-center gap-toolbar">
-            <Package className="h-4 w-4" />
-            {t('dialog.fixed.servicesAndProducts', {
-              defaultValue: 'Services & products',
-            })}
-          </Label>
-
-          {fixedServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`fixed-service-${index}`} className="text-sm">
-                    {t('dialog.fixed.itemLabel', {
+        <FormField
+          label={t('dialog.fixed.servicesAndProducts', {
+            defaultValue: 'Services & products',
+          })}
+          required
+          error={fixedServices.length === 0
+            ? t('dialog.validation.fixedServiceRequired', { defaultValue: 'At least one fixed service or product is required' })
+            : null}
+        >
+          <div className="space-y-head">
+            {fixedServices.map((service, index) => (
+              <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+                <div className="flex-1 space-y-field">
+                  <FormField
+                    label={t('dialog.fixed.itemLabel', {
                       defaultValue: 'Item {{index}}',
                       index: index + 1,
                     })}
-                  </Label>
-                  <ServiceCatalogPicker
-                    value={service.service_id}
-                    selectedLabel={service.service_name}
-                    onSelect={(item) => {
-                      const next = [...fixedServices];
-                      next[index] = {
-                        ...next[index],
-                        service_id: item.service_id,
-                        service_name: item.service_name,
-                        item_kind: item.item_kind,
-                        // A product can never be a recurring seat.
-                        ...(item.item_kind === 'product' ? { pricing_basis: 'bundle' as const, unit_rate: undefined } : {})
-                      };
-                      setFixedServices(next);
-                      markDirty();
-                    }}
-                    itemKinds={['service', 'product']}
-                    placeholder={t('dialog.fixed.selectItemPlaceholder', {
-                      defaultValue: 'Select an item',
-                    })}
-                    className="w-full"
-                  />
-                </div>
+                    required
+                    error={!service.service_id
+                      ? t('dialog.validation.serviceSelectRequired', {
+                        defaultValue: 'Service {{index}}: Please select a service',
+                        index: index + 1,
+                      })
+                      : null}
+                  >
+                    <ServiceCatalogPicker
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => {
+                        const next = [...fixedServices];
+                        next[index] = {
+                          ...next[index],
+                          service_id: item.service_id,
+                          service_name: item.service_name,
+                          item_kind: item.item_kind,
+                          // A product can never be a recurring seat.
+                          ...(item.item_kind === 'product' ? { pricing_basis: 'bundle' as const, unit_rate: undefined } : {})
+                        };
+                        setFixedServices(next);
+                        markDirty();
+                      }}
+                      itemKinds={['service', 'product']}
+                      placeholder={t('dialog.fixed.selectItemPlaceholder', {
+                        defaultValue: 'Select an item',
+                      })}
+                      className="w-full"
+                    />
+                  </FormField>
 
-                <div className="space-y-label">
-                  <Label htmlFor={`quantity-${index}`} className="text-sm">
-                    {isUnitFixedService(service)
+                  <FormField
+                    label={isUnitFixedService(service)
                       ? t('dialog.fixed.recurringQuantity', { defaultValue: 'Recurring quantity' })
                       : t('dialog.common.quantity', { defaultValue: 'Quantity' })}
-                  </Label>
-                  <NumericInput
-                    id={`quantity-${index}`}
-                    className="w-24"
-                    maxDecimals={0}
-                    min={isUnitFixedService(service) ? 0 : 1}
-                    value={service.quantity}
-                    onChange={(quantity) =>
-                      handleQuantityChange(index, isUnitFixedService(service) ? quantity ?? 0 : quantity || 1)
-                    }
-                  />
-                  {isUnitFixedService(service) && (
-                    <p className="text-xs text-muted-foreground" id={`fixed-unit-help-${index}`}>
-                      {t('dialog.fixed.unitRateOptional', {
+                    help={isUnitFixedService(service)
+                      ? t('dialog.fixed.unitRateOptional', {
                         defaultValue:
                           "Optional. Leave the unit rate empty to use this service's catalog price in the client's currency when a line is created from this preset.",
-                      })}
-                    </p>
+                      })
+                      : undefined}
+                    error={getFixedServiceBasisIssue(service, { requireUnitRate: false })
+                      ? t('dialog.validation.recurringQuantityInvalid', {
+                        defaultValue: 'Service {{index}}: Recurring quantity must be a whole number, zero or more',
+                        index: index + 1,
+                      })
+                      : null}
+                  >
+                    <div className="space-y-head">
+                      <NumericInput
+                        id={`quantity-${index}`}
+                        className="w-24"
+                        maxDecimals={0}
+                        min={isUnitFixedService(service) ? 0 : 1}
+                        value={service.quantity}
+                        onChange={(quantity) =>
+                          handleQuantityChange(index, isUnitFixedService(service) ? quantity ?? 0 : quantity || 1)
+                        }
+                      />
+                      {isUnitFixedService(service) && (
+                        <p className="text-xs text-muted-foreground" id={`fixed-unit-help-${index}`}>
+                          {t('dialog.fixed.unitRateOptional', {
+                            defaultValue:
+                              "Optional. Leave the unit rate empty to use this service's catalog price in the client's currency when a line is created from this preset.",
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  </FormField>
+                  {service.item_kind !== 'product' && (
+                    <FixedServiceConfigPanel
+                      idPrefix={`preset-fixed-${index}-`}
+                      configuration={{ pricing_basis: service.pricing_basis, base_rate: service.unit_rate }}
+                      quantity={service.quantity}
+                      planFixedConfig={{ enable_proration: enableProration }}
+                      onConfigurationChange={(updates) => handleConfigurationChange(index, updates)}
+                      onPlanFixedConfigChange={() => undefined}
+                      hideProration
+                    />
                   )}
                 </div>
-                {service.item_kind !== 'product' && (
-                  <FixedServiceConfigPanel
-                    idPrefix={`preset-fixed-${index}-`}
-                    configuration={{ pricing_basis: service.pricing_basis, base_rate: service.unit_rate }}
-                    quantity={service.quantity}
-                    planFixedConfig={{ enable_proration: enableProration }}
-                    onConfigurationChange={(updates) => handleConfigurationChange(index, updates)}
-                    onPlanFixedConfigChange={() => undefined}
-                    hideProration
-                  />
-                )}
+
+                <Button
+                  id={`remove-fixed-service-${index}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveFixedService(index)}
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
+            ))}
 
-              <Button
-                id={`remove-fixed-service-${index}`}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemoveFixedService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-
-          <CreateButton
-            id="add-fixed-service-button"
-            type="button"
-            variant="outline"
-            onClick={handleAddFixedService}
-            className="w-full"
-            label={t('dialog.fixed.addItem', { defaultValue: 'Add item' })}
-          />
-        </div>
+            <CreateButton
+              id="add-fixed-service-button"
+              type="button"
+              variant="outline"
+              onClick={handleAddFixedService}
+              className="w-full"
+              label={t('dialog.fixed.addItem', { defaultValue: 'Add item' })}
+            />
+          </div>
+        </FormField>
 
         {fixedServices.length === 0 && (
           <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
@@ -769,13 +658,14 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
 
         {hourlyServices.length > 0 && (
           <>
-            <div className="space-y-label">
-              <Label htmlFor="minimum-billable-time" className="flex items-center gap-toolbar">
-                <Clock className="h-4 w-4" />
-                {t('dialog.hourly.minimumBillableTimeLabel', {
-                  defaultValue: 'Minimum billable time (minutes)',
-                })}
-              </Label>
+            <FormField
+              label={t('dialog.hourly.minimumBillableTimeLabel', {
+                defaultValue: 'Minimum billable time (minutes)',
+              })}
+              help={t('dialog.hourly.minimumBillableTimeHelp', {
+                defaultValue: 'e.g., 15 minutes - any time entry less than this will be rounded up',
+              })}
+            >
               <NumericInput
                 id="minimum-billable-time"
                 className="w-32"
@@ -785,20 +675,16 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 value={minimumBillableTime || undefined}
                 onChange={(minutes) => setMinimumBillableTime(wholeMinutes(minutes))}
               />
-              <p className="text-xs text-muted-foreground">
-                {t('dialog.hourly.minimumBillableTimeHelp', {
-                  defaultValue: 'e.g., 15 minutes - any time entry less than this will be rounded up',
-                })}
-              </p>
-            </div>
+            </FormField>
 
-            <div className="space-y-label">
-              <Label htmlFor="round-up-to-nearest" className="flex items-center gap-toolbar">
-                <Clock className="h-4 w-4" />
-                {t('dialog.hourly.roundUpToNearestLabel', {
-                  defaultValue: 'Round up to nearest (minutes)',
-                })}
-              </Label>
+            <FormField
+              label={t('dialog.hourly.roundUpToNearestLabel', {
+                defaultValue: 'Round up to nearest (minutes)',
+              })}
+              help={t('dialog.hourly.roundUpToNearestHelp', {
+                defaultValue: 'e.g., 15 minutes - time entries will be rounded up to the nearest interval',
+              })}
+            >
               <NumericInput
                 id="round-up-to-nearest"
                 className="w-32"
@@ -808,145 +694,160 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 value={roundUpToNearest || undefined}
                 onChange={(minutes) => setRoundUpToNearest(wholeMinutes(minutes))}
               />
-              <p className="text-xs text-muted-foreground">
-                {t('dialog.hourly.roundUpToNearestHelp', {
-                  defaultValue: 'e.g., 15 minutes - time entries will be rounded up to the nearest interval',
-                })}
-              </p>
-            </div>
+            </FormField>
           </>
         )}
 
-        <div className="space-y-field">
-          <Label className="flex items-center gap-toolbar">
-            <Clock className="h-4 w-4" />
-            {t('dialog.hourly.servicesHeading', { defaultValue: 'Hourly services' })}
-          </Label>
-
-          {hourlyServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`hourly-service-${index}`} className="text-sm">
-                    {t('dialog.hourly.serviceLabel', {
+        <FormField
+          label={t('dialog.hourly.servicesHeading', { defaultValue: 'Hourly services' })}
+          required
+          error={hourlyServices.length === 0
+            ? t('dialog.validation.hourlyServiceRequired', { defaultValue: 'At least one hourly service is required' })
+            : null}
+        >
+          <div className="space-y-head">
+            {hourlyServices.map((service, index) => (
+              <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+                <div className="flex-1 space-y-field">
+                  <FormField
+                    label={t('dialog.hourly.serviceLabel', {
                       defaultValue: 'Service {{index}}',
                       index: index + 1,
                     })}
-                  </Label>
-                  <ServiceCatalogPicker
-                    value={service.service_id}
-                    selectedLabel={service.service_name}
-                    onSelect={(item) => {
-                      const next = [...hourlyServices];
-                      next[index] = {
-                        ...next[index],
-                        service_id: item.service_id,
-                        service_name: item.service_name,
-                        hourly_rate: item.default_rate || undefined
-                      };
-                      setHourlyServices(next);
-                      markDirty();
-                    }}
-                    itemKinds={['service']}
-                    placeholder={t('dialog.hourly.selectServicePlaceholder', {
-                      defaultValue: 'Select a service',
-                    })}
-                    className="w-full"
-                  />
-                </div>
-
-                <div className="space-y-label">
-                  <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-toolbar">
-                    <Coins className="h-3 w-3" />
-                    {t('dialog.hourly.hourlyRateLabel', { defaultValue: 'Hourly rate' })}
-                  </Label>
-                  <CurrencyInput
-                    id={`hourly-rate-${index}`}
-                    min={0}
-                    value={service.hourly_rate ? service.hourly_rate / 100 : undefined}
-                    onChange={(rate) => handleHourlyRateChange(index, Math.round((rate ?? 0) * 100))}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {service.hourly_rate
-                      ? t('dialog.hourly.hourlyRateSummary', {
-                          defaultValue: '{{rate}}/hour',
-                          rate: formatCurrency(service.hourly_rate),
-                        })
-                      : t('dialog.hourly.enterHourlyRate', { defaultValue: 'Enter hourly rate' })}
-                  </p>
-                </div>
-
-                {/* Bucket Overlay Section */}
-                <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
-                  <SwitchWithLabel
-                    label={t('dialog.hourly.recommendBucketLabel', {
-                      defaultValue: 'Recommend bucket of hours',
-                    })}
-                    checked={Boolean(service.bucket_overlay)}
-                    onCheckedChange={(checked) => {
-                      const newServices = [...hourlyServices];
-                      if (checked) {
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: {
-                            total_minutes: undefined,
-                            overage_rate: undefined,
-                            allow_rollover: false,
-                            billing_period: billingFrequency as 'weekly' | 'monthly'
-                          }
+                    required
+                    error={!service.service_id
+                      ? t('dialog.validation.serviceSelectRequired', {
+                        defaultValue: 'Service {{index}}: Please select a service',
+                        index: index + 1,
+                      })
+                      : null}
+                  >
+                    <ServiceCatalogPicker
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => {
+                        const next = [...hourlyServices];
+                        next[index] = {
+                          ...next[index],
+                          service_id: item.service_id,
+                          service_name: item.service_name,
+                          hourly_rate: item.default_rate || undefined
                         };
-                      } else {
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: null
-                        };
-                      }
-                      setHourlyServices(newServices);
-                      markDirty();
-                    }}
-                  />
-                  {service.bucket_overlay && (
-                    <BucketOverlayFields
-                      mode="hours"
-                      value={service.bucket_overlay}
-                      onChange={(overlay) => {
-                        const newServices = [...hourlyServices];
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: overlay
-                        };
-                        setHourlyServices(newServices);
+                        setHourlyServices(next);
                         markDirty();
                       }}
-                      automationId={`hourly-bucket-${index}`}
-                      billingFrequency={billingFrequency}
+                      itemKinds={['service']}
+                      placeholder={t('dialog.hourly.selectServicePlaceholder', {
+                        defaultValue: 'Select a service',
+                      })}
+                      className="w-full"
                     />
-                  )}
+                  </FormField>
+
+                  <FormField
+                    label={t('dialog.hourly.hourlyRateLabel', { defaultValue: 'Hourly rate' })}
+                    required
+                    error={!service.hourly_rate
+                      ? t('dialog.validation.hourlyRateRequired', {
+                        defaultValue: 'Service {{index}}: Hourly rate is required',
+                        index: index + 1,
+                      })
+                      : null}
+                  >
+                    <div className="space-y-head">
+                      <CurrencyInput
+                        id={`hourly-rate-${index}`}
+                        min={0}
+                        value={service.hourly_rate ? service.hourly_rate / 100 : undefined}
+                        onChange={(rate) => handleHourlyRateChange(index, Math.round((rate ?? 0) * 100))}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {service.hourly_rate
+                          ? t('dialog.hourly.hourlyRateSummary', {
+                            defaultValue: '{{rate}}/hour',
+                            rate: formatCurrency(service.hourly_rate),
+                          })
+                          : t('dialog.hourly.enterHourlyRate', { defaultValue: 'Enter hourly rate' })}
+                      </p>
+                    </div>
+                  </FormField>
+
+                  {/* Bucket Overlay Section */}
+                  <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
+                    <FormField
+                      layout="inline"
+                      label={t('dialog.hourly.recommendBucketLabel', {
+                        defaultValue: 'Recommend bucket of hours',
+                      })}
+                    >
+                      <Switch
+                        checked={Boolean(service.bucket_overlay)}
+                        onCheckedChange={(checked) => {
+                          const newServices = [...hourlyServices];
+                          if (checked) {
+                            newServices[index] = {
+                              ...newServices[index],
+                              bucket_overlay: {
+                                total_minutes: undefined,
+                                overage_rate: undefined,
+                                allow_rollover: false,
+                                billing_period: billingFrequency as 'weekly' | 'monthly'
+                              }
+                            };
+                          } else {
+                            newServices[index] = {
+                              ...newServices[index],
+                              bucket_overlay: null
+                            };
+                          }
+                          setHourlyServices(newServices);
+                          markDirty();
+                        }}
+                      />
+                    </FormField>
+                    {service.bucket_overlay && (
+                      <BucketOverlayFields
+                        mode="hours"
+                        value={service.bucket_overlay}
+                        onChange={(overlay) => {
+                          const newServices = [...hourlyServices];
+                          newServices[index] = {
+                            ...newServices[index],
+                            bucket_overlay: overlay
+                          };
+                          setHourlyServices(newServices);
+                          markDirty();
+                        }}
+                        automationId={`hourly-bucket-${index}`}
+                        billingFrequency={billingFrequency}
+                      />
+                    )}
+                  </div>
                 </div>
+
+                <Button
+                  id={`remove-hourly-service-${index}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveHourlyService(index)}
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
+            ))}
 
-              <Button
-                id={`remove-hourly-service-${index}`}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemoveHourlyService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-
-          <CreateButton
-            id="add-hourly-service-button"
-            type="button"
-            variant="outline"
-            onClick={handleAddHourlyService}
-            className="w-full"
-            label={t('dialog.hourly.addHourlyService', { defaultValue: 'Add hourly service' })}
-          />
-        </div>
+            <CreateButton
+              id="add-hourly-service-button"
+              type="button"
+              variant="outline"
+              onClick={handleAddHourlyService}
+              className="w-full"
+              label={t('dialog.hourly.addHourlyService', { defaultValue: 'Add hourly service' })}
+            />
+          </div>
+        </FormField>
 
         {hourlyServices.length === 0 && (
           <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
@@ -1019,157 +920,181 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-field">
-          <Label className="flex items-center gap-toolbar">
-            <Activity className="h-4 w-4" />
-            {t('dialog.usage.servicesHeading', { defaultValue: 'Usage-based services' })}
-          </Label>
-
-          {usageServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`usage-service-${index}`} className="text-sm">
-                    {t('dialog.usage.serviceLabel', {
+        <FormField
+          label={t('dialog.usage.servicesHeading', { defaultValue: 'Usage-based services' })}
+          required
+          error={usageServices.length === 0
+            ? t('dialog.validation.usageServiceRequired', { defaultValue: 'At least one usage-based service is required' })
+            : null}
+        >
+          <div className="space-y-head">
+            {usageServices.map((service, index) => (
+              <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+                <div className="flex-1 space-y-field">
+                  <FormField
+                    label={t('dialog.usage.serviceLabel', {
                       defaultValue: 'Service {{index}}',
                       index: index + 1,
                     })}
-                  </Label>
-                  <ServiceCatalogPicker
-                    id={`usage-service-${index}`}
-                    label={undefined}
-                    value={service.service_id}
-                    selectedLabel={service.service_name}
-                    onSelect={(item) =>
-                      handleUsageItemSelect(index, {
-                        service_id: item.service_id,
-                        service_name: item.service_name,
-                        default_rate: item.default_rate,
-                        unit_of_measure: item.unit_of_measure,
+                    required
+                    error={!service.service_id
+                      ? t('dialog.validation.serviceSelectRequired', {
+                        defaultValue: 'Service {{index}}: Please select a service',
+                        index: index + 1,
                       })
-                    }
-                    itemKinds={['service']}
-                    placeholder={t('dialog.usage.searchServicesPlaceholder', {
-                      defaultValue: 'Search services...',
-                    })}
-                    debounceMs={300}
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-field">
-                  <div className="space-y-label">
-                    <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-toolbar">
-                      <Coins className="h-3 w-3" />
-                      {t('dialog.usage.ratePerUnitLabel', { defaultValue: 'Rate per unit' })}
-                    </Label>
-                    <CurrencyInput
-                      id={`unit-rate-${index}`}
-                      min={0}
-                      value={service.unit_rate ? service.unit_rate / 100 : undefined}
-                      onChange={(rate) => handleUsageRateChange(index, Math.round((rate ?? 0) * 100))}
+                      : null}
+                  >
+                    <ServiceCatalogPicker
+                      id={`usage-service-${index}`}
+                      label={undefined}
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) =>
+                        handleUsageItemSelect(index, {
+                          service_id: item.service_id,
+                          service_name: item.service_name,
+                          default_rate: item.default_rate,
+                          unit_of_measure: item.unit_of_measure,
+                        })
+                      }
+                      itemKinds={['service']}
+                      placeholder={t('dialog.usage.searchServicesPlaceholder', {
+                        defaultValue: 'Search services...',
+                      })}
+                      debounceMs={300}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      {service.unit_rate
-                        ? t('dialog.usage.rateSummary', {
-                            defaultValue: '{{rate}}/{{unit}}',
-                            rate: formatCurrency(service.unit_rate),
-                            unit: service.unit_of_measure || t('dialog.usage.defaultUnit', { defaultValue: 'unit' }),
-                          })
-                        : t('dialog.usage.enterUnitRate', { defaultValue: 'Enter unit rate' })}
-                    </p>
-                  </div>
+                  </FormField>
 
-                  <div className="space-y-label">
-                    <Label htmlFor={`unit-measure-${index}`} className="text-sm">
-                      {t('dialog.usage.unitOfMeasureLabel', { defaultValue: 'Unit of measure' })}
-                    </Label>
-                    <UnitOfMeasureInput
-                      id={`unit-measure-${index}`}
-                      value={service.unit_of_measure}
-                      onChange={(unit: string) => handleUnitChange(index, unit)}
-                      loadCustomUnits={listTenantUnitsOfMeasure}
-                      registerCustomUnit={registerTenantUnitOfMeasure}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t('dialog.usage.unitOfMeasureHelp', {
+                  <div className="grid grid-cols-2 gap-field">
+                    <FormField
+                      label={t('dialog.usage.ratePerUnitLabel', { defaultValue: 'Rate per unit' })}
+                      required
+                      error={!service.unit_rate
+                        ? t('dialog.validation.unitRateRequired', {
+                          defaultValue: 'Service {{index}}: Unit rate is required',
+                          index: index + 1,
+                        })
+                        : null}
+                    >
+                      <div className="space-y-head">
+                        <CurrencyInput
+                          id={`unit-rate-${index}`}
+                          min={0}
+                          value={service.unit_rate ? service.unit_rate / 100 : undefined}
+                          onChange={(rate) => handleUsageRateChange(index, Math.round((rate ?? 0) * 100))}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          {service.unit_rate
+                            ? t('dialog.usage.rateSummary', {
+                              defaultValue: '{{rate}}/{{unit}}',
+                              rate: formatCurrency(service.unit_rate),
+                              unit: service.unit_of_measure || t('dialog.usage.defaultUnit', { defaultValue: 'unit' }),
+                            })
+                            : t('dialog.usage.enterUnitRate', { defaultValue: 'Enter unit rate' })}
+                        </p>
+                      </div>
+                    </FormField>
+
+                    <FormField
+                      label={t('dialog.usage.unitOfMeasureLabel', { defaultValue: 'Unit of measure' })}
+                      required
+                      help={t('dialog.usage.unitOfMeasureHelp', {
                         defaultValue: 'e.g., GB, API call, transaction',
                       })}
-                    </p>
+                      error={!service.unit_of_measure?.trim()
+                        ? t('dialog.validation.unitOfMeasureRequired', {
+                          defaultValue: 'Service {{index}}: Unit of measure is required',
+                          index: index + 1,
+                        })
+                        : null}
+                    >
+                      <UnitOfMeasureInput
+                        id={`unit-measure-${index}`}
+                        value={service.unit_of_measure}
+                        onChange={(unit: string) => handleUnitChange(index, unit)}
+                        loadCustomUnits={listTenantUnitsOfMeasure}
+                        registerCustomUnit={registerTenantUnitOfMeasure}
+                      />
+                    </FormField>
+                  </div>
+
+                  {/* Bucket Overlay Section */}
+                  <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
+                    <FormField
+                      layout="inline"
+                      label={t('dialog.usage.recommendBucketLabel', {
+                        defaultValue: 'Recommend bucket of consumption',
+                      })}
+                    >
+                      <Switch
+                        checked={Boolean(service.bucket_overlay)}
+                        onCheckedChange={(checked) => {
+                          const newServices = [...usageServices];
+                          if (checked) {
+                            newServices[index] = {
+                              ...newServices[index],
+                              bucket_overlay: {
+                                total_minutes: undefined,
+                                overage_rate: undefined,
+                                allow_rollover: false,
+                                billing_period: billingFrequency as 'weekly' | 'monthly'
+                              }
+                            };
+                          } else {
+                            newServices[index] = {
+                              ...newServices[index],
+                              bucket_overlay: null
+                            };
+                          }
+                          setUsageServices(newServices);
+                          markDirty();
+                        }}
+                      />
+                    </FormField>
+                    {service.bucket_overlay && (
+                      <BucketOverlayFields
+                        mode="usage"
+                        value={service.bucket_overlay}
+                        onChange={(overlay) => {
+                          const newServices = [...usageServices];
+                          newServices[index] = {
+                            ...newServices[index],
+                            bucket_overlay: overlay
+                          };
+                          setUsageServices(newServices);
+                          markDirty();
+                        }}
+                        unitLabel={service.unit_of_measure || t('dialog.usage.defaultUnits', { defaultValue: 'units' })}
+                        automationId={`usage-bucket-${index}`}
+                        billingFrequency={billingFrequency}
+                      />
+                    )}
                   </div>
                 </div>
 
-                {/* Bucket Overlay Section */}
-                <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
-                  <SwitchWithLabel
-                    label={t('dialog.usage.recommendBucketLabel', {
-                      defaultValue: 'Recommend bucket of consumption',
-                    })}
-                    checked={Boolean(service.bucket_overlay)}
-                    onCheckedChange={(checked) => {
-                      const newServices = [...usageServices];
-                      if (checked) {
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: {
-                            total_minutes: undefined,
-                            overage_rate: undefined,
-                            allow_rollover: false,
-                            billing_period: billingFrequency as 'weekly' | 'monthly'
-                          }
-                        };
-                      } else {
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: null
-                        };
-                      }
-                      setUsageServices(newServices);
-                      markDirty();
-                    }}
-                  />
-                  {service.bucket_overlay && (
-                    <BucketOverlayFields
-                      mode="usage"
-                      value={service.bucket_overlay}
-                      onChange={(overlay) => {
-                        const newServices = [...usageServices];
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: overlay
-                        };
-                        setUsageServices(newServices);
-                        markDirty();
-                      }}
-                      unitLabel={service.unit_of_measure || t('dialog.usage.defaultUnits', { defaultValue: 'units' })}
-                      automationId={`usage-bucket-${index}`}
-                      billingFrequency={billingFrequency}
-                    />
-                  )}
-                </div>
+                <Button
+                  id={`remove-usage-service-${index}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveUsageService(index)}
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
+            ))}
 
-              <Button
-                id={`remove-usage-service-${index}`}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemoveUsageService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-
-          <CreateButton
-            id="add-usage-service-button"
-            type="button"
-            variant="outline"
-            onClick={handleAddUsageService}
-            className="w-full"
-            label={t('dialog.usage.addUsageService', { defaultValue: 'Add usage-based service' })}
-          />
-        </div>
+            <CreateButton
+              id="add-usage-service-button"
+              type="button"
+              variant="outline"
+              onClick={handleAddUsageService}
+              className="w-full"
+              label={t('dialog.usage.addUsageService', { defaultValue: 'Add usage-based service' })}
+            />
+          </div>
+        </FormField>
 
         {usageServices.length === 0 && (
           <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
@@ -1207,154 +1132,120 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         onClose={() => handleCloseRequest(false)}
         title={editingPlan
           ? t('dialog.title.edit', { defaultValue: 'Edit contract line preset' })
-          : t('dialog.title.add', { defaultValue: 'Add contract line preset' })}
-        className="max-w-3xl"
+          : t('dialog.title.add', { defaultValue: 'New contract line preset' })}
         hideCloseButton={!!editingPlan}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button id="contract-line-cancel" variant="outline" onClick={() => handleCloseRequest(true)}>
-              {t('dialog.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="contract-line-submit"
-              type="button"
-              onClick={() => (document.getElementById('contract-line-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
-              disabled={isSaving}
-              className={!planName.trim() || !planType || !billingFrequency ? 'opacity-50' : ''}
-            >
-              {isSaving
-                ? t('common:actions.saving')
-                : editingPlan
-                  ? t('dialog.actions.updatePreset', { defaultValue: 'Update contract line preset' })
-                  : t('dialog.actions.createPreset', { defaultValue: 'Create contract line preset' })}
-            </Button>
-          </div>
-        )}
+        width="sections"
+        footer={
+          <FormActions
+            id="contract-line"
+            saveId="contract-line-submit"
+            mode={editingPlan ? 'edit' : 'create'}
+            isSaving={isSaving}
+            onCancel={() => handleCloseRequest(true)}
+            form="contract-line-dialog-form"
+          />
+        }
       >
-        <DialogContent>
-          <form id="contract-line-dialog-form" onSubmit={handleSubmit} className="space-y-block" noValidate>
-            {hasAttemptedSubmit && validationErrors.length > 0 && (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  <p className="font-medium mb-head">
-                    {t('dialog.validation.prefix', {
-                      defaultValue: 'Please correct the following:',
-                    })}
-                  </p>
-                  <ul className="list-disc list-inside space-y-fact">
-                    {validationErrors.map((err, idx) => (
-                      <li key={idx}>{err}</li>
-                    ))}
-                  </ul>
-                </AlertDescription>
-              </Alert>
-            )}
+        <Form id="contract-line-dialog-form" onSubmit={handleSubmit} error={submitError}>
 
-            <section className="space-y-field">
-              <div>
-                <h3 className="text-lg font-semibold">
-                  {t('dialog.basics.heading', { defaultValue: 'Contract line preset basics' })}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {t('dialog.basics.description', {
-                    defaultValue:
-                      'Create a reusable template that can be quickly added to contracts or contract templates. Define the billing model, services, and default rates that will be copied when this preset is used.',
-                  })}
-                </p>
-              </div>
-              <div className="space-y-field">
-                <div>
-                  <Label htmlFor="name">
-                    {t('dialog.basics.nameLabel', { defaultValue: 'Contract line preset name *' })}
-                  </Label>
-                  <Input
-                    id="name"
-                    value={planName}
-                    onChange={(e) => {
-                      setPlanName(e.target.value);
-                      clearErrorIfSubmitted();
-                      markDirty();
-                    }}
-                    placeholder={t('dialog.basics.namePlaceholder', {
-                      defaultValue: 'e.g. Managed support - Gold',
-                    })}
-                    required
-                    className={hasAttemptedSubmit && !planName.trim() ? 'border-red-500' : ''}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="frequency">
-                    {t('dialog.basics.billingFrequencyLabel', { defaultValue: 'Billing frequency *' })}
-                  </Label>
-                  <CustomSelect
-                    id="frequency"
-                    value={billingFrequency}
-                    onValueChange={(value) => {
-                      setBillingFrequency(value);
-                      clearErrorIfSubmitted();
-                      markDirty();
-                    }}
-                    options={billingFrequencyOptions}
-                    placeholder={t('dialog.basics.billingFrequencyPlaceholder', {
-                      defaultValue: 'Select billing frequency',
-                    })}
-                    className={hasAttemptedSubmit && !billingFrequency ? 'ring-1 ring-red-500' : ''}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="billing-timing">
-                    {t('dialog.basics.billingTimingLabel', { defaultValue: 'Billing timing *' })}
-                  </Label>
-                  <CustomSelect
-                    id="billing-timing"
-                    value={billingTiming}
-                    onValueChange={(value) => {
-                      if (planType !== 'Fixed') {
-                        return;
-                      }
-                      setBillingTiming(value as 'arrears' | 'advance');
-                      clearErrorIfSubmitted();
-                      markDirty();
-                    }}
-                    options={BILLING_TIMING_OPTIONS.map((option) => ({
-                      value: option.value,
-                      label: t(option.labelKey, { defaultValue: option.defaultLabel }),
-                    }))}
-                    disabled={planType !== 'Fixed'}
-                    placeholder={t('dialog.basics.billingTimingPlaceholder', {
-                      defaultValue: 'Select billing timing',
-                    })}
-                  />
-                  {planType !== 'Fixed' ? (
-                    <p className="text-xs text-muted-foreground mt-help">
-                      {t('dialog.billingModel.timingHelp.nonFixed', {
-                        defaultValue: 'Hourly and usage-based lines always bill in arrears.',
-                      })}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground mt-fact">
-                      {t('dialog.billingModel.timingHelp.fixed', {
-                        defaultValue: 'Advance billing invoices the upcoming period at the cycle start.',
-                      })}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </section>
+          <FormSection
+            title={t('dialog.basics.heading', { defaultValue: 'Contract line preset basics' })}
+            description={t('dialog.basics.description', {
+              defaultValue:
+                'Create a reusable template that can be quickly added to contracts or contract templates. Define the billing model, services, and default rates that will be copied when this preset is used.',
+            })}
+          >
+            <FormField
+              label={t('dialog.basics.nameLabel', { defaultValue: 'Contract line preset name' })}
+              required
+              error={!planName.trim()
+                ? t('dialog.validation.nameRequired', {
+                  defaultValue: 'Contract line preset name is required',
+                })
+                : null}
+            >
+              <Input
+                id="name"
+                value={planName}
+                onChange={(e) => {
+                  setPlanName(e.target.value);
+                  markDirty();
+                }}
+                placeholder={t('dialog.basics.namePlaceholder', {
+                  defaultValue: 'e.g. Managed support - Gold',
+                })}
+              />
+            </FormField>
+            <FormField
+              label={t('dialog.basics.billingFrequencyLabel', { defaultValue: 'Billing frequency' })}
+              required
+              error={!billingFrequency
+                ? t('dialog.validation.billingFrequencyRequired', {
+                  defaultValue: 'Billing frequency is required',
+                })
+                : null}
+            >
+              <CustomSelect
+                id="frequency"
+                value={billingFrequency}
+                onValueChange={(value) => {
+                  setBillingFrequency(value);
+                  markDirty();
+                }}
+                options={billingFrequencyOptions}
+                placeholder={t('dialog.basics.billingFrequencyPlaceholder', {
+                  defaultValue: 'Select billing frequency',
+                })}
+              />
+            </FormField>
+            <FormField
+              label={t('dialog.basics.billingTimingLabel', { defaultValue: 'Billing timing' })}
+              required
+              help={planType !== 'Fixed'
+                ? t('dialog.billingModel.timingHelp.nonFixed', {
+                  defaultValue: 'Hourly and usage-based lines always bill in arrears.',
+                })
+                : t('dialog.billingModel.timingHelp.fixed', {
+                  defaultValue: 'Advance billing invoices the upcoming period at the cycle start.',
+                })}
+            >
+              <CustomSelect
+                id="billing-timing"
+                value={billingTiming}
+                onValueChange={(value) => {
+                  if (planType !== 'Fixed') {
+                    return;
+                  }
+                  setBillingTiming(value as 'arrears' | 'advance');
+                  markDirty();
+                }}
+                options={BILLING_TIMING_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: t(option.labelKey, { defaultValue: option.defaultLabel }),
+                }))}
+                disabled={planType !== 'Fixed'}
+                placeholder={t('dialog.basics.billingTimingPlaceholder', {
+                  defaultValue: 'Select billing timing',
+                })}
+              />
+            </FormField>
+          </FormSection>
 
-            <section className="space-y-block">
-              <div>
-                <h3 className="text-lg font-semibold">
-                  {t('dialog.billingModel.heading', { defaultValue: 'Choose a billing model *' })}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {t('dialog.billingModel.description', {
-                    defaultValue:
-                      'Select the billing behavior that fits this offering. Services and overlays can be attached once the line exists.',
-                  })}
-                </p>
-              </div>
-              <div className="grid grid-cols-1 gap-block md:grid-cols-3">
+          <FormSection
+            title={t('dialog.billingModel.heading', { defaultValue: 'Choose a billing model' })}
+            description={t('dialog.billingModel.description', {
+              defaultValue:
+                'Select the billing behavior that fits this offering. Services and overlays can be attached once the line exists.',
+            })}
+          >
+            <FormField
+              label={t('common:form.label.billingModel', { defaultValue: 'Billing model' })}
+              required
+              error={!planType
+                ? t('dialog.validation.contractLineTypeRequired', { defaultValue: 'Contract line type is required' })
+                : null}
+            >
+              <div className="grid grid-cols-1 gap-field">
                 {(
                   [
                     {
@@ -1397,7 +1288,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                     key={key}
                     onClick={() => {
                       setPlanType(key);
-                      clearErrorIfSubmitted();
                       markDirty();
                     }}
                     className={`text-left p-tile border-2 rounded-lg transition-all focus:outline-none ${
@@ -1407,39 +1297,38 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                     <div className="flex items-start gap-toolbar">
                       <Icon className={`h-8 w-8 mt-1 flex-shrink-0 ${accent}`} />
                       <div>
-                        <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">{title}</h4>
+                        <div className="font-semibold text-[rgb(var(--color-text-900))] mb-title">{title}</div>
                         <p className="text-sm text-muted-foreground">{description}</p>
                       </div>
                     </div>
                   </button>
                 ))}
               </div>
-            </section>
+            </FormField>
+          </FormSection>
 
-            {planType === 'Fixed' && (
-              <section className="space-y-field">
-                <div>
-                  <h3 className="text-lg font-semibold">
-                    {t('dialog.fixed.heading', { defaultValue: 'Fixed fee services' })}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {t('dialog.fixed.description', {
-                      defaultValue:
-                        'Set up services that are billed at a fixed recurring rate, regardless of usage.',
-                    })}
-                  </p>
-                </div>
-                {renderFixedConfig()}
+          {planType === 'Fixed' && (
+            <FormSection
+              title={t('dialog.fixed.heading', { defaultValue: 'Fixed fee services' })}
+              description={t('dialog.fixed.description', {
+                defaultValue:
+                  'Set up services that are billed at a fixed recurring rate, regardless of usage.',
+              })}
+            >
+              {renderFixedConfig()}
 
-                {fixedServices.length > 0 && (
-                  <>
-                    {hasBundleFixedService(fixedServices) && (
-                    <div className="space-y-label pt-field border-t">
-                      <Label htmlFor="base-rate">
-                        {t('dialog.fixed.baseRateLabel', {
-                          defaultValue: 'Recurring base rate (optional)',
-                        })}
-                      </Label>
+              {fixedServices.length > 0 && (
+                <>
+                  {hasBundleFixedService(fixedServices) && (
+                    <FormField
+                      label={t('dialog.fixed.baseRateLabel', {
+                        defaultValue: 'Recurring base rate',
+                      })}
+                      help={t('dialog.fixed.baseRateHelp', {
+                        defaultValue:
+                          'Suggested recurring fee for all fixed services. Can be overridden when adding this preset to a contract.',
+                      })}
+                    >
                       <CurrencyInput
                         id="base-rate"
                         min={0}
@@ -1449,85 +1338,64 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                           markDirty();
                         }}
                       />
-                      <p className="text-xs text-muted-foreground">
-                        {t('dialog.fixed.baseRateHelp', {
-                          defaultValue:
-                            'Suggested recurring fee for all fixed services. Can be overridden when adding this preset to a contract.',
-                        })}
-                      </p>
-                    </div>
-                    )}
+                    </FormField>
+                  )}
 
-                    <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-card space-y-field">
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
-                          {t('dialog.fixed.adjustForPartialPeriodsLabel', {
-                            defaultValue: 'Adjust for partial periods',
-                          })}
-                        </Label>
-                        <Switch
-                          id="enable-proration"
-                          checked={enableProration}
-                          onCheckedChange={(checked) => {
-                            setEnableProration(checked);
-                            setBillingCycleAlignment((currentAlignment) =>
-                              checked
-                                ? currentAlignment === 'start'
-                                  ? 'prorated'
-                                  : currentAlignment
-                                : 'start',
-                            );
-                            markDirty();
-                          }}
-                        />
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t('dialog.fixed.adjustForPartialPeriodsHelp', {
-                        defaultValue:
-                          'When enabled, the recurring fee scales to the covered portion of a service period when the contract starts or ends inside that period.',
-                      })}
-                    </p>
-                  </div>
-                </>
-                )}
-              </section>
-            )}
-
-            {planType === 'Hourly' && (
-              <section className="space-y-block">
-                <div>
-                  <h3 className="text-lg font-semibold">
-                    {t('dialog.hourly.heading', { defaultValue: 'Hourly services' })}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {t('dialog.hourly.description', {
+                  <FormField
+                    layout="inline"
+                    label={t('dialog.fixed.adjustForPartialPeriodsLabel', {
+                      defaultValue: 'Adjust for partial periods',
+                    })}
+                    help={t('dialog.fixed.adjustForPartialPeriodsHelp', {
                       defaultValue:
-                        'Configure services that are billed based on time tracked. Perfect for T&M (time & materials) work.',
+                        'When enabled, the recurring fee scales to the covered portion of a service period when the contract starts or ends inside that period.',
                     })}
-                  </p>
-                </div>
-                {renderHourlyConfig()}
-              </section>
-            )}
+                  >
+                    <Switch
+                      id="enable-proration"
+                      checked={enableProration}
+                      onCheckedChange={(checked) => {
+                        setEnableProration(checked);
+                        setBillingCycleAlignment((currentAlignment) =>
+                          checked
+                            ? currentAlignment === 'start'
+                              ? 'prorated'
+                              : currentAlignment
+                            : 'start',
+                        );
+                        markDirty();
+                      }}
+                    />
+                  </FormField>
+                </>
+              )}
+            </FormSection>
+          )}
 
-            {planType === 'Usage' && (
-              <section className="space-y-block">
-                <div>
-                  <h3 className="text-lg font-semibold">
-                    {t('dialog.usage.heading', { defaultValue: 'Usage-based services' })}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {t('dialog.usage.description', {
-                      defaultValue: 'Configure services that are billed based on usage or consumption.',
-                    })}
-                  </p>
-                </div>
-                {renderUsageConfig()}
-              </section>
-            )}
+          {planType === 'Hourly' && (
+            <FormSection
+              title={t('dialog.hourly.heading', { defaultValue: 'Hourly services' })}
+              description={t('dialog.hourly.description', {
+                defaultValue:
+                  'Configure services that are billed based on time tracked. Perfect for T&M (time & materials) work.',
+              })}
+            >
+              {renderHourlyConfig()}
+            </FormSection>
+          )}
 
-          </form>
-        </DialogContent>
+          {planType === 'Usage' && (
+            <FormSection
+              title={t('dialog.usage.heading', { defaultValue: 'Usage-based services' })}
+              description={t('dialog.usage.description', {
+                defaultValue: 'Configure services that are billed based on usage or consumption.',
+              })}
+            >
+              {renderUsageConfig()}
+            </FormSection>
+          )}
+
+        </Form>
       </Dialog>
     </>
   );

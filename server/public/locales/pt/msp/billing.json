@@ -170,14 +170,14 @@
       "noActiveBucketPlans": "Nenhum plano de bucket ativo encontrado."
     },
     "dialog": {
-      "addTitle": "Adicionar registro de uso",
+      "addTitle": "Novo registro de uso",
       "editTitle": "Editar registro de uso",
       "fields": {
         "client": "Cliente",
         "service": "Serviço",
         "quantity": "Quantidade",
         "usageDate": "Data de uso",
-        "comments": "Comentários (opcional)",
+        "comments": "Comentários",
         "contractLine": "Linha de contrato"
       },
       "servicePlaceholder": "Selecione o serviço"

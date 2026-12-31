@@ -1,9 +1,11 @@
 'use client';
 
 import React from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface QuoteMarkAcceptedDialogProps {
@@ -35,40 +37,36 @@ const QuoteMarkAcceptedDialog: React.FC<QuoteMarkAcceptedDialogProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={t('quoteForm.dialogs.markAccepted.title', { defaultValue: 'Mark quote as accepted' })}
-      footer={(
-        <div className="flex justify-end space-x-toolbar">
-          <Button id="quote-mark-accepted-cancel" variant="outline" onClick={onClose} disabled={isWorking}>
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="quote-mark-accepted-confirm" onClick={onConfirm} disabled={isWorking}>
-            {isWorking
-              ? t('quoteForm.dialogs.approval.processing', { defaultValue: 'Processing...' })
-              : t('common.actions.markAccepted', { defaultValue: 'Mark as accepted' })}
-          </Button>
-        </div>
-      )}
+      footer={
+        <FormActions
+          id="quote-mark-accepted"
+          saveId="quote-mark-accepted-confirm"
+          mode="create"
+          saveLabel={t('common.actions.markAccepted', { defaultValue: 'Mark as accepted' })}
+          isSaving={isWorking}
+          onCancel={onClose}
+          form="quote-mark-accepted-form"
+        />
+      }
     >
-      <DialogContent>
+      <Form id="quote-mark-accepted-form" onSubmit={() => void onConfirm()}>
         <DialogDescription>
           {t('quoteForm.dialogs.markAccepted.description', {
             defaultValue: 'Record that the client accepted this quote outside the client portal (for example by phone or email). The quote moves to Accepted and can be converted like any accepted quote. Your name and the time are recorded.',
           })}
         </DialogDescription>
-        <div className="space-y-field">
-          <label htmlFor="quote-mark-accepted-note" className="flex flex-col gap-fact text-sm font-medium">
-            {t('quoteForm.dialogs.markAccepted.note', { defaultValue: 'Note (optional)' })}
-            <TextArea
-              id="quote-mark-accepted-note"
-              value={note}
-              onChange={(event) => onNoteChange(event.target.value)}
-              rows={3}
-              placeholder={t('quoteForm.dialogs.markAccepted.notePlaceholder', {
-                defaultValue: 'For example: Accepted by email on the 3rd',
-              })}
-            />
-          </label>
-        </div>
-      </DialogContent>
+        <FormField label={t('quoteForm.dialogs.markAccepted.note', { defaultValue: 'Note' })}>
+          <TextArea
+            id="quote-mark-accepted-note"
+            value={note}
+            onChange={(event) => onNoteChange(event.target.value)}
+            rows={3}
+            placeholder={t('quoteForm.dialogs.markAccepted.notePlaceholder', {
+              defaultValue: 'For example: Accepted by email on the 3rd',
+            })}
+          />
+        </FormField>
+      </Form>
     </Dialog>
   );
 };

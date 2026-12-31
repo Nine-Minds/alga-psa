@@ -22,7 +22,6 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import {
@@ -34,7 +33,11 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useLiveFormErrors } from '@alga-psa/ui/lib/useLiveFormErrors';
 
 import { ITaxHoliday } from '@alga-psa/types';
 import { ColumnDefinition } from '@alga-psa/types';
@@ -109,6 +112,7 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
       description: '',
     },
   });
+  useLiveFormErrors(form, isDialogOpen);
 
   const fetchHolidays = useCallback(async () => {
     if (!taxRateId) return;
@@ -438,10 +442,9 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
         title={
           editingHoliday
             ? t('tax.holidays.dialog.editTitle', { defaultValue: 'Edit tax holiday' })
-            : t('tax.holidays.dialog.addTitle', { defaultValue: 'Add tax holiday' })
+            : t('tax.holidays.dialog.addTitle', { defaultValue: 'New tax holiday' })
         }
         id="tax-holiday"
-        className="max-w-md"
         footer={
           <FormActions
             id="tax-holiday-dialog"
@@ -454,69 +457,55 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
           />
         }
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-holiday-form">
-          <div className="grid grid-cols-2 gap-field">
-            <div className="space-y-label">
-              <Label htmlFor="tax-holiday-start-date-field">
-                {t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date *' })}
-              </Label>
+        <Form id="tax-holiday-form" onSubmit={form.handleSubmit(onSubmit)}>
+          <FormRow>
+            <FormField
+              label={t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date' })}
+              required
+              error={form.formState.errors.start_date?.message}
+            >
               <Controller
                 control={form.control}
                 name="start_date"
                 render={({ field }) => (
                   <DatePicker
                     id="tax-holiday-start-date-field"
-                    label={t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date *' })}
-                    placeholder={t('tax.holidays.fields.startDate.label', { defaultValue: 'Start date *' })}
                     clearable
-                    className="w-full"
                     disabled={isSubmitting}
                     value={dateFromString(field.value)}
                     onChange={(date) => field.onChange(dateToString(date))}
                   />
                 )}
               />
-              {form.formState.errors.start_date && (
-                <p className="text-sm text-red-600" role="alert">
-                  {form.formState.errors.start_date?.message}
-                </p>
-              )}
-            </div>
+            </FormField>
 
-            <div className="space-y-label">
-              <Label htmlFor="tax-holiday-end-date-field">
-                {t('tax.holidays.fields.endDate.label', { defaultValue: 'End date *' })}
-              </Label>
+            <FormField
+              label={t('tax.holidays.fields.endDate.label', { defaultValue: 'End date' })}
+              required
+              error={form.formState.errors.end_date?.message}
+            >
               <Controller
                 control={form.control}
                 name="end_date"
                 render={({ field }) => (
                   <DatePicker
                     id="tax-holiday-end-date-field"
-                    label={t('tax.holidays.fields.endDate.label', { defaultValue: 'End date *' })}
-                    placeholder={t('tax.holidays.fields.endDate.label', { defaultValue: 'End date *' })}
                     clearable
-                    className="w-full"
                     disabled={isSubmitting}
                     value={dateFromString(field.value)}
                     onChange={(date) => field.onChange(dateToString(date))}
                   />
                 )}
               />
-              {form.formState.errors.end_date && (
-                <p className="text-sm text-red-600" role="alert">
-                  {form.formState.errors.end_date?.message}
-                </p>
-              )}
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
 
-          <div className="space-y-label">
-            <Label htmlFor="tax-holiday-description-field">
-              {t('tax.holidays.fields.description.label', {
-                defaultValue: 'Description (optional)'
-              })}
-            </Label>
+          <FormField
+            label={t('tax.holidays.fields.description.label', {
+              defaultValue: 'Description'
+            })}
+            error={form.formState.errors.description?.message}
+          >
             <Input
               id="tax-holiday-description-field"
               placeholder={t('tax.holidays.fields.description.placeholder', {
@@ -524,15 +513,9 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
               })}
               {...form.register('description')}
               disabled={isSubmitting}
-              aria-invalid={form.formState.errors.description ? "true" : "false"}
             />
-            {form.formState.errors.description && (
-              <p className="text-sm text-red-600" role="alert">
-                {form.formState.errors.description?.message}
-              </p>
-            )}
-          </div>
-        </form>
+          </FormField>
+        </Form>
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
@@ -541,7 +524,6 @@ export function TaxHolidayManager({ taxRateId, taxRateName, isReadOnly = false }
         onClose={handleCloseDeleteDialog}
         title={t('tax.holidays.dialog.deleteTitle', { defaultValue: 'Delete tax holiday' })}
         id="tax-holiday-delete"
-        className="max-w-md"
         footer={
           <>
             <Button type="button" variant="outline" onClick={handleCloseDeleteDialog} id="cancel-delete-tax-holiday-button">

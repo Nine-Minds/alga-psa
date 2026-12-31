@@ -1766,12 +1766,12 @@
       "deposit": "Sposób rozliczenia zaliczki",
       "depositCredit": "Zastosuj jako uznanie",
       "depositDeduct": "Odlicz od faktury końcowej",
-      "cap": "Limit budżetu (opcjonalny)",
+      "cap": "Limit budżetu",
       "noCap": "Bez limitu",
       "invoiceMode": "Fakturowanie",
       "standalone": "Niezależne faktury projektowe",
       "recurring": "Uwzględnij na cyklicznej fakturze klienta",
-      "contract": "Połącz umowę (opcjonalnie)",
+      "contract": "Połącz umowę",
       "noContract": "Brak umowy",
       "enabling": "Włączanie...",
       "enabled": "Rozliczanie projektu włączone",
@@ -1829,7 +1829,7 @@
       "totalRecalculated": "Zaktualizowano sumę projektu na podstawie harmonogramu"
     },
     "entry": {
-      "addTitle": "Dodaj kamień milowy lub zaliczkę",
+      "addTitle": "Nowy kamień milowy lub zaliczka",
       "editTitle": "Edytuj pozycję harmonogramu",
       "description": "Opis",
       "descriptionPlaceholder": "np. analiza ukończona",

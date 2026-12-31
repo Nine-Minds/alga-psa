@@ -1584,7 +1584,36 @@
     "attention_few": "{{count}} pola wymagają poprawy",
     "attention_many": "{{count}} pól wymaga poprawy",
     "attention_other": "{{count}} pola wymaga poprawy",
-    "helpFor": "Pomoc do pola {{label}}"
+    "helpFor": "Pomoc do pola {{label}}",
+    "label": {
+      "servicesAndProducts": "Usługi i produkty",
+      "presets": "Ustawienia wstępne",
+      "reason": "Powód",
+      "billingModel": "Model rozliczeń"
+    },
+    "missing": {
+      "enterName": "Podaj nazwę.",
+      "enterDisplayOrder": "Podaj kolejność wyświetlania.",
+      "selectUser": "Wybierz użytkownika.",
+      "enterHourlyCost": "Podaj koszt godzinowy.",
+      "selectEffectiveFrom": "Wybierz datę rozpoczęcia obowiązywania.",
+      "enterReason": "Podaj powód.",
+      "enterResolutionNote": "Podaj notatkę o rozwiązaniu.",
+      "enterComment": "Wpisz komentarz.",
+      "enterQuantity": "Podaj ilość.",
+      "selectClient": "Wybierz klienta.",
+      "enterAmount": "Podaj kwotę.",
+      "enterTaxPercentage": "Podaj procent podatku.",
+      "selectItem": "Wybierz co najmniej jedną pozycję.",
+      "selectUnit": "Wybierz jednostkę miary.",
+      "enterQuickBooksName": "Podaj nazwę bez tabulatorów, podziałów wiersza i cudzysłowów.",
+      "selectStartDate": "Wybierz datę rozpoczęcia.",
+      "enterValue": "Podaj wartość.",
+      "selectService": "Wybierz usługę.",
+      "confirmOverpayment": "Potwierdź, że nadpłata jest prawidłowa, lub podaj mniejszą kwotę.",
+      "selectDate": "Wybierz datę.",
+      "selectContractLine": "Wybierz linię kontraktu."
+    }
   },
   "pickers": {
     "addNewClient": "Nowy klient",

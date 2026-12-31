@@ -1,16 +1,17 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { BucketOverlayInput, TemplateWizardData } from '../TemplateWizard';
-import { Label } from '@alga-psa/ui/components/Label';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { X, Activity } from 'lucide-react';
+import { X } from 'lucide-react';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { BucketOverlayFields } from '../../BucketOverlayFields';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -164,13 +165,16 @@ export function TemplateHourlyServicesStep({
             <h4 className="text-sm font-medium mb-head">
               {t('templateHourly.rounding.heading', { defaultValue: 'Time rounding settings' })}
             </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-              <div className="space-y-label">
-                <Label htmlFor="template-min-time" className="text-sm">
-                  {t('templateHourly.rounding.minimumBillableTime', {
-                    defaultValue: 'Minimum billable time (minutes)',
-                  })}
-                </Label>
+            <FormRow>
+              <FormField
+                label={t('templateHourly.rounding.minimumBillableTime', {
+                  defaultValue: 'Minimum billable time (minutes)',
+                })}
+                help={t('templateHourly.rounding.minimumBillableTimeHelp', {
+                  defaultValue:
+                    'Example: 15 minutes. Any time entry below this threshold is rounded up.',
+                })}
+              >
                 <NumericInput
                   id="template-min-time"
                   maxDecimals={0}
@@ -178,19 +182,16 @@ export function TemplateHourlyServicesStep({
                   value={data.minimum_billable_time || undefined}
                   onChange={(minutes) => updateData({ minimum_billable_time: wholeMinutes(minutes) })}
                 />
-                <p className="text-xs text-[rgb(var(--color-text-400))]">
-                  {t('templateHourly.rounding.minimumBillableTimeHelp', {
-                    defaultValue:
-                      'Example: 15 minutes. Any time entry below this threshold is rounded up.',
-                  })}
-                </p>
-              </div>
-              <div className="space-y-label">
-                <Label htmlFor="template-round-up" className="text-sm">
-                  {t('templateHourly.rounding.roundUpToNearest', {
-                    defaultValue: 'Round up to nearest (minutes)',
-                  })}
-                </Label>
+              </FormField>
+              <FormField
+                label={t('templateHourly.rounding.roundUpToNearest', {
+                  defaultValue: 'Round up to nearest (minutes)',
+                })}
+                help={t('templateHourly.rounding.roundUpToNearestHelp', {
+                  defaultValue:
+                    'Example: 15 minutes. Time entries are rounded up to the nearest interval.',
+                })}
+              >
                 <NumericInput
                   id="template-round-up"
                   maxDecimals={0}
@@ -198,90 +199,79 @@ export function TemplateHourlyServicesStep({
                   value={data.round_up_to_nearest || undefined}
                   onChange={(minutes) => updateData({ round_up_to_nearest: wholeMinutes(minutes) })}
                 />
-                <p className="text-xs text-[rgb(var(--color-text-400))]">
-                  {t('templateHourly.rounding.roundUpToNearestHelp', {
-                    defaultValue:
-                      'Example: 15 minutes. Time entries are rounded up to the nearest interval.',
-                  })}
-                </p>
-              </div>
-            </div>
+              </FormField>
+            </FormRow>
           </div>
         )}
 
-        <div className="space-y-field">
-          <Label className="flex items-center gap-toolbar">
-            <Activity className="h-4 w-4" />
-            {t('templateHourly.fields.services', { defaultValue: 'Services' })}
-          </Label>
-
-          {data.hourly_services.map((service, index) => (
-            <div
-              key={index}
-              className="flex items-center gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
-            >
-              <div className="flex-1 space-y-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`template-hourly-service-${index}`} className="text-sm">
-                    {t('templateHourly.fields.serviceNumber', {
+        <FormField label={t('templateHourly.fields.services', { defaultValue: 'Services' })}>
+          <div className="space-y-head">
+            {data.hourly_services.map((service, index) => (
+              <div
+                key={index}
+                className="flex items-center gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+              >
+                <div className="flex-1 space-y-field">
+                  <FormField
+                    label={t('templateHourly.fields.serviceNumber', {
                       index: index + 1,
                       defaultValue: 'Service {{index}}',
                     })}
-                  </Label>
-                  <ServiceCatalogPicker
-                    id={`template-hourly-service-${index}`}
-                    value={service.service_id}
-                    selectedLabel={service.service_name}
-                    onSelect={(item) => handleServiceChange(index, item)}
-                    itemKinds={['service']}
-                    placeholder={t('templateHourly.placeholders.selectService', {
-                      defaultValue: 'Select a service',
-                    })}
-                  />
-                </div>
-
-                <div className="space-y-field pt-2 border-t border-dashed border-blue-100">
-                  <SwitchWithLabel
-                    label={t('templateHourly.fields.setBucketOfHours', {
-                      defaultValue: 'Set bucket of hours',
-                    })}
-                    checked={Boolean(service.bucket_overlay)}
-                    onCheckedChange={(checked) => toggleBucketOverlay(index, Boolean(checked))}
-                  />
-                  {service.bucket_overlay && (
-                    <BucketOverlayFields
-                      mode="hours"
-                      value={service.bucket_overlay ?? defaultOverlay(data.billing_frequency)}
-                      onChange={(next) => updateBucketOverlay(index, next)}
-                      automationId={`template-hourly-bucket-${index}`}
-                      billingFrequency={data.billing_frequency}
-                      currencyCode={data.currency_code || undefined}
+                  >
+                    <ServiceCatalogPicker
+                      id={`template-hourly-service-${index}`}
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => handleServiceChange(index, item)}
+                      itemKinds={['service']}
+                      placeholder={t('templateHourly.placeholders.selectService', {
+                        defaultValue: 'Select a service',
+                      })}
                     />
-                  )}
+                  </FormField>
+
+                  <div className="space-y-field pt-2 border-t border-dashed border-blue-100">
+                    <SwitchWithLabel
+                      label={t('templateHourly.fields.setBucketOfHours', {
+                        defaultValue: 'Set bucket of hours',
+                      })}
+                      checked={Boolean(service.bucket_overlay)}
+                      onCheckedChange={(checked) => toggleBucketOverlay(index, Boolean(checked))}
+                    />
+                    {service.bucket_overlay && (
+                      <BucketOverlayFields
+                        mode="hours"
+                        value={service.bucket_overlay ?? defaultOverlay(data.billing_frequency)}
+                        onChange={(next) => updateBucketOverlay(index, next)}
+                        automationId={`template-hourly-bucket-${index}`}
+                        billingFrequency={data.billing_frequency}
+                        currencyCode={data.currency_code || undefined}
+                      />
+                    )}
+                  </div>
                 </div>
+
+                <Button
+                  id={`template-hourly-remove-service-${index}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveService(index)}
+                  className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
-
-              <Button
-                id={`template-hourly-remove-service-${index}`}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemoveService(index)}
-                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-
-          <CreateButton
-            id="template-hourly-add-service"
-            type="button"
-            variant="secondary"
-            onClick={handleAddService}
-            label={t('templateHourly.actions.addService', { defaultValue: 'Add service' })}
-          />
-        </div>
+            ))}
+            <CreateButton
+              id="template-hourly-add-service"
+              type="button"
+              variant="secondary"
+              onClick={handleAddService}
+              label={t('templateHourly.actions.addService', { defaultValue: 'Add service' })}
+            />
+          </div>
+        </FormField>
 
         <div className="rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
           <PrepaidBlockLinesEditor

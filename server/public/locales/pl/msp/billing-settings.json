@@ -330,7 +330,7 @@
         }
       },
       "dialog": {
-        "addTitle": "Dodaj nowy region podatkowy",
+        "addTitle": "Nowy region podatkowy",
         "editTitle": "Edytuj region podatkowy"
       },
       "actions": {
@@ -435,19 +435,19 @@
         "effective": "Efektywne: {{rate}}%"
       },
       "dialog": {
-        "addTitle": "Dodaj próg podatkowy",
+        "addTitle": "Nowy próg podatkowy",
         "editTitle": "Edytuj próg podatkowy",
         "deleteTitle": "Usuń grupę podatkową"
       },
       "fields": {
         "minAmount": {
-          "label": "Minimalna kwota *"
+          "label": "Minimalna kwota"
         },
         "maxAmount": {
           "label": "Maksymalna kwota (pozostaw puste, aby nie było limitu)"
         },
         "rate": {
-          "label": "Wskaźnik (%) *"
+          "label": "Wskaźnik (%)"
         }
       },
       "actions": {
@@ -491,30 +491,30 @@
         "effective": "Efektywne: {{rate}}%"
       },
       "dialog": {
-        "addTitle": "Dodaj składnik podatku",
+        "addTitle": "Nowy składnik podatku",
         "editTitle": "Edytuj składnik podatku",
         "deleteTitle": "Usuń składnik podatku"
       },
       "fields": {
         "name": {
-          "label": "Nazwa *",
+          "label": "Nazwa",
           "placeholder": "np. podatek federalny, podatek stanowy"
         },
         "rate": {
-          "label": "Wskaźnik (%) *"
+          "label": "Wskaźnik (%)"
         },
         "sequence": {
-          "label": "Sekwencja *"
+          "label": "Sekwencja"
         },
         "compound": {
           "label": "Podatek złożony",
           "help": "Oblicz na podstawie podstawy + poprzednich podatków"
         },
         "startDate": {
-          "label": "Data rozpoczęcia (opcjonalnie)"
+          "label": "Data rozpoczęcia"
         },
         "endDate": {
-          "label": "Data zakończenia (opcjonalnie)"
+          "label": "Data zakończenia"
         }
       },
       "dateRange": {
@@ -563,19 +563,19 @@
         "expired": "{{count}} wygasł"
       },
       "dialog": {
-        "addTitle": "Dodaj wakacje podatkowe",
+        "addTitle": "Nowe wakacje podatkowe",
         "editTitle": "Edytuj wakacje podatkowe",
         "deleteTitle": "Usuń wakacje podatkowe"
       },
       "fields": {
         "startDate": {
-          "label": "Data rozpoczęcia *"
+          "label": "Data rozpoczęcia"
         },
         "endDate": {
-          "label": "Data zakończenia *"
+          "label": "Data zakończenia"
         },
         "description": {
-          "label": "Opis (opcjonalnie)",
+          "label": "Opis",
           "placeholder": "np. wyprzedaż z okazji Czarnego Piątku, rządowe wakacje podatkowe"
         }
       },
@@ -657,13 +657,13 @@
   "serviceCategories": {
     "description": "Opcjonalne grupy produktów. Kategorie odpowiadają za kolumnę i filtr Kategoria na karcie Produkty i różnią się od Typów usług, które są wymagane i używane w raportach i ewidencji czasu pracy.",
     "dialog": {
-      "addTitle": "Dodaj kategorię usługi",
+      "addTitle": "Nowa kategoria usługi",
       "editTitle": "Edytuj kategorię usługi",
       "deleteTitle": "Usuń kategorię usługi"
     },
     "fields": {
       "categoryName": {
-        "label": "Nazwa kategorii *",
+        "label": "Nazwa kategorii",
         "placeholder": "Wprowadź nazwę kategorii"
       },
       "description": {
@@ -720,17 +720,17 @@
   "serviceTypes": {
     "loading": "Ładowanie typów usług...",
     "dialog": {
-      "addTitle": "Dodaj niestandardowy typ usługi",
+      "addTitle": "Nowy niestandardowy typ usługi",
       "editTitle": "Edytuj typ usługi niestandardowej",
       "deleteTitle": "Usuń typ usługi"
     },
     "fields": {
       "name": {
-        "label": "Nazwa *",
-        "placeholder": "np. poziom pomocy niestandardowej *"
+        "label": "Nazwa",
+        "placeholder": "np. poziom pomocy niestandardowej"
       },
       "description": {
-        "label": "Opis (opcjonalnie)",
+        "label": "Opis",
         "placeholder": "Opisz ten rodzaj usługi"
       },
       "billingMethod": {
@@ -738,7 +738,7 @@
         "placeholder": "Wybierz metodę rozliczeń..."
       },
       "displayOrder": {
-        "label": "Kolejność wyświetlania *",
+        "label": "Kolejność wyświetlania",
         "help": "Kontroluje kolejność, w jakiej typy usług pojawiają się w menu rozwijanych na platformie. Najpierw pojawiają się niższe liczby.",
         "usedOrders": "Wykorzystane zamówienia: {{orders}}"
       }
@@ -817,7 +817,7 @@
         "placeholder": "Opis"
       },
       "pricing": {
-        "label": "Ceny *",
+        "label": "Ceny",
         "primaryRateHelp": "Pierwsza waluta to kurs podstawowy.",
         "multiCurrencyHelp": "Dodaj ceny w wielu walutach. Pierwsza waluta to kurs podstawowy.",
         "placeholders": {
@@ -831,12 +831,12 @@
         }
       },
       "unitOfMeasure": {
-        "label": "Jednostka miary *",
+        "label": "Jednostka miary",
         "placeholder": "np. GB, wywołanie API, użytkownik",
         "help": "Mierzalna jednostka rozliczeniowa (np. GB, wywołanie API, użytkownik)"
       },
       "taxRate": {
-        "label": "Stawka podatku (opcjonalnie)",
+        "label": "Stawka podatku",
         "placeholder": "Wybierz stawkę podatku (lub pozostaw puste dla niepodlegających opodatkowaniu)",
         "loading": "Ładowanie stawek..."
       },
@@ -1005,7 +1005,7 @@
   },
   "quickAddService": {
     "dialog": {
-      "title": "Dodaj nową usługę"
+      "title": "Nowa usługa"
     },
     "actions": {
       "trigger": "Nowa usługa",
@@ -1016,15 +1016,15 @@
     },
     "fields": {
       "serviceName": {
-        "label": "Nazwa usługi *",
+        "label": "Nazwa usługi",
         "placeholder": "Nazwa usługi"
       },
       "serviceType": {
-        "label": "Rodzaj usługi *",
+        "label": "Rodzaj usługi",
         "placeholder": "Wybierz rodzaj usługi..."
       },
       "billingMethod": {
-        "label": "Metoda rozliczeń *",
+        "label": "Metoda rozliczeń",
         "placeholder": "Wybierz metodę rozliczeń..."
       },
       "description": {
@@ -1032,7 +1032,7 @@
         "placeholder": "Opis usługi"
       },
       "pricing": {
-        "label": "Ceny *",
+        "label": "Ceny",
         "help": "Dodaj ceny w wielu walutach. Pierwsza waluta to kurs podstawowy.",
         "placeholders": {
           "currency": "Waluta"
@@ -1050,7 +1050,7 @@
         "help": "Mierzalna jednostka rozliczeniowa (np. GB, wywołanie API, użytkownik)"
       },
       "taxRate": {
-        "label": "Stawka podatku (opcjonalnie)",
+        "label": "Stawka podatku",
         "placeholder": "Wybierz stawkę podatku (opcjonalnie)",
         "loading": "Ładowanie stawek podatku...",
         "inherit": "Użyj domyślnej stawki",
@@ -1092,7 +1092,7 @@
   },
   "quickAddProduct": {
     "dialog": {
-      "addTitle": "Dodaj produkt",
+      "addTitle": "Nowy produkt",
       "editTitle": "Edytuj produkt"
     },
     "actions": {
@@ -1103,10 +1103,10 @@
     },
     "fields": {
       "productName": {
-        "label": "Nazwa produktu *"
+        "label": "Nazwa produktu"
       },
       "type": {
-        "label": "Typ *",
+        "label": "Typ",
         "placeholder": "Wybierz typ..."
       },
       "sku": {
@@ -1135,7 +1135,7 @@
         "label": "Metoda rozliczeniowa"
       },
       "pricing": {
-        "label": "Ceny *",
+        "label": "Ceny",
         "help": "Dodaj ceny w wielu walutach. Pierwsza waluta to kurs podstawowy.",
         "rateType": {
           "rate": "Wskaźnik"

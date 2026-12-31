@@ -3,11 +3,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -239,96 +241,88 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
     }
   };
 
-  const footer = (
-    <div className="flex items-center justify-end gap-toolbar">
-      <Button id="rate-review-close" type="button" variant="outline" onClick={onClose}>
-        {t('rateReview.close', { defaultValue: 'Close' })}
-      </Button>
-      <Button
-        id="rate-review-apply"
-        type="button"
-        onClick={handleApply}
-        disabled={isApplying || isLoading || selected.size === 0}
-      >
-        {isApplying
-          ? t('rateReview.applying', { defaultValue: 'Applying…' })
-          : t('rateReview.applySelected', {
-              defaultValue: 'Apply selected',
-            })}
-      </Button>
-    </div>
-  );
-
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
       id="rate-review-dialog"
       title={t('rateReview.title', { defaultValue: 'Rate review' })}
-      footer={footer}
       className="max-w-4xl"
+      footer={
+        preview?.rows.length === 0 ? undefined : (
+          <FormActions
+            id="rate-review"
+            cancelId="rate-review-close"
+            saveId="rate-review-apply"
+            mode="create"
+            saveLabel={t('rateReview.applySelected', {
+              defaultValue: 'Apply selected',
+            })}
+            isSaving={isApplying}
+            onCancel={onClose}
+            form="rate-review-form"
+          />
+        )
+      }
     >
-      <DialogContent>
-        <div className="space-y-block">
-          <Alert variant="info">
+      <Form id="rate-review-form" onSubmit={() => void handleApply()} error={error}>
+        <Alert variant="info">
+          <AlertDescription>
+            {t('rateReview.intro', {
+              defaultValue:
+                'Lines priced at exactly the catalog rate will not change on your next invoice. Lines that differ keep their current rate as a negotiated price.',
+            })}
+          </AlertDescription>
+        </Alert>
+
+        {result && (
+          <Alert variant="success">
             <AlertDescription>
-              {t('rateReview.intro', {
-                defaultValue:
-                  'Lines priced at exactly the catalog rate will not change on your next invoice. Lines that differ keep their current rate as a negotiated price.',
+              {t('rateReview.applied', {
+                applied: result.applied.length,
+                defaultValue: 'Applied {{applied}} change(s).',
               })}
+              {result.refused.length > 0
+                ? ` ${t('rateReview.refused', {
+                  refused: result.refused.length,
+                  defaultValue:
+                    '{{refused}} row(s) were refused because they changed since the preview.',
+                })}`
+                : ''}
             </AlertDescription>
           </Alert>
+        )}
 
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+        {isLoading ? (
+          <div className="flex justify-center py-empty">
+            <LoadingIndicator />
+          </div>
+        ) : preview ? (
+          <div className="space-y-block">
+            <p className="text-sm text-muted-foreground">
+              {t('rateReview.summary', {
+                total: preview.summary.total,
+                inherited: preview.summary.inherited,
+                custom: preview.summary.custom,
+                skipped: preview.summary.skipped,
+                exact: exactMatchCount,
+                defaultValue:
+                  '{{total}} unreviewed line(s): {{inherited}} exact match(es), {{custom}} negotiated, {{skipped}} skipped.',
+              })}
+            </p>
 
-          {result && (
-            <Alert variant="success">
-              <AlertDescription>
-                {t('rateReview.applied', {
-                  applied: result.applied.length,
-                  defaultValue: 'Applied {{applied}} change(s).',
-                })}
-                {result.refused.length > 0
-                  ? ` ${t('rateReview.refused', {
-                      refused: result.refused.length,
-                      defaultValue:
-                        '{{refused}} row(s) were refused because they changed since the preview.',
-                    })}`
-                  : ''}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {isLoading ? (
-            <div className="flex justify-center py-empty">
-              <LoadingIndicator />
-            </div>
-          ) : preview ? (
-            <div className="space-y-block">
+            {preview.rows.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t('rateReview.summary', {
-                  total: preview.summary.total,
-                  inherited: preview.summary.inherited,
-                  custom: preview.summary.custom,
-                  skipped: preview.summary.skipped,
-                  exact: exactMatchCount,
-                  defaultValue:
-                    '{{total}} unreviewed line(s): {{inherited}} exact match(es), {{custom}} negotiated, {{skipped}} skipped.',
+                {t('rateReview.allClassified', {
+                  defaultValue: 'Every line has been classified. Nothing to review.',
                 })}
               </p>
-
-              {preview.rows.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {t('rateReview.allClassified', {
-                    defaultValue: 'Every line has been classified. Nothing to review.',
-                  })}
-                </p>
-              ) : (
-                <div className="space-y-block">
+            ) : (
+              <FormField
+                label={t('rateReview.columns.contract', { defaultValue: 'Contract' })}
+                error={selected.size > 0 ? null : t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' })}
+              >
+                <div className="space-y-block" >
                   {groups.map(([serviceName, rows], groupIndex) => (
                     <div key={serviceName} className="space-y-head">
                       <p className="text-sm font-medium text-foreground">{serviceName}</p>
@@ -341,11 +335,11 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
-          ) : null}
-        </div>
-      </DialogContent>
+              </FormField>
+            )}
+          </div>
+        ) : null}
+      </Form>
     </Dialog>
   );
 }

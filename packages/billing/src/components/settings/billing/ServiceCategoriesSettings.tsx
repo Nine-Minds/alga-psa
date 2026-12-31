@@ -20,10 +20,9 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
@@ -38,6 +37,10 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 
 const isReturnedActionError = (result: unknown) => (
   isActionMessageError(result) || isActionPermissionError(result)
@@ -165,10 +168,6 @@ const ServiceCategoriesSettings: React.FC = () => {
 
   const handleSaveCategory = async () => {
     try {
-      if (!formData.category_name.trim()) {
-        setError(t('serviceCategories.errors.nameRequired', { defaultValue: 'Category name is required' }));
-        return;
-      }
 
       if (editingCategory) {
         if (!editingCategory.category_id) {
@@ -396,80 +395,64 @@ const ServiceCategoriesSettings: React.FC = () => {
         }}
         title={editingCategory
           ? t('serviceCategories.dialog.editTitle', { defaultValue: 'Edit service category' })
-          : t('serviceCategories.dialog.addTitle', { defaultValue: 'Add service category' })}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-service-category"
-              variant="outline"
-              onClick={() => {
-                setShowAddEditDialog(false);
-                setEditingCategory(null);
-                setFormData({ category_name: '', description: '', display_order: 0 });
-                setError(null);
-              }}
-            >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="save-service-category" onClick={handleSaveCategory}>
-              {editingCategory
-                ? t('serviceCategories.actions.update', { defaultValue: 'Update' })
-                : t('serviceCategories.actions.create', { defaultValue: 'Create' })}
-            </Button>
-          </div>
-        )}
+          : t('serviceCategories.dialog.addTitle', { defaultValue: 'New service category' })}
+        footer={
+          <FormActions
+            id="service-categories-settings"
+            cancelId="cancel-service-category"
+            saveId="save-service-category"
+            mode={editingCategory ? 'edit' : 'create'}
+            onCancel={() => {
+              setShowAddEditDialog(false);
+              setEditingCategory(null);
+              setFormData({ category_name: '', description: '', display_order: 0 });
+              setError(null);
+            }}
+            form="service-categories-settings-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-field">
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-            <div>
-              <Label htmlFor="category_name">
-                {t('serviceCategories.fields.categoryName.label', { defaultValue: 'Category name *' })}
-              </Label>
-              <Input
-                id="category_name"
-                value={formData.category_name}
-                onChange={(e) => setFormData({ ...formData, category_name: e.target.value })}
-                placeholder={t('serviceCategories.fields.categoryName.placeholder', {
-                  defaultValue: 'Enter category name'
-                })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="description">
-                {t('serviceCategories.fields.description.label', { defaultValue: 'Description' })}
-              </Label>
-              <Input
-                id="description"
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder={t('serviceCategories.fields.description.placeholder', {
-                  defaultValue: 'Enter description'
-                })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="display_order">
-                {t('serviceCategories.fields.displayOrder.label', { defaultValue: 'Display order' })}
-              </Label>
-              <NumericInput
-                id="display_order"
-                maxDecimals={0}
-                value={formData.display_order}
-                onChange={(order) => setFormData({ ...formData, display_order: order ?? 0 })}
-              />
-              <p className="text-xs text-muted-foreground mt-help">
-                {t('serviceCategories.fields.displayOrder.help', {
-                  defaultValue: 'Controls the order in which service categories appear in dropdown menus throughout the platform. Lower numbers appear first.'
-                })}
-              </p>
-            </div>
-          </div>
-        </DialogContent>
+        <Form id="service-categories-settings-form" onSubmit={() => void handleSaveCategory()} error={error}>
+          <FormField
+            label={t('serviceCategories.fields.categoryName.label', { defaultValue: 'Category name' })}
+            required
+            error={!formData.category_name.trim()
+              ? t('serviceCategories.errors.nameRequired', { defaultValue: 'Category name is required' })
+              : null}
+          >
+            <Input
+              id="category_name"
+              value={formData.category_name}
+              onChange={(e) => setFormData({ ...formData, category_name: e.target.value })}
+              placeholder={t('serviceCategories.fields.categoryName.placeholder', {
+                defaultValue: 'Enter category name'
+              })}
+            />
+          </FormField>
+          <FormField label={t('serviceCategories.fields.description.label', { defaultValue: 'Description' })}>
+            <Input
+              id="description"
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              placeholder={t('serviceCategories.fields.description.placeholder', {
+                defaultValue: 'Enter description'
+              })}
+            />
+          </FormField>
+          <FormField
+            label={t('serviceCategories.fields.displayOrder.label', { defaultValue: 'Display order' })}
+            help={t('serviceCategories.fields.displayOrder.help', {
+              defaultValue: 'Controls the order in which service categories appear in dropdown menus throughout the platform. Lower numbers appear first.'
+            })}
+          >
+            <NumericInput
+              id="display_order"
+              maxDecimals={0}
+              value={formData.display_order}
+              onChange={(order) => setFormData({ ...formData, display_order: order ?? 0 })}
+            />
+          </FormField>
+        </Form>
       </Dialog>
 
       {/* Import Dialog */}
@@ -480,96 +463,89 @@ const ServiceCategoriesSettings: React.FC = () => {
           setSelectedImportCategories([]);
         }}
         title={t('serviceCategories.import.title', { defaultValue: 'Import standard service categories' })}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-import"
-              variant="outline"
-              onClick={() => {
+        footer={
+          availableReferenceCategories.length === 0 ? undefined : (
+            <FormActions
+              id="service-categories-settings-2"
+              cancelId="cancel-import"
+              saveId="import-selected"
+              mode="create"
+              saveLabel={t('common.actions.importSelected', { defaultValue: 'Import selected' })}
+              onCancel={() => {
                 setShowImportDialog(false);
                 setSelectedImportCategories([]);
               }}
-            >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="import-selected"
-              onClick={handleImport}
-              disabled={selectedImportCategories.length === 0}
-            >
-              {t('common.actions.importSelected', { defaultValue: 'Import selected' })}
-            </Button>
-          </div>
-        )}
+              form="service-categories-settings-2-form"
+            />
+          )
+        }
       >
-        <DialogContent>
-          <div className="space-y-block">
-            {!availableReferenceCategories || availableReferenceCategories.length === 0 ? (
-              <p className="text-muted-foreground">
-                {t('serviceCategories.import.empty', {
-                  defaultValue: 'No standard service categories available to import.'
-                })}
-              </p>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  {t('serviceCategories.import.description', {
-                    defaultValue: 'Select standard service categories to import into your organization:'
-                  })}
-                </p>
-                <div className="border rounded-md">
-                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
-                    <div className="w-8">
-                      <Checkbox
-                        id="select-all-categories"
-                        checked={availableReferenceCategories.length > 0 && selectedImportCategories.length === availableReferenceCategories.length}
-                        onChange={(e) => {
-                          if ((e.target as HTMLInputElement).checked) {
-                            setSelectedImportCategories(availableReferenceCategories.map(cat => cat.id));
-                          } else {
-                            setSelectedImportCategories([]);
-                          }
-                        }}
-                      />
-                    </div>
-                    <div className="flex-1">{t('common.columns.name', { defaultValue: 'Name' })}</div>
-                    <div className="flex-1">{t('common.columns.description', { defaultValue: 'Description' })}</div>
-                    <div className="w-20 text-center">{t('common.columns.order', { defaultValue: 'Order' })}</div>
+        <Form id="service-categories-settings-2-form" onSubmit={() => void handleImport()}>
+          {!availableReferenceCategories || availableReferenceCategories.length === 0 ? (
+            <p className="text-muted-foreground">
+              {t('serviceCategories.import.empty', {
+                defaultValue: 'No standard service categories available to import.'
+              })}
+            </p>
+          ) : (
+            <FormField
+              label={t('serviceCategories.import.description', {
+                defaultValue: 'Select standard service categories to import into your organization:'
+              })}
+              error={selectedImportCategories.length > 0 ? null : t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' })}
+            >
+              <div className="border rounded-md">
+                <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="w-8">
+                    <Checkbox
+                      id="select-all-categories"
+                      checked={availableReferenceCategories.length > 0 && selectedImportCategories.length === availableReferenceCategories.length}
+                      onChange={(e) => {
+                        if ((e.target as HTMLInputElement).checked) {
+                          setSelectedImportCategories(availableReferenceCategories.map(cat => cat.id));
+                        } else {
+                          setSelectedImportCategories([]);
+                        }
+                      }}
+                    />
                   </div>
-                  <div className="max-h-[300px] overflow-y-auto">
-                    {availableReferenceCategories.map((category) => (
-                      <div
-                        key={category.id}
-                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b"
-                      >
-                        <div className="w-8">
-                          <Checkbox
-                            id={`import-category-${category.id}`}
-                            checked={selectedImportCategories.includes(category.id)}
-                            onChange={(e) => {
-                              if ((e.target as HTMLInputElement).checked) {
-                                setSelectedImportCategories([...selectedImportCategories, category.id]);
-                              } else {
-                                setSelectedImportCategories(selectedImportCategories.filter(id => id !== category.id));
-                              }
-                            }}
-                          />
-                        </div>
-                        <div className="flex-1">{category.category_name}</div>
-                        <div className="flex-1 text-sm text-muted-foreground">
-                          {category.description || t('common.emptyValue', { defaultValue: '-' })}
-                        </div>
-                        <div className="w-20 text-center text-sm text-muted-foreground">
-                          {category.display_order}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <div className="flex-1">{t('common.columns.name', { defaultValue: 'Name' })}</div>
+                  <div className="flex-1">{t('common.columns.description', { defaultValue: 'Description' })}</div>
+                  <div className="w-20 text-center">{t('common.columns.order', { defaultValue: 'Order' })}</div>
                 </div>
-              </>
-            )}
-          </div>
-        </DialogContent>
+                <div className="max-h-[300px] overflow-y-auto">
+                  {availableReferenceCategories.map((category) => (
+                    <div
+                      key={category.id}
+                      className="flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b"
+                    >
+                      <div className="w-8">
+                        <Checkbox
+                          id={`import-category-${category.id}`}
+                          checked={selectedImportCategories.includes(category.id)}
+                          onChange={(e) => {
+                            if ((e.target as HTMLInputElement).checked) {
+                              setSelectedImportCategories([...selectedImportCategories, category.id]);
+                            } else {
+                              setSelectedImportCategories(selectedImportCategories.filter(id => id !== category.id));
+                            }
+                          }}
+                        />
+                      </div>
+                      <div className="flex-1">{category.category_name}</div>
+                      <div className="flex-1 text-sm text-muted-foreground">
+                        {category.description || t('common.emptyValue', { defaultValue: '-' })}
+                      </div>
+                      <div className="w-20 text-center text-sm text-muted-foreground">
+                        {category.display_order}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </FormField>
+          )}
+        </Form>
       </Dialog>
 
       {/* Conflict Resolution Dialog */}
@@ -580,120 +556,82 @@ const ServiceCategoriesSettings: React.FC = () => {
           setConflictResolutions({});
         }}
         title={t('import.title', { defaultValue: 'Resolve import conflicts' })}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-conflicts"
-              variant="outline"
-              onClick={() => {
-                setImportConflicts([]);
-                setConflictResolutions({});
-              }}
-            >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="import-with-resolutions" onClick={handleImport}>
-              {t('common.actions.importWithResolutions', { defaultValue: 'Import with resolutions' })}
-            </Button>
-          </div>
-        )}
+        footer={
+          <FormActions
+            id="service-categories-settings-3"
+            cancelId="cancel-conflicts"
+            saveId="import-with-resolutions"
+            mode="create"
+            saveLabel={t('common.actions.importWithResolutions', { defaultValue: 'Import with resolutions' })}
+            onCancel={() => {
+              setImportConflicts([]);
+              setConflictResolutions({});
+            }}
+            form="service-categories-settings-3-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-block">
-            <p className="text-sm text-muted-foreground">
-              {t('serviceCategories.conflicts.description', {
-                defaultValue: 'The following items have conflicts. Choose how to resolve each:'
-              })}
-            </p>
-            <div className="space-y-block max-h-[400px] overflow-y-auto">
-              {importConflicts.map((conflict) => {
-                const referenceItem = conflict.referenceItem as IStandardServiceCategory;
-                const itemId = referenceItem.id;
-                const resolution = conflictResolutions[itemId];
-                
-                return (
-                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
-                    <div className="font-medium">{referenceItem.category_name}</div>
-                    
-                    {conflict.conflictType === 'name' && (
-                      <div className="space-y-head">
-                        <p className="text-sm text-muted-foreground">
-                          {t('serviceCategories.conflicts.nameExists', {
-                            defaultValue: 'A category with this name already exists.'
-                          })}
-                        </p>
-                        <div className="space-y-field">
-                          <label className="flex items-center space-x-toolbar">
-                            <input
-                              type="radio"
-                              name={`conflict-${itemId}`}
-                              checked={resolution?.action === 'skip'}
-                              onChange={() => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { action: 'skip' }
-                              })}
-                            />
-                            <span>{t('import.skipItem', { defaultValue: 'Skip this item' })}</span>
-                          </label>
-                          <label className="flex items-center space-x-toolbar">
-                            <input
-                              type="radio"
-                              name={`conflict-${itemId}`}
-                              checked={resolution?.action === 'rename'}
-                              onChange={() => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { action: 'rename', newName: referenceItem.category_name + ' (2)' }
-                              })}
-                            />
-                            <span>{t('serviceCategories.conflicts.rename', { defaultValue: 'Import with new name:' })}</span>
-                          </label>
-                          {resolution?.action === 'rename' && (
-                            <Input
-                              value={resolution.newName || ''}
-                              onChange={(e) => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { ...resolution, newName: e.target.value }
-                              })}
-                              className="ml-6"
-                            />
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    
-                    {conflict.conflictType === 'order' && (
-                      <div className="space-y-head">
-                        <p className="text-sm text-muted-foreground">
-                          {t('serviceCategories.conflicts.orderInUse', {
-                            defaultValue: 'Display order {{displayOrder}} is already in use.',
-                            displayOrder: referenceItem.display_order
-                          })}
-                        </p>
-                        <label className="flex items-center space-x-toolbar">
-                          <input
-                            type="radio"
-                            name={`conflict-${itemId}`}
-                            checked={resolution?.action === 'reorder'}
-                            onChange={() => setConflictResolutions({
-                              ...conflictResolutions,
-                              [itemId]: { action: 'reorder', newOrder: conflict.suggestedOrder }
-                            })}
-                          />
-                          <span>
-                            {t('serviceCategories.conflicts.reorder', {
-                              defaultValue: 'Import with order {{order}}',
-                              order: conflict.suggestedOrder
-                            })}
-                          </span>
-                        </label>
-                      </div>
+        <Form id="service-categories-settings-3-form" onSubmit={() => void handleImport()}>
+          <p className="text-sm text-muted-foreground">
+            {t('serviceCategories.conflicts.description', {
+              defaultValue: 'The following items have conflicts. Choose how to resolve each:'
+            })}
+          </p>
+          <div className="space-y-block max-h-[400px] overflow-y-auto">
+            {importConflicts.map((conflict) => {
+              const referenceItem = conflict.referenceItem as IStandardServiceCategory;
+              const itemId = referenceItem.id;
+              const resolution = conflictResolutions[itemId];
+
+              return (
+                <div key={itemId} className="border rounded-lg p-tile space-y-block">
+                  <div className="font-medium">{referenceItem.category_name}</div>
+
+                  <p className="text-sm text-muted-foreground">
+                    {conflict.conflictType === 'name'
+                      ? t('serviceCategories.conflicts.nameExists', {
+                        defaultValue: 'A category with this name already exists.'
+                      })
+                      : t('serviceCategories.conflicts.orderInUse', {
+                        defaultValue: 'Display order {{displayOrder}} is already in use.',
+                        displayOrder: referenceItem.display_order
+                      })}
+                  </p>
+                  <div className="space-y-field">
+                    <RadioGroup
+                      name={`conflict-${itemId}`}
+                      value={resolution?.action}
+                      onChange={(action) => setConflictResolutions({
+                        ...conflictResolutions,
+                        [itemId]: action === 'rename'
+                          ? { action, newName: referenceItem.category_name + ' (2)' }
+                          : action === 'reorder'
+                            ? { action, newOrder: conflict.suggestedOrder }
+                            : { action: 'skip' }
+                      })}
+                      options={[
+                        { value: 'skip', label: t('import.skipItem', { defaultValue: 'Skip this item' }) },
+                        conflict.conflictType === 'name'
+                          ? { value: 'rename', label: t('serviceCategories.conflicts.rename', { defaultValue: 'Import with new name:' }) }
+                          : { value: 'reorder', label: t('serviceCategories.conflicts.reorder', { defaultValue: 'Import with order {{order}}', order: conflict.suggestedOrder }) }
+                      ]}
+                    />
+                    {resolution?.action === 'rename' && (
+                      <Input
+                        aria-label={t('serviceCategories.conflicts.rename', { defaultValue: 'Import with new name:' })}
+                        value={resolution.newName || ''}
+                        onChange={(e) => setConflictResolutions({
+                          ...conflictResolutions,
+                          [itemId]: { ...resolution, newName: e.target.value }
+                        })}
+                      />
                     )}
                   </div>
-                );
-              })}
-            </div>
+                </div>
+              );
+            })}
           </div>
-        </DialogContent>
+        </Form>
       </Dialog>
     </ListPage>
   );

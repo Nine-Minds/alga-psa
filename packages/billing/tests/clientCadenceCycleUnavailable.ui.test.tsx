@@ -222,7 +222,7 @@ describe('a blocked save says why the client billing cycle is missing', () => {
     );
 
     await screen.findByText(REASON);
-    expect((document.getElementById('confirm-add-contract-lines') as HTMLButtonElement).disabled).toBe(true);
+    expect(document.getElementById('confirm-add-contract-lines')).toBeNull();
   });
 
   // A contract with no owner and no assignment makes `ContractLines` pass

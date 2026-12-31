@@ -70,9 +70,6 @@ describe('Pricing schedules i18n wiring contract', () => {
     const dialogKeys = [
       'pricingSchedules.dialog.title.addPricingSchedule',
       'pricingSchedules.dialog.title.editPricingSchedule',
-      'pricingSchedules.dialog.actions.cancel',
-      'pricingSchedules.dialog.actions.addSchedule',
-      'pricingSchedules.dialog.actions.updateSchedule',
       'pricingSchedules.dialog.fields.effectiveDate',
       'pricingSchedules.dialog.fields.useDuration',
       'pricingSchedules.dialog.fields.duration',

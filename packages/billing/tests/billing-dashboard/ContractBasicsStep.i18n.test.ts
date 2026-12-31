@@ -84,7 +84,6 @@ describe('ContractBasicsStep i18n wiring contract', () => {
       'wizardBasics.renewal.termLabel',
       'wizardBasics.po.title',
       'wizardBasics.po.requireForInvoicing',
-      'wizardBasics.po.requireTooltip',
       'wizardBasics.po.requireHint',
       'wizardBasics.po.noteLabel',
       'wizardBasics.po.noteText',

@@ -1,17 +1,17 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { BucketOverlayInput, TemplateWizardData } from '../TemplateWizard';
-import { Label } from '@alga-psa/ui/components/Label';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { BarChart3, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { BucketOverlayFields } from '../../BucketOverlayFields';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -167,101 +167,93 @@ export function TemplateUsageBasedServicesStep({
           onRemoveService={handlePreviewRemoveService}
         />
 
-        <div className="space-y-field">
-          <Label className="flex items-center gap-toolbar">
-            <BarChart3 className="h-4 w-4" />
-            {t('templateUsage.fields.services', { defaultValue: 'Services' })}
-          </Label>
-
-          {(data.usage_services ?? []).map((service, index) => (
-            <div
-              key={index}
-              className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
-            >
-              <div className="flex-1 space-y-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`template-usage-service-${index}`} className="text-sm">
-                    {t('templateUsage.fields.serviceNumber', {
+        <FormField label={t('templateUsage.fields.services', { defaultValue: 'Services' })}>
+          <div className="space-y-head">
+            {(data.usage_services ?? []).map((service, index) => (
+              <div
+                key={index}
+                className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+              >
+                <div className="flex-1 space-y-field">
+                  <FormField
+                    label={t('templateUsage.fields.serviceNumber', {
                       index: index + 1,
                       defaultValue: 'Service {{index}}',
                     })}
-                  </Label>
-                  <ServiceCatalogPicker
-                    id={`template-usage-service-${index}`}
-                    value={service.service_id}
-                    selectedLabel={service.service_name}
-                    onSelect={(item) => handleServiceChange(index, item)}
-                    itemKinds={['service']}
-                    placeholder={t('templateUsage.placeholders.selectService', {
-                      defaultValue: 'Select a service',
-                    })}
-                  />
-                </div>
+                  >
+                    <ServiceCatalogPicker
+                      id={`template-usage-service-${index}`}
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => handleServiceChange(index, item)}
+                      itemKinds={['service']}
+                      placeholder={t('templateUsage.placeholders.selectService', {
+                        defaultValue: 'Select a service',
+                      })}
+                    />
+                  </FormField>
 
-                <div className="space-y-label">
-                  <Label htmlFor={`template-unit-${index}`} className="text-sm">
-                    {t('templateUsage.fields.unitOfMeasureOptional', {
-                      defaultValue: 'Unit of measure (optional)',
+                  <FormField
+                    label={t('templateUsage.fields.unitOfMeasureOptional', {
+                      defaultValue: 'Unit of measure',
                     })}
-                  </Label>
-                  <UnitOfMeasureInput
-                    id={`template-unit-${index}`}
-                    value={service.unit_of_measure ?? ''}
-                    onChange={(unit: string) => handleUnitChange(index, unit)}
-                    allowClear
-                    loadCustomUnits={listTenantUnitsOfMeasure}
-                    registerCustomUnit={registerTenantUnitOfMeasure}
-                  />
-                  <p className="text-xs text-[rgb(var(--color-text-400))]">
-                    {t('templateUsage.help.unitOfMeasure', {
+                    help={t('templateUsage.help.unitOfMeasure', {
                       defaultValue: 'Override the default unit of measure for this service.',
                     })}
-                  </p>
-                </div>
-
-                <div className="space-y-field pt-2 border-t border-dashed border-blue-100">
-                  <SwitchWithLabel
-                    label={t('templateUsage.fields.setBucketAllocation', {
-                      defaultValue: 'Set bucket allocation',
-                    })}
-                    checked={Boolean(service.bucket_overlay)}
-                    onCheckedChange={(checked) => toggleBucketOverlay(index, Boolean(checked))}
-                  />
-                  {service.bucket_overlay && (
-                    <BucketOverlayFields
-                      mode="usage"
-                      unitLabel={service.unit_of_measure}
-                      value={service.bucket_overlay ?? defaultOverlay(data.billing_frequency)}
-                      onChange={(next) => updateBucketOverlay(index, next)}
-                      automationId={`template-usage-bucket-${index}`}
-                      billingFrequency={data.billing_frequency}
-                      currencyCode={data.currency_code || undefined}
+                  >
+                    <UnitOfMeasureInput
+                      id={`template-unit-${index}`}
+                      value={service.unit_of_measure ?? ''}
+                      onChange={(unit: string) => handleUnitChange(index, unit)}
+                      allowClear
+                      loadCustomUnits={listTenantUnitsOfMeasure}
+                      registerCustomUnit={registerTenantUnitOfMeasure}
                     />
-                  )}
+                  </FormField>
+
+                  <div className="space-y-field pt-2 border-t border-dashed border-blue-100">
+                    <SwitchWithLabel
+                      label={t('templateUsage.fields.setBucketAllocation', {
+                        defaultValue: 'Set bucket allocation',
+                      })}
+                      checked={Boolean(service.bucket_overlay)}
+                      onCheckedChange={(checked) => toggleBucketOverlay(index, Boolean(checked))}
+                    />
+                    {service.bucket_overlay && (
+                      <BucketOverlayFields
+                        mode="usage"
+                        unitLabel={service.unit_of_measure}
+                        value={service.bucket_overlay ?? defaultOverlay(data.billing_frequency)}
+                        onChange={(next) => updateBucketOverlay(index, next)}
+                        automationId={`template-usage-bucket-${index}`}
+                        billingFrequency={data.billing_frequency}
+                        currencyCode={data.currency_code || undefined}
+                      />
+                    )}
+                  </div>
                 </div>
+
+                <Button
+                  id={`template-usage-remove-service-${index}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveService(index)}
+                  className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
-
-              <Button
-                id={`template-usage-remove-service-${index}`}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemoveService(index)}
-                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-
-          <CreateButton
-            id="template-usage-add-service"
-            type="button"
-            variant="secondary"
-            onClick={handleAddService}
-            label={t('templateUsage.actions.addService', { defaultValue: 'Add service' })}
-          />
-        </div>
+            ))}
+            <CreateButton
+              id="template-usage-add-service"
+              type="button"
+              variant="secondary"
+              onClick={handleAddService}
+              label={t('templateUsage.actions.addService', { defaultValue: 'Add service' })}
+            />
+          </div>
+        </FormField>
       </div>
     </ReflectionContainer>
   );

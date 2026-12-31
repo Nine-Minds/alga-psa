@@ -4,10 +4,9 @@
 import { SUPPORTED_CONTRACT_CADENCE_FREQUENCIES } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -15,8 +14,14 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createCustomContractLine, CreateCustomContractLineInput, CustomContractLineServiceConfig } from '@alga-psa/billing/actions/contractLinePresetActions';
-import { Package, Clock, Activity, X, Coins, Layers } from 'lucide-react';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { Package, Clock, Activity, X, Layers } from 'lucide-react';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormSection } from '@alga-psa/ui/components/FormSection';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { BucketOverlayFields } from './BucketOverlayFields';
 import { BucketOverlayInput } from './ContractWizard';
 import { ServiceCatalogPicker } from './ServiceCatalogPicker';
@@ -33,7 +38,9 @@ import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceC
 import { FixedServiceConfigPanel } from '../service-configurations/FixedServiceConfigPanel';
 import type { IContractLineServiceRateTier } from '@alga-psa/types';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
-import { ClientCadenceClientUnassignedNotice, ClientCadenceCycleUnavailableNotice, ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel, useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
+import { ClientCadenceClientUnassignedNotice, ClientCadenceCycleUnavailableNotice, ClientCadenceFrequencyNotice, useClientCadenceClientUnassignedMessage,
+useClientCadenceCycleUnavailableMessage,
+useClientCadencePeriodRateLabel, useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
 import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
@@ -92,6 +99,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   const followsClientSchedule = cadenceOwner === 'client';
   const isClientCycleUnknown = followsClientSchedule && (isClientScheduleLoading || !clientBillingCycle);
   const clientPeriodRateLabel = useClientCadencePeriodRateLabel(clientBillingCycle);
+  const cycleUnavailableMessage = useClientCadenceCycleUnavailableMessage();
+  const clientUnassignedMessage = useClientCadenceClientUnassignedMessage();
   useEffect(() => {
     if (followsClientSchedule && clientBillingCycle && billingFrequency !== clientBillingCycle) {
       setBillingFrequency(clientBillingCycle);
@@ -135,9 +144,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   // never a silent 15.
   const [minimumBillableTime, setMinimumBillableTime] = useState<number>(DEFAULT_HOURLY_MINUTES);
   const [roundUpToNearest, setRoundUpToNearest] = useState<number>(DEFAULT_HOURLY_MINUTES);
-
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // Load services when dialog opens
@@ -149,11 +156,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     }
   }, [isOpen]);
 
-  const clearErrorIfSubmitted = () => {
-    if (hasAttemptedSubmit) {
-      setValidationErrors([]);
-    }
-  };
 
   const prepaidBlockSoldAsRate = (): number | undefined => {
     const priced = hourlyServices.filter((service) => service.service_id);
@@ -176,113 +178,24 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     }
   };
 
-  const validateForm = (): string[] => {
-    const errors: string[] = [];
-    if (!planName.trim()) {
-      errors.push(t('createCustomLine.validation.contractLineNameRequired', {
-        defaultValue: 'Contract line name is required',
-      }));
-    }
-    if (!billingFrequency) {
-      errors.push(t('createCustomLine.validation.billingFrequencyRequired', {
-        defaultValue: 'Billing frequency is required',
-      }));
-    }
-    if (!planType) {
-      errors.push(t('createCustomLine.validation.contractLineTypeRequired', {
-        defaultValue: 'Contract line type is required',
-      }));
-    }
-
-    if (planType === 'Fixed') {
-      if (fixedServices.length === 0) {
-        errors.push(t('createCustomLine.validation.fixedServiceRequired', {
-          defaultValue: 'At least one fixed service or product is required',
-        }));
-      }
-      fixedServices.forEach((service, index) => {
-        if (!Number.isFinite(service.quantity) || service.quantity < 0) {
-          errors.push(t('createCustomLine.validation.invalidQuantity', { defaultValue: 'Quantity must be zero or greater.' }));
-        }
-        if (service.pricing_basis === 'unit' && (service.unit_rate == null || !Number.isFinite(service.unit_rate) || service.unit_rate < 0)) {
-          errors.push(t('createCustomLine.validation.recurringUnitRateRequired', { defaultValue: 'Enter a unit rate for each recurring service.' }));
-        }
-        if (!service.service_id) {
-          errors.push(t('createCustomLine.validation.fixedServiceSelectRequired', {
-            defaultValue: 'Item {{index}}: Please select a service or product',
-            index: index + 1,
-          }));
-        }
-      });
-    } else if (planType === 'Hourly' || planType === 'PrepaidBlock') {
-      if (hourlyServices.length === 0) {
-        errors.push(t('createCustomLine.validation.hourlyServiceRequired', {
-          defaultValue: 'At least one hourly service is required',
-        }));
-      }
-      hourlyServices.forEach((service, index) => {
-        if (!service.service_id) {
-          errors.push(t('createCustomLine.validation.hourlyServiceSelectRequired', {
-            defaultValue: 'Service {{index}}: Please select a service',
-            index: index + 1,
-          }));
-        }
-        if (!service.hourly_rate || service.hourly_rate === 0) {
-          errors.push(t('createCustomLine.validation.hourlyRateRequired', {
-            defaultValue: 'Service {{index}}: Hourly rate is required',
-            index: index + 1,
-          }));
-        }
-      });
-      if (planType === 'PrepaidBlock') {
-        if (!currencyCode) {
-          errors.push(t('createCustomLine.validation.prepaidBlockCurrencyRequired', {
-            defaultValue: 'The contract needs a currency before a prepaid block can be priced.',
-          }));
-        }
-        const parsed = draftToInput(prepaidBlockDraft, prepaidBlockSoldAsRate());
-        if ('errors' in parsed) {
-          parsed.errors.forEach((code) => errors.push(prepaidBlockErrorText(code)));
-        }
-      }
-    } else if (planType === 'Usage') {
-      if (usageServices.length === 0) {
-        errors.push(t('createCustomLine.validation.usageServiceRequired', {
-          defaultValue: 'At least one usage-based service is required',
-        }));
-      }
-      usageServices.forEach((service, index) => {
-        if (!service.service_id) {
-          errors.push(t('createCustomLine.validation.usageServiceSelectRequired', {
-            defaultValue: 'Service {{index}}: Please select a service',
-            index: index + 1,
-          }));
-        }
-        if (!service.unit_rate || service.unit_rate === 0) {
-          errors.push(t('createCustomLine.validation.unitRateRequired', {
-            defaultValue: 'Service {{index}}: Unit rate is required',
-            index: index + 1,
-          }));
-        }
-        if (!service.unit_of_measure?.trim()) {
-          errors.push(t('createCustomLine.validation.unitOfMeasureRequired', {
-            defaultValue: 'Service {{index}}: Unit of measure is required',
-            index: index + 1,
-          }));
-        }
-      });
-    }
-
-    return errors;
-  };
+  const prepaidBlockIssues: PrepaidBlockDraftErrorCode[] = (() => {
+    const parsed = draftToInput(prepaidBlockDraft, prepaidBlockSoldAsRate());
+    return 'errors' in parsed ? parsed.errors : [];
+  })();
+  const prepaidBlockError = (code: PrepaidBlockDraftErrorCode) =>
+    prepaidBlockIssues.includes(code) ? prepaidBlockErrorText(code) : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isClientCycleUnknown) return;
-    setHasAttemptedSubmit(true);
-    const errors = validateForm();
-    if (errors.length > 0) {
-      setValidationErrors(errors);
+    if (followsClientSchedule && isClientScheduleLoading) return;
+    if (isClientCycleUnknown) {
+      setSubmitError(clientId ? cycleUnavailableMessage : clientUnassignedMessage);
+      return;
+    }
+    if (planType === 'PrepaidBlock' && !currencyCode) {
+      setSubmitError(t('createCustomLine.validation.prepaidBlockCurrencyRequired', {
+        defaultValue: 'The contract needs a currency before a prepaid block can be priced.',
+      }));
       return;
     }
     await savePlan();
@@ -290,7 +203,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
   const savePlan = async () => {
     setIsSaving(true);
-    setValidationErrors([]);
+    setSubmitError(null);
     try {
       // Build services array based on plan type
       const serviceConfigs: CustomContractLineServiceConfig[] = [];
@@ -348,7 +261,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
       if (planType === 'PrepaidBlock') {
         const parsed = draftToInput(prepaidBlockDraft, prepaidBlockSoldAsRate());
         if ('errors' in parsed) {
-          setValidationErrors(parsed.errors.map(prepaidBlockErrorText));
+          setSubmitError(parsed.errors.map(prepaidBlockErrorText).join(' '));
           return;
         }
         prepaidBlockInput = parsed.input;
@@ -378,7 +291,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
       const result = await createCustomContractLine(contractId, input);
       if (isReturnedActionError(result)) {
-        setValidationErrors([getErrorMessage(result)]);
+        setSubmitError(getErrorMessage(result));
         return;
       }
       await onCreated();
@@ -390,7 +303,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
         : t('createCustomLine.validation.failedToCreate', {
           defaultValue: 'Failed to create contract line',
         });
-      setValidationErrors([errorMessage]);
+      setSubmitError(errorMessage);
     } finally {
       setIsSaving(false);
     }
@@ -418,8 +331,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     setFixedServices([]);
     setHourlyServices([]);
     setUsageServices([]);
-    setValidationErrors([]);
-    setHasAttemptedSubmit(false);
+    setSubmitError(null);
   };
 
   const formatCurrency = (cents: number | undefined) => {
@@ -462,67 +374,81 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-field">
-          <Label className="flex items-center gap-toolbar">
-            <Package className="h-4 w-4" />
-            {t('createCustomLine.servicesAndProductsLabel', {
-              defaultValue: 'Services & products',
-            })}
-          </Label>
-
-          {fixedServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`fixed-service-${index}`} className="text-sm">
-                    {t('createCustomLine.itemLabel', {
+        <FormField
+          label={t('createCustomLine.servicesAndProductsLabel', {
+            defaultValue: 'Services & products',
+          })}
+          required
+          error={fixedServices.length === 0
+            ? t('createCustomLine.validation.fixedServiceRequired', { defaultValue: 'At least one fixed service or product is required' })
+            : null}
+        >
+          <div className="space-y-head">
+            {fixedServices.map((service, index) => (
+              <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+                <div className="flex-1 space-y-field">
+                  <FormField
+                    label={t('createCustomLine.itemLabel', {
                       defaultValue: 'Item {{index}}',
                       index: index + 1,
                     })}
-                  </Label>
-                  <ServiceCatalogPicker
-                    value={service.service_id}
-                    selectedLabel={service.service_name}
-                    onSelect={(item) => {
-                      const next = [...fixedServices];
-                      next[index] = {
-                        ...next[index],
-                        service_id: item.service_id,
-                        service_name: item.service_name
-                      };
-                      setFixedServices(next);
-                    }}
-                    itemKinds={['service', 'product']}
-                    placeholder={t('createCustomLine.selectItemPlaceholder', {
-                      defaultValue: 'Select an item',
-                    })}
-                    className="w-full"
-                  />
-                </div>
+                    required
+                    error={!service.service_id
+                      ? t('createCustomLine.validation.fixedServiceSelectRequired', {
+                        defaultValue: 'Item {{index}}: Please select a service or product',
+                        index: index + 1,
+                      })
+                      : null}
+                  >
+                    <ServiceCatalogPicker
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => {
+                        const next = [...fixedServices];
+                        next[index] = {
+                          ...next[index],
+                          service_id: item.service_id,
+                          service_name: item.service_name
+                        };
+                        setFixedServices(next);
+                      }}
+                      itemKinds={['service', 'product']}
+                      placeholder={t('createCustomLine.selectItemPlaceholder', {
+                        defaultValue: 'Select an item',
+                      })}
+                      className="w-full"
+                    />
+                  </FormField>
 
-                <div className="space-y-label">
-                  <Label htmlFor={`quantity-${index}`} className="text-sm">
-                    {t(service.pricing_basis === 'unit' ? 'createCustomLine.recurringQuantity' : 'createCustomLine.allocationQuantity', {
+                  <FormField
+                    label={t(service.pricing_basis === 'unit' ? 'createCustomLine.recurringQuantity' : 'createCustomLine.allocationQuantity', {
                       defaultValue: service.pricing_basis === 'unit' ? 'Recurring quantity' : 'Allocation quantity',
                     })}
-                  </Label>
-                  <NumericInput
-                    id={`quantity-${index}`}
-                    className="w-24"
-                    maxDecimals={0}
-                    min={0}
-                    value={service.quantity}
-                    onChange={(quantity) => handleQuantityChange(index, quantity ?? 0)}
-                  />
-                </div>
-                <FixedServiceConfigPanel
-                  idPrefix={`custom-fixed-${index}-`}
-                  currencyCode={currencyCode}
-                  configuration={{ pricing_basis: service.pricing_basis, base_rate: service.unit_rate }}
-                  quantity={service.quantity}
-                  planFixedConfig={{ enable_proration: enableProration, billing_cycle_alignment: billingCycleAlignment }}
-                  onConfigurationChange={updates => setFixedServices(current => current.map((item, i) => i === index
-                    ? (() => {
+                    error={!Number.isFinite(service.quantity) || service.quantity < 0
+                      ? t('createCustomLine.validation.invalidQuantity', { defaultValue: 'Quantity must be zero or greater.' })
+                      : null}
+                  >
+                    <NumericInput
+                      id={`quantity-${index}`}
+                      className="w-24"
+                      maxDecimals={0}
+                      min={0}
+                      value={service.quantity}
+                      onChange={(quantity) => handleQuantityChange(index, quantity ?? 0)}
+                    />
+                  </FormField>
+                  <FixedServiceConfigPanel
+                    idPrefix={`custom-fixed-${index}-`}
+                    currencyCode={currencyCode}
+                    configuration={{ pricing_basis: service.pricing_basis, base_rate: service.unit_rate }}
+                    quantity={service.quantity}
+                    unitRateRequired
+                    unitRateError={service.unit_rate == null || !Number.isFinite(service.unit_rate) || service.unit_rate < 0
+                      ? t('createCustomLine.validation.recurringUnitRateRequired', { defaultValue: 'Enter a unit rate for each recurring service.' })
+                      : null}
+                    planFixedConfig={{ enable_proration: enableProration, billing_cycle_alignment: billingCycleAlignment }}
+                    onConfigurationChange={updates => setFixedServices(current => current.map((item, i) => i === index
+                      ? (() => {
                         const pricingBasis = updates.pricing_basis ?? item.pricing_basis;
                         // Switching back to bundle drops the unit rate: a bundle member has none.
                         return { ...item, pricing_basis: pricingBasis,
@@ -530,37 +456,38 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                             ? undefined
                             : updates.base_rate !== undefined ? updates.base_rate : item.unit_rate };
                       })()
-                    : item))}
-                  onPlanFixedConfigChange={updates => {
-                    setEnableProration(updates.enable_proration ?? enableProration);
-                    setBillingCycleAlignment(updates.billing_cycle_alignment ?? billingCycleAlignment);
-                  }}
-                  disabled={isSaving}
-                />
+                      : item))}
+                    onPlanFixedConfigChange={updates => {
+                      setEnableProration(updates.enable_proration ?? enableProration);
+                      setBillingCycleAlignment(updates.billing_cycle_alignment ?? billingCycleAlignment);
+                    }}
+                    disabled={isSaving}
+                  />
+                </div>
+
+                <Button
+                  id={`remove-fixed-service-${index}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveFixedService(index)}
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
+            ))}
 
-              <Button
-                id={`remove-fixed-service-${index}`}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemoveFixedService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-
-          <CreateButton
-            id="add-fixed-service-button"
-            type="button"
-            variant="outline"
-            onClick={handleAddFixedService}
-            className="w-full"
-            label={t('createCustomLine.addItem', { defaultValue: 'Add item' })}
-          />
-        </div>
+            <CreateButton
+              id="add-fixed-service-button"
+              type="button"
+              variant="outline"
+              onClick={handleAddFixedService}
+              className="w-full"
+              label={t('createCustomLine.addItem', { defaultValue: 'Add item' })}
+            />
+          </div>
+        </FormField>
 
         {fixedServices.length === 0 && (
           <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
@@ -609,13 +536,11 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
         {hourlyServices.length > 0 && (
           <>
-            <div className="space-y-label">
-              <Label htmlFor="minimum-billable-time" className="flex items-center gap-toolbar">
-                <Clock className="h-4 w-4" />
-                {t('createCustomLine.minimumBillableTimeLabel', {
-                  defaultValue: 'Minimum billable time (minutes)',
-                })}
-              </Label>
+            <FormField
+              label={t('createCustomLine.minimumBillableTimeLabel', {
+                defaultValue: 'Minimum billable time (minutes)',
+              })}
+            >
               <NumericInput
                 id="minimum-billable-time"
                 className="w-32"
@@ -625,15 +550,16 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 value={minimumBillableTime || undefined}
                 onChange={(minutes) => setMinimumBillableTime(wholeMinutes(minutes))}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-label">
-              <Label htmlFor="round-up-to-nearest" className="flex items-center gap-toolbar">
-                <Clock className="h-4 w-4" />
-                {t('createCustomLine.roundUpToNearestLabel', {
-                  defaultValue: 'Round up to nearest (minutes)',
-                })}
-              </Label>
+            <FormField
+              label={t('createCustomLine.roundUpToNearestLabel', {
+                defaultValue: 'Round up to nearest (minutes)',
+              })}
+              help={t('createCustomLine.hourlyTermsZeroHint', {
+                defaultValue: 'Enter 0 for no minimum or no rounding.',
+              })}
+            >
               <NumericInput
                 id="round-up-to-nearest"
                 className="w-32"
@@ -643,152 +569,167 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 value={roundUpToNearest || undefined}
                 onChange={(minutes) => setRoundUpToNearest(wholeMinutes(minutes))}
               />
-              <p className="text-xs text-muted-foreground">
-                {t('createCustomLine.hourlyTermsZeroHint', {
-                  defaultValue: 'Enter 0 for no minimum or no rounding.',
-                })}
-              </p>
-            </div>
+            </FormField>
           </>
         )}
 
-        <div className="space-y-field">
-          <Label className="flex items-center gap-toolbar">
-            <Clock className="h-4 w-4" />
-            {t('createCustomLine.hourlyServicesLabel', {
-              defaultValue: 'Hourly services',
-            })}
-          </Label>
-
-          {hourlyServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`hourly-service-${index}`} className="text-sm">
-                    {t('createCustomLine.serviceLabel', {
+        <FormField
+          label={t('createCustomLine.hourlyServicesLabel', {
+            defaultValue: 'Hourly services',
+          })}
+          required
+          error={hourlyServices.length === 0
+            ? t('createCustomLine.validation.hourlyServiceRequired', { defaultValue: 'At least one hourly service is required' })
+            : null}
+        >
+          <div className="space-y-head">
+            {hourlyServices.map((service, index) => (
+              <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+                <div className="flex-1 space-y-field">
+                  <FormField
+                    label={t('createCustomLine.serviceLabel', {
                       defaultValue: 'Service {{index}}',
                       index: index + 1,
                     })}
-                  </Label>
-                  <ServiceCatalogPicker
-                    value={service.service_id}
-                    selectedLabel={service.service_name}
-                    onSelect={(item) => {
-                      const next = [...hourlyServices];
-                      next[index] = {
-                        ...next[index],
-                        service_id: item.service_id,
-                        service_name: item.service_name,
-                        hourly_rate: item.default_rate || undefined
-                      };
-                      setHourlyServices(next);
-                    }}
-                    itemKinds={['service']}
-                    placeholder={t('createCustomLine.selectServicePlaceholder', {
-                      defaultValue: 'Select a service',
-                    })}
-                    className="w-full"
-                  />
-                </div>
+                    required
+                    error={!service.service_id
+                      ? t('createCustomLine.validation.hourlyServiceSelectRequired', {
+                        defaultValue: 'Service {{index}}: Please select a service',
+                        index: index + 1,
+                      })
+                      : null}
+                  >
+                    <ServiceCatalogPicker
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => {
+                        const next = [...hourlyServices];
+                        next[index] = {
+                          ...next[index],
+                          service_id: item.service_id,
+                          service_name: item.service_name,
+                          hourly_rate: item.default_rate || undefined
+                        };
+                        setHourlyServices(next);
+                      }}
+                      itemKinds={['service']}
+                      placeholder={t('createCustomLine.selectServicePlaceholder', {
+                        defaultValue: 'Select a service',
+                      })}
+                      className="w-full"
+                    />
+                  </FormField>
 
-                <div className="space-y-label">
-                  <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-toolbar">
-                    <Coins className="h-3 w-3" />
-                    {t('createCustomLine.hourlyRateLabel', {
+                  <FormField
+                    label={t('createCustomLine.hourlyRateLabel', {
                       defaultValue: 'Hourly rate',
                     })}
-                  </Label>
-                  <CurrencyInput
-                    id={`hourly-rate-${index}`}
-                    currencyCode={currencyCode}
-                    min={0}
-                    value={service.hourly_rate ? service.hourly_rate / 100 : undefined}
-                    onChange={(rate) => handleHourlyRateChange(index, Math.round((rate ?? 0) * 100))}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {service.hourly_rate
-                      ? t('createCustomLine.hourlyRateDisplay', {
-                        defaultValue: '{{rate}}/hour',
-                        rate: formatCurrency(service.hourly_rate),
+                    required
+                    error={!service.hourly_rate
+                      ? t('createCustomLine.validation.hourlyRateRequired', {
+                        defaultValue: 'Service {{index}}: Hourly rate is required',
+                        index: index + 1,
                       })
-                      : t('createCustomLine.enterHourlyRate', {
-                        defaultValue: 'Enter hourly rate',
-                      })}
-                  </p>
-                </div>
+                      : null}
+                  >
+                    <div className="space-y-head">
+                      <CurrencyInput
+                        id={`hourly-rate-${index}`}
+                        currencyCode={currencyCode}
+                        min={0}
+                        value={service.hourly_rate ? service.hourly_rate / 100 : undefined}
+                        onChange={(rate) => handleHourlyRateChange(index, Math.round((rate ?? 0) * 100))}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {service.hourly_rate
+                          ? t('createCustomLine.hourlyRateDisplay', {
+                            defaultValue: '{{rate}}/hour',
+                            rate: formatCurrency(service.hourly_rate),
+                          })
+                          : t('createCustomLine.enterHourlyRate', {
+                            defaultValue: 'Enter hourly rate',
+                          })}
+                      </p>
+                    </div>
+                  </FormField>
 
-                {/* Bucket Overlay Section: not offered on Prepaid Block lines (one ledger: hour blocks) */}
-                {planType !== 'PrepaidBlock' && (
-                <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
-                  <SwitchWithLabel
-                    label={t('createCustomLine.addBucketOfHours', {
-                      defaultValue: 'Add bucket of hours',
-                    })}
-                    checked={Boolean(service.bucket_overlay)}
-                    onCheckedChange={(checked) => {
-                      const newServices = [...hourlyServices];
-                      if (checked) {
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: {
-                            total_minutes: undefined,
-                            overage_rate: undefined,
-                            allow_rollover: false,
-                            billing_period: billingFrequency as 'weekly' | 'monthly'
-                          }
-                        };
-                      } else {
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: null
-                        };
-                      }
-                      setHourlyServices(newServices);
-                    }}
-                  />
-                  {service.bucket_overlay && (
-                    <BucketOverlayFields
-                      currencyCode={currencyCode}
-                      mode="hours"
-                      value={service.bucket_overlay}
-                      onChange={(overlay) => {
-                        const newServices = [...hourlyServices];
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: overlay
-                        };
-                        setHourlyServices(newServices);
-                      }}
-                      automationId={`hourly-bucket-${index}`}
-                      billingFrequency={billingFrequency}
-                    />
+                  {/* Bucket Overlay Section: not offered on Prepaid Block lines (one ledger: hour blocks) */}
+                  {planType !== 'PrepaidBlock' && (
+                    <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
+                      <FormField
+                        layout="inline"
+                        label={t('createCustomLine.addBucketOfHours', {
+                          defaultValue: 'Add bucket of hours',
+                        })}
+                      >
+                        <Switch
+                          checked={Boolean(service.bucket_overlay)}
+                          onCheckedChange={(checked) => {
+                            const newServices = [...hourlyServices];
+                            if (checked) {
+                              newServices[index] = {
+                                ...newServices[index],
+                                bucket_overlay: {
+                                  total_minutes: undefined,
+                                  overage_rate: undefined,
+                                  allow_rollover: false,
+                                  billing_period: billingFrequency as 'weekly' | 'monthly'
+                                }
+                              };
+                            } else {
+                              newServices[index] = {
+                                ...newServices[index],
+                                bucket_overlay: null
+                              };
+                            }
+                            setHourlyServices(newServices);
+                          }}
+                        />
+                      </FormField>
+                      {service.bucket_overlay && (
+                        <BucketOverlayFields
+                          currencyCode={currencyCode}
+                          mode="hours"
+                          value={service.bucket_overlay}
+                          onChange={(overlay) => {
+                            const newServices = [...hourlyServices];
+                            newServices[index] = {
+                              ...newServices[index],
+                              bucket_overlay: overlay
+                            };
+                            setHourlyServices(newServices);
+                          }}
+                          automationId={`hourly-bucket-${index}`}
+                          billingFrequency={billingFrequency}
+                        />
+                      )}
+                    </div>
                   )}
                 </div>
-                )}
+
+                <Button
+                  id={`remove-hourly-service-${index}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveHourlyService(index)}
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
+            ))}
 
-              <Button
-                id={`remove-hourly-service-${index}`}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemoveHourlyService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-
-          <CreateButton
-            id="add-hourly-service-button"
-            type="button"
-            variant="outline"
-            onClick={handleAddHourlyService}
-            className="w-full"
-            label={t('createCustomLine.addHourlyService', { defaultValue: 'Add hourly service' })}
-          />
-        </div>
+            <CreateButton
+              id="add-hourly-service-button"
+              type="button"
+              variant="outline"
+              onClick={handleAddHourlyService}
+              className="w-full"
+              label={t('createCustomLine.addHourlyService', { defaultValue: 'Add hourly service' })}
+            />
+          </div>
+        </FormField>
 
         {hourlyServices.length === 0 && (
           <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
@@ -835,156 +776,173 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-field">
-          <Label className="flex items-center gap-toolbar">
-            <Activity className="h-4 w-4" />
-            {t('createCustomLine.usageServicesLabel', {
-              defaultValue: 'Usage-based services',
-            })}
-          </Label>
-
-          {usageServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`usage-service-${index}`} className="text-sm">
-                    {t('createCustomLine.serviceLabel', {
+        <FormField
+          label={t('createCustomLine.usageServicesLabel', {
+            defaultValue: 'Usage-based services',
+          })}
+          required
+          error={usageServices.length === 0
+            ? t('createCustomLine.validation.usageServiceRequired', { defaultValue: 'At least one usage-based service is required' })
+            : null}
+        >
+          <div className="space-y-head">
+            {usageServices.map((service, index) => (
+              <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+                <div className="flex-1 space-y-field">
+                  <FormField
+                    label={t('createCustomLine.serviceLabel', {
                       defaultValue: 'Service {{index}}',
                       index: index + 1,
                     })}
-                  </Label>
-                  <ServiceCatalogPicker
-                    value={service.service_id}
-                    selectedLabel={service.service_name}
-                    onSelect={(item) => {
-                      const next = [...usageServices];
-                      next[index] = {
-                        ...next[index],
-                        service_id: item.service_id,
-                        service_name: item.service_name,
-                        unit_rate: item.default_rate || undefined,
-                        unit_of_measure: item.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label
-                      };
-                      setUsageServices(next);
-                    }}
-                    itemKinds={['service']}
-                    placeholder={t('createCustomLine.selectServicePlaceholder', {
-                      defaultValue: 'Select a service',
-                    })}
-                    className="w-full"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-field">
-                  <div className="space-y-label">
-                    <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-toolbar">
-                      <Coins className="h-3 w-3" />
-                      {t('createCustomLine.ratePerUnitLabel', {
-                        defaultValue: 'Rate per unit',
-                      })}
-                    </Label>
-                    <CurrencyInput
-                      id={`unit-rate-${index}`}
-                      currencyCode={currencyCode}
-                      min={0}
-                      value={service.unit_rate ? service.unit_rate / 100 : undefined}
-                      onChange={(rate) => handleUsageRateChange(index, Math.round((rate ?? 0) * 100))}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {service.unit_rate
-                        ? t('createCustomLine.unitRateDisplay', {
-                          defaultValue: '{{rate}}/{{unit}}',
-                          rate: formatCurrency(service.unit_rate),
-                          unit: service.unit_of_measure || t('createCustomLine.defaultUnit', { defaultValue: 'unit' }),
-                        })
-                        : t('createCustomLine.enterUnitRate', {
-                          defaultValue: 'Enter unit rate',
-                        })}
-                    </p>
-                  </div>
-
-                </div>
-                <UsageServiceConfigPanel
-                  idPrefix={`custom-usage-${index}-`}
-                  currencyCode={currencyCode}
-                  configuration={service}
-                  rateTiers={service.rate_tiers}
-                  onConfigurationChange={updates => setUsageServices(current => current.map((item, i) => i === index ? { ...item, ...updates, measurement_mode: updates.measurement_mode ?? item.measurement_mode, minimum_usage: updates.minimum_usage ?? item.minimum_usage } : item))}
-                  onRateTiersChange={tiers => setUsageServices(current => current.map((item, i) => i === index ? { ...item, rate_tiers: tiers } : item))}
-                  disabled={isSaving}
-                />
-
-                {/* Bucket Overlay Section */}
-                <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
-                  <SwitchWithLabel
-                    label={t('createCustomLine.addBucketOfConsumption', {
-                      defaultValue: 'Add bucket of consumption',
-                    })}
-                    checked={Boolean(service.bucket_overlay)}
-                    onCheckedChange={(checked) => {
-                      const newServices = [...usageServices];
-                      if (checked) {
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: {
-                            total_minutes: undefined,
-                            overage_rate: undefined,
-                            allow_rollover: false,
-                            billing_period: billingFrequency as 'weekly' | 'monthly'
-                          }
+                    required
+                    error={!service.service_id
+                      ? t('createCustomLine.validation.usageServiceSelectRequired', {
+                        defaultValue: 'Service {{index}}: Please select a service',
+                        index: index + 1,
+                      })
+                      : null}
+                  >
+                    <ServiceCatalogPicker
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => {
+                        const next = [...usageServices];
+                        next[index] = {
+                          ...next[index],
+                          service_id: item.service_id,
+                          service_name: item.service_name,
+                          unit_rate: item.default_rate || undefined,
+                          unit_of_measure: item.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label
                         };
-                      } else {
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: null
-                        };
-                      }
-                      setUsageServices(newServices);
-                    }}
-                  />
-                  {service.bucket_overlay && (
-                    <BucketOverlayFields
-                      currencyCode={currencyCode}
-                      mode="usage"
-                      value={service.bucket_overlay}
-                      onChange={(overlay) => {
-                        const newServices = [...usageServices];
-                        newServices[index] = {
-                          ...newServices[index],
-                          bucket_overlay: overlay
-                        };
-                        setUsageServices(newServices);
+                        setUsageServices(next);
                       }}
-                      unitLabel={service.unit_of_measure || t('createCustomLine.defaultUnits', { defaultValue: 'units' })}
-                      automationId={`usage-bucket-${index}`}
-                      billingFrequency={billingFrequency}
+                      itemKinds={['service']}
+                      placeholder={t('createCustomLine.selectServicePlaceholder', {
+                        defaultValue: 'Select a service',
+                      })}
+                      className="w-full"
                     />
-                  )}
+                  </FormField>
+
+                  <FormField
+                    label={t('createCustomLine.ratePerUnitLabel', {
+                      defaultValue: 'Rate per unit',
+                    })}
+                    required
+                    error={!service.unit_rate
+                      ? t('createCustomLine.validation.unitRateRequired', {
+                        defaultValue: 'Service {{index}}: Unit rate is required',
+                        index: index + 1,
+                      })
+                      : null}
+                  >
+                    <div className="space-y-head">
+                      <CurrencyInput
+                        id={`unit-rate-${index}`}
+                        currencyCode={currencyCode}
+                        min={0}
+                        value={service.unit_rate ? service.unit_rate / 100 : undefined}
+                        onChange={(rate) => handleUsageRateChange(index, Math.round((rate ?? 0) * 100))}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {service.unit_rate
+                          ? t('createCustomLine.unitRateDisplay', {
+                            defaultValue: '{{rate}}/{{unit}}',
+                            rate: formatCurrency(service.unit_rate),
+                            unit: service.unit_of_measure || t('createCustomLine.defaultUnit', { defaultValue: 'unit' }),
+                          })
+                          : t('createCustomLine.enterUnitRate', {
+                            defaultValue: 'Enter unit rate',
+                          })}
+                      </p>
+                    </div>
+                  </FormField>
+                  <UsageServiceConfigPanel
+                    idPrefix={`custom-usage-${index}-`}
+                    currencyCode={currencyCode}
+                    configuration={service}
+                    rateTiers={service.rate_tiers}
+                    onConfigurationChange={updates => setUsageServices(current => current.map((item, i) => i === index ? { ...item, ...updates, measurement_mode: updates.measurement_mode ?? item.measurement_mode, minimum_usage: updates.minimum_usage ?? item.minimum_usage } : item))}
+                    onRateTiersChange={tiers => setUsageServices(current => current.map((item, i) => i === index ? { ...item, rate_tiers: tiers } : item))}
+                    disabled={isSaving}
+                  />
+
+                  {/* Bucket Overlay Section */}
+                  <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
+                    <FormField
+                      layout="inline"
+                      label={t('createCustomLine.addBucketOfConsumption', {
+                        defaultValue: 'Add bucket of consumption',
+                      })}
+                    >
+                      <Switch
+                        checked={Boolean(service.bucket_overlay)}
+                        onCheckedChange={(checked) => {
+                          const newServices = [...usageServices];
+                          if (checked) {
+                            newServices[index] = {
+                              ...newServices[index],
+                              bucket_overlay: {
+                                total_minutes: undefined,
+                                overage_rate: undefined,
+                                allow_rollover: false,
+                                billing_period: billingFrequency as 'weekly' | 'monthly'
+                              }
+                            };
+                          } else {
+                            newServices[index] = {
+                              ...newServices[index],
+                              bucket_overlay: null
+                            };
+                          }
+                          setUsageServices(newServices);
+                        }}
+                      />
+                    </FormField>
+                    {service.bucket_overlay && (
+                      <BucketOverlayFields
+                        currencyCode={currencyCode}
+                        mode="usage"
+                        value={service.bucket_overlay}
+                        onChange={(overlay) => {
+                          const newServices = [...usageServices];
+                          newServices[index] = {
+                            ...newServices[index],
+                            bucket_overlay: overlay
+                          };
+                          setUsageServices(newServices);
+                        }}
+                        unitLabel={service.unit_of_measure || t('createCustomLine.defaultUnits', { defaultValue: 'units' })}
+                        automationId={`usage-bucket-${index}`}
+                        billingFrequency={billingFrequency}
+                      />
+                    )}
+                  </div>
                 </div>
+
+                <Button
+                  id={`remove-usage-service-${index}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveUsageService(index)}
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
+            ))}
 
-              <Button
-                id={`remove-usage-service-${index}`}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemoveUsageService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-
-          <CreateButton
-            id="add-usage-service-button"
-            type="button"
-            variant="outline"
-            onClick={handleAddUsageService}
-            className="w-full"
-            label={t('createCustomLine.addUsageService', { defaultValue: 'Add usage-based service' })}
-          />
-        </div>
+            <CreateButton
+              id="add-usage-service-button"
+              type="button"
+              variant="outline"
+              onClick={handleAddUsageService}
+              className="w-full"
+              label={t('createCustomLine.addUsageService', { defaultValue: 'Add usage-based service' })}
+            />
+          </div>
+        </FormField>
 
         {usageServices.length === 0 && (
           <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
@@ -1003,224 +961,174 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('createCustomLine.title', { defaultValue: 'Create custom contract line' })}
-      className="max-w-3xl"
-      footer={(
-        <div className="flex justify-end space-x-toolbar">
-          <Button id="custom-contract-line-cancel" variant="outline" onClick={onClose}>
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="custom-contract-line-submit"
-            type="button"
-            onClick={() => (document.getElementById('custom-contract-line-form') as HTMLFormElement | null)?.requestSubmit()}
-            disabled={isSaving || isClientCycleUnknown}
-            className={!planName.trim() || !planType || !billingFrequency ? 'opacity-50' : ''}
-          >
-            {isSaving
-              ? t('createCustomLine.creating', { defaultValue: 'Creating...' })
-              : t('createCustomLine.create', { defaultValue: 'Create contract line' })}
-          </Button>
-        </div>
-      )}
+      title={t('createCustomLine.title', { defaultValue: 'New custom contract line' })}
+      width="sections"
+      footer={
+        <FormActions
+          id="create-custom-contract-line"
+          cancelId="custom-contract-line-cancel"
+          saveId="custom-contract-line-submit"
+          mode="create"
+          isSaving={isSaving}
+          onCancel={onClose}
+          form="custom-contract-line-form"
+        />
+      }
     >
-      <DialogContent>
-        <form id="custom-contract-line-form" onSubmit={handleSubmit} className="space-y-block" noValidate>
-          {/* Save is disabled while the cycle is unknown, so the reason is said
-              here. An unassigned contract has no schedule to read at all, which
-              no administrator can grant: it gets its own sentence instead of the
-              billing-read-access one. */}
-          {isClientCycleUnknown && !isClientScheduleLoading && (
-            clientId ? (
-              <ClientCadenceCycleUnavailableNotice automationId="custom-contract-line-client-cycle-unavailable" />
-            ) : (
-              <ClientCadenceClientUnassignedNotice automationId="custom-contract-line-client-unassigned" />
-            )
-          )}
-          {hasAttemptedSubmit && validationErrors.length > 0 && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                <p className="font-medium mb-head">
-                  {t('common.errors.validationPrefix', {
-                    defaultValue: 'Please correct the following:',
-                  })}
-                </p>
-                <ul className="list-disc list-inside space-y-fact">
-                  {validationErrors.map((err, idx) => (
-                    <li key={idx}>{err}</li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
+      <Form id="custom-contract-line-form" onSubmit={handleSubmit} error={submitError}>
+        {/* An unassigned contract has no schedule to read at all, which no administrator can
+          grant: it gets its own sentence instead of the billing-read-access one. */}
+        {isClientCycleUnknown && !isClientScheduleLoading && !submitError && (
+          clientId ? (
+            <ClientCadenceCycleUnavailableNotice automationId="custom-contract-line-client-cycle-unavailable" />
+          ) : (
+            <ClientCadenceClientUnassignedNotice automationId="custom-contract-line-client-unassigned" />
+          )
+        )}
 
-          <section className="space-y-field">
-            <div>
-              <h3 className="text-lg font-semibold">
-                {t('createCustomLine.basicsTitle', { defaultValue: 'Contract line basics' })}
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                {t('createCustomLine.basicsDescription', {
-                  defaultValue: 'Create a custom contract line directly for this contract.',
+        <FormSection
+          title={t('createCustomLine.basicsTitle', { defaultValue: 'Contract line basics' })}
+          description={t('createCustomLine.basicsDescription', {
+            defaultValue: 'Create a custom contract line directly for this contract.',
+          })}
+        >
+          <FormField
+            label={t('createCustomLine.contractLineNameLabel', { defaultValue: 'Contract line name' })}
+            required
+            error={!planName.trim()
+              ? t('createCustomLine.validation.contractLineNameRequired', {
+                defaultValue: 'Contract line name is required',
+              })
+              : null}
+          >
+            <Input
+              id="name"
+              value={planName}
+              onChange={(e) => {
+                setPlanName(e.target.value);
+              }}
+              placeholder={t('createCustomLine.contractLineNamePlaceholder', {
+                defaultValue: 'e.g. Managed support - Gold',
+              })}
+            />
+          </FormField>
+          <FormField label={t('billing.labels.cadenceOwner', { defaultValue: 'Cadence owner' })}>
+            <CustomSelect
+              id="custom-line-cadence-owner"
+              value={cadenceOwner}
+              onValueChange={(value) => {
+                setCadenceOwner(value as 'client' | 'contract');
+                if (value === 'contract' && !(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES as readonly string[]).includes(billingFrequency)) {
+                  setBillingFrequency('monthly');
+                }
+              }}
+              options={[
+                {
+                  value: 'client',
+                  label: t('billing.cadenceOwner.client', { defaultValue: 'Client schedule' }),
+                },
+                {
+                  value: 'contract',
+                  label: t('billing.cadenceOwner.contract', { defaultValue: 'Contract anniversary' }),
+                },
+              ]}
+            />
+          </FormField>
+          {/* Under the client's schedule the engine bills one client period
+            at a time and never reads the line frequency, so it is read-only
+            text naming the cycle instead of a choice that gets ignored. */}
+          {followsClientSchedule ? (
+            <ClientCadenceFrequencyNotice
+              clientBillingCycle={clientBillingCycle}
+              fromBillingProfile={clientSchedule?.billingCycle !== ownClientSchedule?.billingCycle}
+              // The Cadence Owner select sits directly above this notice.
+              pointerTarget="cadence-above"
+              automationId="create-custom-line-client-cadence-frequency"
+            />
+          ) : (
+            <FormField
+              label={t('createCustomLine.billingFrequencyLabel', { defaultValue: 'Billing frequency' })}
+              required
+              error={!billingFrequency
+                ? t('createCustomLine.validation.billingFrequencyRequired', {
+                  defaultValue: 'Billing frequency is required',
+                })
+                : null}
+            >
+              <CustomSelect
+                id="frequency"
+                value={billingFrequency}
+                onValueChange={(value) => {
+                  setBillingFrequency(value);
+                }}
+                options={SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((value) => ({ value, label: formatFrequency(value) }))}
+                placeholder={t('createCustomLine.billingFrequencyPlaceholder', {
+                  defaultValue: 'Select billing frequency',
                 })}
-              </p>
-            </div>
-            <div className="space-y-field">
-              <div>
-                <Label htmlFor="name">
-                  {t('createCustomLine.contractLineNameLabel', { defaultValue: 'Contract line name *' })}
-                </Label>
-                <Input
-                  id="name"
-                  value={planName}
-                  onChange={(e) => {
-                    setPlanName(e.target.value);
-                    clearErrorIfSubmitted();
-                  }}
-                  placeholder={t('createCustomLine.contractLineNamePlaceholder', {
-                    defaultValue: 'e.g. Managed support - Gold',
-                  })}
-                  required
-                  className={hasAttemptedSubmit && !planName.trim() ? 'border-red-500' : ''}
-                />
-              </div>
-              <div>
-                <Label htmlFor="custom-line-cadence-owner">
-                  {t('billing.labels.cadenceOwner', { defaultValue: 'Cadence owner' })}
-                </Label>
-                <CustomSelect
-                  id="custom-line-cadence-owner"
-                  value={cadenceOwner}
-                  onValueChange={(value) => {
-                    setCadenceOwner(value as 'client' | 'contract');
-                    if (value === 'contract' && !(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES as readonly string[]).includes(billingFrequency)) {
-                      setBillingFrequency('monthly');
-                    }
-                    clearErrorIfSubmitted();
-                  }}
-                  options={[
-                    {
-                      value: 'client',
-                      label: t('billing.cadenceOwner.client', { defaultValue: 'Client schedule' }),
-                    },
-                    {
-                      value: 'contract',
-                      label: t('billing.cadenceOwner.contract', { defaultValue: 'Contract anniversary' }),
-                    },
-                  ]}
-                />
-              </div>
-              {/* Under the client's schedule the engine bills one client period
-                  at a time and never reads the line frequency, so it is read-only
-                  text naming the cycle instead of a choice that gets ignored. */}
-              {followsClientSchedule ? (
-                <ClientCadenceFrequencyNotice
-                  clientBillingCycle={clientBillingCycle}
-                  fromBillingProfile={clientSchedule?.billingCycle !== ownClientSchedule?.billingCycle}
-                  // The Cadence Owner select sits directly above this notice.
-                  pointerTarget="cadence-above"
-                  automationId="create-custom-line-client-cadence-frequency"
-                />
-              ) : (
+              />
+            </FormField>
+          )}
+          <FormField label={t('billing.labels.timing', { defaultValue: 'Billing timing' })}>
+            <BillingTimingField
+              lineType={planType ?? 'Fixed'}
+              value={billingTiming}
+              onChange={setBillingTiming}
+            />
+          </FormField>
+          <FormField
+            label={t('createCustomLine.invoiceTextLabel', { defaultValue: 'Invoice line text' })}
+            help={t('createCustomLine.invoiceTextHelp', {
+              defaultValue: 'This text prints verbatim on the recurring invoice line.',
+            })}
+          >
+            <div className="space-y-head">
+              <Input
+                id="invoice-line-description"
+                value={invoiceLineDescription}
+                onChange={(e) => setInvoiceLineDescription(e.target.value)}
+                placeholder={t('createCustomLine.invoiceTextPlaceholder', {
+                  defaultValue: 'Printed on the invoice; defaults to the line name',
+                })}
+              />
+              {planType === 'Fixed' && (
                 <div>
-                  <Label htmlFor="frequency">
-                    {t('createCustomLine.billingFrequencyLabel', { defaultValue: 'Billing frequency *' })}
-                  </Label>
-                  <CustomSelect
-                    id="frequency"
-                    value={billingFrequency}
-                    onValueChange={(value) => {
-                      setBillingFrequency(value);
-                      clearErrorIfSubmitted();
-                    }}
-                    options={SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((value) => ({ value, label: formatFrequency(value) }))}
-                    placeholder={t('createCustomLine.billingFrequencyPlaceholder', {
-                      defaultValue: 'Select billing frequency',
-                    })}
-                    className={hasAttemptedSubmit && !billingFrequency ? 'ring-1 ring-red-500' : ''}
+                  <ArrearsFirstInvoiceHint
+                    id="create-custom-line-first-invoice-hint"
+                    lineType="Fixed"
+                    cadenceOwner="client"
+                    billingTiming={billingTiming}
+                    startDate={startDate || contractStartDate}
+                    clientSchedule={clientSchedule}
+                    today={new Date()}
                   />
                 </div>
               )}
-              <div>
-                <Label htmlFor="billing-timing">
-                  {t('billing.labels.timing', { defaultValue: 'Billing timing' })}
-                </Label>
-                <BillingTimingField
-                  lineType={planType ?? 'Fixed'}
-                  value={billingTiming}
-                  onChange={setBillingTiming}
-                />
-              </div>
-              <div>
-                <Label htmlFor="invoice-line-description">
-                  {t('createCustomLine.invoiceTextLabel', { defaultValue: 'Invoice line text' })}
-                </Label>
-                <Input
-                  id="invoice-line-description"
-                  value={invoiceLineDescription}
-                  onChange={(e) => setInvoiceLineDescription(e.target.value)}
-                  placeholder={t('createCustomLine.invoiceTextPlaceholder', {
-                    defaultValue: 'Printed on the invoice; defaults to the line name',
-                  })}
-                />
-                <p className="text-xs text-muted-foreground mt-help">
-                  {t('createCustomLine.invoiceTextHelp', {
-                    defaultValue: 'This text prints verbatim on the recurring invoice line.',
-                  })}
-                </p>
-                {planType === 'Fixed' && (
-                  <div className="mt-head">
-                    <ArrearsFirstInvoiceHint
-                      id="create-custom-line-first-invoice-hint"
-                      lineType="Fixed"
-                      cadenceOwner="client"
-                      billingTiming={billingTiming}
-                      startDate={startDate || contractStartDate}
-                      clientSchedule={clientSchedule}
-                      today={new Date()}
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-field">
-                <div>
-                  <Label htmlFor="line-start-date">
-                    {t('createCustomLine.startDateLabel', { defaultValue: 'Line start date' })}
-                  </Label>
-                  <Input
-                    id="line-start-date"
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="line-end-date">
-                    {t('createCustomLine.endDateLabel', { defaultValue: 'Line end date' })}
-                  </Label>
-                  <Input
-                    id="line-end-date"
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                  />
-                </div>
-              </div>
             </div>
-          </section>
+          </FormField>
+          <FormRow>
+            <FormField label={t('createCustomLine.startDateLabel', { defaultValue: 'Line start date' })}>
+              <DatePicker id="line-start-date" value={dateFromString(startDate)} onChange={(date) => setStartDate(dateToString(date))} clearable />
+            </FormField>
+            <FormField label={t('createCustomLine.endDateLabel', { defaultValue: 'Line end date' })}>
+              <DatePicker id="line-end-date" value={dateFromString(endDate)} onChange={(date) => setEndDate(dateToString(date))} clearable />
+            </FormField>
+          </FormRow>
+        </FormSection>
 
-          <section className="space-y-block">
-            <div>
-              <h3 className="text-lg font-semibold">
-                {t('createCustomLine.chooseBillingModel', { defaultValue: 'Choose a billing model *' })}
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                {t('createCustomLine.chooseBillingModelDescription', {
-                  defaultValue: 'Select the billing behavior that fits this offering.',
-                })}
-              </p>
-            </div>
-            <div className="grid grid-cols-1 gap-block md:grid-cols-2 lg:grid-cols-4">
+        <FormSection
+          title={t('createCustomLine.chooseBillingModel', { defaultValue: 'Choose a billing model' })}
+          description={t('createCustomLine.chooseBillingModelDescription', {
+            defaultValue: 'Select the billing behavior that fits this offering.',
+          })}
+        >
+          <FormField
+            label={t('common:form.label.billingModel', { defaultValue: 'Billing model' })}
+            required
+            error={!planType
+              ? t('createCustomLine.validation.contractLineTypeRequired', { defaultValue: 'Contract line type is required' })
+              : null}
+          >
+            <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
               {([
                 {
                   key: 'Fixed' as PlanType,
@@ -1268,7 +1176,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     if (key !== 'Fixed') {
                       setBillingTiming('arrears');
                     }
-                    clearErrorIfSubmitted();
                   }}
                   className={`text-left p-tile border-2 rounded-lg transition-all focus:outline-none ${
                     planType === key ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/20 dark:border-blue-400' : 'border-[rgb(var(--color-border-200))] hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/15 dark:hover:border-blue-400'
@@ -1277,153 +1184,128 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   <div className="flex items-start gap-toolbar">
                     <Icon className={`h-8 w-8 mt-1 flex-shrink-0 ${accent}`} />
                     <div>
-                      <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">{title}</h4>
+                      <div className="font-semibold text-[rgb(var(--color-text-900))] mb-title">{title}</div>
                       <p className="text-sm text-muted-foreground">{description}</p>
                     </div>
                   </div>
                 </button>
               ))}
             </div>
-          </section>
+          </FormField>
+        </FormSection>
 
-          {planType === 'Fixed' && (
-            <section className="space-y-field">
-              <div>
-                <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.fixedServicesTitle', { defaultValue: 'Fixed fee services' })}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {t('createCustomLine.fixedServicesDescription', {
-                    defaultValue: 'Set up services that are billed at a fixed recurring rate.',
+        {planType === 'Fixed' && (
+          <FormSection
+            title={t('createCustomLine.fixedServicesTitle', { defaultValue: 'Fixed fee services' })}
+            description={t('createCustomLine.fixedServicesDescription', {
+              defaultValue: 'Set up services that are billed at a fixed recurring rate.',
+            })}
+          >
+            {renderFixedConfig()}
+
+            {fixedServices.some(service => service.pricing_basis === 'bundle') && (
+              <>
+                <FormField
+                  label={followsClientSchedule
+                    ? `${t('createCustomLine.recurringBaseRateLabel', { defaultValue: 'Recurring base rate' })} ${clientPeriodRateLabel}`
+                    : t('createCustomLine.recurringBaseRateLabel', { defaultValue: 'Recurring base rate' })}
+                  help={t('createCustomLine.bundleBaseRateHelp', {
+                    defaultValue: 'Recurring fee for bundle-priced services. Recurring seats are billed separately at quantity × unit rate.',
                   })}
-                </p>
-              </div>
-              {renderFixedConfig()}
+                >
+                  <CurrencyInput
+                    id="base-rate"
+                    currencyCode={currencyCode}
+                    min={0}
+                    value={baseRate === undefined ? undefined : baseRate / 100}
+                    onChange={(rate) => setBaseRate(rate === undefined ? undefined : Math.round(rate * 100))}
+                  />
+                </FormField>
 
-              {fixedServices.some(service => service.pricing_basis === 'bundle') && (
-                <>
-                  <div className="space-y-label pt-field border-t">
-                    <Label htmlFor="base-rate" className="flex items-center gap-toolbar">
-                      {t('createCustomLine.recurringBaseRateLabel', { defaultValue: 'Recurring base rate' })}
-                      {followsClientSchedule ? (
-                        <span className="font-normal text-xs text-[rgb(var(--color-text-400))]">
-                          {clientPeriodRateLabel}
-                        </span>
-                      ) : null}
-                    </Label>
-                    <CurrencyInput
-                      id="base-rate"
-                      currencyCode={currencyCode}
-                      min={0}
-                      value={baseRate === undefined ? undefined : baseRate / 100}
-                      onChange={(rate) => setBaseRate(rate === undefined ? undefined : Math.round(rate * 100))}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t('createCustomLine.bundleBaseRateHelp', {
-                        defaultValue: 'Recurring fee for bundle-priced services. Recurring seats are billed separately at quantity × unit rate.',
-                      })}
-                    </p>
-                  </div>
-
-                  <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-card space-y-field">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
-                        {t('createCustomLine.adjustForPartialPeriods', {
-                          defaultValue: 'Adjust for partial periods',
-                        })}
-                      </Label>
-                      <Switch
-                        id="enable-proration"
-                        checked={enableProration}
-                        onCheckedChange={setEnableProration}
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t('createCustomLine.adjustForPartialPeriodsHelp', {
-                        defaultValue: 'When enabled, the recurring fee scales to the covered portion of a service period when the contract starts or ends inside that period.',
-                      })}
-                    </p>
-                  </div>
-                </>
-              )}
-            </section>
-          )}
-
-          {(planType === 'Hourly' || planType === 'PrepaidBlock') && (
-            <section className="space-y-block">
-              <div>
-                <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.hourlyServicesTitle', { defaultValue: 'Hourly services' })}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {t('createCustomLine.hourlyServicesDescription', {
-                    defaultValue: 'Configure services that are billed based on time tracked.',
+                <FormField
+                  layout="inline"
+                  label={t('createCustomLine.adjustForPartialPeriods', {
+                    defaultValue: 'Adjust for partial periods',
                   })}
-                </p>
-              </div>
-              {renderHourlyConfig()}
-            </section>
-          )}
-
-          {planType === 'PrepaidBlock' && (
-            <section className="space-y-field" id="custom-line-prepaid-block-section">
-              <div>
-                <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.prepaidBlockTitle', { defaultValue: 'Prepaid block' })}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {t('createCustomLine.prepaidBlockDescription', {
-                    defaultValue: 'Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount.',
+                  help={t('createCustomLine.adjustForPartialPeriodsHelp', {
+                    defaultValue: 'When enabled, the recurring fee scales to the covered portion of a service period when the contract starts or ends inside that period.',
                   })}
-                </p>
-              </div>
-              {currencyCode ? (
-                <PrepaidBlockConfigFields
-                  idPrefix="custom-line-prepaid-block"
-                  value={prepaidBlockDraft}
-                  onChange={(next) => {
-                    setPrepaidBlockDraft(next);
-                    clearErrorIfSubmitted();
-                  }}
-                  currencyCode={currencyCode}
-                  coveredServices={hourlyServices
-                    .filter((service) => service.service_id)
-                    .map((service) => ({
-                      service_id: service.service_id,
-                      service_name: service.service_name,
-                      hourly_rate: service.hourly_rate,
-                    }))}
-                />
-              ) : (
-                <Alert variant="destructive" id="custom-line-prepaid-block-currency-missing">
-                  <AlertDescription>
-                    {t('createCustomLine.validation.prepaidBlockCurrencyRequired', {
-                      defaultValue: 'The contract needs a currency before a prepaid block can be priced.',
-                    })}
-                  </AlertDescription>
-                </Alert>
-              )}
-            </section>
-          )}
+                >
+                  <Switch
+                    id="enable-proration"
+                    checked={enableProration}
+                    onCheckedChange={setEnableProration}
+                  />
+                </FormField>
+              </>
+            )}
+          </FormSection>
+        )}
 
-          {planType === 'Usage' && (
-            <section className="space-y-block">
-              <div>
-                <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.usageServicesTitle', { defaultValue: 'Usage-based services' })}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {t('createCustomLine.usageServicesDescription', {
-                    defaultValue: 'Configure services that are billed based on usage or consumption.',
+        {(planType === 'Hourly' || planType === 'PrepaidBlock') && (
+          <FormSection
+            title={t('createCustomLine.hourlyServicesTitle', { defaultValue: 'Hourly services' })}
+            description={t('createCustomLine.hourlyServicesDescription', {
+              defaultValue: 'Configure services that are billed based on time tracked.',
+            })}
+          >
+            {renderHourlyConfig()}
+          </FormSection>
+        )}
+
+        {planType === 'PrepaidBlock' && (
+          <FormSection
+            title={t('createCustomLine.prepaidBlockTitle', { defaultValue: 'Prepaid block' })}
+            description={t('createCustomLine.prepaidBlockDescription', {
+              defaultValue: 'Set the block size and price. The price defaults to hours x the service rate and is saved as an explicit amount.',
+            })}
+          >
+            {currencyCode ? (
+              <PrepaidBlockConfigFields
+                idPrefix="custom-line-prepaid-block"
+                fieldErrors={{
+                  hours: prepaidBlockError('hoursInvalid'),
+                  price: prepaidBlockError('priceInvalid'),
+                  expiry: prepaidBlockError('expiryInvalid'),
+                  threshold: prepaidBlockError('thresholdInvalid'),
+                }}
+                value={prepaidBlockDraft}
+                onChange={(next) => {
+                  setPrepaidBlockDraft(next);
+                }}
+                currencyCode={currencyCode}
+                coveredServices={hourlyServices
+                  .filter((service) => service.service_id)
+                  .map((service) => ({
+                    service_id: service.service_id,
+                    service_name: service.service_name,
+                    hourly_rate: service.hourly_rate,
+                  }))}
+              />
+            ) : (
+              <Alert variant="destructive" id="custom-line-prepaid-block-currency-missing">
+                <AlertDescription>
+                  {t('createCustomLine.validation.prepaidBlockCurrencyRequired', {
+                    defaultValue: 'The contract needs a currency before a prepaid block can be priced.',
                   })}
-                </p>
-              </div>
-              {renderUsageConfig()}
-            </section>
-          )}
+                </AlertDescription>
+              </Alert>
+            )}
+          </FormSection>
+        )}
 
-        </form>
-      </DialogContent>
+        {planType === 'Usage' && (
+          <FormSection
+            title={t('createCustomLine.usageServicesTitle', { defaultValue: 'Usage-based services' })}
+            description={t('createCustomLine.usageServicesDescription', {
+              defaultValue: 'Configure services that are billed based on usage or consumption.',
+            })}
+          >
+            {renderUsageConfig()}
+          </FormSection>
+        )}
+
+      </Form>
     </Dialog>
   );
 };

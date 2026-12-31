@@ -7,7 +7,7 @@ import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { toast } from 'react-hot-toast';
 import { toMinorUnits } from '@alga-psa/core';
 import type { IProjectBillingConfig } from '@alga-psa/types';
@@ -116,10 +116,9 @@ export default function CapPanel({ config, canManage, invoiceCurrency, onChanged
       )}
 
       <div className="mt-field grid grid-cols-2 gap-field">
-        <div>
-          <Label htmlFor="billing-cap-amount">
-            {t('billing.cap.amount', 'Cap amount ({{currency}})', { currency: resolvedCurrency })}
-          </Label>
+        <FormField
+          label={t('billing.cap.amount', 'Cap amount ({{currency}})', { currency: resolvedCurrency })}
+        >
           <CurrencyInput
             id="billing-cap-amount"
             placeholder={t('billing.cap.noCap', 'No cap')}
@@ -129,7 +128,7 @@ export default function CapPanel({ config, canManage, invoiceCurrency, onChanged
             value={textToNumber(capText)}
             onChange={(cap) => setCapText(numberToText(cap))}
           />
-        </div>
+        </FormField>
         <div className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
           <p className="text-xs font-semibold text-[rgb(var(--color-text-700))]">
             {t('billing.cap.hard', 'Hard cap (write down)')}
@@ -140,8 +139,9 @@ export default function CapPanel({ config, canManage, invoiceCurrency, onChanged
         </div>
       </div>
 
-      <div className="mt-field">
-        <Label htmlFor="billing-cap-thresholds">{t('billing.cap.thresholds', 'Notify at (%)')}</Label>
+      <FormField label={t('billing.cap.thresholds', 'Notify at (%)')}
+        help={t('billing.cap.thresholdsHint', 'Comma-separated percentages of the cap.')}
+      >
         <Input
           id="billing-cap-thresholds"
           value={thresholdsText}
@@ -149,10 +149,7 @@ export default function CapPanel({ config, canManage, invoiceCurrency, onChanged
           placeholder="75, 90, 100"
           disabled={!canManage || capText.trim() === ''}
         />
-        <p className="mt-help text-[11px] text-[rgb(var(--color-text-400))]">
-          {t('billing.cap.thresholdsHint', 'Comma-separated percentages of the cap.')}
-        </p>
-      </div>
+      </FormField>
 
       {canManage && (
         <FormActions

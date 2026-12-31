@@ -330,7 +330,7 @@
         }
       },
       "dialog": {
-        "addTitle": "Neue Steuerregion hinzufügen",
+        "addTitle": "Neue Steuerregion",
         "editTitle": "Steuerregion bearbeiten"
       },
       "actions": {
@@ -435,19 +435,19 @@
         "effective": "Effektiv: {{rate}} %"
       },
       "dialog": {
-        "addTitle": "Steuerklasse hinzufügen",
+        "addTitle": "Neue Steuerklasse",
         "editTitle": "Steuerklasse bearbeiten",
         "deleteTitle": "Steuerklasse löschen"
       },
       "fields": {
         "minAmount": {
-          "label": "Mindestbetrag *"
+          "label": "Mindestbetrag"
         },
         "maxAmount": {
           "label": "Maximaler Betrag (leer lassen für keine Begrenzung)"
         },
         "rate": {
-          "label": "Satz (%) *"
+          "label": "Satz (%)"
         }
       },
       "actions": {
@@ -491,30 +491,30 @@
         "effective": "Effektiv: {{rate}} %"
       },
       "dialog": {
-        "addTitle": "Steuerkomponente hinzufügen",
+        "addTitle": "Neue Steuerkomponente",
         "editTitle": "Steuerkomponente bearbeiten",
         "deleteTitle": "Steuerkomponente löschen"
       },
       "fields": {
         "name": {
-          "label": "Name *",
+          "label": "Name",
           "placeholder": "z. B. Bundessteuer, Staatssteuer"
         },
         "rate": {
-          "label": "Satz (%) *"
+          "label": "Satz (%)"
         },
         "sequence": {
-          "label": "Reihenfolge *"
+          "label": "Reihenfolge"
         },
         "compound": {
           "label": "Zusammengesetzte Steuer",
           "help": "Berechnen Sie auf Basis + frühere Steuern"
         },
         "startDate": {
-          "label": "Startdatum (optional)"
+          "label": "Startdatum"
         },
         "endDate": {
-          "label": "Enddatum (optional)"
+          "label": "Enddatum"
         }
       },
       "dateRange": {
@@ -563,19 +563,19 @@
         "expired": "{{count}} abgelaufen"
       },
       "dialog": {
-        "addTitle": "Steuerurlaub hinzufügen",
+        "addTitle": "Neuer Steuerurlaub",
         "editTitle": "Steuerurlaub bearbeiten",
         "deleteTitle": "Steuerurlaub löschen"
       },
       "fields": {
         "startDate": {
-          "label": "Startdatum *"
+          "label": "Startdatum"
         },
         "endDate": {
-          "label": "Enddatum *"
+          "label": "Enddatum"
         },
         "description": {
-          "label": "Beschreibung (optional)",
+          "label": "Beschreibung",
           "placeholder": "z. B. Black Friday Sale, staatlicher Steuerurlaub"
         }
       },
@@ -657,13 +657,13 @@
   "serviceCategories": {
     "description": "Optionale Gruppierungen für Ihre Produkte. Kategorien steuern die Spalte und den Filter „Kategorie“ auf der Registerkarte Produkte und sind von den Servicetypen zu unterscheiden, die erforderlich sind und in Berichten und Zeiterfassung verwendet werden.",
     "dialog": {
-      "addTitle": "Servicekategorie hinzufügen",
+      "addTitle": "Neue Servicekategorie",
       "editTitle": "Servicekategorie bearbeiten",
       "deleteTitle": "Servicekategorie löschen"
     },
     "fields": {
       "categoryName": {
-        "label": "Kategoriename *",
+        "label": "Kategoriename",
         "placeholder": "Geben Sie den Kategorienamen ein"
       },
       "description": {
@@ -720,17 +720,17 @@
   "serviceTypes": {
     "loading": "Diensttypen werden geladen...",
     "dialog": {
-      "addTitle": "Benutzerdefinierten Servicetyp hinzufügen",
+      "addTitle": "Neuer benutzerdefinierter Servicetyp",
       "editTitle": "Benutzerdefinierten Servicetyp bearbeiten",
       "deleteTitle": "Servicetyp löschen"
     },
     "fields": {
       "name": {
-        "label": "Name *",
-        "placeholder": "z. B. benutzerdefinierte Supportstufe *"
+        "label": "Name",
+        "placeholder": "z. B. benutzerdefinierte Supportstufe"
       },
       "description": {
-        "label": "Beschreibung (optional)",
+        "label": "Beschreibung",
         "placeholder": "Beschreiben Sie diesen Servicetyp"
       },
       "billingMethod": {
@@ -738,7 +738,7 @@
         "placeholder": "Abrechnungsmethode auswählen..."
       },
       "displayOrder": {
-        "label": "Anzeigereihenfolge *",
+        "label": "Anzeigereihenfolge",
         "help": "Steuert die Reihenfolge, in der Diensttypen in Dropdown-Menüs auf der gesamten Plattform angezeigt werden. Niedrigere Zahlen erscheinen zuerst.",
         "usedOrders": "Belegte Reihenfolgennummern: {{orders}}"
       }
@@ -815,7 +815,7 @@
         "placeholder": "Beschreibung"
       },
       "pricing": {
-        "label": "Preise *",
+        "label": "Preise",
         "primaryRateHelp": "Die erste Währung ist der Primärkurs.",
         "multiCurrencyHelp": "Fügen Sie Preise in mehreren Währungen hinzu. Die erste Währung ist der Primärkurs.",
         "placeholders": {
@@ -829,12 +829,12 @@
         }
       },
       "unitOfMeasure": {
-        "label": "Maßeinheit *",
+        "label": "Maßeinheit",
         "placeholder": "z. B. GB, API-Aufruf, Benutzer",
         "help": "Die messbare Einheit für die Abrechnung (z. B. GB, API-Aufruf, Benutzer)"
       },
       "taxRate": {
-        "label": "Steuersatz (optional)",
+        "label": "Steuersatz",
         "placeholder": "Wählen Sie den Steuersatz aus (oder lassen Sie das Feld für nicht steuerpflichtig) leer.",
         "loading": "Ladepreise..."
       },
@@ -1003,7 +1003,7 @@
   },
   "quickAddService": {
     "dialog": {
-      "title": "Neuen Dienst hinzufügen"
+      "title": "Neuer Dienst"
     },
     "actions": {
       "trigger": "Neuer Dienst",
@@ -1014,15 +1014,15 @@
     },
     "fields": {
       "serviceName": {
-        "label": "Dienstname *",
+        "label": "Dienstname",
         "placeholder": "Dienstname"
       },
       "serviceType": {
-        "label": "Servicetyp *",
+        "label": "Servicetyp",
         "placeholder": "Servicetyp auswählen..."
       },
       "billingMethod": {
-        "label": "Abrechnungsmethode *",
+        "label": "Abrechnungsmethode",
         "placeholder": "Abrechnungsmethode auswählen..."
       },
       "description": {
@@ -1030,7 +1030,7 @@
         "placeholder": "Servicebeschreibung"
       },
       "pricing": {
-        "label": "Preise *",
+        "label": "Preise",
         "help": "Fügen Sie Preise in mehreren Währungen hinzu. Die erste Währung ist der Primärkurs.",
         "placeholders": {
           "currency": "Währung"
@@ -1048,7 +1048,7 @@
         "help": "Die messbare Einheit für die Abrechnung (z. B. GB, API-Aufruf, Benutzer)"
       },
       "taxRate": {
-        "label": "Steuersatz (optional)",
+        "label": "Steuersatz",
         "placeholder": "Steuersatz auswählen (optional)",
         "loading": "Steuersätze werden geladen...",
         "inherit": "Mandantenstandard verwenden",
@@ -1090,7 +1090,7 @@
   },
   "quickAddProduct": {
     "dialog": {
-      "addTitle": "Produkt hinzufügen",
+      "addTitle": "Neues Produkt",
       "editTitle": "Produkt bearbeiten"
     },
     "actions": {
@@ -1101,10 +1101,10 @@
     },
     "fields": {
       "productName": {
-        "label": "Produktname *"
+        "label": "Produktname"
       },
       "type": {
-        "label": "Typ *",
+        "label": "Typ",
         "placeholder": "Typ auswählen..."
       },
       "sku": {
@@ -1133,7 +1133,7 @@
         "label": "Abrechnungsmethode"
       },
       "pricing": {
-        "label": "Preise *",
+        "label": "Preise",
         "help": "Fügen Sie Preise in mehreren Währungen hinzu. Die erste Währung ist der Primärkurs.",
         "rateType": {
           "rate": "Satz"

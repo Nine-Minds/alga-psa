@@ -119,7 +119,7 @@
   },
   "expireDialog": {
     "title": "Kredit verfallen lassen",
-    "reasonLabel": "Grund (optional)",
+    "reasonLabel": "Grund",
     "reasonPlaceholder": "Erklären Sie, warum dieser Kredit verfällt...",
     "success": "Kredit verfallen",
     "error": "Beim Verfallen des Kredits ist ein Fehler aufgetreten",
@@ -135,7 +135,7 @@
     "fields": {
       "targetClient": "An Kunden",
       "amount": "Betrag",
-      "reason": "Grund (optional)"
+      "reason": "Grund"
     },
     "placeholders": {
       "reason": "Warum wird diese Gutschrift übertragen?"
@@ -174,8 +174,8 @@
     "fields": {
       "client": "Kunde",
       "amount": "Betrag",
-      "description": "Beschreibung (optional)",
-      "expirationDate": "Ablaufdatum (optional)"
+      "description": "Beschreibung",
+      "expirationDate": "Ablaufdatum"
     },
     "placeholders": {
       "description": "Grund für das Guthaben",
@@ -191,7 +191,8 @@
       "validAmount": "Bitte geben Sie einen gültigen Betrag ein",
       "loadClientsFailed": "Kunden konnten nicht geladen werden. Bitte erneut versuchen.",
       "submitFailed": "Guthaben konnte nicht hinzugefügt werden. Bitte erneut versuchen."
-    }
+    },
+    "title": "Neue Gutschrift"
   },
   "errors": {
     "credit": {

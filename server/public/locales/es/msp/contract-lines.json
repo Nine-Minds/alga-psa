@@ -215,7 +215,7 @@
       "updatePreset": "Actualizar valor preestablecido de línea de contrato"
     },
     "basics": {
-      "billingFrequencyLabel": "Frecuencia de facturación *",
+      "billingFrequencyLabel": "Frecuencia de facturación",
       "billingFrequencyPlaceholder": "Seleccione la frecuencia de facturación",
       "billingTiming": {
         "options": {
@@ -223,11 +223,11 @@
           "arrears": "Atrasos - factura después del cierre del período"
         }
       },
-      "billingTimingLabel": "Momento de facturación *",
+      "billingTimingLabel": "Momento de facturación",
       "billingTimingPlaceholder": "Seleccione el momento de facturación",
       "description": "Cree una plantilla reutilizable que se pueda agregar rápidamente a contratos o plantillas de contrato. Defina el modelo de facturación, los servicios y las tarifas predeterminadas que se copiarán cuando se utilice este ajuste preestablecido.",
       "heading": "Conceptos básicos de la línea de contrato preestablecida",
-      "nameLabel": "Nombre preestablecido de línea de contrato *",
+      "nameLabel": "Nombre preestablecido de línea de contrato",
       "namePlaceholder": "p.ej. Soporte gestionado - Oro"
     },
     "billingModel": {
@@ -246,7 +246,7 @@
         }
       },
       "description": "Seleccione el comportamiento de facturación que se ajuste a esta oferta. Los servicios y superposiciones se pueden adjuntar una vez que existe la línea.",
-      "heading": "Elija un modelo de facturación *",
+      "heading": "Elija un modelo de facturación",
       "timingHelp": {
         "fixed": "La facturación anticipada factura el próximo período al inicio del ciclo.",
         "nonFixed": "Las líneas por horas y basadas en el uso siempre facturan a plazos vencidos."
@@ -265,7 +265,7 @@
       "alertBody": "La tarifa base de la línea de contrato es el monto facturado. También puede adjuntar productos aquí; las cantidades de productos se facturan como unidades, mientras que las cantidades de servicios con tarifa fija se utilizan únicamente para la asignación de impuestos.",
       "alertTitle": "Servicios de tarifa fija:",
       "baseRateHelp": "Tarifa recurrente sugerida para todos los servicios fijos. Se puede anular al agregar este ajuste preestablecido a un contrato.",
-      "baseRateLabel": "Tarifa base recurrente (opcional)",
+      "baseRateLabel": "Tarifa base recurrente",
       "description": "Configure servicios que se facturen a una tarifa fija recurrente, independientemente del uso.",
       "emptyState": "Aún no se han agregado elementos de tarifa fija. Haga clic en \"Agregar elemento\" arriba para comenzar.",
       "heading": "Servicios de tarifa fija",
@@ -296,7 +296,7 @@
       "servicesHeading": "Servicios por horas"
     },
     "title": {
-      "add": "Agregar línea de contrato preestablecida",
+      "add": "Nueva línea de contrato preestablecida",
       "edit": "Editar valor preestablecido de línea de contrato"
     },
     "usage": {
@@ -360,7 +360,7 @@
       "helperText": "Déjelo en blanco para utilizar el precio del catálogo de productos para la moneda de este contrato.",
       "labels": {
         "quantity": "Cantidad",
-        "unitPriceOverrideOptional": "Anulación del precio unitario (opcional)"
+        "unitPriceOverrideOptional": "Anulación del precio unitario"
       }
     },
     "hourlyConfig": {

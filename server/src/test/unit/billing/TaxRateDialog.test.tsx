@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import translations from '../../../../public/locales/en/msp/service-catalog.json';
+import { useFormFieldControl as nameField } from '@alga-psa/ui/components/FormFieldContext';
 
 const state = vi.hoisted(() => ({
   add: vi.fn(), update: vi.fn(),
@@ -12,6 +13,12 @@ const state = vi.hoisted(() => ({
     return String(text).replace(/\{\{(\w+)\}\}/g, (_: string, name: string) => String(vars[name] ?? ''));
   },
 }));
+
+/** A mocked control names itself to its field, as the real one does. */
+const fieldId = (id: string) => {
+  nameField(id);
+  return id;
+};
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useOptionalI18n: () => undefined,
@@ -35,21 +42,20 @@ vi.mock('@alga-psa/billing/actions/taxRateActions', () => ({
   updateTaxRate: (...args: any[]) => state.update(...args),
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ variant: _variant, ...props }: any) => <button {...props} /> }));
-vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: (props: any) => <label {...props} /> }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: ({ id, checked, onCheckedChange }: any) =>
   <input id={id} type="checkbox" checked={checked} onChange={event => onCheckedChange(event.target.checked)} /> }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: any) => <div role="alert">{children}</div>, AlertDescription: ({ children }: any) => <div>{children}</div>,
+  Alert: ({ children }: any) => <div role="alert">{children}</div>, AlertTitle: ({ children }: any) => <div>{children}</div>, AlertDescription: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, title, children, footer }: any) => isOpen ? <div role="dialog" aria-label={title}>{children}{footer}</div> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>, DialogDescription: ({ children }: any) => <p>{children}</p>,
 }));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: ({ id, value, onChange }: any) =>
-  <input id={id} type="date" value={value ?? ''} onChange={event => onChange(event.target.value)} /> }));
+  <input id={fieldId(id)} type="date" value={value ?? ''} onChange={event => onChange(event.target.value)} /> }));
 vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ CurrencyPicker: ({ id, value, options, onValueChange, disabled }: any) =>
-  <select id={id} value={value} disabled={disabled} onChange={event => onValueChange(event.target.value)}>
+  <select id={fieldId(id)} value={value} disabled={disabled} onChange={event => onValueChange(event.target.value)}>
     {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
   </select> }));
 
@@ -116,13 +122,12 @@ describe('Tax rate dialog cap configuration', () => {
 
   it.each([
     ['5.001', 'more decimal places'], ['-1', 'zero or more'],
-  ])('rejects %s with the localized message and focuses the amount', async (text, expected) => {
+  ])('rejects %s with the localized message under the amount', async (text, expected) => {
     open();
     change('tax-rate-cap-field', text);
     save();
-    expect(byId('tax-rate-cap-error')).toHaveTextContent(expected);
+    expect(byId('tax-rate-cap-field').closest('[data-form-field]')).toHaveTextContent(expected);
     expect(byId('tax-rate-cap-field')).toHaveAttribute('aria-invalid', 'true');
-    expect(byId('tax-rate-cap-field')).toHaveFocus();
     expect(state.update).not.toHaveBeenCalled();
   });
 
@@ -133,12 +138,11 @@ describe('Tax rate dialog cap configuration', () => {
     expect(byId('tax-rate-cap-field')).toHaveValue('5.00');
   });
 
-  it('requires a currency before setting a new cap and focuses the currency picker', async () => {
+  it('requires a currency before setting a new cap and says so under the currency', async () => {
     open({ ...existingRate, cap_amount: null, currency_code: null });
     change('tax-rate-cap-field', '0');
     save();
-    expect(byId('tax-rate-cap-error')).toHaveTextContent('Choose a supported rate currency');
-    expect(byId('tax-rate-currency-field')).toHaveFocus();
+    expect(byId('tax-rate-currency-field').closest('[data-form-field]')).toHaveTextContent('Choose a supported rate currency');
     expect(state.update).not.toHaveBeenCalled();
   });
 

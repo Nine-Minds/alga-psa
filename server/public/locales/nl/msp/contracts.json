@@ -931,7 +931,7 @@
     "adjustForPartialPeriodsHelp": "Indien ingeschakeld, schaalt het terugkerende tarief mee met het gedekte deel van een serviceperiode wanneer het contract binnen die periode begint of eindigt.",
     "basicsDescription": "Maak direct een aangepaste contractregel voor dit contract aan.",
     "basicsTitle": "Contractregelbasis",
-    "billingFrequencyLabel": "Factureerfrequentie *",
+    "billingFrequencyLabel": "Factureerfrequentie",
     "billingFrequencyPlaceholder": "Selecteer factureerfrequentie",
     "billingModel": {
       "fixedDescription": "Breng een vast bedrag in rekening per factureerperiode.",
@@ -949,9 +949,9 @@
       "arrears": "Achteraf (factureren aan het einde van de periode)"
     },
     "billingTimingHelp": "Vaste regels kunnen vooraf of achteraf worden gefactureerd. Uren- en verbruiksregels worden altijd achteraf gefactureerd, nadat het werk is uitgevoerd.",
-    "chooseBillingModel": "Kies een factureermodel *",
+    "chooseBillingModel": "Kies een factureermodel",
     "chooseBillingModelDescription": "Selecteer het facturatiegedrag dat bij dit aanbod past.",
-    "contractLineNameLabel": "Contractregelnaam *",
+    "contractLineNameLabel": "Contractregelnaam",
     "contractLineNamePlaceholder": "bijv. Managed support - Gold",
     "create": "Contractregel aanmaken",
     "creating": "Bezig met aanmaken...",
@@ -985,7 +985,7 @@
     "selectServicePlaceholder": "Selecteer een service",
     "serviceLabel": "Service {{index}}",
     "servicesAndProductsLabel": "Services en producten",
-    "title": "Aangepaste contractregel aanmaken",
+    "title": "Nieuwe aangepaste contractregel",
     "unitOfMeasureLabel": "Meeteenheid",
     "unitOfMeasurePlaceholder": "bijv. GB, API-aanroep, gebruiker",
     "unitRateDisplay": "{{rate}}/{{unit}}",
@@ -1101,7 +1101,7 @@
         "lineFeeHelpWholeContract": "Terugvaltarief voor elke actieve contractregel met een vast tarief in de gedekte factureerperioden. Prijsschema’s voor afzonderlijke regels hebben voorrang."
       },
       "title": {
-        "addPricingSchedule": "Prijsschema toevoegen",
+        "addPricingSchedule": "Nieuw prijsschema",
         "editPricingSchedule": "Prijsschema bewerken"
       },
       "validation": {
@@ -1657,7 +1657,7 @@
       "usageBasedServices": "Verbruiksgebaseerde services"
     },
     "title": {
-      "createNewContract": "Nieuw contract aanmaken",
+      "createNewContract": "Nieuw contract",
       "editContract": "Contract bewerken"
     },
     "validation": {
@@ -1711,13 +1711,13 @@
     },
     "fixedLines": {
       "addLine": "Vaste regel toevoegen",
-      "nameLabel": "Regelnaam (optioneel)",
+      "nameLabel": "Regelnaam",
       "namePlaceholder": "Vaste regel {{number}}",
       "removeLine": "Vaste regel verwijderen",
       "noServiceWarning": "Deze regel heeft een terugkerend bedrag maar geen dienst om het op te factureren. Voeg een dienst toe voordat u afrondt; u kunt de regel nog wel als concept opslaan.",
-      "invoiceTitleLabel": "Factuurtitel (optioneel)",
+      "invoiceTitleLabel": "Factuurtitel",
       "invoiceTitlePlaceholder": "Standaard de regelnaam",
-      "invoiceSubtitleLabel": "Factuurondertitel (optioneel)",
+      "invoiceSubtitleLabel": "Factuurondertitel",
       "invoiceSubtitlePlaceholder": "bijv. Beheerde endpoints en back-up"
     },
     "recurringChange": {
@@ -1741,7 +1741,7 @@
   "wizardBasics": {
     "additionalDescription": {
       "hint": "Interne notities of contractdetails.",
-      "label": "Beschrijving (optioneel)",
+      "label": "Beschrijving",
       "placeholder": "Voeg eventuele aanvullende notities over dit contract toe..."
     },
     "billingFrequency": {
@@ -1781,7 +1781,7 @@
     },
     "dates": {
       "endDateAfterStartValidation": "Einddatum moet na de startdatum liggen",
-      "endDateLabel": "Einddatum (optioneel)",
+      "endDateLabel": "Einddatum",
       "endDateOngoingHint": "Laat leeg voor een lopend contract.",
       "endDateTooltip": "Laat leeg voor lopende contracten die geen vaste einddatum hebben. U kunt later altijd een einddatum instellen wanneer het contract wordt beëindigd of verloopt.",
       "startDateHint": "Wanneer wordt dit contract actief?",
@@ -1930,7 +1930,7 @@
     "heading": "Producten",
     "labels": {
       "defaultCatalogPrice": "Standaard catalogusprijs:",
-      "overrideUnitPriceOptional": "Prijs per eenheid overschrijven (optioneel)",
+      "overrideUnitPriceOptional": "Prijs per eenheid overschrijven",
       "productItem": "Product {{index}}",
       "products": "Producten",
       "quantity": "Hoeveelheid",
@@ -2241,7 +2241,7 @@
   },
   "templateWizard": {
     "title": {
-      "createContractTemplate": "Contractsjabloon aanmaken"
+      "createContractTemplate": "Nieuwe contractsjabloon"
     },
     "steps": {
       "templateBasics": "Sjabloonbasis",
@@ -2284,15 +2284,15 @@
       "recurringQuantityInvalid": "De terugkerende hoeveelheid voor \"{{serviceName}}\" moet een geheel getal van nul of meer zijn en een eventueel eenheidstarief moet een geldig bedrag zijn.",
       "currencyRequired": "Basisvaluta is verplicht"
     },
-    "currency": "Basisvaluta *"
+    "currency": "Basisvaluta"
   },
   "templateBasics": {
     "heading": "Sjabloonbasis",
     "description": "Geef dit contractsjabloon een naam en leg de richtlijnen op hoofdlijnen vast. Prijzen en klantspecifieke details worden definitief gemaakt wanneer het sjabloon op een klant wordt toegepast.",
     "fields": {
-      "templateName": "Sjabloonnaam *",
+      "templateName": "Sjabloonnaam",
       "internalNotes": "Interne notities",
-      "recommendedBillingFrequency": "Aanbevolen factureerfrequentie *"
+      "recommendedBillingFrequency": "Aanbevolen factureerfrequentie"
     },
     "placeholders": {
       "templateName": "Managed services starter, Premium support bundle, enz.",
@@ -2336,7 +2336,7 @@
       "adjustPartialPeriods": "Aanpassen voor gedeeltelijke perioden",
       "services": "Services",
       "serviceNumber": "Service {{index}}",
-      "quantityOptional": "Hoeveelheid (optioneel)",
+      "quantityOptional": "Hoeveelheid",
       "recurringQuantity": "Terugkerende hoeveelheid"
     },
     "placeholders": {
@@ -2359,9 +2359,9 @@
     "actions": {
       "addService": "Service toevoegen"
     },
-    "invoiceTitleLabel": "Factuurtitel (optioneel)",
+    "invoiceTitleLabel": "Factuurtitel",
     "invoiceTitlePlaceholder": "Standaard de regelnaam",
-    "invoiceSubtitleLabel": "Factuurondertitel (optioneel)",
+    "invoiceSubtitleLabel": "Factuurondertitel",
     "invoiceSubtitlePlaceholder": "bijv. Beheerde endpoints en back-up"
   },
   "templateProducts": {
@@ -2370,7 +2370,7 @@
     "fields": {
       "products": "Producten",
       "productNumber": "Product {{index}}",
-      "quantityOptional": "Hoeveelheid (optioneel)"
+      "quantityOptional": "Hoeveelheid"
     },
     "placeholders": {
       "selectProduct": "Selecteer een product"
@@ -2424,7 +2424,7 @@
     "fields": {
       "services": "Services",
       "serviceNumber": "Service {{index}}",
-      "unitOfMeasureOptional": "Meeteenheid (optioneel)",
+      "unitOfMeasureOptional": "Meeteenheid",
       "setBucketAllocation": "Bundeltoewijzing instellen"
     },
     "placeholders": {
@@ -2910,7 +2910,7 @@
       "noMembers": "Geen services aangesloten.",
       "noServicesOnLine": "Voeg een service aan deze contractregel toe voordat u een urenbundel maakt.",
       "selectService": "Selecteer een service…",
-      "poolName": "Bundelnaam (optioneel)",
+      "poolName": "Bundelnaam",
       "poolNamePlaceholder": "bijv. Standaarduren",
       "coversAll": "Dekt alle services op deze contractregel",
       "burnMultiplier": "Verbruiksfactor"
@@ -3082,7 +3082,7 @@
     "sharedEditNotice": "Wijzigingen gelden alleen voor dit klantcontract. Het bewerken van de sjabloon verandert bestaande contractkopieën niet.",
     "dialog": {
       "contractAttachmentLineScopeLocked": "Deze korting is gekoppeld aan dit klantcontract. Koppel de korting los en maak een regelgebonden korting om deze tot één regel te beperken.",
-      "createTitle": "Korting toevoegen",
+      "createTitle": "Nieuwe korting",
       "editTitle": "Korting bewerken"
     },
     "columns": {
@@ -3247,7 +3247,7 @@
     "heading": "Regels met prepaid blokken",
     "description": "Verkoop uren vooraf. Elke regel factureert een blok uren tegen een vaste prijs en geregistreerde tijd verbruikt het blok; uren boven het blok worden gefactureerd tegen het uurtarief.",
     "templateDescription": "Verkoop uren vooraf. Elke regel factureert een blok uren tegen een vaste prijs en geregistreerde tijd verbruikt het blok. De prijs neemt de valuta van de klant over wanneer er een contract van deze sjabloon wordt gemaakt.",
-    "lineName": "Regelnaam (optioneel)",
+    "lineName": "Regelnaam",
     "lineNamePlaceholder": "Prepaid blok",
     "removeLine": "Prepaid blokregel verwijderen",
     "serviceItem": "Dienst {{index}}",

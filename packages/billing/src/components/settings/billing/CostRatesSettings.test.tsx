@@ -229,7 +229,9 @@ describe('CostRatesSettings', () => {
     await screen.findAllByText('Alice A');
     fireEvent.click(document.getElementById('add-user-cost-rate')!);
     fireEvent.change(document.querySelector('input[inputmode="decimal"]') as HTMLInputElement, { target: { value: '62.50' } });
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Select a user.')).toBeInTheDocument();
+    expect(upsertCostRateMock).not.toHaveBeenCalled();
   });
 
   it('warns before editing a rate that covers worked time', async () => {

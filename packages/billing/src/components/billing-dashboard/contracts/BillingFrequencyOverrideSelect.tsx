@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Repeat } from 'lucide-react';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 
@@ -56,18 +55,13 @@ export function BillingFrequencyOverrideSelect({
   };
 
   return (
-    <div className="space-y-label">
-      <Label htmlFor="billing-frequency-override" className="flex items-center gap-toolbar text-sm">
-        <Repeat className="h-4 w-4" />
-        {resolvedLabel}
-      </Label>
-      <p className="text-xs text-muted-foreground">
-        {description || t('frequencyOverride.description', {
-          defaultValue: 'Optional: Override the contract\'s billing frequency ({{frequency}}) for this specific contract line.',
-          frequency: contractFrequencyLabel,
-        })}
-      </p>
-
+    <FormField
+      label={resolvedLabel}
+      help={description || t('frequencyOverride.description', {
+        defaultValue: 'Optional: Override the contract\'s billing frequency ({{frequency}}) for this specific contract line.',
+        frequency: contractFrequencyLabel,
+      })}
+    >
       <div className="space-y-2">
         <CustomSelect
           id="billing-frequency-override"
@@ -91,6 +85,6 @@ export function BillingFrequencyOverrideSelect({
           </p>
         )}
       </div>
-    </div>
+    </FormField>
   );
 }

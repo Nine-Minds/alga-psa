@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
+import { useFormFieldControl as nameField } from '@alga-psa/ui/components/FormFieldContext';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -106,8 +107,8 @@ vi.mock('@alga-psa/ui/context', () => ({
 
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, id, onClick, disabled }: any) =>
-    React.createElement('button', { id, onClick, disabled, type: 'button' }, children),
+  Button: ({ children, id, onClick, disabled, type = 'button', form }: any) =>
+      React.createElement('button', { id, onClick, disabled, type, form }, children),
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({
@@ -120,11 +121,17 @@ vi.mock('@alga-psa/ui/components/TextArea', () => ({
     React.createElement('textarea', { id, value: value ?? '', onChange, disabled }),
 }));
 
+/** A mocked control names itself to its field, as the real one does. */
+const fieldId = (id: string) => {
+  nameField(id);
+  return id;
+};
+
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, onValueChange, options }: any) =>
     React.createElement(
       'select',
-      { id, value: value ?? '', onChange: (event: any) => onValueChange(event.target.value) },
+      { id: fieldId(id), value: value ?? '', onChange: (event: any) => onValueChange(event.target.value) },
       (options ?? []).map((option: any) =>
         React.createElement('option', { key: option.value, value: option.value }, option.label),
       ),
@@ -135,7 +142,7 @@ vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({
   default: ({ id, value, onValueChange }: any) =>
     React.createElement(
       'select',
-      { id, value: value ?? '', onChange: (event: any) => onValueChange(event.target.value) },
+      { id: fieldId(id), value: value ?? '', onChange: (event: any) => onValueChange(event.target.value) },
       React.createElement('option', { key: 'USD', value: 'USD' }, 'USD'),
       React.createElement('option', { key: 'EUR', value: 'EUR' }, 'EUR'),
       React.createElement('option', { key: 'GBP', value: 'GBP' }, 'GBP'),

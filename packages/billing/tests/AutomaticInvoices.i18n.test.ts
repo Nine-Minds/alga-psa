@@ -153,7 +153,6 @@ describe('AutomaticInvoices i18n wiring contract', () => {
     const keyChecks = [
       'automaticInvoices.actions.reverseInvoice',
       'automaticInvoices.actions.deleteInvoice',
-      'automaticInvoices.actions.closePreview',
       'automaticInvoices.actions.generateInvoice',
       'automaticInvoices.dialogs.reverse.title',
       'automaticInvoices.dialogs.reverse.warningTitle',

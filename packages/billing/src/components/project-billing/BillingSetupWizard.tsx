@@ -7,9 +7,11 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Receipt } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { toMinorUnits } from '@alga-psa/core';
@@ -82,17 +84,9 @@ export default function BillingSetupWizard({ projectId, clientId, canManage, onE
 
     if (model === 'fixed_price') {
       const major = Number(totalText);
-      if (!Number.isFinite(major) || major <= 0) {
-        toast.error(t('billing.setup.errorTotal', 'Enter a total price greater than zero'));
-        return;
-      }
       totalPrice = toMinorUnits(major, i18n.language, currency);
     } else if (capText.trim() !== '') {
       const major = Number(capText);
-      if (!Number.isFinite(major) || major <= 0) {
-        toast.error(t('billing.setup.errorCap', 'Enter a cap greater than zero'));
-        return;
-      }
       capAmount = toMinorUnits(major, i18n.language, currency);
       thresholds = thresholdsText
         .split(',')
@@ -153,118 +147,117 @@ export default function BillingSetupWizard({ projectId, clientId, canManage, onE
           onClose={() => setOpen(false)}
           id="billing-setup-dialog"
           title={t('billing.setup.dialogTitle', 'Enable project billing')}
-          footer={(
-            <>
-              <Button id="billing-setup-cancel" variant="outline" onClick={() => setOpen(false)} disabled={saving}>
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button id="billing-setup-create" onClick={handleCreate} disabled={saving}>
-                {saving ? t('billing.setup.enabling', 'Enabling...') : t('billing.setup.enable', 'Enable billing')}
-              </Button>
-            </>
-          )}
+          footer={
+            <FormActions
+              id="billing-setup"
+              saveId="billing-setup-create"
+              mode="create"
+              saveLabel={t('billing.setup.enable', 'Enable billing')}
+              isSaving={saving}
+              onCancel={() => setOpen(false)}
+              form="billing-setup-form"
+            />
+          }
         >
-          <DialogContent>
-            <div className="flex flex-col gap-field text-left">
-              <div>
-                <Label htmlFor="billing-setup-model">{t('billing.setup.model', 'Billing model')}</Label>
-                <CustomSelect
-                  id="billing-setup-model"
-                  value={model}
-                  onValueChange={(v) => setModel(v as ProjectBillingModel)}
-                  options={[
-                    { value: 'fixed_price', label: t('billing.setup.fixed', 'Fixed price') },
-                    { value: 'time_and_materials', label: t('billing.setup.tm', 'Time & materials') },
-                  ]}
-                />
-              </div>
+          <Form id="billing-setup-form" onSubmit={() => void handleCreate()}>
+            <FormField label={t('billing.setup.model', 'Billing model')}>
+              <CustomSelect
+                id="billing-setup-model"
+                value={model}
+                onValueChange={(v) => setModel(v as ProjectBillingModel)}
+                options={[
+                  { value: 'fixed_price', label: t('billing.setup.fixed', 'Fixed price') },
+                  { value: 'time_and_materials', label: t('billing.setup.tm', 'Time & materials') },
+                ]}
+              />
+            </FormField>
 
-              {model === 'fixed_price' ? (
-                <>
-                  <div>
-                    <Label htmlFor="billing-setup-total">{t('billing.setup.total', 'Total price')}</Label>
-                    <CurrencyInput
-                      id="billing-setup-total"
-                      currencyCode={currency}
-                      min={0}
-                      value={textToNumber(totalText)}
-                      onChange={(total) => setTotalText(numberToText(total))}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="billing-setup-deposit">{t('billing.setup.deposit', 'Deposit treatment')}</Label>
-                    <CustomSelect
-                      id="billing-setup-deposit"
-                      value={depositTreatment}
-                      onValueChange={(v) => setDepositTreatment(v as ProjectBillingDepositTreatment)}
-                      options={[
-                        { value: 'credit', label: t('billing.setup.depositCredit', 'Apply as credit') },
-                        { value: 'deduct_final', label: t('billing.setup.depositDeduct', 'Deduct from final') },
-                      ]}
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <Label htmlFor="billing-setup-cap">{t('billing.setup.cap', 'Budget cap (optional)')}</Label>
-                    <CurrencyInput
-                      id="billing-setup-cap"
-                      placeholder={t('billing.setup.noCap', 'No cap')}
-                      currencyCode={currency}
-                      min={0}
-                      value={textToNumber(capText)}
-                      onChange={(cap) => setCapText(numberToText(cap))}
-                    />
-                  </div>
-                  {capText.trim() !== '' && (
-                    <div className="grid grid-cols-2 gap-field">
-                      <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
-                        <p className="text-xs font-semibold text-[rgb(var(--color-text-700))]">
-                          {t('billing.cap.hard', 'Hard cap (write down)')}
-                        </p>
-                        <p className="mt-title text-[11px] text-[rgb(var(--color-text-500))]">
-                          {t('billing.cap.hardHint', 'Labor and materials beyond the cap are written down automatically.')}
-                        </p>
-                      </div>
-                      <div>
-                        <Label htmlFor="billing-setup-thresholds">{t('billing.cap.thresholds', 'Notify at (%)')}</Label>
-                        <Input
-                          id="billing-setup-thresholds"
-                          value={thresholdsText}
-                          onChange={(e) => setThresholdsText(e.target.value)}
-                          placeholder="75, 90, 100"
-                        />
-                      </div>
+            {model === 'fixed_price' ? (
+              <>
+                <FormField
+                  label={t('billing.setup.total', 'Total price')}
+                  required
+                  error={Number(totalText) > 0 ? null : t('billing.setup.errorTotal', 'Enter a total price greater than zero')}
+                >
+                  <CurrencyInput
+                    id="billing-setup-total"
+                    currencyCode={currency}
+                    min={0}
+                    value={textToNumber(totalText)}
+                    onChange={(total) => setTotalText(numberToText(total))}
+                  />
+                </FormField>
+                <FormField label={t('billing.setup.deposit', 'Deposit treatment')}>
+                  <CustomSelect
+                    id="billing-setup-deposit"
+                    value={depositTreatment}
+                    onValueChange={(v) => setDepositTreatment(v as ProjectBillingDepositTreatment)}
+                    options={[
+                      { value: 'credit', label: t('billing.setup.depositCredit', 'Apply as credit') },
+                      { value: 'deduct_final', label: t('billing.setup.depositDeduct', 'Deduct from final') },
+                    ]}
+                  />
+                </FormField>
+              </>
+            ) : (
+              <>
+                <FormField
+                  label={t('billing.setup.cap', 'Budget cap')}
+                  error={capText.trim() === '' || Number(capText) > 0 ? null : t('billing.setup.errorCap', 'Enter a cap greater than zero')}
+                >
+                  <CurrencyInput
+                    id="billing-setup-cap"
+                    placeholder={t('billing.setup.noCap', 'No cap')}
+                    currencyCode={currency}
+                    min={0}
+                    value={textToNumber(capText)}
+                    onChange={(cap) => setCapText(numberToText(cap))}
+                  />
+                </FormField>
+                {capText.trim() !== '' && (
+                  <div className="grid grid-cols-2 gap-field">
+                    <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+                      <p className="text-xs font-semibold text-[rgb(var(--color-text-700))]">
+                        {t('billing.cap.hard', 'Hard cap (write down)')}
+                      </p>
+                      <p className="mt-title text-[11px] text-[rgb(var(--color-text-500))]">
+                        {t('billing.cap.hardHint', 'Labor and materials beyond the cap are written down automatically.')}
+                      </p>
                     </div>
-                  )}
-                </>
-              )}
+                    <FormField label={t('billing.cap.thresholds', 'Notify at (%)')}>
+                      <Input
+                        id="billing-setup-thresholds"
+                        value={thresholdsText}
+                        onChange={(e) => setThresholdsText(e.target.value)}
+                        placeholder="75, 90, 100"
+                      />
+                    </FormField>
+                  </div>
+                )}
+              </>
+            )}
 
-              <div>
-                <Label htmlFor="billing-setup-invoice-mode">{t('billing.setup.invoiceMode', 'Invoicing')}</Label>
-                <CustomSelect
-                  id="billing-setup-invoice-mode"
-                  value={invoiceMode}
-                  onValueChange={(v) => setInvoiceMode(v as ProjectBillingInvoiceMode)}
-                  options={[
-                    { value: 'standalone', label: t('billing.setup.standalone', 'Standalone project invoices') },
-                    { value: 'recurring', label: t('billing.setup.recurring', "Roll into client's recurring invoice") },
-                  ]}
-                />
-              </div>
+            <FormField label={t('billing.setup.invoiceMode', 'Invoicing')}>
+              <CustomSelect
+                id="billing-setup-invoice-mode"
+                value={invoiceMode}
+                onValueChange={(v) => setInvoiceMode(v as ProjectBillingInvoiceMode)}
+                options={[
+                  { value: 'standalone', label: t('billing.setup.standalone', 'Standalone project invoices') },
+                  { value: 'recurring', label: t('billing.setup.recurring', "Roll into client's recurring invoice") },
+                ]}
+              />
+            </FormField>
 
-              <div>
-                <Label htmlFor="billing-setup-contract">{t('billing.setup.contract', 'Link a contract (optional)')}</Label>
-                <CustomSelect
-                  id="billing-setup-contract"
-                  value={contractId}
-                  onValueChange={setContractId}
-                  options={[{ value: NO_CONTRACT, label: t('billing.setup.noContract', 'No contract') }, ...contracts]}
-                />
-              </div>
-            </div>
-          </DialogContent>
+            <FormField label={t('billing.setup.contract', 'Link a contract')}>
+              <CustomSelect
+                id="billing-setup-contract"
+                value={contractId}
+                onValueChange={setContractId}
+                options={[{ value: NO_CONTRACT, label: t('billing.setup.noContract', 'No contract') }, ...contracts]}
+              />
+            </FormField>
+          </Form>
         </Dialog>
       )}
     </Card>

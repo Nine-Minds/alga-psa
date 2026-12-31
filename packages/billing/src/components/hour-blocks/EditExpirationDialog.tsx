@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Label } from '@alga-psa/ui/components/Label';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { toCalendarDateString, toCalendarDisplayDate } from '@alga-psa/core';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -62,35 +62,29 @@ export default function EditExpirationDialog({ block, onClose, onChanged }: Edit
       title={t('expiration.title', { defaultValue: 'Edit expiration' })}
       id="edit-hour-block-expiration-dialog"
       data-automation-id="edit-hour-block-expiration-dialog"
+      footer={
+        <FormActions
+          id="edit-hour-block-expiration"
+          cancelId="hb-cancel"
+          saveId="hb-expiration-submit"
+          mode="edit"
+          isSaving={submitting}
+          onCancel={onClose}
+          form="edit-hour-block-expiration-form"
+        />
+      }
     >
-      <DialogContent>
-        <div className="space-y-field">
-          <div className="space-y-label">
-            <Label htmlFor="hb-expiration-value">{t('expiration.label', { defaultValue: 'Expiration date' })}</Label>
-            <DatePicker
-              id="hb-expiration-value"
-              clearable
-              value={value}
-              onChange={setValue}
-            />
-            {value == null && (
-              <p className="text-xs text-[rgb(var(--color-text-500))]">{t('expiration.clear', { defaultValue: 'No expiration' })}</p>
-            )}
-          </div>
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" id="hb-cancel" onClick={onClose}>{t('actions.cancel', { defaultValue: 'Cancel' })}</Button>
-          <Button id="hb-expiration-submit" onClick={handleSubmit} disabled={submitting}>
-            {t('expiration.submit', { defaultValue: 'Save expiration' })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+      <Form id="edit-hour-block-expiration-form" onSubmit={() => void handleSubmit()} error={error}>
+        <FormField label={t('expiration.label', { defaultValue: 'Expiration date' })}>
+          <DatePicker
+            id="hb-expiration-value"
+            clearable
+            value={value}
+            onChange={setValue}
+            placeholder={t('expiration.clear', { defaultValue: 'No expiration' })}
+          />
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

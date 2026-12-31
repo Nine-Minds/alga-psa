@@ -13,7 +13,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -267,69 +267,59 @@ export const InvoicePaymentsDialog: React.FC<InvoicePaymentsDialogProps> = ({
         })
         : t('invoicePayments.title', { defaultValue: 'Payments' })}
       id="invoice-payments-dialog"
-      className="max-w-2xl"
-      footer={(
-        <div className="flex justify-end">
-          <Button id="invoice-payments-close" variant="outline" onClick={onClose} disabled={saving}>
-            {t('invoicePayments.actions.close', { defaultValue: 'Close' })}
-          </Button>
+    >
+      {loading ? (
+        <div className="py-empty flex items-center justify-center">
+          <LoadingIndicator
+            text={t('invoicePayments.loading', { defaultValue: 'Loading payments...' })}
+            spinnerProps={{ size: 'md' }}
+            layout="stacked"
+            textClassName="text-muted-foreground"
+          />
+        </div>
+      ) : (
+        <div className="space-y-block">
+          {error && (
+            <Alert variant="destructive" id="invoice-payments-error">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {payments.length === 0 ? (
+            <p className="text-sm text-muted-foreground" id="invoice-payments-empty">
+              {t('invoicePayments.empty', { defaultValue: 'No payments have been recorded for this invoice.' })}
+            </p>
+          ) : (
+            <ul className="divide-y divide-border" id="invoice-payments-list">
+              {payments.map((row) => (
+                <li key={row.paymentId} className="py-list-row space-y-1" id={`invoice-payments-row-${row.paymentId}`}>
+                  <div className="flex items-start justify-between gap-toolbar">
+                    <div className="text-sm">
+                      <div className="font-medium">
+                        {formatCurrencyFromMinorUnits(row.amount, locale, currencyCode)}
+                      </div>
+                      <div className="text-muted-foreground">
+                        {[
+                          // A payment is booked on a DAY: formatting the
+                          // stored instant in the viewer's timezone would
+                          // show the day before west of UTC.
+                          row.paymentDate ? formatCalendarDate(row.paymentDate) : null,
+                          row.method,
+                          row.referenceNumber,
+                        ].filter(Boolean).join(' · ')}
+                      </div>
+                    </div>
+                    <Badge variant={row.reversed ? 'secondary' : 'default-muted'}>
+                      {sourceLabel(row)}
+                    </Badge>
+                  </div>
+                  {renderRowActions(row)}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
-    >
-      <DialogContent>
-        {loading ? (
-          <div className="py-empty flex items-center justify-center">
-            <LoadingIndicator
-              text={t('invoicePayments.loading', { defaultValue: 'Loading payments...' })}
-              spinnerProps={{ size: 'md' }}
-              layout="stacked"
-              textClassName="text-muted-foreground"
-            />
-          </div>
-        ) : (
-          <div className="space-y-block">
-            {error && (
-              <Alert variant="destructive" id="invoice-payments-error">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
-            {payments.length === 0 ? (
-              <p className="text-sm text-muted-foreground" id="invoice-payments-empty">
-                {t('invoicePayments.empty', { defaultValue: 'No payments have been recorded for this invoice.' })}
-              </p>
-            ) : (
-              <ul className="divide-y divide-border" id="invoice-payments-list">
-                {payments.map((row) => (
-                  <li key={row.paymentId} className="py-list-row space-y-1" id={`invoice-payments-row-${row.paymentId}`}>
-                    <div className="flex items-start justify-between gap-toolbar">
-                      <div className="text-sm">
-                        <div className="font-medium">
-                          {formatCurrencyFromMinorUnits(row.amount, locale, currencyCode)}
-                        </div>
-                        <div className="text-muted-foreground">
-                          {[
-                            // A payment is booked on a DAY: formatting the
-                            // stored instant in the viewer's timezone would
-                            // show the day before west of UTC.
-                            row.paymentDate ? formatCalendarDate(row.paymentDate) : null,
-                            row.method,
-                            row.referenceNumber,
-                          ].filter(Boolean).join(' · ')}
-                        </div>
-                      </div>
-                      <Badge variant={row.reversed ? 'secondary' : 'default-muted'}>
-                        {sourceLabel(row)}
-                      </Badge>
-                    </div>
-                    {renderRowActions(row)}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </DialogContent>
     </Dialog>
   );
 };

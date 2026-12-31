@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Repeat } from 'lucide-react';
@@ -256,22 +256,25 @@ export function ClientCadenceCycleUnavailableNotice({
  * read access for an unassigned contract sends the reader after the wrong fix,
  * so this names the real reason and the one choice that saves today.
  */
+export function useClientCadenceClientUnassignedMessage(): string {
+  const { t } = useTranslation('msp/contracts');
+  return t('clientCadenceFrequency.clientUnassigned', {
+    defaultValue:
+      "This line follows the client's billing schedule, but no client is assigned to this contract yet,"
+      + ' so there is no schedule to bill on. Assign a client, or set Cadence owner to "Contract anniversary"'
+      + ' to choose a billing frequency for this line.',
+  });
+}
+
 export function ClientCadenceClientUnassignedNotice({
   automationId = 'client-cadence-client-unassigned',
 }: {
   automationId?: string;
 }) {
-  const { t } = useTranslation('msp/contracts');
+  const message = useClientCadenceClientUnassignedMessage();
   return (
     <Alert variant="warning" data-automation-id={automationId}>
-      <AlertDescription>
-        {t('clientCadenceFrequency.clientUnassigned', {
-          defaultValue:
-            "This line follows the client's billing schedule, but no client is assigned to this contract yet,"
-            + ' so there is no schedule to bill on. Assign a client, or set Cadence owner to "Contract anniversary"'
-            + ' to choose a billing frequency for this line.',
-        })}
-      </AlertDescription>
+      <AlertDescription>{message}</AlertDescription>
     </Alert>
   );
 }

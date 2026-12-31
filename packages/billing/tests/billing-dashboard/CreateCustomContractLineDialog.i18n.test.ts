@@ -52,9 +52,6 @@ describe('CreateCustomContractLineDialog i18n wiring contract', () => {
       'createCustomLine.serviceLabel',
       'createCustomLine.selectItemPlaceholder',
       'createCustomLine.selectServicePlaceholder',
-      'common.actions.cancel',
-      'createCustomLine.create',
-      'createCustomLine.creating',
     ];
 
     for (const key of keyChecks) {
@@ -103,9 +100,7 @@ describe('CreateCustomContractLineDialog i18n wiring contract', () => {
       'createCustomLine.validation.usageServiceRequired',
       'createCustomLine.validation.usageServiceSelectRequired',
       'createCustomLine.validation.unitRateRequired',
-      'createCustomLine.validation.unitOfMeasureRequired',
       'createCustomLine.validation.failedToCreate',
-      'common.errors.validationPrefix',
     ];
 
     for (const key of keyChecks) {
@@ -126,7 +121,7 @@ describe('CreateCustomContractLineDialog i18n wiring contract', () => {
 
     expect(keys.length).toBeGreaterThan(75);
 
-    for (const key of keys) {
+    for (const key of keys.filter((candidate) => !candidate.startsWith('common:'))) {
       const value = getLeaf(xx, key);
       expect(typeof value).toBe('string');
       expect(value).toMatch(pseudoPattern('xx'));

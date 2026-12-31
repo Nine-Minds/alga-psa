@@ -931,7 +931,7 @@
     "adjustForPartialPeriodsHelp": "Gdy włączono, opłata cykliczna skaluje się do objętej części okresu usługi, gdy umowa rozpoczyna się lub kończy wewnątrz tego okresu.",
     "basicsDescription": "Utwórz niestandardową linię kontraktową bezpośrednio dla tej umowy.",
     "basicsTitle": "Podstawowe informacje o linii kontraktowej",
-    "billingFrequencyLabel": "Częstotliwość rozliczeń *",
+    "billingFrequencyLabel": "Częstotliwość rozliczeń",
     "billingFrequencyPlaceholder": "Wybierz częstotliwość rozliczeń",
     "billingModel": {
       "fixedDescription": "Naliczaj stałą kwotę w każdym okresie rozliczeniowym.",
@@ -949,9 +949,9 @@
       "arrears": "Z dołu (rozliczenie na końcu okresu)"
     },
     "billingTimingHelp": "Pozycje stałe mogą być rozliczane z góry lub z dołu. Pozycje godzinowe i rozliczane według zużycia są zawsze rozliczane z dołu, po wykonaniu pracy.",
-    "chooseBillingModel": "Wybierz model rozliczeń *",
+    "chooseBillingModel": "Wybierz model rozliczeń",
     "chooseBillingModelDescription": "Wybierz zachowanie rozliczeń pasujące do tej oferty.",
-    "contractLineNameLabel": "Nazwa linii kontraktowej *",
+    "contractLineNameLabel": "Nazwa linii kontraktowej",
     "contractLineNamePlaceholder": "np. Managed support - Gold",
     "create": "Utwórz linię kontraktową",
     "creating": "Tworzenie...",
@@ -985,7 +985,7 @@
     "selectServicePlaceholder": "Wybierz usługę",
     "serviceLabel": "Usługa {{index}}",
     "servicesAndProductsLabel": "Usługi i produkty",
-    "title": "Utwórz niestandardową linię kontraktową",
+    "title": "Nowa niestandardowa linia kontraktowa",
     "unitOfMeasureLabel": "Jednostka miary",
     "unitOfMeasurePlaceholder": "np. GB, wywołanie API, użytkownik",
     "unitRateDisplay": "{{rate}}/{{unit}}",
@@ -1101,7 +1101,7 @@
         "lineFeeHelpWholeContract": "Opłata rezerwowa za każdą aktywną linię z opłatą stałą w objętych okresach rozliczeniowych. Harmonogramy przypisane do poszczególnych linii mają pierwszeństwo."
       },
       "title": {
-        "addPricingSchedule": "Dodaj harmonogram cenowy",
+        "addPricingSchedule": "Nowy harmonogram cenowy",
         "editPricingSchedule": "Edytuj harmonogram cenowy"
       },
       "validation": {
@@ -1657,7 +1657,7 @@
       "usageBasedServices": "Usługi rozliczane według zużycia"
     },
     "title": {
-      "createNewContract": "Utwórz nową umowę",
+      "createNewContract": "Nowa umowa",
       "editContract": "Edytuj umowę"
     },
     "validation": {
@@ -1711,13 +1711,13 @@
     },
     "fixedLines": {
       "addLine": "Dodaj linię stałą",
-      "nameLabel": "Nazwa linii (opcjonalnie)",
+      "nameLabel": "Nazwa linii",
       "namePlaceholder": "Linia stała {{number}}",
       "removeLine": "Usuń linię stałą",
       "noServiceWarning": "Ta linia ma kwotę cykliczną, ale nie ma usługi, na której można ją rozliczyć. Dodaj usługę przed zakończeniem; nadal możesz zapisać ją jako wersję roboczą.",
-      "invoiceTitleLabel": "Tytuł faktury (opcjonalnie)",
+      "invoiceTitleLabel": "Tytuł faktury",
       "invoiceTitlePlaceholder": "Domyślnie nazwa pozycji",
-      "invoiceSubtitleLabel": "Podtytuł faktury (opcjonalnie)",
+      "invoiceSubtitleLabel": "Podtytuł faktury",
       "invoiceSubtitlePlaceholder": "np. Zarządzane stacje końcowe i kopie zapasowe"
     },
     "recurringChange": {
@@ -1741,7 +1741,7 @@
   "wizardBasics": {
     "additionalDescription": {
       "hint": "Notatki wewnętrzne lub szczegóły umowy.",
-      "label": "Opis (opcjonalnie)",
+      "label": "Opis",
       "placeholder": "Dodaj dodatkowe notatki dotyczące tej umowy..."
     },
     "billingFrequency": {
@@ -1781,7 +1781,7 @@
     },
     "dates": {
       "endDateAfterStartValidation": "Data zakończenia musi być późniejsza niż data rozpoczęcia",
-      "endDateLabel": "Data zakończenia (opcjonalnie)",
+      "endDateLabel": "Data zakończenia",
       "endDateOngoingHint": "Pozostaw puste dla umowy ciągłej.",
       "endDateTooltip": "Pozostaw puste dla umów ciągłych, które nie mają ustalonej daty zakończenia. Zawsze możesz ustawić datę zakończenia później, gdy umowa zostanie zakończona lub wygaśnie.",
       "startDateHint": "Kiedy ta umowa staje się aktywna?",
@@ -1934,7 +1934,7 @@
     "heading": "Produkty",
     "labels": {
       "defaultCatalogPrice": "Domyślna cena katalogowa:",
-      "overrideUnitPriceOptional": "Nadpisz cenę jednostkową (opcjonalnie)",
+      "overrideUnitPriceOptional": "Nadpisz cenę jednostkową",
       "productItem": "Produkt {{index}}",
       "products": "Produkty",
       "quantity": "Ilość",
@@ -2251,7 +2251,7 @@
   },
   "templateWizard": {
     "title": {
-      "createContractTemplate": "Utwórz szablon umowy"
+      "createContractTemplate": "Nowy szablon umowy"
     },
     "steps": {
       "templateBasics": "Podstawy szablonu",
@@ -2294,15 +2294,15 @@
       "recurringQuantityInvalid": "Ilość cykliczna dla „{{serviceName}}” musi być liczbą całkowitą równą zero lub większą, a każda stawka jednostkowa musi być prawidłową kwotą.",
       "currencyRequired": "Waluta bazowa jest wymagana"
     },
-    "currency": "Waluta bazowa *"
+    "currency": "Waluta bazowa"
   },
   "templateBasics": {
     "heading": "Podstawy szablonu",
     "description": "Nadaj nazwę temu szablonowi umowy i zapisz ogólne wskazówki. Cennik i szczegóły dotyczące klienta zostaną sfinalizowane, gdy szablon zostanie zastosowany do klienta.",
     "fields": {
-      "templateName": "Nazwa szablonu *",
+      "templateName": "Nazwa szablonu",
       "internalNotes": "Notatki wewnętrzne",
-      "recommendedBillingFrequency": "Zalecana częstotliwość rozliczeń *"
+      "recommendedBillingFrequency": "Zalecana częstotliwość rozliczeń"
     },
     "placeholders": {
       "templateName": "Managed services starter, Premium support bundle itp.",
@@ -2346,7 +2346,7 @@
       "adjustPartialPeriods": "Dostosuj do okresów częściowych",
       "services": "Usługi",
       "serviceNumber": "Usługa {{index}}",
-      "quantityOptional": "Ilość (opcjonalnie)",
+      "quantityOptional": "Ilość",
       "recurringQuantity": "Ilość cykliczna"
     },
     "placeholders": {
@@ -2369,9 +2369,9 @@
     "actions": {
       "addService": "Dodaj usługę"
     },
-    "invoiceTitleLabel": "Tytuł faktury (opcjonalnie)",
+    "invoiceTitleLabel": "Tytuł faktury",
     "invoiceTitlePlaceholder": "Domyślnie nazwa pozycji",
-    "invoiceSubtitleLabel": "Podtytuł faktury (opcjonalnie)",
+    "invoiceSubtitleLabel": "Podtytuł faktury",
     "invoiceSubtitlePlaceholder": "np. Zarządzane stacje końcowe i kopie zapasowe"
   },
   "templateProducts": {
@@ -2380,7 +2380,7 @@
     "fields": {
       "products": "Produkty",
       "productNumber": "Produkt {{index}}",
-      "quantityOptional": "Ilość (opcjonalnie)"
+      "quantityOptional": "Ilość"
     },
     "placeholders": {
       "selectProduct": "Wybierz produkt"
@@ -2434,7 +2434,7 @@
     "fields": {
       "services": "Usługi",
       "serviceNumber": "Usługa {{index}}",
-      "unitOfMeasureOptional": "Jednostka miary (opcjonalnie)",
+      "unitOfMeasureOptional": "Jednostka miary",
       "setBucketAllocation": "Ustaw alokację pakietu"
     },
     "placeholders": {
@@ -2924,7 +2924,7 @@
       "noMembers": "Brak przypisanych usług.",
       "noServicesOnLine": "Dodaj usługę do tej linii umowy przed utworzeniem pakietu godzin.",
       "selectService": "Wybierz usługę…",
-      "poolName": "Nazwa pakietu (opcjonalnie)",
+      "poolName": "Nazwa pakietu",
       "poolNamePlaceholder": "np. Godziny standardowe",
       "coversAll": "Obejmuje wszystkie usługi w tej linii",
       "burnMultiplier": "Mnożnik zużycia"
@@ -3096,7 +3096,7 @@
     "sharedEditNotice": "Zmiany dotyczą tylko tej umowy z klientem. Edycja szablonu nie zmienia kopii istniejących umów.",
     "dialog": {
       "contractAttachmentLineScopeLocked": "Ten rabat jest przypisany do tej umowy z klientem. Aby ograniczyć go do pozycji, odłącz go i utwórz rabat dla tej pozycji.",
-      "createTitle": "Dodaj rabat",
+      "createTitle": "Nowy rabat",
       "editTitle": "Edytuj rabat"
     },
     "columns": {
@@ -3263,7 +3263,7 @@
     "heading": "Pozycje bloków przedpłaconych",
     "description": "Sprzedawaj godziny z góry. Każda pozycja fakturuje blok godzin za stałą cenę, a zarejestrowany czas zużywa blok; godziny ponad blok są fakturowane według stawki godzinowej.",
     "templateDescription": "Sprzedawaj godziny z góry. Każda pozycja fakturuje blok godzin za stałą cenę, a zarejestrowany czas zużywa blok. Cena przyjmuje walutę klienta, gdy z tego szablonu tworzona jest umowa.",
-    "lineName": "Nazwa pozycji (opcjonalnie)",
+    "lineName": "Nazwa pozycji",
     "lineNamePlaceholder": "Blok przedpłacony",
     "removeLine": "Usuń pozycję bloku przedpłaconego",
     "serviceItem": "Usługa {{index}}",

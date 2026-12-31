@@ -1,12 +1,12 @@
 'use client';
 
 import React from 'react';
-import { X, Coins } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ServiceCatalogPicker, type ServiceCatalogPickerItem } from './ServiceCatalogPicker';
 import { PrepaidBlockConfigFields } from './PrepaidBlockConfigFields';
@@ -126,17 +126,14 @@ export function PrepaidBlockLinesEditor({
             className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
           >
             <div className="flex items-start justify-between gap-toolbar">
-              <div className="flex-1 space-y-label">
-                <Label htmlFor={`${linePrefix}-name`}>
-                  {t('wizardPrepaidBlock.lineName', { defaultValue: 'Line name (optional)' })}
-                </Label>
+              <FormField label={t('wizardPrepaidBlock.lineName', { defaultValue: 'Line name' })}>
                 <Input
                   id={`${linePrefix}-name`}
                   value={line.name ?? ''}
                   placeholder={t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid block' })}
                   onChange={(e) => updateLine(lineIndex, { name: e.target.value })}
                 />
-              </div>
+              </FormField>
               <Button
                 id={`${linePrefix}-remove`}
                 type="button"
@@ -152,13 +149,12 @@ export function PrepaidBlockLinesEditor({
 
             {line.services.map((service, serviceIndex) => (
               <div key={serviceIndex} className="flex items-start gap-field">
-                <div className="flex-1 space-y-label">
-                  <Label htmlFor={`${linePrefix}-service-${serviceIndex}`}>
-                    {t('wizardPrepaidBlock.serviceItem', {
-                      defaultValue: 'Service {{index}}',
-                      index: serviceIndex + 1,
-                    })}
-                  </Label>
+                <FormField
+                  label={t('wizardPrepaidBlock.serviceItem', {
+                    defaultValue: 'Service {{index}}',
+                    index: serviceIndex + 1,
+                  })}
+                >
                   <ServiceCatalogPicker
                     id={`${linePrefix}-service-${serviceIndex}`}
                     value={service.service_id}
@@ -168,13 +164,9 @@ export function PrepaidBlockLinesEditor({
                     currencyCode={currencyCode}
                     placeholder={t('wizardHourly.labels.selectServicePlaceholder', { defaultValue: 'Select a service' })}
                   />
-                </div>
+                </FormField>
                 {!neutral && (
-                  <div className="w-40 space-y-label">
-                    <Label htmlFor={`${linePrefix}-rate-${serviceIndex}`} className="flex items-center gap-1 text-sm">
-                      <Coins className="h-3 w-3" />
-                      {t('wizardPrepaidBlock.overageRate', { defaultValue: 'Hourly rate' })}
-                    </Label>
+                  <FormField label={t('wizardPrepaidBlock.overageRate', { defaultValue: 'Hourly rate' })}>
                     <CurrencyInput
                       id={`${linePrefix}-rate-${serviceIndex}`}
                       value={minorToMajor(service.hourly_rate, currencyCode)}
@@ -183,7 +175,7 @@ export function PrepaidBlockLinesEditor({
                         updateService(lineIndex, serviceIndex, { hourly_rate: majorToMinor(major, currencyCode) })
                       }
                     />
-                  </div>
+                  </FormField>
                 )}
                 {line.services.length > 1 && (
                   <Button

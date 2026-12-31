@@ -931,7 +931,7 @@
     "adjustForPartialPeriodsHelp": "When enabled, the recurring fee scales to the covered portion of a service period when the contract starts or ends inside that period.",
     "basicsDescription": "Create a custom contract line directly for this contract.",
     "basicsTitle": "Contract line basics",
-    "billingFrequencyLabel": "Billing frequency *",
+    "billingFrequencyLabel": "Billing frequency",
     "billingFrequencyPlaceholder": "Select billing frequency",
     "billingModel": {
       "fixedDescription": "Charge a flat amount every billing period.",
@@ -949,9 +949,9 @@
       "arrears": "Arrears (bill at end of period)"
     },
     "billingTimingHelp": "Fixed lines can bill in advance or in arrears. Hourly and usage lines always bill in arrears, after the work happens.",
-    "chooseBillingModel": "Choose a billing model *",
+    "chooseBillingModel": "Choose a billing model",
     "chooseBillingModelDescription": "Select the billing behavior that fits this offering.",
-    "contractLineNameLabel": "Contract line name *",
+    "contractLineNameLabel": "Contract line name",
     "contractLineNamePlaceholder": "e.g. Managed support - Gold",
     "create": "Create contract line",
     "creating": "Creating...",
@@ -985,7 +985,7 @@
     "selectServicePlaceholder": "Select a service",
     "serviceLabel": "Service {{index}}",
     "servicesAndProductsLabel": "Services & products",
-    "title": "Create custom contract line",
+    "title": "New custom contract line",
     "unitOfMeasureLabel": "Unit of measure",
     "unitOfMeasurePlaceholder": "e.g., GB, API call, user",
     "unitRateDisplay": "{{rate}}/{{unit}}",
@@ -1101,7 +1101,7 @@
         "lineFeeHelpWholeContract": "Fallback fee for each active fixed-fee line in the billing periods covered. Line-specific schedules take precedence."
       },
       "title": {
-        "addPricingSchedule": "Add pricing schedule",
+        "addPricingSchedule": "New pricing schedule",
         "editPricingSchedule": "Edit pricing schedule"
       },
       "validation": {
@@ -1657,7 +1657,7 @@
       "usageBasedServices": "Usage-based services"
     },
     "title": {
-      "createNewContract": "Create new contract",
+      "createNewContract": "New contract",
       "editContract": "Edit contract"
     },
     "validation": {
@@ -1711,13 +1711,13 @@
     },
     "fixedLines": {
       "addLine": "Add fixed line",
-      "nameLabel": "Line name (optional)",
+      "nameLabel": "Line name",
       "namePlaceholder": "Fixed line {{number}}",
       "removeLine": "Remove fixed line",
       "noServiceWarning": "This line has a recurring amount but no service to bill it on. Add a service before finishing; you can still save it as a draft.",
-      "invoiceTitleLabel": "Invoice title (optional)",
+      "invoiceTitleLabel": "Invoice title",
       "invoiceTitlePlaceholder": "Defaults to the line name",
-      "invoiceSubtitleLabel": "Invoice subtitle (optional)",
+      "invoiceSubtitleLabel": "Invoice subtitle",
       "invoiceSubtitlePlaceholder": "e.g. Managed endpoint and backup services"
     },
     "recurringChange": {
@@ -1741,7 +1741,7 @@
   "wizardBasics": {
     "additionalDescription": {
       "hint": "Internal notes or contract details.",
-      "label": "Description (optional)",
+      "label": "Description",
       "placeholder": "Add any additional notes about this contract..."
     },
     "billingFrequency": {
@@ -1781,7 +1781,7 @@
     },
     "dates": {
       "endDateAfterStartValidation": "End date must be after start date",
-      "endDateLabel": "End date (optional)",
+      "endDateLabel": "End date",
       "endDateOngoingHint": "Leave blank for an ongoing contract.",
       "endDateTooltip": "Leave blank for ongoing contracts that don't have a fixed end date. You can always set an end date later when the contract is terminated or expires.",
       "startDateHint": "When does this contract become active?",
@@ -1930,7 +1930,7 @@
     "heading": "Products",
     "labels": {
       "defaultCatalogPrice": "Default catalog price:",
-      "overrideUnitPriceOptional": "Override unit price (optional)",
+      "overrideUnitPriceOptional": "Override unit price",
       "productItem": "Product {{index}}",
       "products": "Products",
       "quantity": "Quantity",
@@ -2241,7 +2241,7 @@
   },
   "templateWizard": {
     "title": {
-      "createContractTemplate": "Create contract template"
+      "createContractTemplate": "New contract template"
     },
     "steps": {
       "templateBasics": "Template basics",
@@ -2284,15 +2284,15 @@
       "recurringQuantityInvalid": "Recurring quantity for \"{{serviceName}}\" must be a whole number of zero or more, and any unit rate must be a valid amount.",
       "currencyRequired": "Base currency is required"
     },
-    "currency": "Base currency *"
+    "currency": "Base currency"
   },
   "templateBasics": {
     "heading": "Template basics",
     "description": "Name this contract template and capture high-level guidance. Pricing and client specifics will be finalized when the template is applied to a client.",
     "fields": {
-      "templateName": "Template name *",
+      "templateName": "Template name",
       "internalNotes": "Internal notes",
-      "recommendedBillingFrequency": "Recommended billing frequency *"
+      "recommendedBillingFrequency": "Recommended billing frequency"
     },
     "placeholders": {
       "templateName": "Managed services starter, Premium support bundle, etc.",
@@ -2336,7 +2336,7 @@
       "adjustPartialPeriods": "Adjust for partial periods",
       "services": "Services",
       "serviceNumber": "Service {{index}}",
-      "quantityOptional": "Quantity (optional)",
+      "quantityOptional": "Quantity",
       "recurringQuantity": "Recurring quantity"
     },
     "placeholders": {
@@ -2359,9 +2359,9 @@
     "actions": {
       "addService": "Add service"
     },
-    "invoiceTitleLabel": "Invoice title (optional)",
+    "invoiceTitleLabel": "Invoice title",
     "invoiceTitlePlaceholder": "Defaults to the line name",
-    "invoiceSubtitleLabel": "Invoice subtitle (optional)",
+    "invoiceSubtitleLabel": "Invoice subtitle",
     "invoiceSubtitlePlaceholder": "e.g. Managed endpoint and backup services"
   },
   "templateProducts": {
@@ -2370,7 +2370,7 @@
     "fields": {
       "products": "Products",
       "productNumber": "Product {{index}}",
-      "quantityOptional": "Quantity (optional)"
+      "quantityOptional": "Quantity"
     },
     "placeholders": {
       "selectProduct": "Select a product"
@@ -2424,7 +2424,7 @@
     "fields": {
       "services": "Services",
       "serviceNumber": "Service {{index}}",
-      "unitOfMeasureOptional": "Unit of measure (optional)",
+      "unitOfMeasureOptional": "Unit of measure",
       "setBucketAllocation": "Set bucket allocation"
     },
     "placeholders": {
@@ -2910,7 +2910,7 @@
       "noMembers": "No member services attached.",
       "noServicesOnLine": "Add a service to this contract line before creating a bucket pool.",
       "selectService": "Select a service…",
-      "poolName": "Pool name (optional)",
+      "poolName": "Pool name",
       "poolNamePlaceholder": "e.g. Standard hours",
       "coversAll": "Covers all services on this line",
       "burnMultiplier": "Burn multiplier"
@@ -3070,7 +3070,7 @@
     "sharedEditNotice": "Changes affect only this client contract. Editing the template does not change existing contract copies.",
     "dialog": {
       "contractAttachmentLineScopeLocked": "This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped discount.",
-      "createTitle": "Add discount",
+      "createTitle": "New discount",
       "editTitle": "Edit discount"
     },
     "actions": {
@@ -3247,7 +3247,7 @@
     "heading": "Prepaid block lines",
     "description": "Sell hours in advance. Each line invoices a block of hours at a fixed price, and tracked time draws the block down; hours beyond the block bill at the hourly rate.",
     "templateDescription": "Sell hours in advance. Each line invoices a block of hours at a fixed price, and tracked time draws the block down. The price takes the client's currency when a contract is created from this template.",
-    "lineName": "Line name (optional)",
+    "lineName": "Line name",
     "lineNamePlaceholder": "Prepaid block",
     "removeLine": "Remove prepaid block line",
     "serviceItem": "Service {{index}}",

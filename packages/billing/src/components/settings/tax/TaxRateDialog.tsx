@@ -1,15 +1,16 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import React, { useEffect, useState, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
-import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
-import { Label } from '@alga-psa/ui/components/Label';
+import { Dialog, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ITaxRate, ITaxRegion } from '@alga-psa/types';
 import { toPlainDate } from '@alga-psa/core';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -40,9 +41,9 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
   const isEditing = rate !== null;
   const [draft, setDraft] = useState<Partial<ITaxRate>>({});
   const [capDraft, setCapDraft] = useState<TaxCapDraft>(() => createTaxCapDraft({}, i18n.language));
-  const [capError, setCapError] = useState<string | null>(null);
+  const [capError, setCapError] = useState<{ field: 'currency' | 'amount'; message: string } | null>(null);
+    const formRef = useRef<FormHandle>(null);
   const [error, setError] = useState<string | null>(null);
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -64,7 +65,6 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
     setCapDraft(createTaxCapDraft(rate ?? {}, i18n.language));
     setError(null);
     setCapError(null);
-    setHasAttemptedSubmit(false);
   }, [isOpen, rate, region.region_code, i18n.language]);
 
   const update = (patch: Partial<ITaxRate>) => {
@@ -72,29 +72,17 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
     setError(null);
   };
 
-  const missing = {
-    percentage: draft.tax_percentage === undefined || Number.isNaN(draft.tax_percentage),
-    startDate: !draft.start_date,
-  };
-  const validationErrors = [
-    missing.percentage ? t('taxRates.validation.percentage', { defaultValue: 'Tax percentage' }) : null,
-    missing.startDate ? t('taxRates.validation.startDate', { defaultValue: 'Start date' }) : null,
-  ].filter((message): message is string => message !== null);
-
   const handleSubmit = async () => {
-    setHasAttemptedSubmit(true);
     setCapError(null);
-    if (validationErrors.length > 0) {
-      return;
-    }
+    setError(null);
     let capChanges: { cap_amount?: number | null; currency_code?: string | null };
     try {
       capChanges = taxCapPayload(capDraft, i18n.language, isEditing);
     } catch (caught) {
       const code = caught instanceof Error ? caught.message : 'invalid';
       const message = t(`taxRates.cap.errors.${code}`, { defaultValue: t('taxRates.cap.errors.invalid') });
-      setCapError(message);
-      document.getElementById(code === 'currency' ? 'tax-rate-currency-field' : 'tax-rate-cap-field')?.focus();
+      flushSync(() => setCapError({ field: code === 'currency' ? 'currency' : 'amount', message }));
+      formRef.current?.check();
       return;
     }
     setIsSubmitting(true);
@@ -133,134 +121,86 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
       id="tax-rate-dialog"
       title={isEditing
         ? t('taxRates.dialog.editTitle', { defaultValue: 'Edit tax rate' })
-        : t('taxRates.dialog.addTitle', { defaultValue: 'Add new tax rate' })}
-      footer={(
-        <div className="flex justify-end space-x-toolbar">
-          <Button id="cancel-tax-rate-button" type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-            {t('taxRates.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="save-tax-rate-button"
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => (document.getElementById('tax-rate-form') as HTMLFormElement | null)?.requestSubmit()}
-          >
-            {isEditing
-              ? t('taxRates.actions.update', { defaultValue: 'Update tax rate' })
-              : t('taxRates.actions.add', { defaultValue: 'Add tax rate' })}
-          </Button>
-        </div>
-      )}
+        : t('taxRates.dialog.addTitle', { defaultValue: 'New tax rate' })}
+      footer={
+        <FormActions
+          id="tax-rate"
+          cancelId="cancel-tax-rate-button"
+          saveId="save-tax-rate-button"
+          mode={isEditing ? 'edit' : 'create'}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          form="tax-rate-form"
+        />
+      }
     >
-      <DialogContent>
-        <DialogDescription>
-          {t('taxRates.dialog.regionDescription', {
-            region: region.region_name,
-            defaultValue: 'This rate applies to invoices taxed in {{region}}.',
-          })}
-        </DialogDescription>
-        <form
-          id="tax-rate-form"
-          onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }}
-          noValidate
+      <DialogDescription>
+        {t('taxRates.dialog.regionDescription', {
+          region: region.region_name,
+          defaultValue: 'This rate applies to invoices taxed in {{region}}.',
+        })}
+      </DialogDescription>
+      <Form ref={formRef} id="tax-rate-form" onSubmit={() => void handleSubmit()} error={error}>
+        <FormField
+          label={t('taxRates.dialog.fields.percentage', { defaultValue: 'Tax percentage' })}
+          required
+          error={draft.tax_percentage === undefined || Number.isNaN(draft.tax_percentage) ? t('common:form.missing.enterTaxPercentage', { defaultValue: 'Enter a tax percentage.' }) : null}
         >
-          <div className="space-y-field">
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-            {hasAttemptedSubmit && validationErrors.length > 0 && (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  <p className="font-medium mb-head">
-                    {t('taxRates.validation.requiredFieldsTitle', {
-                      defaultValue: 'Please fill in the required fields:',
-                    })}
-                  </p>
-                  <ul className="list-disc list-inside space-y-fact">
-                    {validationErrors.map((message) => <li key={message}>{message}</li>)}
-                  </ul>
-                </AlertDescription>
-              </Alert>
-            )}
-            <div>
-              <Label htmlFor="tax-rate-percentage-field">
-                {t('taxRates.dialog.fields.percentage', { defaultValue: 'Tax percentage *' })}
-              </Label>
-              <NumericInput
-                id="tax-rate-percentage-field"
-                className={hasAttemptedSubmit && missing.percentage ? 'border-red-500' : ''}
-                maxDecimals={4}
-                value={draft.tax_percentage}
-                onChange={(percentage) => update({ tax_percentage: percentage })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="tax-rate-description-field">
-                {t('taxRates.dialog.fields.description', { defaultValue: 'Description' })}
-              </Label>
-              <Input
-                id="tax-rate-description-field"
-                value={draft.description || ''}
-                onChange={(e) => update({ description: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="tax-rate-start-date-field">
-                {t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date *' })}
-              </Label>
-              <DatePicker
-                id="tax-rate-start-date-field"
-                label={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date *' })}
-                placeholder={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date *' })}
-                clearable
-                value={dateFromString(draft.start_date || '')}
-                onChange={(date) => update({ start_date: dateToString(date) })}
-                className={`w-full ${hasAttemptedSubmit && missing.startDate ? 'border-red-500' : ''}`}
-              />
-            </div>
-            <div>
-              <Label htmlFor="tax-rate-end-date-field">
-                {t('taxRates.dialog.fields.endDate', { defaultValue: 'End date (optional)' })}
-              </Label>
-              <DatePicker
-                id="tax-rate-end-date-field"
-                label={t('taxRates.dialog.fields.endDate', { defaultValue: 'End date (optional)' })}
-                placeholder={t('taxRates.dialog.fields.endDate', { defaultValue: 'End date (optional)' })}
-                clearable
-                className="w-full"
-                value={dateFromString(draft.end_date || '')}
-                onChange={(date) => update({ end_date: dateToString(date) || null })}
-              />
-            </div>
-            <TaxCapFields
-              draft={capDraft}
-              onChange={(next) => { setCapDraft(next); setCapError(null); }}
-              error={capError}
-              composite={rate?.is_composite}
-              disabled={isSubmitting}
-            />
-            <div className="flex items-center justify-between">
-              <div>
-                <Label htmlFor="tax-rate-active-field">
-                  {t('taxRates.dialog.fields.active', { defaultValue: 'Active' })}
-                </Label>
-                <p className="text-sm text-muted-foreground">
-                  {t('taxRates.dialog.activeHint', {
-                    defaultValue: 'Inactive rates are ignored when invoices are taxed.',
-                  })}
-                </p>
-              </div>
-              <Switch
-                id="tax-rate-active-field"
-                checked={draft.is_active !== false}
-                onCheckedChange={(checked) => update({ is_active: checked })}
-              />
-            </div>
-          </div>
-        </form>
-      </DialogContent>
+          <NumericInput
+            id="tax-rate-percentage-field"
+            maxDecimals={4}
+            value={draft.tax_percentage}
+            onChange={(percentage) => update({ tax_percentage: percentage })}
+          />
+        </FormField>
+        <FormField label={t('taxRates.dialog.fields.description', { defaultValue: 'Description' })}>
+          <Input
+            id="tax-rate-description-field"
+            value={draft.description || ''}
+            onChange={(e) => update({ description: e.target.value })}
+          />
+        </FormField>
+        <FormField label={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date' })}
+          required
+          error={draft.start_date ? null : t('common:form.missing.selectStartDate', { defaultValue: 'Select a start date.' })}
+        >
+          <DatePicker
+            id="tax-rate-start-date-field"
+            clearable
+            value={dateFromString(draft.start_date || '')}
+            onChange={(date) => update({ start_date: dateToString(date) })}
+          />
+        </FormField>
+        <FormField label={t('taxRates.dialog.fields.endDate', { defaultValue: 'End date' })}>
+          <DatePicker
+            id="tax-rate-end-date-field"
+            clearable
+            value={dateFromString(draft.end_date || '')}
+            onChange={(date) => update({ end_date: dateToString(date) || null })}
+          />
+        </FormField>
+        <TaxCapFields
+          draft={capDraft}
+          onChange={(next) => { setCapDraft(next); setCapError(null); }}
+          error={capError?.field === 'amount' ? capError.message : null}
+          currencyError={capError?.field === 'currency' ? capError.message : null}
+          composite={rate?.is_composite}
+          disabled={isSubmitting}
+        />
+        <FormField
+          layout="inline"
+          label={t('taxRates.dialog.fields.active', { defaultValue: 'Active' })}
+          help={t('taxRates.dialog.activeHint', {
+            defaultValue: 'Inactive rates are ignored when invoices are taxed.',
+          })}
+        >
+          <Switch
+            id="tax-rate-active-field"
+            checked={draft.is_active !== false}
+            onCheckedChange={(checked) => update({ is_active: checked })}
+          />
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

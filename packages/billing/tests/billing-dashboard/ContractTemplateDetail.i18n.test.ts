@@ -123,7 +123,6 @@ describe('ContractTemplateDetail i18n wiring contract', () => {
     }
 
     const billingTimingKeyChecks = [
-      'contractLineEdit.sections.billingTiming',
       'contractLineEdit.fields.billingTimingQuestion',
       'contractLineEdit.timingDescriptions.arrears',
       'contractLineEdit.timingDescriptions.advance',

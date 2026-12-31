@@ -1,12 +1,11 @@
 'use client';
 import { getNextContractServiceBoundary } from '../../../actions/contractLineSemanticsActions';
-import { Input } from '@alga-psa/ui/components/Input';
+import { AlertCircle } from 'lucide-react';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Button } from '@alga-psa/ui/components/Button';
 
 import React, { useMemo, useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { AlertCircle } from 'lucide-react';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { IContractLineService, IService, IContractLineFixedConfig } from '@alga-psa/types';
 import { updateContractLineFixedConfig, getContractLineById } from '@alga-psa/billing/actions/contractLineAction';
 import {
@@ -25,6 +24,9 @@ import {
 } from '@alga-psa/billing/actions/contractLineServiceConfigurationActions';
 import type { UsageMeasurementMode } from '@alga-psa/types';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { ServiceConfigurationPanel } from '../service-configurations/ServiceConfigurationPanel';
 import {
   BucketOverlayInput,
@@ -333,48 +335,51 @@ const ContractLineServiceForm: React.FC<ContractLineServiceFormProps> = ({
       title={t('forms.serviceForm.title', { defaultValue: 'Edit service configuration' })}
       className="max-w-4xl"
     >
-      <DialogContent>
-        {effectiveBoundary && (baseConfig.configuration_type === 'Fixed' || baseConfig.configuration_type === 'Usage') && (
-          <div className="mb-field">
-            <label htmlFor="service-configuration-effective-boundary">{t('forms.serviceForm.effectiveFrom', {defaultValue: 'Quantity or measurement change effective from'})}</label>
-            <Input id="service-configuration-effective-boundary" type="date" value={effectiveBoundary} onChange={event => setEffectiveBoundary(event.target.value)} />
-            <p>{t('forms.serviceForm.effectiveHelp', {defaultValue: 'Changes take effect at this service-period boundary. Earlier periods retain their pricing and measurement.'})}</p>
-          </div>
-        )}
+      {effectiveBoundary && (baseConfig.configuration_type === 'Fixed' || baseConfig.configuration_type === 'Usage') && (
+        <FormField
+          label={t('forms.serviceForm.effectiveFrom', {defaultValue: 'Quantity or measurement change effective from'})}
+          help={t('forms.serviceForm.effectiveHelp', { defaultValue: 'Changes take effect at this service-period boundary. Earlier periods retain their pricing and measurement.' })}
+        >
+          <DatePicker
+            id="service-configuration-effective-boundary"
+            value={dateFromString(effectiveBoundary)}
+            onChange={(date) => setEffectiveBoundary(dateToString(date))}
+          />
+        </FormField>
+      )}
 
-          {isLoading ? (
-            <div className="py-empty text-center">
-              {t('forms.serviceForm.loading', { defaultValue: 'Loading service configuration...' })}
-            </div>
-          ) : (
-            <ServiceConfigurationPanel
-              configuration={{
-                ...baseConfig,
-                configuration_type: baseConfig.configuration_type || contractLineMode
-              }}
-              service={service}
-              effectiveMode={baseConfig.configuration_type || contractLineMode}
-              defaultSource={defaultSource}
-              typeConfig={typeConfig}
-              planFixedConfig={planFixedConfig}
-              rateTiers={rateTiers}
-              userTypeRates={userTypeRates}
-              onConfigurationChange={handleConfigurationChange}
-              onTypeConfigChange={handleTypeConfigChange}
-              onPlanFixedConfigChange={handlePlanFixedConfigChange}
-              onRateTiersChange={handleRateTiersChange}
-              onUserTypeRatesChange={handleUserTypeRatesChange}
-              onSave={handleSubmit}
-              onCancel={onClose}
-              error={error}
-              isSubmitting={isSubmitting}
-              contractLineBillingFrequency={contractLineBillingFrequency}
-              // Pass bucket overlay props
-              bucketOverlay={bucketOverlay}
-              onBucketOverlayChange={setBucketOverlay}
-            />
-          )}
-      </DialogContent>
+      {isLoading ? (
+        <div className="py-empty text-center">
+          {t('forms.serviceForm.loading', { defaultValue: 'Loading service configuration...' })}
+        </div>
+      ) : (
+        <ServiceConfigurationPanel
+          configuration={{
+            ...baseConfig,
+            configuration_type: baseConfig.configuration_type || contractLineMode
+          }}
+          service={service}
+          effectiveMode={baseConfig.configuration_type || contractLineMode}
+          defaultSource={defaultSource}
+          typeConfig={typeConfig}
+          planFixedConfig={planFixedConfig}
+          rateTiers={rateTiers}
+          userTypeRates={userTypeRates}
+          onConfigurationChange={handleConfigurationChange}
+          onTypeConfigChange={handleTypeConfigChange}
+          onPlanFixedConfigChange={handlePlanFixedConfigChange}
+          onRateTiersChange={handleRateTiersChange}
+          onUserTypeRatesChange={handleUserTypeRatesChange}
+          onSave={handleSubmit}
+          onCancel={onClose}
+          error={error}
+          isSubmitting={isSubmitting}
+          contractLineBillingFrequency={contractLineBillingFrequency}
+          // Pass bucket overlay props
+          bucketOverlay={bucketOverlay}
+          onBucketOverlayChange={setBucketOverlay}
+        />
+      )}
     </Dialog>
   );
 };

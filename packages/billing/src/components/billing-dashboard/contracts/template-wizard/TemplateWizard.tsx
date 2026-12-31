@@ -2,10 +2,10 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { getTenantDefaultCurrencyCode } from '@alga-psa/billing/actions/billingCurrencyActions';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { WizardProgress } from '@alga-psa/ui/components/onboarding/WizardProgress';
 import { WizardNavigation } from '@alga-psa/ui/components/onboarding/WizardNavigation';
+import { Form } from '@alga-psa/ui/components/Form';
 import { TemplateContractBasicsStep } from './steps/TemplateContractBasicsStep';
 import { TemplateFixedFeeServicesStep } from './steps/TemplateFixedFeeServicesStep';
 import { TemplateProductsStep } from './steps/TemplateProductsStep';
@@ -526,12 +526,12 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('templateWizard.title.createContractTemplate', { defaultValue: 'Create contract template' })}
-      className="max-w-4xl max-h-[90vh]"
+      title={t('templateWizard.title.createContractTemplate', { defaultValue: 'New contract template' })}
+      width="sections"
       footer={wizardFooter}
     >
-      <div>
-        <div className="mb-block">
+      <Form nested onSubmit={() => undefined} error={errors[currentStep]}>
+        <div>
           <WizardProgress
             steps={stepLabels}
             currentStep={currentStep}
@@ -563,14 +563,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
           {currentStep === 5 && (
             <TemplateReviewContractStep data={wizardData} updateData={updateData} />
           )}
-
-          {errors[currentStep] && (
-            <Alert variant="destructive">
-              <AlertDescription>{errors[currentStep]}</AlertDescription>
-            </Alert>
-          )}
         </div>
-      </div>
+      </Form>
     </Dialog>
   );
 }

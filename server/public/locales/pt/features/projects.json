@@ -1764,12 +1764,12 @@
       "deposit": "Tratamento do adiantamento",
       "depositCredit": "Aplicar como crédito",
       "depositDeduct": "Deduzir da fatura final",
-      "cap": "Limite orçamental (opcional)",
+      "cap": "Limite orçamental",
       "noCap": "Sem limite",
       "invoiceMode": "Faturação",
       "standalone": "Faturas de projeto autónomas",
       "recurring": "Incluir na fatura recorrente do cliente",
-      "contract": "Associar um contrato (opcional)",
+      "contract": "Associar um contrato",
       "noContract": "Sem contrato",
       "enabling": "A ativar...",
       "enabled": "Faturação do projeto ativada",
@@ -1827,7 +1827,7 @@
       "totalRecalculated": "Total do projeto atualizado a partir do calendário"
     },
     "entry": {
-      "addTitle": "Adicionar marco ou adiantamento",
+      "addTitle": "Novo marco ou adiantamento",
       "editTitle": "Editar entrada do calendário",
       "description": "Descrição",
       "descriptionPlaceholder": "por ex., descoberta concluída",

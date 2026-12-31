@@ -4,9 +4,7 @@ import React from 'react';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import { Info, Coins } from 'lucide-react';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { BucketOverlayInput } from './ContractWizard';
 import { SellHourBlockNote } from './SellHourBlockNote';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -85,23 +83,16 @@ export function BucketOverlayFields({
 
   return (
     <div className="mt-field space-y-field rounded-md border border-primary-100 bg-primary-50 p-tile">
-      <div className="space-y-toolbar">
-        <div className="flex items-center gap-toolbar">
-          <Label className="font-medium">
-            {t('bucketOverlay.includedLabel', {
-              defaultValue: 'Included {{units}}',
-              units: resolvedUnitLabel,
-            })}
-          </Label>
-          <Tooltip
-            content={t('bucketOverlay.includedTooltip', {
-              defaultValue: 'Amount of {{units}} included each billing period before overages apply.',
-              units: resolvedUnitLabel,
-            })}
-          >
-            <Info className="h-4 w-4 text-primary-500" />
-          </Tooltip>
-        </div>
+      <FormField
+        label={t('bucketOverlay.includedLabel', {
+          defaultValue: 'Included {{units}}',
+          units: resolvedUnitLabel,
+        })}
+        help={t('bucketOverlay.includedTooltip', {
+          defaultValue: 'Amount of {{units}} included each billing period before overages apply.',
+          units: resolvedUnitLabel,
+        })}
+      >
         <NumericInput
           id={automationId ? `${automationId}-included` : undefined}
           data-automation-id={automationId ? `${automationId}-included` : undefined}
@@ -110,34 +101,23 @@ export function BucketOverlayFields({
           min={0}
           step={mode === 'hours' ? 0.25 : 1}
           value={value.total_minutes == null
-              ? undefined
-              : mode === 'hours' ? value.total_minutes / 60 : value.total_minutes}
+            ? undefined
+            : mode === 'hours' ? value.total_minutes / 60 : value.total_minutes}
           onChange={handleIncludedChange}
         />
-      </div>
+      </FormField>
 
-      <div className="space-y-toolbar">
-        <div className="flex items-center gap-toolbar">
-          <Label className="font-medium flex items-center gap-1">
-            <Coins className="h-4 w-4 text-primary-500" />
-            {t('bucketOverlay.overageRateLabel', { defaultValue: 'Overage rate' })}
-            <span className="text-xs text-muted-foreground">
-              / {mode === 'hours'
-                ? t('bucketOverlay.units.hour', { defaultValue: 'hour' })
-                : resolvedUnitLabel}
-            </span>
-          </Label>
-          <Tooltip
-            content={t('bucketOverlay.overageRateTooltip', {
-              defaultValue: 'Charge applied for each {{unit}} beyond the included amount.',
-              unit: mode === 'hours'
-                ? t('bucketOverlay.units.hour', { defaultValue: 'hour' })
-                : resolvedUnitLabel,
-            })}
-          >
-            <Info className="h-4 w-4 text-primary-500" />
-          </Tooltip>
-        </div>
+      <FormField
+        label={`${t('bucketOverlay.overageRateLabel', { defaultValue: 'Overage rate' })} / ${mode === 'hours'
+          ? t('bucketOverlay.units.hour', { defaultValue: 'hour' })
+          : resolvedUnitLabel}`}
+        help={t('bucketOverlay.overageRateTooltip', {
+          defaultValue: 'Charge applied for each {{unit}} beyond the included amount.',
+          unit: mode === 'hours'
+            ? t('bucketOverlay.units.hour', { defaultValue: 'hour' })
+            : resolvedUnitLabel,
+        })}
+      >
         <CurrencyInput
           id={automationId ? `${automationId}-overage` : undefined}
           data-automation-id={automationId ? `${automationId}-overage` : undefined}
@@ -147,29 +127,25 @@ export function BucketOverlayFields({
           value={value.overage_rate === undefined ? undefined : value.overage_rate / rateScale}
           onChange={(rate) => handleOverageChange(Math.round((rate ?? 0) * rateScale))}
         />
-      </div>
+      </FormField>
 
-      <div className="flex items-start gap-toolbar pt-1">
+      <FormField
+        layout="inline"
+        label={t('bucketOverlay.rolloverLabel', {
+          defaultValue: 'Allow unused {{units}} to roll over',
+          units: resolvedUnitLabel,
+        })}
+        help={t('bucketOverlay.rolloverDescription', {
+          defaultValue: 'If enabled, any unused balance carries into the next period.',
+        })}
+      >
         <Checkbox
           id={automationId ? `${automationId}-rollover` : 'allow-rollover'}
           checked={value.allow_rollover ?? false}
           onChange={(event) => handleRolloverChange(event.currentTarget.checked)}
           disabled={disabled}
         />
-        <div className="flex flex-col">
-          <Label htmlFor={automationId ? `${automationId}-rollover` : 'allow-rollover'} className="font-medium">
-            {t('bucketOverlay.rolloverLabel', {
-              defaultValue: 'Allow unused {{units}} to roll over',
-              units: resolvedUnitLabel,
-            })}
-          </Label>
-          <p className="text-xs text-muted-foreground">
-            {t('bucketOverlay.rolloverDescription', {
-              defaultValue: 'If enabled, any unused balance carries into the next period.',
-            })}
-          </p>
-        </div>
-      </div>
+      </FormField>
 
       {mode === 'hours' && (
         <SellHourBlockNote id={automationId ? `${automationId}-sell-hour-block-note` : 'bucket-overlay-sell-hour-block-note'} />

@@ -43,12 +43,12 @@
     "expiringSoon": "Wygasa za {{count}} dni"
   },
   "sell": {
-    "expirationLabel": "Wygaśnięcie (opcjonalnie)",
+    "expirationLabel": "Wygaśnięcie",
     "hoursLabel": "Godziny",
     "hoursRequired": "Podaj liczbę godzin.",
     "invoiceError": "Nie udało się utworzyć faktury zakupu pakietu.",
     "noServices": "Brak dostępnych usług",
-    "notesLabel": "Notatki (opcjonalnie)",
+    "notesLabel": "Notatki",
     "rateLabel": "Stawka za godzinę ({{currency}})",
     "rateRequired": "Podaj prawidłową stawkę.",
     "scopeLabel": "Zakres — usługi objęte pakietem (puste = wszystkie prace)",

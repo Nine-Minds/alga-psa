@@ -1,9 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Label } from '@alga-psa/ui/components/Label';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
@@ -17,8 +15,12 @@ import {
   type PricingScheduleLineScope
 } from '@alga-psa/billing/actions/contractPricingScheduleActions';
 import { toCalendarDateString, toCalendarDisplayDate } from '@alga-psa/core';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import {
@@ -136,61 +138,6 @@ export function PricingScheduleDialog({
     e.preventDefault();
     setError(null);
 
-    if (!effectiveDate) {
-      setError(t('pricingSchedules.dialog.validation.effectiveDateRequired', { defaultValue: 'Effective date is required' }));
-      return;
-    }
-
-    // Only a stored contract-wide row may retain its legacy NULL scope.
-    if (!scope && !isWholeContract) {
-      setError(t('pricingSchedules.dialog.validation.scopeRequired', {
-        defaultValue: 'Choose a fixed-fee line for this schedule',
-      }));
-      return;
-    }
-
-    if (useDuration && !durationValue) {
-      setError(t('pricingSchedules.dialog.validation.durationRequired', {
-        defaultValue: 'Duration value is required when using duration',
-      }));
-      return;
-    }
-
-    if (useDuration && parseInt(durationValue) <= 0) {
-      setError(t('pricingSchedules.dialog.validation.durationPositive', {
-        defaultValue: 'Duration must be a positive number',
-      }));
-      return;
-    }
-
-    if (!useDuration && hasEndDate && !endDate) {
-      setError(t('pricingSchedules.dialog.validation.endDateRequiredWhenEnabled', {
-        defaultValue: 'End date is required when "Has end date" is enabled',
-      }));
-      return;
-    }
-
-    if (!useDuration && hasEndDate && endDate && endDate <= effectiveDate) {
-      setError(t('pricingSchedules.dialog.validation.endDateAfterEffectiveDate', {
-        defaultValue: 'End date must be after effective date',
-      }));
-      return;
-    }
-
-    if (!useDefaultRate && !customRate) {
-      setError(t('pricingSchedules.dialog.validation.customRateRequired', {
-        defaultValue: 'Custom rate is required when not using default rate',
-      }));
-      return;
-    }
-
-    if (!useDefaultRate && parseFloat(customRate) < 0) {
-      setError(t('pricingSchedules.dialog.validation.customRatePositive', {
-        defaultValue: 'Custom rate must be a positive number',
-      }));
-      return;
-    }
-
     setIsSaving(true);
 
     try {
@@ -271,61 +218,46 @@ export function PricingScheduleDialog({
       onClose={onClose}
       title={schedule
         ? t('pricingSchedules.dialog.title.editPricingSchedule', { defaultValue: 'Edit pricing schedule' })
-        : t('pricingSchedules.dialog.title.addPricingSchedule', { defaultValue: 'Add pricing schedule' })}
-      className="max-w-lg"
-      footer={(
-        <div className="flex justify-end space-x-toolbar">
-          <Button
-            id="cancel-pricing-schedule-btn"
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={isSaving}
-          >
-            {t('pricingSchedules.dialog.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="save-pricing-schedule-btn"
-            type="button"
-            onClick={() => (document.getElementById('pricing-schedule-form') as HTMLFormElement | null)?.requestSubmit()}
-            disabled={isSaving || !canSave}
-          >
-            {isSaving
-              ? t('common:actions.saving')
-              : schedule
-                ? t('pricingSchedules.dialog.actions.updateSchedule', { defaultValue: 'Update schedule' })
-                : t('pricingSchedules.dialog.actions.addSchedule', { defaultValue: 'Add schedule' })}
-          </Button>
-        </div>
-      )}
+        : t('pricingSchedules.dialog.title.addPricingSchedule', { defaultValue: 'New pricing schedule' })}
+      footer={
+        !canSave ? undefined : (
+          <FormActions
+            id="pricing-schedule"
+            cancelId="cancel-pricing-schedule-btn"
+            saveId="save-pricing-schedule-btn"
+            mode={schedule ? 'edit' : 'create'}
+            isSaving={isSaving}
+            onCancel={onClose}
+            form="pricing-schedule-form"
+          />
+        )
+      }
     >
-      <DialogContent>
-        <form id="pricing-schedule-form" onSubmit={handleSubmit} className="space-y-field">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+      <Form id="pricing-schedule-form" onSubmit={handleSubmit} error={error}>
 
-          {eligibleLines.length === 0 && (
-            <Alert variant="warning">
-              <AlertDescription>
-                {unitPricedLineCount > 0
-                  ? t('pricingSchedules.dialog.notices.unitPricedExcluded', {
-                    defaultValue: 'Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead.',
-                  })
-                  : t('pricingSchedules.dialog.empty.noEligibleLines', {
-                    defaultValue: 'This contract has no fixed-fee line, so a pricing schedule has nothing to reprice.',
-                  })}
-              </AlertDescription>
-            </Alert>
-          )}
+        {eligibleLines.length === 0 && (
+          <Alert variant="warning">
+            <AlertDescription>
+              {unitPricedLineCount > 0
+                ? t('pricingSchedules.dialog.notices.unitPricedExcluded', {
+                  defaultValue: 'Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead.',
+                })
+                : t('pricingSchedules.dialog.empty.noEligibleLines', {
+                  defaultValue: 'This contract has no fixed-fee line, so a pricing schedule has nothing to reprice.',
+                })}
+            </AlertDescription>
+          </Alert>
+        )}
 
-          {canSave && (
-            <div>
-              <Label htmlFor="pricing-schedule-contract-line">
-                {t('pricingSchedules.dialog.fields.appliesTo', { defaultValue: 'Applies to' })} *
-              </Label>
+        {canSave && (
+          <FormField
+            label={t('pricingSchedules.dialog.fields.appliesTo', { defaultValue: 'Applies to' })}
+            required
+            error={!scope && !isWholeContract
+              ? t('pricingSchedules.dialog.validation.scopeRequired', { defaultValue: 'Choose a fixed-fee line for this schedule' })
+              : null}
+          >
+            <div className="space-y-head">
               <CustomSelect
                 id="pricing-schedule-contract-line"
                 value={scope}
@@ -336,10 +268,9 @@ export function PricingScheduleDialog({
                   : t('pricingSchedules.dialog.fields.appliesToPlaceholder', {
                     defaultValue: 'Select a fixed-fee line',
                   })}
-                className="mt-label w-full"
               />
               {isWholeContract && (
-                <Alert variant="warning" className="mt-1">
+                <Alert variant="warning">
                   <AlertDescription>{wholeContractRate && activeBundleFeeLineCount > 1
                     ? t('pricingSchedules.dialog.notices.wholeContractEffect', {
                       count: activeBundleFeeLineCount,
@@ -352,178 +283,200 @@ export function PricingScheduleDialog({
                 </Alert>
               )}
               {unitPricedLineCount > 0 && (
-                <p className="mt-1 text-xs text-[rgb(var(--color-text-600))]">
+                <p className="text-xs text-muted-foreground">
                   {t('pricingSchedules.dialog.notices.unitPricedExcluded', {
                     defaultValue: 'Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead.',
-                  })}
+                  }) }
                 </p>
               )}
             </div>
-          )}
+          </FormField>
+        )}
 
-          <div>
-            <Label htmlFor="effective-date">
-              {t('pricingSchedules.dialog.fields.effectiveDate', { defaultValue: 'Effective date' })} *
-            </Label>
-            <DatePicker
-              id="effective-date"
-              value={effectiveDate}
-              onChange={setEffectiveDate}
-              className="mt-label w-full"
-            />
-          </div>
+        <FormField
+          label={t('pricingSchedules.dialog.fields.effectiveDate', { defaultValue: 'Effective date' })}
+          required
+          error={!effectiveDate
+            ? t('pricingSchedules.dialog.validation.effectiveDateRequired', { defaultValue: 'Effective date is required' })
+            : null}
+        >
+          <DatePicker
+            id="effective-date"
+            value={effectiveDate}
+            onChange={setEffectiveDate}
+          />
+        </FormField>
 
-          <div>
-            <SwitchWithLabel
-              label={t('pricingSchedules.dialog.fields.useDuration', { defaultValue: 'Use duration' })}
-              checked={useDuration}
-              onCheckedChange={(checked) => {
-                setUseDuration(checked);
-                if (checked) {
-                  setHasEndDate(false);
-                  setEndDate(undefined);
-                }
-              }}
-            />
-          </div>
+        <FormField
+          layout="inline"
+          label={t('pricingSchedules.dialog.fields.useDuration', { defaultValue: 'Use duration' })}
+        >
+          <Switch
+            checked={useDuration}
+            onCheckedChange={(checked) => {
+              setUseDuration(checked);
+              if (checked) {
+                setHasEndDate(false);
+                setEndDate(undefined);
+              }
+            }}
+          />
+        </FormField>
 
-          {useDuration && (
-            <div className="grid grid-cols-2 gap-field">
-              <div>
-                <Label htmlFor="duration-value">
-                  {t('pricingSchedules.dialog.fields.duration', { defaultValue: 'Duration' })} *
-                </Label>
-                <NumericInput
-                  id="duration-value"
-                  maxDecimals={0}
-                  min={1}
-                  value={textToNumber(durationValue)}
-                  onChange={(value) => setDurationValue(numberToText(value))}
-                />
-              </div>
-              <div>
-                <Label htmlFor="duration-unit">
-                  {t('pricingSchedules.dialog.fields.unit', { defaultValue: 'Unit' })} *
-                </Label>
-                <CustomSelect
-                  id="duration-unit"
-                  value={durationUnit}
-                  onValueChange={(value) => setDurationUnit(value as 'days' | 'weeks' | 'months' | 'years')}
-                  options={[
-                    {
-                      value: 'days',
-                      label: t('pricingSchedules.dialog.durationUnits.days', { defaultValue: 'Days' }),
-                    },
-                    {
-                      value: 'weeks',
-                      label: t('pricingSchedules.dialog.durationUnits.weeks', { defaultValue: 'Weeks' }),
-                    },
-                    {
-                      value: 'months',
-                      label: t('pricingSchedules.dialog.durationUnits.months', { defaultValue: 'Months' }),
-                    },
-                    {
-                      value: 'years',
-                      label: t('pricingSchedules.dialog.durationUnits.years', { defaultValue: 'Years' }),
-                    }
-                  ]}
-                />
-              </div>
-            </div>
-          )}
+        {useDuration && (
+          <FormRow>
+            <FormField
+              label={t('pricingSchedules.dialog.fields.duration', { defaultValue: 'Duration' })}
+              required
+              error={!durationValue
+                ? t('pricingSchedules.dialog.validation.durationRequired', { defaultValue: 'Duration value is required when using duration' })
+                : parseInt(durationValue) <= 0
+                  ? t('pricingSchedules.dialog.validation.durationPositive', { defaultValue: 'Duration must be a positive number' })
+                  : null}
+            >
+              <NumericInput
+                id="duration-value"
+                maxDecimals={0}
+                min={1}
+                value={textToNumber(durationValue)}
+                onChange={(value) => setDurationValue(numberToText(value))}
+              />
+            </FormField>
+            <FormField label={t('pricingSchedules.dialog.fields.unit', { defaultValue: 'Unit' })}>
+              <CustomSelect
+                id="duration-unit"
+                value={durationUnit}
+                onValueChange={(value) => setDurationUnit(value as 'days' | 'weeks' | 'months' | 'years')}
+                options={[
+                  {
+                    value: 'days',
+                    label: t('pricingSchedules.dialog.durationUnits.days', { defaultValue: 'Days' }),
+                  },
+                  {
+                    value: 'weeks',
+                    label: t('pricingSchedules.dialog.durationUnits.weeks', { defaultValue: 'Weeks' }),
+                  },
+                  {
+                    value: 'months',
+                    label: t('pricingSchedules.dialog.durationUnits.months', { defaultValue: 'Months' }),
+                  },
+                  {
+                    value: 'years',
+                    label: t('pricingSchedules.dialog.durationUnits.years', { defaultValue: 'Years' }),
+                  }
+                ]}
+              />
+            </FormField>
+          </FormRow>
+        )}
 
-          {!useDuration && (
-            <>
-              <div>
-                <SwitchWithLabel
-                  label={t('pricingSchedules.dialog.fields.hasEndDate', { defaultValue: 'Has end date' })}
-                  checked={hasEndDate}
-                  onCheckedChange={(checked) => {
-                    setHasEndDate(checked);
-                    if (!checked) {
-                      setEndDate(undefined);
-                    }
-                  }}
-                />
-              </div>
-
-              {hasEndDate && (
-                <div>
-                  <Label htmlFor="end-date">{t('pricingSchedules.dialog.fields.endDate', { defaultValue: 'End date' })}</Label>
-                  <DatePicker
-                    id="end-date"
-                    value={endDate}
-                    onChange={setEndDate}
-                    className="mt-label w-full"
-                  />
-                </div>
-              )}
-            </>
-          )}
-
-          <div>
-            <SwitchWithLabel
-              label={t('pricingSchedules.dialog.fields.useDefaultRate', { defaultValue: 'Use default rate' })}
-              checked={useDefaultRate}
-              onCheckedChange={(checked) => {
-                setUseDefaultRate(checked);
-                if (checked) {
-                  userEditedRateRef.current = true;
-                  setCustomRate('');
-                }
-              }}
-            />
-          </div>
-
-          {!useDefaultRate && (
-            <div>
-              <Label htmlFor="custom-rate">
-                {t('pricingSchedules.dialog.fields.lineFee', {
-                  defaultValue: 'Fee per billing period',
-                })} *
-              </Label>
-              <p className="text-xs text-[rgb(var(--color-text-600))]">
-                {isWholeContract
-                  ? t('pricingSchedules.dialog.fields.lineFeeHelpWholeContract', {
-                    defaultValue: 'Fallback fee for each active fixed-fee line in the billing periods covered. Line-specific schedules take precedence.',
-                  })
-                  : selectedLine?.has_unit_priced_members
-                    ? t('pricingSchedules.dialog.fields.lineFeeHelpMixed', {
-                      defaultValue: 'Replaces the bundle fee of this line in every billing period the schedule covers. Members priced per unit keep their own unit price.',
-                    })
-                    : t('pricingSchedules.dialog.fields.lineFeeHelp', {
-                      defaultValue: 'What this line bills in every billing period the schedule covers, replacing its usual fee.',
-                    })}
-              </p>
-              <CurrencyInput
-                id="custom-rate"
-                currencyCode={currencyCode}
-                min={0}
-                containerClassName="mt-1"
-                value={textToNumber(customRate)}
-                onChange={(rate) => {
-                  userEditedRateRef.current = true;
-                  setCustomRate(numberToText(rate));
+        {!useDuration && (
+          <>
+            <FormField
+              layout="inline"
+              label={t('pricingSchedules.dialog.fields.hasEndDate', { defaultValue: 'Has end date' })}
+            >
+              <Switch
+                checked={hasEndDate}
+                onCheckedChange={(checked) => {
+                  setHasEndDate(checked);
+                  if (!checked) {
+                    setEndDate(undefined);
+                  }
                 }}
               />
-            </div>
-          )}
+            </FormField>
 
-          <div>
-            <Label htmlFor="notes">{t('pricingSchedules.dialog.fields.notes', { defaultValue: 'Notes' })}</Label>
-            <TextArea
-              id="notes"
-              value={notes}
-              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(e.target.value)}
-              placeholder={t('pricingSchedules.dialog.fields.notesPlaceholder', {
-                defaultValue: "Add notes about this pricing change (e.g., 'Annual rate increase')",
-              })}
-              className="min-h-[80px]"
+            {hasEndDate && (
+              <FormField
+                label={t('pricingSchedules.dialog.fields.endDate', { defaultValue: 'End date' })}
+                required
+                error={!endDate
+                  ? t('pricingSchedules.dialog.validation.endDateRequiredWhenEnabled', {
+                    defaultValue: 'End date is required when "Has end date" is enabled',
+                  })
+                  : effectiveDate && endDate <= effectiveDate
+                    ? t('pricingSchedules.dialog.validation.endDateAfterEffectiveDate', { defaultValue: 'End date must be after effective date' })
+                    : null}
+              >
+                <DatePicker
+                  id="end-date"
+                  value={endDate}
+                  onChange={setEndDate}
+                />
+              </FormField>
+            )}
+          </>
+        )}
+
+        <FormField
+          layout="inline"
+          label={t('pricingSchedules.dialog.fields.useDefaultRate', { defaultValue: 'Use default rate' })}
+        >
+          <Switch
+            checked={useDefaultRate}
+            onCheckedChange={(checked) => {
+              setUseDefaultRate(checked);
+              if (checked) {
+                userEditedRateRef.current = true;
+                setCustomRate('');
+              }
+            }}
+          />
+        </FormField>
+
+        {!useDefaultRate && (
+          <FormField
+            label={t('pricingSchedules.dialog.fields.lineFee', {
+              defaultValue: 'Fee per billing period',
+            })}
+            required
+            help={isWholeContract
+              ? t('pricingSchedules.dialog.fields.lineFeeHelpWholeContract', {
+                defaultValue: 'Fallback fee for each active fixed-fee line in the billing periods covered. Line-specific schedules take precedence.',
+              })
+              : selectedLine?.has_unit_priced_members
+                ? t('pricingSchedules.dialog.fields.lineFeeHelpMixed', {
+                  defaultValue: 'Replaces the bundle fee of this line in every billing period the schedule covers. Members priced per unit keep their own unit price.',
+                })
+                : t('pricingSchedules.dialog.fields.lineFeeHelp', {
+                  defaultValue: 'What this line bills in every billing period the schedule covers, replacing its usual fee.',
+                })}
+            error={(!useDefaultRate && !customRate)
+              ? t('pricingSchedules.dialog.validation.customRateRequired', {
+                defaultValue: 'Custom rate is required when not using default rate',
+              })
+              : (!useDefaultRate && parseFloat(customRate) < 0)
+                ? t('pricingSchedules.dialog.validation.customRatePositive', {
+                  defaultValue: 'Custom rate must be a positive number',
+                })
+                : null}
+          >
+            <CurrencyInput
+              id="custom-rate"
+              currencyCode={currencyCode}
+              min={0}
+              value={textToNumber(customRate)}
+              onChange={(rate) => {
+                userEditedRateRef.current = true;
+                setCustomRate(numberToText(rate));
+              }}
             />
-          </div>
+          </FormField>
+        )}
 
-        </form>
-      </DialogContent>
+        <FormField label={t('pricingSchedules.dialog.fields.notes', { defaultValue: 'Notes' })}>
+          <TextArea
+            id="notes"
+            value={notes}
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(e.target.value)}
+            placeholder={t('pricingSchedules.dialog.fields.notesPlaceholder', {
+              defaultValue: "Add notes about this pricing change (e.g., 'Annual rate increase')",
+            })}
+          />
+        </FormField>
+
+      </Form>
     </Dialog>
   );
 }

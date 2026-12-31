@@ -2,8 +2,8 @@
 
 import React from 'react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Label } from '@alga-psa/ui/components/Label';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   cadenceNamesMatch,
@@ -94,45 +94,39 @@ export function ContractLineFrequencyResolution({
     // blocked until the user picks a frequency the schedule can actually bill.
     const supported = isSupportedContractCadenceFrequency(selected);
     return (
-      <div className="mt-2 space-y-label" data-automation-id={`contract-line-frequency-select-${lineId}`}>
-        <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-          {t('contractLines.configuration.billingFrequency', { defaultValue: 'Billing frequency' })}
-        </Label>
-        <CustomSelect
-          id={`contract-line-frequency-${lineId}`}
-          value={supported && selected ? selected : ''}
-          placeholder={t('clientCadenceFrequency.selectFrequencyPlaceholder', {
-            defaultValue: 'Select billing frequency',
-          })}
-          onValueChange={(value) => onChange({ billing_frequency: value })}
-          options={SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((frequency) => ({
-            value: frequency,
-            label: formatCycleLabel(frequency),
-          }))}
-        />
-        {supported ? (
-          <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('clientCadenceFrequency.contractCadenceFrequencyHint', {
-              defaultValue: "The line bills on the contract's own schedule at this frequency.",
+      <FormField
+        label={t('contractLines.configuration.billingFrequency', { defaultValue: 'Billing frequency' })}
+      >
+        <div className="space-y-head">
+          <CustomSelect
+            id={`contract-line-frequency-${lineId}`}
+            value={supported && selected ? selected : ''}
+            placeholder={t('clientCadenceFrequency.selectFrequencyPlaceholder', {
+              defaultValue: 'Select billing frequency',
             })}
-          </p>
-        ) : (
-          <p
-            className="text-xs text-[rgb(var(--color-text-700))]"
-            data-automation-id={`contract-line-frequency-required-${lineId}`}
-          >
-            {selected
-              ? t('clientCadenceFrequency.contractCadenceFrequencyUnsupported', {
+            onValueChange={(value) => onChange({ billing_frequency: value })}
+            options={SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((frequency) => ({
+              value: frequency,
+              label: formatCycleLabel(frequency),
+            }))}
+          />
+          <p data-automation-id={supported ? undefined : `contract-line-frequency-required-${lineId}`} className="text-xs text-muted-foreground">
+            {supported
+              ? t('clientCadenceFrequency.contractCadenceFrequencyHint', {
+                defaultValue: "The line bills on the contract's own schedule at this frequency.",
+              })
+              : selected
+                ? t('clientCadenceFrequency.contractCadenceFrequencyUnsupported', {
                   defaultValue:
                     "The contract's own schedule cannot bill {{frequency}}. Choose a supported frequency before saving, or set Cadence owner back to the client's schedule.",
                   frequency: formatCycle(selected),
                 })
-              : t('clientCadenceFrequency.contractCadenceFrequencyRequired', {
+                : t('clientCadenceFrequency.contractCadenceFrequencyRequired', {
                   defaultValue: "Choose the frequency this line bills on the contract's own schedule.",
                 })}
           </p>
-        )}
-      </div>
+        </div>
+      </FormField>
     );
   }
 
@@ -148,16 +142,13 @@ export function ContractLineFrequencyResolution({
   const unresolved = intent.status === 'ok-client-cycle' || resolvedToClientCycle ? null : intent;
 
   return (
-    <div className="mt-2 space-y-2" data-automation-id={`contract-line-frequency-resolution-${lineId}`}>
-      <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-        {t('contractLines.configuration.billingFrequency', { defaultValue: 'Billing frequency' })}
-      </Label>
-      <p className="text-sm text-[rgb(var(--color-text-800))]">
-        {t('clientCadenceFrequency.billedPerClientPeriod', {
-          defaultValue: 'Billed once per {{cycle}} billing period.',
-          cycle: formatCycle(clientBillingCycle),
-        })}
-      </p>
+    <FormField
+      label={t('contractLines.configuration.billingFrequency', { defaultValue: 'Billing frequency' })}
+      help={t('clientCadenceFrequency.billedPerClientPeriod', {
+        defaultValue: 'Billed once per {{cycle}} billing period.',
+        cycle: formatCycle(clientBillingCycle),
+      })}
+    >
       {unresolved ? (
         <>
           <p className="text-xs text-[rgb(var(--color-text-500))]">{intentMessage(unresolved)}</p>
@@ -169,7 +160,7 @@ export function ContractLineFrequencyResolution({
             </p>
           ) : null}
           {/* A billed line keeps the schedule it was invoiced on: say why the
-              other choice is missing instead of hiding it silently. */}
+            other choice is missing instead of hiding it silently. */}
           {unresolved.status === 'choice-required' && !allowContractCadence ? (
             <p
               className="text-xs text-[rgb(var(--color-text-700))]"
@@ -193,12 +184,12 @@ export function ContractLineFrequencyResolution({
             options={[
               ...(unresolved.status === 'choice-required' && allowContractCadence
                 ? [{
-                    value: 'contract-cadence',
-                    label: t('divergentPresetFrequency.contractCadence', {
-                      defaultValue: 'Bill {{frequency}} on the contract’s own schedule',
-                      frequency: formatCycle(unresolved.authoredFrequency),
-                    }),
-                  }]
+                  value: 'contract-cadence',
+                  label: t('divergentPresetFrequency.contractCadence', {
+                    defaultValue: 'Bill {{frequency}} on the contract’s own schedule',
+                    frequency: formatCycle(unresolved.authoredFrequency),
+                  }),
+                }]
                 : []),
               {
                 value: 'client-period',
@@ -211,6 +202,6 @@ export function ContractLineFrequencyResolution({
           />
         </>
       ) : null}
-    </div>
+    </FormField>
   );
 }

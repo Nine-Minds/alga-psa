@@ -160,7 +160,7 @@ describe('AccountingExportsTab adapter-scoped connection selection', () => {
     expect(screen.queryByRole('option', { name: /smoke-conn-a/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /smoke-conn-b/ })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create batch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({ adapter_type: 'quickbooks_online', target_realm: 'smoke-realm-a' })
@@ -187,7 +187,7 @@ describe('AccountingExportsTab adapter-scoped connection selection', () => {
     expect(screen.queryByRole('option', { name: /smoke-realm-b/ })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: /smoke-conn-a/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create batch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({ adapter_type: 'xero', target_realm: 'smoke-conn-b' })
@@ -220,7 +220,7 @@ describe('AccountingExportsTab adapter-scoped connection selection', () => {
       expect(screen.getByTestId('accounting-export-realm')).toHaveValue('smoke-conn-b');
     });
     expect(screen.queryByRole('option', { name: 'smoke-realm-a' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Create batch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({ adapter_type: 'xero', target_realm: 'smoke-conn-b' })
@@ -242,7 +242,7 @@ describe('AccountingExportsTab adapter-scoped connection selection', () => {
     });
     expect(mocks.connections).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create batch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith(
         expect.not.objectContaining({ target_realm: expect.anything() })
@@ -253,7 +253,7 @@ describe('AccountingExportsTab adapter-scoped connection selection', () => {
     expect('target_realm' in createArg).toBe(false);
   });
 
-  it('disables submission until the selected provider connections resolve', async () => {
+  it('creates nothing until the selected provider connections resolve', async () => {
     const pending: Array<(value: unknown) => void> = [];
     mocks.connections.mockImplementation(
       () => new Promise((resolve) => { pending.push(resolve); })
@@ -263,11 +263,12 @@ describe('AccountingExportsTab adapter-scoped connection selection', () => {
     selectAdapter('quickbooks_online');
 
     await waitFor(() => expect(pending).toHaveLength(1));
-    expect(screen.getByRole('button', { name: 'Create batch' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(mocks.create).not.toHaveBeenCalled();
 
     pending[0](QBO_CONNECTIONS);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Create batch' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     });
   });
 });
@@ -294,16 +295,17 @@ describe('review regressions', () => {
     });
     const realmSelect = await screen.findByTestId('accounting-export-realm');
     // The native <select> mock shows its first option when the controlled value
-    // is empty; the disabled Create button is the real "no target" signal.
-    expect(screen.getByRole('button', { name: 'Create batch' })).toBeDisabled();
+    // is empty; that nothing is created is the real "no target" signal.
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.create).not.toHaveBeenCalled();
 
     // A deliberate choice is required and must be submitted verbatim.
     fireEvent.change(realmSelect, { target: { value: 'smoke-conn-b' } });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Create batch' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create batch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({ adapter_type: 'xero', target_realm: 'smoke-conn-b' })
@@ -321,7 +323,8 @@ describe('review regressions', () => {
 
     const errorAlert = await screen.findByRole('alert');
     expect(errorAlert).toHaveTextContent(/could not load accounting connections/i);
-    expect(screen.getByRole('button', { name: 'Create batch' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(mocks.create).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => {
@@ -330,7 +333,7 @@ describe('review regressions', () => {
     await waitFor(() => {
       expect(screen.getByTestId('accounting-export-realm')).toHaveValue('smoke-realm-a');
     });
-    expect(screen.getByRole('button', { name: 'Create batch' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('lets an exports_execute user without catalog_read create a live export', async () => {
@@ -342,8 +345,8 @@ describe('review regressions', () => {
     await waitFor(() => {
       expect(screen.getByTestId('accounting-export-realm')).toHaveValue('smoke-realm-a');
     });
-    expect(screen.getByRole('button', { name: 'Create batch' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Create batch' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({ adapter_type: 'quickbooks_online', target_realm: 'smoke-realm-a' })

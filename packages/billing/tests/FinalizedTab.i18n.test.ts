@@ -121,7 +121,6 @@ describe('FinalizedTab i18n wiring contract', () => {
       'recordPayment.placeholders.reference',
       'recordPayment.overpayment.warning',
       'recordPayment.overpayment.confirm',
-      'recordPayment.actions.cancel',
       'recordPayment.actions.record',
       'recordPayment.toasts.recorded',
     ];

@@ -592,10 +592,10 @@ describe('QuoteDetail approval + mark-accepted workflow', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Request changes' }));
     const confirmButton = document.getElementById('quote-approval-confirm') as HTMLButtonElement;
     expect(confirmButton).toBeTruthy();
-    expect(confirmButton.disabled).toBe(true);
+    fireEvent.click(confirmButton);
+    expect(requestQuoteApprovalChangesMock).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByPlaceholderText('Describe the changes needed...'), { target: { value: 'Lower the rate' } });
-    expect(confirmButton.disabled).toBe(false);
     fireEvent.click(confirmButton);
 
     await waitFor(() => expect(requestQuoteApprovalChangesMock).toHaveBeenCalledWith('quote-wf-1', 'Lower the rate'));

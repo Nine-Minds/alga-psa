@@ -52,7 +52,7 @@ describe('PrepaidBlockConfigFields cadence mode', () => {
 
   it('shows the cadence controls with ids and hides the consumption-only fields', () => {
     renderFields(cadenceDraft({ rolloverPeriods: '2' }));
-    for (const id of ['pb-issue-mode', 'pb-rollover-periods', 'pb-cadence-note', 'pb-rate-per-hour', 'pb-hours', 'pb-price']) {
+    for (const id of ['pb-issue-mode', 'pb-rollover-periods', 'pb-rate-per-hour', 'pb-hours', 'pb-price']) {
       expect(byId(id)).not.toBeNull();
     }
     for (const id of ['pb-expiry-months', 'pb-threshold-percent', 'pb-trigger-exhaustion', 'pb-trigger-expiry', 'pb-trigger-renewal', 'pb-tier']) {

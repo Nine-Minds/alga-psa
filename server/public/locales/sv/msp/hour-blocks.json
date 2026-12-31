@@ -43,12 +43,12 @@
     "expiringSoon": "Löper ut om {{count}} d"
   },
   "sell": {
-    "expirationLabel": "Utgångsdatum (valfritt)",
+    "expirationLabel": "Utgångsdatum",
     "hoursLabel": "Timmar",
     "hoursRequired": "Ange antalet timmar.",
     "invoiceError": "Det gick inte att skapa fakturan för köpet av timblocket.",
     "noServices": "Inga tjänster tillgängliga",
-    "notesLabel": "Anteckningar (valfria)",
+    "notesLabel": "Anteckningar",
     "rateLabel": "Timtaxa ({{currency}})",
     "rateRequired": "Ange en giltig taxa.",
     "scopeLabel": "Omfattning – tjänster som timblocket täcker (tomt = allt arbete)",

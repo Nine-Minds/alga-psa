@@ -9,8 +9,10 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
-import { X, Package } from 'lucide-react';
+import { X } from 'lucide-react';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { TemplateWizardData } from '../TemplateWizard';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
@@ -201,22 +203,20 @@ export function TemplateFixedFeeServicesStep({
           </p>
         </div>
 
-        <div className="grid gap-field sm:grid-cols-2">
-          <div className="space-y-label">
-            <Label htmlFor="template-fixed-invoice-title" className="text-sm">
-              {t('templateFixed.invoiceTitleLabel', { defaultValue: 'Invoice title (optional)' })}
-            </Label>
+        <FormRow>
+          <FormField
+            label={t('templateFixed.invoiceTitleLabel', { defaultValue: 'Invoice title' })}
+          >
             <Input
               id="template-fixed-invoice-title"
               value={data.invoice_line_description ?? ''}
               onChange={(event) => updateData({ invoice_line_description: event.target.value })}
               placeholder={t('templateFixed.invoiceTitlePlaceholder', { defaultValue: 'Defaults to the line name' })}
             />
-          </div>
-          <div className="space-y-label">
-            <Label htmlFor="template-fixed-invoice-subtitle" className="text-sm">
-              {t('templateFixed.invoiceSubtitleLabel', { defaultValue: 'Invoice subtitle (optional)' })}
-            </Label>
+          </FormField>
+          <FormField
+            label={t('templateFixed.invoiceSubtitleLabel', { defaultValue: 'Invoice subtitle' })}
+          >
             <Input
               id="template-fixed-invoice-subtitle"
               value={data.invoice_line_subtitle ?? ''}
@@ -225,8 +225,8 @@ export function TemplateFixedFeeServicesStep({
                 defaultValue: 'e.g. Managed endpoint and backup services',
               })}
             />
-          </div>
-        </div>
+          </FormField>
+        </FormRow>
 
         <div className="p-tile bg-accent-50 border border-accent-200 rounded-md">
           <p className="text-sm text-accent-900">
@@ -263,51 +263,48 @@ export function TemplateFixedFeeServicesStep({
           />
         </div>
 
-        <div className="grid gap-field md:grid-cols-2">
-          <div className="space-y-label">
-            <Label htmlFor="template-fixed-billing-timing" className="text-sm font-medium">
-              {t('templateFixed.fields.billingTiming', { defaultValue: 'Billing timing for fixed-fee lines' })}
-            </Label>
-            <CustomSelect
-              id="template-fixed-billing-timing"
-              value={data.billing_timing ?? 'arrears'}
-              onValueChange={(value) =>
-                updateData({ billing_timing: value as TemplateWizardData['billing_timing'] })
-              }
-              options={billingTimingOptions.map((option) => ({
-                value: option.value,
-                label: option.label,
-              }))}
-              placeholder={t('templateFixed.placeholders.billingTiming', {
-                defaultValue: 'Select billing timing',
-              })}
-            />
-            <p className="text-xs text-[rgb(var(--color-text-400))]">
-              {recurringPreview.firstInvoiceSummary}
-            </p>
-          </div>
-
-          <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))] space-y-field">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="template-fixed-enable-proration" className="text-sm font-medium">
-                {t('templateFixed.fields.adjustPartialPeriods', {
-                  defaultValue: 'Adjust for partial periods',
+        <FormRow>
+          <FormField
+            label={t('templateFixed.fields.billingTiming', { defaultValue: 'Billing timing for fixed-fee lines' })}
+          >
+            <div className="space-y-head">
+              <CustomSelect
+                id="template-fixed-billing-timing"
+                value={data.billing_timing ?? 'arrears'}
+                onValueChange={(value) =>
+                  updateData({ billing_timing: value as TemplateWizardData['billing_timing'] })
+                }
+                options={billingTimingOptions.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                }))}
+                placeholder={t('templateFixed.placeholders.billingTiming', {
+                  defaultValue: 'Select billing timing',
                 })}
-              </Label>
-              <Switch
-                id="template-fixed-enable-proration"
-                checked={Boolean(data.enable_proration)}
-                onCheckedChange={(checked) => updateData({ enable_proration: checked })}
               />
+              <p className="text-xs text-muted-foreground">
+                {recurringPreview.firstInvoiceSummary}
+              </p>
             </div>
-            <p className="text-xs text-[rgb(var(--color-text-400))]">
-              {t('templateFixed.help.adjustPartialPeriods', {
-                defaultValue:
-                  'Use this when contracts created from the template should scale the recurring fee if service starts or ends inside a period.',
-              })}
-            </p>
-          </div>
-        </div>
+          </FormField>
+
+          <FormField
+            layout="inline"
+            label={t('templateFixed.fields.adjustPartialPeriods', {
+              defaultValue: 'Adjust for partial periods',
+            })}
+            help={t('templateFixed.help.adjustPartialPeriods', {
+              defaultValue:
+                'Use this when contracts created from the template should scale the recurring fee if service starts or ends inside a period.',
+            })}
+          >
+            <Switch
+              id="template-fixed-enable-proration"
+              checked={Boolean(data.enable_proration)}
+              onCheckedChange={(checked) => updateData({ enable_proration: checked })}
+            />
+          </FormField>
+        </FormRow>
 
         <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))] space-y-2 text-sm">
           <p>
@@ -350,113 +347,105 @@ export function TemplateFixedFeeServicesStep({
           onRemoveService={handlePreviewRemoveService}
         />
 
-        <div className="space-y-field">
-          <Label className="flex items-center gap-toolbar">
-            <Package className="h-4 w-4" />
-            {t('templateFixed.fields.services', { defaultValue: 'Services' })}
-          </Label>
-
-          {data.fixed_services.map((service, index) => (
-            <div
-              key={index}
-              className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
-            >
-              <div className="flex-1 space-y-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`template-fixed-service-${index}`} className="text-sm">
-                    {t('templateFixed.fields.serviceNumber', {
+        <FormField label={t('templateFixed.fields.services', { defaultValue: 'Services' })}>
+          <div className="space-y-head">
+            {data.fixed_services.map((service, index) => (
+              <div
+                key={index}
+                className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+              >
+                <div className="flex-1 space-y-field">
+                  <FormField
+                    label={t('templateFixed.fields.serviceNumber', {
                       index: index + 1,
                       defaultValue: 'Service {{index}}',
                     })}
-                  </Label>
-                  <ServiceCatalogPicker
-                    id={`template-fixed-service-${index}`}
-                    value={service.service_id}
-                    selectedLabel={service.service_name}
-                    onSelect={(item) => handleServiceChange(index, item)}
-                    itemKinds={['service']}
-                    placeholder={t('templateFixed.placeholders.selectService', {
-                      defaultValue: 'Select a service',
-                    })}
-                  />
-                </div>
+                  >
+                    <ServiceCatalogPicker
+                      id={`template-fixed-service-${index}`}
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => handleServiceChange(index, item)}
+                      itemKinds={['service']}
+                      placeholder={t('templateFixed.placeholders.selectService', {
+                        defaultValue: 'Select a service',
+                      })}
+                    />
+                  </FormField>
 
-                <div className="space-y-label">
-                  <Label htmlFor={`template-fixed-quantity-${index}`} className="text-sm">
-                    {isUnitFixedService(service)
+                  <FormField
+                    label={isUnitFixedService(service)
                       ? t('templateFixed.fields.recurringQuantity', {
-                          defaultValue: 'Recurring quantity',
-                        })
+                        defaultValue: 'Recurring quantity',
+                      })
                       : t('templateFixed.fields.quantityOptional', {
-                          defaultValue: 'Quantity (optional)',
-                        })}
-                  </Label>
-                  <NumericInput
-                    id={`template-fixed-quantity-${index}`}
-                    min={isUnitFixedService(service) ? 0 : 1}
-                    value={service.quantity ?? (isUnitFixedService(service) ? 0 : 1)}
-                    maxDecimals={0}
-                    onChange={(quantity) => {
-                      // An emptied field changes nothing; the quantity comes back when it is left.
-                      if (quantity === undefined) return;
-                      handleQuantityChange(index, isUnitFixedService(service) ? quantity : Math.max(1, quantity));
-                    }}
-                    className="w-24"
-                  />
-                  <p className="text-xs text-[rgb(var(--color-text-400))]">
-                    {isUnitFixedService(service)
+                        defaultValue: 'Quantity',
+                      })}
+                    help={isUnitFixedService(service)
                       ? t('templateFixed.help.recurringQuantity', {
-                          defaultValue:
-                            'Starting seat/unit count. It can be adjusted when a contract is created from this template.',
-                        })
+                        defaultValue:
+                          'Starting seat/unit count. It can be adjusted when a contract is created from this template.',
+                      })
                       : t('templateFixed.help.quantity', {
-                          defaultValue: 'Suggested quantity when creating contracts',
-                        })}
-                  </p>
+                        defaultValue: 'Suggested quantity when creating contracts',
+                      })}
+                  >
+                    <NumericInput
+                      id={`template-fixed-quantity-${index}`}
+                      min={isUnitFixedService(service) ? 0 : 1}
+                      value={service.quantity ?? (isUnitFixedService(service) ? 0 : 1)}
+                      maxDecimals={0}
+                      onChange={(quantity) => {
+                        // An emptied field changes nothing; the quantity comes back when it is left.
+                        if (quantity === undefined) return;
+                        handleQuantityChange(index, isUnitFixedService(service) ? quantity : Math.max(1, quantity));
+                      }}
+                      className="w-24"
+                    />
+                  </FormField>
+
+                  <FixedServiceConfigPanel
+                    idPrefix={`template-fixed-${index}-`}
+                    currencyCode={data.currency_code || undefined}
+                    configuration={{ pricing_basis: service.pricing_basis ?? 'bundle', base_rate: service.unit_rate }}
+                    quantity={service.quantity ?? 1}
+                    planFixedConfig={{ enable_proration: data.enable_proration }}
+                    onConfigurationChange={(updates) => handleConfigurationChange(index, updates)}
+                    onPlanFixedConfigChange={() => undefined}
+                    hideProration
+                  />
+
+                  {isUnitFixedService(service) && (
+                    <p className="text-xs text-[rgb(var(--color-text-400))]" id={`template-fixed-unit-rate-help-${index}`}>
+                      {t('templateFixed.help.unitRateOptional', {
+                        defaultValue:
+                          "Optional. Leave the unit rate empty to use this service's catalog price in the client's currency when a contract is created.",
+                      })}
+                    </p>
+                  )}
                 </div>
 
-                <FixedServiceConfigPanel
-                  idPrefix={`template-fixed-${index}-`}
-                  currencyCode={data.currency_code || undefined}
-                  configuration={{ pricing_basis: service.pricing_basis ?? 'bundle', base_rate: service.unit_rate }}
-                  quantity={service.quantity ?? 1}
-                  planFixedConfig={{ enable_proration: data.enable_proration }}
-                  onConfigurationChange={(updates) => handleConfigurationChange(index, updates)}
-                  onPlanFixedConfigChange={() => undefined}
-                  hideProration
-                />
-
-                {isUnitFixedService(service) && (
-                  <p className="text-xs text-[rgb(var(--color-text-400))]" id={`template-fixed-unit-rate-help-${index}`}>
-                    {t('templateFixed.help.unitRateOptional', {
-                      defaultValue:
-                        "Optional. Leave the unit rate empty to use this service's catalog price in the client's currency when a contract is created.",
-                    })}
-                  </p>
-                )}
+                <Button
+                  id={`template-fixed-remove-service-${index}`}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleRemoveService(index)}
+                  className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
-
-              <Button
-                id={`template-fixed-remove-service-${index}`}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleRemoveService(index)}
-                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-
-          <CreateButton
-            id="template-fixed-add-service"
-            type="button"
-            variant="secondary"
-            onClick={handleAddService}
-            label={t('templateFixed.actions.addService', { defaultValue: 'Add service' })}
-          />
-        </div>
+            ))}
+            <CreateButton
+              id="template-fixed-add-service"
+              type="button"
+              variant="secondary"
+              onClick={handleAddService}
+              label={t('templateFixed.actions.addService', { defaultValue: 'Add service' })}
+            />
+          </div>
+        </FormField>
       </div>
     </ReflectionContainer>
   );

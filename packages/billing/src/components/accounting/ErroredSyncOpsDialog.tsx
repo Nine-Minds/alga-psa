@@ -1,11 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -113,27 +112,20 @@ export default function ErroredSyncOpsDialog({ isOpen, onClose, adapterType, rea
       title={t('integrations.qbo.sync.erroredOpsDialogTitle', { provider: providerLabel, defaultValue: 'Errored {{provider}} sync operations' })}
       className="max-w-6xl"
     >
-      <DialogContent>
-        <p className="text-sm text-muted-foreground mb-block">
-          {t('integrations.qbo.sync.erroredOpsDialogDescription', { defaultValue: 'Operations that failed or were skipped after repeated attempts.' })}
+      <p className="text-sm text-muted-foreground mb-block">
+        {t('integrations.qbo.sync.erroredOpsDialogDescription', { defaultValue: 'Operations that failed or were skipped after repeated attempts.' })}
+      </p>
+      {loading ? (
+        <LoadingIndicator text={t('integrations.qbo.sync.erroredOpsLoading', { defaultValue: 'Loading errored operations…' })} />
+      ) : error ? (
+        <Alert variant="destructive" id="errored-sync-ops-error"><AlertDescription>{error}</AlertDescription></Alert>
+      ) : rows.length === 0 ? (
+        <p id="errored-sync-ops-empty" className="text-sm text-muted-foreground">
+          {t('integrations.qbo.sync.erroredOpsEmpty', { defaultValue: 'No errored operations.' })}
         </p>
-        {loading ? (
-          <LoadingIndicator text={t('integrations.qbo.sync.erroredOpsLoading', { defaultValue: 'Loading errored operations…' })} />
-        ) : error ? (
-          <Alert variant="destructive" id="errored-sync-ops-error"><AlertDescription>{error}</AlertDescription></Alert>
-        ) : rows.length === 0 ? (
-          <p id="errored-sync-ops-empty" className="text-sm text-muted-foreground">
-            {t('integrations.qbo.sync.erroredOpsEmpty', { defaultValue: 'No errored operations.' })}
-          </p>
-        ) : (
-          <DataTable id="errored-sync-ops-table" data={rows.map((r) => ({ ...r, id: r.opId }))} columns={columns as any} pagination={true} pageSize={10} />
-        )}
-        <DialogFooter>
-          <Button id="errored-sync-ops-close" variant="outline" onClick={onClose}>
-            {t('integrations.qbo.sync.erroredOpsClose', { defaultValue: 'Close' })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+      ) : (
+        <DataTable id="errored-sync-ops-table" data={rows.map((r) => ({ ...r, id: r.opId }))} columns={columns as any} pagination={true} pageSize={10} />
+      )}
     </Dialog>
   );
 }

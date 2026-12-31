@@ -31,10 +31,10 @@ describe('TemplateFixedFeeServicesStep invoice title/subtitle (F007)', () => {
   it('captures the invoice title and subtitle', () => {
     const updateData = vi.fn();
     render(<TemplateFixedFeeServicesStep data={{ ...data, invoice_line_subtitle: 'Existing' }} updateData={updateData} />);
-    fireEvent.change(screen.getByLabelText('Invoice title (optional)'), { target: { value: 'Managed IT' } });
+    fireEvent.change(screen.getByLabelText('Invoice title'), { target: { value: 'Managed IT' } });
     expect(updateData).toHaveBeenCalledWith({ invoice_line_description: 'Managed IT' });
-    expect((screen.getByLabelText('Invoice subtitle (optional)') as HTMLInputElement).value).toBe('Existing');
-    fireEvent.change(screen.getByLabelText('Invoice subtitle (optional)'), { target: { value: 'Seats' } });
+    expect((screen.getByLabelText('Invoice subtitle') as HTMLInputElement).value).toBe('Existing');
+    fireEvent.change(screen.getByLabelText('Invoice subtitle'), { target: { value: 'Seats' } });
     expect(updateData).toHaveBeenCalledWith({ invoice_line_subtitle: 'Seats' });
   });
 });

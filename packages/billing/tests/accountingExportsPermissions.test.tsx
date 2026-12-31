@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 const capabilitiesState = vi.hoisted(() => ({
@@ -141,6 +141,6 @@ describe('Accounting Exports permission presentation', () => {
     const newExport = screen.getByRole('button', { name: 'New export' });
     expect(newExport).toBeEnabled();
     fireEvent.click(newExport);
-    expect(await screen.findByRole('button', { name: 'Create batch' })).toBeEnabled();
+    await waitFor(() => expect(document.getElementById('accounting-export-create-submit')).toBeEnabled());
   });
 });

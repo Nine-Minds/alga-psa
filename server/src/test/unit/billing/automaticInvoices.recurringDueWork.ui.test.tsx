@@ -1382,7 +1382,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
       expect(screen.getByText('Client details')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Close preview/i }));
+    fireEvent.click(document.getElementById('close-preview-dialog-button')!);
     fireEvent.click(
       screen.getByRole('button', { name: /Generate invoices \(1\)/i }),
     );
@@ -1436,7 +1436,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
       expect(screen.getByText('Client details')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Close preview/i }));
+    fireEvent.click(document.getElementById('close-preview-dialog-button')!);
     fireEvent.click(
       screen.getByRole('button', { name: /Generate invoices \(1\)/i }),
     );

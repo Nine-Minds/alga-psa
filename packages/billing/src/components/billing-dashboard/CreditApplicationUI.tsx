@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Label } from '@alga-psa/ui/components/Label';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -12,6 +11,7 @@ import CreditExpirationBadge from '@alga-psa/ui/components/CreditExpirationBadge
 import { formatDateOnly } from '@alga-psa/core';
 import { listClientCredits, applyCreditToInvoice, getResolvedCreditDrawdownPolicy } from '@alga-psa/billing/actions/creditActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { FormField } from '@alga-psa/ui/components/FormField';
 
 interface CreditApplicationUIProps {
   clientId: string;
@@ -295,10 +295,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
             </div>
           )}
           
-          <div className="space-y-label">
-            <Label htmlFor="credit-select">
-              {t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })}
-            </Label>
+          <FormField label={t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })}>
             <DataTable
               id="credit-application-table"
               data={availableCredits}
@@ -310,35 +307,31 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
               totalItems={totalCredits}
               pageSize={pageSize}
             />
-          </div>
+          </FormField>
           
-          <div className="space-y-label">
-            <Label htmlFor="amount-input">
-              {t('application.amountToApply', { defaultValue: 'Amount to apply' })}
-            </Label>
+          <FormField
+            label={t('application.amountToApply', { defaultValue: 'Amount to apply' })}
+            help={creditOrder === 'oldest_first'
+              ? t('application.creditOrderNoteOldestFirst', {
+                defaultValue: 'Credits are applied in order of creation date (oldest first)',
+              })
+              : creditOrder === 'newest_first'
+                ? t('application.creditOrderNoteNewestFirst', {
+                  defaultValue: 'Credits are applied in order of creation date (newest first)',
+                })
+                : t('application.creditOrderNoteExpirationFirst', {
+                  defaultValue: 'Credits are applied in order of expiration date (soonest first)',
+                })}
+          >
             <NumericInput
               id="amount-input"
               disabled={protectedListing ? loading || applying || protectedMaxAmount === 0 : !selectedCreditId}
-              className="w-full"
               maxDecimals={protectedListing ? 0 : 2}
               max={maxAmount}
               value={enteredAmount}
               onChange={setApplicationAmount}
             />
-            <p className="text-xs text-muted-foreground">
-              {creditOrder === 'oldest_first'
-                ? t('application.creditOrderNoteOldestFirst', {
-                  defaultValue: 'Credits are applied in order of creation date (oldest first)',
-                })
-                : creditOrder === 'newest_first'
-                  ? t('application.creditOrderNoteNewestFirst', {
-                    defaultValue: 'Credits are applied in order of creation date (newest first)',
-                  })
-                  : t('application.creditOrderNoteExpirationFirst', {
-                    defaultValue: 'Credits are applied in order of expiration date (soonest first)',
-                  })}
-            </p>
-          </div>
+          </FormField>
         </div>
       )}
 

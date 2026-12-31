@@ -2,6 +2,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useFormFieldControl as nameField } from '@alga-psa/ui/components/FormFieldContext';
 
 const mocks = vi.hoisted(() => ({
   recipients: vi.fn(),
@@ -11,6 +12,12 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
   toastLoading: vi.fn(() => 'toast-1'),
 }));
+
+/** A mocked control names itself to its field, as the real one does. */
+const fieldId = (id: string) => {
+  nameField(id);
+  return id;
+};
 
 vi.mock('@alga-psa/email/senderActions', () => ({ listSelectableSenders: mocks.senders }));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
@@ -28,7 +35,7 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ id, children, ...props }: any) => <button id={id} {...props}>{children}</button>,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: ({ id, value, options, onValueChange }: any) => <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
+  default: ({ id, value, options, onValueChange }: any) => <select id={fieldId(id)} value={value} onChange={(event) => onValueChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-hot-toast', () => ({ default: { loading: mocks.toastLoading, success: vi.fn(), error: mocks.toastError, dismiss: vi.fn() } }));

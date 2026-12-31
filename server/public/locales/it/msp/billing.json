@@ -170,14 +170,14 @@
       "noActiveBucketPlans": "Nessun piano con pacchetto ore attivo trovato."
     },
     "dialog": {
-      "addTitle": "Aggiungi record di utilizzo",
+      "addTitle": "Nuovo record di utilizzo",
       "editTitle": "Modifica record di utilizzo",
       "fields": {
         "client": "Cliente",
         "service": "Servizio",
         "quantity": "Quantità",
         "usageDate": "Data di utilizzo",
-        "comments": "Commenti (facoltativo)",
+        "comments": "Commenti",
         "contractLine": "Linea contrattuale"
       },
       "servicePlaceholder": "Seleziona il servizio"

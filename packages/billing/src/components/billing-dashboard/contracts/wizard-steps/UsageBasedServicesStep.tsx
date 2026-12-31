@@ -4,8 +4,7 @@
 import { BillingTimingField } from '../BillingTimingField';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
-import React, { useState } from 'react';
-import { Label } from '@alga-psa/ui/components/Label';
+import React, { useState, useEffect } from 'react';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
@@ -13,10 +12,12 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ContractWizardData } from '../ContractWizard';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
-import { X, Activity, Coins } from 'lucide-react';
+import { X } from 'lucide-react';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/bucketPoolActions';
 import { BucketPoolDraftEditor } from './BucketPoolDraftEditor';
@@ -150,12 +151,9 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
         </p>
       </div>
 
-      <div className="mb-field space-y-fact">
-        <Label className="text-sm font-medium">
-          {t('wizardUsage.billingTimingLabel', { defaultValue: 'Billing timing' })}
-        </Label>
+      <FormField label={t('wizardUsage.billingTimingLabel', { defaultValue: 'Billing timing' })}>
         <BillingTimingField id="usage-billing-timing" lineType="Usage" value="arrears" onChange={() => undefined} />
-      </div>
+      </FormField>
 
       <div className="p-tile bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md mb-block">
         <p className="text-sm text-[rgb(var(--color-accent-800))]">
@@ -166,132 +164,126 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
         </p>
       </div>
 
-      <div className="space-y-field">
-        <Label className="text-sm flex items-center gap-toolbar">
-          <Activity className="h-4 w-4" />
-          {t('wizardUsage.labels.services', { defaultValue: 'Services' })}
-        </Label>
-
-        {(data.usage_services ?? []).map((service, index) => (
-          <div
-            key={index}
-            className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
-          >
-            <div className="flex-1 space-y-field">
-              <div className="space-y-label">
-                <Label htmlFor={`usage-service-${index}`} className="text-sm">
-                  {t('wizardUsage.labels.serviceItem', {
+      <FormField label={t('wizardUsage.labels.services', { defaultValue: 'Services' })}>
+        <div className="space-y-head">
+          {(data.usage_services ?? []).map((service, index) => (
+            <div
+              key={index}
+              className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+            >
+              <div className="flex-1 space-y-field">
+                <FormField
+                  label={t('wizardUsage.labels.serviceItem', {
                     defaultValue: 'Service {{index}}',
                     index: index + 1,
                   })}
-                </Label>
-                {service.cadence_owner && (
-                  <ContractLineFrequencyResolution
-                    lineId={`draft-usage_services-${index}`}
-                    cadenceOwner={service.cadence_owner}
-                    storedBillingFrequency={service.billing_frequency}
-                    draftBillingFrequency={service.billing_frequency}
-                    clientBillingCycle={data.client_billing_cycle}
-                    onChange={(patch) => updateData({ usage_services: (data.usage_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
-                  />
-                )}
-                <ServiceCatalogPicker
-                  id={`usage-service-${index}`}
-                  value={service.service_id}
-                  selectedLabel={service.service_name}
-                  onSelect={(item) => handleServiceChange(index, item)}
-                  itemKinds={['service']}
-                  currencyCode={data.currency_code}
-                  placeholder={t('wizardUsage.labels.selectServicePlaceholder', {
-                    defaultValue: 'Select a service',
-                  })}
-                />
+                >
+                  <div className="space-y-head">
+                    {service.cadence_owner && (
+                      <ContractLineFrequencyResolution
+                        lineId={`draft-usage_services-${index}`}
+                        cadenceOwner={service.cadence_owner}
+                        storedBillingFrequency={service.billing_frequency}
+                        draftBillingFrequency={service.billing_frequency}
+                        clientBillingCycle={data.client_billing_cycle}
+                        onChange={(patch) => updateData({ usage_services: (data.usage_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
+                      />
+                    )}
+                    <ServiceCatalogPicker
+                      id={`usage-service-${index}`}
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => handleServiceChange(index, item)}
+                      itemKinds={['service']}
+                      currencyCode={data.currency_code}
+                      placeholder={t('wizardUsage.labels.selectServicePlaceholder', {
+                        defaultValue: 'Select a service',
+                      })}
+                    />
+                  </div>
+                </FormField>
+
+                <FormRow>
+                  <FormField
+                    label={t('wizardUsage.labels.ratePerUnit', { defaultValue: 'Rate per unit' })}
+                  >
+                    <div className="space-y-head">
+                      <CurrencyInput
+                        id={`unit-rate-${index}`}
+                        currencyCode={data.currency_code}
+                        min={0}
+                        value={service.unit_rate === undefined ? undefined : service.unit_rate / 100}
+                        onChange={(rate) => handleRateChange(index, Math.round((rate ?? 0) * 100))}
+                      />
+                      {service.service_id && missingCurrencyPrice[index] ? (
+                        legacyDefaultRates[index] ? (
+                          <p className="text-xs text-[rgb(var(--color-text-400))]">
+                            {t('wizardUsage.labels.catalogDefaultRateHint', {
+                              defaultValue:
+                                'No {{currency}} catalog price; using the catalog default rate.',
+                              currency: data.currency_code,
+                            })}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-amber-700">
+                            {t('wizardUsage.labels.noCurrencyPriceEnterRate', {
+                              defaultValue:
+                                'No {{currency}} price in the catalog. Enter a unit rate.',
+                              currency: data.currency_code,
+                            })}
+                          </p>
+                        )
+                      ) : null}
+                      <p className="text-xs text-muted-foreground">
+                        {service.unit_rate
+                          ? t('wizardUsage.labels.ratePerUnitValue', {
+                            defaultValue: '{{rate}}/{{unit}}',
+                            rate: formatCurrency(service.unit_rate),
+                            unit: service.unit_of_measure || t('wizardUsage.values.defaultUnit', { defaultValue: 'unit' }),
+                          })
+                          : t('wizardUsage.labels.enterUnitRate', { defaultValue: 'Enter the unit rate' })}
+                      </p>
+                    </div>
+                  </FormField>
+
+                  <FormField
+                    label={t('wizardUsage.labels.unitOfMeasure', { defaultValue: 'Unit of measure' })}
+                    help={t('wizardUsage.labels.unitOfMeasureHint', { defaultValue: 'Choose the unit this service bills on.' })}
+                  >
+                    <UnitOfMeasureInput
+                      id={`unit-measure-${index}`}
+                      value={service.unit_of_measure ?? ''}
+                      onChange={(unit: string) => handleUnitChange(index, unit)}
+                      loadCustomUnits={listTenantUnitsOfMeasure}
+                      registerCustomUnit={registerTenantUnitOfMeasure}
+                    />
+                  </FormField>
+                </FormRow>
+
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-                <div className="space-y-label">
-                  <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-toolbar h-5">
-                    <Coins className="h-3 w-3" />
-                    {t('wizardUsage.labels.ratePerUnit', { defaultValue: 'Rate per unit' })}
-                  </Label>
-                  <CurrencyInput
-                    id={`unit-rate-${index}`}
-                    currencyCode={data.currency_code}
-                    min={0}
-                    value={service.unit_rate === undefined ? undefined : service.unit_rate / 100}
-                    onChange={(rate) => handleRateChange(index, Math.round((rate ?? 0) * 100))}
-                  />
-                  <p className="text-xs text-[rgb(var(--color-text-400))]">
-                    {service.unit_rate
-                      ? t('wizardUsage.labels.ratePerUnitValue', {
-                        defaultValue: '{{rate}}/{{unit}}',
-                        rate: formatCurrency(service.unit_rate),
-                        unit: service.unit_of_measure || t('wizardUsage.values.defaultUnit', { defaultValue: 'unit' }),
-                      })
-                      : t('wizardUsage.labels.enterUnitRate', { defaultValue: 'Enter the unit rate' })}
-                  </p>
-                  {service.service_id && missingCurrencyPrice[index] ? (
-                    legacyDefaultRates[index] ? (
-                      <p className="text-xs text-[rgb(var(--color-text-400))]">
-                        {t('wizardUsage.labels.catalogDefaultRateHint', {
-                          defaultValue:
-                            'No {{currency}} catalog price; using the catalog default rate.',
-                          currency: data.currency_code,
-                        })}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-amber-700">
-                        {t('wizardUsage.labels.noCurrencyPriceEnterRate', {
-                          defaultValue:
-                            'No {{currency}} price in the catalog. Enter a unit rate.',
-                          currency: data.currency_code,
-                        })}
-                      </p>
-                    )
-                  ) : null}
-                </div>
-
-                <div className="space-y-label">
-                  <Label htmlFor={`unit-measure-${index}`} className="text-sm flex items-center gap-toolbar h-5">
-                    {t('wizardUsage.labels.unitOfMeasure', { defaultValue: 'Unit of measure' })}
-                  </Label>
-                  <UnitOfMeasureInput
-                    id={`unit-measure-${index}`}
-                    value={service.unit_of_measure ?? ''}
-                    onChange={(unit: string) => handleUnitChange(index, unit)}
-                    loadCustomUnits={listTenantUnitsOfMeasure}
-                    registerCustomUnit={registerTenantUnitOfMeasure}
-                  />
-                  <p className="text-xs text-[rgb(var(--color-text-400))]">
-                    {t('wizardUsage.labels.unitOfMeasureHint', { defaultValue: 'Choose the unit this service bills on.' })}
-                  </p>
-                </div>
-              </div>
-
+              <Button
+                id={`remove-usage-service-${index}`}
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleRemoveService(index)}
+                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              >
+                <X className="h-4 w-4" />
+              </Button>
             </div>
-
-            <Button
-              id={`remove-usage-service-${index}`}
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => handleRemoveService(index)}
-              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-
-        <CreateButton
-          id="add-usage-service-button"
-          type="button"
-          variant="outline"
-          onClick={handleAddService}
-          className="w-full"
-          label={t('wizardUsage.actions.addUsageBasedService', { defaultValue: 'Add usage-based service' })}
-        />
-      </div>
+          ))}
+          <CreateButton
+            id="add-usage-service-button"
+            type="button"
+            variant="outline"
+            onClick={handleAddService}
+            className="w-full"
+            label={t('wizardUsage.actions.addUsageBasedService', { defaultValue: 'Add usage-based service' })}
+          />
+        </div>
+      </FormField>
 
       {(data.usage_services?.length ?? 0) === 0 && (
         <div className="p-tile bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">

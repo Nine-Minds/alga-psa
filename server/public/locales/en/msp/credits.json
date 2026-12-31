@@ -73,8 +73,8 @@
     "fields": {
       "client": "Client",
       "amount": "Amount",
-      "description": "Description (optional)",
-      "expirationDate": "Expiration date (optional)"
+      "description": "Description",
+      "expirationDate": "Expiration date"
     },
     "placeholders": {
       "description": "Reason for the credit",
@@ -90,7 +90,8 @@
       "validAmount": "Please enter a valid amount",
       "loadClientsFailed": "Failed to load clients. Please try again.",
       "submitFailed": "Failed to add credit. Please try again."
-    }
+    },
+    "title": "New credit"
   },
   "application": {
     "applyToInvoice": "Apply available credits to this invoice",
@@ -143,7 +144,7 @@
   },
   "expireDialog": {
     "title": "Expire credit",
-    "reasonLabel": "Reason (optional)",
+    "reasonLabel": "Reason",
     "reasonPlaceholder": "Explain why this credit is being expired...",
     "success": "Credit expired",
     "error": "An error occurred while expiring the credit",
@@ -159,7 +160,7 @@
     "fields": {
       "targetClient": "To client",
       "amount": "Amount",
-      "reason": "Reason (optional)"
+      "reason": "Reason"
     },
     "placeholders": {
       "reason": "Why is this credit being transferred?"

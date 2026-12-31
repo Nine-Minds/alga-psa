@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Label } from '@alga-psa/ui/components/Label';
 import { useRouter } from 'next/navigation';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Label } from '@alga-psa/ui/components/Label';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCurrencyFromMinorUnits, formatDateOnly } from '@alga-psa/core';
 import { toast } from 'react-hot-toast';
@@ -71,12 +72,23 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
   };
 
   return (
-    <Dialog isOpen={Boolean(credit)} onClose={onClose}>
-      <DialogContent>
-        <h2 className="text-xl font-semibold mb-head">
-          {t('expirationDialog.title', { defaultValue: 'Edit expiration date' })}
-        </h2>
-
+    <Dialog
+      isOpen={Boolean(credit)}
+      onClose={onClose}
+      title={t('expirationDialog.title', { defaultValue: 'Edit expiration date' })}
+      footer={
+        <FormActions
+          id="edit-credit"
+          cancelId="cancel-edit-credit-button"
+          saveId="save-edit-credit-button"
+          mode="edit"
+          isSaving={isSaving}
+          onCancel={onClose}
+          form="edit-credit-expiration-form"
+        />
+      }
+    >
+      <Form id="edit-credit-expiration-form" onSubmit={() => void handleSave()} error={error}>
         {credit && (
           <div className="space-y-field">
             <div className="grid grid-cols-2 gap-2 text-sm">
@@ -98,43 +110,23 @@ export default function EditCreditExpirationDialog({ credit, onClose }: EditCred
               </span>
             </div>
 
-            <div>
-              <div className="mt-1">
-                <DatePicker
-                  id="edit-credit-expiration-date"
-                  label={t('expirationDialog.newExpirationDate', { defaultValue: 'New expiration date' })}
-                  placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
-                  clearable
-                  value={expirationDate}
-                  onChange={setExpirationDate}
-                  minDate={new Date()}
-                />
-              </div>
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
-                {t('expirationDialog.clearHint', { defaultValue: 'Clear the date to remove the expiration.' })}
-              </p>
-            </div>
+            <FormField
+              label={t('expirationDialog.newExpirationDate', { defaultValue: 'New expiration date' })}
+              help={t('expirationDialog.clearHint', { defaultValue: 'Clear the date to remove the expiration.' })}
+            >
+              <DatePicker
+                id="edit-credit-expiration-date"
+                placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
+                clearable
+                value={expirationDate}
+                onChange={setExpirationDate}
+                minDate={new Date()}
+              />
+            </FormField>
 
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
           </div>
         )}
-
-        <DialogFooter>
-          <FormActions
-            id="edit-credit"
-            cancelId="cancel-edit-credit-button"
-            saveId="save-edit-credit-button"
-            mode="edit"
-            isSaving={isSaving}
-            onCancel={onClose}
-            onSave={handleSave}
-          />
-        </DialogFooter>
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

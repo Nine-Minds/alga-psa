@@ -549,6 +549,12 @@
     "unknownService": "Abrechenbare Position",
     "errors": {
       "ticketNotFound": "Dieses Ticket existiert nicht mehr."
+    },
+    "sections": {
+      "billableTime": "Zeiteinträge dieses Tickets, die noch auf keiner Rechnung stehen.",
+      "fixedFeeServices": "Leistungen mit einem Festpreis, die diesem Ticket hinzugefügt wurden.",
+      "products": "Produkte, die diesem Ticket hinzugefügt wurden und noch auf keiner Rechnung stehen.",
+      "existingInvoices": "Rechnungen, die bereits Posten dieses Tickets enthalten."
     }
   },
   "draftsTab": {

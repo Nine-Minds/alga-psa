@@ -5,7 +5,6 @@ import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -13,6 +12,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { Trash2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { AlertCircle } from 'lucide-react';
 import { IContractLineServiceUsageConfig, IContractLineServiceRateTier } from '@alga-psa/types';
 import type { UsageMeasurementMode } from '@alga-psa/types';
@@ -285,12 +285,15 @@ export function UsageServiceConfigPanel({
               sum, or one replaceable count reported for each period. The
               choice changes what the next period requires, so the options
               spell that out rather than naming the stored value. */}
-          <div data-testid="usage-measurement-mode">
-            <Label>
-              {t('usageConfig.measurementMode.label', {
-                defaultValue: 'How is usage measured?',
-              })}
-            </Label>
+          <FormField
+            label={t('usageConfig.measurementMode.label', {
+              defaultValue: 'How is usage measured?',
+            })}
+            help={t('usageConfig.measurementMode.transitionNote', {
+              defaultValue:
+                'Changing the mode takes effect from the next unbilled service period. Recorded entries or counts already in an open period must be billed or removed first.',
+            })}
+          >
             <RadioGroup
               id={`${idPrefix}usage-measurement-mode`}
               name={`${idPrefix}usage-measurement-mode`}
@@ -320,18 +323,15 @@ export function UsageServiceConfigPanel({
                 },
               ]}
             />
-            <p className="text-sm text-muted-foreground mt-help">
-              {t('usageConfig.measurementMode.transitionNote', {
-                defaultValue:
-                  'Changing the mode takes effect from the next unbilled service period. Recorded entries or counts already in an open period must be billed or removed first.',
-              })}
-            </p>
-          </div>
+          </FormField>
 
-          <div>
-            <Label htmlFor={`${idPrefix}usage-unit-of-measure`}>
-              {t('usageConfig.fields.unitOfMeasure.label', { defaultValue: 'Unit of measure' })}
-            </Label>
+          <FormField
+            label={t('usageConfig.fields.unitOfMeasure.label', { defaultValue: 'Unit of measure' })}
+            help={t('usageConfig.fields.unitOfMeasure.help', {
+              defaultValue: 'The unit used to measure usage (e.g., GB, User, Device)',
+            })}
+            error={validationErrors.unitOfMeasure}
+          >
             <UnitOfMeasureInput
               id={`${idPrefix}usage-unit-of-measure`}
               value={{ code: unitCode, label: unitOfMeasure }}
@@ -340,66 +340,50 @@ export function UsageServiceConfigPanel({
               loadCustomUnits={listTenantUnitsOfMeasure}
               registerCustomUnit={registerTenantUnitOfMeasure}
             />
-              {validationErrors.unitOfMeasure ? (
-              <p className="text-sm text-red-500 mt-help">{validationErrors.unitOfMeasure}</p>
-            ) : (
-              <p className="text-sm text-muted-foreground mt-fact">
-                {t('usageConfig.fields.unitOfMeasure.help', {
-                  defaultValue: 'The unit used to measure usage (e.g., GB, User, Device)',
-                })}
-              </p>
-            )}
-          </div>
+          </FormField>
 
-          <div>
-            <Label htmlFor={`${idPrefix}minimum-usage`}>
-              {measurementMode === 'period_total'
-                ? t('usageConfig.fields.minimumUsage.labelPeriodTotal', {
-                    defaultValue: 'Minimum per period report',
-                  })
-                : t('usageConfig.fields.minimumUsage.labelAdditive', {
-                    defaultValue: 'Minimum per entry',
-                  })}
-            </Label>
+          <FormField
+            label={measurementMode === 'period_total'
+              ? t('usageConfig.fields.minimumUsage.labelPeriodTotal', {
+                defaultValue: 'Minimum per period report',
+              })
+              : t('usageConfig.fields.minimumUsage.labelAdditive', {
+                defaultValue: 'Minimum per entry',
+              })}
+            help={measurementMode === 'period_total'
+              ? t('usageConfig.fields.minimumUsage.helpPeriodTotal', {
+                defaultValue:
+                  'Floor applied once to the reported period count (0 for no minimum). It only applies when a count is reported — even an explicit zero — and never creates a charge on its own.',
+              })
+              : t('usageConfig.fields.minimumUsage.helpAdditive', {
+                defaultValue:
+                  'Floor applied to each recorded entry (0 for no minimum). It only applies when the period has a usage record — even an explicit zero — and never creates a charge on its own.',
+              })}
+            error={validationErrors.minimumUsage}
+          >
             <NumericInput
               id={`${idPrefix}minimum-usage`}
               disabled={disabled}
-              className={validationErrors.minimumUsage ? 'border-red-500' : ''}
               maxDecimals={0}
               min={0}
               value={minimumUsage || undefined}
               onChange={handleMinimumUsageChange}
             />
-              {validationErrors.minimumUsage ? (
-                <p className="text-sm text-red-500 mt-help">{validationErrors.minimumUsage}</p>
-              ) : (
-                <p className="text-sm text-muted-foreground mt-fact">
-                  {measurementMode === 'period_total'
-                    ? t('usageConfig.fields.minimumUsage.helpPeriodTotal', {
-                        defaultValue:
-                          'Floor applied once to the reported period count (0 for no minimum). It only applies when a count is reported — even an explicit zero — and never creates a charge on its own.',
-                      })
-                    : t('usageConfig.fields.minimumUsage.helpAdditive', {
-                        defaultValue:
-                          'Floor applied to each recorded entry (0 for no minimum). It only applies when the period has a usage record — even an explicit zero — and never creates a charge on its own.',
-                      })}
-                </p>
-              )}
-          </div>
+          </FormField>
 
-          <div className="flex items-center space-x-toolbar pt-2">
+          <FormField
+            layout="inline"
+            label={t('usageConfig.fields.enableTieredPricing', {
+              defaultValue: 'Enable tiered pricing',
+            })}
+          >
             <Switch
               id={`${idPrefix}enable-tiered-pricing`}
               checked={enableTieredPricing}
               onCheckedChange={handleEnableTieredPricingChange}
               disabled={disabled}
             />
-            <Label htmlFor={`${idPrefix}enable-tiered-pricing`} className="cursor-pointer">
-              {t('usageConfig.fields.enableTieredPricing', {
-                defaultValue: 'Enable tiered pricing',
-              })}
-            </Label>
-          </div>
+          </FormField>
 
           {enableTieredPricing && (
             <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))]">
@@ -435,13 +419,13 @@ export function UsageServiceConfigPanel({
                 <div className="space-y-field">
                   {tiers.map((tier, index) => (
                     <div key={tier.id} className="grid grid-cols-12 gap-field items-end border p-2 rounded-md bg-muted">
-                      <div className="col-span-3">
-                        <Label htmlFor={`${idPrefix}tier-${tier.id}-from`} className="text-xs">
-                          {t('usageConfig.tiers.from', {
-                            unit: unitOfMeasure,
-                            defaultValue: 'From ({{unit}})',
-                          })}
-                        </Label>
+                      <FormField
+                        label={t('usageConfig.tiers.from', {
+                          unit: unitOfMeasure,
+                          defaultValue: 'From ({{unit}})',
+                        })}
+                        className="col-span-3"
+                      >
                         <NumericInput
                           id={`${idPrefix}tier-${tier.id}-from`}
                           disabled={disabled || !onRateTiersChange || index === 0} // First tier always starts at 0
@@ -450,14 +434,14 @@ export function UsageServiceConfigPanel({
                           value={tier.min_quantity}
                           onChange={(quantity) => handleTierChange(tier.id, 'min_quantity', quantity ?? 0)}
                         />
-                      </div>
-                      <div className="col-span-3">
-                        <Label htmlFor={`${idPrefix}tier-${tier.id}-to`} className="text-xs">
-                          {t('usageConfig.tiers.to', {
-                            unit: unitOfMeasure,
-                            defaultValue: 'To ({{unit}})',
-                          })}
-                        </Label>
+                      </FormField>
+                      <FormField
+                        label={t('usageConfig.tiers.to', {
+                          unit: unitOfMeasure,
+                          defaultValue: 'To ({{unit}})',
+                        })}
+                        className="col-span-3"
+                      >
                         <NumericInput
                           id={`${idPrefix}tier-${tier.id}-to`}
                           placeholder={index === tiers.length - 1
@@ -469,14 +453,14 @@ export function UsageServiceConfigPanel({
                           value={tier.max_quantity}
                           onChange={(quantity) => handleTierChange(tier.id, 'max_quantity', quantity ?? null)}
                         />
-                      </div>
-                      <div className="col-span-4">
-                        <Label htmlFor={`${idPrefix}tier-${tier.id}-rate`} className="text-xs">
-                          {t('usageConfig.tiers.ratePer', {
-                            unit: unitOfMeasure,
-                            defaultValue: 'Rate per {{unit}}',
-                          })}
-                        </Label>
+                      </FormField>
+                      <FormField
+                        label={t('usageConfig.tiers.ratePer', {
+                          unit: unitOfMeasure,
+                          defaultValue: 'Rate per {{unit}}',
+                        })}
+                        className="col-span-4"
+                      >
                         <CurrencyInput
                           id={`${idPrefix}tier-${tier.id}-rate`}
                           disabled={disabled || !onRateTiersChange}
@@ -485,7 +469,7 @@ export function UsageServiceConfigPanel({
                           value={tier.rate / 100}
                           onChange={(rate) => handleTierChange(tier.id, 'rate', rate ?? 0)}
                         />
-                      </div>
+                      </FormField>
                       <div className="col-span-2 flex justify-end">
                         <Button
                           id={`${idPrefix}remove-tier-${tier.id}-button`}

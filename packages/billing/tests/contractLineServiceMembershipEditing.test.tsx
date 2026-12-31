@@ -189,6 +189,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  AlertTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
@@ -509,7 +510,7 @@ describe('contract line service membership editing', () => {
     expect(screen.getByText('USD 250')).not.toBeNull();
 
     fireEvent.click(screen.getByText('New service'));
-    fireEvent.click(screen.getByRole('button', { name: 'Add selected services' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onServicesSelected).toHaveBeenCalledWith([
       expect.objectContaining({
@@ -536,7 +537,7 @@ describe('contract line service membership editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(await within(dialog).findByText('New service'));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add selected services' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('New service')).not.toBeNull();
     expect(actionMocks.applyContractLineServiceMembershipChanges).not.toHaveBeenCalled();
 
@@ -581,7 +582,7 @@ describe('contract line service membership editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(await within(dialog).findByText('New service'));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add selected services' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('New service')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'common:actions.save' }));
@@ -614,7 +615,7 @@ describe('contract line service membership editing', () => {
     );
 
     fireEvent.click(await screen.findByText('New service'));
-    fireEvent.click(screen.getByRole('button', { name: 'Add selected services' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onServicesSelected).toHaveBeenCalledWith([
       expect.objectContaining({
@@ -641,7 +642,7 @@ describe('contract line service membership editing', () => {
     );
 
     fireEvent.click(await screen.findByText('Fallback service'));
-    fireEvent.click(screen.getByRole('button', { name: 'Add selected services' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onServicesSelected).toHaveBeenCalledWith([
       expect.objectContaining({

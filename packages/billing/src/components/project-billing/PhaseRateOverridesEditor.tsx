@@ -7,8 +7,9 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { toMinorUnits } from '@alga-psa/core';
@@ -194,9 +195,8 @@ export default function PhaseRateOverridesEditor({
 
       {adding && canManage && (
         <div className="mt-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <Label htmlFor="billing-override-phase">{t('billing.overrides.phase', 'Phase')}</Label>
+          <FormRow>
+            <FormField label={t('billing.overrides.phase', 'Phase')}>
               <CustomSelect
                 id="billing-override-phase"
                 value={phaseId}
@@ -204,20 +204,18 @@ export default function PhaseRateOverridesEditor({
                 options={phaseOptions}
                 placeholder={t('billing.overrides.phasePlaceholder', 'Select a phase')}
               />
-            </div>
-            <div>
-              <Label htmlFor="billing-override-service">{t('billing.overrides.service', 'Service filter')}</Label>
+            </FormField>
+            <FormField label={t('billing.overrides.service', 'Service filter')}>
               <CustomSelect
                 id="billing-override-service"
                 value={serviceId}
                 onValueChange={setServiceId}
                 options={[{ value: ALL_SERVICES, label: t('billing.overrides.allServices', 'All services') }, ...services]}
               />
-            </div>
-            <div>
-              <Label htmlFor="billing-override-rate">
-                {t('billing.overrides.rate', 'Rate ({{currency}}/h)', { currency: resolvedCurrency })}
-              </Label>
+            </FormField>
+            <FormField
+              label={t('billing.overrides.rate', 'Rate ({{currency}}/h)', { currency: resolvedCurrency })}
+            >
               <CurrencyInput
                 id="billing-override-rate"
                 placeholder={t('billing.overrides.ratePlaceholder', 'Leave blank to keep')}
@@ -226,17 +224,16 @@ export default function PhaseRateOverridesEditor({
                 value={textToNumber(rateText)}
                 onChange={(rate) => setRateText(numberToText(rate))}
               />
-            </div>
-            <div>
-              <Label htmlFor="billing-override-remap">{t('billing.overrides.remap', 'Re-map to service')}</Label>
+            </FormField>
+            <FormField label={t('billing.overrides.remap', 'Re-map to service')}>
               <CustomSelect
                 id="billing-override-remap"
                 value={remapServiceId}
                 onValueChange={setRemapServiceId}
                 options={[{ value: NO_REMAP, label: t('billing.overrides.noRemap', 'No re-map') }, ...services]}
               />
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
           <FormActions
             id="billing-override"
             mode="create"

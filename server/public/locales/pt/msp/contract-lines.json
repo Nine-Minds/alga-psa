@@ -215,7 +215,7 @@
       "updatePreset": "Atualizar predefinição de linha de contrato"
     },
     "basics": {
-      "billingFrequencyLabel": "Frequência de cobrança *",
+      "billingFrequencyLabel": "Frequência de cobrança",
       "billingFrequencyPlaceholder": "Selecione a frequência de cobrança",
       "billingTiming": {
         "options": {
@@ -223,11 +223,11 @@
           "arrears": "Atrasos - fatura após o encerramento do período"
         }
       },
-      "billingTimingLabel": "Prazo de cobrança *",
+      "billingTimingLabel": "Prazo de cobrança",
       "billingTimingPlaceholder": "Selecione o momento do faturamento",
       "description": "Crie um modelo reutilizável que possa ser adicionado rapidamente a contratos ou modelos de contrato. Defina o modelo de cobrança, os serviços e as taxas padrão que serão copiadas quando esta predefinição for usada.",
       "heading": "Noções básicas de predefinições de linha de contrato",
-      "nameLabel": "Nome predefinido da linha de contrato *",
+      "nameLabel": "Nome predefinido da linha de contrato",
       "namePlaceholder": "por exemplo Suporte gerenciado - Ouro"
     },
     "billingModel": {
@@ -246,7 +246,7 @@
         }
       },
       "description": "Selecione o comportamento de cobrança adequado a esta oferta. Serviços e sobreposições podem ser anexados assim que a linha existir.",
-      "heading": "Escolha um modelo de cobrança *",
+      "heading": "Escolha um modelo de cobrança",
       "timingHelp": {
         "fixed": "O faturamento antecipado fatura o próximo período no início do ciclo.",
         "nonFixed": "As linhas por hora e com base no uso sempre cobram em atraso."
@@ -265,7 +265,7 @@
       "alertBody": "A taxa base da linha de contrato é o valor faturado. Você também pode anexar produtos aqui; as quantidades de produtos são faturadas como unidades, enquanto as quantidades de serviços com taxa fixa são usadas apenas para alocação de impostos.",
       "alertTitle": "Serviços de taxa fixa:",
       "baseRateHelp": "Taxa recorrente sugerida para todos os serviços fixos. Pode ser substituído ao adicionar esta predefinição a um contrato.",
-      "baseRateLabel": "Taxa básica recorrente (opcional)",
+      "baseRateLabel": "Taxa básica recorrente",
       "description": "Configure serviços cobrados a uma taxa fixa recorrente, independentemente do uso.",
       "emptyState": "Nenhum item de taxa fixa adicionado ainda. Clique em \"Adicionar item\" acima para começar.",
       "heading": "Serviços de taxa fixa",
@@ -296,7 +296,7 @@
       "servicesHeading": "Serviços por hora"
     },
     "title": {
-      "add": "Adicionar predefinição de linha de contrato",
+      "add": "Nova predefinição de linha de contrato",
       "edit": "Editar predefinição de linha de contrato"
     },
     "usage": {
@@ -360,7 +360,7 @@
       "helperText": "Deixe em branco para usar o preço de catálogo do produto para a moeda deste contrato.",
       "labels": {
         "quantity": "Quantidade",
-        "unitPriceOverrideOptional": "Substituição de preço unitário (opcional)"
+        "unitPriceOverrideOptional": "Substituição de preço unitário"
       }
     },
     "hourlyConfig": {

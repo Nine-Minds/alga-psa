@@ -3,10 +3,11 @@
 import React from 'react';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { formatCurrencyFromMinorUnits, fromMinorUnits } from '@alga-psa/core';
 import { PREPAID_BLOCK_MAX_ROLLOVER_PERIODS } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -38,6 +39,8 @@ interface PrepaidBlockConfigFieldsProps {
   disabled?: boolean;
   /** Show the validation messages (after a submit attempt). */
   errors?: string[];
+  /** The same messages, each under its own field; for a form that shows them there. */
+  fieldErrors?: Partial<Record<'hours' | 'price' | 'expiry' | 'threshold', string | null>>;
   /**
    * Contract templates are currency-neutral: the price is a plain amount (scaled by
    * `currencyCode`'s fraction digits) that takes the client's currency when a contract
@@ -60,6 +63,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
   coveredServices,
   disabled = false,
   errors = [],
+  fieldErrors,
   neutralPrice = false,
 }) => {
   const { t } = useTranslation('msp/contracts');
@@ -87,11 +91,15 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
 
   return (
     <div id={`${idPrefix}-fields`} className="space-y-field">
-      <div className="grid gap-field md:grid-cols-2">
-        <div className="space-y-label">
-          <Label htmlFor={`${idPrefix}-hours`}>
-            {t('prepaidBlock.fields.blockHours', { defaultValue: 'Block size (hours)' })}
-          </Label>
+      <FormRow>
+        <FormField
+          label={t('prepaidBlock.fields.blockHours', { defaultValue: 'Block size (hours)' })}
+          required
+          help={t('prepaidBlock.fields.blockHoursHelp', {
+            defaultValue: 'Fractions are fine, for example 1.5 for 90 minutes.',
+          })}
+          error={fieldErrors?.hours}
+        >
           <NumericInput
             id={`${idPrefix}-hours`}
             disabled={disabled}
@@ -100,62 +108,60 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
             value={textToNumber(value.hours)}
             onChange={(hours) => set({ hours: numberToText(hours) })}
           />
-          <p className="text-xs text-muted-foreground">
-            {t('prepaidBlock.fields.blockHoursHelp', {
-              defaultValue: 'Fractions are fine, for example 1.5 for 90 minutes.',
-            })}
-          </p>
-        </div>
+        </FormField>
 
-        <div className="space-y-fact">
-          <Label htmlFor={`${idPrefix}-price`}>
-            {neutralPrice
-              ? t('prepaidBlock.fields.blockPriceNeutral', { defaultValue: "Block price (in the client's currency)" })
-              : t('prepaidBlock.fields.blockPrice', { defaultValue: 'Block price ({{currency}})', currency: currencyCode })}
-          </Label>
-          <CurrencyInput
-            id={`${idPrefix}-price`}
-            value={minorToMajor(priceMinor, currencyCode)}
-            currencyCode={currencyCode}
-            disabled={disabled}
-            onChange={(major) => set({ priceMinor: majorToMinor(major, currencyCode), priceManual: true })}
-          />
-          <p className="text-xs text-muted-foreground">
-            {value.priceManual
-              ? t('prepaidBlock.fields.blockPriceManualHelp', {
-                defaultValue: 'Set explicitly. It is stored as entered and does not follow the hourly rate.',
-              })
-              : t('prepaidBlock.fields.blockPriceDefaultHelp', {
-                defaultValue: 'Defaults to hours x the service rate. It is saved as an explicit price.',
-              })}
-          </p>
-          {value.priceManual && suggestedMinor !== undefined && suggestedMinor !== value.priceMinor && (
-            <button
-              type="button"
-              id={`${idPrefix}-price-reset`}
-              className="text-xs text-[rgb(var(--color-primary-600))] underline"
+        <FormField
+          label={neutralPrice
+            ? t('prepaidBlock.fields.blockPriceNeutral', { defaultValue: "Block price (in the client's currency)" })
+            : t('prepaidBlock.fields.blockPrice', { defaultValue: 'Block price ({{currency}})', currency: currencyCode })}
+          required
+          help={value.priceManual
+            ? t('prepaidBlock.fields.blockPriceManualHelp', {
+              defaultValue: 'Set explicitly. It is stored as entered and does not follow the hourly rate.',
+            })
+            : t('prepaidBlock.fields.blockPriceDefaultHelp', {
+              defaultValue: 'Defaults to hours x the service rate. It is saved as an explicit price.',
+            })}
+          error={fieldErrors?.price}
+        >
+          <div className="space-y-head">
+            <CurrencyInput
+              id={`${idPrefix}-price`}
+              value={minorToMajor(priceMinor, currencyCode)}
+              currencyCode={currencyCode}
               disabled={disabled}
-              onClick={() => set({ priceManual: false, priceMinor: undefined })}
-            >
-              {t('prepaidBlock.fields.useRateTimesHours', { defaultValue: 'Use hours x rate' })}
-            </button>
-          )}
-          {rateText !== undefined && (
-            <p id={`${idPrefix}-rate-per-hour`} className="text-xs text-muted-foreground">
-              {t('prepaidBlock.fields.ratePerHour', {
-                defaultValue: 'Works out to {{rate}} per hour of the block.',
-                rate: rateText,
-              })}
-            </p>
-          )}
-        </div>
-      </div>
+              onChange={(major) => set({ priceMinor: majorToMinor(major, currencyCode), priceManual: true })}
+            />
+            {value.priceManual && suggestedMinor !== undefined && suggestedMinor !== value.priceMinor && (
+              <button
+                type="button"
+                id={`${idPrefix}-price-reset`}
+                className="text-xs text-[rgb(var(--color-primary-600))] underline"
+                disabled={disabled}
+                onClick={() => set({ priceManual: false, priceMinor: undefined })}
+              >
+                {t('prepaidBlock.fields.useRateTimesHours', { defaultValue: 'Use hours x rate' })}
+              </button>
+            )}
+            {rateText !== undefined && (
+              <p id={`${idPrefix}-rate-per-hour`} className="text-xs text-muted-foreground">
+                {t('prepaidBlock.fields.ratePerHour', {
+                  defaultValue: 'Works out to {{rate}} per hour of the block.',
+                  rate: rateText,
+                })}
+              </p>
+            )}
+          </div>
+        </FormField>
+      </FormRow>
 
       {coveredServices.length > 1 && (
-        <div className="space-y-label">
-          <Label htmlFor={`${idPrefix}-sold-as`}>
-            {t('prepaidBlock.fields.soldAs', { defaultValue: 'Invoice line is sold as' })}
-          </Label>
+        <FormField
+          label={t('prepaidBlock.fields.soldAs', { defaultValue: 'Invoice line is sold as' })}
+          help={t('prepaidBlock.fields.soldAsHelp', {
+            defaultValue: 'Drives tax, GL and accounting export mapping for the block invoice line.',
+          })}
+        >
           <CustomSelect
             id={`${idPrefix}-sold-as`}
             value={soldAsId ?? ''}
@@ -163,18 +169,10 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
             onValueChange={(next) => set({ soldAsServiceId: next || null })}
             options={coveredServices.map((s) => ({ value: s.service_id, label: s.service_name }))}
           />
-          <p className="text-xs text-muted-foreground">
-            {t('prepaidBlock.fields.soldAsHelp', {
-              defaultValue: 'Drives tax, GL and accounting export mapping for the block invoice line.',
-            })}
-          </p>
-        </div>
+        </FormField>
       )}
 
-      <div className="space-y-label">
-        <Label htmlFor={`${idPrefix}-issue-mode`}>
-          {t('prepaidBlock.fields.issueMode', { defaultValue: 'Issue blocks' })}
-        </Label>
+      <FormField label={t('prepaidBlock.fields.issueMode', { defaultValue: 'Issue blocks' })}>
         <CustomSelect
           id={`${idPrefix}-issue-mode`}
           value={value.issueMode}
@@ -185,40 +183,38 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
             { value: 'consumption', label: t('prepaidBlock.fields.issueModeConsumption', { defaultValue: 'When the current block runs out or expires' }) },
           ]}
         />
-      </div>
+      </FormField>
 
       {isCadence ? (
-        <div className="space-y-field">
-          <div className="space-y-label">
-            <Label htmlFor={`${idPrefix}-rollover-periods`}>
-              {t('prepaidBlock.fields.rolloverPeriods', { defaultValue: 'Unused hours' })}
-            </Label>
-            <CustomSelect
-              id={`${idPrefix}-rollover-periods`}
-              value={value.rolloverPeriods}
-              disabled={disabled}
-              onValueChange={(next) => set({ rolloverPeriods: next })}
-              options={Array.from({ length: PREPAID_BLOCK_MAX_ROLLOVER_PERIODS + 1 }, (_, periods) => ({
-                value: String(periods),
-                label: periods === 0
-                  ? t('prepaidBlock.fields.rolloverNone', { defaultValue: 'Expire at the end of the period' })
-                  : t('prepaidBlock.fields.rolloverCarry', { defaultValue: 'Carry over {{count}} periods', count: periods }),
-              }))}
-            />
-          </div>
-          <p id={`${idPrefix}-cadence-note`} className="text-xs text-muted-foreground">
-            {t('prepaidBlock.fields.cadenceNote', {
-              defaultValue: "Billed in advance each period. Hours over the block bill at the line's hourly rate on the next invoice.",
-            })}
-          </p>
-        </div>
+        <FormField
+          label={t('prepaidBlock.fields.rolloverPeriods', { defaultValue: 'Unused hours' })}
+          help={t('prepaidBlock.fields.cadenceNote', {
+            defaultValue: "Billed in advance each period. Hours over the block bill at the line's hourly rate on the next invoice.",
+          })}
+        >
+          <CustomSelect
+            id={`${idPrefix}-rollover-periods`}
+            value={value.rolloverPeriods}
+            disabled={disabled}
+            onValueChange={(next) => set({ rolloverPeriods: next })}
+            options={Array.from({ length: PREPAID_BLOCK_MAX_ROLLOVER_PERIODS + 1 }, (_, periods) => ({
+              value: String(periods),
+              label: periods === 0
+                ? t('prepaidBlock.fields.rolloverNone', { defaultValue: 'Expire at the end of the period' })
+                : t('prepaidBlock.fields.rolloverCarry', { defaultValue: 'Carry over {{count}} periods', count: periods }),
+            }))}
+          />
+        </FormField>
       ) : (
         <>
-        <div className="grid gap-field md:grid-cols-2">
-          <div className="space-y-label">
-            <Label htmlFor={`${idPrefix}-expiry-months`}>
-              {t('prepaidBlock.fields.expiryMonths', { defaultValue: 'Expires after (months)' })}
-            </Label>
+        <FormRow>
+          <FormField
+            label={t('prepaidBlock.fields.expiryMonths', { defaultValue: 'Expires after (months)' })}
+            help={t('prepaidBlock.fields.expiryMonthsHelp', {
+              defaultValue: 'Leave empty for hours that never expire. Unused hours are forfeited at expiry.',
+            })}
+            error={fieldErrors?.expiry}
+          >
             <NumericInput
               id={`${idPrefix}-expiry-months`}
               disabled={disabled}
@@ -234,17 +230,12 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
                 })
               }
             />
-            <p className="text-xs text-muted-foreground">
-              {t('prepaidBlock.fields.expiryMonthsHelp', {
-                defaultValue: 'Leave empty for hours that never expire. Unused hours are forfeited at expiry.',
-              })}
-            </p>
-          </div>
+          </FormField>
 
-          <div className="space-y-label">
-            <Label htmlFor={`${idPrefix}-threshold`}>
-              {t('prepaidBlock.fields.thresholdPercent', { defaultValue: 'Issue next block at usage (%)' })}
-            </Label>
+          <FormField
+            label={t('prepaidBlock.fields.thresholdPercent', { defaultValue: 'Issue next block at usage (%)' })}
+            error={fieldErrors?.threshold}
+          >
             <NumericInput
               id={`${idPrefix}-threshold`}
               disabled={disabled}
@@ -255,59 +246,52 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
               value={textToNumber(value.thresholdPercent)}
               onChange={(percent) => set({ thresholdPercent: numberToText(percent) })}
             />
-          </div>
-        </div>
+          </FormField>
+        </FormRow>
 
         <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
           <p className="text-sm font-medium">
             {t('prepaidBlock.fields.triggersHeading', { defaultValue: 'Invoice the next block when' })}
           </p>
-          <div className="flex items-center justify-between gap-toolbar">
-            <Label htmlFor={`${idPrefix}-trigger-exhaustion`}>
-              {t('prepaidBlock.fields.triggerExhaustion', { defaultValue: 'The block runs out' })}
-            </Label>
+          <FormField
+            layout="inline"
+            label={t('prepaidBlock.fields.triggerExhaustion', { defaultValue: 'The block runs out' })}
+          >
             <Switch
               id={`${idPrefix}-trigger-exhaustion`}
               checked={value.triggerOnExhaustion}
               disabled={disabled}
               onCheckedChange={(checked) => set({ triggerOnExhaustion: checked })}
             />
-          </div>
-          <div className="flex items-center justify-between gap-toolbar">
-            <Label htmlFor={`${idPrefix}-trigger-expiry`}>
-              {t('prepaidBlock.fields.triggerExpiry', { defaultValue: 'The block expires' })}
-            </Label>
+          </FormField>
+          <FormField
+            layout="inline"
+            label={t('prepaidBlock.fields.triggerExpiry', { defaultValue: 'The block expires' })}
+          >
             <Switch
               id={`${idPrefix}-trigger-expiry`}
               checked={hasExpiry && value.triggerOnExpiry}
               disabled={disabled || !hasExpiry}
               onCheckedChange={(checked) => set({ triggerOnExpiry: checked })}
             />
-          </div>
-          <div className="flex items-center justify-between gap-field">
-            <div>
-              <Label htmlFor={`${idPrefix}-trigger-renewal`}>
-                {t('prepaidBlock.fields.triggerRenewal', { defaultValue: 'The contract renews' })}
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                {t('prepaidBlock.fields.triggerRenewalHint', {
-                  defaultValue: 'Invoices a new block on each renewal (evergreen anniversary or activated renewal contract). Existing blocks keep their own expiry.',
-                })}
-              </p>
-            </div>
+          </FormField>
+          <FormField
+            layout="inline"
+            label={t('prepaidBlock.fields.triggerRenewal', { defaultValue: 'The contract renews' })}
+            help={t('prepaidBlock.fields.triggerRenewalHint', {
+              defaultValue: 'Invoices a new block on each renewal (evergreen anniversary or activated renewal contract). Existing blocks keep their own expiry.',
+            })}
+          >
             <Switch
               id={`${idPrefix}-trigger-renewal`}
               checked={value.triggerOnRenewal}
               disabled={disabled}
               onCheckedChange={(checked) => set({ triggerOnRenewal: checked })}
             />
-          </div>
+          </FormField>
         </div>
 
-        <div className="space-y-label">
-          <Label htmlFor={`${idPrefix}-tier`}>
-            {t('prepaidBlock.fields.tier', { defaultValue: 'Follow-on invoice' })}
-          </Label>
+        <FormField label={t('prepaidBlock.fields.tier', { defaultValue: 'Follow-on invoice' })}>
           <CustomSelect
             id={`${idPrefix}-tier`}
             value={value.replenishmentTier}
@@ -318,7 +302,7 @@ export const PrepaidBlockConfigFields: React.FC<PrepaidBlockConfigFieldsProps> =
               { value: 'auto_issue', label: t('prepaidBlock.fields.tierAutoIssue', { defaultValue: 'Finalize and send automatically' }) },
             ]}
           />
-        </div>
+        </FormField>
         </>
       )}
 

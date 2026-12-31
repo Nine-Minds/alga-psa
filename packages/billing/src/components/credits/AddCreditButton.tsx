@@ -2,15 +2,15 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
@@ -48,17 +48,7 @@ export default function AddCreditButton() {
   };
 
   const handleAddCredit = async () => {
-    if (!selectedClient || !amount) {
-      setError(t('addCredit.errors.allFieldsRequired', {
-        defaultValue: 'Please select a client and enter an amount',
-      }));
-      return;
-    }
-
-    if (amount === undefined || isNaN(amount) || amount <= 0) {
-      setError(t('addCredit.errors.validAmount', { defaultValue: 'Please enter a valid amount' }));
-      return;
-    }
+    if (!selectedClient || amount === undefined) return;
 
     try {
       setIsSubmitting(true);
@@ -104,102 +94,88 @@ export default function AddCreditButton() {
       <Dialog
         isOpen={isAddCreditModalOpen}
         onClose={handleClose}
-        title={t('actions.addCredit', { defaultValue: 'Add credit' })}
+        title={t('addCredit.title', { defaultValue: 'New credit' })}
+        footer={
+          <FormActions
+            id="add-credit-button"
+            cancelId="cancel-add-credit-button"
+            saveId="submit-add-credit-button"
+            mode="create"
+            isSaving={isSubmitting}
+            onCancel={handleClose}
+            form="add-credit-button-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-field">
-            <p className="text-sm text-muted-foreground">
-              {t('addCredit.description', {
-                defaultValue: 'The credit is available to the client right away.',
+        <Form id="add-credit-button-form" onSubmit={() => void handleAddCredit()} error={error}>
+          <p className="text-sm text-muted-foreground">
+            {t('addCredit.description', {
+              defaultValue: 'The credit is available to the client right away.',
+            })}
+          </p>
+
+          <FormField
+            label={t('addCredit.fields.client', { defaultValue: 'Client' })}
+            required
+            error={!selectedClient
+              ? t('common:form.missing.selectClient', { defaultValue: 'Select a client.' })
+              : null}
+          >
+            <ClientPicker
+              id="add-credit-client-picker"
+              selectedClientId={selectedClient}
+              onSelect={setSelectedClient}
+              filterState={filterState}
+              onFilterStateChange={setFilterState}
+              clientTypeFilter={clientTypeFilter}
+              onClientTypeFilterChange={setClientTypeFilter}
+            />
+          </FormField>
+
+          <FormField
+            label={t('addCredit.fields.amount', { defaultValue: 'Amount' })}
+            required
+            error={!amount
+              ? t('common:form.missing.enterAmount', { defaultValue: 'Enter an amount.' })
+              : (amount === undefined || isNaN(amount) || amount <= 0)
+                ? t('addCredit.errors.validAmount', { defaultValue: 'Please enter a valid amount' })
+                : null}
+          >
+            <CurrencyInput
+              id="add-credit-amount"
+              value={amount}
+              onChange={setAmount}
+              currencyCode={currencyCode}
+            />
+          </FormField>
+
+          <FormField label={t('addCredit.fields.description', { defaultValue: 'Description' })}>
+            <Input
+              id="add-credit-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={t('addCredit.placeholders.description', {
+                defaultValue: 'Reason for the credit',
               })}
-            </p>
+            />
+          </FormField>
 
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <div>
-              <Label className="text-sm font-medium">
-                {t('addCredit.fields.client', { defaultValue: 'Client' })}{' '}
-                <span className="text-[rgb(var(--color-destructive))]">*</span>
-              </Label>
-              <div className="mt-label">
-                <ClientPicker
-                  id="add-credit-client-picker"
-                  selectedClientId={selectedClient}
-                  onSelect={setSelectedClient}
-                  filterState={filterState}
-                  onFilterStateChange={setFilterState}
-                  clientTypeFilter={clientTypeFilter}
-                  onClientTypeFilterChange={setClientTypeFilter}
-                />
-              </div>
-            </div>
-
-            <div>
-              <CurrencyInput
-                id="add-credit-amount"
-                label={t('addCredit.fields.amount', { defaultValue: 'Amount' })}
-                required
-                value={amount}
-                onChange={setAmount}
-                currencyCode={currencyCode}
-              />
-            </div>
-
-            <div>
-              <Input
-                id="add-credit-description"
-                label={t('addCredit.fields.description', { defaultValue: 'Description (optional)' })}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder={t('addCredit.placeholders.description', {
-                  defaultValue: 'Reason for the credit',
-                })}
-              />
-            </div>
-
-            <div>
-              <div className="mt-1">
-                <DatePicker
-                  id="add-credit-expiration-date"
-                  label={t('addCredit.fields.expirationDate', { defaultValue: 'Expiration date (optional)' })}
-                  placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
-                  clearable
-                  value={expirationDate}
-                  onChange={setExpirationDate}
-                  minDate={new Date()}
-                />
-              </div>
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
-                {t('addCredit.hints.expirationDate', {
-                  defaultValue: 'Leave blank to use the default expiration.',
-                })}
-              </p>
-            </div>
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button
-            id="cancel-add-credit-button"
-            variant="outline"
-            onClick={handleClose}
-            disabled={isSubmitting}
+          <FormField
+            label={t('addCredit.fields.expirationDate', { defaultValue: 'Expiration date' })}
+            help={t('addCredit.hints.expirationDate', {
+              defaultValue: 'Leave blank to use the default expiration.',
+            })}
           >
-            {t('actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="submit-add-credit-button"
-            onClick={handleAddCredit}
-            disabled={isSubmitting || isClientLoading || !selectedClient || !amount}
-          >
-            {isSubmitting
-              ? t('addCredit.submitting', { defaultValue: 'Adding...' })
-              : t('actions.addCredit', { defaultValue: 'Add credit' })}
-          </Button>
-        </DialogFooter>
+            <DatePicker
+              id="add-credit-expiration-date"
+              placeholder={t('addCredit.placeholders.expirationDate', { defaultValue: 'Select expiration date' })}
+              clearable
+              value={expirationDate}
+              onChange={setExpirationDate}
+              minDate={new Date()}
+            />
+          </FormField>
+        </Form>
       </Dialog>
     </>
   );

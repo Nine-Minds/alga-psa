@@ -179,7 +179,36 @@
     "useCustomValue": "Use \"{{value}}\"",
     "attention_one": "{{count}} field needs attention",
     "attention_other": "{{count}} fields need attention",
-    "helpFor": "Help for {{label}}"
+    "helpFor": "Help for {{label}}",
+    "label": {
+      "servicesAndProducts": "Services and products",
+      "presets": "Presets",
+      "reason": "Reason",
+      "billingModel": "Billing model"
+    },
+    "missing": {
+      "enterName": "Enter a name.",
+      "enterDisplayOrder": "Enter a display order.",
+      "selectUser": "Select a user.",
+      "enterHourlyCost": "Enter an hourly cost.",
+      "selectEffectiveFrom": "Select the date it takes effect.",
+      "enterReason": "Enter a reason.",
+      "enterResolutionNote": "Enter a resolution note.",
+      "enterComment": "Enter a comment.",
+      "enterQuantity": "Enter a quantity.",
+      "selectClient": "Select a client.",
+      "enterAmount": "Enter an amount.",
+      "enterTaxPercentage": "Enter a tax percentage.",
+      "selectItem": "Select at least one item.",
+      "selectUnit": "Select a unit of measure.",
+      "enterQuickBooksName": "Enter a name without tabs, line breaks or quotes.",
+      "selectStartDate": "Select a start date.",
+      "enterValue": "Enter a value.",
+      "selectService": "Select a service.",
+      "confirmOverpayment": "Confirm that the overpayment is right, or enter a smaller amount.",
+      "selectDate": "Select a date.",
+      "selectContractLine": "Select a contract line."
+    }
   },
   "pickers": {
     "addNewClient": "New client",

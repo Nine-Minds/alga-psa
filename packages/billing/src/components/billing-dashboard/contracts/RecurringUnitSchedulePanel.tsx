@@ -7,10 +7,12 @@ import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { History, Loader2 } from 'lucide-react';
 import {
   getErrorMessage,
@@ -568,54 +570,47 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
             })}
       </p>
 
-      <div className="grid gap-field md:grid-cols-2">
-        <div>
-          <Label htmlFor={`recurring-effective-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('contractLines.services.semanticsEffectiveFrom', {
-              defaultValue: 'Service pricing and measurement changes effective from',
-            })}
-          </Label>
-          {/* LEVERAGE: friction datetimefield-controlled-revert — DateTimeField does not resync its text when a controlled parent rejects a commit; remount forces it. Engine fix: resync dateText to value after commit when value did not adopt it. */}
+      <FormRow>
+        <FormField
+          label={t('contractLines.services.semanticsEffectiveFrom', {
+            defaultValue: 'Service pricing and measurement changes effective from',
+          })}
+        >
           <DatePicker
             id={`recurring-effective-${configId}`}
             key={`recurring-effective-${configId}-${boundaryPickerResetKey}`}
-            label={t('contractLines.services.semanticsEffectiveFrom', {
-              defaultValue: 'Service pricing and measurement changes effective from',
-            })}
             value={toCalendarDisplayDate(standingBoundary) ?? undefined}
             disabled={disabled || saving || loading || (midPeriod && !!midPeriodContext)}
             onChange={(date) => handleBoundaryChange(toCalendarDateString(date) ?? '')}
-            className="mt-label"
           />
-        </div>
+        </FormField>
 
-        <div>
-          <Label htmlFor={`recurring-quantity-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('contractLines.services.recurringUnits', { defaultValue: 'Recurring seats/units' })}
-          </Label>
-          <NumericInput
-            id={`recurring-quantity-${configId}`}
-            disabled={disabled || saving}
-            className="mt-label"
-            maxDecimals={0}
-            min={0}
-            value={textToNumber(quantityInput)}
-            onChange={(value) => setQuantityInput(numberToText(value))}
-          />
-          {Number(quantityInput) === 0 && (
-            <p className="mt-help text-xs text-[rgb(var(--color-text-600))]">
-              {t('contractLines.recurringSchedule.stopHelp', {
-                defaultValue:
-                  'Zero stops recurring billing from this period. The item, its history and other contract items are kept; add a later revision to resume.',
-              })}
-            </p>
-          )}
-        </div>
+        <FormField
+          label={t('contractLines.services.recurringUnits', { defaultValue: 'Recurring seats/units' })}
+        >
+          <div className="space-y-head">
+            <NumericInput
+              id={`recurring-quantity-${configId}`}
+              disabled={disabled || saving}
+              maxDecimals={0}
+              min={0}
+              value={textToNumber(quantityInput)}
+              onChange={(value) => setQuantityInput(numberToText(value))}
+            />
+            {Number(quantityInput) === 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t('contractLines.recurringSchedule.stopHelp', {
+                  defaultValue:
+                    'Zero stops recurring billing from this period. The item, its history and other contract items are kept; add a later revision to resume.',
+                }) }
+              </p>
+            )}
+          </div>
+        </FormField>
 
-        <div>
-          <Label htmlFor={`recurring-policy-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('contractLines.recurringSchedule.pricingSource', { defaultValue: 'Unit price source' })}
-          </Label>
+        <FormField
+          label={t('contractLines.recurringSchedule.pricingSource', { defaultValue: 'Unit price source' })}
+        >
           <CustomSelect
             id={`recurring-policy-${configId}`}
             value={pricePolicy}
@@ -636,33 +631,36 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
               },
             ]}
           />
-        </div>
+        </FormField>
 
-        <div>
-          <Label htmlFor={`recurring-rate-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })}
-          </Label>
+        <FormField label={t('contractLines.services.unitRate', { defaultValue: 'Unit rate' })}>
           <CurrencyInput
             id={`recurring-rate-${configId}`}
             disabled={disabled || saving || pricePolicy !== 'override'}
             placeholder={pricePolicy === 'catalog'
               ? t('contractLines.recurringSchedule.inherited', { defaultValue: 'Inherited from catalog' })
               : undefined}
-            className="mt-label"
             currencyCode={currencyCode}
             min={0}
             value={pricePolicy === 'override' ? textToNumber(rateInput) : undefined}
             onChange={(rate) => setRateInput(numberToText(rate))}
           />
-        </div>
-      </div>
+        </FormField>
+      </FormRow>
 
       <div className="mt-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
-        <label htmlFor={`recurring-mid-period-${configId}`} className="flex items-start gap-toolbar text-sm">
-          <input
+        <FormField
+          layout="inline"
+          label={t('contractLines.recurringSchedule.midPeriodToggle', {
+            defaultValue: 'Apply a one-time mid-period true-up',
+          })}
+          help={t('contractLines.recurringSchedule.midPeriodToggleHelp', {
+            defaultValue:
+              'Quantity-only. The new standing quantity starts at the boundary above, and one prorated charge or credit covers the days from the change date to that boundary. Leave off to change only at the boundary.',
+          })}
+        >
+          <Checkbox
             id={`recurring-mid-period-${configId}`}
-            type="checkbox"
-            className="mt-0.5"
             checked={midPeriod}
             disabled={disabled || saving || loading || isProtected || !!loadError}
             onChange={(event) => {
@@ -674,38 +672,23 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
               }
             }}
           />
-          <span>
-            <span className="font-medium text-[rgb(var(--color-text-800))]">
-              {t('contractLines.recurringSchedule.midPeriodToggle', {
-                defaultValue: 'Apply a one-time mid-period true-up',
-              })}
-            </span>
-            <span className="mt-0.5 block text-xs text-[rgb(var(--color-text-600))]">
-              {t('contractLines.recurringSchedule.midPeriodToggleHelp', {
-                defaultValue:
-                  'Quantity-only. The new standing quantity starts at the boundary above, and one prorated charge or credit covers the days from the change date to that boundary. Leave off to change only at the boundary.',
-              })}
-            </span>
-          </span>
-        </label>
+        </FormField>
 
         {midPeriod && (
-          <div className="mt-field">
-            <Label htmlFor={`recurring-mid-period-date-${configId}`} className="text-xs uppercase tracking-wide text-muted-foreground">
-              {t('contractLines.recurringSchedule.midPeriodDate', { defaultValue: 'Quantity changes on' })}
-            </Label>
+          <FormField
+            label={t('contractLines.recurringSchedule.midPeriodDate', { defaultValue: 'Quantity changes on' })}
+          >
             <DatePicker
               id={`recurring-mid-period-date-${configId}`}
-              label={t('contractLines.recurringSchedule.midPeriodDate', { defaultValue: 'Quantity changes on' })}
               value={toCalendarDisplayDate(midPeriodDate) ?? undefined}
               disabled={disabled || saving || loading}
               onChange={(date) => {
                 setMidPeriodDate(toCalendarDateString(date) ?? '');
                 setSavedMessage(null);
               }}
-              className="mt-label max-w-[12rem]"
+              className="max-w-[12rem]"
             />
-          </div>
+          </FormField>
         )}
 
         {midPeriodBlocked && (

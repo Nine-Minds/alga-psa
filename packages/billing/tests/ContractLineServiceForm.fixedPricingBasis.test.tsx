@@ -162,7 +162,7 @@ const renderFixedEditor = async () => {
       onServiceUpdated={vi.fn()}
     />
   );
-  await screen.findByText('Fixed price configuration');
+  await screen.findByText('How does this service price?');
 };
 
 const basisRadio = (value: string): HTMLInputElement =>

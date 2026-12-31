@@ -174,7 +174,7 @@
       "additionalEmails": "Endereços de e-mail adicionais (separados por vírgula)",
       "clientNotes": "Notas para o cliente",
       "createFromTemplate": "Criar a partir do modelo",
-      "messageOptional": "Mensagem (opcional)",
+      "messageOptional": "Mensagem",
       "quoteLayoutHelp": "Escolha qual layout usar para o PDF desta cotação. Deixe em branco para usar o padrão.",
       "recipients": "Destinatários"
     },
@@ -198,7 +198,7 @@
       "approval": {
         "approveDescription": "Aprove esta cotação para que possa ser enviada ao cliente.",
         "approveTitle": "Aprovar cotação",
-        "approveComment": "Comentário (opcional)",
+        "approveComment": "Comentário",
         "approveCommentPlaceholder": "Adicione uma nota opcional...",
         "changesDescription": "Devolva esta cotação ao rascunho com as alterações solicitadas.",
         "changesTitle": "Solicitar alterações",
@@ -221,7 +221,7 @@
       "markAccepted": {
         "title": "Marcar cotação como aceita",
         "description": "Registre que o cliente aceitou esta cotação fora do portal do cliente (por exemplo, por telefone ou e-mail). A cotação passa para Aceita e pode ser convertida como qualquer cotação aceita. Seu nome e o horário são registrados.",
-        "note": "Nota (opcional)",
+        "note": "Nota",
         "notePlaceholder": "Por exemplo: aceita por e-mail no dia 3"
       }
     },

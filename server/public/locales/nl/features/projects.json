@@ -1764,12 +1764,12 @@
       "deposit": "Behandeling van aanbetaling",
       "depositCredit": "Als tegoed toepassen",
       "depositDeduct": "Van eindfactuur aftrekken",
-      "cap": "Budgetlimiet (optioneel)",
+      "cap": "Budgetlimiet",
       "noCap": "Geen limiet",
       "invoiceMode": "Facturering",
       "standalone": "Zelfstandige projectfacturen",
       "recurring": "Opnemen in de terugkerende factuur van de klant",
-      "contract": "Contract koppelen (optioneel)",
+      "contract": "Contract koppelen",
       "noContract": "Geen contract",
       "enabling": "Inschakelen...",
       "enabled": "Projectfacturering ingeschakeld",
@@ -1827,7 +1827,7 @@
       "totalRecalculated": "Projecttotaal bijgewerkt op basis van de planning"
     },
     "entry": {
-      "addTitle": "Mijlpaal of aanbetaling toevoegen",
+      "addTitle": "Nieuwe mijlpaal of aanbetaling",
       "editTitle": "Planningsitem bewerken",
       "description": "Beschrijving",
       "descriptionPlaceholder": "bijv. inventarisatie voltooid",

@@ -215,7 +215,7 @@
       "updatePreset": "Vertragszeilenvorgabe aktualisieren"
     },
     "basics": {
-      "billingFrequencyLabel": "Abrechnungshäufigkeit *",
+      "billingFrequencyLabel": "Abrechnungshäufigkeit",
       "billingFrequencyPlaceholder": "Wählen Sie die Abrechnungshäufigkeit aus",
       "billingTiming": {
         "options": {
@@ -223,11 +223,11 @@
           "arrears": "Zahlungsrückstände – Rechnung nach Ablauf der Frist"
         }
       },
-      "billingTimingLabel": "Abrechnungszeitpunkt *",
+      "billingTimingLabel": "Abrechnungszeitpunkt",
       "billingTimingPlaceholder": "Wählen Sie den Abrechnungszeitpunkt aus",
       "description": "Erstellen Sie eine wiederverwendbare Vorlage, die schnell zu Verträgen oder Vertragsvorlagen hinzugefügt werden kann. Definieren Sie das Abrechnungsmodell, die Dienste und die Standardtarife, die bei Verwendung dieser Voreinstellung kopiert werden.",
       "heading": "Grundlagen der Voreinstellung von Vertragszeilen",
-      "nameLabel": "Voreingestellter Name der Vertragszeile *",
+      "nameLabel": "Voreingestellter Name der Vertragszeile",
       "namePlaceholder": "z.B. Verwalteter Support – Gold"
     },
     "billingModel": {
@@ -246,7 +246,7 @@
         }
       },
       "description": "Wählen Sie das Abrechnungsverhalten aus, das zu diesem Angebot passt. Dienste und Overlays können angehängt werden, sobald die Leitung vorhanden ist.",
-      "heading": "Wählen Sie ein Abrechnungsmodell *",
+      "heading": "Wählen Sie ein Abrechnungsmodell",
       "timingHelp": {
         "fixed": "Bei der Vorausrechnung wird die kommende Periode zu Beginn des Zyklus in Rechnung gestellt.",
         "nonFixed": "Stunden- und nutzungsbasierte Linien rechnen immer im Nachhinein ab."
@@ -265,7 +265,7 @@
       "alertBody": "Der Basiszinssatz der Vertragsposition ist der in Rechnung gestellte Betrag. Sie können hier auch Produkte anhängen; Produktmengen werden als Einheiten abgerechnet, während Servicemengen mit fester Gebühr nur für die Steuerzuordnung verwendet werden.",
       "alertTitle": "Festpreisdienste:",
       "baseRateHelp": "Empfohlene wiederkehrende Gebühr für alle Festnetzdienste. Kann beim Hinzufügen dieser Voreinstellung zu einem Vertrag überschrieben werden.",
-      "baseRateLabel": "Wiederkehrender Basispreis (optional)",
+      "baseRateLabel": "Wiederkehrender Basispreis",
       "description": "Richten Sie Dienste ein, die unabhängig von der Nutzung zu einem festen, wiederkehrenden Tarif abgerechnet werden.",
       "emptyState": "Es wurden noch keine festen Gebührenpositionen hinzugefügt. Klicken Sie oben auf „Artikel hinzufügen“, um zu beginnen.",
       "heading": "Festpreisdienste",
@@ -296,7 +296,7 @@
       "servicesHeading": "Stündliche Dienste"
     },
     "title": {
-      "add": "Vertragszeilenvorgabe hinzufügen",
+      "add": "Neue Vertragszeilenvorgabe",
       "edit": "Vertragszeilenvorgabe bearbeiten"
     },
     "usage": {
@@ -360,7 +360,7 @@
       "helperText": "Lassen Sie das Feld leer, um den Produktkatalogpreis für die Währung dieses Vertrags zu verwenden.",
       "labels": {
         "quantity": "Menge",
-        "unitPriceOverrideOptional": "Stückpreisüberschreibung (optional)"
+        "unitPriceOverrideOptional": "Stückpreisüberschreibung"
       }
     },
     "hourlyConfig": {

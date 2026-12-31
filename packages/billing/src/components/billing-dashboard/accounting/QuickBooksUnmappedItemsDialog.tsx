@@ -2,11 +2,14 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type {
   QuickBooksMappingDecision,
@@ -89,110 +92,98 @@ export function QuickBooksUnmappedItemsDialog({
     );
   };
 
-  const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button id="accounting-exports-unmapped-cancel" variant="ghost" onClick={onCancel} disabled={saving}>
-        {t('accountingExports.unmapped.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button id="accounting-exports-unmapped-mappings" variant="outline" asChild>
-        <Link href={mappingsHref}>
-          {t('accountingExports.unmapped.actions.goToMappings', { defaultValue: 'Go to QuickBooks mappings' })}
-        </Link>
-      </Button>
-      <Button
-        id="accounting-exports-unmapped-save"
-        type="button"
-        onClick={submit}
-        disabled={saving || !canManageMappings || entities.length === 0 || invalidKeys.size > 0}
-      >
-        {t('accountingExports.unmapped.actions.save', { defaultValue: 'Save mappings and export' })}
-      </Button>
-    </div>
-  );
-
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onCancel}
       title={t('accountingExports.unmapped.title', { defaultValue: 'Unmapped QuickBooks items' })}
       id="accounting-exports-unmapped-dialog"
-      className="max-w-2xl"
-      footer={footer}
+      footer={
+        !canManageMappings || entities.length === 0 ? undefined : (
+          <FormActions
+            id="accounting-exports-unmapped"
+            mode="create"
+            saveLabel={t('accountingExports.unmapped.actions.save', { defaultValue: 'Save mappings and export' })}
+            isSaving={saving}
+            onCancel={onCancel}
+            form="accounting-exports-unmapped-form"
+            extra={<><Button id="accounting-exports-unmapped-mappings" variant="outline" asChild>
+              <Link href={mappingsHref}>
+                {t('accountingExports.unmapped.actions.goToMappings', { defaultValue: 'Go to QuickBooks mappings' })}
+              </Link>
+            </Button></>}
+          />
+        )
+      }
     >
-      <DialogContent>
-        <div className="space-y-block">
-          <p className="text-sm text-muted-foreground">
-            {isDesktop
-              ? t('accountingExports.unmapped.descriptionDesktop', { defaultValue: 'These need a QuickBooks Desktop customer or item before they can be exported. Create them as new entries (the IIF file will add them to QuickBooks Desktop) or link them to an existing QuickBooks entry with the exact same name. Your choices are saved as QuickBooks Desktop mappings, so future exports will not ask again.' })
-              : t('accountingExports.unmapped.descriptionCsv', { defaultValue: 'These have no QuickBooks mapping yet. Export them under the name below (QuickBooks adds new names when you import the CSV) or link them to an existing QuickBooks entry with the exact same name. Your choices are saved as mappings, so future exports will not ask again.' })}
-          </p>
+      <Form id="accounting-exports-unmapped-form" onSubmit={() => void submit()} error={error}>
+        <p className="text-sm text-muted-foreground">
+          {isDesktop
+            ? t('accountingExports.unmapped.descriptionDesktop', { defaultValue: 'These need a QuickBooks Desktop customer or item before they can be exported. Create them as new entries (the IIF file will add them to QuickBooks Desktop) or link them to an existing QuickBooks entry with the exact same name. Your choices are saved as QuickBooks Desktop mappings, so future exports will not ask again.' })
+            : t('accountingExports.unmapped.descriptionCsv', { defaultValue: 'These have no QuickBooks mapping yet. Export them under the name below (QuickBooks adds new names when you import the CSV) or link them to an existing QuickBooks entry with the exact same name. Your choices are saved as mappings, so future exports will not ask again.' })}
+        </p>
 
-          {!canManageMappings ? (
-            <Alert variant="info" id="accounting-exports-unmapped-permission">
-              <AlertDescription>
-                {t('accountingExports.unmapped.permissionNotice', { defaultValue: 'Saving QuickBooks mappings requires the manage-mappings capability. Ask an administrator, or map these items from the QuickBooks settings.' })}
-              </AlertDescription>
-            </Alert>
-          ) : null}
+        {!canManageMappings ? (
+          <Alert variant="info" id="accounting-exports-unmapped-permission">
+            <AlertDescription>
+              {t('accountingExports.unmapped.permissionNotice', { defaultValue: 'Saving QuickBooks mappings requires the manage-mappings capability. Ask an administrator, or map these items from the QuickBooks settings.' })}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-          {error ? (
-            <Alert variant="destructive" id="accounting-exports-unmapped-error">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          <div className="space-y-block">
-            {entities.map((entity) => {
-              const key = rowKey(entity);
-              const row = rows[key] ?? { mode: 'create', name: entity.proposedName };
-              const idBase = `accounting-exports-unmapped-${entity.algaEntityType}-${entity.algaEntityId}`
-                .toLowerCase()
-                .replace(/[^a-z0-9-]+/g, '-');
-              return (
-                <div key={key} className="grid gap-2 rounded-md border p-tile md:grid-cols-[1fr_12rem_1fr]" id={idBase}>
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium" title={entity.algaName}>{entity.algaName}</div>
-                    <div className="text-xs text-muted-foreground">{kindLabel(entity)}</div>
-                    {isDesktop && entity.algaEntityType !== 'client' ? (
-                      <div className="truncate text-xs text-muted-foreground" id={`${idBase}-account`}>
-                        {entity.desktopAccount
-                          ? t('accountingExports.unmapped.postsTo', { defaultValue: 'Posts to {{account}}', account: entity.desktopAccount })
-                          : t('accountingExports.unmapped.postsToDefault', { defaultValue: 'Posts to the default income account' })}
-                      </div>
-                    ) : null}
+        {entities.map((entity) => {
+          const key = rowKey(entity);
+          const row = rows[key] ?? { mode: 'create', name: entity.proposedName };
+          const idBase = `accounting-exports-unmapped-${entity.algaEntityType}-${entity.algaEntityId}`
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, '-');
+          return (
+            <div key={key} className="grid gap-2 rounded-md border p-tile md:grid-cols-[1fr_12rem_1fr]" id={idBase}>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium" title={entity.algaName}>{entity.algaName}</div>
+                <div className="text-xs text-muted-foreground">{kindLabel(entity)}</div>
+                {isDesktop && entity.algaEntityType !== 'client' ? (
+                  <div className="truncate text-xs text-muted-foreground" id={`${idBase}-account`}>
+                    {entity.desktopAccount
+                      ? t('accountingExports.unmapped.postsTo', { defaultValue: 'Posts to {{account}}', account: entity.desktopAccount })
+                      : t('accountingExports.unmapped.postsToDefault', { defaultValue: 'Posts to the default income account' })}
                   </div>
-                  <CustomSelect
-                    id={`${idBase}-mode`}
-                    options={[
-                      { value: 'create', label: t('accountingExports.unmapped.modes.create', { defaultValue: 'Create new' }) },
-                      { value: 'existing', label: t('accountingExports.unmapped.modes.existing', { defaultValue: 'Already in QuickBooks' }) }
-                    ]}
-                    value={row.mode}
-                    onValueChange={(value) =>
-                      setRows((prev) => ({ ...prev, [key]: { ...row, mode: value === 'existing' ? 'existing' : 'create' } }))
-                    }
-                    disabled={saving || !canManageMappings}
-                  />
-                  <Input
-                    id={`${idBase}-name`}
-                    aria-label={t('accountingExports.unmapped.nameAria', { defaultValue: 'QuickBooks name for {{name}}', name: entity.algaName })}
-                    value={row.name}
-                    maxLength={entity.maxNameLength}
-                    hasError={invalidKeys.has(key)}
-                    onChange={(event) => setRows((prev) => ({ ...prev, [key]: { ...row, name: event.target.value } }))}
-                    disabled={saving || !canManageMappings}
-                  />
-                </div>
-              );
-            })}
-          </div>
-          {isDesktop ? (
-            <p className="text-xs text-muted-foreground">
-              {t('accountingExports.unmapped.desktopNote', { defaultValue: 'New products use the item type chosen in the QuickBooks Desktop settings. Choose "Already in QuickBooks" for anything that exists in your company file, so its details are not overwritten.' })}
-            </p>
-          ) : null}
-        </div>
-      </DialogContent>
+                ) : null}
+              </div>
+              <CustomSelect
+                id={`${idBase}-mode`}
+                options={[
+                  { value: 'create', label: t('accountingExports.unmapped.modes.create', { defaultValue: 'Create new' }) },
+                  { value: 'existing', label: t('accountingExports.unmapped.modes.existing', { defaultValue: 'Already in QuickBooks' }) }
+                ]}
+                value={row.mode}
+                onValueChange={(value) =>
+                  setRows((prev) => ({ ...prev, [key]: { ...row, mode: value === 'existing' ? 'existing' : 'create' } }))
+                }
+                disabled={saving || !canManageMappings}
+              />
+              <FormField
+                label={t('accountingExports.unmapped.nameAria', { defaultValue: 'QuickBooks name for {{name}}', name: entity.algaName })}
+                required
+                error={invalidKeys.has(key) ? t('common:form.missing.enterQuickBooksName', { defaultValue: 'Enter a name without tabs, line breaks or quotes.' }) : null}
+              >
+                <Input
+                  id={`${idBase}-name`}
+                  value={row.name}
+                  maxLength={entity.maxNameLength}
+                  onChange={(event) => setRows((prev) => ({ ...prev, [key]: { ...row, name: event.target.value } }))}
+                  disabled={saving || !canManageMappings}
+                />
+              </FormField>
+            </div>
+          );
+        })}
+        {isDesktop ? (
+          <p className="text-xs text-muted-foreground">
+            {t('accountingExports.unmapped.desktopNote', { defaultValue: 'New products use the item type chosen in the QuickBooks Desktop settings. Choose "Already in QuickBooks" for anything that exists in your company file, so its details are not overwritten.' })}
+          </p>
+        ) : null}
+      </Form>
     </Dialog>
   );
 }

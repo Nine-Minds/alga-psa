@@ -119,7 +119,7 @@
   },
   "expireDialog": {
     "title": "Scadi credito",
-    "reasonLabel": "Motivo (facoltativo)",
+    "reasonLabel": "Motivo",
     "reasonPlaceholder": "Spiega perché questo credito sta scadendo...",
     "success": "Credito scaduto",
     "error": "Si è verificato un errore durante la scadenza del credito",
@@ -135,7 +135,7 @@
     "fields": {
       "targetClient": "Al cliente",
       "amount": "Importo",
-      "reason": "Motivo (facoltativo)"
+      "reason": "Motivo"
     },
     "placeholders": {
       "reason": "Perché questo credito viene trasferito?"
@@ -174,8 +174,8 @@
     "fields": {
       "client": "Cliente",
       "amount": "Importo",
-      "description": "Descrizione (facoltativa)",
-      "expirationDate": "Data di scadenza (facoltativa)"
+      "description": "Descrizione",
+      "expirationDate": "Data di scadenza"
     },
     "placeholders": {
       "description": "Motivo del credito",
@@ -191,7 +191,8 @@
       "validAmount": "Inserisci un importo valido",
       "loadClientsFailed": "Impossibile caricare i clienti. Riprova.",
       "submitFailed": "Impossibile aggiungere il credito. Riprova."
-    }
+    },
+    "title": "Nuovo credito"
   },
   "errors": {
     "credit": {

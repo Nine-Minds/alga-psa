@@ -43,12 +43,12 @@
     "expiringSoon": "Vervalt over {{count}} dagen"
   },
   "sell": {
-    "expirationLabel": "Vervaldatum (optioneel)",
+    "expirationLabel": "Vervaldatum",
     "hoursLabel": "Uren",
     "hoursRequired": "Voer het aantal uren in.",
     "invoiceError": "Kan de factuur voor de aankoop van het blok niet maken.",
     "noServices": "Geen services beschikbaar",
-    "notesLabel": "Notities (optioneel)",
+    "notesLabel": "Notities",
     "rateLabel": "Tarief per uur ({{currency}})",
     "rateRequired": "Voer een geldig tarief in.",
     "scopeLabel": "Dekking — services die dit blok dekt (leeg = alle werkzaamheden)",

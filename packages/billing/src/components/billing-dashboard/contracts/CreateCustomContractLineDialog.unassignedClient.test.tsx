@@ -12,7 +12,7 @@
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 vi.mock('@alga-psa/ui/lib', () => ({
@@ -28,7 +28,7 @@ const stableTranslation = {
     String(options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_m, k) => String(options?.[k] ?? '')),
   i18n: { language: 'en' },
 };
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => stableTranslation }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => null, useTranslation: () => stableTranslation }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   getErrorMessage: () => '',
   isActionMessageError: () => false,
@@ -64,6 +64,7 @@ vi.mock('@alga-psa/billing/actions/billingCycleAnchorActions', () => ({
   getClientBillingCycleAnchor: vi.fn(async () => ({ billingCycle: 'monthly', anchor: {} })),
 }));
 
+import { createCustomContractLine } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { CreateCustomContractLineDialog } from './CreateCustomContractLineDialog';
 
 function renderDialog(clientId: string | null) {
@@ -96,7 +97,8 @@ describe('CreateCustomContractLineDialog with no client assigned', () => {
   it('keeps the save refusal, so an unschedulable line is never written', () => {
     const { container } = renderDialog(null);
 
-    expect(container.querySelector('#custom-contract-line-submit')).toBeDisabled();
+    fireEvent.submit(container.querySelector('#custom-contract-line-form')!);
+    expect(createCustomContractLine).not.toHaveBeenCalled();
   });
 
   it('does not blame billing read access when there is no client to permit', () => {

@@ -170,14 +170,14 @@
       "noActiveBucketPlans": "Geen aktiewe urepoelplanne gevind nie."
     },
     "dialog": {
-      "addTitle": "Voeg verbruiksrekord by",
+      "addTitle": "Nuwe verbruiksrekord",
       "editTitle": "Wysig verbruiksrekord",
       "fields": {
         "client": "Kliënt",
         "service": "Diens",
         "quantity": "Hoeveelheid",
         "usageDate": "Verbruiksdatum",
-        "comments": "Opmerkings (opsioneel)",
+        "comments": "Opmerkings",
         "contractLine": "Kontrakreël"
       },
       "servicePlaceholder": "Kies diens"

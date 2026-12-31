@@ -1577,7 +1577,36 @@
     "attention_one": "{{count}} campo requiere atención",
     "attention_many": "{{count}} campos requieren atención",
     "attention_other": "{{count}} campos requieren atención",
-    "helpFor": "Ayuda para {{label}}"
+    "helpFor": "Ayuda para {{label}}",
+    "label": {
+      "servicesAndProducts": "Servicios y productos",
+      "presets": "Preajustes",
+      "reason": "Motivo",
+      "billingModel": "Modelo de facturación"
+    },
+    "missing": {
+      "enterName": "Introduzca un nombre.",
+      "enterDisplayOrder": "Introduzca un orden de visualización.",
+      "selectUser": "Seleccione un usuario.",
+      "enterHourlyCost": "Introduzca un costo por hora.",
+      "selectEffectiveFrom": "Seleccione la fecha de entrada en vigor.",
+      "enterReason": "Introduzca un motivo.",
+      "enterResolutionNote": "Introduzca una nota de resolución.",
+      "enterComment": "Introduzca un comentario.",
+      "enterQuantity": "Introduzca una cantidad.",
+      "selectClient": "Seleccione un cliente.",
+      "enterAmount": "Introduzca un importe.",
+      "enterTaxPercentage": "Introduzca un porcentaje de impuesto.",
+      "selectItem": "Seleccione al menos un elemento.",
+      "selectUnit": "Seleccione una unidad de medida.",
+      "enterQuickBooksName": "Introduzca un nombre sin tabulaciones, saltos de línea ni comillas.",
+      "selectStartDate": "Seleccione una fecha de inicio.",
+      "enterValue": "Introduzca un valor.",
+      "selectService": "Seleccione un servicio.",
+      "confirmOverpayment": "Confirme que el sobrepago es correcto o introduzca un importe menor.",
+      "selectDate": "Seleccione una fecha.",
+      "selectContractLine": "Seleccione una línea de contrato."
+    }
   },
   "pickers": {
     "addNewClient": "Nuevo cliente",

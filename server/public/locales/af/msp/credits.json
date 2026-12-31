@@ -73,8 +73,8 @@
     "fields": {
       "client": "Kliënt",
       "amount": "Bedrag",
-      "description": "Beskrywing (opsioneel)",
-      "expirationDate": "Vervaldatum (opsioneel)"
+      "description": "Beskrywing",
+      "expirationDate": "Vervaldatum"
     },
     "placeholders": {
       "description": "Rede vir die krediet",
@@ -90,7 +90,8 @@
       "validAmount": "Voer ’n geldige bedrag in.",
       "loadClientsFailed": "Kon nie die kliënte laai nie. Probeer weer.",
       "submitFailed": "Kon nie die krediet byvoeg nie. Probeer weer."
-    }
+    },
+    "title": "Nuwe krediet"
   },
   "application": {
     "applyToInvoice": "Pas beskikbare krediete op hierdie faktuur toe.",
@@ -143,7 +144,7 @@
   },
   "expireDialog": {
     "title": "Laat krediet verval",
-    "reasonLabel": "Rede (opsioneel)",
+    "reasonLabel": "Rede",
     "reasonPlaceholder": "Verduidelik waarom u hierdie krediet laat verval...",
     "success": "Die krediet het verval.",
     "error": "Kon nie die krediet laat verval nie.",
@@ -159,7 +160,7 @@
     "fields": {
       "targetClient": "Ontvangende kliënt",
       "amount": "Bedrag",
-      "reason": "Rede (opsioneel)"
+      "reason": "Rede"
     },
     "placeholders": {
       "reason": "Waarom word hierdie krediet oorgedra?"

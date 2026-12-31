@@ -9,12 +9,16 @@ import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { AlertCircle, Pencil, Percent, Power, Unlink } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -385,9 +389,8 @@ function ContractDiscountDialog({
       onClose={onClose}
       title={editing
         ? t('contractDiscounts.dialog.editTitle', { defaultValue: 'Edit discount' })
-        : t('contractDiscounts.dialog.createTitle', { defaultValue: 'Add discount' })}
-      className="max-w-lg"
-      footer={(
+        : t('contractDiscounts.dialog.createTitle', { defaultValue: 'New discount' })}
+      footer={
         <FormActions
           id="contract-discount"
           cancelId="cancel-contract-discount-button"
@@ -395,103 +398,89 @@ function ContractDiscountDialog({
           mode={editing ? 'edit' : 'create'}
           isSaving={isSaving}
           onCancel={onClose}
-          onSave={() => (document.getElementById('contract-discount-form') as HTMLFormElement | null)?.requestSubmit()}
+          form="contract-discount-form"
         />
-      )}
+      }
     >
-      <DialogContent>
-        <form id="contract-discount-form" onSubmit={handleSubmit} className="space-y-field">
-          {error && (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+      <Form id="contract-discount-form" onSubmit={handleSubmit} error={error}>
 
-          <div>
-            <Label htmlFor="contract-discount-name">
-              {t('contractDiscounts.fields.name', { defaultValue: 'Name' })}
-            </Label>
-            <Input
-              id="contract-discount-name"
-              value={form.discount_name}
-              onChange={(e) => update('discount_name', e.target.value)}
-              placeholder={t('contractDiscounts.fields.namePlaceholder', { defaultValue: 'e.g. Loyalty 10%' })}
-              required
+        <FormField
+          label={t('contractDiscounts.fields.name', { defaultValue: 'Name' })}
+          required
+          error={form.discount_name.trim() ? null : t('common:form.missing.enterName', { defaultValue: 'Enter a name.' })}
+        >
+          <Input
+            id="contract-discount-name"
+            value={form.discount_name}
+            onChange={(e) => update('discount_name', e.target.value)}
+            placeholder={t('contractDiscounts.fields.namePlaceholder', { defaultValue: 'e.g. Loyalty 10%' })}
+          />
+        </FormField>
+
+        <FormRow>
+          <FormField label={t('contractDiscounts.fields.type', { defaultValue: 'Type' })}>
+            <CustomSelect
+              id="contract-discount-type"
+              value={form.discount_type}
+              onValueChange={(value) => update('discount_type', value as 'percentage' | 'fixed')}
+              options={[
+                { value: 'percentage', label: t('contractDiscounts.types.percentage', { defaultValue: 'Percentage' }) },
+                { value: 'fixed', label: t('contractDiscounts.types.fixed', { defaultValue: 'Fixed amount' }) },
+              ]}
             />
-          </div>
-
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <Label htmlFor="contract-discount-type">
-                {t('contractDiscounts.fields.type', { defaultValue: 'Type' })}
-              </Label>
-              <CustomSelect
-                id="contract-discount-type"
-                value={form.discount_type}
-                onValueChange={(value) => update('discount_type', value as 'percentage' | 'fixed')}
-                options={[
-                  { value: 'percentage', label: t('contractDiscounts.types.percentage', { defaultValue: 'Percentage' }) },
-                  { value: 'fixed', label: t('contractDiscounts.types.fixed', { defaultValue: 'Fixed amount' }) },
-                ]}
+          </FormField>
+          <FormField
+            label={form.discount_type === 'percentage'
+              ? t('contractDiscounts.fields.percentValue', { defaultValue: 'Percent (0–100)' })
+              : t('contractDiscounts.fields.fixedValue', { defaultValue: 'Amount' })}
+            required
+            error={form.value.trim() ? null : t('common:form.missing.enterValue', { defaultValue: 'Enter a value.' })}
+          >
+            {form.discount_type === 'percentage' ? (
+              <NumericInput
+                id="contract-discount-value"
+                min={0}
+                max={100}
+                value={textToNumber(form.value)}
+                onChange={(value) => update('value', numberToText(value))}
               />
-            </div>
-            <div>
-              <Label htmlFor="contract-discount-value">
-                {form.discount_type === 'percentage'
-                  ? t('contractDiscounts.fields.percentValue', { defaultValue: 'Percent (0–100)' })
-                  : t('contractDiscounts.fields.fixedValue', { defaultValue: 'Amount' })}
-              </Label>
-              {form.discount_type === 'percentage' ? (
-                <NumericInput
-                  id="contract-discount-value"
-                  min={0}
-                  max={100}
-                  value={textToNumber(form.value)}
-                  onChange={(value) => update('value', numberToText(value))}
-                />
-              ) : (
-                <CurrencyInput
-                  id="contract-discount-value"
-                  currencyCode={currencyCode}
-                  min={0}
-                  value={textToNumber(form.value)}
-                  onChange={(value) => update('value', numberToText(value))}
-                />
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <Label htmlFor="contract-discount-start-date">
-                {t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}
-              </Label>
-              <Input
-                id="contract-discount-start-date"
-                type="date"
-                value={form.start_date}
-                onChange={(e) => update('start_date', e.target.value)}
-                required
+            ) : (
+              <CurrencyInput
+                id="contract-discount-value"
+                currencyCode={currencyCode}
+                min={0}
+                value={textToNumber(form.value)}
+                onChange={(value) => update('value', numberToText(value))}
               />
-            </div>
-            <div>
-              <Label htmlFor="contract-discount-end-date">
-                {t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}
-              </Label>
-              <Input
-                id="contract-discount-end-date"
-                type="date"
-                value={form.end_date}
-                onChange={(e) => update('end_date', e.target.value)}
-              />
-            </div>
-          </div>
+            )}
+          </FormField>
+        </FormRow>
 
-          {lines.length > 0 && <div>
-            <Label htmlFor="contract-discount-line">
-              {t('contractDiscounts.fields.line', { defaultValue: 'Contract line' })}
-            </Label>
+        <FormRow>
+          <FormField
+            label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}
+            required
+            error={form.start_date ? null : t('common:form.missing.selectStartDate', { defaultValue: 'Select a start date.' })}
+          >
+            <DatePicker
+              id="contract-discount-start-date"
+              value={dateFromString(form.start_date)}
+              onChange={(date) => update('start_date', dateToString(date))}
+            />
+          </FormField>
+          <FormField label={t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}>
+            <DatePicker
+              id="contract-discount-end-date"
+              value={dateFromString(form.end_date)}
+              onChange={(date) => update('end_date', dateToString(date))} clearable
+            />
+          </FormField>
+        </FormRow>
+
+        {lines.length > 0 && <FormField
+          label={t('contractDiscounts.fields.line', { defaultValue: 'Contract line' })}
+        >
+          <div className="space-y-head">
             <CustomSelect
               id="contract-discount-line"
               value={form.contract_line_id}
@@ -504,76 +493,69 @@ function ContractDiscountDialog({
               options={lines}
               placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })}
             />
-            {editing?.attachment_kind === 'contract' && <p className="text-xs text-muted-foreground">
-              {t('contractDiscounts.dialog.contractAttachmentLineScopeLocked', { defaultValue: 'This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped discount.' })}
-            </p>}
-          </div>}
-
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <Label htmlFor="contract-discount-scope">
-                {t('contractDiscounts.fields.scope', { defaultValue: 'Scope' })}
-              </Label>
-              <CustomSelect
-                id="contract-discount-scope"
-                value={form.scope}
-                onValueChange={(value) => update('scope', value as ContractDiscountScope)}
-                options={[
-                  { value: 'invoice', label: t('contractDiscounts.scopes.invoice', { defaultValue: 'All eligible charges' }) },
-                  { value: 'contract', label: t('contractDiscounts.scopes.contract', { defaultValue: 'This contract' }) },
-                  { value: 'line', label: t('contractDiscounts.scopes.line', { defaultValue: 'A contract line' }) },
-                  { value: 'service', label: t('contractDiscounts.scopes.service', { defaultValue: 'A service' }) },
-                ]}
-              />
-            </div>
-            <div>
-              <Label htmlFor="contract-discount-priority">
-                {t('contractDiscounts.fields.priority', { defaultValue: 'Priority' })}
-              </Label>
-              <NumericInput
-                id="contract-discount-priority"
-                placeholder={t('contractDiscounts.fields.priorityPlaceholder', { defaultValue: 'Optional' })}
-                maxDecimals={0}
-                value={textToNumber(form.priority)}
-                onChange={(value) => update('priority', numberToText(value))}
-              />
-            </div>
+            {editing?.attachment_kind === 'contract' && (
+              <p className="text-xs text-muted-foreground">
+                {t('contractDiscounts.dialog.contractAttachmentLineScopeLocked', { defaultValue: 'This discount is attached to this client contract. To make it line-scoped, detach it and create a line-scoped discount.' }) }
+              </p>
+            )}
           </div>
+        </FormField>}
 
-          {form.scope === 'service' && (
-            <div>
-              <Label htmlFor="contract-discount-service">
-                {t('contractDiscounts.fields.service', { defaultValue: 'Service' })}
-              </Label>
-              <CustomSelect
-                id="contract-discount-service"
-                value={form.scope_service_id}
-                onValueChange={(value) => update('scope_service_id', value)}
-                options={scopedServices}
-                placeholder={t('contractDiscounts.fields.servicePlaceholder', { defaultValue: 'Select a service' })}
-              />
-            </div>
-          )}
-
-          {form.scope === 'line' && (
-            <div>
-              <Label htmlFor="contract-discount-line">{t('contractDiscounts.fields.line', { defaultValue: 'Contract line' })}</Label>
-              <CustomSelect id="contract-discount-line" value={form.contract_line_id} onValueChange={(value) => update('contract_line_id', value)} options={lines} placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })} />
-            </div>
-          )}
-
-          <div className="flex items-center justify-between border-t pt-field">
-            <Label htmlFor="contract-discount-active">
-              {t('contractDiscounts.fields.active', { defaultValue: 'Active' })}
-            </Label>
-            <Switch
-              id="contract-discount-active"
-              checked={form.is_active}
-              onCheckedChange={(checked) => update('is_active', checked)}
+        <FormRow>
+          <FormField label={t('contractDiscounts.fields.scope', { defaultValue: 'Scope' })}>
+            <CustomSelect
+              id="contract-discount-scope"
+              value={form.scope}
+              onValueChange={(value) => update('scope', value as ContractDiscountScope)}
+              options={[
+                { value: 'invoice', label: t('contractDiscounts.scopes.invoice', { defaultValue: 'All eligible charges' }) },
+                { value: 'contract', label: t('contractDiscounts.scopes.contract', { defaultValue: 'This contract' }) },
+                { value: 'line', label: t('contractDiscounts.scopes.line', { defaultValue: 'A contract line' }) },
+                { value: 'service', label: t('contractDiscounts.scopes.service', { defaultValue: 'A service' }) },
+              ]}
             />
-          </div>
-        </form>
-      </DialogContent>
+          </FormField>
+          <FormField label={t('contractDiscounts.fields.priority', { defaultValue: 'Priority' })}>
+            <NumericInput
+              id="contract-discount-priority"
+              placeholder={t('contractDiscounts.fields.priorityPlaceholder', { defaultValue: 'Optional' })}
+              maxDecimals={0}
+              value={textToNumber(form.priority)}
+              onChange={(value) => update('priority', numberToText(value))}
+            />
+          </FormField>
+        </FormRow>
+
+        {form.scope === 'service' && (
+          <FormField
+            label={t('contractDiscounts.fields.service', { defaultValue: 'Service' })}
+            required
+            error={form.scope_service_id ? null : t('common:form.missing.selectService', { defaultValue: 'Select a service.' })}
+          >
+            <CustomSelect
+              id="contract-discount-service"
+              value={form.scope_service_id}
+              onValueChange={(value) => update('scope_service_id', value)}
+              options={scopedServices}
+              placeholder={t('contractDiscounts.fields.servicePlaceholder', { defaultValue: 'Select a service' })}
+            />
+          </FormField>
+        )}
+
+        {form.scope === 'line' && (
+          <FormField label={t('contractDiscounts.fields.line', { defaultValue: 'Contract line' })}>
+            <CustomSelect id="contract-discount-line" value={form.contract_line_id} onValueChange={(value) => update('contract_line_id', value)} options={lines} placeholder={t('contractDiscounts.fields.linePlaceholder', { defaultValue: 'Optional: keep this discount line-scoped' })} />
+          </FormField>
+        )}
+
+        <FormField layout="inline" label={t('contractDiscounts.fields.active', { defaultValue: 'Active' })}>
+          <Switch
+            id="contract-discount-active"
+            checked={form.is_active}
+            onCheckedChange={(checked) => update('is_active', checked)}
+          />
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

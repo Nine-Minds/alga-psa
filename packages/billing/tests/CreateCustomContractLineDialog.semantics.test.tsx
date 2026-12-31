@@ -124,7 +124,6 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     let resolveSchedule!: (schedule: unknown) => void;
     actionMocks.getSchedule.mockReturnValue(new Promise(resolve => { resolveSchedule = resolve; }));
     open('Fixed');
-    expect((document.getElementById('custom-contract-line-submit') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.submit(document.getElementById('custom-contract-line-form')!);
     expect(actionMocks.createCustomContractLine).not.toHaveBeenCalled();
     await act(async () => resolveSchedule({ billingCycle: 'quarterly', anchor: {} }));
@@ -141,7 +140,6 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     actionMocks.getSchedule.mockReturnValue(new Promise(resolve => { resolveSchedule = resolve; }));
     rerender(<CreateCustomContractLineDialog isOpen clientId="client-2" {...props} />);
     expect(screen.queryByText("Lines follow the client's billing schedule (monthly).")).toBeNull();
-    expect((document.getElementById('custom-contract-line-submit') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.submit(document.getElementById('custom-contract-line-form')!);
     expect(actionMocks.createCustomContractLine).not.toHaveBeenCalled();
     await act(async () => resolveSchedule({ billingCycle: 'quarterly', anchor: {} }));
@@ -153,7 +151,6 @@ describe('custom contract line semantic authoring in the active dialog', () => {
     else actionMocks.getSchedule.mockResolvedValue({ permissionError: 'Permission denied' });
     open('Fixed');
     expect(await screen.findByText(/billing schedule could not be read/)).toBeTruthy();
-    expect((document.getElementById('custom-contract-line-submit') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.submit(document.getElementById('custom-contract-line-form')!);
     expect(actionMocks.createCustomContractLine).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Contract anniversary'));

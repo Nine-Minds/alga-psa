@@ -174,7 +174,7 @@
       "additionalEmails": "Dodatkowe adresy e-mail (oddzielone przecinkami)",
       "clientNotes": "Uwagi dla klienta",
       "createFromTemplate": "Utwórz z szablonu",
-      "messageOptional": "Wiadomość (opcjonalnie)",
+      "messageOptional": "Wiadomość",
       "quoteLayoutHelp": "Wybierz układ PDF dla tej wyceny. Pozostaw puste, aby użyć domyślnego.",
       "recipients": "Odbiorcy"
     },
@@ -198,7 +198,7 @@
       "approval": {
         "approveDescription": "Zatwierdź tę wycenę, aby mogła zostać wysłana do klienta.",
         "approveTitle": "Zatwierdź wycenę",
-        "approveComment": "Komentarz (opcjonalnie)",
+        "approveComment": "Komentarz",
         "approveCommentPlaceholder": "Dodaj opcjonalną notatkę...",
         "changesDescription": "Zwróć tę wycenę do wersji roboczej z żądanymi zmianami.",
         "changesTitle": "Poproś o zmiany",
@@ -221,7 +221,7 @@
       "markAccepted": {
         "title": "Oznacz wycenę jako zaakceptowaną",
         "description": "Zapisz, że klient zaakceptował tę wycenę poza portalem klienta (na przykład telefonicznie lub e-mailem). Wycena przechodzi do stanu Zaakceptowana i można ją przekształcić jak każdą zaakceptowaną wycenę. Zapisywane są Twoje imię i nazwisko oraz czas.",
-        "note": "Notatka (opcjonalnie)",
+        "note": "Notatka",
         "notePlaceholder": "Na przykład: zaakceptowana e-mailem trzeciego"
       }
     },

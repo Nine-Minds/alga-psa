@@ -4,9 +4,10 @@ import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput, formatNumericValue, parseNumericValue } from '@alga-psa/ui/components/NumericInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyPicker } from '@alga-psa/ui/components/CurrencyPicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { supportedCurrencyCodes, minorUnitsToDecimalText, formatExactCurrencyFromMinorUnits } from '@alga-psa/core';
 import { changeTaxCapCurrency, type TaxCapDraft, type TaxCapValue } from './taxCapForm';
 
@@ -20,10 +21,11 @@ export function TaxCapReadout({ rate, compact = false }: { rate: TaxCapValue & {
   </div>;
 }
 
-export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
+export function TaxCapFields({ draft, onChange, error, currencyError, composite, disabled }: {
   draft: TaxCapDraft;
   onChange: (draft: TaxCapDraft) => void;
   error?: string | null;
+  currencyError?: string | null;
   composite?: boolean;
   disabled?: boolean;
 }) {
@@ -36,8 +38,6 @@ export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
     id: 'tax-rate-cap-field',
     value: Number.isNaN(amount) ? undefined : amount,
     disabled: disabled || legacy,
-    'aria-invalid': Boolean(error),
-    'aria-describedby': 'tax-rate-cap-hint tax-rate-cap-error',
     // Kept as text in the reader's own notation: saving parses it exactly and refuses extra decimals.
     onChange: (value: number | undefined) => onChange({
       ...draft,
@@ -47,20 +47,21 @@ export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
     }),
   };
   return <div className="space-y-field">
-    <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
-      <div role="group" aria-describedby="tax-rate-cap-error" aria-invalid={Boolean(error && !draft.currency)}>
-        <Label htmlFor="tax-rate-currency-field">{t('taxRates.cap.currency')}</Label>
+    <FormRow>
+      <FormField label={t('taxRates.cap.currency')} error={currencyError}>
         <CurrencyPicker id="tax-rate-currency-field" value={draft.currency || 'all'} options={currencyOptions}
           disabled={disabled} onValueChange={currency => onChange(changeTaxCapCurrency(draft, currency === 'all' ? '' : currency))} />
-      </div>
-      <div>
-        <Label htmlFor="tax-rate-cap-field">{draft.currency ? t('taxRates.cap.label', { currencyCode: draft.currency }) : t('taxRates.cap.title')} <span className="font-normal text-muted-foreground">{t('taxRates.cap.optional')}</span></Label>
+      </FormField>
+      <FormField
+        label={draft.currency ? t('taxRates.cap.label', { currencyCode: draft.currency }) : t('taxRates.cap.title')}
+        error={error}
+      >
         {draft.currency
           ? <CurrencyInput {...amountField} currencyCode={draft.currency} />
           : <NumericInput {...amountField} maxDecimals={20} />}
-      </div>
-    </div>
-    {draft.currency && <p className="text-sm text-muted-foreground">{t('taxRates.cap.applicability', { currencyCode: draft.currency })}</p>}
+      </FormField>
+    </FormRow>
+          {draft.currency && <p className="text-sm text-muted-foreground">{t('taxRates.cap.applicability', { currencyCode: draft.currency })}</p>}
     {legacy && <div className="space-y-2 text-sm">
       <TaxCapReadout rate={draft.original} />
       <p className="text-muted-foreground">{t('taxRates.cap.legacyHelp')}</p>
@@ -76,7 +77,6 @@ export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
     </div>
     {draft.needsReentry && <p className="text-sm text-muted-foreground">{t('taxRates.cap.reenter')}</p>}
     {composite && <p className="text-sm font-medium">{t('taxRates.cap.composite')}</p>}
-    <p id="tax-rate-cap-error" role={error ? 'alert' : undefined} className="text-sm text-destructive">{error}</p>
     <Button id="clear-tax-rate-cap-button" type="button" variant="outline" disabled={disabled}
       onClick={() => onChange({ ...draft, text: '', touched: true, needsReentry: false })}>{t('taxRates.cap.clear')}</Button>
     <details className="text-sm">

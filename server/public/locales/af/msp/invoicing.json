@@ -549,6 +549,12 @@
     "unknownService": "Faktureerbare item",
     "errors": {
       "ticketNotFound": "Dié ondersteuningskaartjie bestaan nie meer nie."
+    },
+    "sections": {
+      "billableTime": "Tydinskrywings op hierdie kaartjie wat nog nie op ’n faktuur is nie.",
+      "fixedFeeServices": "Dienste met een vaste prys wat by hierdie kaartjie gevoeg is.",
+      "products": "Produkte wat by hierdie kaartjie gevoeg is en nog nie op ’n faktuur is nie.",
+      "existingInvoices": "Fakture wat reeds items van hierdie kaartjie bevat."
     }
   },
   "draftsTab": {

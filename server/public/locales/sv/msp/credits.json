@@ -73,8 +73,8 @@
     "fields": {
       "client": "Kund",
       "amount": "Belopp",
-      "description": "Beskrivning (valfri)",
-      "expirationDate": "Utgångsdatum (valfritt)"
+      "description": "Beskrivning",
+      "expirationDate": "Utgångsdatum"
     },
     "placeholders": {
       "description": "Orsak till tillgodohavandet",
@@ -90,7 +90,8 @@
       "validAmount": "Ange ett giltigt belopp",
       "loadClientsFailed": "Det gick inte att läsa in kunder. Försök igen.",
       "submitFailed": "Det gick inte att lägga till tillgodohavandet. Försök igen."
-    }
+    },
+    "title": "Nytt tillgodohavande"
   },
   "application": {
     "applyToInvoice": "Använd tillgängliga tillgodohavanden på denna faktura",
@@ -143,7 +144,7 @@
   },
   "expireDialog": {
     "title": "Låt tillgodohavandet löpa ut",
-    "reasonLabel": "Orsak (valfri)",
+    "reasonLabel": "Orsak",
     "reasonPlaceholder": "Förklara varför detta tillgodohavande ska löpa ut…",
     "success": "Tillgodohavandet har löpt ut",
     "error": "Det gick inte att låta tillgodohavandet löpa ut",
@@ -159,7 +160,7 @@
     "fields": {
       "targetClient": "Till kund",
       "amount": "Belopp",
-      "reason": "Orsak (valfri)"
+      "reason": "Orsak"
     },
     "placeholders": {
       "reason": "Varför överförs detta tillgodohavande?"

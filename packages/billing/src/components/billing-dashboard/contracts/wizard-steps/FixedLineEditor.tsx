@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import type { ContractWizardFixedLine } from '@alga-psa/types';
-import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -11,7 +10,8 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import { X, Package, HelpCircle, Coins } from 'lucide-react';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { X, HelpCircle } from 'lucide-react';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
@@ -288,10 +288,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       className="space-y-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
     >
       <div className="flex items-end gap-field">
-        <div className="flex-1 space-y-label">
-          <Label htmlFor={`${idPrefix}-name`} className="text-sm">
-            {t('wizard.fixedLines.nameLabel', { defaultValue: 'Line name (optional)' })}
-          </Label>
+        <FormField label={t('wizard.fixedLines.nameLabel', { defaultValue: 'Line name' })}>
           <Input
             id={`${idPrefix}-name`}
             value={line.contract_line_name ?? ''}
@@ -301,11 +298,10 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               number: index + 1,
             })}
           />
-        </div>
-        <div className="flex-1 space-y-label">
-          <Label htmlFor={`${idPrefix}-invoice-title`} className="text-sm">
-            {t('wizard.fixedLines.invoiceTitleLabel', { defaultValue: 'Invoice title (optional)' })}
-          </Label>
+        </FormField>
+        <FormField
+          label={t('wizard.fixedLines.invoiceTitleLabel', { defaultValue: 'Invoice title' })}
+        >
           <Input
             id={`${idPrefix}-invoice-title`}
             value={line.invoice_line_description ?? ''}
@@ -314,11 +310,10 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               defaultValue: 'Defaults to the line name',
             })}
           />
-        </div>
-        <div className="flex-1 space-y-label">
-          <Label htmlFor={`${idPrefix}-invoice-subtitle`} className="text-sm">
-            {t('wizard.fixedLines.invoiceSubtitleLabel', { defaultValue: 'Invoice subtitle (optional)' })}
-          </Label>
+        </FormField>
+        <FormField
+          label={t('wizard.fixedLines.invoiceSubtitleLabel', { defaultValue: 'Invoice subtitle' })}
+        >
           <Input
             id={`${idPrefix}-invoice-subtitle`}
             value={line.invoice_line_subtitle ?? ''}
@@ -327,7 +322,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               defaultValue: 'e.g. Managed endpoint and backup services',
             })}
           />
-        </div>
+        </FormField>
         <Button
           id={`remove-fixed-line-${index}`}
           type="button"
@@ -353,16 +348,20 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       )}
 
       {showBaseRate && (
-        <div className="space-y-label">
-          <Label htmlFor={`${idPrefix}-base-rate`} className="flex items-center gap-toolbar">
-            <Coins className="h-4 w-4" />
-            {t('wizardFixed.baseRate.label', { defaultValue: 'Recurring base rate' })} *
-            {followsClientSchedule ? (
-              <span className="font-normal text-xs text-[rgb(var(--color-text-400))]">
-                {clientPeriodRateLabel}
-              </span>
-            ) : null}
-          </Label>
+        <FormField
+          label={followsClientSchedule
+            ? `${t('wizardFixed.baseRate.label', { defaultValue: 'Recurring base rate' })} ${clientPeriodRateLabel}`
+            : t('wizardFixed.baseRate.label', { defaultValue: 'Recurring base rate' })}
+          required
+          help={unitServices.length > 0
+            ? t('wizardFixed.baseRate.hintWithUnits', {
+              defaultValue:
+                'Total recurring fee for the bundle services. Recurring seats/units bill quantity × unit rate separately and are not part of this rate.',
+            })
+            : t('wizardFixed.baseRate.hint', {
+              defaultValue: 'Total recurring fee for all fixed services combined.',
+            })}
+        >
           <CurrencyInput
             id={`${idPrefix}-base-rate`}
             currencyCode={contract.currency_code}
@@ -377,17 +376,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
             }}
             onBlur={() => setBaseRateIsEdited(false)}
           />
-          <p className="text-xs text-[rgb(var(--color-text-400))]">
-            {unitServices.length > 0
-              ? t('wizardFixed.baseRate.hintWithUnits', {
-                  defaultValue:
-                    'Total recurring fee for the bundle services. Recurring seats/units bill quantity × unit rate separately and are not part of this rate.',
-                })
-              : t('wizardFixed.baseRate.hint', {
-                  defaultValue: 'Total recurring fee for all fixed services combined.',
-                })}
-          </p>
-        </div>
+        </FormField>
       )}
 
       {line.services.length > 0 && (
@@ -410,110 +399,107 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
         </div>
       )}
 
-      <div className="space-y-field">
-        <Label className="flex items-center gap-toolbar">
-          <Package className="h-4 w-4" />
-          {t('wizardFixed.services.label', { defaultValue: 'Services' })}
-        </Label>
-
-        {line.services.map((service, serviceIndex) => (
-          <div
-            key={serviceIndex}
-            className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-white"
-          >
-            <div className="flex-1 space-y-field">
-              <div className="space-y-label">
-                <Label htmlFor={`${idPrefix}-service-select-${serviceIndex}`} className="text-sm">
-                  {t('wizardFixed.services.serviceItemLabel', {
+      <FormField label={t('wizardFixed.services.label', { defaultValue: 'Services' })}>
+        <div className="space-y-head">
+          {line.services.map((service, serviceIndex) => (
+            <div
+              key={serviceIndex}
+              className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-white"
+            >
+              <div className="flex-1 space-y-field">
+                <FormField
+                  label={t('wizardFixed.services.serviceItemLabel', {
                     defaultValue: 'Service {{index}}',
                     index: serviceIndex + 1,
                   })}
-                </Label>
-                <ServiceCatalogPicker
-                  id={`${idPrefix}-service-select-${serviceIndex}`}
-                  value={service.service_id}
-                  selectedLabel={service.service_name}
-                  onSelect={(item) => handleServiceChange(serviceIndex, item)}
-                  itemKinds={['service']}
+                >
+                  <div className="space-y-head">
+                    <ServiceCatalogPicker
+                      id={`${idPrefix}-service-select-${serviceIndex}`}
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => handleServiceChange(serviceIndex, item)}
+                      itemKinds={['service']}
+                      currencyCode={contract.currency_code}
+                      placeholder={t('wizardFixed.services.selectServicePlaceholder', {
+                        defaultValue: 'Select a service',
+                      })}
+                    />
+                    {service.resolved_rate_source === 'catalog-default' &&
+                      service.resolved_rate !== null &&
+                      service.resolved_rate !== undefined && (
+                        <p className="text-xs text-muted-foreground">
+                          {t('wizardFixed.services.catalogDefaultHint', {
+                            defaultValue: 'No {{currency}} catalog price; using the catalog default rate.',
+                            currency: contract.currency_code,
+                          })
+                          }
+                        </p>
+                      )}
+                  </div>
+                </FormField>
+
+                <FormField
+                  label={isUnitFixedService(service)
+                    ? t('wizardFixed.services.recurringQuantityLabel', { defaultValue: 'Recurring quantity' })
+                    : t('wizardFixed.services.allocationQuantityLabel', { defaultValue: 'Allocation quantity' })}
+                >
+                  <NumericInput
+                    id={`${idPrefix}-quantity-${serviceIndex}`}
+                    min={isUnitFixedService(service) ? 0 : 1}
+                    className="w-24"
+                    maxDecimals={0}
+                    value={service.quantity}
+                    onChange={(quantity) => {
+                      // An emptied field changes nothing; the quantity comes back when it is left.
+                      if (quantity !== undefined) handleQuantityChange(serviceIndex, quantity);
+                    }}
+                  />
+                </FormField>
+
+                <FixedServiceConfigPanel
+                  idPrefix={`wizard-fixed-${index}-${serviceIndex}-`}
                   currencyCode={contract.currency_code}
-                  placeholder={t('wizardFixed.services.selectServicePlaceholder', {
-                    defaultValue: 'Select a service',
-                  })}
+                  configuration={{ pricing_basis: service.pricing_basis, base_rate: service.unit_rate }}
+                  quantity={service.quantity}
+                  planFixedConfig={{ enable_proration: line.enable_proration }}
+                  onConfigurationChange={(updates) => handleConfigurationChange(serviceIndex, updates)}
+                  onPlanFixedConfigChange={() => undefined}
+                  hideProration
                 />
-                {service.resolved_rate_source === 'catalog-default' &&
-                service.resolved_rate !== null &&
-                service.resolved_rate !== undefined ? (
-                  <p className="text-xs text-[rgb(var(--color-text-400))]">
-                    {t('wizardFixed.services.catalogDefaultHint', {
-                      defaultValue: 'No {{currency}} catalog price; using the catalog default rate.',
+
+                {isUnitFixedService(service) && service.service_id && catalogRates[service.service_id] === null && (
+                  <p className="text-xs text-amber-700" id={`${idPrefix}-no-catalog-price-${serviceIndex}`}>
+                    {t('wizardFixed.services.noCurrencyPrice', {
+                      defaultValue: 'No {{currency}} price in the catalog. Enter a unit rate.',
                       currency: contract.currency_code,
                     })}
                   </p>
-                ) : null}
+                )}
               </div>
 
-              <div className="space-y-label">
-                <Label htmlFor={`${idPrefix}-quantity-${serviceIndex}`} className="text-sm">
-                  {isUnitFixedService(service)
-                    ? t('wizardFixed.services.recurringQuantityLabel', { defaultValue: 'Recurring quantity' })
-                    : t('wizardFixed.services.allocationQuantityLabel', { defaultValue: 'Allocation quantity' })}
-                </Label>
-                <NumericInput
-                  id={`${idPrefix}-quantity-${serviceIndex}`}
-                  min={isUnitFixedService(service) ? 0 : 1}
-                  className="w-24"
-                  maxDecimals={0}
-                  value={service.quantity}
-                  onChange={(quantity) => {
-                    // An emptied field changes nothing; the quantity comes back when it is left.
-                    if (quantity !== undefined) handleQuantityChange(serviceIndex, quantity);
-                  }}
-                />
-              </div>
-
-              <FixedServiceConfigPanel
-                idPrefix={`wizard-fixed-${index}-${serviceIndex}-`}
-                currencyCode={contract.currency_code}
-                configuration={{ pricing_basis: service.pricing_basis, base_rate: service.unit_rate }}
-                quantity={service.quantity}
-                planFixedConfig={{ enable_proration: line.enable_proration }}
-                onConfigurationChange={(updates) => handleConfigurationChange(serviceIndex, updates)}
-                onPlanFixedConfigChange={() => undefined}
-                hideProration
-              />
-
-              {isUnitFixedService(service) && service.service_id && catalogRates[service.service_id] === null && (
-                <p className="text-xs text-amber-700" id={`${idPrefix}-no-catalog-price-${serviceIndex}`}>
-                  {t('wizardFixed.services.noCurrencyPrice', {
-                    defaultValue: 'No {{currency}} price in the catalog. Enter a unit rate.',
-                    currency: contract.currency_code,
-                  })}
-                </p>
-              )}
+              <Button
+                id={`${idPrefix}-remove-service-${serviceIndex}`}
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleRemoveService(serviceIndex)}
+                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              >
+                <X className="h-4 w-4" />
+              </Button>
             </div>
-
-            <Button
-              id={`${idPrefix}-remove-service-${serviceIndex}`}
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => handleRemoveService(serviceIndex)}
-              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-
-        <CreateButton
-          id={`${idPrefix}-add-service-button`}
-          type="button"
-          variant="outline"
-          onClick={handleAddService}
-          className="w-full"
-          label={t('wizardFixed.services.addService', { defaultValue: 'Add service' })}
-        />
-      </div>
+          ))}
+          <CreateButton
+            id={`${idPrefix}-add-service-button`}
+            type="button"
+            variant="outline"
+            onClick={handleAddService}
+            className="w-full"
+            label={t('wizardFixed.services.addService', { defaultValue: 'Add service' })}
+          />
+        </div>
+      </FormField>
 
       {(line.services.length > 0 || servicelessWarning) && !followsClientSchedule && (
         <BillingFrequencyOverrideSelect
@@ -525,10 +511,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       )}
 
       {(line.services.length > 0 || servicelessWarning) && (
-        <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-billing-timing`} className="text-sm">
-            {t('wizardFixed.billingTimingLabel', { defaultValue: 'Billing timing' })}
-          </Label>
+        <FormField label={t('wizardFixed.billingTimingLabel', { defaultValue: 'Billing timing' })}>
           <BillingTimingField
             id={`${idPrefix}-billing-timing`}
             lineType="Fixed"
@@ -539,7 +522,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
             onInherit={() => updateLine({ billing_timing: undefined })}
             hideHelp
           />
-        </div>
+        </FormField>
       )}
 
       <ArrearsFirstInvoiceHint

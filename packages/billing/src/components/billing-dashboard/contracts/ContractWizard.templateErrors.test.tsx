@@ -5,11 +5,18 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import { useFormFieldControl as nameField } from '@alga-psa/ui/components/FormFieldContext';
 
 const mocks = vi.hoisted(() => ({
   createClientContractFromWizard: vi.fn(),
   getView: vi.fn(),
 }));
+
+/** A mocked control names itself to its field, as the real one does. */
+const fieldId = (id: string) => {
+  nameField(id);
+  return id;
+};
 
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 vi.mock('@product/billing/entry', () => ({ ContractDraftSimulator: () => null }));
@@ -61,7 +68,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
     placeholder?: string;
     disabled?: boolean;
   }) => (
-    <select id={id} value={value ?? ''} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}>
+    <select id={fieldId(id)} value={value ?? ''} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}>
       {placeholder && <option value="">{placeholder}</option>}
       {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>

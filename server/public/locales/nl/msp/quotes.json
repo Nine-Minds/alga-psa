@@ -174,7 +174,7 @@
       "additionalEmails": "Extra e-mailadressen (door komma's gescheiden)",
       "clientNotes": "Opmerkingen voor de klant",
       "createFromTemplate": "Maken vanuit sjabloon",
-      "messageOptional": "Bericht (optioneel)",
+      "messageOptional": "Bericht",
       "quoteLayoutHelp": "Kies welke lay-out u wilt gebruiken voor de PDF van deze offerte. Laat leeg om de standaard te gebruiken.",
       "recipients": "Ontvangers"
     },
@@ -198,7 +198,7 @@
       "approval": {
         "approveDescription": "Keur deze offerte goed zodat deze naar de klant kan worden verzonden.",
         "approveTitle": "Offerte goedkeuren",
-        "approveComment": "Opmerking (optioneel)",
+        "approveComment": "Opmerking",
         "approveCommentPlaceholder": "Voeg een optionele opmerking toe...",
         "changesDescription": "Stuur deze offerte terug naar concept met de gevraagde wijzigingen.",
         "changesTitle": "Wijzigingen aanvragen",
@@ -221,7 +221,7 @@
       "markAccepted": {
         "title": "Offerte markeren als geaccepteerd",
         "description": "Leg vast dat de klant deze offerte buiten het klantenportaal heeft geaccepteerd (bijvoorbeeld telefonisch of per e-mail). De offerte gaat naar Geaccepteerd en kan worden omgezet zoals elke geaccepteerde offerte. Uw naam en de tijd worden vastgelegd.",
-        "note": "Notitie (optioneel)",
+        "note": "Notitie",
         "notePlaceholder": "Bijvoorbeeld: op de 3e per e-mail geaccepteerd"
       }
     },

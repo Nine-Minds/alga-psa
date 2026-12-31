@@ -1764,12 +1764,12 @@
       "deposit": "Tratamiento del anticipo",
       "depositCredit": "Aplicar como crédito",
       "depositDeduct": "Deducir de la factura final",
-      "cap": "Límite presupuestario (opcional)",
+      "cap": "Límite presupuestario",
       "noCap": "Sin límite",
       "invoiceMode": "Facturación",
       "standalone": "Facturas de proyecto independientes",
       "recurring": "Incluir en la factura recurrente del cliente",
-      "contract": "Vincular un contrato (opcional)",
+      "contract": "Vincular un contrato",
       "noContract": "Sin contrato",
       "enabling": "Habilitando...",
       "enabled": "Facturación del proyecto habilitada",
@@ -1827,7 +1827,7 @@
       "totalRecalculated": "Total del proyecto actualizado a partir del calendario"
     },
     "entry": {
-      "addTitle": "Añadir hito o anticipo",
+      "addTitle": "Nuevo hito o anticipo",
       "editTitle": "Editar entrada del calendario",
       "description": "Descripción",
       "descriptionPlaceholder": "p. ej., análisis completado",

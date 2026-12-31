@@ -179,7 +179,36 @@
     "useCustomValue": "Gebruik “{{value}}”",
     "attention_one": "{{count}} veld verg aandag",
     "attention_other": "{{count}} velde verg aandag",
-    "helpFor": "Hulp vir {{label}}"
+    "helpFor": "Hulp vir {{label}}",
+    "label": {
+      "servicesAndProducts": "Dienste en produkte",
+      "presets": "Voorafinstellings",
+      "reason": "Rede",
+      "billingModel": "Faktureringsmodel"
+    },
+    "missing": {
+      "enterName": "Voer ’n naam in.",
+      "enterDisplayOrder": "Voer ’n vertoonvolgorde in.",
+      "selectUser": "Kies ’n gebruiker.",
+      "enterHourlyCost": "Voer ’n uurkoste in.",
+      "selectEffectiveFrom": "Kies die datum waarop dit in werking tree.",
+      "enterReason": "Voer ’n rede in.",
+      "enterResolutionNote": "Voer ’n oplossingsnota in.",
+      "enterComment": "Voer ’n opmerking in.",
+      "enterQuantity": "Voer ’n hoeveelheid in.",
+      "selectClient": "Kies ’n kliënt.",
+      "enterAmount": "Voer ’n bedrag in.",
+      "enterTaxPercentage": "Voer ’n belastingpersentasie in.",
+      "selectItem": "Kies ten minste een item.",
+      "selectUnit": "Kies ’n maateenheid.",
+      "enterQuickBooksName": "Voer ’n naam sonder keepspasies, reëlbreuke of aanhalingstekens in.",
+      "selectStartDate": "Kies ’n begindatum.",
+      "enterValue": "Voer ’n waarde in.",
+      "selectService": "Kies ’n diens.",
+      "confirmOverpayment": "Bevestig dat die oorbetaling reg is, of voer ’n kleiner bedrag in.",
+      "selectDate": "Kies ’n datum.",
+      "selectContractLine": "Kies ’n kontrakreël."
+    }
   },
   "pickers": {
     "addNewClient": "Nuwe kliënt",

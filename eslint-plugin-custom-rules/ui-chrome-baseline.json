@@ -1162,9 +1162,6 @@
     "ui-settings-group": 1,
     "ui-settings-spacing": 13
   },
-  "packages/billing/src/components/accounting/ErroredSyncOpsDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/billing/src/components/accounting/QboCustomerMappingPanel.tsx": {
     "ui-page-spacing": 15,
     "ui-raw-button": 1
@@ -1180,7 +1177,7 @@
     "ui-settings-spacing": 7
   },
   "packages/billing/src/components/billing-dashboard/AutomaticInvoices.tsx": {
-    "ui-dialog-footer": 2,
+    "ui-dialog-footer": 1,
     "ui-dialog-heading": 6,
     "ui-error-text": 1,
     "ui-overlay-spacing": 27,
@@ -1196,10 +1193,7 @@
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/ContractLineDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 6,
     "ui-overlay-spacing": 2,
-    "ui-page-spacing": 3,
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/CreditApplicationUI.tsx": {
@@ -1210,11 +1204,6 @@
   "packages/billing/src/components/billing-dashboard/CreditExpirationInfo.tsx": {
     "ui-error-text": 1,
     "ui-page-spacing": 2
-  },
-  "packages/billing/src/components/billing-dashboard/EditContractLineServiceQuantityDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 2,
-    "ui-overlay-spacing": 2
   },
   "packages/billing/src/components/billing-dashboard/FixedContractLinePresetServicesList.tsx": {
     "ui-create-button": 1,
@@ -1276,36 +1265,19 @@
     "ui-raw-label": 3
   },
   "packages/billing/src/components/billing-dashboard/TaxCapFields.tsx": {
-    "ui-error-text": 1,
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/UnresolvedChargeReview.tsx": {
     "ui-page-spacing": 1
   },
-  "packages/billing/src/components/billing-dashboard/UsageTracking.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-list-spacing": 3,
-    "ui-raw-label": 1,
-    "ui-required-mark": 1
-  },
   "packages/billing/src/components/billing-dashboard/accounting/AccountingExportsTab.tsx": {
-    "ui-dialog-footer": 2,
     "ui-list-spacing": 3
   },
   "packages/billing/src/components/billing-dashboard/accounting/QuickBooksUnmappedItemsDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1
-  },
-  "packages/billing/src/components/billing-dashboard/contract-lines/ContractLineServiceForm.tsx": {
-    "ui-native-date": 1,
-    "ui-raw-label": 1
   },
   "packages/billing/src/components/billing-dashboard/contract-lines/ContractLineTypeSelector.tsx": {
     "ui-page-spacing": 3,
-    "ui-raw-label": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contract-lines/EditContractLineServiceQuantityDialog.tsx": {
-    "ui-error-text": 1,
     "ui-raw-label": 2
   },
   "packages/billing/src/components/billing-dashboard/contract-lines/GenericContractLineServicesList.tsx": {
@@ -1329,16 +1301,12 @@
     "ui-page-spacing": 4,
     "ui-required-mark": 3
   },
-  "packages/billing/src/components/billing-dashboard/contract-lines/TemplateLineServiceForm.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/billing/src/components/billing-dashboard/contract-lines/UsageContractLinePresetServicesList.tsx": {
     "ui-create-button": 1,
     "ui-page-spacing": 3,
     "ui-raw-label": 2
   },
   "packages/billing/src/components/billing-dashboard/contracts/AddContractLinesDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 3
   },
   "packages/billing/src/components/billing-dashboard/contracts/BillingFrequencyOverrideSelect.tsx": {
@@ -1351,13 +1319,10 @@
   "packages/billing/src/components/billing-dashboard/contracts/BillingTimingField.tsx": {
     "ui-page-spacing": 1
   },
-  "packages/billing/src/components/billing-dashboard/contracts/BucketOverlayFields.tsx": {
-    "ui-page-spacing": 2
-  },
   "packages/billing/src/components/billing-dashboard/contracts/BucketPoolEditor.tsx": {
     "ui-create-button": 2,
     "ui-error-text": 1,
-    "ui-page-spacing": 9,
+    "ui-page-spacing": 8,
     "ui-raw-button": 2
   },
   "packages/billing/src/components/billing-dashboard/contracts/ClientContractsTab.tsx": {
@@ -1375,20 +1340,8 @@
   "packages/billing/src/components/billing-dashboard/contracts/ContractDialog.tsx": {
     "ui-overlay-spacing": 3
   },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractDiscounts.tsx": {
-    "ui-native-date": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractLineEditDialog.tsx": {
-    "ui-dialog-heading": 2
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractLineFrequencyResolution.tsx": {
-    "ui-page-spacing": 3
-  },
   "packages/billing/src/components/billing-dashboard/contracts/ContractLinePresetPicker.tsx": {
     "ui-page-spacing": 6
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractLineRateDialog.tsx": {
-    "ui-dialog-footer": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx": {
     "ui-native-date": 3,
@@ -1399,15 +1352,11 @@
     "ui-page-spacing": 3,
     "ui-raw-button": 7
   },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractPlanRateDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/billing/src/components/billing-dashboard/contracts/ContractTemplateDetail.tsx": {
     "ui-record-spacing": 11
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractWizard.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 1
+    "ui-dialog-footer": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/Contracts.tsx": {
     "ui-create-button": 1,
@@ -1415,11 +1364,7 @@
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 7,
-    "ui-native-date": 2,
     "ui-overlay-spacing": 2,
-    "ui-page-spacing": 3,
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/DivergentPresetFrequencyChoice.tsx": {
@@ -1431,15 +1376,10 @@
     "ui-raw-button": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/PrepaidBlockLinesEditor.tsx": {
-    "ui-page-spacing": 3
+    "ui-page-spacing": 2
   },
   "packages/billing/src/components/billing-dashboard/contracts/PrepaidBlockPanel.tsx": {
     "ui-page-spacing": 28
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/PricingScheduleDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 4,
-    "ui-required-mark": 5
   },
   "packages/billing/src/components/billing-dashboard/contracts/PricingSchedules.tsx": {
     "ui-page-spacing": 4
@@ -1448,8 +1388,7 @@
     "ui-page-spacing": 6
   },
   "packages/billing/src/components/billing-dashboard/contracts/RecurringUnitSchedulePanel.tsx": {
-    "ui-page-spacing": 53,
-    "ui-raw-label": 1
+    "ui-page-spacing": 51
   },
   "packages/billing/src/components/billing-dashboard/contracts/SellHourBlockNote.tsx": {
     "ui-page-spacing": 1
@@ -1469,21 +1408,12 @@
   "packages/billing/src/components/billing-dashboard/contracts/TemplatePricingSection.tsx": {
     "ui-page-spacing": 6
   },
-  "packages/billing/src/components/billing-dashboard/contracts/UsageLegacyTransitionDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-native-date": 1,
-    "ui-raw-label": 1
-  },
   "packages/billing/src/components/billing-dashboard/contracts/template-wizard/TemplateServicePreviewSection.tsx": {
     "ui-dialog-heading": 1,
     "ui-page-spacing": 5
   },
   "packages/billing/src/components/billing-dashboard/contracts/template-wizard/TemplateWizard.tsx": {
     "ui-dialog-footer": 1
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/template-wizard/steps/TemplateContractBasicsStep.tsx": {
-    "ui-error-text": 1,
-    "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/template-wizard/steps/TemplateFixedFeeServicesStep.tsx": {
     "ui-page-spacing": 3
@@ -1502,37 +1432,33 @@
   },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/BucketPoolDraftEditor.tsx": {
     "ui-create-button": 2,
-    "ui-page-spacing": 7,
+    "ui-page-spacing": 6,
     "ui-raw-button": 2
   },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ContractBasicsStep.tsx": {
     "ui-dialog-heading": 1,
-    "ui-error-text": 2,
-    "ui-page-spacing": 6,
-    "ui-required-mark": 6
+    "ui-page-spacing": 3
   },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ContractCreatedConfirmation.tsx": {
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ContractDiscountsPanel.tsx": {
     "ui-native-date": 2,
-    "ui-page-spacing": 1,
-    "ui-raw-label": 1
+    "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/DraftFrequencyChoice.tsx": {
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/FixedLineEditor.tsx": {
     "ui-dialog-heading": 1,
-    "ui-page-spacing": 8,
-    "ui-required-mark": 1
+    "ui-page-spacing": 7
   },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.tsx": {
     "ui-dialog-heading": 1,
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ProductsStep.tsx": {
-    "ui-page-spacing": 2
+    "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/wizard-steps/ReviewContractStep.tsx": {
     "ui-page-spacing": 33
@@ -1556,7 +1482,7 @@
     "ui-page-spacing": 3
   },
   "packages/billing/src/components/billing-dashboard/invoicing/AlgaPayDelegationStatusBanner.tsx": {
-    "ui-dialog-footer": 2,
+    "ui-dialog-footer": 1,
     "ui-page-spacing": 4
   },
   "packages/billing/src/components/billing-dashboard/invoicing/AlgaPayInvoiceTimelinePanel.tsx": {
@@ -1577,30 +1503,19 @@
     "ui-page-spacing": 7
   },
   "packages/billing/src/components/billing-dashboard/invoicing/InvoicePaymentsDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1,
     "ui-page-spacing": 3
   },
   "packages/billing/src/components/billing-dashboard/invoicing/InvoicePreviewPanel.tsx": {
-    "ui-dialog-footer": 2,
-    "ui-overlay-spacing": 3,
-    "ui-page-spacing": 5,
-    "ui-raw-label": 1
+    "ui-dialog-footer": 1,
+    "ui-page-spacing": 5
   },
   "packages/billing/src/components/billing-dashboard/invoicing/ProjectBillingReviewTab.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 1
   },
-  "packages/billing/src/components/billing-dashboard/invoicing/RecordPaymentDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-raw-label": 2
-  },
   "packages/billing/src/components/billing-dashboard/invoicing/SendInvoiceEmailDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 1,
     "ui-error-text": 1,
-    "ui-overlay-spacing": 8,
-    "ui-raw-label": 4
+    "ui-overlay-spacing": 5
   },
   "packages/billing/src/components/billing-dashboard/payments/AlgaPayCollectionsPanel.tsx": {
     "ui-dialog-footer": 1,
@@ -1632,7 +1547,6 @@
     "ui-overlay-spacing": 2
   },
   "packages/billing/src/components/billing-dashboard/payments/AlgaPayReviewQueuePanel.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 6
   },
   "packages/billing/src/components/billing-dashboard/payments/AlgaPaySyncHealthBanner.tsx": {
@@ -1642,9 +1556,8 @@
     "ui-raw-label": 1
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteDetail.tsx": {
-    "ui-dialog-footer": 3,
-    "ui-dialog-heading": 6,
-    "ui-raw-label": 1,
+    "ui-dialog-footer": 1,
+    "ui-dialog-heading": 5,
     "ui-record-spacing": 19
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteDocumentTemplateEditor.tsx": {
@@ -1660,25 +1573,17 @@
     "ui-page-spacing": 2
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteForm.tsx": {
-    "ui-dialog-footer": 3,
-    "ui-dialog-heading": 6,
+    "ui-dialog-footer": 1,
+    "ui-dialog-heading": 5,
     "ui-raw-button": 1,
-    "ui-raw-label": 18
+    "ui-raw-label": 13
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteLineItemsEditor.tsx": {
     "ui-page-spacing": 26,
     "ui-raw-button": 2
   },
-  "packages/billing/src/components/billing-dashboard/quotes/QuoteMarkAcceptedDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-raw-label": 1
-  },
   "packages/billing/src/components/billing-dashboard/quotes/QuotePreviewPanel.tsx": {
     "ui-page-spacing": 1
-  },
-  "packages/billing/src/components/billing-dashboard/quotes/QuoteSendDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-raw-label": 4
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteSendRecipientsField.tsx": {
     "ui-error-text": 1,
@@ -1709,7 +1614,6 @@
   },
   "packages/billing/src/components/billing-dashboard/service-config/ServiceSelectionDialog.tsx": {
     "ui-create-button": 1,
-    "ui-dialog-footer": 1,
     "ui-error-text": 1,
     "ui-overlay-spacing": 1
   },
@@ -1717,68 +1621,44 @@
     "ui-error-text": 2
   },
   "packages/billing/src/components/billing-dashboard/service-configurations/BaseServiceConfigPanel.tsx": {
-    "ui-error-text": 2,
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/service-configurations/BucketServiceConfigPanel.tsx": {
-    "ui-error-text": 2,
-    "ui-page-spacing": 4
+    "ui-page-spacing": 3
   },
   "packages/billing/src/components/billing-dashboard/service-configurations/ConfigurationTypeSelector.tsx": {
-    "ui-dialog-footer": 2,
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/service-configurations/FixedServiceConfigPanel.tsx": {
-    "ui-page-spacing": 3
+    "ui-page-spacing": 2
   },
   "packages/billing/src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx": {
-    "ui-error-text": 3,
     "ui-page-spacing": 4
   },
   "packages/billing/src/components/billing-dashboard/service-configurations/ServiceConfigurationPanel.tsx": {
     "ui-dialog-footer": 1
   },
   "packages/billing/src/components/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx": {
-    "ui-error-text": 2,
-    "ui-page-spacing": 3
-  },
-  "packages/billing/src/components/credits/AddCreditButton.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 1,
-    "ui-required-mark": 1
+    "ui-page-spacing": 2
   },
   "packages/billing/src/components/credits/CreditDetailDialog.tsx": {
-    "ui-dialog-heading": 2,
     "ui-overlay-spacing": 12
   },
   "packages/billing/src/components/credits/CreditsTable.tsx": {
     "ui-table-column-fixed-width": 1
   },
   "packages/billing/src/components/credits/EditCreditExpirationDialog.tsx": {
-    "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 2
+    "ui-overlay-spacing": 1
   },
   "packages/billing/src/components/credits/ExpireCreditDialog.tsx": {
     "ui-dialog-footer": 1,
-    "ui-dialog-heading": 1,
     "ui-overlay-spacing": 1
   },
   "packages/billing/src/components/credits/TransferCreditDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 2,
-    "ui-required-mark": 1
-  },
-  "packages/billing/src/components/hour-blocks/AdjustHourBlockDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
-  "packages/billing/src/components/hour-blocks/EditExpirationDialog.tsx": {
-    "ui-dialog-footer": 1
+    "ui-overlay-spacing": 2
   },
   "packages/billing/src/components/hour-blocks/GrantHourBlockDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 1,
-    "ui-raw-label": 1
+    "ui-overlay-spacing": 1
   },
   "packages/billing/src/components/hour-blocks/HourBlockCoverageNotice.tsx": {
     "ui-page-spacing": 2
@@ -1794,9 +1674,7 @@
     "ui-dialog-footer": 1
   },
   "packages/billing/src/components/hour-blocks/SellHourBlockDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 3,
-    "ui-raw-label": 1
+    "ui-overlay-spacing": 3
   },
   "packages/billing/src/components/hour-blocks/VoidHourBlockDialog.tsx": {
     "ui-dialog-footer": 1
@@ -1889,7 +1767,6 @@
     "ui-page-spacing": 2
   },
   "packages/billing/src/components/project-billing/BillingSetupWizard.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/project-billing/BudgetVsActualCard.tsx": {
@@ -1916,12 +1793,7 @@
     "ui-page-spacing": 6,
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/project-billing/ScheduleEntryDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 2
-  },
   "packages/billing/src/components/project-billing/ScheduleTable.tsx": {
-    "ui-dialog-footer": 2,
     "ui-page-spacing": 26,
     "ui-raw-button": 3
   },
@@ -1938,7 +1810,6 @@
     "ui-page-spacing": 5
   },
   "packages/billing/src/components/settings/billing/CostRatesSettings.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1
   },
   "packages/billing/src/components/settings/billing/LegacyPaymentTermsMapper.tsx": {
@@ -1949,10 +1820,8 @@
     "ui-raw-label": 2
   },
   "packages/billing/src/components/settings/billing/PriceChangeRolloutDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 4,
-    "ui-raw-button": 1,
-    "ui-raw-label": 1
+    "ui-raw-button": 1
   },
   "packages/billing/src/components/settings/billing/ProductDocumentsSection.tsx": {
     "ui-page-spacing": 2,
@@ -1963,59 +1832,31 @@
     "ui-list-spacing": 8
   },
   "packages/billing/src/components/settings/billing/QuickAddProduct.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 1,
-    "ui-overlay-spacing": 4,
-    "ui-page-spacing": 3,
-    "ui-raw-button": 1,
-    "ui-raw-label": 28
+    "ui-overlay-spacing": 2,
+    "ui-page-spacing": 1,
+    "ui-raw-button": 1
   },
   "packages/billing/src/components/settings/billing/QuickAddService.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 2,
-    "ui-overlay-spacing": 5,
-    "ui-raw-label": 1
-  },
-  "packages/billing/src/components/settings/billing/RateReviewDialog.tsx": {
-    "ui-dialog-footer": 1
+    "ui-overlay-spacing": 1
   },
   "packages/billing/src/components/settings/billing/ServiceCatalogManager.tsx": {
     "ui-error-text": 2,
-    "ui-list-spacing": 7,
-    "ui-raw-label": 9
+    "ui-list-spacing": 5
   },
   "packages/billing/src/components/settings/billing/ServiceCategoriesSettings.tsx": {
-    "ui-dialog-footer": 3,
-    "ui-list-spacing": 4,
-    "ui-raw-label": 3
+    "ui-list-spacing": 3
   },
   "packages/billing/src/components/settings/billing/ServiceTypeSettings.tsx": {
-    "ui-dialog-footer": 2,
-    "ui-dialog-heading": 1,
-    "ui-list-spacing": 5,
-    "ui-raw-label": 6
-  },
-  "packages/billing/src/components/settings/tax/CatalogTaxRateBackfill.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 1,
-    "ui-page-spacing": 1,
+    "ui-list-spacing": 3,
     "ui-raw-label": 1
   },
   "packages/billing/src/components/settings/tax/TaxComponentEditor.tsx": {
     "ui-dialog-footer": 1,
-    "ui-error-text": 3,
     "ui-page-spacing": 1
   },
   "packages/billing/src/components/settings/tax/TaxHolidayManager.tsx": {
     "ui-dialog-footer": 1,
-    "ui-error-text": 3,
     "ui-page-spacing": 1
-  },
-  "packages/billing/src/components/settings/tax/TaxRateDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
-  "packages/billing/src/components/settings/tax/TaxRegionDialog.tsx": {
-    "ui-error-text": 2
   },
   "packages/billing/src/components/settings/tax/TaxRegionsAndRates.tsx": {
     "ui-page-spacing": 4
@@ -2025,7 +1866,6 @@
   },
   "packages/billing/src/components/settings/tax/TaxThresholdEditor.tsx": {
     "ui-dialog-footer": 1,
-    "ui-error-text": 3,
     "ui-page-spacing": 2
   },
   "packages/billing/src/components/tax/TaxSettingsForm.tsx": {
@@ -2034,10 +1874,7 @@
     "ui-raw-label": 2
   },
   "packages/billing/src/components/ticket/QuickInvoiceTicketDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 4,
-    "ui-overlay-spacing": 6,
-    "ui-raw-label": 3
+    "ui-overlay-spacing": 6
   },
   "packages/client-portal-composition/src/projects/ClientPortalProjectMetrics.tsx": {
     "ui-page-spacing": 2

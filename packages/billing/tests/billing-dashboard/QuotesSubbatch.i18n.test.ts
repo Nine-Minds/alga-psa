@@ -293,8 +293,6 @@ describe('Quotes i18n wiring contract', () => {
       'quoteForm.fields.messageOptional',
       'quoteForm.placeholders.additionalEmails',
       'quoteForm.placeholders.message',
-      'common.actions.cancel',
-      'common.states.sending',
       'quoteForm.actions.sendQuote',
     ];
 

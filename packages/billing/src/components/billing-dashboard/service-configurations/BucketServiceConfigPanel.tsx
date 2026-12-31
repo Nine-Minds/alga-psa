@@ -3,10 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { IContractLineServiceBucketConfig } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
@@ -98,104 +98,89 @@ export function BucketServiceConfigPanel({
         </h3>
         
         <div className="grid gap-field">
-          <div>
-            <Label htmlFor="bucket-total-minutes">
-              {t('bucketConfig.fields.totalMinutes.label', { defaultValue: 'Total minutes' })}
-            </Label>
+          <FormField
+            label={t('bucketConfig.fields.totalMinutes.label', { defaultValue: 'Total minutes' })}
+            help={t('bucketConfig.fields.totalMinutes.help', {
+              defaultValue: 'The total number of minutes included in this bucket contract line',
+            })}
+            error={validationErrors.totalMinutes}
+          >
             <NumericInput
               id="bucket-total-minutes"
               disabled={disabled}
-              className={validationErrors.totalMinutes ? 'border-red-500' : ''}
               maxDecimals={0}
               min={1}
               value={totalMinutes || undefined}
               onChange={handleTotalMinutesChange}
             />
-              {validationErrors.totalMinutes ? (
-                <p className="text-sm text-red-500 mt-help">{validationErrors.totalMinutes}</p>
-              ) : (
-                <p className="text-sm text-muted-foreground mt-fact">
-                {t('bucketConfig.fields.totalMinutes.help', {
-                  defaultValue: 'The total number of minutes included in this bucket contract line',
-                })}
-              </p>
-            )}
-          </div>
+          </FormField>
 
-          <div>
-            <Label htmlFor="bucket-billing-period">
-              {t('bucketConfig.fields.billingPeriod.label', { defaultValue: 'Billing period' })}
-            </Label>
-            <CustomSelect
-              id="bucket-billing-period"
-              options={billingFrequencyOptions}
-              onValueChange={handleBillingPeriodChange}
-              value={billingPeriod}
-              placeholder={t('bucketConfig.fields.billingPeriod.placeholder', {
-                defaultValue: 'Select billing period',
-              })}
-              className="w-full"
-              disabled={disabled}
-            />
-            {contractLineBillingFrequency && billingPeriod !== contractLineBillingFrequency ? (
-              <p className="text-sm text-amber-600 mt-1 flex items-center gap-1">
-                <span className="font-semibold">
-                  {t('bucketConfig.fields.billingPeriod.mismatchPrefix', {
-                    defaultValue: 'Mismatch:',
+          <FormField label={t('bucketConfig.fields.billingPeriod.label', { defaultValue: 'Billing period' })}>
+            <div className="space-y-head">
+              <CustomSelect
+                id="bucket-billing-period"
+                options={billingFrequencyOptions}
+                onValueChange={handleBillingPeriodChange}
+                value={billingPeriod}
+                placeholder={t('bucketConfig.fields.billingPeriod.placeholder', {
+                  defaultValue: 'Select billing period',
+                })}
+                className="w-full"
+                disabled={disabled}
+              />
+              {contractLineBillingFrequency && billingPeriod !== contractLineBillingFrequency ? (
+                <p className="text-sm text-amber-600 mt-1 flex items-center gap-1">
+                  <span className="font-semibold">
+                    {t('bucketConfig.fields.billingPeriod.mismatchPrefix', {
+                      defaultValue: 'Mismatch:',
+                    })}
+                  </span>
+                  {t('bucketConfig.fields.billingPeriod.mismatch', {
+                    billingPeriod: formatBillingFrequency(billingPeriod),
+                    contractLineBillingFrequency: formatBillingFrequency(contractLineBillingFrequency),
+                    defaultValue:
+                      'Bucket billing period ({{billingPeriod}}) should match contract line billing frequency ({{contractLineBillingFrequency}})',
                   })}
-                </span>
-                {t('bucketConfig.fields.billingPeriod.mismatch', {
-                  billingPeriod: formatBillingFrequency(billingPeriod),
-                  contractLineBillingFrequency: formatBillingFrequency(contractLineBillingFrequency),
-                  defaultValue:
-                    'Bucket billing period ({{billingPeriod}}) should match contract line billing frequency ({{contractLineBillingFrequency}})',
-                })}
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground mt-1">
-                {t('bucketConfig.fields.billingPeriod.help', {
-                  defaultValue: 'The period over which the bucket hours are allocated',
-                })}
-              </p>
-            )}
-          </div>
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground mt-1">
+                  {t('bucketConfig.fields.billingPeriod.help', {
+                    defaultValue: 'The period over which the bucket hours are allocated',
+                  })}
+                </p>
+              )}
+            </div>
+          </FormField>
 
-          <div>
-            <Label htmlFor="bucket-overage-rate">
-              {t('bucketConfig.fields.overageRate.label', { defaultValue: 'Overage rate' })}
-            </Label>
+          <FormField
+            label={t('bucketConfig.fields.overageRate.label', { defaultValue: 'Overage rate' })}
+            help={t('bucketConfig.fields.overageRate.help', {
+              defaultValue: 'The hourly rate charged for hours used beyond the bucket limit',
+            })}
+            error={validationErrors.overageRate}
+          >
             <CurrencyInput
               id="bucket-overage-rate"
               disabled={disabled}
-              className={validationErrors.overageRate ? 'border-red-500' : ''}
               min={0}
               value={overageRate / 100}
               onChange={handleOverageRateChange}
             />
-              {validationErrors.overageRate ? (
-                <p className="text-sm text-red-500 mt-help">{validationErrors.overageRate}</p>
-              ) : (
-                <p className="text-sm text-muted-foreground mt-fact">
-                {t('bucketConfig.fields.overageRate.help', {
-                  defaultValue: 'The hourly rate charged for hours used beyond the bucket limit',
-                })}
-              </p>
-            )}
-          </div>
+          </FormField>
 
-          <div className="flex items-center space-x-toolbar pt-2">
+          <FormField
+            layout="inline"
+            label={t('bucketConfig.fields.allowRollover', {
+              defaultValue: 'Allow unused hours to roll over to next period',
+            })}
+          >
             <Switch
               id="bucket-allow-rollover"
               checked={allowRollover}
               onCheckedChange={handleAllowRolloverChange}
               disabled={disabled}
-          />
-          <Label htmlFor="bucket-allow-rollover" className="cursor-pointer">
-              {t('bucketConfig.fields.allowRollover', {
-                defaultValue: 'Allow unused hours to roll over to next period',
-              })}
-            </Label>
-          </div>
+            />
+          </FormField>
         </div>
       </div>
     </Card>

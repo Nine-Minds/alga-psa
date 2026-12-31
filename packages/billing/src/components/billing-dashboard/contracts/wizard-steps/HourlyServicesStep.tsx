@@ -2,18 +2,18 @@
 
 import { BillingTimingField } from '../BillingTimingField';
 import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
-import React, { useState } from 'react';
-import { Label } from '@alga-psa/ui/components/Label';
+import React, { useState, useEffect } from 'react';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ContractWizardData } from '../ContractWizard';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
-import { X, Clock, Coins } from 'lucide-react';
+import { X } from 'lucide-react';
 import { getCurrencySymbol } from '@alga-psa/core';
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/bucketPoolActions';
@@ -153,12 +153,9 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
         </p>
       </div>
 
-      <div className="mb-field space-y-fact">
-        <Label className="text-sm font-medium">
-          {t('wizardHourly.billingTimingLabel', { defaultValue: 'Billing timing' })}
-        </Label>
+      <FormField label={t('wizardHourly.billingTimingLabel', { defaultValue: 'Billing timing' })}>
         <BillingTimingField id="hourly-billing-timing" lineType="Hourly" value="arrears" onChange={() => undefined} />
-      </div>
+      </FormField>
 
       <div className="p-tile bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md mb-block">
         <p className="text-sm text-[rgb(var(--color-accent-800))]">
@@ -170,11 +167,12 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
       </div>
 
       <div className="space-y-field">
-        <div className="space-y-label">
-          <Label htmlFor="minimum-billable-time" className="flex items-center gap-toolbar font-semibold">
-            <Clock className="h-4 w-4" />
-            {t('wizardHourly.minimumBillableTime.label', { defaultValue: 'Minimum billable time (minutes)' })}
-          </Label>
+        <FormField
+          label={t('wizardHourly.minimumBillableTime.label', { defaultValue: 'Minimum billable time (minutes)' })}
+          help={t('wizardHourly.minimumBillableTime.hint', {
+            defaultValue: 'e.g., 15 minutes - any time entry less than this will be rounded up',
+          })}
+        >
           <NumericInput
             id="minimum-billable-time"
             maxDecimals={0}
@@ -182,17 +180,13 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
             value={effectiveMinimumBillableTime || undefined}
             onChange={(minutes) => updateData({ minimum_billable_time: wholeMinutes(minutes) })}
           />
-          <p className="text-xs text-[rgb(var(--color-text-400))]">
-            {t('wizardHourly.minimumBillableTime.hint', {
-              defaultValue: 'e.g., 15 minutes - any time entry less than this will be rounded up',
-            })}
-          </p>
-        </div>
-        <div className="space-y-label">
-          <Label htmlFor="round-up-to" className="flex items-center gap-toolbar font-semibold">
-            <Clock className="h-4 w-4" />
-            {t('wizardHourly.roundUpToNearest.label', { defaultValue: 'Round up to nearest (minutes)' })}
-          </Label>
+        </FormField>
+        <FormField
+          label={t('wizardHourly.roundUpToNearest.label', { defaultValue: 'Round up to nearest (minutes)' })}
+          help={t('wizardHourly.roundUpToNearest.hint', {
+            defaultValue: 'e.g., 15 minutes - time entries will be rounded up to the nearest interval',
+          })}
+        >
           <NumericInput
             id="round-up-to"
             maxDecimals={0}
@@ -200,119 +194,111 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
             value={effectiveRoundUpToNearest || undefined}
             onChange={(minutes) => updateData({ round_up_to_nearest: wholeMinutes(minutes) })}
           />
-          <p className="text-xs text-[rgb(var(--color-text-400))]">
-            {t('wizardHourly.roundUpToNearest.hint', {
-              defaultValue: 'e.g., 15 minutes - time entries will be rounded up to the nearest interval',
-            })}
-          </p>
-        </div>
+        </FormField>
       </div>
 
-      <div className="space-y-field">
-        <Label className="flex items-center gap-toolbar font-semibold">
-          <Clock className="h-4 w-4" />
-          {t('wizardHourly.labels.hourlyServices', { defaultValue: 'Hourly services' })}
-        </Label>
-
-        {data.hourly_services.map((service, index) => (
-          <div
-            key={index}
-            className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
-          >
-            <div className="flex-1 space-y-field">
-              <div className="space-y-label">
-                <Label htmlFor={`hourly-service-${index}`} className="text-sm">
-                  {t('wizardHourly.labels.serviceItem', {
+      <FormField label={t('wizardHourly.labels.hourlyServices', { defaultValue: 'Hourly services' })}>
+        <div className="space-y-head">
+          {data.hourly_services.map((service, index) => (
+            <div
+              key={index}
+              className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+            >
+              <div className="flex-1 space-y-field">
+                <FormField
+                  label={t('wizardHourly.labels.serviceItem', {
                     defaultValue: 'Service {{index}}',
                     index: index + 1,
                   })}
-                </Label>
-                {service.cadence_owner && (
-                  <ContractLineFrequencyResolution
-                    lineId={`draft-hourly_services-${index}`}
-                    cadenceOwner={service.cadence_owner}
-                    storedBillingFrequency={service.billing_frequency}
-                    draftBillingFrequency={service.billing_frequency}
-                    clientBillingCycle={data.client_billing_cycle}
-                    onChange={(patch) => updateData({ hourly_services: (data.hourly_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
-                  />
-                )}
-                <ServiceCatalogPicker
-                  id={`hourly-service-${index}`}
-                  value={service.service_id}
-                  selectedLabel={service.service_name}
-                  onSelect={(item) => handleServiceChange(index, item)}
-                  itemKinds={['service']}
-                  currencyCode={data.currency_code}
-                  placeholder={t('wizardHourly.labels.selectServicePlaceholder', { defaultValue: 'Select a service' })}
-                />
+                >
+                  <div className="space-y-head">
+                    {service.cadence_owner && (
+                      <ContractLineFrequencyResolution
+                        lineId={`draft-hourly_services-${index}`}
+                        cadenceOwner={service.cadence_owner}
+                        storedBillingFrequency={service.billing_frequency}
+                        draftBillingFrequency={service.billing_frequency}
+                        clientBillingCycle={data.client_billing_cycle}
+                        onChange={(patch) => updateData({ hourly_services: (data.hourly_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
+                      />
+                    )}
+                    <ServiceCatalogPicker
+                      id={`hourly-service-${index}`}
+                      value={service.service_id}
+                      selectedLabel={service.service_name}
+                      onSelect={(item) => handleServiceChange(index, item)}
+                      itemKinds={['service']}
+                      currencyCode={data.currency_code}
+                      placeholder={t('wizardHourly.labels.selectServicePlaceholder', { defaultValue: 'Select a service' })}
+                    />
+                  </div>
+                </FormField>
+
+                <FormField
+                  label={t('wizardHourly.labels.hourlyRate', { defaultValue: 'Hourly rate' })}
+                >
+                  <div className="space-y-head">
+                    <CurrencyInput
+                      id={`hourly-rate-${index}`}
+                      currencyCode={data.currency_code}
+                      min={0}
+                      value={service.hourly_rate === undefined ? undefined : service.hourly_rate / 100}
+                      onChange={(rate) => handleRateChange(index, Math.round((rate ?? 0) * 100))}
+                    />
+                    {service.service_id && missingCurrencyPrice[index] ? (
+                      legacyDefaultRates[index] ? (
+                        <p className="text-xs text-[rgb(var(--color-text-400))]">
+                          {t('wizardHourly.labels.catalogDefaultRateHint', {
+                            defaultValue:
+                              'No {{currency}} catalog price; using the catalog default rate.',
+                            currency: data.currency_code,
+                          })}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-amber-700">
+                          {t('wizardHourly.labels.noCurrencyPriceEnterRate', {
+                            defaultValue:
+                              'No {{currency}} price in the catalog. Enter an hourly rate.',
+                            currency: data.currency_code,
+                          })}
+                        </p>
+                      )
+                    ) : null}
+                    <p className="text-xs text-muted-foreground">
+                      {service.hourly_rate
+                        ? t('wizardHourly.labels.hourlyRatePerHour', {
+                          defaultValue: '{{rate}}/hour',
+                          rate: formatCurrency(service.hourly_rate),
+                        })
+                        : t('wizardHourly.labels.enterHourlyRate', { defaultValue: 'Enter the hourly rate' })}
+                    </p>
+                  </div>
+                </FormField>
+
               </div>
 
-              <div className="space-y-label">
-                <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-toolbar">
-                  <Coins className="h-3 w-3" />
-                  {t('wizardHourly.labels.hourlyRate', { defaultValue: 'Hourly rate' })}
-                </Label>
-                <CurrencyInput
-                  id={`hourly-rate-${index}`}
-                  currencyCode={data.currency_code}
-                  min={0}
-                  value={service.hourly_rate === undefined ? undefined : service.hourly_rate / 100}
-                  onChange={(rate) => handleRateChange(index, Math.round((rate ?? 0) * 100))}
-                />
-                <p className="text-xs text-[rgb(var(--color-text-400))]">
-                  {service.hourly_rate
-                    ? t('wizardHourly.labels.hourlyRatePerHour', {
-                      defaultValue: '{{rate}}/hour',
-                      rate: formatCurrency(service.hourly_rate),
-                    })
-                    : t('wizardHourly.labels.enterHourlyRate', { defaultValue: 'Enter the hourly rate' })}
-                </p>
-                {service.service_id && missingCurrencyPrice[index] ? (
-                  legacyDefaultRates[index] ? (
-                    <p className="text-xs text-[rgb(var(--color-text-400))]">
-                      {t('wizardHourly.labels.catalogDefaultRateHint', {
-                        defaultValue:
-                          'No {{currency}} catalog price; using the catalog default rate.',
-                        currency: data.currency_code,
-                      })}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-amber-700">
-                      {t('wizardHourly.labels.noCurrencyPriceEnterRate', {
-                        defaultValue:
-                          'No {{currency}} price in the catalog. Enter an hourly rate.',
-                        currency: data.currency_code,
-                      })}
-                    </p>
-                  )
-                ) : null}
-              </div>
-
+              <Button
+                id={`remove-hourly-service-${index}`}
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleRemoveService(index)}
+                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+              >
+                <X className="h-4 w-4" />
+              </Button>
             </div>
-
-            <Button
-              id={`remove-hourly-service-${index}`}
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => handleRemoveService(index)}
-              className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-
-        <CreateButton
-          id="add-hourly-service-button"
-          type="button"
-          variant="outline"
-          onClick={handleAddService}
-          className="w-full"
-          label={t('wizardHourly.actions.addHourlyService', { defaultValue: 'Add hourly service' })}
-        />
-      </div>
+          ))}
+          <CreateButton
+            id="add-hourly-service-button"
+            type="button"
+            variant="outline"
+            onClick={handleAddService}
+            className="w-full"
+            label={t('wizardHourly.actions.addHourlyService', { defaultValue: 'Add hourly service' })}
+          />
+        </div>
+      </FormField>
 
       {data.hourly_services.length === 0 && (
         <div className="p-tile bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">

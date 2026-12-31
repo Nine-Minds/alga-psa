@@ -2,12 +2,15 @@
 
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
-import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@alga-psa/ui/components/Table';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { Plus, Check } from 'lucide-react';
 import {
   IContractLineServiceFixedConfig,
@@ -214,79 +217,67 @@ export function ServiceSelectionDialog({
       id="service-selection-dialog"
       title={t('serviceSelection.title', { defaultValue: 'Add services & products to contract line' })}
       className="max-w-4xl"
-      footer={(
-        <div className="flex justify-between w-full">
-          <div>
-            {selectedServices.length > 0 && (
-              <span className="text-sm text-muted-foreground">
-                {selectedServices.length === 1
-                  ? t('serviceSelection.selection.countOne', {
-                      count: selectedServices.length,
-                      defaultValue: '{{count}} service selected',
-                    })
-                  : t('serviceSelection.selection.countOther', {
-                      count: selectedServices.length,
-                      defaultValue: '{{count}} services selected',
-                    })}
-              </span>
-            )}
-          </div>
-          <div className="flex gap-toolbar">
-            <Button
-              id="cancel-service-selection-button"
-              variant="outline"
-              onClick={onClose}
-            >
-              {t('serviceSelection.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="add-selected-services-button"
-              onClick={handleAddServices}
-              disabled={selectedServices.length === 0 || adding}
-            >
-              {adding
-                ? t('serviceSelection.actions.adding', { defaultValue: 'Adding...' })
-                : t('serviceSelection.actions.addSelected', {
-                    defaultValue: 'Add selected services',
-                  })}
-            </Button>
+      footer={
+        <FormActions
+          id="service-selection"
+          cancelId="cancel-service-selection-button"
+          saveId="add-selected-services-button"
+          mode="create"
+          isSaving={adding}
+          onCancel={onClose}
+          form="service-selection-form"
+          extra={selectedServices.length > 0 && (
+            <span className="text-sm text-muted-foreground">
+              {selectedServices.length === 1
+                ? t('serviceSelection.selection.countOne', {
+                  count: selectedServices.length,
+                  defaultValue: '{{count}} service selected',
+                })
+                : t('serviceSelection.selection.countOther', {
+                  count: selectedServices.length,
+                  defaultValue: '{{count}} services selected',
+                })}
+            </span>
+          )}
+        />
+      }
+    >
+      <Form id="service-selection-form" onSubmit={() => void handleAddServices()}>
+        {/* Search and filters */}
+        <div className="flex flex-col gap-field shrink-0">
+          <SearchInput
+            id="service-search-input"
+            placeholder={t('serviceSelection.searchPlaceholder', {
+              defaultValue: 'Search services/products...',
+            })}
+            className="w-full"
+            value={searchQuery}
+            onChange={handleSearchChange}
+            onClear={() => setSearchQuery('')}
+            onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
+          />
+
+          <div className="flex flex-wrap gap-toolbar">
+            {serviceTypes.map((type, index) => (
+              <Button
+                key={type}
+                id={`service-type-filter-button-${index}`}
+                variant={selectedCategory === type ? "default" : "outline"}
+                size="sm"
+                onClick={() => handleCategorySelect(type)}
+              >
+                {type}
+              </Button>
+            ))}
           </div>
         </div>
-      )}
-    >
-      <DialogContent className="flex flex-col">
 
-        <div className="flex flex-col space-y-block h-full">
-          {/* Search and filters */}
-          <div className="flex flex-col gap-field shrink-0">
-            <SearchInput
-              id="service-search-input"
-              placeholder={t('serviceSelection.searchPlaceholder', {
-                defaultValue: 'Search services/products...',
-              })}
-              className="w-full"
-              value={searchQuery}
-              onChange={handleSearchChange}
-              onClear={() => setSearchQuery('')}
-            />
-
-            <div className="flex flex-wrap gap-toolbar">
-              {serviceTypes.map((type, index) => (
-                <Button
-                  key={type}
-                  id={`service-type-filter-button-${index}`}
-                  variant={selectedCategory === type ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => handleCategorySelect(type)}
-                >
-                  {type}
-                </Button>
-              ))}
-            </div>
-          </div>
-          
-          {/* Service list */}
-          <div className="overflow-auto flex-1 border rounded-md">
+        {/* Service list */}
+        <FormField
+          label={t('common:form.label.servicesAndProducts', { defaultValue: 'Services and products' })}
+          error={selectedServices.length > 0 ? null : t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' })}
+        >
+          <div className="max-h-[50vh] overflow-auto border rounded-md">
             {loading ? (
               <div className="flex justify-center items-center h-40">
                 <p className="text-muted-foreground">
@@ -365,48 +356,48 @@ export function ServiceSelectionDialog({
               </Table>
             )}
           </div>
-          
-          {/* Quick add section */}
-          <div className="flex flex-wrap gap-toolbar p-tile bg-muted rounded-md">
-            <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mr-toolbar">
-              {t('serviceSelection.quickAdd.label', { defaultValue: 'Quick add:' })}
-            </span>
-            {serviceTypes.map((type, index) => (
-              <Button
-                key={`quick-add-${type}`}
-                id={`quick-add-service-type-button-${index}`}
-                variant="soft"
-                size="sm"
-                className="flex items-center gap-1"
-                onClick={() => {
-                  // Find all services of this type and select them
-                  const serviceIdsOfType = services
-                    .filter(s => s.service_type_name === type)
-                    .map(s => s.service_id);
-                  
-                  setSelectedServices(prev => {
-                    const newSelection = [...prev];
-                    
-                    serviceIdsOfType.forEach(id => {
-                      if (!newSelection.includes(id)) {
-                        newSelection.push(id);
-                      }
-                    });
-                    
-                    return newSelection;
+        </FormField>
+
+        {/* Quick add section */}
+        <div className="flex flex-wrap gap-toolbar p-tile bg-muted rounded-md">
+          <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mr-toolbar">
+            {t('serviceSelection.quickAdd.label', { defaultValue: 'Quick add:' })}
+          </span>
+          {serviceTypes.map((type, index) => (
+            <Button
+              key={`quick-add-${type}`}
+              id={`quick-add-service-type-button-${index}`}
+              variant="soft"
+              size="sm"
+              className="flex items-center gap-1"
+              onClick={() => {
+                // Find all services of this type and select them
+                const serviceIdsOfType = services
+                  .filter(s => s.service_type_name === type)
+                  .map(s => s.service_id);
+
+                setSelectedServices(prev => {
+                  const newSelection = [...prev];
+
+                  serviceIdsOfType.forEach(id => {
+                    if (!newSelection.includes(id)) {
+                      newSelection.push(id);
+                    }
                   });
-                }}
-              >
-                <Plus className="h-3 w-3" />
-                {t('serviceSelection.quickAdd.allType', {
-                  type,
-                  defaultValue: 'All {{type}}',
-                })}
-              </Button>
-            ))}
-          </div>
+
+                  return newSelection;
+                });
+              }}
+            >
+              <Plus className="h-3 w-3" />
+              {t('serviceSelection.quickAdd.allType', {
+                type,
+                defaultValue: 'All {{type}}',
+              })}
+            </Button>
+          ))}
         </div>
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

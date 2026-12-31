@@ -1764,12 +1764,12 @@
       "deposit": "Traitement de l'acompte",
       "depositCredit": "Appliquer comme avoir",
       "depositDeduct": "Déduire de la facture finale",
-      "cap": "Plafond budgétaire (facultatif)",
+      "cap": "Plafond budgétaire",
       "noCap": "Aucun plafond",
       "invoiceMode": "Facturation",
       "standalone": "Factures de projet autonomes",
       "recurring": "Intégrer à la facture récurrente du client",
-      "contract": "Lier un contrat (facultatif)",
+      "contract": "Lier un contrat",
       "noContract": "Aucun contrat",
       "enabling": "Activation...",
       "enabled": "Facturation du projet activée",
@@ -1827,7 +1827,7 @@
       "totalRecalculated": "Total du projet mis à jour à partir du calendrier"
     },
     "entry": {
-      "addTitle": "Ajouter un jalon ou un acompte",
+      "addTitle": "Nouveau jalon ou acompte",
       "editTitle": "Modifier l'élément d'échéancier",
       "description": "Description",
       "descriptionPlaceholder": "p. ex. découverte terminée",

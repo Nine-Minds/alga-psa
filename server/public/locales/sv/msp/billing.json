@@ -170,14 +170,14 @@
       "noActiveBucketPlans": "Inga aktiva avtalsrader med timpott hittades."
     },
     "dialog": {
-      "addTitle": "Lägg till förbrukningspost",
+      "addTitle": "Ny förbrukningspost",
       "editTitle": "Redigera förbrukningspost",
       "fields": {
         "client": "Kund",
         "service": "Tjänst",
         "quantity": "Antal",
         "usageDate": "Förbrukningsdatum",
-        "comments": "Kommentarer (valfritt)",
+        "comments": "Kommentarer",
         "contractLine": "Avtalsrad"
       },
       "servicePlaceholder": "Välj tjänst"

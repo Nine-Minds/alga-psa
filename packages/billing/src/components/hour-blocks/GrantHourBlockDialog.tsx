@@ -1,17 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
@@ -152,19 +154,7 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
   };
 
   const handleSubmit = async () => {
-    if (!selectedServiceId) {
-      setError(t('sell.serviceRequired', { defaultValue: 'Select a service.' }));
-      return;
-    }
     const hoursNumber = Number(hours);
-    if (!Number.isFinite(hoursNumber) || hoursNumber <= 0) {
-      setError(t('sell.hoursRequired', { defaultValue: 'Enter the number of hours.' }));
-      return;
-    }
-    if (!reason.trim()) {
-      setError(t('grant.reasonRequired', { defaultValue: 'A reason is required.' }));
-      return;
-    }
 
     setSubmitting(true);
     setError(null);
@@ -197,106 +187,118 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
   };
 
   return (
-    <Dialog isOpen={isOpen} onClose={handleClose} title={t('grant.title', { defaultValue: 'Grant hour block' })} id="grant-hour-block-dialog" data-automation-id="grant-hour-block-dialog">
-      <DialogContent>
-        <div className="space-y-field">
-          {servicesLoading ? (
-            <Skeleton className="h-control w-full" />
-          ) : (
-            <div className="space-y-label">
-              <Label htmlFor="hb-grant-service">{t('sell.serviceLabel', { defaultValue: 'Service' })}</Label>
-              <SearchableSelect
-                id="hb-grant-service"
-                options={serviceOptions}
-                value={selectedServiceId}
-                onChange={setSelectedServiceId}
-                placeholder={t('sell.servicePlaceholder', { defaultValue: 'Select a service' })}
-                searchPlaceholder={t('sell.serviceSearchPlaceholder', { defaultValue: 'Search services...' })}
-                emptyMessage={t('sell.serviceNoResults', { defaultValue: 'No services found' })}
-                dropdownMode="overlay"
-              />
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-field">
-            <div className="space-y-label">
-              <Label htmlFor="hb-grant-hours">{t('sell.hoursLabel', { defaultValue: 'Hours' })}</Label>
-              <NumericInput
-                id="hb-grant-hours"
-                min={0}
-                step={0.5}
-                value={textToNumber(hours)}
-                onChange={(value) => setHours(numberToText(value))}
-              />
-            </div>
-            <div className="space-y-label">
-              <Label htmlFor="hb-grant-rate">{t('sell.rateLabel', { defaultValue: 'Rate per hour ({{currency}})', currency: currencyCode })}</Label>
-              <CurrencyInput
-                id="hb-grant-rate"
-                disabled={!selectedServiceId}
-                currencyCode={currencyCode}
-                min={0}
-                value={textToNumber(rate)}
-                onChange={(value) => setRate(numberToText(value))}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-label">
-            <Label htmlFor="hb-grant-expiration">{t('sell.expirationLabel', { defaultValue: 'Expiration (optional)' })}</Label>
-            <DatePicker
-              id="hb-grant-expiration"
-              clearable
-              value={expirationDate}
-              onChange={setExpirationDate}
-              minDate={new Date()}
+    <Dialog
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={t('grant.title', { defaultValue: 'Grant hour block' })}
+      id="grant-hour-block-dialog"
+      data-automation-id="grant-hour-block-dialog"
+      footer={
+        <FormActions
+          id="grant-hour-block"
+          cancelId="hb-cancel"
+          saveId="hb-grant-submit"
+          mode="create"
+          saveLabel={t('grant.submit', { defaultValue: 'Grant block' })}
+          isSaving={submitting}
+          onCancel={handleClose}
+          form="grant-hour-block-form"
+        />
+      }
+    >
+      <Form id="grant-hour-block-form" onSubmit={() => void handleSubmit()} error={error}>
+        {servicesLoading ? (
+          <Skeleton className="h-control w-full" />
+        ) : (
+          <FormField
+            label={t('sell.serviceLabel', { defaultValue: 'Service' })}
+            required
+            error={!selectedServiceId ? t('sell.serviceRequired', { defaultValue: 'Select a service.' }) : null}
+          >
+            <SearchableSelect
+              id="hb-grant-service"
+              options={serviceOptions}
+              value={selectedServiceId}
+              onChange={setSelectedServiceId}
+              placeholder={t('sell.servicePlaceholder', { defaultValue: 'Select a service' })}
+              searchPlaceholder={t('sell.serviceSearchPlaceholder', { defaultValue: 'Search services...' })}
+              emptyMessage={t('sell.serviceNoResults', { defaultValue: 'No services found' })}
+              dropdownMode="overlay"
             />
+          </FormField>
+        )}
+
+        <FormRow>
+          <FormField
+            label={t('sell.hoursLabel', { defaultValue: 'Hours' })}
+            required
+            error={(!Number.isFinite(Number(hours)) || Number(hours) <= 0)
+              ? t('sell.hoursRequired', { defaultValue: 'Enter the number of hours.' })
+              : null}
+          >
+            <NumericInput
+              id="hb-grant-hours"
+              min={0}
+              step={0.5}
+              value={textToNumber(hours)}
+              onChange={(value) => setHours(numberToText(value))}
+            />
+          </FormField>
+          <FormField
+            label={t('sell.rateLabel', { defaultValue: 'Rate per hour ({{currency}})', currency: currencyCode })}
+          >
+            <CurrencyInput
+              id="hb-grant-rate"
+              disabled={!selectedServiceId}
+              currencyCode={currencyCode}
+              min={0}
+              value={textToNumber(rate)}
+              onChange={(value) => setRate(numberToText(value))}
+            />
+          </FormField>
+        </FormRow>
+
+        <FormField label={t('sell.expirationLabel', { defaultValue: 'Expiration' })}>
+          <DatePicker
+            id="hb-grant-expiration"
+            clearable
+            value={expirationDate}
+            onChange={setExpirationDate}
+            minDate={new Date()}
+          />
+        </FormField>
+
+        <FormField
+          label={t('sell.scopeLabel', { defaultValue: 'Scope — services this block covers (empty = all labor)' })}
+        >
+          <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-2">
+            {services.length === 0 ? (
+              <p className="text-sm text-[rgb(var(--color-text-500))]">{t('sell.noServices', { defaultValue: 'No services available' })}</p>
+            ) : (
+              services.map((service) => (
+                <FormField key={service.service_id} layout="inline" label={service.service_name}>
+                  <Checkbox
+                    checked={scopeServiceIds.has(service.service_id)}
+                    onChange={() => toggleScope(service.service_id)}
+                  />
+                </FormField>
+              ))
+            )}
           </div>
+        </FormField>
 
-          <div className="space-y-label">
-            <Label>{t('sell.scopeLabel', { defaultValue: 'Scope — services this block covers (empty = all labor)' })}</Label>
-            <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-2">
-              {services.length === 0 ? (
-                <p className="text-sm text-[rgb(var(--color-text-500))]">{t('sell.noServices', { defaultValue: 'No services available' })}</p>
-              ) : (
-                services.map((service) => (
-                  <label key={service.service_id} className="flex cursor-pointer items-center gap-toolbar text-sm">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 rounded border-[rgb(var(--color-border-200))]"
-                      checked={scopeServiceIds.has(service.service_id)}
-                      onChange={() => toggleScope(service.service_id)}
-                    />
-                    <span className="text-[rgb(var(--color-text-900))]">{service.service_name}</span>
-                  </label>
-                ))
-              )}
-            </div>
-          </div>
+        <FormField
+          label={t('grant.reasonLabel', { defaultValue: 'Reason' })}
+          required
+          error={!reason.trim() ? t('grant.reasonRequired', { defaultValue: 'A reason is required.' }) : null}
+        >
+          <TextArea id="hb-grant-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder={t('grant.reasonPlaceholder', { defaultValue: 'Why are these hours being granted?' })} />
+        </FormField>
 
-          <div className="space-y-label">
-            <Label htmlFor="hb-grant-reason">{t('grant.reasonLabel', { defaultValue: 'Reason' })}</Label>
-            <TextArea id="hb-grant-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder={t('grant.reasonPlaceholder', { defaultValue: 'Why are these hours being granted?' })} />
-          </div>
-
-          {coverage.length > 0 && (
-            <HourBlockCoverageNotice coverage={coverage} unscoped={coverageUnscoped} variant="alert" openLinksInNewTab />
-          )}
-
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" id="hb-cancel" onClick={handleClose}>{t('actions.cancel', { defaultValue: 'Cancel' })}</Button>
-          <Button id="hb-grant-submit" onClick={handleSubmit} disabled={submitting}>
-            {t('grant.submit', { defaultValue: 'Grant block' })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+        {coverage.length > 0 && (
+          <HourBlockCoverageNotice coverage={coverage} unscoped={coverageUnscoped} variant="alert" openLinksInNewTab />
+        )}
+      </Form>
     </Dialog>
   );
 }

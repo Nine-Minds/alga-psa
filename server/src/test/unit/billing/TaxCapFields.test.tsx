@@ -4,6 +4,13 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import translations from '../../../../public/locales/en/msp/service-catalog.json';
+import { useFormFieldControl as nameField } from '@alga-psa/ui/components/FormFieldContext';
+/** A mocked control names itself to its field, as the real one does. */
+const fieldId = (id: string) => {
+  nameField(id);
+  return id;
+};
+
 vi.mock('@alga-psa/core', async () => await import('../../../../../packages/core/src/lib/formatters'));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => undefined, useTranslation: () => ({ i18n: { language: 'en' },
   t: (key: string, vars: Record<string, unknown> = {}) => {
@@ -12,11 +19,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => undefine
   },
 }) }));
 vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ CurrencyPicker: ({ id, value, options, onValueChange, disabled }: any) =>
-  <select id={id} value={value} disabled={disabled} onChange={event => onValueChange(event.target.value)}>
+  <select id={fieldId(id)} value={value} disabled={disabled} onChange={event => onValueChange(event.target.value)}>
     {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
   </select> }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, variant: _variant, ...props }: any) => <button {...props}>{children}</button> }));
-vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: (props: any) => <label {...props} /> }));
 import { TaxCapFields, TaxCapReadout } from '@alga-psa/billing/components/billing-dashboard/TaxCapFields';
 import { createTaxCapDraft, taxCapPayload, type TaxCapValue } from '@alga-psa/billing/components/billing-dashboard/taxCapForm';

@@ -4,9 +4,9 @@ import React, { useEffect, useState } from 'react';
 import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Label } from '@alga-psa/ui/components/Label';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { paymentTermsLabels, paymentTermsOptions } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
 import { dueDateForPaymentTerms } from '@alga-psa/shared/billingClients/paymentDueDate';
@@ -67,15 +67,16 @@ export function InvoiceTermPicker({ clientId, profileId, snapshot, issue, select
   const inheritedName = keep && !selection && frozenLabel ? frozenLabel : labels[inherited.id] ?? inherited.name;
 
   return <div className="space-y-field">
-    <CustomSelect id="invoice-payment-term" label={t('namedTerms.term')} value={selection ?? 'inherit'}
-      options={[{ value: 'inherit', label: t('namedTerms.inherit') + ' (' + inheritedName + ')' }, ...options]}
-      onValueChange={value => onChange(value === 'inherit' ? null : value)} />
+    <FormField label={t('namedTerms.term')}>
+      <CustomSelect id="invoice-payment-term" value={selection ?? 'inherit'}
+        options={[{ value: 'inherit', label: t('namedTerms.inherit') + ' (' + inheritedName + ')' }, ...options]}
+        onValueChange={value => onChange(value === 'inherit' ? null : value)} />
+    </FormField>
     {date && rule && <p className="text-sm text-muted-foreground">{t('namedTerms.calculated')} {dueDateForPaymentTerms(date, rule)}</p>}
-    {onManualDate && <div className="space-y-label">
-      <Label className="block mb-label" htmlFor="manual-invoice-due-date">{t('invoice.dueDate')}</Label>
-      <DatePicker id="manual-invoice-due-date" label={t('invoice.dueDate')} clearable className="w-full"
+    {onManualDate && <FormField label={t('invoice.dueDate')}>
+      <DatePicker id="manual-invoice-due-date" clearable
         value={dateFromString(manualDate)} onChange={value => onManualDate(dateToString(value))} />
-    </div>}
+    </FormField>}
     {manualDate !== undefined && (snapshot || manualDate) &&
       <Button id="restore-invoice-due-date" type="button" variant="outline" onClick={onRestore}>{t('namedTerms.restore')}</Button>}
   </div>;

@@ -40,15 +40,15 @@
       "cancel": "Avbryt"
     },
     "dialog": {
-      "addTitle": "Lägg till ny skattesats",
+      "addTitle": "Ny skattesats",
       "editTitle": "Redigera skattesats",
       "description": "Ange uppgifterna för skattesatsen.",
       "fields": {
         "region": "Skatteregion *",
-        "percentage": "Skattesats i procent *",
+        "percentage": "Skattesats i procent",
         "description": "Beskrivning",
-        "startDate": "Startdatum *",
-        "endDate": "Slutdatum (valfritt)",
+        "startDate": "Startdatum",
+        "endDate": "Slutdatum",
         "active": "Aktiv"
       },
       "placeholders": {

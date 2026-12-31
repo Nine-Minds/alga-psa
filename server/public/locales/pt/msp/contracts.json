@@ -931,7 +931,7 @@
     "adjustForPartialPeriodsHelp": "Quando ativada, a taxa recorrente é dimensionada para a parte coberta de um período de serviço quando o contrato começa ou termina dentro desse período.",
     "basicsDescription": "Crie uma linha de contrato personalizada diretamente para este contrato.",
     "basicsTitle": "Noções básicas da linha de contrato",
-    "billingFrequencyLabel": "Frequência de cobrança *",
+    "billingFrequencyLabel": "Frequência de cobrança",
     "billingFrequencyPlaceholder": "Selecione a frequência de cobrança",
     "billingModel": {
       "fixedDescription": "Cobrar um valor fixo a cada período de faturamento.",
@@ -949,9 +949,9 @@
       "arrears": "Atrasos (fatura no final do período)"
     },
     "billingTimingHelp": "As linhas fixas podem ser faturadas antecipadamente ou após o período. As linhas por hora e por utilização são sempre faturadas após o período, depois de o trabalho ser realizado.",
-    "chooseBillingModel": "Escolha um modelo de cobrança *",
+    "chooseBillingModel": "Escolha um modelo de cobrança",
     "chooseBillingModelDescription": "Selecione o comportamento de cobrança adequado a esta oferta.",
-    "contractLineNameLabel": "Nome da linha de contrato *",
+    "contractLineNameLabel": "Nome da linha de contrato",
     "contractLineNamePlaceholder": "por exemplo Suporte gerenciado - Ouro",
     "create": "Criar linha de contrato",
     "creating": "Criando...",
@@ -985,7 +985,7 @@
     "selectServicePlaceholder": "Selecione um serviço",
     "serviceLabel": "Serviço {{index}}",
     "servicesAndProductsLabel": "Serviços e produtos",
-    "title": "Criar linha de contrato personalizada",
+    "title": "Nova linha de contrato personalizada",
     "unitOfMeasureLabel": "Unidade de medida",
     "unitOfMeasurePlaceholder": "por exemplo, GB, chamada de API, usuário",
     "unitRateDisplay": "{{rate}}/{{unit}}",
@@ -1101,7 +1101,7 @@
         "lineFeeHelpWholeContract": "Taxa de recurso para cada linha ativa de taxa fixa nos períodos de cobrança abrangidos. Os cronogramas específicos de cada linha têm prioridade."
       },
       "title": {
-        "addPricingSchedule": "Adicionar tabela de preços",
+        "addPricingSchedule": "Nova tabela de preços",
         "editPricingSchedule": "Editar tabela de preços"
       },
       "validation": {
@@ -1657,7 +1657,7 @@
       "usageBasedServices": "Serviços baseados em uso"
     },
     "title": {
-      "createNewContract": "Criar novo contrato",
+      "createNewContract": "Novo contrato",
       "editContract": "Editar contrato"
     },
     "validation": {
@@ -1711,13 +1711,13 @@
     },
     "fixedLines": {
       "addLine": "Adicionar linha fixa",
-      "nameLabel": "Nome da linha (opcional)",
+      "nameLabel": "Nome da linha",
       "namePlaceholder": "Linha fixa {{number}}",
       "removeLine": "Remover linha fixa",
       "noServiceWarning": "Esta linha tem um valor recorrente mas nenhum serviço sobre o qual faturá-lo. Adicione um serviço antes de concluir; ainda pode guardá-la como rascunho.",
-      "invoiceTitleLabel": "Título da fatura (opcional)",
+      "invoiceTitleLabel": "Título da fatura",
       "invoiceTitlePlaceholder": "Por predefinição, o nome da linha",
-      "invoiceSubtitleLabel": "Subtítulo da fatura (opcional)",
+      "invoiceSubtitleLabel": "Subtítulo da fatura",
       "invoiceSubtitlePlaceholder": "p. ex. Endpoints gerenciados e backup"
     },
     "recurringChange": {
@@ -1741,7 +1741,7 @@
   "wizardBasics": {
     "additionalDescription": {
       "hint": "Notas internas ou detalhes do contrato.",
-      "label": "Descrição (opcional)",
+      "label": "Descrição",
       "placeholder": "Adicione quaisquer notas adicionais sobre este contrato..."
     },
     "billingFrequency": {
@@ -1781,7 +1781,7 @@
     },
     "dates": {
       "endDateAfterStartValidation": "A data de término deve ser posterior à data de início",
-      "endDateLabel": "Data de término (opcional)",
+      "endDateLabel": "Data de término",
       "endDateOngoingHint": "Deixe em branco para um contrato em andamento.",
       "endDateTooltip": "Deixe em branco para contratos em andamento que não tenham data de término fixa. Você sempre pode definir uma data de término posteriormente, quando o contrato for rescindido ou expirar.",
       "startDateHint": "Quando este contrato se torna ativo?",
@@ -1930,7 +1930,7 @@
     "heading": "Produtos",
     "labels": {
       "defaultCatalogPrice": "Preço de catálogo padrão:",
-      "overrideUnitPriceOptional": "Substituir preço unitário (opcional)",
+      "overrideUnitPriceOptional": "Substituir preço unitário",
       "productItem": "Produto {{index}}",
       "products": "Produtos",
       "quantity": "Quantidade",
@@ -2241,7 +2241,7 @@
   },
   "templateWizard": {
     "title": {
-      "createContractTemplate": "Criar modelo de contrato"
+      "createContractTemplate": "Novo modelo de contrato"
     },
     "steps": {
       "templateBasics": "Noções básicas do modelo",
@@ -2284,15 +2284,15 @@
       "recurringQuantityInvalid": "A quantidade recorrente de \"{{serviceName}}\" deve ser um número inteiro igual ou superior a zero e qualquer tarifa unitária deve ser um valor válido.",
       "currencyRequired": "A moeda base é obrigatória"
     },
-    "currency": "Moeda base *"
+    "currency": "Moeda base"
   },
   "templateBasics": {
     "heading": "Noções básicas do modelo",
     "description": "Dê um nome a este modelo de contrato e obtenha orientações de alto nível. Os preços e as especificações do cliente serão finalizados quando o modelo for aplicado a um cliente.",
     "fields": {
-      "templateName": "Nome do modelo *",
+      "templateName": "Nome do modelo",
       "internalNotes": "Notas internas",
-      "recommendedBillingFrequency": "Frequência de cobrança recomendada *"
+      "recommendedBillingFrequency": "Frequência de cobrança recomendada"
     },
     "placeholders": {
       "templateName": "Starter de serviços gerenciados, pacote de suporte premium, etc.",
@@ -2336,7 +2336,7 @@
       "adjustPartialPeriods": "Ajuste para períodos parciais",
       "services": "Serviços",
       "serviceNumber": "Serviço {{index}}",
-      "quantityOptional": "Quantidade (opcional)",
+      "quantityOptional": "Quantidade",
       "recurringQuantity": "Quantidade recorrente"
     },
     "placeholders": {
@@ -2359,9 +2359,9 @@
     "actions": {
       "addService": "Adicionar serviço"
     },
-    "invoiceTitleLabel": "Título da fatura (opcional)",
+    "invoiceTitleLabel": "Título da fatura",
     "invoiceTitlePlaceholder": "Por predefinição, o nome da linha",
-    "invoiceSubtitleLabel": "Subtítulo da fatura (opcional)",
+    "invoiceSubtitleLabel": "Subtítulo da fatura",
     "invoiceSubtitlePlaceholder": "p. ex. Endpoints gerenciados e backup"
   },
   "templateProducts": {
@@ -2370,7 +2370,7 @@
     "fields": {
       "products": "Produtos",
       "productNumber": "Produto {{index}}",
-      "quantityOptional": "Quantidade (opcional)"
+      "quantityOptional": "Quantidade"
     },
     "placeholders": {
       "selectProduct": "Selecione um produto"
@@ -2424,7 +2424,7 @@
     "fields": {
       "services": "Serviços",
       "serviceNumber": "Serviço {{index}}",
-      "unitOfMeasureOptional": "Unidade de medida (opcional)",
+      "unitOfMeasureOptional": "Unidade de medida",
       "setBucketAllocation": "Definir alocação de bucket"
     },
     "placeholders": {
@@ -2910,7 +2910,7 @@
       "noMembers": "Nenhum serviço membro vinculado.",
       "noServicesOnLine": "Adicione um serviço a esta linha de contrato antes de criar um banco de horas.",
       "selectService": "Selecione um serviço…",
-      "poolName": "Nome do banco (opcional)",
+      "poolName": "Nome do banco",
       "poolNamePlaceholder": "ex.: Horas padrão",
       "coversAll": "Cobre todos os serviços desta linha",
       "burnMultiplier": "Multiplicador de consumo"
@@ -3082,7 +3082,7 @@
     "sharedEditNotice": "As alterações afetam apenas este contrato de cliente. Editar o modelo não altera as cópias dos contratos existentes.",
     "dialog": {
       "contractAttachmentLineScopeLocked": "Este desconto está associado a este contrato do cliente. Para limitá-lo a uma linha, desvincule-o e crie um desconto específico para essa linha.",
-      "createTitle": "Adicionar desconto",
+      "createTitle": "Novo desconto",
       "editTitle": "Editar desconto"
     },
     "columns": {
@@ -3247,7 +3247,7 @@
     "heading": "Linhas de blocos pré-pagos",
     "description": "Venda horas antecipadamente. Cada linha fatura um bloco de horas a preço fixo e o tempo registado consome o bloco; as horas além do bloco são faturadas à tarifa horária.",
     "templateDescription": "Venda horas antecipadamente. Cada linha fatura um bloco de horas a preço fixo e o tempo registado consome o bloco. O preço assume a moeda do cliente quando um contrato é criado a partir deste modelo.",
-    "lineName": "Nome da linha (opcional)",
+    "lineName": "Nome da linha",
     "lineNamePlaceholder": "Bloco pré-pago",
     "removeLine": "Remover linha de bloco pré-pago",
     "serviceItem": "Serviço {{index}}",

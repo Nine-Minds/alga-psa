@@ -51,8 +51,6 @@ describe('AccountingExportsTab i18n wiring contract', () => {
     expect(source).toContain("t('accountingExports.createDialog.fields.clientSearch', { defaultValue: 'Client search' })");
     expect(source).toContain("t('accountingExports.createDialog.fields.invoiceStatuses', { defaultValue: 'Invoice statuses' })");
     expect(source).toContain("t('accountingExports.createDialog.fields.notes', { defaultValue: 'Notes' })");
-    expect(source).toContain("t('accountingExports.actions.creating', { defaultValue: 'Creating...' })");
-    expect(source).toContain("t('accountingExports.actions.createBatch', { defaultValue: 'Create batch' })");
     expect(source).toContain("t('accountingExports.detailDialog.title', { defaultValue: 'Accounting export batch' })");
     expect(source).toContain("t('accountingExports.detailDialog.fields.batchId', { defaultValue: 'Batch ID' })");
     expect(source).toContain("t('accountingExports.detailDialog.fields.adapter', { defaultValue: 'Adapter' })");
