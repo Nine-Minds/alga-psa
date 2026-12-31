@@ -892,3 +892,29 @@ The new PostgreSQL and Citus cases use real Redis. They cover a failed database 
 Verified executable revision `70da04efd6528ac07695998cfe57bd30d1cd6bbb`. PostgreSQL and distributed Citus each passed 100 tests with real Redis. The migrated journeys passed all 48 tests with zero failures or skips, including seven AlgaPay sync tests. The focused suite passed 101 tests and the email package passed 657 tests. Server, billing, billing tooling, and email typechecks passed. Both Turbopack editions generated 78 static pages and passed their workflows and compiled PDF queue guards.
 
 Logs, exit receipts, and both verified edition archives are under `/tmp/delivery-round10`. The managed server stayed stopped under the reconciliation hold. Decision #6 remains open. The active filing-failure policy is Wait-and-retry.
+
+## Recovering prepared and legacy deliveries
+
+Filing a delivery reservation now writes a `prepared` journal row in the same transaction as the PDF pin. A failed journal insert rolls back the pin. An eligible sender must activate the prepared attempt before calling transport. On lease expiry, the worker fences the prepared attempt by moving it to cleanup before releasing that exact reservation. Dispatches with an unknown provider outcome retain their existing reconciliation behavior.
+
+The worker adopts a pre-migration queued envelope in PostgreSQL before leasing the Redis entry. A failed adoption leaves the payload, ready score, and retry count intact. Once adopted, the entry follows the same locked dispatch transition and verified attachment recovery as a new queued delivery.
+
+Apply `20261231102000_allow_prepared_pdf_delivery_attempts.cjs` before deploying workers that write prepared attempts. Replace older recovery workers before prepared leases can expire. On rollback, the migration converts prepared attempts into cleanup-only refusals with their recovery schedule intact, so the prior worker can release them.
+
+The new cases inject a database failure immediately after preparation, reject the prepared journal insert, and fail legacy adoption and dispatch writes separately. After worker restarts, the corrected send reaches the provider once with the edited PDF. Legacy recovery delivers the original verified attachment once. The rollback case checks how the previous worker can recover expired preparations.
+
+Verified executable revision `2482f23ef281c7693be103e362b272be2ad70521`. The test receipts record the starting HEAD and the changed files match `/tmp/delivery-round11/source-files.sha256`.
+
+| Check | Result |
+| --- | --- |
+| PostgreSQL with real Redis | 105 passed, 0 failed, 0 skipped |
+| Distributed Citus with real Redis | 105 passed, 0 failed, 0 skipped, including migration retry and rollback |
+| Migrated delivery journeys | 48 passed, 0 failed, 0 skipped, including all 7 AlgaPay sync cases |
+| Focused delivery and email suites | 101 focused tests and 657 email tests passed |
+| Typechecks and migration lint | Server, billing, billing tooling and email typechecks passed. Migration lint found zero violations. |
+| Community offline Turbopack | 78 of 78 static pages. Workflows and compiled PDF queue guards passed. |
+| Enterprise offline Turbopack | 78 of 78 static pages. Workflows and compiled PDF queue guards passed. |
+
+The initial Citus run rejected the compound constraint change. Splitting the two ALTER statements within the migration transaction resolved it. The final PostgreSQL and Citus runs both include the rollback and restart cases. Logs, exit receipts and verified edition archives are under `/tmp/delivery-round11`. Earlier rendering, dialog and translation evidence still applies.
+
+The managed server and both source-reconciliation units stayed stopped under the reconciliation hold. Wait-and-retry remains active on filing failure. Decision #6 remains open for Human Review Approval.
