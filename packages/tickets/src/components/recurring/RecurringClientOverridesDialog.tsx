@@ -183,6 +183,7 @@ export function RecurringClientOverridesDialog({
   };
 
   const save = async () => {
+    if (saving) return;
     if (!client || !draft) return;
     setSaving(true);
     setSaveError(null);

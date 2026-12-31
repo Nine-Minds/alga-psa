@@ -253,6 +253,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const [showWeekday, setShowWeekday] = useState<boolean>(false);
   const [appointmentRequests, setAppointmentRequests] = useState<any[]>([]);
   const [showAppointmentTooltip, setShowAppointmentTooltip] = useState(false);
+  const [switchingTeam, setSwitchingTeam] = useState(false);
   const [isRemoveTeamDialogOpen, setIsRemoveTeamDialogOpen] = useState(false);
   const highlightedFieldSet = React.useMemo(() => new Set(liveHighlightedFields), [liveHighlightedFields]);
   const frozenFieldSet = React.useMemo(() => new Set(liveFrozenFields), [liveFrozenFields]);
@@ -1434,23 +1435,30 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 setPendingSwitchTeamId(null);
                 setIsRemoveTeamDialogOpen(false);
               }}
+              isSaving={switchingTeam}
               form="ticket-properties-form"
             />
           }
         >
           <Form id="ticket-properties-form" onSubmit={async () => {
-            if (onRemoveTeamAssignment) {
-              await onRemoveTeamAssignment(
-                removeTeamMode,
-                removeTeamMode === 'selective' ? selectedTeamMemberIds : undefined
-              );
+            if (switchingTeam) return;
+            setSwitchingTeam(true);
+            try {
+              if (onRemoveTeamAssignment) {
+                await onRemoveTeamAssignment(
+                  removeTeamMode,
+                  removeTeamMode === 'selective' ? selectedTeamMemberIds : undefined
+                );
+              }
+              // If switching to a new team, assign it after the old one is removed
+              if (pendingSwitchTeamId && onAssignTeam) {
+                await onAssignTeam(pendingSwitchTeamId);
+              }
+              setPendingSwitchTeamId(null);
+              setIsRemoveTeamDialogOpen(false);
+            } finally {
+              setSwitchingTeam(false);
             }
-            // If switching to a new team, assign it after the old one is removed
-            if (pendingSwitchTeamId && onAssignTeam) {
-              await onAssignTeam(pendingSwitchTeamId);
-            }
-            setPendingSwitchTeamId(null);
-            setIsRemoveTeamDialogOpen(false);
           }}>
             <RadioGroup
               id={`${id}-remove-team-mode`}

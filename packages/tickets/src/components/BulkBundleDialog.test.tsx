@@ -154,6 +154,22 @@ describe('BulkBundleDialog', () => {
     mocks.bundle.mockResolvedValue({ success: true });
   });
 
+  it('ignores submissions while loading the master or bundling tickets', async () => {
+    let finish!: (result: { masterTicketIds: string[] }) => void;
+    mocks.status.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    mocks.bundle.mockReturnValue(new Promise(() => {}));
+    renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Bundle tickets' });
+    await waitFor(() => expect(mocks.status).toHaveBeenCalled());
+    fireEvent.submit(button.form!);
+    expect(mocks.bundle).not.toHaveBeenCalled();
+    finish({ masterTicketIds: [] });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    fireEvent.submit(button.form!);
+    expect(mocks.bundle).toHaveBeenCalledTimes(1);
+  });
+
   it('seeds initial members and resolves off-page ids', async () => {
     renderDialog({ initialTicketIds: ['one', 'off-page'], knownRows: [[ticket('one')]] });
     expect(await within(getElement('bundle-test-bundle-members')).findByText('OFF-PAGE')).toBeTruthy();

@@ -42,6 +42,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
   const [closedChoice, setClosedChoice] = useState<ClosedMasterChoice | null>(null);
   const [loadingMasters, setLoadingMasters] = useState(false);
   const [loadingClosed, setLoadingClosed] = useState(false);
+  const [bundling, setBundling] = useState(false);
   const [multiClientOpen, setMultiClientOpen] = useState(false);
   const searchRowsRef = useRef(new Map<string, ITicketListItem>());
   const knownRowsRef = useRef(knownRows);
@@ -257,7 +258,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
   };
 
   const performBundle = async () => {
-    if (members.length < 2 || !masterId || hasMultipleMasters) return;
+    if (bundling || loadingMasters || loadingClosed || members.length < 2 || !masterId || hasMultipleMasters) return;
     if (needsClosedChoice && !closedChoice) {
       setError(t('errors.bundle.closedMasterChoiceRequired', {
         choices: (closedContext?.allowedChoices ?? []).join(', '),
@@ -267,6 +268,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
     }
 
     setError(null);
+    setBundling(true);
     try {
       const result = await bundleTicketsAction({
         masterTicketId: masterId,
@@ -287,10 +289,16 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
     } catch (bundleError) {
       setError(getErrorMessage(bundleError));
       handleError(bundleError);
+    } finally {
+      setBundling(false);
     }
   };
 
-  const confirm = () => multiClient ? setMultiClientOpen(true) : void performBundle();
+  const confirm = () => {
+    if (loadingMasters || loadingClosed || bundling) return;
+    if (multiClient) setMultiClientOpen(true);
+    else void performBundle();
+  };
   const memberRows = members.filter((member): member is ITicketListItem & { ticket_id: string } => Boolean(member.ticket_id));
 
   return (
@@ -307,6 +315,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
             saveId={`${id}-bundle-confirm`}
             mode="create"
             saveLabel={t('bulk.bundleTickets', 'Bundle tickets')}
+            isSaving={bundling}
             saveDisabled={loadingMasters || loadingClosed}
             onCancel={onClose}
             form="bulk-bundle-form"

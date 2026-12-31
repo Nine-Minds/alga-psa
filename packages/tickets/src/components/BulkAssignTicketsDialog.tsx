@@ -92,7 +92,7 @@ export default function BulkAssignTicketsDialog({
   };
 
   const handleConfirm = async () => {
-      if (isLoadingTeams) return;
+    if (isSubmitting || isLoadingTeams) return;
     const options = notificationSuppression.suppressContactNotifications ? notificationSuppression : undefined;
     if (pendingTeamId) {
       await (options

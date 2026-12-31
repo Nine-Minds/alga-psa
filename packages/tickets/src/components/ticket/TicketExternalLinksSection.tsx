@@ -590,7 +590,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
           />
         }
       >
-        <Form id={`${id}-form`} onSubmit={() => void handleSave()} error={dialogError}>
+        <Form id={`${id}-form`} onSubmit={() => { if (saving) return; void handleSave(); }} error={dialogError}>
 
           <p className="text-sm text-[rgb(var(--color-text-600))]">
             {t('externalLinks.dialog.intro', 'Adding a link does not sync data between systems.')}

@@ -425,6 +425,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     }
   };
   const handleReschedule = async () => {
+    if (isScheduleMutating) return;
     const { date } = readRescheduleTime();
     if (!canEdit || !date) return;
     setIsScheduleMutating(true);

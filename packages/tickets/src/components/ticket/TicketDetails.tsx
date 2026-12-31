@@ -732,6 +732,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     );
 
     const submitCloseOverride = async () => {
+        if (isSubmittingCloseOverride) return;
         if (!closeBlockedDialog.canOverride || !closeBlockedDialog.statusId || !ticket.ticket_id) return;
         setIsSubmittingCloseOverride(true);
         try {
@@ -2746,6 +2747,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     };
 
     const confirmResolutionClosePrompt = async () => {
+        if (isSubmittingResolutionClosePrompt) return;
         const closeStatusId = resolutionClosePrompt.statusId;
         if (!closeStatusId) return;
         const suppression = resolutionClosePrompt.suppression;
@@ -3141,6 +3143,7 @@ const handleClose = () => {
     };
 
     const confirmContactChangePrompt = async () => {
+        if (isSubmittingContactChange) return;
         setIsSubmittingContactChange(true);
         try {
             await applyContactChange(contactChangePrompt.contactId, contactChangePrompt.suppression);

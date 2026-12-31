@@ -133,6 +133,7 @@ export default function BulkChangeStatusDialog({
   const isResolutionRequired = isClosingStatus && resolutionRequired;
 
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     if (!selectedStatusId || isLoadingStatuses || isLoadingPreviews) return;
     const options: BulkStatusConfirmOptions = {
       ...(notificationSuppression.suppressContactNotifications ? notificationSuppression : {}),

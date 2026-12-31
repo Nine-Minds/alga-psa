@@ -2852,7 +2852,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           />
         }
       >
-        <Form id="ticketing-dashboard-form" onSubmit={() => void handleConfirmBulkMove()}>
+        <Form id="ticketing-dashboard-form" onSubmit={() => { if (isBulkMoving) return; void handleConfirmBulkMove(); }}>
           {destinationStatusError && (
             <Alert variant="warning" className="mb-block">
               <AlertDescription>

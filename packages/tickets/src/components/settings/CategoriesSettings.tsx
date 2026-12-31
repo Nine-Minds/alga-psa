@@ -69,6 +69,7 @@ const CategoriesSettings = (): React.JSX.Element => {
   const [isDeleteProcessing, setIsDeleteProcessing] = useState(false);
   
   // State for Add/Edit Dialog
+  const [savingCategory, setSavingCategory] = useState(false);
   const [showAddEditDialog, setShowAddEditDialog] = useState(false);
   const [editingCategory, setEditingCategory] = useState<ITicketCategory | null>(null);
   const [formData, setFormData] = useState({
@@ -142,6 +143,16 @@ const CategoriesSettings = (): React.JSX.Element => {
       setBoards(allBoards);
     } catch (error) {
       console.error('Error fetching boards:', error);
+    }
+  };
+
+  const submitCategory = async (action: () => Promise<void>) => {
+    if (savingCategory) return;
+    setSavingCategory(true);
+    try {
+      await action();
+    } finally {
+      setSavingCategory(false);
     }
   };
 
@@ -585,11 +596,12 @@ const CategoriesSettings = (): React.JSX.Element => {
             mode="create"
             saveLabel={t('settings.categories.copySelected', 'Copy selected')}
             onCancel={() => { setShowCopyDialog(false); resetCopyDialog(); }}
+            isSaving={savingCategory}
             form="categories-settings-form"
           />
         }
       >
-        <Form id="categories-settings-form" onSubmit={() => void handleCopyCategories()}>
+        <Form id="categories-settings-form" onSubmit={() => submitCategory(handleCopyCategories)}>
           <FormField
             label={t('settings.categories.copySourceLabel', 'Source board')}
             required
@@ -668,11 +680,12 @@ const CategoriesSettings = (): React.JSX.Element => {
                 setFormData({ category_name: '', display_order: 0, board_id: '', parent_category: '' });
                 setError(null);
               }}
+              isSaving={savingCategory}
               form="categories-settings-2-form"
             />
           }
         >
-          <Form id="categories-settings-2-form" onSubmit={() => void handleSaveCategory()} error={error}>
+          <Form id="categories-settings-2-form" onSubmit={() => submitCategory(handleSaveCategory)} error={error}>
             <FormField
               label={t('settings.categories.categoryName', 'Category name')}
               required
