@@ -4,7 +4,7 @@ import { Card } from "@alga-psa/ui/components/Card";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { Table } from "@alga-psa/ui/components/Table";
 import { Button } from "@alga-psa/ui/components/Button";
-import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
+import { Dialog, DialogContent, DialogFooter } from "@alga-psa/ui/components/Dialog";
 import { useState, useEffect } from 'react';
 import {
   getActiveServices,
@@ -275,7 +275,7 @@ export default function ServicesSection() {
               <p className="text-sm text-red-500">{actionError}</p>
             )}
 
-            <div className="flex justify-end">
+            <DialogFooter>
               <Button
                 id="close-service-dialog-button"
                 variant="ghost"
@@ -289,7 +289,7 @@ export default function ServicesSection() {
               >
                 {tCommon('common.close', 'Close')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </DialogContent>
       </Dialog>

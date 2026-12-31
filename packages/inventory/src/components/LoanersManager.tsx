@@ -6,7 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
@@ -658,14 +658,14 @@ export function LoanersManager({
               onChange={(date) => setLoanDueAt(dateToString(date))}
             />
           </div>
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button id="loaner-loan-cancel" variant="outline" onClick={() => setLoanOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="loaner-loan-save" onClick={submitLoan} disabled={loanSaving}>
               {loanSaving ? t('loaners.loaningOut', 'Loaning out…') : t('loaners.loanOut', 'Loan out')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -684,14 +684,14 @@ export function LoanersManager({
             options={locations.map((loc) => ({ value: loc.location_id, label: loc.name }))}
             onValueChange={(v: string) => setReturnLocationId(v)}
           />
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button id="loaner-return-cancel" variant="outline" onClick={() => setReturnUnit(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="loaner-return-save" onClick={submitReturn} disabled={returnSaving}>
               {returnSaving ? t('loaners.returning', 'Returning…') : t('loaners.return', 'Return')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -717,14 +717,14 @@ export function LoanersManager({
               onChange={(date) => setExtendDueAt(dateToString(date))}
             />
           </div>
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button id="loaner-extend-cancel" variant="outline" onClick={() => setExtendUnit(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="loaner-extend-save" onClick={submitExtend} disabled={extendSaving}>
               {extendSaving ? t('loaners.updatingDueDate', 'Updating…') : t('loaners.updateDueDate', 'Update due date')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 

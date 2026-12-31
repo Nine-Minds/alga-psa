@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -210,7 +210,7 @@ export function DeclareStageDialog({
           </p>
         </div>
 
-        <div className="flex justify-end gap-toolbar pt-1">
+        <DialogFooter>
           <Button id="opportunity-declare-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
             {t('common.cancel', 'Cancel')}
           </Button>
@@ -219,7 +219,7 @@ export function DeclareStageDialog({
               ? t('common:actions.saveChanges')
               : t('opportunities.declare.submit', 'Declare')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

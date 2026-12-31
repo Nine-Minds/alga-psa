@@ -6,7 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
@@ -265,14 +265,15 @@ export function VendorsManager({
             value={form.account_number}
             onChange={(e) => setForm({ ...form, account_number: e.target.value })}
           />
-          <FormActions
-            id="vendor"
-            mode={editing ? 'edit' : 'create'}
-            isSaving={saving}
-            onCancel={() => setDialogOpen(false)}
-            onSave={save}
-            className="pt-2"
-          />
+          <DialogFooter>
+            <FormActions
+              id="vendor"
+              mode={editing ? 'edit' : 'create'}
+              isSaving={saving}
+              onCancel={() => setDialogOpen(false)}
+              onSave={save}
+            />
+          </DialogFooter>
         </div>
       </Dialog>
 

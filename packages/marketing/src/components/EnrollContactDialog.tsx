@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -63,7 +63,7 @@ export function EnrollContactDialog({
           placeholder={t('marketing.sequences.enrollDialog.contactPlaceholder', 'Select a contact…')}
           buttonWidth="full"
         />
-        <div className="flex justify-end gap-toolbar">
+        <DialogFooter>
           <Button
             id="marketing-enroll-contact-cancel"
             type="button"
@@ -83,7 +83,7 @@ export function EnrollContactDialog({
           >
             {t('marketing.sequences.enrollDialog.submit', 'Enroll')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

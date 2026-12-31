@@ -4,7 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { AlertCircle, RotateCcw } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -153,7 +153,7 @@ export function CSVExportLockResetPanel() {
                 {t('integrations.csv.export.lockReset.dialog.warning', { defaultValue: 'Only proceed if you are sure the invoice was not imported, or you deleted/voided it in QuickBooks.' })}
               </AlertDescription>
             </Alert>
-            <div className="flex justify-end gap-toolbar">
+            <DialogFooter>
               <Button
                 id="qbcsv-reset-export-lock-cancel"
                 variant="outline"
@@ -171,7 +171,7 @@ export function CSVExportLockResetPanel() {
                   ? t('integrations.csv.export.lockReset.dialog.resetting', { defaultValue: 'Resetting…' })
                   : t('integrations.csv.export.lockReset.dialog.confirm', { defaultValue: 'Reset lock' })}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </Dialog>
       </CardContent>

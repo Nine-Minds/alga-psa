@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { PrintableRegion } from '@alga-psa/ui/components/PrintableRegion';
@@ -97,7 +97,7 @@ export function TmOnePagerDialog({
               </tbody>
             </table>
           </PrintableRegion>
-          <div className="flex justify-end gap-toolbar">
+          <DialogFooter>
             <PrintButton id="opportunity-tm-onepager-print" size="sm" variant="outline" />
             <Button
               id="opportunity-tm-onepager-accept"
@@ -106,7 +106,7 @@ export function TmOnePagerDialog({
             >
               {t('opportunities.suggestions.accept', 'Create opportunity')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       )}
     </Dialog>

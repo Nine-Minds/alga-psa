@@ -10,6 +10,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -529,7 +530,7 @@ export function MicrosoftCalendarProviderForm({
       )}
 
       {/* Form Actions */}
-      <div className="flex justify-end space-x-toolbar">
+      <DialogFooter>
         {onCancel && (
           <Button id="microsoft-provider-cancel-button" type="button" variant="outline" onClick={onCancel}>
             {t('calendar.providers.common.actions.cancel', { defaultValue: 'Cancel' })}
@@ -546,7 +547,7 @@ export function MicrosoftCalendarProviderForm({
               ? t('calendar.providers.common.actions.updateProvider', { defaultValue: 'Update provider' })
               : t('calendar.providers.common.actions.createProvider', { defaultValue: 'Create provider' })}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

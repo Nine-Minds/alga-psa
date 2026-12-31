@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -368,7 +368,7 @@ export function OpportunityDetailHost({
               }))}
             />
           )}
-          <div className="flex justify-end gap-toolbar">
+          <DialogFooter>
             <Button id="opportunity-link-quote-cancel" variant="ghost" size="sm" onClick={() => setLinkQuoteOpen(false)} disabled={linkingQuote}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -392,7 +392,7 @@ export function OpportunityDetailHost({
             >
               {t('opportunities.linkQuoteDialog.confirm', 'Link quote')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -457,7 +457,7 @@ export function OpportunityDetailHost({
               { number: detail.opportunity_number }
             )}
           </p>
-          <div className="flex justify-end gap-toolbar">
+          <DialogFooter>
             <Button
               id="opportunity-delete-cancel"
               variant="ghost"
@@ -488,7 +488,7 @@ export function OpportunityDetailHost({
             >
               {t('common.delete', 'Delete')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
       <Dialog
@@ -599,7 +599,7 @@ export function OpportunityDetailHost({
               </div>
             ) : null}
           </div>
-          <div className="flex justify-end gap-toolbar">
+          <DialogFooter>
             <Button id="opportunity-win-cancel" variant="ghost" size="sm" onClick={() => setWinOpen(false)} disabled={winning}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -632,7 +632,7 @@ export function OpportunityDetailHost({
             >
               {t('opportunities.winDialog.confirm', 'Mark won')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
     </>

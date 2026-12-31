@@ -9,7 +9,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
@@ -817,14 +817,14 @@ export function PurchaseOrdersManager({
             ))}
           </div>
 
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button id="purchase-order-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="purchase-order-save" onClick={save} disabled={saving}>
               {saving ? t('common:actions.saving') : t('purchaseOrders.actions.create', 'Create')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -945,11 +945,11 @@ export function PurchaseOrdersManager({
               );
             })
           )}
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button id="receive-po-close" variant="outline" onClick={() => setReceiveOpen(false)}>
               {t('common.close', 'Close')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 

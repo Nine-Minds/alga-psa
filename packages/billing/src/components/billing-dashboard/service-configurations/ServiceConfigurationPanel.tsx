@@ -18,6 +18,7 @@ import {
 import { IService, IContractLineFixedConfig } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from '../contracts/BucketOverlayFields';
 import type { BucketOverlayInput } from '@alga-psa/billing/actions/bucketOverlayActions';
@@ -260,7 +261,7 @@ export function ServiceConfigurationPanel({
       )}
 
       {(onSave || onCancel) && (
-        <div className="flex justify-end space-x-toolbar mt-block">
+        <DialogFooter>
           {onCancel && (
             <Button
               id="cancel-service-config-button"
@@ -286,7 +287,7 @@ export function ServiceConfigurationPanel({
                   })}
             </Button>
           )}
-        </div>
+        </DialogFooter>
       )}
     </div>
   );

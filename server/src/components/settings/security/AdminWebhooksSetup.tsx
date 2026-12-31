@@ -2812,7 +2812,7 @@ function OutboundWebhooksSetup() {
                 {t('security.webhooks.secret.download')}
               </Button>
             </div>
-            <div className="flex justify-end">
+            <DialogFooter>
               <Button
                 id="webhook-secret-close"
                 variant="ghost"
@@ -2820,7 +2820,7 @@ function OutboundWebhooksSetup() {
               >
                 {t('security.webhooks.secret.close')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </DialogContent>
       </Dialog>

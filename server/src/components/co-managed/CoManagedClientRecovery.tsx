@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { retryCoManagedProvisioningAction, resendCoManagedAdministratorInvitationAction, cancelCoManagedProvisioningAction } from '@enterprise/lib/actions/coManagedProvisioningActions';
 
@@ -78,14 +78,14 @@ export default function CoManagedClientRecovery({ operationId, state, canRetry, 
         title={t('coManaged.provisioning.cancelTitle', { defaultValue: 'Cancel workspace setup?' })}>
         <div className="space-y-block">
           <p>{t('coManaged.provisioning.cancelDescription')}</p>
-          <div className="flex gap-toolbar">
-            <Button id={`${idPrefix}-cancel-confirm-button`} disabled={busy} onClick={() => void cancel()}>
-              {t('coManaged.provisioning.confirmCancel')}
-            </Button>
+          <DialogFooter>
             <Button id={`${idPrefix}-cancel-keep`} variant="outline" disabled={busy} onClick={() => setConfirmingCancel(false)}>
               {t('coManaged.provisioning.keepSetup')}
             </Button>
-          </div>
+            <Button id={`${idPrefix}-cancel-confirm-button`} disabled={busy} onClick={() => void cancel()}>
+              {t('coManaged.provisioning.confirmCancel')}
+            </Button>
+          </DialogFooter>
         </div>
       </Dialog>
     </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -454,14 +454,14 @@ export default function PrefillFromTicketDialog({
           />
         </div>
 
-        <div className="mt-block flex justify-end space-x-toolbar">
+        <DialogFooter>
           <Button id="prefill-cancel-button" type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
           <Button id="prefill-confirm-button" type="button" onClick={handleConfirm} disabled={!selectedTicketId || isSubmitting}>
             {t('dialogs.prefillFromTicket.confirm', 'Prefill')}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

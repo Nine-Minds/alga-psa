@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { DeleteEntityDialog, useToast } from '@alga-psa/ui';
 import {
@@ -295,54 +296,51 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
         )}
       </div>
 
-      <div className="flex flex-col gap-field md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-col gap-field">
-          <Switch
-            id={`${formInstanceId}-default`}
-            checked={formState.isDefault}
-            onCheckedChange={(checked) => handleChange('isDefault', Boolean(checked))}
-            label={t('settings.templateForm.labels.isDefault', {
-              defaultValue: 'Set as default template',
-            })}
-          />
-          <Switch
-            id={`${formInstanceId}-enabled`}
-            checked={formState.enabled}
-            onCheckedChange={(checked) => handleChange('enabled', Boolean(checked))}
-            label={t('settings.templateForm.labels.enabled', {
-              defaultValue: 'Template enabled',
-            })}
-          />
-        </div>
-
-        <div className="flex flex-col gap-toolbar md:flex-row md:items-center">
-          {template && (
-            <Button
-              id={`${formInstanceId}-delete`}
-              type="button"
-              variant="accent"
-              onClick={handleDelete}
-              disabled={isDeleting || isSubmitting}
-            >
-              {t('settings.templateForm.actions.delete', { defaultValue: 'Delete template' })}
-            </Button>
-          )}
-          <div className="flex items-center gap-toolbar">
-            <Button
-              id={`${formInstanceId}-cancel`}
-              type="button"
-              variant="outline"
-              onClick={onCancel}
-              disabled={isSubmitting}
-            >
-              {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id={`${formInstanceId}-submit`} type="submit" disabled={isSubmitting}>
-              {isSubmitting ? `${submitLabel}...` : submitLabel}
-            </Button>
-          </div>
-        </div>
+      <div className="flex flex-col gap-field">
+        <Switch
+          id={`${formInstanceId}-default`}
+          checked={formState.isDefault}
+          onCheckedChange={(checked) => handleChange('isDefault', Boolean(checked))}
+          label={t('settings.templateForm.labels.isDefault', {
+            defaultValue: 'Set as default template',
+          })}
+        />
+        <Switch
+          id={`${formInstanceId}-enabled`}
+          checked={formState.enabled}
+          onCheckedChange={(checked) => handleChange('enabled', Boolean(checked))}
+          label={t('settings.templateForm.labels.enabled', {
+            defaultValue: 'Template enabled',
+          })}
+        />
       </div>
+
+      <DialogFooter>
+        {template && (
+          <Button
+            id={`${formInstanceId}-delete`}
+            type="button"
+            variant="accent"
+            onClick={handleDelete}
+            className="mr-auto"
+            disabled={isDeleting || isSubmitting}
+          >
+            {t('settings.templateForm.actions.delete', { defaultValue: 'Delete template' })}
+          </Button>
+        )}
+        <Button
+          id={`${formInstanceId}-cancel`}
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={isSubmitting}
+        >
+          {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
+        </Button>
+        <Button id={`${formInstanceId}-submit`} type="submit" disabled={isSubmitting}>
+          {isSubmitting ? `${submitLabel}...` : submitLabel}
+        </Button>
+      </DialogFooter>
     </form>
 
     <DeleteEntityDialog

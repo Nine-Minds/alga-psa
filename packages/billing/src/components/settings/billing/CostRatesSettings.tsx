@@ -8,7 +8,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Dialog, DialogContent, DialogDescription, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -454,18 +454,16 @@ export default function CostRatesSettings(): React.JSX.Element {
         title={t('costRates.dialog.title', { defaultValue: 'Cost rate' })}
         draggable={false}
         footer={(
-          <DialogFooter className="mt-0">
-            <FormActions
-              id="cost-rate"
-              cancelId="cancel-cost-rate"
-              saveId="save-cost-rate"
-              mode={form.rateId ? 'edit' : 'create'}
-              isSaving={saving}
-              saveDisabled={!form.userId || !form.costRate || !form.effectiveFrom}
-              onCancel={() => setIsRateDialogOpen(false)}
-              onSave={submitRate}
-            />
-          </DialogFooter>
+          <FormActions
+            id="cost-rate"
+            cancelId="cancel-cost-rate"
+            saveId="save-cost-rate"
+            mode={form.rateId ? 'edit' : 'create'}
+            isSaving={saving}
+            saveDisabled={!form.userId || !form.costRate || !form.effectiveFrom}
+            onCancel={() => setIsRateDialogOpen(false)}
+            onSave={submitRate}
+          />
         )}
       >
         <DialogContent className="space-y-field">
@@ -530,14 +528,14 @@ export default function CostRatesSettings(): React.JSX.Element {
         title={t('costRates.warning.title', { defaultValue: 'Worked time exists in this range' })}
         draggable={false}
         footer={(
-          <DialogFooter className="mt-0">
+          <>
             <Button id="cancel-cost-rate-warning" variant="outline" onClick={() => setIsWarningDialogOpen(false)}>
               {t('costRates.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button id="confirm-cost-rate-warning" onClick={confirmPendingOperation} disabled={saving}>
               {t('costRates.actions.continue', { defaultValue: 'Continue' })}
             </Button>
-          </DialogFooter>
+          </>
         )}
       >
         <DialogContent>

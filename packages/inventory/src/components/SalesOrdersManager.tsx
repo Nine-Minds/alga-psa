@@ -13,7 +13,7 @@ import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -1043,15 +1043,16 @@ export function SalesOrdersManager({
             </span>
           </div>
 
-          <FormActions
-            id="sales-order"
-            mode="create"
-            isSaving={saving}
-            saveDisabled={!canSave}
-            onCancel={() => setDialogOpen(false)}
-            onSave={save}
-            className="pt-1"
-          />
+          <DialogFooter>
+            <FormActions
+              id="sales-order"
+              mode="create"
+              isSaving={saving}
+              saveDisabled={!canSave}
+              onCancel={() => setDialogOpen(false)}
+              onSave={save}
+            />
+          </DialogFooter>
         </div>
       </Dialog>
 

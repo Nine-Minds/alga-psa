@@ -2,7 +2,7 @@
 
 import { ActionTrigger } from '@alga-psa/ui/components/ActionSurface';
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import { Link } from 'lucide-react';
@@ -220,7 +220,7 @@ export default function LinkTicketToTaskDialog({
             />
           </div>
         </div>
-        <div className="mt-block flex justify-end gap-toolbar">
+        <DialogFooter>
           <Button id="link-task-cancel" variant="ghost" onClick={() => setOpen(false)}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -233,7 +233,7 @@ export default function LinkTicketToTaskDialog({
               ? t('dialogs.linkTicketToTask.linking', 'Linking...')
               : t('dialogs.linkTicketToTask.confirm', 'Link')}
           </Button>
-        </div>
+        </DialogFooter>
       </Dialog>
     </>
   );

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -128,7 +128,7 @@ export function CreatePostDialog({
           onChange={(date: Date | undefined) => setScheduledAt(date)}
           clearable
         />
-        <div className="flex justify-end gap-toolbar">
+        <DialogFooter>
           <Button
             id="marketing-create-post-cancel"
             type="button"
@@ -148,7 +148,7 @@ export function CreatePostDialog({
           >
             {t('marketing.posts.createDialog.submit', 'Create post')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

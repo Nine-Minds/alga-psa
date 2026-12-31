@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -148,7 +148,7 @@ export function CampaignDialog({
             onChange={(date?: Date) => setEndDate(date)}
           />
         </div>
-        <div className="flex justify-end gap-toolbar">
+        <DialogFooter>
           <Button
             id="marketing-campaign-cancel"
             type="button"
@@ -168,7 +168,7 @@ export function CampaignDialog({
           >
             {item ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

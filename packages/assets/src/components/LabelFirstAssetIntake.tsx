@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
@@ -56,12 +56,12 @@ export default function LabelFirstAssetIntake({ isOpen, onClose }: { isOpen: boo
             <ClientPicker id="label-first-intake-client" selectedClientId={clientId} onSelect={setClientId} filterState="active" onFilterStateChange={() => undefined} clientTypeFilter="all" onClientTypeFilterChange={() => undefined} />
           </div>
           <Input id="label-first-intake-name" label={t('labelFirstIntake.name', { defaultValue: 'Short description (optional)' })} value={name} onChange={(event) => setName(event.target.value)} />
-          <div className="flex justify-end gap-toolbar">
+          <DialogFooter>
             <Button id="label-first-intake-cancel" variant="outline" onClick={close}>{t('common.actions.cancel', { defaultValue: 'Cancel' })}</Button>
             <Button id="label-first-intake-create-print" onClick={() => void createAndPrint()} disabled={saving || !clientId}>
               {saving ? t('labelFirstIntake.creating', { defaultValue: 'Creating…' }) : t('labelFirstIntake.createPrint', { defaultValue: 'Create and print pair' })}
             </Button>
-          </div>
+          </DialogFooter>
         </div>}
       </DialogContent>
     </Dialog>

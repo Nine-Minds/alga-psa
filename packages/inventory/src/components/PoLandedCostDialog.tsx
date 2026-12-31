@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -341,7 +341,7 @@ export function PoLandedCostDialog({
           <p className="text-sm text-amber-700">{t('poLandedCost.nothingReceived', 'Nothing received yet — receive the PO first, then apply.')}</p>
         )}
 
-        <div className="flex justify-end gap-toolbar">
+        <DialogFooter>
           <Button id="po-landed-cost-close" variant="outline" onClick={onClose}>
             {t('common.close', 'Close')}
           </Button>
@@ -352,7 +352,7 @@ export function PoLandedCostDialog({
           >
             {busy === 'apply' ? t('poLandedCost.actions.applying', 'Applying…') : t('poLandedCost.actions.applyPending', 'Apply pending entries')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

@@ -15,7 +15,7 @@ import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import {
   ListCard,
   ListCardBody,
@@ -760,7 +760,7 @@ export function StockOverview({
               }
             />
           )}
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             {levelsProduct && (
               <Button
                 id="stock-levels-print-label"
@@ -787,7 +787,7 @@ export function StockOverview({
             <Button id="stock-levels-close" variant="outline" onClick={() => setLevelsOpen(false)}>
               {t('common.close', 'Close')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
     </ListPage>

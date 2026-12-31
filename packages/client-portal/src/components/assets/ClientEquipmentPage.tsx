@@ -8,7 +8,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert } from '@alga-psa/ui/components/Alert';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -337,7 +337,7 @@ export function ClientEquipmentPage() {
               />
             )}
             {dialogError && <Alert variant="destructive">{dialogError}</Alert>}
-            <div className="flex justify-end gap-toolbar">
+            <DialogFooter>
               <Button id="client-portal-equipment-cancel" variant="outline" onClick={closeDialog} disabled={submitting}>
                 {t('equipment.dialog.cancel', 'Cancel')}
               </Button>
@@ -352,7 +352,7 @@ export function ClientEquipmentPage() {
                     ? t('equipment.dialog.confirmAccept', 'Accept equipment')
                     : t('equipment.dialog.confirmDecline', 'Decline equipment')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>

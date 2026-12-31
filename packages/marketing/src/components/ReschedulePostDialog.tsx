@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -65,7 +65,7 @@ export function ReschedulePostDialog({
           onChange={(date: Date) => setScheduledAt(date)}
           required
         />
-        <div className="flex justify-end gap-toolbar">
+        <DialogFooter>
           <Button
             id="marketing-reschedule-post-cancel"
             type="button"
@@ -85,7 +85,7 @@ export function ReschedulePostDialog({
           >
             {t('marketing.posts.rescheduleDialog.submit', 'Reschedule')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

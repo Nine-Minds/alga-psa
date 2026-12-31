@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import TreeSelect, { TreeSelectOption, TreeSelectPath } from '@alga-psa/ui/components/TreeSelect';
 import { toast } from 'react-hot-toast';
@@ -108,7 +108,7 @@ export default function MoveTaskDialog({
 
         {/* No switches needed for move */}
 
-        <div className="flex justify-end space-x-toolbar">
+        <DialogFooter>
           <Button id='cancel-move-button' variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -126,7 +126,7 @@ export default function MoveTaskDialog({
               ? t('dialogs.moveTask.moving', 'Moving...')
               : t('dialogs.moveTask.confirm', 'Confirm move')}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

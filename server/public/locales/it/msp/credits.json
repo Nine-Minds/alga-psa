@@ -69,7 +69,6 @@
     "loadFailed": "Impossibile caricare i crediti. Riprova."
   },
   "application": {
-    "title": "Applica credito",
     "applyToInvoice": "Applica i crediti disponibili a questa fattura",
     "applyToBalance": "Applica i crediti per ridurre il saldo del cliente",
     "totalAvailableCredit": "Totale credito disponibile:",

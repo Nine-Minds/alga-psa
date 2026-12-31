@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -121,17 +121,18 @@ export function EditOpportunityDialog({
             clearable
           />
         </div>
-        <FormActions
-          id="opportunity-edit"
-          saveId="opportunity-edit-submit"
-          mode="edit"
-          isSaving={saving}
-          saveDisabled={!valid}
-          onCancel={onClose}
-          onSave={submit}
-          size="sm"
-          className="pt-1"
-        />
+        <DialogFooter>
+          <FormActions
+            id="opportunity-edit"
+            saveId="opportunity-edit-submit"
+            mode="edit"
+            isSaving={saving}
+            saveDisabled={!valid}
+            onCancel={onClose}
+            onSave={submit}
+            size="sm"
+          />
+        </DialogFooter>
       </div>
     </Dialog>
   );

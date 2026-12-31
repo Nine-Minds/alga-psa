@@ -8,7 +8,7 @@ import { AlertTriangle, Pencil, Trash2, GripVertical, CheckCircle2, RotateCcw } 
 import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import {
@@ -586,7 +586,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             initialPhaseId={phase.phase_id}
             onPendingChangesChange={setStatusChangesPending}
           />
-          <div className="flex justify-end gap-toolbar pt-field mt-block border-t">
+          <DialogFooter>
             {statusChangesPending && (
               <Button
                 id={`cancel-phase-statuses-dialog-${phase.phase_id}`}
@@ -612,7 +612,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                 ? t('common:actions.saveChanges')
                 : t('common:actions.done', { defaultValue: 'Done' })}
             </Button>
-          </div>
+          </DialogFooter>
         </Dialog>
       )}
     </li>

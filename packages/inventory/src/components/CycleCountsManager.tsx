@@ -8,7 +8,7 @@ import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -325,14 +325,14 @@ export function CycleCountsManager({
           <p className="text-xs text-gray-500">
             {t('counts.blindCountHint', 'Expected quantities are snapshotted now and hidden during counting (blind count).')}
           </p>
-          <div className="flex justify-end gap-toolbar">
+          <DialogFooter>
             <Button id="start-count-cancel" variant="outline" onClick={() => setStartOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="start-count-submit" onClick={start} disabled={busy !== null}>
               {busy === 'start' ? t('counts.starting', 'Starting…') : t('counts.startCount', 'Start count')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -468,11 +468,11 @@ export function CycleCountsManager({
               </div>
             )}
 
-            <div className="flex justify-end">
+            <DialogFooter>
               <Button id="count-session-close" variant="outline" onClick={() => setDetail(null)}>
                 {t('common.close', 'Close')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>

@@ -69,7 +69,6 @@
     "loadFailed": "Échec du chargement des crédits. Réessayez."
   },
   "application": {
-    "title": "Appliquer un crédit",
     "applyToInvoice": "Appliquer les crédits disponibles à cette facture",
     "applyToBalance": "Appliquer des crédits pour réduire le solde du client",
     "totalAvailableCredit": "Total du crédit disponible :",

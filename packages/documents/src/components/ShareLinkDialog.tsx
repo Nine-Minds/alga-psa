@@ -192,7 +192,7 @@ export default function ShareLinkDialog({
 
   return (
     <Dialog isOpen={isOpen} onClose={onClose} title={t('shareLinks.title', { defaultValue: 'Share link' })}>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogDescription>
           {t('shareLinks.description', {
             name: documentName,

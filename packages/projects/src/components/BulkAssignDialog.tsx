@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
@@ -106,7 +106,7 @@ export default function BulkAssignDialog({
           </p>
         )}
 
-        <div className="flex justify-end space-x-toolbar">
+        <DialogFooter>
           <Button id="cancel-bulk-assign-button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -115,7 +115,7 @@ export default function BulkAssignDialog({
               ? t('dialogs.bulkAssign.assigning', 'Assigning...')
               : t('dialogs.bulkAssign.confirm', 'Assign tasks')}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -8,7 +8,7 @@ import type { Asset } from '@alga-psa/types';
 import { Alert } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -360,7 +360,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
                 tag: result?.asset.asset_tag ?? '',
               })}
             </p>
-            <div className="flex flex-wrap justify-end gap-toolbar">
+            <DialogFooter>
               <Button id={`${id}-print-label`} type="button" variant="outline" onClick={() => setPrintOpen(true)}>
                 {t('custody.receiveEquipment.printLabel', { defaultValue: 'Print asset label' })}
               </Button>
@@ -375,7 +375,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
               <Button id={`${id}-close`} type="button" onClick={() => setIsOpen(false)}>
                 {t('custody.receiveEquipment.close', { defaultValue: 'Close' })}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </DialogContent>
       </Dialog>

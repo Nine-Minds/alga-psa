@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -125,7 +125,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
       });
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title={title} footer={(<DialogFooter>
+    <Dialog isOpen={isOpen} onClose={onClose} title={title} footer={(<>
         <Button
           id="usage-legacy-transition-cancel"
           type="button"
@@ -151,7 +151,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
                 })}
           </Button>
         )}
-      </DialogFooter>)}>
+      </>)}>
       <DialogContent className="space-y-field">
         <p className="text-sm text-muted-foreground">{serviceName}</p>
 

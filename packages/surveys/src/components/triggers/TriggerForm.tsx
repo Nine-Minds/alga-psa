@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useToast } from '@alga-psa/ui';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -733,52 +734,49 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         )}
       </div>
 
-      <div className="flex flex-col gap-field md:flex-row md:items-center md:justify-between">
-        <Switch
-          id={`${formInstanceId}-enabled`}
-          checked={formState.enabled}
-          onCheckedChange={(checked) => handleChange('enabled', Boolean(checked))}
-          label={t('settings.triggerForm.labels.enabled', {
-            defaultValue: 'Trigger enabled',
-          })}
-        />
+      <Switch
+        id={`${formInstanceId}-enabled`}
+        checked={formState.enabled}
+        onCheckedChange={(checked) => handleChange('enabled', Boolean(checked))}
+        label={t('settings.triggerForm.labels.enabled', {
+          defaultValue: 'Trigger enabled',
+        })}
+      />
 
-        <div className="flex flex-col gap-toolbar md:flex-row md:items-center">
-          {trigger && (
-            <Button
-              id={`${formInstanceId}-delete`}
-              type="button"
-              variant="accent"
-              onClick={handleDelete}
-              disabled={isDeleting || isSubmitting}
-            >
-              {t('settings.triggerForm.actions.delete', { defaultValue: 'Delete trigger' })}
-            </Button>
-          )}
-          <div className="flex items-center gap-toolbar">
-            <Button
-              id={`${formInstanceId}-cancel`}
-              type="button"
-              variant="outline"
-              onClick={onCancel}
-              disabled={isSubmitting}
-            >
-              {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id={`${formInstanceId}-submit`}
-              type="submit"
-              disabled={isSubmitDisabled}
-            >
-              {isSubmitting
-                ? tCommon('actions.saving')
-                : trigger
-                ? t('common:actions.saveChanges')
-                : t('settings.triggerForm.actions.create', { defaultValue: 'Create trigger' })}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <DialogFooter>
+        {trigger && (
+          <Button
+            id={`${formInstanceId}-delete`}
+            type="button"
+            variant="accent"
+            onClick={handleDelete}
+            className="mr-auto"
+            disabled={isDeleting || isSubmitting}
+          >
+            {t('settings.triggerForm.actions.delete', { defaultValue: 'Delete trigger' })}
+          </Button>
+        )}
+        <Button
+          id={`${formInstanceId}-cancel`}
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={isSubmitting}
+        >
+          {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
+        </Button>
+        <Button
+          id={`${formInstanceId}-submit`}
+          type="submit"
+          disabled={isSubmitDisabled}
+        >
+          {isSubmitting
+            ? tCommon('actions.saving')
+            : trigger
+            ? t('common:actions.saveChanges')
+            : t('settings.triggerForm.actions.create', { defaultValue: 'Create trigger' })}
+        </Button>
+      </DialogFooter>
     </form>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import TreeSelect, { TreeSelectOption, TreeSelectPath } from '@alga-psa/ui/components/TreeSelect';
 import { toast } from 'react-hot-toast';
@@ -87,7 +87,7 @@ export default function BulkMoveTaskDialog({
           />
         </div>
 
-        <div className="flex justify-end space-x-toolbar">
+        <DialogFooter>
           <Button id="cancel-bulk-move-button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -100,7 +100,7 @@ export default function BulkMoveTaskDialog({
               ? t('dialogs.moveTask.moving', 'Moving...')
               : t('dialogs.bulkMoveTask.confirm', 'Move tasks')}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

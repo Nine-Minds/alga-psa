@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
@@ -283,11 +283,11 @@ export function VendorPriceList({
           </div>
         </div>
 
-        <div className="flex justify-end">
+        <DialogFooter>
           <Button id="vendor-price-list-close" variant="outline" onClick={onClose}>
             {t('common.close', 'Close')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

@@ -8,7 +8,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -265,10 +265,10 @@ export default function PriceBooksTab({
                 ))}
               </div>
             )}
-            <div className="flex justify-end gap-toolbar">
+            <DialogFooter>
               <Button id="price-book-reactivate-cancel" variant="outline" onClick={() => setReactivate(null)}>{t('priceBooks.import.cancel', { defaultValue: 'Cancel' })}</Button>
               <Button id="price-book-reactivate-confirm" onClick={confirmReactivate} disabled={!reactivate.name.trim() || reactivatePending || !reactivate.preview || (reactivate.preview.conflicts?.length ?? 0) > 0 || reactivatePreviewKey !== `${reactivate.book.price_book_id}|${iso(reactivate.date)}`}>{t('priceBooks.reactivate.confirm', { defaultValue: 'Create price book' })}</Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>

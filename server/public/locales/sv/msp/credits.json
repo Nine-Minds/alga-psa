@@ -93,7 +93,6 @@
     }
   },
   "application": {
-    "title": "Avräkna tillgodohavande",
     "applyToInvoice": "Använd tillgängliga tillgodohavanden på denna faktura",
     "applyToBalance": "Använd tillgodohavanden för att minska kundens saldo",
     "totalAvailableCredit": "Totalt tillgängligt tillgodohavande:",

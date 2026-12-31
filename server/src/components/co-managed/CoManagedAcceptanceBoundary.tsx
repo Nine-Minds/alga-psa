@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { acceptCustomerCoManagedRelationship, declineCustomerCoManagedRelationship,
@@ -86,14 +86,14 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
       title={t('coManaged.acceptance.declineTitle')}>
       <div className="space-y-block">
         <p>{t('coManaged.acceptance.declineDescription')}</p>
-        <div className="flex gap-toolbar">
-          <Button id="co-managed-decline-confirm-button" disabled={busy} onClick={() => void answer(declineCustomerCoManagedRelationship)}>
-            {t('coManaged.acceptance.confirmDecline')}
-          </Button>
+        <DialogFooter>
           <Button id="co-managed-decline-keep" variant="outline" disabled={busy} onClick={() => setConfirmingDecline(false)}>
             {t('coManaged.acceptance.keepReviewing')}
           </Button>
-        </div>
+          <Button id="co-managed-decline-confirm-button" disabled={busy} onClick={() => void answer(declineCustomerCoManagedRelationship)}>
+            {t('coManaged.acceptance.confirmDecline')}
+          </Button>
+        </DialogFooter>
       </div>
     </Dialog>
   </PublicPage>;

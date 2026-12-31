@@ -8,7 +8,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
@@ -544,14 +544,14 @@ export function TransfersManager({
             ))}
           </div>
 
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button id="transfer-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="transfer-save" onClick={save} disabled={saving}>
               {saving ? t('transfers.dispatching', 'Dispatching…') : t('transfers.dispatch', 'Dispatch')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -674,7 +674,7 @@ export function TransfersManager({
             </div>
           )}
 
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button
               id="load-list-cancel"
               variant="outline"
@@ -690,7 +690,7 @@ export function TransfersManager({
             >
               {loadListDispatching ? t('transfers.dispatchingLoad', 'Dispatching...') : t('transfers.dispatchLoad', 'Dispatch load')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 

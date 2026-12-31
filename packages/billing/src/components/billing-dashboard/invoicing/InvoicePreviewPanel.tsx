@@ -27,7 +27,7 @@ import CreditApplicationUI from '../CreditApplicationUI';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -1250,7 +1250,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <AlertDescription className="text-sm">{delegateTaxError}</AlertDescription>
                   </Alert>
                 )}
-                <div className="flex gap-toolbar justify-end">
+                <DialogFooter>
                   <Button
                     id="delegate-tax-cancel-button"
                     variant="outline"
@@ -1269,7 +1269,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       ? t('invoicePreview.delegateTaxDialog.switching', { defaultValue: 'Switching...' })
                       : t('invoicePreview.delegateTaxDialog.confirm', { defaultValue: 'Switch to accounting system tax' })}
                   </Button>
-                </div>
+                </DialogFooter>
               </div>
             </Dialog>
 
@@ -1332,7 +1332,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <AlertDescription className="text-sm">{voidError}</AlertDescription>
                   </Alert>
                 )}
-                <div className="flex gap-toolbar justify-end">
+                <DialogFooter>
                   <Button
                     id="void-invoice-cancel-button"
                     variant="outline"
@@ -1351,7 +1351,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                       ? t('invoicePreview.voidDialog.voiding', { defaultValue: 'Voiding...' })
                       : t('invoicePreview.voidDialog.confirm', { defaultValue: 'Void invoice' })}
                   </Button>
-                </div>
+                </DialogFooter>
               </div>
             </Dialog>
 

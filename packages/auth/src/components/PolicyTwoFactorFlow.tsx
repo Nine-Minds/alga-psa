@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Dialog, DialogContent, Input, Button, Alert, AlertDescription } from '@alga-psa/ui/components';
+import { Dialog, DialogContent, DialogFooter, Input, Button, Alert, AlertDescription } from '@alga-psa/ui/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import TwoFactorInput from './TwoFA';
 import type {
@@ -137,7 +137,7 @@ export default function PolicyTwoFactorFlow({
               <AlertDescription>{t(`auth.twoFactor.enroll.errors.${errorCode}`)}</AlertDescription>
             </Alert>
           )}
-          <div className="flex gap-toolbar justify-end">
+          <DialogFooter>
             <Button id={`${idPrefix}-2fa-enroll-cancel`} type="button" variant="outline" onClick={onCancel}>
               {t('auth.twoFactor.enroll.cancel')}
             </Button>
@@ -149,7 +149,7 @@ export default function PolicyTwoFactorFlow({
             >
               {t('auth.twoFactor.verify')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </DialogContent>
     </Dialog>

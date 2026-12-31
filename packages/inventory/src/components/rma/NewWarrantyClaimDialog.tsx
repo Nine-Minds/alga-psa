@@ -7,7 +7,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IRmaCase, IVendor } from '@alga-psa/types';
@@ -174,14 +174,14 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-toolbar pt-2">
+        <DialogFooter>
           <Button id="rma-new-claim-cancel" variant="outline" onClick={onClose}>
             {t('common.cancel', 'Cancel')}
           </Button>
           <Button id="rma-new-claim-save" onClick={() => void save()} disabled={saving}>
             {saving ? t('common:actions.saving') : t('rma.warranty.claim.submit', 'Open claim')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

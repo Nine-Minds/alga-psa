@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Card, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -965,7 +965,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 </div>
               ) : null}
 
-              <div className="flex items-center justify-end gap-toolbar">
+              <DialogFooter>
                 <Button
                   id="accounting-exports-detail-refresh"
                   variant="outline"
@@ -1001,7 +1001,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 >
                   {t('accountingExports.actions.execute', { defaultValue: 'Execute' })}
                 </Button>
-              </div>
+              </DialogFooter>
             </div>
           )}
         </DialogContent>

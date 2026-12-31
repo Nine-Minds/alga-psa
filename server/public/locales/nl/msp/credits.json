@@ -69,7 +69,6 @@
     "loadFailed": "Kredieten konden niet worden geladen. Probeer opnieuw."
   },
   "application": {
-    "title": "Krediet toepassen",
     "applyToInvoice": "Beschikbare kredieten toepassen op deze factuur",
     "applyToBalance": "Kredieten toepassen om het klantensaldo te verlagen",
     "totalAvailableCredit": "Totaal beschikbaar krediet:",

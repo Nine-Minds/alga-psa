@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Send } from 'lucide-react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -156,7 +156,7 @@ export function DraftEditorDialog({
               ? t('opportunities.draft.noRecipient', 'Link a contact with a primary email address before sending.')
               : t('opportunities.draft.loadingRecipient', 'Checking the linked contact...')}
         </p>
-        <div className="flex justify-end gap-toolbar">
+        <DialogFooter>
           <Button id="opportunity-draft-cancel" variant="ghost" size="sm" onClick={onClose} disabled={sending}>
             {t('common.cancel', 'Cancel')}
           </Button>
@@ -166,7 +166,7 @@ export function DraftEditorDialog({
           <Button id="opportunity-draft-send" size="sm" onClick={send} disabled={!subject || !body || !recipient || generating || sending}>
             {t('opportunities.draft.send', 'Send follow-up')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

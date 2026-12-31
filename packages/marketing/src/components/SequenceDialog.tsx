@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
@@ -247,7 +247,7 @@ export function SequenceDialog({
           />
         </div>
 
-        <div className="flex justify-end gap-toolbar">
+        <DialogFooter>
           <Button
             id="marketing-sequence-cancel"
             type="button"
@@ -267,7 +267,7 @@ export function SequenceDialog({
           >
             {sequence ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

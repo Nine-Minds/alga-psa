@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { QuickAddTagPicker } from '@alga-psa/tags/components';
@@ -86,7 +86,7 @@ export default function BulkAddTagsToTasksDialog({
             disabled={isSubmitting}
           />
         </div>
-        <div className="flex justify-end space-x-toolbar">
+        <DialogFooter>
           <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -98,7 +98,7 @@ export default function BulkAddTagsToTasksDialog({
                   defaultValue: taskCount === 1 ? 'Add tags to {{count}} task' : 'Add tags to {{count}} tasks',
                 })}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

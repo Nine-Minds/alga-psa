@@ -7,7 +7,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import {
   ListCard,
   ListCardBody,
@@ -468,14 +468,14 @@ export function VendorBillsManager({
           <p className="text-xs text-gray-500">
             {t('vendorBills.createHint', "The due date defaults from the vendor's payment terms. Bills prefilled from a PO copy the received quantities and costs.")}
           </p>
-          <div className="flex justify-end gap-toolbar">
+          <DialogFooter>
             <Button id="vendor-bill-create-cancel" variant="outline" onClick={() => setCreateOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="vendor-bill-create-save" onClick={create} disabled={busy !== null}>
               {busy === 'create' ? t('vendorBills.creating', 'Creating…') : t('vendorBills.createBill', 'Create bill')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -561,11 +561,11 @@ export function VendorBillsManager({
               </table>
             )}
 
-            <div className="flex justify-end">
+            <DialogFooter>
               <Button id="vendor-bill-detail-close" variant="outline" onClick={() => setDetail(null)}>
                 {t('common.close', 'Close')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>

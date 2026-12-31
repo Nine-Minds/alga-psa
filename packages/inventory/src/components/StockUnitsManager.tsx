@@ -5,7 +5,7 @@ import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -858,14 +858,14 @@ export function StockUnitsManager({
               </div>
             )}
 
-            <div className="flex justify-end gap-toolbar pt-2">
+            <DialogFooter>
               <Button id="restock-cancel" variant="outline" onClick={() => setRestockOpen(false)}>
                 {t('common.cancel', 'Cancel')}
               </Button>
               <Button id="restock-save" onClick={submitRestock} disabled={restockSaving}>
                 {restockSaving ? t('stockUnits.restock.restocking', 'Restocking…') : t('stockUnits.restock.submit', 'Restock')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </Dialog>
       )}

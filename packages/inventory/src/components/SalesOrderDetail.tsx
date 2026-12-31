@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
@@ -766,11 +766,11 @@ export function SalesOrderDetail({
           </>
         )}
 
-        <div className="flex justify-end">
+        <DialogFooter>
           <Button id="so-detail-close" variant="outline" onClick={onClose}>
             {t('common.close', 'Close')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
 
       {/* Product labels for an outgoing line. The "For" line is off in every shipped template; a tenant
@@ -921,7 +921,7 @@ export function SalesOrderDetail({
               </div>
             )}
 
-            <div className="flex justify-end gap-toolbar pt-2">
+            <DialogFooter>
               <Button id="so-fulfill-cancel" variant="outline" onClick={() => setFulfillLine(null)}>
                 {t('common.cancel', 'Cancel')}
               </Button>
@@ -930,7 +930,7 @@ export function SalesOrderDetail({
                   ? t('salesOrders.actions.fulfilling', 'Fulfilling…')
                   : t('salesOrders.actions.fulfill', 'Fulfill')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>
@@ -1010,7 +1010,7 @@ export function SalesOrderDetail({
               </p>
             )}
 
-            <div className="flex justify-end gap-toolbar pt-2">
+            <DialogFooter>
               <Button id="so-dropship-cancel" variant="outline" onClick={() => setDropShipLine(null)}>
                 {t('common.cancel', 'Cancel')}
               </Button>
@@ -1019,7 +1019,7 @@ export function SalesOrderDetail({
                   ? t('salesOrders.actions.confirming', 'Confirming…')
                   : t('salesOrders.actions.confirmShipment', 'Confirm shipment')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>
@@ -1052,7 +1052,7 @@ export function SalesOrderDetail({
               onValueChange={setCreatePoVendorId}
               options={vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name }))}
             />
-            <div className="flex justify-end gap-toolbar pt-2">
+            <DialogFooter>
               <Button id="so-create-dropship-po-cancel" variant="outline" onClick={() => setCreatePoLine(null)}>
                 {t('common.cancel', 'Cancel')}
               </Button>
@@ -1061,7 +1061,7 @@ export function SalesOrderDetail({
                   ? t('salesOrders.actions.creating', 'Creating…')
                   : t('salesOrders.actions.createPo', 'Create PO')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>

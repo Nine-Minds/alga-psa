@@ -13,7 +13,7 @@ import { CreditCard, User, Rocket, MinusCircle, DollarSign, Calendar, CheckCircl
 import type { Stripe } from '@stripe/stripe-js';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from '@stripe/react-stripe-js';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import {
   getLicenseUsageAction,
   getLicensePricingAction,
@@ -1714,7 +1714,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           <p className="text-sm text-muted-foreground">
             {t('iapAutoRenewDialog.reassurance', { tier: TIER_LABELS[iapUpgradeTargetTier] })}
           </p>
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button
               id="iap-autorenew-cancel-btn"
               variant="outline"
@@ -1732,7 +1732,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             >
               {startingIapUpgrade ? t('iapAutoRenewDialog.checking') : t('iapAutoRenewDialog.continueButton')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -2034,11 +2034,11 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-tile">
               <p className="text-sm text-blue-800 dark:text-blue-200">{t('productUpgrade.successReloginNotice')}</p>
             </div>
-            <div className="flex justify-end pt-2">
+            <DialogFooter>
               <Button id="product-upgrade-done-button" onClick={handleCloseProductUpgrade}>
                 {t('productUpgrade.successDone')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         ) : productUpgradeStatus.state === 'failed' ? (
           <div className="space-y-block">
@@ -2051,7 +2051,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 )}
               </AlertDescription>
             </Alert>
-            <div className="flex justify-end gap-toolbar pt-2">
+            <DialogFooter>
               <Button
                 id="product-upgrade-close-button"
                 variant="outline"
@@ -2067,7 +2067,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               >
                 {startingProductUpgrade ? t('productUpgrade.retrying') : t('productUpgrade.retry')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         ) : (
           <div className="space-y-block">
@@ -2078,7 +2078,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <Alert variant="destructive">
                   <AlertDescription>{t('productUpgrade.previewFailed')}</AlertDescription>
                 </Alert>
-                <div className="flex justify-end gap-toolbar pt-2">
+                <DialogFooter>
                   <Button
                     id="product-upgrade-cancel-button"
                     variant="outline"
@@ -2092,7 +2092,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   >
                     {t('productUpgrade.retry')}
                   </Button>
-                </div>
+                </DialogFooter>
               </>
             ) : (
               <>
@@ -2132,7 +2132,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                     </p>
                   </div>
                 )}
-                <div className="flex justify-end gap-toolbar pt-2">
+                <DialogFooter>
                   <Button
                     id="product-upgrade-cancel-button"
                     variant="outline"
@@ -2148,7 +2148,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   >
                     {startingProductUpgrade ? t('productUpgrade.confirming') : t('productUpgrade.confirm')}
                   </Button>
-                </div>
+                </DialogFooter>
               </>
             )}
           </div>

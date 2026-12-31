@@ -2,7 +2,7 @@
 
 import React from 'react';
 import dynamic from 'next/dynamic';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -608,10 +608,10 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
                 <CurrencyPicker id="price-book-import-currency" value={currency || tenantCurrency} onValueChange={setCurrency} />
               </div>
             </div>
-            <div className="flex justify-end gap-toolbar">
+            <DialogFooter>
               <Button id="price-book-import-cancel" variant="outline" onClick={close}>{t('priceBooks.import.cancel', { defaultValue: 'Cancel' })}</Button>
               <Button id="price-book-import-inspect" onClick={() => inspect()} disabled={!file || !hasName || busy}>{t('priceBooks.import.next', { defaultValue: 'Next' })}</Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
 
@@ -642,10 +642,10 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             {(!hasMonetaryColumn || !hasKeyColumn) && (
               <Alert id="price-book-import-map-warning" variant="warning"><AlertDescription>{t('priceBooks.import.map.required', { defaultValue: 'Map a price column and at least one of SKU, name or item ref.' })}</AlertDescription></Alert>
             )}
-            <div className="flex justify-between">
+            <DialogFooter className="justify-between">
               <Button id="price-book-import-back-upload" variant="outline" onClick={() => setStep('upload')}>{t('priceBooks.import.back', { defaultValue: 'Back' })}</Button>
               <Button id="price-book-import-upload" onClick={upload} disabled={busy || !hasMonetaryColumn || !hasKeyColumn}>{t('priceBooks.import.map.preview', { defaultValue: 'Preview' })}</Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
 
@@ -730,7 +730,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
               />
             )}
 
-            <div className="flex justify-between">
+            <DialogFooter className="justify-between">
               <Button id="price-book-import-back-map" variant="outline" onClick={() => setStep('map')}>{t('priceBooks.import.back', { defaultValue: 'Back' })}</Button>
               <Button
                 id="price-book-apply"
@@ -743,7 +743,7 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
               >
                 {t('priceBooks.import.apply', { defaultValue: 'Apply price book' })}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
 
@@ -760,10 +760,10 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             <div id="price-book-result-counts" className="flex flex-wrap gap-toolbar">
               {Object.entries(report.counts).map(([key, count]) => <Badge key={key} variant="secondary">{t(`priceBooks.import.result.${key}`, { defaultValue: key })}: {count}</Badge>)}
             </div>
-            <div className="flex justify-between">
+            <DialogFooter className="justify-between">
               <Button id="price-book-download-report" variant="outline" onClick={downloadReport}>{t('priceBooks.import.result.download', { defaultValue: 'Download report' })}</Button>
               <Button id="price-book-import-done" onClick={close}>{t('priceBooks.import.result.done', { defaultValue: 'Done' })}</Button>
-            </div>
+            </DialogFooter>
           </div>
         )}
       </div>

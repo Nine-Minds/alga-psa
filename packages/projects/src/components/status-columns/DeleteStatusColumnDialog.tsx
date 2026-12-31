@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 
@@ -108,7 +108,7 @@ export function DeleteStatusColumnDialog({
             'This removes the column from this scope only. The status stays in your task status library.'
           )}
         </p>
-        <div className="flex justify-end gap-toolbar">
+        <DialogFooter>
           <Button
             id={`${idPrefix}-cancel-delete`}
             variant="outline"
@@ -129,7 +129,7 @@ export function DeleteStatusColumnDialog({
               ? t('settings.statuses.delete_and_move', { defaultValue: 'Move & delete' })
               : t('common:actions.delete', 'Delete')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

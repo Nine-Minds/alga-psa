@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -167,7 +167,7 @@ export default function BulkAssignTicketsDialog({
             disabled={isSubmitting}
           />
         </div>
-        <div className="flex justify-end space-x-toolbar">
+        <DialogFooter>
           <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('actions.cancel', 'Cancel')}
           </Button>
@@ -179,7 +179,7 @@ export default function BulkAssignTicketsDialog({
                   defaultValue: ticketCount === 1 ? 'Reassign {{count}} ticket' : 'Reassign {{count}} tickets',
                 })}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

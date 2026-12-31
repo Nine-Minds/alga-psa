@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -303,14 +303,14 @@ export default function ScheduleReportDialog({
           : t('scheduledReports.dialog.createTitle', { defaultValue: 'Schedule this report' })
       }
       footer={
-        <DialogFooter>
+        <>
           <Button id="reports-schedule-cancel" variant="outline" onClick={onClose} disabled={saving}>
             {t('common:actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
           <Button id="reports-schedule-save" onClick={handleSave} disabled={!canSave}>
             {t('scheduledReports.actions.save', { defaultValue: 'Save schedule' })}
           </Button>
-        </DialogFooter>
+        </>
       }
     >
       <DialogContent className="space-y-field">

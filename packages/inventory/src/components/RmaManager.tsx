@@ -7,7 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -652,14 +652,14 @@ export function RmaManager({
             value={form.reason}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
           />
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button id="rma-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-save" onClick={save} disabled={saving}>
               {saving ? t('common:actions.saving') : t('rma.openRma', 'Open RMA')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -679,14 +679,14 @@ export function RmaManager({
             options={locations.map((l) => ({ value: l.location_id, label: l.name }))}
             onValueChange={(v: string) => setReceiveLocation(v)}
           />
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button id="rma-receive-cancel" variant="outline" onClick={() => setReceiveCase(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-receive-save" onClick={saveReceiveReturn} disabled={actioning}>
               {actioning ? t('rma.receiving', 'Receiving…') : t('rma.receiveReturn', 'Receive return')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -712,14 +712,14 @@ export function RmaManager({
             value={vendorRef}
             onChange={(e) => setVendorRef(e.target.value)}
           />
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button id="rma-vendor-cancel" variant="outline" onClick={() => setVendorCase(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-vendor-save" onClick={saveSendToVendor} disabled={actioning}>
               {actioning ? t('rma.sending', 'Sending…') : t('rma.sendToVendor', 'Send to vendor')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -802,7 +802,7 @@ export function RmaManager({
                 <div>{rmaDetail.reason}</div>
               </div>
             )}
-            <div className="flex flex-wrap gap-toolbar">
+            <DialogFooter>
               {rmaDetail.returned_unit_id && (
                 <Button id="rma-detail-view-unit" variant="outline" size="sm" onClick={() => router.push(recordPath('stock_unit', rmaDetail.returned_unit_id as string))}>
                   {t('rma.detail.viewUnit', 'View unit')}
@@ -823,7 +823,7 @@ export function RmaManager({
                   {t('rma.sendToVendor', 'Send to vendor')}
                 </Button>
               )}
-            </div>
+            </DialogFooter>
           </div>
         )}
       </Dialog>

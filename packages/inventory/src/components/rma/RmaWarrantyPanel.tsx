@@ -11,7 +11,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useLabelPrint } from '@alga-psa/ui/components/labels/useLabelPrint';
@@ -667,14 +667,14 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
         <div className="space-y-field">
           {action && renderFields(action)}
           <TextArea id="rma-warranty-note" label={t('rma.warranty.fields.note', 'Note')} value={form.note} onChange={(e) => set('note', e.target.value)} />
-          <div className="flex justify-end gap-toolbar pt-2">
+          <DialogFooter>
             <Button id="rma-warranty-action-dialog-cancel" variant="outline" onClick={() => setAction(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-warranty-action-submit" onClick={() => void submit()} disabled={busy}>
               {busy ? t('common:actions.saving') : action ? ACTION_LABELS[action] : ''}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
     </div>

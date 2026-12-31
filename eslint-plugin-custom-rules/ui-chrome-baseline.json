@@ -281,7 +281,7 @@
     "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/settings/account/AccountManagement.tsx": {
-    "ui-overlay-spacing": 18,
+    "ui-overlay-spacing": 13,
     "ui-page-spacing": 22,
     "ui-settings-group": 14,
     "ui-settings-spacing": 40
@@ -312,11 +312,6 @@
     "ui-page-spacing": 4,
     "ui-settings-group": 4,
     "ui-settings-spacing": 2
-  },
-  "ee/server/src/components/settings/extensions/ExtensionDetailsModal.tsx": {
-    "ui-page-spacing": 15,
-    "ui-raw-button": 4,
-    "ui-settings-group": 1
   },
   "ee/server/src/components/settings/extensions/ExtensionPermissions.tsx": {
     "ui-page-spacing": 24,
@@ -380,8 +375,7 @@
     "ui-settings-spacing": 5
   },
   "ee/server/src/components/settings/integrations/NinjaOneIntegrationSettings.tsx": {
-    "ui-page-spacing": 7,
-    "ui-settings-group": 1,
+    "ui-page-spacing": 2,
     "ui-settings-spacing": 14
   },
   "ee/server/src/components/settings/integrations/SalesbuildrIntegrationSettings.tsx": {
@@ -571,7 +565,7 @@
   },
   "ee/server/src/components/workflow-designer/WorkflowDesigner.tsx": {
     "ui-raw-button": 10,
-    "ui-record-spacing": 142
+    "ui-record-spacing": 140
   },
   "ee/server/src/components/workflow-designer/WorkflowDesignerAuditPanel.tsx": {
     "ui-page-spacing": 3
@@ -1994,7 +1988,7 @@
     "ui-overlay-spacing": 9
   },
   "packages/documents/src/components/DocumentStorageCard.tsx": {
-    "ui-page-spacing": 22
+    "ui-page-spacing": 21
   },
   "packages/documents/src/components/DocumentUpload.tsx": {
     "ui-page-spacing": 6
@@ -2077,10 +2071,6 @@
   },
   "packages/ee/src/app/teams/tab/page.tsx": {
     "ui-page-heading": 1
-  },
-  "packages/ee/src/components/licensing/ReduceLicensesModal.tsx": {
-    "ui-page-spacing": 2,
-    "ui-raw-button": 1
   },
   "packages/ee/src/components/settings/account/AccountManagement.tsx": {
     "ui-page-spacing": 4
@@ -2325,43 +2315,42 @@
     "ui-raw-button": 1
   },
   "packages/inventory/src/components/LoanersManager.tsx": {
-    "ui-list-spacing": 7,
+    "ui-list-spacing": 4,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/PoLandedCostDialog.tsx": {
     "ui-overlay-spacing": 27
   },
   "packages/inventory/src/components/PurchaseOrdersManager.tsx": {
-    "ui-list-spacing": 6,
-    "ui-table-column-fixed-width": 1
-  },
-  "packages/inventory/src/components/RmaManager.tsx": {
     "ui-list-spacing": 4,
     "ui-table-column-fixed-width": 1
   },
+  "packages/inventory/src/components/RmaManager.tsx": {
+    "ui-list-spacing": 1,
+    "ui-table-column-fixed-width": 1
+  },
   "packages/inventory/src/components/SalesOrderDetail.tsx": {
-    "ui-overlay-spacing": 34
+    "ui-overlay-spacing": 31
   },
   "packages/inventory/src/components/SalesOrdersManager.tsx": {
-    "ui-list-spacing": 9,
+    "ui-list-spacing": 8,
     "ui-raw-button": 1,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockLocationsManager.tsx": {
-    "ui-list-spacing": 1,
     "ui-raw-button": 1,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockOverview.tsx": {
-    "ui-list-spacing": 3,
+    "ui-list-spacing": 2,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockUnitsManager.tsx": {
-    "ui-list-spacing": 3,
+    "ui-list-spacing": 2,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/TransfersManager.tsx": {
-    "ui-list-spacing": 12,
+    "ui-list-spacing": 10,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/UnitHistoryDialog.tsx": {
@@ -2376,7 +2365,6 @@
     "ui-overlay-spacing": 13
   },
   "packages/inventory/src/components/VendorsManager.tsx": {
-    "ui-list-spacing": 1,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/dashboard/AttentionStream.tsx": {
@@ -2395,11 +2383,7 @@
   "packages/inventory/src/components/dashboard/shared.tsx": {
     "ui-page-spacing": 5
   },
-  "packages/inventory/src/components/rma/NewWarrantyClaimDialog.tsx": {
-    "ui-overlay-spacing": 1
-  },
   "packages/inventory/src/components/rma/RmaWarrantyPanel.tsx": {
-    "ui-overlay-spacing": 1,
     "ui-page-spacing": 2
   },
   "packages/jobs/src/components/monitoring/ClearJobHistoryButton.tsx": {
@@ -2624,18 +2608,9 @@
     "ui-overlay-spacing": 3
   },
   "packages/opportunities/src/components/dialogs/DeclareStageDialog.tsx": {
-    "ui-overlay-spacing": 4
+    "ui-overlay-spacing": 3
   },
   "packages/opportunities/src/components/dialogs/DraftEditorDialog.tsx": {
-    "ui-overlay-spacing": 1
-  },
-  "packages/opportunities/src/components/dialogs/EditOpportunityDialog.tsx": {
-    "ui-overlay-spacing": 1
-  },
-  "packages/opportunities/src/components/dialogs/EditValuesDialog.tsx": {
-    "ui-overlay-spacing": 1
-  },
-  "packages/opportunities/src/components/dialogs/LoseOpportunityDialog.tsx": {
     "ui-overlay-spacing": 1
   },
   "packages/opportunities/src/components/pipeline/PipelineList.tsx": {
@@ -2822,8 +2797,7 @@
     "ui-page-spacing": 14
   },
   "packages/projects/src/components/settings/projects/TenantProjectTaskStatusSettings.tsx": {
-    "ui-overlay-spacing": 15,
-    "ui-settings-group": 1,
+    "ui-overlay-spacing": 14,
     "ui-settings-spacing": 10
   },
   "packages/projects/src/components/staging/AddClientItemsDialog.tsx": {
@@ -3011,7 +2985,7 @@
     "ui-page-spacing": 3
   },
   "packages/sla/src/components/BusinessHoursSettings.tsx": {
-    "ui-overlay-spacing": 8
+    "ui-overlay-spacing": 6
   },
   "packages/sla/src/components/EscalationManagerSettings.tsx": {
     "ui-page-spacing": 2

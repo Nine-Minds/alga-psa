@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -148,7 +148,7 @@ export function CaptureFormDialog({
           checked={isActive}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIsActive(e.target.checked)}
         />
-        <div className="flex justify-end gap-toolbar">
+        <DialogFooter>
           <Button
             id="marketing-capture-form-cancel"
             type="button"
@@ -168,7 +168,7 @@ export function CaptureFormDialog({
           >
             {item ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );
