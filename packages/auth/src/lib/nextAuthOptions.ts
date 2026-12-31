@@ -77,10 +77,15 @@ import { resolveMicrosoftConsumerProfileConfig } from "./microsoftConsumerProfil
  * the offline `license_state` row (essentials/pro) when present, or
  * undefined in SaaS mode so the session falls back to the Stripe plan. Non-fatal
  * on any error (e.g. an un-migrated `license_state`) — returns undefined.
+ *
+ * The tenant only settles an `essentials` result: an expired license issued to
+ * another tenant must not hide Pro while this install's trial is running.
  */
-async function resolveSelfHostEffectiveTier(): Promise<string | undefined> {
+async function resolveSelfHostEffectiveTier(tenant: string): Promise<string | undefined> {
     try {
-        const selfHost = resolveSelfHostTier(await getLicenseStateRow());
+        const row = await getLicenseStateRow();
+        const selfHost = resolveSelfHostTier(row);
+        if (selfHost?.tier === 'essentials') return resolveSelfHostTier(row, tenant)?.tier;
         if (selfHost !== null) return selfHost.tier;
     } catch {
         // Non-fatal — fall through to plan-based resolution.
@@ -2443,7 +2448,7 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                         token.trial_end = subInfo.trial_end;
                         token.subscription_status = subInfo.subscription_status;
                         token.solo_pro_trial_end = subInfo.solo_pro_trial_end;
-                        token.effectiveTier = await resolveSelfHostEffectiveTier();
+                        token.effectiveTier = await resolveSelfHostEffectiveTier(extendedUser.tenant);
                         token.last_plan_check = Date.now();
                     } catch (error) {
                         console.error('[auth] Failed to fetch tenant subscription info:', error);
@@ -2606,7 +2611,7 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                         token.trial_end = subInfo.trial_end;
                         token.subscription_status = subInfo.subscription_status;
                         token.solo_pro_trial_end = subInfo.solo_pro_trial_end;
-                        token.effectiveTier = await resolveSelfHostEffectiveTier();
+                        token.effectiveTier = await resolveSelfHostEffectiveTier(token.tenant as string);
                         token.last_plan_check = now;
                     } catch (error) {
                         console.error('[auth] Failed to refresh tenant subscription info:', error);

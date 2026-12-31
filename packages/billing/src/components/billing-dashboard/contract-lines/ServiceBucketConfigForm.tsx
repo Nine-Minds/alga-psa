@@ -65,7 +65,7 @@ export function ServiceBucketConfigForm({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-field">
       {/* Total Hours Input */}
       <div>
         <div className="flex items-center space-x-1">
@@ -95,7 +95,7 @@ export function ServiceBucketConfigForm({
           onChange={(hours) => onConfigChange(serviceId, 'total_minutes', hours === undefined ? null : Math.round(hours * 60))}
         />
         {hasError('total_minutes') && (
-          <p id={`total-minutes-error-${serviceId}`} className="text-xs text-red-500 mt-1">
+          <p id={`total-minutes-error-${serviceId}`} className="text-xs text-red-500 mt-help">
             {validationErrors.total_minutes}
           </p>
         )}
@@ -130,14 +130,14 @@ export function ServiceBucketConfigForm({
           onChange={(rate) => onConfigChange(serviceId, 'overage_rate', rate ?? null)}
         />
         {hasError('overage_rate') && (
-          <p id={`overage-rate-error-${serviceId}`} className="text-xs text-red-500 mt-1">
+          <p id={`overage-rate-error-${serviceId}`} className="text-xs text-red-500 mt-help">
             {validationErrors.overage_rate}
           </p>
         )}
       </div>
 
       {/* Allow Rollover Checkbox */}
-      <div className="flex items-center space-x-2 pt-2">
+      <div className="flex items-center space-x-toolbar pt-2">
         <Checkbox
           id={`allow-rollover-${unitNamePluralLower}-checkbox-${serviceId}`}
           data-testid={`allow-rollover-${unitNamePluralLower}-checkbox-${serviceId}`}

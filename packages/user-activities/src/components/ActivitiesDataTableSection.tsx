@@ -701,7 +701,7 @@ function formatActivityPrintDate(dateString?: string): string {
             onClick={handleRefresh}
             disabled={isLoading}
           >
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className="h-4 w-4 mr-toolbar" />
             {t('table.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
           <div className="w-px h-6 bg-border" />

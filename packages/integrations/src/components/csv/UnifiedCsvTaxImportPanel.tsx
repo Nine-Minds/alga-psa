@@ -292,7 +292,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-toolbar">
           <Upload className="h-5 w-5" />
           {t('integrations.csv.taxImport.unified.title', { defaultValue: 'Import tax from CSV' })}
         </CardTitle>
@@ -300,7 +300,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
           {t('integrations.csv.taxImport.unified.description', { defaultValue: "Import tax amounts from your accounting system's CSV export." })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-field">
         {/* Source Toggle */}
         <ViewSwitcher
           currentView={source}
@@ -321,9 +321,9 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
           <button
             type="button"
             onClick={() => setShowHelp(!showHelp)}
-            className="flex items-center justify-between w-full p-4 text-left hover:bg-muted/50"
+            className="flex items-center justify-between w-full p-tile text-left hover:bg-muted/50"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <HelpCircle className="h-5 w-5 text-blue-500" />
               <span className="font-medium">
                 {source === 'xero'
@@ -338,10 +338,10 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
             )}
           </button>
           {showHelp && (
-            <div className="px-4 pb-4 space-y-3 text-sm text-muted-foreground">
+            <div className="px-tile-x pb-tile-y space-y-block text-sm text-muted-foreground">
               {source === 'xero' ? (
                 <>
-                  <ol className="list-decimal list-inside space-y-2">
+                  <ol className="list-decimal list-inside space-y-fact">
                     <li>{t('integrations.csv.taxImport.unified.xeroHelp.s1', { defaultValue: 'In Xero, go to Sales > Invoices' })}</li>
                     <li>{t('integrations.csv.taxImport.unified.xeroHelp.s2', { defaultValue: 'Select the invoice tab you want to export from (e.g., Paid, Awaiting Payment)' })}</li>
                     <li>{t('integrations.csv.taxImport.unified.xeroHelp.s3', { defaultValue: '(Optional) Click Search to filter by Start date, End date, or Date type' })}</li>
@@ -354,7 +354,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
                   </p>
                 </>
               ) : (
-                <ol className="list-decimal list-inside space-y-2">
+                <ol className="list-decimal list-inside space-y-fact">
                   <li>{t('integrations.csv.taxImport.qbo.help.steps.s1', { defaultValue: 'In QuickBooks, go to Reports > All Reports' })}</li>
                   <li>{t('integrations.csv.taxImport.qbo.help.steps.s2', { defaultValue: 'Select Sales Tax Liability or Transaction Detail by Account' })}</li>
                   <li>{t('integrations.csv.taxImport.qbo.help.steps.s3', { defaultValue: 'Set the date range to match your exported invoices' })}</li>
@@ -380,20 +380,20 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
               value={dateRange}
               onChange={setDateRange}
             />
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="text-sm text-muted-foreground mt-help">
               {t('integrations.csv.taxImport.fields.dateRangeHelp', { defaultValue: 'Only invoices within this date range will be processed.' })}
             </p>
           </div>
         )}
 
         {/* File Upload */}
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label>{t('integrations.csv.taxImport.fields.csvFile', { defaultValue: 'CSV file' })}</Label>
           <div
             onDrop={handleDrop}
             onDragOver={(e) => e.preventDefault()}
             onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
+            className={`border-2 border-dashed rounded-lg p-empty text-center cursor-pointer transition-colors ${
               file ? 'border-green-400 bg-green-50 dark:bg-green-950/30 dark:border-green-600' : 'border-border hover:border-muted-foreground hover:bg-muted/50'
             }`}
           >
@@ -405,7 +405,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
               className="hidden"
             />
             {file ? (
-              <div className="flex items-center justify-center gap-2 text-green-700">
+              <div className="flex items-center justify-center gap-toolbar text-green-700">
                 <FileText className="h-6 w-6" />
                 <span className="font-medium">{file.name}</span>
                 <span className="text-sm text-muted-foreground">
@@ -414,7 +414,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
               </div>
             ) : (
               <div className="text-muted-foreground">
-                <Upload className="h-8 w-8 mx-auto mb-2" />
+                <Upload className="h-8 w-8 mx-auto mb-head" />
                 <p>{t('integrations.csv.taxImport.fields.dropZone', { defaultValue: 'Drag and drop a CSV file here, or click to browse' })}</p>
               </div>
             )}
@@ -430,26 +430,26 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
 
         {/* Xero Preview Results */}
         {source === 'xero' && xeroPreviewResult && (
-          <div className="border rounded-lg p-4 space-y-4">
-            <h4 className="font-medium flex items-center gap-2">
+          <div className="border rounded-lg p-tile space-y-block">
+            <h4 className="font-medium flex items-center gap-toolbar">
               <FileText className="h-4 w-4" />
               {t('integrations.csv.taxImport.preview.title', { defaultValue: 'Validation results' })}
             </h4>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="text-center p-3 bg-muted/50 rounded">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-block">
+              <div className="text-center p-tile bg-muted/50 rounded">
                 <div className="text-2xl font-bold">{xeroPreviewResult.invoiceCount}</div>
                 <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.totalRows', { defaultValue: 'Total rows' })}</div>
               </div>
-              <div className="text-center p-3 bg-muted/50 rounded">
+              <div className="text-center p-tile bg-muted/50 rounded">
                 <div className="text-2xl font-bold text-green-600">{xeroPreviewResult.matchedCount}</div>
                 <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.matched', { defaultValue: 'Matched' })}</div>
               </div>
-              <div className="text-center p-3 bg-muted/50 rounded">
+              <div className="text-center p-tile bg-muted/50 rounded">
                 <div className="text-2xl font-bold text-red-600">{xeroPreviewResult.unmatchedCount}</div>
                 <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.unmatched', { defaultValue: 'Unmatched' })}</div>
               </div>
-              <div className="text-center p-3 bg-muted/50 rounded">
+              <div className="text-center p-tile bg-muted/50 rounded">
                 <div className="text-2xl font-bold text-blue-600">
                   {formatCurrency(xeroPreviewResult.totalTaxToImport * 100)}
                 </div>
@@ -468,10 +468,10 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
                 <AlertDescription>
                   <div>
                     <span className="font-medium">{t('integrations.csv.taxImport.preview.notPendingTitle', { defaultValue: "{{count}} invoice(s) don't use external tax calculation.", count: xeroPreviewResult.notPendingCount })}</span>
-                    <p className="text-xs mt-1 opacity-80">
+                    <p className="text-xs mt-fact opacity-80">
                       {t('integrations.csv.taxImport.preview.notPendingDescription', { defaultValue: 'These invoices were created with internal tax calculation. To import tax from Xero, invoices must be set up with "Pending external" tax source when exported.' })}
                     </p>
-                    <div className="mt-2 space-y-1">
+                    <div className="mt-head space-y-fact">
                       {xeroPreviewResult.preview
                         .filter(p => p.status === 'not_pending')
                         .slice(0, 3)
@@ -488,8 +488,8 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
 
             {xeroPreviewResult.preview.filter(p => p.status === 'unmatched').length > 0 && (
               <div className="text-sm">
-                <h5 className="font-medium text-red-600 mb-2">{t('integrations.csv.taxImport.preview.errorsTitle', { defaultValue: 'Errors ({{count}})', count: xeroPreviewResult.unmatchedCount })}</h5>
-                <div className="space-y-1 max-h-32 overflow-y-auto">
+                <h5 className="font-medium text-red-600 mb-head">{t('integrations.csv.taxImport.preview.errorsTitle', { defaultValue: 'Errors ({{count}})', count: xeroPreviewResult.unmatchedCount })}</h5>
+                <div className="space-y-fact max-h-32 overflow-y-auto">
                   {xeroPreviewResult.preview
                     .filter(p => p.status === 'unmatched' && p.reason)
                     .slice(0, 5)
@@ -506,32 +506,32 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
 
         {/* QuickBooks Validation Results */}
         {source === 'quickbooks' && qbValidationResult && (
-          <div className="border rounded-lg p-4 space-y-4">
-            <h4 className="font-medium flex items-center gap-2">
+          <div className="border rounded-lg p-tile space-y-block">
+            <h4 className="font-medium flex items-center gap-toolbar">
               <FileText className="h-4 w-4" />
               {t('integrations.csv.taxImport.preview.title', { defaultValue: 'Validation results' })}
             </h4>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="text-center p-3 bg-muted/50 rounded">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-block">
+              <div className="text-center p-tile bg-muted/50 rounded">
                 <div className="text-2xl font-bold">{qbValidationResult.stats.totalRows}</div>
                 <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.totalRows', { defaultValue: 'Total rows' })}</div>
               </div>
-              <div className="text-center p-3 bg-muted/50 rounded">
+              <div className="text-center p-tile bg-muted/50 rounded">
                 <div className="text-2xl font-bold">{qbValidationResult.stats.validRows}</div>
                 <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.validRows', { defaultValue: 'Valid rows' })}</div>
               </div>
-              <div className="text-center p-3 bg-muted/50 rounded">
+              <div className="text-center p-tile bg-muted/50 rounded">
                 <div className="text-2xl font-bold text-green-600">{qbValidationResult.stats.matchedInvoices}</div>
                 <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.matched', { defaultValue: 'Matched' })}</div>
               </div>
-              <div className="text-center p-3 bg-muted/50 rounded">
+              <div className="text-center p-tile bg-muted/50 rounded">
                 <div className="text-2xl font-bold">{qbValidationResult.stats.uniqueInvoices}</div>
                 <div className="text-sm text-muted-foreground">{t('integrations.csv.taxImport.preview.uniqueInvoices', { defaultValue: 'Unique invoices' })}</div>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-toolbar">
               {qbValidationResult.structureValid && (
                 <Badge variant="success" className="gap-1">
                   <CheckCircle2 className="h-3 w-3" /> {t('integrations.csv.taxImport.preview.badges.structure', { defaultValue: 'Structure' })}
@@ -555,8 +555,8 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
 
             {qbValidationResult.errors.length > 0 && (
               <div className="text-sm">
-                <h5 className="font-medium text-red-600 mb-2">{t('integrations.csv.taxImport.preview.errorsTitle', { defaultValue: 'Errors ({{count}})', count: qbValidationResult.errors.length })}</h5>
-                <div className="space-y-1 max-h-32 overflow-y-auto">
+                <h5 className="font-medium text-red-600 mb-head">{t('integrations.csv.taxImport.preview.errorsTitle', { defaultValue: 'Errors ({{count}})', count: qbValidationResult.errors.length })}</h5>
+                <div className="space-y-fact max-h-32 overflow-y-auto">
                   {qbValidationResult.errors.slice(0, 5).map((err, index) => (
                     <div key={index} className="text-destructive bg-destructive/10 px-3 py-1 rounded text-sm">
                       {err.message}
@@ -568,8 +568,8 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
 
             {qbValidationResult.warnings.length > 0 && (
               <div className="text-sm">
-                <h5 className="font-medium text-yellow-600 mb-2">{t('integrations.csv.taxImport.preview.warningsTitle', { defaultValue: 'Warnings ({{count}})', count: qbValidationResult.warnings.length })}</h5>
-                <div className="space-y-1 max-h-32 overflow-y-auto">
+                <h5 className="font-medium text-yellow-600 mb-head">{t('integrations.csv.taxImport.preview.warningsTitle', { defaultValue: 'Warnings ({{count}})', count: qbValidationResult.warnings.length })}</h5>
+                <div className="space-y-fact max-h-32 overflow-y-auto">
                   {qbValidationResult.warnings.slice(0, 5).map((warn, index) => (
                     <div key={index} className="text-warning bg-warning/10 px-3 py-1 rounded text-sm">
                       {warn.message}
@@ -604,7 +604,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
         )}
 
         {/* Action Buttons */}
-        <div className="flex justify-end gap-3">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id="csv-tax-validate-button"
             variant="outline"
@@ -613,7 +613,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
           >
             {isValidating ? (
               <>
-                <span className="animate-spin mr-2">⏳</span>
+                <span className="animate-spin mr-toolbar">⏳</span>
                 {t('integrations.csv.taxImport.actions.validating', { defaultValue: 'Validating...' })}
               </>
             ) : (
@@ -627,12 +627,12 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
           >
             {isImporting ? (
               <>
-                <span className="animate-spin mr-2">⏳</span>
+                <span className="animate-spin mr-toolbar">⏳</span>
                 {t('integrations.csv.taxImport.actions.importing', { defaultValue: 'Importing...' })}
               </>
             ) : (
               <>
-                <Upload className="h-4 w-4 mr-2" />
+                <Upload className="h-4 w-4 mr-toolbar" />
                 {t('integrations.csv.taxImport.actions.importTaxData', { defaultValue: 'Import tax data' })}
               </>
             )}

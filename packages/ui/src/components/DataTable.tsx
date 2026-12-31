@@ -1123,7 +1123,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
                       data-automation-id={id ? `${id}-expanded-${rowId}` : undefined}
                     >
                       <td colSpan={visibleCellCount} className="p-0">
-                        <div className="border-l-2 border-[rgb(var(--color-primary-400))] px-4 py-3">
+                        <div className="border-l-2 border-[rgb(var(--color-primary-400))] px-tile-x py-tile-y">
                           {expanded}
                         </div>
                       </td>

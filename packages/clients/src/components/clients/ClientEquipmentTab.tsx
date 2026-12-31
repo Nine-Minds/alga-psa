@@ -215,7 +215,7 @@ export const ClientEquipmentTab: React.FC<ClientEquipmentTabProps> = ({ clientId
   ];
 
   return (
-    <Card className="p-6 space-y-8" id="client-equipment-tab">
+    <Card className="p-card space-y-block" id="client-equipment-tab">
       <section className="space-y-2" id="client-equipment-sales-orders">
         <h3 className="text-lg font-medium">
           {t('clientEquipmentTab.salesOrders', { defaultValue: 'Sales orders' })}

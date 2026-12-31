@@ -164,7 +164,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
       dataIndex: 'name',
       kind: 'name',
       render: (value: string | null | undefined, record: IQuoteDocumentTemplate) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {record.isStandard ? (
             <>
               <FileTextIcon className="w-4 h-4" /> {value} ({t('common.badges.standard', { defaultValue: 'Standard' })})
@@ -212,7 +212,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
             <Button
               id="quote-template-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('templatesPage.actions.openMenu', { defaultValue: 'Open menu' })}</span>
