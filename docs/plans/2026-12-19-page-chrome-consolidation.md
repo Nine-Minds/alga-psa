@@ -2739,7 +2739,7 @@ The first four go when the viewer gets a look for record pages.
 
 ### Create and edit dialogs (card 3)
 
-#### Card 3 progress
+#### Card 3 implementation and verification
 
 The first columns below preserve the original audit. The last column records the current
 implementation in source order, one line per dialog. **Changed** means this card edited
@@ -2787,13 +2787,13 @@ or dismiss guard works in a running app.
 
 | Repository ceiling | Before | Current |
 |---|---:|---:|
-| `ui-raw-label` | 703 | 450 |
-| `ui-error-text` | 432 | 365 |
+| `ui-raw-label` | 703 | 443 |
+| `ui-error-text` | 432 | 358 |
 | `ui-dialog-footer` | 367 | 112 |
-| `ui-dialog-heading` | 160 | 95 |
-| `ui-required-mark` | 63 | 45 |
+| `ui-dialog-heading` | 160 | 93 |
+| `ui-required-mark` | 63 | 43 |
 | `ui-native-date` | 25 | 16 |
-| `ui-overlay-spacing` | 1003 | 900 |
+| `ui-overlay-spacing` | 1003 | 884 |
 | `ui-raw-button` | 573 | 570 |
 | `ui-editor-look` | 6 | 6 |
 | `requiredStar` | 160 | 88 |
@@ -2802,6 +2802,16 @@ Before is the first integration of the shared form and spacing branches at `8228
 The current totals include later upstream merges. Page fields in mixed files and drawer
 headings remain in scope for their own audits. The existing form components own editor
 appearance, pinned summaries and dismiss guards.
+
+#### Card 3 review checks
+
+| Path | Expected behavior |
+|---|---|
+| Inventory receipts and counts | Ctrl/Cmd+Enter submits the focused row. Outside a row it does nothing when several forms are open. A blank count stays unrecorded. An explicit zero is valid. |
+| Inventory create and edit dialogs | Ctrl/Cmd+S and Ctrl/Cmd+Enter use the same field checks as the footer and submit once. |
+| Payments and refunds | A second submission while a request is pending does not send another request. |
+| Project templates, priorities, tax regions, interaction types, time entries and marketplace credentials | The first failed Save links to the visible invalid fields. Legacy tax codes stay read-only. |
+| Contact client change | The list of affected contact groups uses ordinary width, including when rendered by a child component. |
 
 #### Project status and confirmation checks
 
@@ -3080,7 +3090,7 @@ Dialogs with fields, one row for each file.
 | `inventory: ClientStockPoolsSection` |  |  | 1/0/0 | 1/0/0 | toast; Save |  | – | NumericInput | 0 | Changed · fields |
 | `inventory: CycleCountsManager` | Start a cycle count; Count — … / Count | 768, 896 | 3/0/0 | 0/0/0 | toast; Save + Save off | named, body; Close only, body | – | NumericInput | foot 2 | Changed<br>ordinary · form · actions<br>custom · form · actions · guard |
 | `inventory: ImportOpeningBalances` | Import opening balances | 768 | 2/0/2 | 0/0/0 | box 4, toast; server + Save off | named, sticky | – | – | foot 1, label 2 | Changed<br>ordinary · form · actions · guard · label |
-| `inventory: KitManager` † | Create kit | 768 | 11/0/1 | 6/0/0 | box 2, toast; Save + Save off | Save, sticky | – | NumericInput ×2, CurrencyInput ×2 | foot 1, label 1 | Changed<br>ordinary · form · actions · guard |
+| `inventory: KitManager` † | Create kit | 768 | 11/0/1 | 6/0/0 | box 2, toast; Save + Save off | Save, sticky | – | NumericInput ×2, CurrencyInput ×2 | foot 1, label 1 | Changed<br>ordinary · form · actions |
 | `inventory: LoanersManager` | Loan out a unit; Return loaner; Extend loan | 768 (3) | 3/3/1 | 2/0/0 | toast; server + Save off | Save, body (3) | – | DatePicker ×2 | label 1, foot 3 | Changed<br>ordinary · form · actions<br>ordinary · form · actions<br>ordinary · form · actions |
 | `inventory: PoLandedCostDialog` | Landed cost — … / Landed cost | 768 | 4/0/0 | 0/0/0 | toast; server | named, body | – | CurrencyInput | foot 1 | Changed<br>ordinary · form · actions · guard |
 | `inventory: PurchaseOrdersManager` | Add purchase order; Receive … / Receive purchase order | 768 (2) | 5/1/1 | 2/0/0 | toast; Save | Save, body; Close only, body | – | DatePicker, NumericInput ×2, CurrencyInput | label 1, foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
@@ -3132,7 +3142,7 @@ Dialogs with fields, one row for each file.
 | `projects: PhaseQuickAdd` | Add phase | 672 | 0/0/3 | 0/0/1 | red border, box 1, toast; Save | FormActions, sticky | – | DatePicker ×2 | label 3 | Changed<br>ordinary · form · actions |
 | `projects: PhaseTaskImportDialog` † | Projects | 1024 | 1/0/7 | 0/0/0 | box 7; typing + Save off | other file, sticky | h3 ×4, h4 ×2 | – | foot 1, head 6, err 1, label 7 | Changed<br>sections · controls · label · heading |
 | `projects: PrefillFromTicketDialog` | Prefill from ticket | 576 | 1/0/5 | 0/0/0 | toast; server + Save off | named, body | – | – | label 5, foot 1 | Changed<br>ordinary · form · actions |
-| `projects: project-templates/ApplyTemplateDialog` | Create project from template | 768 | 6/2/5 | 0/0/8 | box 2; Save + Save off | named, sticky | h3 | DatePicker | foot 1, label 5, head 1 | Changed<br>ordinary · form · actions · label · heading |
+| `projects: project-templates/ApplyTemplateDialog` | Create project from template | 768 | 6/2/5 | 0/0/8 | box 2; Save + Save off | named, sticky | h3 | DatePicker | foot 1, label 5, head 1 | Changed<br>ordinary · form · actions |
 | `projects: project-templates/CreateTemplateDialog` | Create template from project | 600 | 6/0/5 | 0/0/4 | toast; Save + Save off | named, sticky | – | – | foot 1, label 5 | Changed<br>ordinary · form · actions · label |
 | `projects: project-templates/TemplateStatusManager` | Task status columns | 512 | 0/0/1 | 0/0/0 | toast; server + Save off | Close only, body | h4 | – | label 1, head 1, foot 1 | Changed<br>ordinary · form · actions · guard |
 | `projects: project-templates/TemplateTaskForm` | Edit task / Add task | 672 | 0/11/0 | 0/0/2 | red border, box 1, toast; Save + Save off | Save, sticky | h3 ×2 | rich text, NumericInput ×3 | foot 1, err 1, head 2 | Changed<br>sections · form · actions |
@@ -3171,7 +3181,7 @@ Dialogs with fields, one row for each file.
 | `server: settings/general/ChecklistTemplatesSettings` † | Duplicate to client; Edit checklist template / Add checklist template | 768 (2) | 1/9/0 | 1/0/0 | box 3, toast; Save + Save off | named, sticky; Save, sticky | – | – | foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions · label |
 | `server: settings/general/ExternalSystemsSettings` | Edit external system / Add external system | 448 | 0/3/0 | 0/0/0 | box 2, toast; Save | FormActions, sticky | – | – | 0 | Changed<br>ordinary · form · actions |
 | `server: settings/general/InteractionTypeSettings` | Import standard interaction types; Resolve import conflicts | 768 (2) | 0/0/4 | 0/0/0 | box 1, toast; server | named, sticky (2) | h4 | – | foot 2, label 4, head 1 | Changed<br>ordinary · form · actions · guard · label<br>ordinary · form · actions |
-| `server: settings/general/QuickAddInteractionType` | Edit interaction type / Create interaction type | 576 | 0/3/0 | 0/0/0 | red border, box 1; Save | Save, sticky | h4 | NumericInput | foot 1, head 1 | Changed<br>ordinary · form · actions · heading |
+| `server: settings/general/QuickAddInteractionType` | Edit interaction type / Create interaction type | 576 | 0/3/0 | 0/0/0 | red border, box 1; Save | Save, sticky | h4 | NumericInput | foot 1, head 1 | Changed<br>ordinary · form · actions |
 | `server: settings/mcp/AllowedDownloadHostsCard` † | Add allowed download host | 768 | 0/2/0 | 0/0/0 | – | named, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
 | `server: settings/migrations/MigrationJobsHome` † | Start a migration / Match columns to fields / Upload migration package | 768 | 0/10/0 | 0/0/0 | box 2; Save + Save off | wizard, body | – | – | foot 1 | Changed<br>ordinary · fields |
 | `server: settings/migrations/NewExportDialog` | New export | 768 | 0/2/0 | 0/0/0 | box 2; server | named, body | – | – | foot 1 | Changed<br>ordinary · fields · label |
@@ -3306,7 +3316,7 @@ Only their footer, title and headings need work.
 | `projects: project-templates/TemplateCreationWizard` | Create new project template | 896 | other file, sticky | – | foot 1 | Existing<br>custom |
 | `scheduling: schedule/ScheduleCalendar` | Busy | 384 | Close only, sticky | – | err 1, foot 1 | Changed<br>small |
 | `scheduling: schedule/sharing/ShareCalendarDialog` | Share my calendar | 512 | FormActions, sticky | – | 0 | Changed<br>ordinary · actions · guard |
-| `scheduling: time-management/time-entry/time-sheet/TimeEntryDialog` | Add new time entry for … / Edit time entry for … / View time entry for … | 768 | FormActions, sticky | – | 0 | Changed<br>ordinary · form |
+| `scheduling: time-management/time-entry/time-sheet/TimeEntryDialog` | Add new time entry for … / Edit time entry for … / View time entry for … | 768 | FormActions, sticky | – | 0 | Changed<br>ordinary · form · fields in `TimeEntryEditForm` · actions |
 | `server: app/msp/_components/CreateServiceRouteClient` | Add new service | 768 | none here | – | 0 | Existing<br>ordinary |
 | `server: app/msp/email-logs/EmailLogsClient` | Email log details | 768 | Close only, sticky | – | foot 1, err 1 | Changed<br>ordinary |
 | `server: co-managed/CoManagedAcceptanceBoundary` | Decline this relationship? | 768 | none here | – | err 1 | Existing<br>ordinary |

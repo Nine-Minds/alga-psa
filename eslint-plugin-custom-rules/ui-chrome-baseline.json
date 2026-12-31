@@ -421,7 +421,6 @@
     "ui-settings-spacing": 10
   },
   "ee/server/src/components/settings/integrations/MarketplaceIntegrationSettings.tsx": {
-    "ui-overlay-spacing": 3,
     "ui-settings-spacing": 128
   },
   "ee/server/src/components/settings/integrations/NinjaOneComplianceDashboard.tsx": {
@@ -948,7 +947,7 @@
     "ui-page-spacing": 2
   },
   "packages/assets/src/components/licenses/LicenseFormDialog.tsx": {
-    "ui-overlay-spacing": 5
+    "ui-overlay-spacing": 3
   },
   "packages/assets/src/components/licenses/LicenseSeatCheckInDialog.tsx": {
     "ui-overlay-spacing": 2
@@ -2475,8 +2474,7 @@
     "ui-page-spacing": 1
   },
   "packages/integrations/src/components/accounting-mappings/AccountingMappingDialog.tsx": {
-    "ui-error-text": 1,
-    "ui-overlay-spacing": 4
+    "ui-overlay-spacing": 2
   },
   "packages/integrations/src/components/accounting-mappings/AccountingMappingModuleView.tsx": {
     "ui-error-text": 2
@@ -2521,7 +2519,7 @@
     "ui-dialog-footer": 1
   },
   "packages/integrations/src/components/email/admin/EmailSenderRoutingCards.tsx": {
-    "ui-error-text": 3,
+    "ui-error-text": 2,
     "ui-raw-label": 1
   },
   "packages/integrations/src/components/email/admin/EmailSettings.tsx": {
@@ -3234,10 +3232,6 @@
     "ui-page-spacing": 10,
     "ui-raw-label": 1
   },
-  "packages/projects/src/components/project-templates/ApplyTemplateDialog.tsx": {
-    "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 9
-  },
   "packages/projects/src/components/project-templates/CreateTemplateDialog.tsx": {
     "ui-raw-label": 1
   },
@@ -3454,10 +3448,7 @@
     "ui-page-spacing": 1
   },
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeEntryEditForm.tsx": {
-    "ui-error-text": 5,
-    "ui-page-spacing": 5,
-    "ui-raw-label": 7,
-    "ui-required-mark": 2
+    "ui-page-spacing": 4
   },
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetHeader.tsx": {
     "ui-raw-button": 2,
@@ -4390,9 +4381,6 @@
   },
   "server/src/components/settings/general/LicenseLimitMessage.tsx": {
     "ui-page-spacing": 2
-  },
-  "server/src/components/settings/general/QuickAddInteractionType.tsx": {
-    "ui-dialog-heading": 1
   },
   "server/src/components/settings/general/SeatTechnicianUsers.tsx": {
     "ui-overlay-spacing": 2
