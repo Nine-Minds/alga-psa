@@ -644,6 +644,16 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
     }
   };
 
+  // The picker and a late tenant default can both change the postal code rules.
+  const recheckPostalCode = React.useEffectEvent(() => {
+    if (locationData.postal_code) {
+      validateField('postal_code', locationData.postal_code, { countryCode: locationData.country_code });
+    }
+  });
+  useEffect(() => {
+    recheckPostalCode();
+  }, [locationData.country_code]);
+
   const handleCountryChange = (countryCode: string, countryName: string) => {
     hasEditedCountryRef.current = true;
     setLocationData(prev => ({

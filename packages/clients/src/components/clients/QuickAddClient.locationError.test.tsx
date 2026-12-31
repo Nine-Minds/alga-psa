@@ -94,7 +94,11 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
-vi.mock('@alga-psa/ui/components/CountryPicker', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/CountryPicker', () => ({
+  default: ({ onValueChange }: { onValueChange: (code: string, name: string) => void }) => (
+    <button type="button" onClick={() => onValueChange('CA', 'Canada')}>Canada</button>
+  ),
+}));
 vi.mock('@alga-psa/ui/components/PhoneInput', () => ({ PhoneInput: () => null }));
 vi.mock('@alga-psa/ui/components/FieldWarnings', () => ({ FieldWarnings: () => null }));
 
@@ -168,4 +172,24 @@ it('seeds a company name on open while preserving edits until the next opening',
   rerender(<QuickAddClient {...props} open={false} initialClientName="Second company" />);
   rerender(<QuickAddClient {...props} open initialClientName="Second company" />);
   await waitFor(() => expect((container.querySelector('#client-name') as HTMLInputElement).value).toBe('Second company'));
+});
+
+it('rechecks a blurred US ZIP error when the country changes to Canada', async () => {
+  mocks.createClientLocation.mockResolvedValue({ location_id: 'location-1' });
+  const { container, findByText, getByText, queryByText } = render(
+    <QuickAddClient open onOpenChange={vi.fn()} onClientAdded={vi.fn()} />
+  );
+  await waitFor(() => expect(mocks.getAllCountries).toHaveBeenCalled());
+  fireEvent.change(container.querySelector('#client-name')!, { target: { value: 'Acme Inc' } });
+  fireEvent.change(container.querySelector('#address-line-1')!, { target: { value: '123 Main Street' } });
+  const postal = container.querySelector('#client-postal-code')!;
+  fireEvent.change(postal, { target: { value: 'K1A 0A6' } });
+  fireEvent.blur(postal);
+  expect(await findByText(/valid ZIP code/)).toBeTruthy();
+  fireEvent.click(getByText('Canada'));
+  expect(queryByText(/valid ZIP code/)).toBeNull();
+  fireEvent.click(container.querySelector('#create-client-btn')!);
+  await waitFor(() => expect(mocks.createClientLocation).toHaveBeenCalledWith(
+    'client-1', expect.objectContaining({ postal_code: 'K1A 0A6', country_code: 'CA' }),
+  ));
 });
