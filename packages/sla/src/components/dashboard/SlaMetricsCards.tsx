@@ -99,7 +99,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
             <div className="flex items-start justify-between pt-block">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">{metric.title}</p>
-                <p className={`text-2xl font-bold mt-1 ${metric.color}`}>{metric.value}</p>
+                <p className={`text-2xl font-bold mt-label ${metric.color}`}>{metric.value}</p>
                 <p className="text-xs text-muted-foreground mt-title">{metric.subtitle}</p>
               </div>
               <div className={`p-2 rounded-lg ${metric.bgColor}`}>

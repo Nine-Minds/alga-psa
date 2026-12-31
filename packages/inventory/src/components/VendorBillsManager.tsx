@@ -331,7 +331,7 @@ export function VendorBillsManager({
         const exp = exportStatuses.get(rec.bill_id);
         const expMeta = exp ? EXPORT_BADGES[exp.state] : null;
         return (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-toolbar">
             {rec.status === 'draft' && (
               <Button
                 id={`open-bill-${rec.bill_id}`}

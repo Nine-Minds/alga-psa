@@ -635,11 +635,11 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
       </div>
 
       <div id="rma-warranty-timeline">
-        <div className="mb-1 text-sm font-medium">{t('rma.warranty.timeline', 'History')}</div>
+        <div className="mb-fact text-sm font-medium">{t('rma.warranty.timeline', 'History')}</div>
         {events.length === 0 ? (
           <div className="text-sm text-gray-500">{t('rma.warranty.noEvents', 'No history yet.')}</div>
         ) : (
-          <ul className="space-y-2 text-sm">
+          <ul className="space-y-fact text-sm">
             {events.map((e) => (
               <li key={e.event_id} className="flex flex-wrap items-baseline gap-toolbar" id={`rma-event-${e.event_id}`}>
                 <Badge variant="secondary" size="sm">{e.payload?.resolution === 'vendor_non_return_charge'

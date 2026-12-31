@@ -202,7 +202,7 @@ export default function ServiceRequestsManagementPage() {
                   })
                 }
               >
-                <Copy className="mr-2 h-4 w-4" />
+                <Copy className="mr-toolbar h-4 w-4" />
                 {t('management.actions.duplicate')}
               </DropdownMenuItem>
               {row.lifecycle_state === 'archived' ? (
@@ -224,7 +224,7 @@ export default function ServiceRequestsManagementPage() {
                     })
                   }
                 >
-                  <Undo2 className="mr-2 h-4 w-4" />
+                  <Undo2 className="mr-toolbar h-4 w-4" />
                   {t('management.actions.unarchive')}
                 </DropdownMenuItem>
               ) : (
@@ -246,7 +246,7 @@ export default function ServiceRequestsManagementPage() {
                     })
                   }
                 >
-                  <Archive className="mr-2 h-4 w-4" />
+                  <Archive className="mr-toolbar h-4 w-4" />
                   {t('management.actions.archive')}
                 </DropdownMenuItem>
               )}
@@ -259,7 +259,7 @@ export default function ServiceRequestsManagementPage() {
                   })
                 }
               >
-                <Trash2 className="mr-2 h-4 w-4" />
+                <Trash2 className="mr-toolbar h-4 w-4" />
                 {t('management.actions.delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -285,7 +285,7 @@ export default function ServiceRequestsManagementPage() {
                     variant="outline"
                     disabled={!hasTemplates || isPending}
                   >
-                    <Sparkles className="mr-2 h-4 w-4" />
+                    <Sparkles className="mr-toolbar h-4 w-4" />
                     {t('management.startFromExample')}
                   </Button>
                 </DropdownMenuTrigger>

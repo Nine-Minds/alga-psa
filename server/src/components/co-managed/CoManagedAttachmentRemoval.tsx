@@ -40,7 +40,7 @@ export default function CoManagedAttachmentRemoval({ resource, attachment, onClo
         {t(busy ? 'coManaged.attachments.removing' : uncertain ? 'coManaged.ticket.retry' : 'coManaged.attachments.remove')}</Button>
     </div>}>
     <DialogContent><p className="break-words">{t('coManaged.attachments.removeHelp', { name: attachment.fileName })}</p>
-      {error && <p role="alert" className="mt-2 text-destructive">{t(uncertain ? 'coManaged.attachments.removeUnknownOutcome' : `coManaged.editor.errors.${error}`)}</p>}
+      {error && <p role="alert" className="mt-text text-destructive">{t(uncertain ? 'coManaged.attachments.removeUnknownOutcome' : `coManaged.editor.errors.${error}`)}</p>}
     </DialogContent>
   </Dialog>;
 }

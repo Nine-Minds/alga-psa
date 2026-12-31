@@ -327,8 +327,8 @@ export default function DocumentSelector({
                         {/* Two-pane layout: Folders + Documents */}
                         <div className="flex gap-block">
                             {/* Folder Navigation Sidebar */}
-                            <div className="w-64 flex-shrink-0 border-r border-[rgb(var(--color-border-200))] pr-4">
-                                <div className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+                            <div className="w-64 flex-shrink-0 border-r border-[rgb(var(--color-border-200))] pr-block">
+                                <div className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                                     {t('documents.selector.foldersLabel', 'Folders')}
                                 </div>
                                 <FolderTreeView
@@ -430,7 +430,7 @@ export default function DocumentSelector({
                                                         {t('documents.empty.default', 'No documents found')}
                                                     </div>
                                                     {selectedFolder && (
-                                                        <div className="text-xs text-muted-foreground mt-1">
+                                                        <div className="text-xs text-muted-foreground mt-fact">
                                                             {t('documents.selector.folderHint', {
                                                                 folder: selectedFolder,
                                                                 defaultValue: `in folder "${selectedFolder}"`

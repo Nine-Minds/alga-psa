@@ -74,7 +74,7 @@ const MspForgotPassword: React.FC = () => {
         </div>
         <Form.Root className="mt-block space-y-field" onSubmit={handleSubmit}>
           <Form.Field name="email">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-head">
               <Label.Root className="text-sm font-medium text-[rgb(var(--color-text-700))]" htmlFor="email">
                 {t('forgotPassword.emailLabel', 'Email')}
               </Label.Root>

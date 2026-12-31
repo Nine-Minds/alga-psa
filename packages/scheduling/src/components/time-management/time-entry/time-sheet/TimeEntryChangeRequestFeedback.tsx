@@ -100,7 +100,7 @@ export function TimeEntryChangeRequestPanel({
           <p className="mt-head whitespace-pre-wrap text-sm text-gray-700">
             {prominentChangeRequest.comment}
           </p>
-          <p className="mt-2 text-xs text-gray-500">
+          <p className="mt-fact text-xs text-gray-500">
             {t('feedback.approverOn', {
               defaultValue: '{{name}} on {{value}}',
               name: prominentChangeRequest.created_by_name || t('approval.labels.approver', { defaultValue: 'Approver' }),
@@ -139,7 +139,7 @@ export function TimeEntryChangeRequestPanel({
                       showLabel
                     />
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-gray-700">
+                  <p className="mt-fact whitespace-pre-wrap text-sm text-gray-700">
                     {changeRequest.comment}
                   </p>
                 </div>

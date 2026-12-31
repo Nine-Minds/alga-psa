@@ -83,7 +83,7 @@ export function TeamsTabSignInGate({ fallbackSignInUrl, popupSignInUrl, brandNam
 
   if (status.kind === 'initializing' || status.kind === 'not_in_teams') {
     return (
-      <Card className="m-6 p-card text-sm text-gray-700">
+      <Card className="m-page-edge p-card text-sm text-gray-700">
         <div className="space-y-head">
           <h1 className="text-lg font-semibold text-gray-900">Loading…</h1>
           <p>Preparing the {brandName} tab.</p>
@@ -93,7 +93,7 @@ export function TeamsTabSignInGate({ fallbackSignInUrl, popupSignInUrl, brandNam
   }
 
   return (
-    <Card className="m-6 p-card text-sm text-gray-700">
+    <Card className="m-page-edge p-card text-sm text-gray-700">
       <div className="space-y-block">
         <div className="space-y-2">
           <h1 className="text-lg font-semibold text-gray-900">Sign in to {brandName}</h1>

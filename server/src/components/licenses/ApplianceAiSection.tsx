@@ -267,7 +267,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     variant="outline"
                     onClick={() => setShowRevokeDialog(true)}
                     disabled={mutating}
-                    className="gap-2"
+                    className="gap-toolbar"
                   >
                     <ShieldOff className="h-4 w-4" aria-hidden="true" />
                     {t("aiConsent.revoke", { defaultValue: "Revoke consent" })}
@@ -277,7 +277,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     id="appliance-ai-consent-accept"
                     onClick={() => setShowAcceptDialog(true)}
                     disabled={mutating}
-                    className="gap-2"
+                    className="gap-toolbar"
                   >
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     {t("aiConsent.accept", { defaultValue: "Accept and enable AI" })}
@@ -345,7 +345,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
             : t("aiConsent.revokeDialog.confirm", { defaultValue: "Revoke consent" })
         }
         message={
-          <div className="space-y-2 text-sm text-[rgb(var(--color-text-700))]">
+          <div className="space-y-text text-sm text-[rgb(var(--color-text-700))]">
             <p>
               {t("aiConsent.revokeDialog.body", {
                 defaultValue:

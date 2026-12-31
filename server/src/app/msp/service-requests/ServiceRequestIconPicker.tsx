@@ -17,7 +17,7 @@ export function ServiceRequestIconPicker({
 }: ServiceRequestIconPickerProps) {
   const { t } = useTranslation('msp/service-requests');
   return (
-    <div className="space-y-2">
+    <div className="space-y-toolbar">
       <div className="flex flex-wrap gap-1.5">
         {SERVICE_REQUEST_ICON_OPTIONS.map((option) => {
           const selected = selectedIcon === option.value;

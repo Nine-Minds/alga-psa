@@ -199,7 +199,7 @@ export const PipelineStart: React.FC<{
       <div className="flex items-center justify-center w-8 h-8 rounded-full bg-green-500/15 border-2 border-green-500">
         <Play className="h-4 w-4 text-green-600 ml-0.5" />
       </div>
-      <div className="text-xs text-gray-500 mt-1">
+      <div className="text-xs text-gray-500 mt-fact">
         {t('pipeline.start', { defaultValue: 'Start' })}
       </div>
       {onInsert && !disabled && (

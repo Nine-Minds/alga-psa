@@ -51,7 +51,7 @@ export default function TicketSurveySummaryCard({ id = 'ticket-survey-summary', 
           {summary?.latestResponseComment?.trim() && (
             <div className="rounded-md bg-gray-50 p-tile text-sm text-gray-700">
               <div className="mb-head flex items-center text-xs font-semibold uppercase tracking-wide text-gray-500">
-                <MessageCircle className="mr-2 h-3 w-3" />
+                <MessageCircle className="mr-toolbar h-3 w-3" />
                 {t('ticketSummary.labels.comment', { defaultValue: 'Comment' })}
               </div>
               <p className="leading-relaxed">{summary.latestResponseComment}</p>

@@ -185,7 +185,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
             <Button
               id={`sla-policy-actions-menu-${record.sla_policy_id}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('sla.policyList.actions.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -232,7 +232,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('sla.policyList.loading', { defaultValue: 'Loading SLA policies...' })}

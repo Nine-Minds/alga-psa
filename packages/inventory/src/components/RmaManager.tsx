@@ -515,7 +515,7 @@ export function RmaManager({
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '450px',
       render: (_: any, rec: IRmaCase) => isAssetTracked(rec) ? (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`rma-open-detail-${rec.rma_id}`}
             variant="outline"
@@ -526,7 +526,7 @@ export function RmaManager({
           </Button>
         </div>
       ) : (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`receive-return-${rec.rma_id}`}
             variant="outline"

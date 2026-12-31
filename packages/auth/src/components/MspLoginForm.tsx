@@ -259,7 +259,7 @@ export default function MspLoginForm({
               )}
             </p>
             {linksRequested ? (
-              <p className="mt-2" id="msp-send-org-links-confirmation" role="status">
+              <p className="mt-fact" id="msp-send-org-links-confirmation" role="status">
                 {linksRetryAfterMinutes !== null
                   ? t('signIn.tenantRequired.rateLimited', {
                       count: linksRetryAfterMinutes,
@@ -277,7 +277,7 @@ export default function MspLoginForm({
               id="msp-send-org-links-button"
               variant="outline"
               size="sm"
-              className="mt-2"
+              className="mt-head"
               disabled={linksRequested || isSendingLinks || !email}
               onClick={handleSendOrgLinks}
             >

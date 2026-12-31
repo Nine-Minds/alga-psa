@@ -341,7 +341,7 @@ export default function MarketplacePriceBookPreviewPanel({
 
       {preview.hasUnresolvedAuthorityConflicts && (
         <Alert id="price-book-marketplace-authority-alert" variant="warning">
-          <AlertDescription className="space-y-2">
+          <AlertDescription className="space-y-head">
             <div>
               {t('priceBooks.import.marketplace.authorityConflictMessage', {
                 defaultValue:

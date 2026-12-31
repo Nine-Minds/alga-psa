@@ -301,7 +301,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-help">
           <CustomSelect
             id="onboarding-language"
             label={t('clientInfoStep.fields.language.label', {
@@ -411,7 +411,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-help">
         <CustomSelect
           id="onboarding-language"
           label={t('clientInfoStep.fields.language.label', {
@@ -434,7 +434,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         </p>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor="email">
           {t('clientInfoStep.fields.email.label', {
             defaultValue: 'Email address'
@@ -484,7 +484,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
                 defaultValue: 'Password reset required'
               })}
             </p>
-            <p className="mt-1 text-sm">
+            <p className="mt-title text-sm">
               {t('clientInfoStep.password.resetRequired.description', {
                 defaultValue: 'You must set a new password to continue with the setup process. This step cannot be skipped.'
               })}

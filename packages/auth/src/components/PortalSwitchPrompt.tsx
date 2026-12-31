@@ -75,7 +75,7 @@ export default function PortalSwitchPrompt({
               <strong>{currentPortalName}</strong>
               {t('portalSwitch.signedInToSuffix', '')}
             </span>
-            {userEmail && <span className="block mt-1 text-sm">({userEmail})</span>}
+            {userEmail && <span className="block mt-fact text-sm">({userEmail})</span>}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-block">
@@ -95,7 +95,7 @@ export default function PortalSwitchPrompt({
               className="w-full"
               onClick={handleStay}
             >
-              <ArrowRight className="h-4 w-4 mr-2" />
+              <ArrowRight className="h-4 w-4 mr-toolbar" />
               {t('portalSwitch.continueTo', 'Continue to {{portal}}', { portal: currentPortalName })}
             </Button>
 
@@ -107,7 +107,7 @@ export default function PortalSwitchPrompt({
               onClick={handleSwitch}
               disabled={isSwitching}
             >
-              <LogOut className="h-4 w-4 mr-2" />
+              <LogOut className="h-4 w-4 mr-toolbar" />
               {isSwitching
                 ? t('portalSwitch.switching', 'Switching...')
                 : t('portalSwitch.signOutAndSwitch', 'Sign out and switch to {{portal}}', {

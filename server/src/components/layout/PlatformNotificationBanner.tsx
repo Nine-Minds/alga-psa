@@ -53,7 +53,7 @@ export function PlatformNotificationBanner({ initialNotices }: {
   };
 
   return (
-    <div className="mx-3 mt-2 flex flex-col gap-2">
+    <div className="mx-page-edge mt-page-top flex flex-col gap-head">
       {notifications.map((notification) => (
         <Alert key={notification.notification_id} variant={toAlertVariant(notification.variant)}>
           <AlertDescription>

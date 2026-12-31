@@ -98,21 +98,21 @@ export default function FilterPanel({
         options={timeframeOptions}
       />
       <div>
-        <span className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+        <span className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('analytics.filters.labels.calendarView', { defaultValue: 'Calendar view' })}
         </span>
         <Button id="calendar-view" variant="outline" className="w-full justify-start">
-          <Calendar className="mr-2 h-4 w-4" />
+          <Calendar className="mr-toolbar h-4 w-4" />
           {t('analytics.filters.actions.calendar', { defaultValue: 'Coming soon' })}
         </Button>
       </div>
       <div className="flex items-end gap-toolbar">
         <Button id="reset-filters" variant="outline" onClick={handleReset}>
-          <XCircle className="mr-2 h-4 w-4" />
+          <XCircle className="mr-toolbar h-4 w-4" />
           {t('analytics.filters.actions.reset', { defaultValue: 'Reset' })}
         </Button>
         <Button id="apply-filters" onClick={handleApply}>
-          <Filter className="mr-2 h-4 w-4" />
+          <Filter className="mr-toolbar h-4 w-4" />
           {t('analytics.filters.actions.apply', { defaultValue: 'Apply filters' })}
         </Button>
       </div>

@@ -40,7 +40,7 @@ const Alert: React.FC<AlertProps> = ({ type, title, message, isOpen, onClose }) 
           id="alert-dialog"
         >
           <div className="rounded-lg overflow-hidden min-w-52 w-full relative">
-            <div className={`p-4 ${bgColor} relative`}>
+            <div className={`p-tile ${bgColor} relative`}>
               <button
                 onClick={onClose}
                 className={`absolute top-2 right-2 ${fgColor} hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-current focus:ring-opacity-50 rounded-full`}
@@ -52,7 +52,7 @@ const Alert: React.FC<AlertProps> = ({ type, title, message, isOpen, onClose }) 
                 {icon}
               </div>
             </div>
-            <div className="px-4 py-3 text-center">
+            <div className="p-tile text-center">
                 <h3 className="text-3xl font-semibold">{title}</h3>
                 <p className="mt-title text-sm text-[rgb(var(--color-text-500))] break-words">{message}</p>
               <button

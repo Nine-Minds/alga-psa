@@ -169,7 +169,7 @@ function MovementCells({
 function CreditDetailList({ details, currency, money }: { details: CreditDetailRow[]; currency: string; money: (minorUnits: number, currency?: string) => string }) {
   const { t } = useTranslation('msp/reports');
   return (
-    <div className="px-4 py-3">
+    <div className="p-tile">
       <p className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
         {t('deferredRevenue.detail.credits', { defaultValue: 'Credit balances' })}
       </p>
@@ -178,7 +178,7 @@ function CreditDetailList({ details, currency, money }: { details: CreditDetailR
           {t('deferredRevenue.detail.noCredits', { defaultValue: 'No credit entries.' })}
         </p>
       ) : (
-        <div className="mt-2 overflow-x-auto">
+        <div className="mt-head overflow-x-auto">
           <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
             <thead className="bg-[rgb(var(--color-border-100))]">
               <tr>
@@ -227,7 +227,7 @@ function CreditDetailList({ details, currency, money }: { details: CreditDetailR
 function BucketDetailList({ details, currency, money }: { details: BucketDetailRow[]; currency: string; money: (minorUnits: number, currency?: string) => string }) {
   const { t } = useTranslation('msp/reports');
   return (
-    <div className="px-4 py-3">
+    <div className="p-tile">
       <p className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
         {t('deferredRevenue.detail.buckets', { defaultValue: 'Prepaid bucket hours' })}
       </p>
@@ -236,7 +236,7 @@ function BucketDetailList({ details, currency, money }: { details: BucketDetailR
           {t('deferredRevenue.detail.noBuckets', { defaultValue: 'No prepaid bucket periods.' })}
         </p>
       ) : (
-        <div className="mt-2 overflow-x-auto">
+        <div className="mt-head overflow-x-auto">
           <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
             <thead className="bg-[rgb(var(--color-border-100))]">
               <tr>
@@ -293,7 +293,7 @@ function HourBlockDetailList({ details, currency, money }: { details: HourBlockD
     maximumFractionDigits: 1,
   });
   return (
-    <div className="px-4 py-3">
+    <div className="p-tile">
       <p className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
         {t('deferredRevenue.detail.blocks', { defaultValue: 'Prepaid hour blocks' })}
       </p>
@@ -302,7 +302,7 @@ function HourBlockDetailList({ details, currency, money }: { details: HourBlockD
           {t('deferredRevenue.detail.noBlocks', { defaultValue: 'No prepaid hour blocks.' })}
         </p>
       ) : (
-        <div className="mt-2 overflow-x-auto">
+        <div className="mt-head overflow-x-auto">
           <table id="dr-hour-block-table" className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
             <thead className="bg-[rgb(var(--color-border-100))]">
               <tr>
@@ -357,7 +357,7 @@ function SummaryCards({ sections, money }: { sections: CurrencySection[]; money:
             <p className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
               {t('deferredRevenue.summary.totalLiability', { defaultValue: 'Total prepaid liability' })} · {section.currencyCode}
             </p>
-            <p className="mt-2 text-2xl font-semibold text-[rgb(var(--color-text-900))]">
+            <p className="mt-label text-2xl font-semibold text-[rgb(var(--color-text-900))]">
               {formatCents(section.totals.total.closing, section.currencyCode, money)}
             </p>
             <div className="mt-head space-y-fact text-sm">
@@ -647,7 +647,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
               label={t('deferredRevenue.month', { defaultValue: 'Month' })}
             />
             <Button id="deferred-revenue-csv" size="sm" variant="outline" onClick={handleCsvDownload} disabled={!buildCsv}>
-              <Download className="mr-2 h-4 w-4" />
+              <Download className="mr-toolbar h-4 w-4" />
               {t('deferredRevenue.actions.csv', { defaultValue: 'Download CSV' })}
             </Button>
             <PrintButton id="deferred-revenue-print" size="sm" variant="outline" />

@@ -407,7 +407,7 @@ export function TransfersManager({
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '420px',
       render: (_: any, rec: IStockTransfer) => (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`print-transfer-labels-${rec.transfer_id}`}
             variant="ghost"
@@ -599,7 +599,7 @@ export function TransfersManager({
           </div>
 
           {loadListResult && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               {loadListResult.rows.length === 0 ? (
                 <p id="load-list-empty" className="text-sm text-gray-500">
                   {t('transfers.noLowStock', 'No low-stock lines found for this destination.')}

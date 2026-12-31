@@ -718,7 +718,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
               onClick={() => fetchRuns(0, false)}
               disabled={isLoading}
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4 mr-toolbar" />
               {t('runList.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </div>

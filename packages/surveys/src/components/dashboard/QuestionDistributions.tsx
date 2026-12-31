@@ -44,7 +44,7 @@ export default function QuestionDistributions({ questions }: QuestionDistributio
           </p>
         ) : (
           questions.map((question) => (
-            <div key={question.key} className="space-y-2">
+            <div key={question.key} className="space-y-head">
               <div className="flex items-baseline justify-between gap-block">
                 <p className="text-sm font-medium text-text-800">{question.label}</p>
                 <p className="text-xs text-text-500">

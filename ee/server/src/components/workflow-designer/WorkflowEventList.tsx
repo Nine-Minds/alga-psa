@@ -509,11 +509,11 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   })}</div>
                 )}
                 {launchSkips.length > 0 && (
-                  <div id="workflow-event-detail-launch-skips" className="space-y-2">
+                  <div id="workflow-event-detail-launch-skips" className="space-y-head">
                     <div className="text-xs text-gray-500">
                       {t('eventList.detail.launchSkips.title', { defaultValue: 'Workflows not launched' })}
                     </div>
-                    <ul className="space-y-2">
+                    <ul className="space-y-board-card">
                       {launchSkips.map((skip, index) => (
                         <li
                           key={`${skip.workflowKey ?? skip.workflowName ?? 'workflow'}-${skip.reason}-${index}`}

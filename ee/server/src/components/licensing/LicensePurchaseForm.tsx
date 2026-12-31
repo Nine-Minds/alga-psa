@@ -259,7 +259,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                   interval: getIntervalLabel(pricing?.interval),
                 })}
               </p>
-              <p className="text-lg font-semibold mt-2">
+              <p className="text-lg font-semibold mt-label">
                 {t('subscriptionForm.checkout.total', {
                   defaultValue: 'Total: {{total}}/{{interval}}',
                   total: formatCurrency(totalPrice, (pricing?.currency || 'USD').toUpperCase()),
@@ -307,7 +307,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
           <CardContent>
             <Alert variant="info" className="mb-block">
               <AlertDescription>
-                <p className="text-sm font-medium mb-1">
+                <p className="text-sm font-medium mb-fact">
                   {t('subscriptionForm.solo.title', {
                     defaultValue: 'Solo includes one user',
                   })}
@@ -330,7 +330,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
               {t('subscriptionForm.solo.upgradeCta', {
                 defaultValue: 'Upgrade to Pro',
               })}
-              <ArrowRight className="ml-2 h-4 w-4" />
+              <ArrowRight className="ml-toolbar h-4 w-4" />
             </Button>
           </CardContent>
         </Card>

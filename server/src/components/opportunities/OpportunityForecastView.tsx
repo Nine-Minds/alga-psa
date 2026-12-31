@@ -132,7 +132,7 @@ export function OpportunityForecastView() {
             'What this quarter is worth if nothing else changes. The floor counts only deals that are signed or verbally agreed. The ceiling weights every open deal by the evidence behind its stage. Expect the result to land between the two.'
           )}
         </p>
-        <p className="mt-1 text-[12px] text-[rgb(var(--color-text-400))]">
+        <p className="mt-fact text-[12px] text-[rgb(var(--color-text-400))]">
           {t(
             'opportunities.forecast.currencyNote',
             'One section per currency your open deals are priced in. Amounts in different currencies are never added together.'

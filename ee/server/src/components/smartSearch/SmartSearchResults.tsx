@@ -265,7 +265,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
           </span>
         </div>
         {collapsed ? null : rows.length === 0 ? (
-          <p className="px-2 py-3 text-sm text-[rgb(var(--color-text-500))]">
+          <p className="px-2 py-list-row text-sm text-[rgb(var(--color-text-500))]">
             {isRunning ? t('smartSearch.emptyBucketRunning', 'None yet') : t('smartSearch.emptyBucket', 'None')}
           </p>
         ) : (

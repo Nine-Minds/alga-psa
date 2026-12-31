@@ -46,7 +46,7 @@ const SelectorNode = memo(({ data, id }: NodeProps<SelectorNodeData>) => {
       </div>
       
       {data.inputs.map((input, index) => (
-        <div key={input.id} className="mt-2 relative">
+        <div key={input.id} className="mt-head relative">
           <Handle
             type="target"
             position={Position.Left}

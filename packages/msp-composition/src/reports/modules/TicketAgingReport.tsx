@@ -124,7 +124,7 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
                     <Link className="font-medium text-[rgb(var(--color-primary-600))] hover:underline" href={`/msp/tickets/${ticket.ticketId}`}>
                       {ticket.ticketNumber}: {ticket.title}
                     </Link>
-                    <p className="mt-1 text-[rgb(var(--color-text-500))]">{ticket.clientName}</p>
+                    <p className="mt-fact text-[rgb(var(--color-text-500))]">{ticket.clientName}</p>
                   </div>
                   <span className="text-[rgb(var(--color-text-600))]">
                     {ticket.enteredAt ? new Date(ticket.enteredAt).toLocaleDateString() : t('reportsPage.empty.noDate', { defaultValue: 'No date' })}

@@ -108,7 +108,7 @@ function describeDestinationLocalized(
 async function renderAvailabilityCard(availability: Extract<TeamsAvailability, { enabled: false }>) {
   const { t } = await getServerTranslation(undefined, 'common');
   return (
-    <Card className="m-6 p-card text-sm text-gray-700">
+    <Card className="m-page-edge p-card text-sm text-gray-700">
       <div className="space-y-2">
         <h1 className="text-lg font-semibold text-gray-900">{t('pages.errors.teamsTabUnavailable')}</h1>
         <p>{availability.message}</p>
@@ -189,7 +189,7 @@ async function renderTeamsTabShell(options: {
       ) : (
         <div className="flex flex-1 items-center justify-center p-empty">
           <Card className="max-w-lg p-empty text-sm text-gray-700">
-            <div className="space-y-2">
+            <div className="space-y-text">
               <p>{destinationCopy.summary}</p>
               {options.entrySource === 'bot' ? (
                 <p className="text-gray-500">{t('pages.teamsTab.entrySource.bot')}</p>
@@ -259,7 +259,7 @@ export default async function TeamsTabPage({ searchParams }: TeamsTabPageProps) 
   if (state.status !== 'ready') {
     const { t } = await getServerTranslation(undefined, 'common');
     return (
-      <Card className="m-6 p-card text-sm text-gray-700">
+      <Card className="m-page-edge p-card text-sm text-gray-700">
         <div className="space-y-2">
           <h1 className="text-lg font-semibold text-gray-900">
             {state.status === 'not_configured'

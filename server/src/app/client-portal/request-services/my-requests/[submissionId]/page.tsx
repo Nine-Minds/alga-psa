@@ -130,7 +130,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
           {submission.attachments.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-600))]">{t('submissionDetail.noAttachments')}</p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-board-card">
               {submission.attachments.map((attachment) => (
                 <li key={attachment.submission_attachment_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
                   <p className="text-sm font-medium">{attachment.file_name ?? unnamedAttachmentLabel}</p>
@@ -152,7 +152,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
           {submission.audit_events.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-600))]">{t('submissionDetail.historyEmpty')}</p>
           ) : (
-            <ol className="space-y-2">
+            <ol className="space-y-board-card">
               {submission.audit_events.map((event) => (
                 <li key={event.audit_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
                   <p className="text-sm font-medium">

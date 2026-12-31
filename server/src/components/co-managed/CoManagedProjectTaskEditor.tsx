@@ -110,7 +110,7 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
             value={due ? new Date(due) : undefined} onChange={date => setDue(date ? date.toISOString() : null)} clearable disabled={status === 'saving'} />}
           {status === 'conflict' && <Alert variant="destructive"><AlertDescription id="co-managed-task-conflict">
             <p>{t('coManaged.sharedTasks.conflict', { defaultValue: 'This task changed since you opened it, so your edit was not saved.' })}</p>
-            <Button id="co-managed-task-reload" variant="outline" size="sm" className="mt-2" onClick={() => void reloadLatest()}>
+            <Button id="co-managed-task-reload" variant="outline" size="sm" className="mt-head" onClick={() => void reloadLatest()}>
               {t('coManaged.sharedTasks.reloadLatest', { defaultValue: 'Reload latest' })}</Button></AlertDescription></Alert>}
           {status === 'rejected' && <Alert variant="destructive"><AlertDescription id="co-managed-task-rejected">
             {t('coManaged.sharedTasks.rejected', { defaultValue: 'This task could not be saved.' })}</AlertDescription></Alert>}

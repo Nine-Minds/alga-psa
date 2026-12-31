@@ -261,7 +261,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                 <div key={alert.alert_id} className="p-card">
                   <div className="flex items-start justify-between gap-toolbar">
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-toolbar mb-1">
+                      <div className="flex items-center gap-toolbar mb-fact">
                         <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border ${getSeverityClasses(alert.severity)}`}>
                           {getSeverityLabel(alert.severity, t)}
                         </span>
@@ -281,11 +281,11 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                         {getActivityTypeLabel(alert.activity_type, t)}
                       </p>
                       {alert.message && (
-                        <p className="text-sm text-gray-600 mt-1 line-clamp-2">
+                        <p className="text-sm text-gray-600 mt-fact line-clamp-2">
                           {alert.message}
                         </p>
                       )}
-                      <p className="text-xs text-gray-400 mt-1">
+                      <p className="text-xs text-gray-400 mt-fact">
                         {formatRelativeTime(alert.triggered_at, t, formatDate)}
                       </p>
                     </div>

@@ -74,7 +74,7 @@ const ContractInfoBanner = memo(function ContractInfoBanner({
     return (
       <div className="p-tile bg-gray-50 border border-gray-200 rounded-md">
         <div className="flex items-center">
-          <Info className="h-5 w-5 text-gray-400 mr-2 flex-shrink-0" />
+          <Info className="h-5 w-5 text-gray-400 mr-toolbar flex-shrink-0" />
           <p className="text-sm text-gray-600">
             {t('contractInfo.noContract', {
               defaultValue: 'No contract line found for this service. Time will be routed to the system-managed default contract.'

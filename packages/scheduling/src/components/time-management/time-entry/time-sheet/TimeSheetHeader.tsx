@@ -132,7 +132,7 @@ export function TimeSheetHeader({
                                 )}
 
                                 <div className="flex items-center px-3 min-w-[200px] justify-center">
-                                    <Calendar className="w-4 h-4 text-gray-400 mr-2" />
+                                    <Calendar className="w-4 h-4 text-gray-400 mr-toolbar" />
                                     <span className="text-sm font-medium text-gray-900">
                                         {dateNavigator.dateRangeDisplay}
                                     </span>

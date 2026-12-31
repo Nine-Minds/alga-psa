@@ -44,7 +44,7 @@ export const WorkflowActionInputSection: React.FC<{
       {requireOneOf && !requireOneOf.satisfied && (
         <div
           id={`workflow-step-action-inputs-one-of-${stepId}`}
-          className="mt-1 text-xs text-red-700 dark:text-red-400"
+          className="mt-title text-xs text-red-700 dark:text-red-400"
         >
           {t('actionInputSection.requireOneOf', {
             defaultValue: 'Fill at least one of: {{fields}}',

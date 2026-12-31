@@ -286,8 +286,8 @@ export function GmailProviderForm({
       {hasAttemptedSubmit && Object.keys(form.formState.errors).length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('gmailForm.validation.requiredFieldsTitle')}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('gmailForm.validation.requiredFieldsTitle')}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {form.formState.errors.providerName && <li>{t('gmailForm.validation.providerName')}</li>}
               {form.formState.errors.mailbox && <li>{t('gmailForm.validation.mailbox')}</li>}
             </ul>
@@ -304,8 +304,8 @@ export function GmailProviderForm({
       {setupWarnings.length > 0 && (
         <Alert variant="warning">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('gmailForm.warnings.setupWarningsTitle')}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('gmailForm.warnings.setupWarningsTitle')}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {setupWarnings.map((warning, idx) => (
                 <li key={idx}>{warning}</li>
               ))}

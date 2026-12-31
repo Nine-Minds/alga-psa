@@ -451,7 +451,7 @@ export default function KBArticleEditor({
                 onClick={() => setDeleteDialogOpen(true)}
                 disabled={isSaving || isDeleting}
               >
-                <Trash2 className="w-4 h-4 mr-2" />
+                <Trash2 className="w-4 h-4 mr-toolbar" />
                 {t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
               </Button>
             )}
@@ -462,7 +462,7 @@ export default function KBArticleEditor({
                 onClick={() => void saveContent()}
                 disabled={isSavingContent}
               >
-                <Save className="w-4 h-4 mr-2" />
+                <Save className="w-4 h-4 mr-toolbar" />
                 {isSavingContent
                   ? t('common:actions.saving')
                   : t('common:actions.saveChanges')}
@@ -476,7 +476,7 @@ export default function KBArticleEditor({
                   onClick={() => handleStatusChange('review')}
                   disabled={isSaving}
                 >
-                  <Send className="w-4 h-4 mr-2" />
+                  <Send className="w-4 h-4 mr-toolbar" />
                   {t('editor.actions.submitForReview', { defaultValue: 'Submit for review' })}
                 </Button>
                 <Button
@@ -484,7 +484,7 @@ export default function KBArticleEditor({
                   onClick={() => handleStatusChange('published')}
                   disabled={isSaving}
                 >
-                  <CheckCircle className="w-4 h-4 mr-2" />
+                  <CheckCircle className="w-4 h-4 mr-toolbar" />
                   {t('editor.actions.publish', { defaultValue: 'Publish' })}
                 </Button>
               </>
@@ -495,7 +495,7 @@ export default function KBArticleEditor({
                 onClick={() => handleStatusChange('published')}
                 disabled={isSaving}
               >
-                <CheckCircle className="w-4 h-4 mr-2" />
+                <CheckCircle className="w-4 h-4 mr-toolbar" />
                 {t('editor.actions.publish', { defaultValue: 'Publish' })}
               </Button>
             )}
@@ -506,7 +506,7 @@ export default function KBArticleEditor({
                 onClick={() => setArchiveDialogOpen(true)}
                 disabled={isSaving}
               >
-                <Archive className="w-4 h-4 mr-2" />
+                <Archive className="w-4 h-4 mr-toolbar" />
                 {t('editor.actions.archive', { defaultValue: 'Archive' })}
               </Button>
             )}
@@ -748,7 +748,7 @@ export default function KBArticleEditor({
                 disabled={!hasUnsavedMetadata || isSaving}
                 className="w-full"
               >
-                <Save className="w-4 h-4 mr-2" />
+                <Save className="w-4 h-4 mr-toolbar" />
                 {isSaving
                   ? t('common:actions.saving')
                   : t('editor.actions.saveMetadata', { defaultValue: 'Save metadata' })}

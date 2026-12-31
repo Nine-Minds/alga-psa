@@ -189,7 +189,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
             <AlertDescription>
               <div>{error}</div>
               {summarizedErrors.length > 0 && (
-                <ul className="mt-2 ml-2 list-disc space-y-fact text-sm">
+                <ul className="mt-head ml-2 list-disc space-y-fact text-sm">
                   {summarizedErrors.map((item, index) => {
                     const serviceName = item.metadata?.service_name as string | undefined;
                     const serviceId = item.metadata?.service_id as string | undefined;
@@ -234,12 +234,12 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
           >
             {isLoading ? (
               <>
-                <span className="animate-spin mr-2">⏳</span>
+                <span className="animate-spin mr-toolbar">⏳</span>
                 {t('integrations.csv.export.actions.generating', { defaultValue: 'Generating...' })}
               </>
             ) : (
               <>
-                <Download className="h-4 w-4 mr-2" />
+                <Download className="h-4 w-4 mr-toolbar" />
                 {t('integrations.csv.export.actions.exportCsv', { defaultValue: 'Export CSV' })}
               </>
             )}

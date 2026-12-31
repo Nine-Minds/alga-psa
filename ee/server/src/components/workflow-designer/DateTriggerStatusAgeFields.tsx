@@ -79,9 +79,9 @@ export function DateTriggerStatusAgeFields({
           <p className="mt-help text-xs text-amber-700">{t('designer.form.statusAgeStatusMissing', { defaultValue: 'No status with this name exists on the selected board.' })}</p>
         )}
         {loadFailed && (
-          <p className="mt-1 text-xs text-red-600">{t('designer.form.statusAgeOptionsFailed', { defaultValue: 'Could not load statuses and boards.' })}</p>
+          <p className="mt-fact text-xs text-red-600">{t('designer.form.statusAgeOptionsFailed', { defaultValue: 'Could not load statuses and boards.' })}</p>
         )}
-        <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('designer.form.statusAgeMatchByName', { defaultValue: 'Statuses are matched by name. Renaming a status stops this trigger from matching.' })}</p>
+        <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">{t('designer.form.statusAgeMatchByName', { defaultValue: 'Statuses are matched by name. Renaming a status stops this trigger from matching.' })}</p>
       </div>
       <div>
         <label htmlFor="workflow-date-status-board-picker" className="mb-label block text-sm font-medium">{t('designer.form.statusAgeBoard', { defaultValue: 'Board (optional)' })}</label>

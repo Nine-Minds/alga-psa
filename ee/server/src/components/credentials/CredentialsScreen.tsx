@@ -370,8 +370,8 @@ export function CredentialsScreen({
                 const errorKey = revealErrors[id];
                 return (
                   <li key={id} className="flex items-start justify-between gap-block py-head">
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <span className="flex items-center gap-2 font-medium text-[rgb(var(--color-text-900))]">
+                    <div className="flex min-w-0 flex-col gap-fact">
+                      <span className="flex items-center gap-toolbar font-medium text-[rgb(var(--color-text-900))]">
                         <span id={`credentials-row-name-${id}`}>{item.name}</span>
                         {/* Badge the marked case only: native vault rows are
                             the default and a label on every row marks nothing. */}
@@ -407,7 +407,7 @@ export function CredentialsScreen({
                         </span>
                       )}
                       {revealed && (
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-toolbar">
                           {revealed.password !== '' && (
                             <code
                               id={`credentials-row-value-${id}`}
@@ -438,7 +438,7 @@ export function CredentialsScreen({
                         </span>
                       )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-toolbar">
                       {item.externalUrl && (
                         <a
                           id={`credentials-row-open-${id}`}
@@ -565,7 +565,7 @@ export function CredentialsScreen({
               size="sm"
               onClick={() => setEntityView('attach')}
             >
-              <Link2 className="mr-2 h-4 w-4" />
+              <Link2 className="mr-toolbar h-4 w-4" />
               {t('credentials.screen.linkExisting')}
             </Button>
           )}

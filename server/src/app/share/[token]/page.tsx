@@ -280,7 +280,7 @@ function ShareLandingContent() {
               </>
             ) : (
               <>
-                <Download className="w-4 h-4 mr-2" />
+                <Download className="w-4 h-4 mr-toolbar" />
                 {t('share.downloadFile', { defaultValue: 'Download file' })}
               </>
             )}

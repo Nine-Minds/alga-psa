@@ -325,7 +325,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
             <CreateButton
               id="survey-template-empty-create"
               onClick={handleOpenCreate}
-              className="mt-2"
+              className="mt-head"
               label={t('settings.templateList.createButton', { defaultValue: 'New template' })}
             />
           </div>

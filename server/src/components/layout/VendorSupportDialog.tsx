@@ -185,7 +185,7 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
               href={VENDOR_SUPPORT_FALLBACK_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1 inline-block underline"
+              className="mt-fact inline-block underline"
             >
               {t('header.supportDialog.fallbackLink', { defaultValue: 'Contact support on nineminds.com' })}
             </a>

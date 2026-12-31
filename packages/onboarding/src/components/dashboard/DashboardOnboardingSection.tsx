@@ -156,7 +156,7 @@ function ProgressSummaryCard({
             })}
           </p>
         </div>
-        <Progress value={percent} max={100} size="sm" className="mt-2" />
+        <Progress value={percent} max={100} size="sm" className="mt-head" />
         <Badge variant={messageVariant} size="sm" className="mt-2 w-fit">
           {message}
         </Badge>
@@ -219,7 +219,7 @@ const QuickStartCard = ({
         </div>
         <div className="min-w-0">
           <h3 className="text-base font-semibold leading-6 text-slate-900">{step.title}</h3>
-          <p className="mt-1 text-sm leading-5 text-slate-600">{step.description}</p>
+          <p className="mt-title text-sm leading-5 text-slate-600">{step.description}</p>
           {isImportStep ? (
             <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
               {t('onboarding.substeps.dataImport', {
@@ -249,7 +249,7 @@ const QuickStartCard = ({
       {step.blocker ? (
         <Alert
           variant="destructive"
-          className="mt-block py-3"
+          className="mt-block"
         >
           <AlertDescription className="text-xs">{step.blocker}</AlertDescription>
         </Alert>
@@ -519,7 +519,7 @@ export default function DashboardOnboardingSection({
         <div className="flex items-center gap-block">
           <Link
             href="/msp/onboarding"
-            className="flex h-full items-center gap-toolbar rounded-xl border border-[rgb(var(--color-border-200))] bg-white px-4 py-3 text-sm font-semibold shadow-[0_2px_10px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:shadow-md"
+            className="flex h-full items-center gap-toolbar rounded-xl border border-[rgb(var(--color-border-200))] bg-white p-tile text-sm font-semibold shadow-[0_2px_10px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:shadow-md"
             style={{ color: 'rgb(var(--color-text-700))' }}
           >
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ background: 'rgb(var(--color-primary-50))' }}>

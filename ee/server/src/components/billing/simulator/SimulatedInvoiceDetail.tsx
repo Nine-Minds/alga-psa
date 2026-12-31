@@ -348,7 +348,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                   defaultValue: "Preview issued invoice",
                 })}
               </summary>
-              <div className="mt-2">
+              <div className="mt-head">
                 <PaperInvoice templateAst={template.templateAst ?? null}>
                   <TemplateRenderer
                     template={template}

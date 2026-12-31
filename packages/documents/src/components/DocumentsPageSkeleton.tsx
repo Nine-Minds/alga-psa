@@ -12,12 +12,12 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
 
   return (
     <ReflectionContainer id={id} label={t('skeleton.cardLabel')}>
-      <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-4 h-full flex flex-col">
+      <div className="bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] card-elevated p-card h-full flex flex-col">
         <div className="flex-1">
           {/* Document header with icon and title */}
-          <div className="flex items-start justify-between mb-3">
+          <div className="flex items-start justify-between mb-head">
             <div className="flex-1 min-w-0 mr-2">
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-toolbar">
                 {/* Icon skeleton */}
                 <div className="w-6 h-6 skeleton-fill rounded-md animate-pulse"></div>
                 {/* Title skeleton */}
@@ -31,7 +31,7 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
           </div>
 
           {/* Document metadata */}
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {/* Mime type skeleton */}
             <div className="h-3 skeleton-fill rounded-md w-1/3 animate-pulse"></div>
             {/* File size skeleton */}
@@ -39,7 +39,7 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
           </div>
 
           {/* Preview content skeleton */}
-          <div className="mt-4 preview-container">
+          <div className="mt-block preview-container">
             <div
               className="skeleton-fill rounded-md animate-pulse"
               style={{ height: '150px', width: '100%' }}
@@ -48,7 +48,7 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
         </div>
 
         {/* Action buttons skeleton */}
-        <div className="mt-4 pt-3 flex flex-col space-y-1.5 items-end border-t border-[rgb(var(--color-border-100))]">
+        <div className="mt-block pt-block flex flex-col space-y-fact items-end border-t border-[rgb(var(--color-border-100))]">
           {/* Download button skeleton */}
           <div className="h-control skeleton-fill rounded-md w-24 animate-pulse"></div>
           {/* Delete button skeleton */}
@@ -74,7 +74,7 @@ export function DocumentsGridSkeleton({
     : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
 
   return (
-    <div className={`grid ${gridColumnsClass} gap-4`}>
+    <div className={`grid ${gridColumnsClass} gap-block`}>
       {Array.from({ length: count }).map((_, index) => (
         <div key={`skeleton-${index}`} className="h-full">
           <DocumentSkeletonCard id={`document-skeleton-${index}`} />

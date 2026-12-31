@@ -132,7 +132,7 @@ function InventoryDashboardBody({ data: d, loadError, canOpenValueReport }: Inve
             className="rounded-lg border border-red-200 bg-red-50 p-tile text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300"
           >
             <div className="font-semibold">{t('dashboard.loadError.title', 'Could not load live inventory data')}</div>
-            <div className="mt-1 text-red-700 dark:text-red-300">
+            <div className="mt-title text-red-700 dark:text-red-300">
               {t('dashboard.loadError.body', 'The dashboard is showing empty values until the data feed succeeds.')}
             </div>
           </div>

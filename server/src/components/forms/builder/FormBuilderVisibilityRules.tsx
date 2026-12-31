@@ -116,7 +116,7 @@ export function FormBuilderVisibilityRules({
             className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-2"
           >
             <div className="flex items-start gap-1.5">
-              <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="min-w-0 flex-1 space-y-field">
                 <CustomSelect
                   id={`${idBase}-source`}
                   label={t('formBuilder.inspector.visibilityWhen')}

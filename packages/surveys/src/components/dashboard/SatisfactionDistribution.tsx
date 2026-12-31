@@ -31,7 +31,7 @@ export default function SatisfactionDistribution({ distribution }: SatisfactionD
           <Gauge className="h-4 w-4 text-emerald-500" />
         </div>
       </CardHeader>
-      <CardContent className="mt-2 flex-1">
+      <CardContent className="mt-head flex-1">
         {distribution.length === 0 ? (
           <div className="flex h-48 flex-col items-center justify-center gap-block rounded-lg bg-gradient-to-br from-emerald-500/5 to-transparent p-tile">
             <div className="rounded-full bg-emerald-500/15 p-3">

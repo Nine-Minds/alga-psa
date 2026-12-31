@@ -337,7 +337,7 @@ export function TimeSheetTable({
                                         {format(date, 'M/d')}
                                     </div>
                                     {isTodayDate && (
-                                        <div className="flex justify-center mt-1">
+                                        <div className="flex justify-center mt-fact">
                                             <div className="w-1.5 h-1.5 rounded-full bg-[rgb(var(--color-primary-500))]"></div>
                                         </div>
                                     )}
@@ -375,7 +375,7 @@ export function TimeSheetTable({
                                 colSpan={visibleDates.length + 1}
                                 className="bg-white h-64"
                             >
-                                <div className="flex w-full h-full items-center justify-center py-empty px-4">
+                                <div className="flex w-full h-full items-center justify-center p-empty">
                                     <div className="flex flex-col items-center justify-center text-center max-w-md">
                                         <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-head">
                                             <ClipboardList className="w-8 h-8 text-gray-400" />
@@ -435,7 +435,7 @@ export function TimeSheetTable({
                                                     {workItem.contact_name && ` • ${workItem.contact_name}`}
                                                 </div>
                                             )}
-                                            <div className="flex flex-wrap items-center gap-1 mt-1">
+                                            <div className="flex flex-wrap items-center gap-1 mt-fact">
                                                 <span className={`inline-flex w-max items-center px-2 py-0.5 rounded-full text-xs font-medium ${
                                                     workItem.type === 'ticket'
                                                         ? 'chip-primary'

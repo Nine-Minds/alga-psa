@@ -173,7 +173,7 @@ export function ListViewSaveDialog({
           />
           <div id={`${id}-keeps-summary`} className="text-sm text-[rgb(var(--color-text-700))]">
             <p className="font-medium">{t('listViews.dialog.keepsTitle', 'This view keeps')}</p>
-            <ul className="mt-1 list-disc pl-5">
+            <ul className="mt-fact list-disc pl-5">
               {keptParts.map((part) => <li key={part}>{part}</li>)}
             </ul>
           </div>

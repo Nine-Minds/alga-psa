@@ -308,7 +308,7 @@ export default function ReduceLicensesModal({
                     variant="outline"
                     size="sm"
                     onClick={handleGoToUserManagement}
-                    className="mt-2"
+                    className="mt-head"
                   >
                     {t('removalModal.actions.goToUserManagement', { defaultValue: 'Go to User management' })}
                   </Button>
@@ -322,7 +322,7 @@ export default function ReduceLicensesModal({
             <Alert>
               <Info className="h-4 w-4" />
               <AlertDescription>
-                <p className="font-semibold mb-1">
+                <p className="font-semibold mb-title">
                   {t('removalModal.scheduled.title', { defaultValue: 'Removal will be scheduled' })}
                 </p>
                 <p className="text-sm">
@@ -332,7 +332,7 @@ export default function ReduceLicensesModal({
                     next: newQuantity,
                   })}
                 </p>
-                <p className="text-sm mt-2">
+                <p className="text-sm mt-text">
                   {t('removalModal.scheduled.creditDescription', {
                     defaultValue: "You'll receive a credit on your next invoice for the unused licenses.",
                   })}

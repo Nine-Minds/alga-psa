@@ -203,7 +203,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
         </div>
 
         {/* Right side with login form */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center px-page-edge py-20">
+        <div className="w-full lg:w-1/2 flex items-center justify-center px-page-edge py-empty">
           <Card className="max-w-md w-full bg-card/95 backdrop-blur dark:bg-card dark:backdrop-blur-none dark:border dark:border-border-200">
             <CardHeader className="space-y-title">
               <CardTitle className="text-2xl font-bold text-center">

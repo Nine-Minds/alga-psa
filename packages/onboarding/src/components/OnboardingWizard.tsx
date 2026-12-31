@@ -654,13 +654,13 @@ export function OnboardingWizard({
                 : t('common.no', { defaultValue: 'No' })
             })}
           </p>
-          <details className="mt-2">
+          <details className="mt-head">
             <summary className="cursor-pointer">
               {t('onboardingWizard.debug.viewData', {
                 defaultValue: 'View data'
               })}
             </summary>
-            <pre className="mt-2 text-xs overflow-auto">
+            <pre className="mt-fact text-xs overflow-auto">
               {JSON.stringify(wizardData, null, 2)}
             </pre>
           </details>

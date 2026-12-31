@@ -56,7 +56,7 @@ function ErrorState({
     return (
         <div className="min-w-auto h-full bg-white">
             <div className="flex flex-col items-center justify-center h-full text-red-500">
-                <div className="text-lg mb-2">{title}</div>
+                <div className="text-lg mb-fact">{title}</div>
                 <div className="text-sm">{description}</div>
             </div>
         </div>

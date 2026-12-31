@@ -91,7 +91,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
     <div className={`bg-white rounded-lg border border-gray-200 ${className}`}>
       {/* Header */}
       <button
-        className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50"
+        className="w-full flex items-center justify-between p-tile text-left hover:bg-gray-50"
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center gap-toolbar">
@@ -112,7 +112,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
       {isExpanded && (
         <div className="border-t border-gray-200">
           {/* Search */}
-          <div className="p-3 border-b border-gray-100">
+          <div className="p-tile border-b border-gray-100">
             <ListFilterToolbar controller={list} />
           </div>
 
@@ -125,13 +125,13 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
             ) : (
               <div className="divide-y divide-gray-100">
                 {displaySoftware.map((sw) => (
-                  <div key={sw.software_id} className="p-3 hover:bg-gray-50">
+                  <div key={sw.software_id} className="px-tile-x py-list-row hover:bg-gray-50">
                     <div className="flex items-start justify-between">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-gray-900 truncate">
                           {sw.name}
                         </p>
-                        <div className="flex items-center gap-toolbar mt-1">
+                        <div className="flex items-center gap-toolbar mt-fact">
                           {sw.version && (
                             <span className="text-xs text-gray-500">{t('assetSoftwareInventory.version', { version: sw.version })}</span>
                           )}
@@ -149,7 +149,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
 
           {/* Show More/Less */}
           {listed.total > displaySoftware.length && (
-            <div className="p-3 border-t border-gray-100 text-center">
+            <div className="px-tile-x py-list-row border-t border-gray-100 text-center">
               <span className="text-xs text-gray-500">
                 {t('assetSoftwareInventory.showingOfApplications', { shown: displaySoftware.length, total: listed.total })}
               </span>
@@ -160,7 +160,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
 
       {/* Collapsed Preview */}
       {!isExpanded && (
-        <div className="border-t border-gray-200 p-3">
+        <div className="border-t border-gray-200 p-tile">
           <div className="flex flex-wrap gap-1">
             {allSoftware.slice(0, 3).map((sw) => (
               <span

@@ -308,7 +308,7 @@ export default function RegisterForm() {
       {hasAttemptedSubmit && missingFields.length > 0 && (
         <Alert variant="destructive" className="mb-block">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('auth.register.completeRequiredFields')}</p>
+            <p className="font-medium mb-head">{t('auth.register.completeRequiredFields')}</p>
             <ul className="list-disc list-inside space-y-fact">
               {missingFields.map((field, index) => (
                 <li key={index}>{field}</li>
@@ -335,7 +335,7 @@ export default function RegisterForm() {
       >
         {isLoading ? (
           <>
-            <span className="animate-spin mr-2">⚬</span>
+            <span className="animate-spin mr-toolbar">⚬</span>
             {t('auth.register.creatingAccount')}
           </>
         ) : t('auth.register.createAccount')}

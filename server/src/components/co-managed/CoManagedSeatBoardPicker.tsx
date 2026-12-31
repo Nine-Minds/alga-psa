@@ -22,7 +22,7 @@ export default function CoManagedSeatBoardPicker({ idPrefix, boards, value, onCh
     return <p className="text-sm text-muted-foreground">{t('coManaged.seat.boards.none', { defaultValue: 'There are no boards to choose from.' })}</p>;
   }
   return (
-    <ul id={`${idPrefix}-boards`} className="space-y-2">
+    <ul id={`${idPrefix}-boards`} className="space-y-toolbar">
       {boards.map((board) => {
         const entry = value[board.boardId];
         return (

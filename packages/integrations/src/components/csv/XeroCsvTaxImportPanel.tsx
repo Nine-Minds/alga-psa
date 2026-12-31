@@ -153,7 +153,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
           <button
             type="button"
             onClick={() => setShowHelp(!showHelp)}
-            className="flex items-center justify-between w-full p-4 text-left hover:bg-muted/50"
+            className="flex items-center justify-between w-full p-tile text-left hover:bg-muted/50"
           >
             <div className="flex items-center gap-toolbar">
               <HelpCircle className="h-5 w-5 text-blue-500" />
@@ -167,7 +167,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
           </button>
           {showHelp && (
             <div className="px-tile-x pb-tile-y space-y-block text-sm text-muted-foreground">
-              <ol className="list-decimal list-inside space-y-2">
+              <ol className="list-decimal list-inside space-y-fact">
                 <li>{t('integrations.csv.taxImport.xero.help.steps.s1', { defaultValue: 'In Xero, go to Reports > All Reports' })}</li>
                 <li>{t('integrations.csv.taxImport.xero.help.steps.s2', { defaultValue: 'Select Sales (Invoices and Revenue)' })}</li>
                 <li>{t('integrations.csv.taxImport.xero.help.steps.s3', { defaultValue: 'Run the Invoice Details report' })}</li>
@@ -348,7 +348,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
           >
             {isValidating ? (
               <>
-                <span className="animate-spin mr-2">⏳</span>
+                <span className="animate-spin mr-toolbar">⏳</span>
                 {t('integrations.csv.taxImport.actions.validating', { defaultValue: 'Validating...' })}
               </>
             ) : (
@@ -362,12 +362,12 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
           >
             {isImporting ? (
               <>
-                <span className="animate-spin mr-2">⏳</span>
+                <span className="animate-spin mr-toolbar">⏳</span>
                 {t('integrations.csv.taxImport.actions.importing', { defaultValue: 'Importing...' })}
               </>
             ) : (
               <>
-                <Upload className="h-4 w-4 mr-2" />
+                <Upload className="h-4 w-4 mr-toolbar" />
                 {t('integrations.csv.taxImport.actions.importTaxData', { defaultValue: 'Import tax data' })}
               </>
             )}

@@ -156,7 +156,7 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
               defaultValue: 'Expressions compute a value from workflow data. Common patterns:',
             })}
           </p>
-          <dl className="space-y-1.5">
+          <dl className="space-y-field">
             {EXPRESSION_SYNTAX_EXAMPLES.map((entry) => (
               <div key={entry.key} className="min-w-0">
                 <dt className="text-xs font-medium text-[rgb(var(--color-text-700))]">
@@ -175,10 +175,10 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
           </dl>
           {functions.length > 0 && (
             <>
-              <p className="mb-1 mt-block text-xs font-medium text-[rgb(var(--color-text-700))]">
+              <p className="mb-label mt-block text-xs font-medium text-[rgb(var(--color-text-700))]">
                 {t('expressionEditor.syntaxHelp.functionsHeading', { defaultValue: 'Functions' })}
               </p>
-              <dl className="space-y-1.5">
+              <dl className="space-y-field">
                 {functions.map((fn) => (
                   <div key={fn.name} className="min-w-0">
                     <dt className="min-w-0 overflow-x-auto">

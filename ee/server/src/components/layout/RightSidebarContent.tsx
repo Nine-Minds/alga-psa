@@ -583,7 +583,7 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                                 {formatHistoryTimestamp(t, chat.updated_at ?? chat.created_at)}
                               </span>
                             </div>
-                            <p className="mt-1 line-clamp-2 text-xs text-gray-500 break-words">
+                            <p className="mt-fact line-clamp-2 text-xs text-gray-500 break-words">
                               {loadingHistoryChatId === chat.id ? t('sidebar.history.loadingConversation') : preview}
                             </p>
                           </button>
@@ -603,14 +603,14 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                                   setRenameValue(getChatTitle(t, chat));
                                 }}
                               >
-                                <Pencil className="mr-2 h-4 w-4" />
+                                <Pencil className="mr-toolbar h-4 w-4" />
                                 {t('sidebar.history.rename')}
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 className="text-red-600 focus:text-red-600"
                                 onSelect={() => setDeleteTargetChat(chat)}
                               >
-                                <Trash2 className="mr-2 h-4 w-4" />
+                                <Trash2 className="mr-toolbar h-4 w-4" />
                                 {t('sidebar.history.delete')}
                               </DropdownMenuItem>
                             </DropdownMenuContent>

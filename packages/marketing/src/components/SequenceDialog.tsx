@@ -161,14 +161,14 @@ export function SequenceDialog({
         />
 
         <div>
-          <div className="mb-2 text-sm font-medium text-[rgb(var(--color-text-700))]">
+          <div className="mb-head text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('marketing.sequences.dialog.steps', 'Steps')}
           </div>
           <div className="space-y-block">
             {stepDrafts.map((step, index) => (
               <div
                 key={index}
-                className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-tile"
+                className="space-y-toolbar rounded-md border border-[rgb(var(--color-border-200))] p-tile"
               >
                 <div className="flex items-center gap-toolbar">
                   <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-primary-500))] text-[10px] font-semibold text-white">

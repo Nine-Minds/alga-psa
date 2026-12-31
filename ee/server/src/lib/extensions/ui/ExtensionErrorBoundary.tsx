@@ -17,10 +17,10 @@ const DefaultErrorFallback = ({ error, extensionId }: { error: Error, extensionI
     data-extension-error={extensionId}
   >
     <div className="font-medium text-destructive">Extension Error</div>
-    <div className="mt-2 text-destructive/80">
+    <div className="mt-fact text-destructive/80">
       {error.message || 'An error occurred in this extension'}
     </div>
-    <div className="mt-1 text-destructive/70 text-xs">{extensionId}</div>
+    <div className="mt-fact text-destructive/70 text-xs">{extensionId}</div>
   </div>
 );
 

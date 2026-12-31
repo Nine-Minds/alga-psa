@@ -32,6 +32,7 @@ import { DeleteServiceRequestDefinitionDialog } from './DeleteServiceRequestDefi
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Card } from '@alga-psa/ui/components/Card';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -928,7 +929,7 @@ export default function ServiceRequestDefinitionEditorPage() {
       <RecordHeading
         back={<BackNav href="/msp/service-requests" backTo="serviceRequests" />}
         title={data.basics.name}
-        subtitle={t('editor.currentState', { state: draftLifecycleLabel })}
+        badges={<Badge variant="secondary">{t('editor.currentState', { state: draftLifecycleLabel })}</Badge>}
         actions={
           <>
             <Button
@@ -937,7 +938,7 @@ export default function ServiceRequestDefinitionEditorPage() {
               className="text-[rgb(var(--color-destructive))]"
               onClick={() => setIsDeleteDialogOpen(true)}
             >
-              <Trash2 className="mr-2 h-4 w-4" />
+              <Trash2 className="mr-toolbar h-4 w-4" />
               {t('editor.delete')}
             </Button>
             <Button
@@ -1141,7 +1142,7 @@ export default function ServiceRequestDefinitionEditorPage() {
             </Button>
           </div>
           {linkedServiceResults.length > 0 && (
-            <ul className="space-y-2 text-sm">
+            <ul className="space-y-board-card text-sm">
               {linkedServiceResults.map((result) => (
                 <li
                   key={result.service_id}
@@ -1318,7 +1319,7 @@ export default function ServiceRequestDefinitionEditorPage() {
             <div className="space-y-field rounded border p-tile bg-[rgb(var(--color-border-100))]">
               <h3 className="text-sm font-semibold">{t('editor.execution.ticketRouting.title')}</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                <div className="grid gap-1 text-sm md:col-span-2">
+                <div className="grid gap-label text-sm md:col-span-2">
                   <span className="font-medium">{t('editor.execution.ticketRouting.board')}</span>
                   <BoardPicker
                     id="service-request-ticket-board-id"
@@ -1330,7 +1331,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     placeholder={t('editor.execution.ticketRouting.boardPlaceholder')}
                   />
                 </div>
-                <div className="grid gap-1 text-sm">
+                <div className="grid gap-label text-sm">
                   <span className="font-medium">{t('editor.execution.ticketRouting.status')}</span>
                   <CustomSelect
                     id="service-request-ticket-status-id"
@@ -1346,7 +1347,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     disabled={!ticketRoutingConfigInput.boardId || ticketRoutingLoading}
                   />
                 </div>
-                <div className="grid gap-1 text-sm">
+                <div className="grid gap-label text-sm">
                   <span className="font-medium">{t('editor.execution.ticketRouting.assignedUser')}</span>
                   <UserPicker
                     id="service-request-ticket-assigned-user-id"
@@ -1365,7 +1366,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                   />
                 </div>
                 {ticketRoutingConfigInput.boardId && (
-                  <div className="grid gap-1 text-sm md:col-span-2">
+                  <div className="grid gap-label text-sm md:col-span-2">
                     <span className="font-medium">{t('editor.execution.ticketRouting.category')}</span>
                     <CategoryPicker
                       id="service-request-ticket-category-id"
@@ -1391,7 +1392,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                   </div>
                 )}
                 {ticketRoutingBoardConfig?.priority_type === 'custom' && (
-                  <div className="grid gap-1 text-sm">
+                  <div className="grid gap-label text-sm">
                     <span className="font-medium">{t('editor.execution.ticketRouting.priority')}</span>
                     <PrioritySelect
                       id="service-request-ticket-priority-id"
@@ -1410,7 +1411,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                 )}
                 {ticketRoutingBoardConfig?.priority_type === 'itil' && (
                   <>
-                    <div className="grid gap-1 text-sm">
+                    <div className="grid gap-label text-sm">
                       <span className="font-medium">{t('editor.execution.ticketRouting.impact')}</span>
                       <CustomSelect
                         id="service-request-ticket-itil-impact"
@@ -1425,7 +1426,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                         placeholder={t('editor.execution.ticketRouting.impactPlaceholder')}
                       />
                     </div>
-                    <div className="grid gap-1 text-sm">
+                    <div className="grid gap-label text-sm">
                       <span className="font-medium">{t('editor.execution.ticketRouting.urgency')}</span>
                       <CustomSelect
                         id="service-request-ticket-itil-urgency"
@@ -1573,7 +1574,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                 <summary className="cursor-pointer text-sm">
                   {t('editor.form.visibility.advancedJson')}
                 </summary>
-                <div className="mt-2 space-y-1">
+                <div className="mt-head space-y-1">
                   <div className="text-xs text-[rgb(var(--color-text-600))]">
                     {t('editor.form.visibility.advancedJsonHelp')}
                   </div>
@@ -1695,7 +1696,7 @@ export default function ServiceRequestDefinitionEditorPage() {
           {submissions.length === 0 ? (
             <div className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.submissions.empty')}</div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-board-card">
               {submissions.map((submission) => (
                 <div
                   key={submission.submission_id}
@@ -1848,7 +1849,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     {t('editor.submissions.historyEmpty')}
                   </div>
                 ) : (
-                  <ol className="mt-1 space-y-fact">
+                  <ol className="mt-fact space-y-fact">
                     {selectedSubmissionDetail.audit_events.map((event) => (
                       <li key={event.audit_id} className="text-sm">
                         <span className="font-medium">

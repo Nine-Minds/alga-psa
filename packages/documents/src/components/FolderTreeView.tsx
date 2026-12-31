@@ -258,7 +258,7 @@ export default function FolderTreeView({
 
   return (
     <div className="h-full overflow-y-auto flex flex-col">
-      <div className="p-3 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] flex items-center justify-between">
+      <div className="p-tile border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] flex items-center justify-between">
         <h3 className="text-sm font-semibold">
           {t('documents.folders.title', 'Folders')}
         </h3>

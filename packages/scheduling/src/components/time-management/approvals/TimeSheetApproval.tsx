@@ -190,7 +190,7 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
           <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">
             {t('approval.labels.notes', { defaultValue: 'Notes' })}
           </span>
-          <p className="text-sm whitespace-pre-wrap text-[rgb(var(--color-text-600))] mt-1">{entry.notes}</p>
+          <p className="text-sm whitespace-pre-wrap text-[rgb(var(--color-text-600))] mt-fact">{entry.notes}</p>
         </div>
       )}
       <TimeEntryChangeRequestPanel changeRequests={entry.change_requests} />
@@ -215,7 +215,7 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
             variant={variant}
             disabled={entry.approval_status === status}
           >
-            <Icon className="mr-2 h-4 w-4" />
+            <Icon className="mr-toolbar h-4 w-4" />
             {label}
           </Button>
         ))}
@@ -468,7 +468,7 @@ export function TimeSheetApproval({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-2">
+          <div className="space-y-fact">
             {Object.entries(entriesByType).map(([type, hours]): React.JSX.Element => (
               <div key={type} className="flex items-center justify-between py-1.5 border-b border-[rgb(var(--color-border-200))] last:border-0">
                 <span className="text-sm text-[rgb(var(--color-text-700))]">{formatWorkItemType(type)}</span>
@@ -484,7 +484,7 @@ export function TimeSheetApproval({
           <CardTitle>{t('approval.sections.dailyBreakdown', { defaultValue: 'Daily breakdown' })}</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-2">
+          <div className="space-y-fact">
             {sortedEntriesByDate.map(([date, hours]): React.JSX.Element => (
               <div key={date} className="flex items-center justify-between py-1.5 border-b border-[rgb(var(--color-border-200))] last:border-0">
                 <span className="text-sm text-[rgb(var(--color-text-700))]">

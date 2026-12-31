@@ -33,59 +33,59 @@ export function SchedulingTicketDetails({
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.title.label')}</span>
-          <span className="text-sm block mt-1">{ticket.title || t('ticketDetails.untitled')}</span>
+          <span className="text-sm block mt-label">{ticket.title || t('ticketDetails.untitled')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.description.label')}</span>
-          <span className="text-sm block mt-1 whitespace-pre-wrap">
+          <span className="text-sm block mt-label whitespace-pre-wrap">
             {ticket.description || t('ticketDetails.noDescription')}
           </span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.status.label')}</span>
-          <span className="text-sm block mt-1">{ticket.status || t('ticketDetails.notAvailable')}</span>
+          <span className="text-sm block mt-label">{ticket.status || t('ticketDetails.notAvailable')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.priority.label')}</span>
-          <span className="text-sm block mt-1">{ticket.priority || t('ticketDetails.notAvailable')}</span>
+          <span className="text-sm block mt-label">{ticket.priority || t('ticketDetails.notAvailable')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.board.label')}</span>
-          <span className="text-sm block mt-1">{ticket.board_name || t('ticketDetails.notAvailable')}</span>
+          <span className="text-sm block mt-label">{ticket.board_name || t('ticketDetails.notAvailable')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.client.label')}</span>
-          <span className="text-sm block mt-1">{ticket.client_name || t('ticketDetails.notAvailable')}</span>
+          <span className="text-sm block mt-label">{ticket.client_name || t('ticketDetails.notAvailable')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.contact.label')}</span>
-          <span className="text-sm block mt-1">{ticket.contact_name || t('ticketDetails.notAvailable')}</span>
+          <span className="text-sm block mt-label">{ticket.contact_name || t('ticketDetails.notAvailable')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.assignedUser.label')}</span>
-          <span className="text-sm block mt-1">{ticket.assigned_user_name || t('ticketDetails.unassigned')}</span>
+          <span className="text-sm block mt-label">{ticket.assigned_user_name || t('ticketDetails.unassigned')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.entered.label')}</span>
-          <span className="text-sm block mt-1">{formatDateTime(ticket.entered_at)}</span>
+          <span className="text-sm block mt-label">{formatDateTime(ticket.entered_at)}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.updated.label')}</span>
-          <span className="text-sm block mt-1">{formatDateTime(ticket.updated_at)}</span>
+          <span className="text-sm block mt-label">{formatDateTime(ticket.updated_at)}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.closed.label')}</span>
-          <span className="text-sm block mt-1">{formatDateTime(ticket.closed_at)}</span>
+          <span className="text-sm block mt-label">{formatDateTime(ticket.closed_at)}</span>
         </div>
       </div>
     </div>

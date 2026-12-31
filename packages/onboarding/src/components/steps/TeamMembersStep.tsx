@@ -305,7 +305,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                     count: data.createdTeamMemberEmails.length
                   })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('teamMembersStep.created.users', {
                 defaultValue: 'Created users: {{users}}',
                 users: data.createdTeamMemberEmails.join(', ')
@@ -329,7 +329,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                     count: data.invitedTeamMemberEmails.length
                   })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('teamMembersStep.invited.users', {
                 defaultValue: 'Invited: {{users}}. They\'ll receive an email with a link to set their own password.',
                 users: data.invitedTeamMemberEmails.join(', ')
@@ -362,7 +362,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
               }
             </div>
             {licenseInfo.message && (
-              <div className="text-xs mt-1">
+              <div className="text-xs mt-fact">
                 {licenseInfo.message}
               </div>
             )}
@@ -629,7 +629,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                 defaultValue: 'Unsaved team member'
               })}
             </p>
-            <p className="text-xs mt-1">
+            <p className="text-xs mt-fact">
               {t('teamMembersStep.unsaved.description', {
                 defaultValue: 'Please save the current team member before adding a new one.'
               })}
@@ -646,7 +646,7 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                 defaultValue: 'User limit reached'
               })}
             </p>
-            <p className="text-xs mt-1">
+            <p className="text-xs mt-fact">
               {t('teamMembersStep.limitReached.description', {
                 defaultValue: 'You\'ve reached the maximum number of users for your current plan. Contact support to increase your limit.'
               })}

@@ -82,7 +82,7 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
           {pct(deployment.readiness_pct)}
         </span>
       </div>
-      <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-[rgb(var(--color-border-100))]">
+      <div className="mt-head flex h-2.5 overflow-hidden rounded-full bg-[rgb(var(--color-border-100))]">
         <div className="bg-[rgb(var(--color-primary-500))]" style={{ width: `${fill}%` }} />
         {backorder > 0 ? (
           <div
@@ -94,9 +94,9 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
           />
         ) : null}
       </div>
-      <p className="mt-2 text-xs text-[rgb(var(--color-text-600))]">{scope}</p>
+      <p className="mt-fact text-xs text-[rgb(var(--color-text-600))]">{scope}</p>
       {deployment.feeder && deployment.status === 'at_risk' ? (
-        <div className="mt-2 rounded-md border border-dashed border-amber-300 bg-amber-50 px-2.5 py-2 text-xs leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+        <div className="mt-head rounded-md border border-dashed border-amber-300 bg-amber-50 px-2.5 py-2 text-xs leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
           {t('dashboard.deployments.feeder', 'Fed by {{po}} {{vendor}}, ETA {{eta}} — {{slack}}d slack.', {
             po: deployment.feeder.po_number,
             vendor: deployment.feeder.vendor_name ?? t('dashboard.deployments.vendorFallback', 'vendor'),

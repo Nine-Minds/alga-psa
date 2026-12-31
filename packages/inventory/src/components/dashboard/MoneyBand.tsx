@@ -191,7 +191,7 @@ function RmaTile({ data }: { data: InventoryDashboardData['rma_receivables'] }) 
         </IconChip>
       </div>
 
-      <div className="mt-block flex flex-col gap-2 border-t border-[rgb(var(--color-border-100))] pt-block">
+      <div className="mt-block flex flex-col gap-head border-t border-[rgb(var(--color-border-100))] pt-block">
         {data.rows.length === 0 ? (
           <p className="text-sm text-[rgb(var(--color-text-400))]">{t('dashboard.money.rma.empty', 'No vendor RMAs are aging.')}</p>
         ) : (

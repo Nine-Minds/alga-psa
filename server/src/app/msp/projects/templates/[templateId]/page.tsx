@@ -45,7 +45,7 @@ function TemplateEditorSkeleton() {
               <div className="h-5 w-28 skeleton-fill rounded animate-pulse" />
               <div className="h-8 w-8 skeleton-fill rounded animate-pulse" />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-fact">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="h-control skeleton-fill rounded animate-pulse" />
               ))}

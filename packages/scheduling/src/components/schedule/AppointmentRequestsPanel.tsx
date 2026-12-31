@@ -565,15 +565,15 @@ export default function AppointmentRequestsPanel({
 
                       <div className="space-y-fact text-sm">
                         <div className="flex items-center text-gray-600">
-                          <Briefcase className="h-4 w-4 mr-2" />
+                          <Briefcase className="h-4 w-4 mr-toolbar" />
                           {(request as any).service_name}
                         </div>
                         <div className="flex items-center text-gray-600">
-                          <Calendar className="h-4 w-4 mr-2" />
+                          <Calendar className="h-4 w-4 mr-toolbar" />
                           {formatDateTime(request.requested_date, request.requested_time, request.requester_timezone)}
                         </div>
                         <div className="flex items-center text-gray-600">
-                          <Clock className="h-4 w-4 mr-2" />
+                          <Clock className="h-4 w-4 mr-toolbar" />
                           {t('requests.list.duration', {
                             defaultValue: '{{count}} minutes',
                             count: request.requested_duration,
@@ -581,7 +581,7 @@ export default function AppointmentRequestsPanel({
                         </div>
                         {request.ticket_id && (
                           <div className="flex items-center text-blue-600">
-                            <Ticket className="h-4 w-4 mr-2" />
+                            <Ticket className="h-4 w-4 mr-toolbar" />
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -693,9 +693,9 @@ export default function AppointmentRequestsPanel({
                 </div>
                 {selectedRequest.ticket_id && (
                   <div className="col-span-2">
-                    <div className="font-semibold text-gray-700 mb-1">{t('requests.detail.labels.linkedTicket', { defaultValue: 'Linked ticket' })}</div>
+                    <div className="font-semibold text-gray-700 mb-label">{t('requests.detail.labels.linkedTicket', { defaultValue: 'Linked ticket' })}</div>
                     <div className="flex items-center">
-                      <Ticket className="h-4 w-4 mr-2 text-blue-600" />
+                      <Ticket className="h-4 w-4 mr-toolbar text-blue-600" />
                       <button
                         onClick={() => handleOpenTicket(selectedRequest.ticket_id!)}
                         className="text-blue-600 hover:text-blue-800 hover:underline text-left"
@@ -720,7 +720,7 @@ export default function AppointmentRequestsPanel({
                         variant="outline"
                         onClick={() => window.open(selectedRequest.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                       >
-                        <ExternalLink className="h-4 w-4 mr-2" />
+                        <ExternalLink className="h-4 w-4 mr-toolbar" />
                         {t('requests.detail.actions.joinTeamsMeeting', { defaultValue: 'Join Teams meeting' })}
                       </Button>
                       <a
@@ -764,7 +764,7 @@ export default function AppointmentRequestsPanel({
 
               {selectedRequest.description && (
                 <div>
-                  <div className="font-semibold text-gray-700 mb-1">{t('requests.detail.labels.description', { defaultValue: 'Description' })}</div>
+                  <div className="font-semibold text-gray-700 mb-label">{t('requests.detail.labels.description', { defaultValue: 'Description' })}</div>
                   <div className="text-sm bg-gray-50 p-tile rounded border">{selectedRequest.description}</div>
                 </div>
               )}
@@ -782,7 +782,7 @@ export default function AppointmentRequestsPanel({
                         variant="outline"
                         onClick={handleOpenReschedule}
                       >
-                        <Clock className="h-4 w-4 mr-2" />
+                        <Clock className="h-4 w-4 mr-toolbar" />
                         {t('requests.reschedule.actions.open', { defaultValue: 'Reschedule appointment' })}
                       </Button>
                       {selectedRequest.online_meeting_url && (
@@ -810,7 +810,7 @@ export default function AppointmentRequestsPanel({
                           disabled={isRescheduling}
                           className="flex-1"
                         >
-                          <Check className="h-4 w-4 mr-2" />
+                          <Check className="h-4 w-4 mr-toolbar" />
                           {t('requests.reschedule.actions.confirm', { defaultValue: 'Confirm reschedule' })}
                         </Button>
                         <Button
@@ -941,7 +941,7 @@ export default function AppointmentRequestsPanel({
                           disabled={isApproving}
                           className="flex-1"
                         >
-                          <Check className="h-4 w-4 mr-2" />
+                          <Check className="h-4 w-4 mr-toolbar" />
                           {t('requests.approval.actions.approve', { defaultValue: 'Approve' })}
                         </Button>
                         <Button
@@ -950,7 +950,7 @@ export default function AppointmentRequestsPanel({
                           onClick={() => setShowDeclineForm(true)}
                           className="flex-1"
                         >
-                          <X className="h-4 w-4 mr-2" />
+                          <X className="h-4 w-4 mr-toolbar" />
                           {t('requests.approval.actions.decline', { defaultValue: 'Decline' })}
                         </Button>
                       </div>
@@ -977,7 +977,7 @@ export default function AppointmentRequestsPanel({
                           onClick={handleDecline}
                           className="flex-1"
                         >
-                          <X className="h-4 w-4 mr-2" />
+                          <X className="h-4 w-4 mr-toolbar" />
                           {t('requests.decline.actions.confirm', { defaultValue: 'Confirm decline' })}
                         </Button>
                         <Button

@@ -298,7 +298,7 @@ export function IncomingCallCard({
             )}
             {tickets.length > 0 && (
               <div>
-                <p className="mb-1 text-xs font-medium text-[rgb(var(--color-text-500))]">
+                <p className="mb-label text-xs font-medium text-[rgb(var(--color-text-500))]">
                   {t('telephony.incomingCall.openTickets', { defaultValue: 'Open tickets' })}
                 </p>
                 <ul id={`${idPrefix}-tickets`} className="space-y-1">
@@ -332,7 +332,7 @@ export function IncomingCallCard({
             )}
             {interactions.length > 0 && (
               <div>
-                <p className="mb-1 text-xs font-medium text-[rgb(var(--color-text-500))]">
+                <p className="mb-label text-xs font-medium text-[rgb(var(--color-text-500))]">
                   {t('telephony.incomingCall.recentInteractions', { defaultValue: 'Recent interactions' })}
                 </p>
                 <ul id={`${idPrefix}-interactions`} className="space-y-1">
@@ -361,7 +361,7 @@ export function IncomingCallCard({
 
         {ambiguous && (
           <div className="mt-block border-t border-[rgb(var(--color-border-200))] pt-block">
-            <p id={`${idPrefix}-ambiguous-hint`} className="mb-1 text-xs font-medium text-[rgb(var(--color-text-500))]">
+            <p id={`${idPrefix}-ambiguous-hint`} className="mb-label text-xs font-medium text-[rgb(var(--color-text-500))]">
               {t('telephony.incomingCall.ambiguousHint', {
                 defaultValue: 'This number belongs to more than one record. Who is calling?',
               })}
@@ -426,7 +426,7 @@ export function IncomingCallCard({
                   })}
             </p>
             {hits.length > 0 && (
-              <ul id={`${idPrefix}-search-results`} className="mt-1 space-y-1">
+              <ul id={`${idPrefix}-search-results`} className="mt-fact space-y-1">
                 {hits.map((hit) => (
                   <li key={`${hit.type}-${hit.id}`}>
                     <Button

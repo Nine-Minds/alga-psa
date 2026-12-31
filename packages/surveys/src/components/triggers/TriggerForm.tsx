@@ -674,7 +674,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
           </div>
         )}
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-status`}>
             {t('settings.triggerForm.labels.statusIds', { defaultValue: 'Statuses' })}
           </label>
@@ -704,7 +704,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         </div>
 
         {formState.triggerType === 'ticket_closed' && (
-          <div className="space-y-2">
+          <div className="space-y-label">
             <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-priority`}>
               {t('settings.triggerForm.labels.priorities', { defaultValue: 'Priorities' })}
             </label>

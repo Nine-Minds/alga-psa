@@ -331,7 +331,7 @@ export function TaskList({
                     {task.description && (
                       <p className="text-gray-600 mt-1 line-clamp-2">{task.description}</p>
                     )}
-                    <div className="mt-2 flex flex-wrap gap-toolbar">
+                    <div className="mt-fact flex flex-wrap gap-toolbar">
                       {renderTaskStatus(task.status)}
                       {task.dueDate && (
                         <div className="text-sm text-gray-500">

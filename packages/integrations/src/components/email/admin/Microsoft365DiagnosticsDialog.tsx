@@ -194,7 +194,7 @@ export function Microsoft365DiagnosticsDialog({
                 )}
               </div>
               <Button id="m365-diag-copy-bundle" variant="outline" size="sm" onClick={copySupportBundle}>
-                <Copy className="h-4 w-4 mr-2" />
+                <Copy className="h-4 w-4 mr-toolbar" />
                 {copied
                   ? t('microsoft365.actions.copied', { defaultValue: 'Copied' })
                   : t('microsoft365.actions.copySupportBundle', { defaultValue: 'Copy support bundle' })}
@@ -204,7 +204,7 @@ export function Microsoft365DiagnosticsDialog({
             {report.recommendations?.length > 0 && (
               <Alert>
                 <AlertDescription>
-                  <div className="font-medium mb-1">
+                  <div className="font-medium mb-label">
                     {t('microsoft365.labels.recommendations', { defaultValue: 'Recommendations' })}
                   </div>
                   <ul className="list-disc pl-5 space-y-fact">
@@ -218,7 +218,7 @@ export function Microsoft365DiagnosticsDialog({
 
             <div className="border rounded-md divide-y">
               {report.steps.map((step) => (
-                <details key={step.id} className="p-3">
+                <details key={step.id} className="p-tile">
                   <summary className="cursor-pointer select-none flex items-center justify-between gap-block">
                     <div className="flex items-center gap-toolbar min-w-0">
                       {statusIcon(step.status)}
@@ -227,7 +227,7 @@ export function Microsoft365DiagnosticsDialog({
                     </div>
                     <div className="shrink-0">{renderStatusBadge(step.status)}</div>
                   </summary>
-                  <div className="mt-2 text-sm space-y-2">
+                  <div className="mt-head text-sm space-y-2">
                     {step.http && (
                       <div className="text-xs text-muted-foreground">
                         {step.http.method} {step.http.path || step.http.url || ''}{' '}
@@ -242,7 +242,7 @@ export function Microsoft365DiagnosticsDialog({
                           {t('microsoft365.labels.error', { defaultValue: 'Error' })}
                         </div>
                         <div>{step.error.message}</div>
-                        <div className="text-xs mt-1">
+                        <div className="text-xs mt-fact">
                           {step.error.status ? `status: ${step.error.status}` : ''}
                           {step.error.code ? ` · code: ${step.error.code}` : ''}
                           {step.error.requestId ? ` · request-id: ${step.error.requestId}` : ''}

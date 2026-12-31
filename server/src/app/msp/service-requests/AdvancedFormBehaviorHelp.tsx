@@ -82,7 +82,7 @@ export function AdvancedFormBehaviorHelp() {
         <p>{t(k('edition'))}</p>
       </section>
 
-      <section className="space-y-2">
+      <section className="space-y-head">
         <div className={H}>{t(k('examplesTitle'))}</div>
         {ADVANCED_FORM_BEHAVIOR_EXAMPLES.map((example) => {
           const json = JSON.stringify(example.config, null, 2);

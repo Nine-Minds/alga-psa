@@ -82,7 +82,7 @@ export function ClientContactStep({ data, updateData }: StepProps) {
                 defaultValue: 'Contact created successfully!'
               })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('clientContactStep.created.description', {
                 defaultValue: '{{contactName}} has been added to {{clientName}}.',
                 contactName: data.contactName || t('clientContactStep.created.contactFallback', {

@@ -269,7 +269,7 @@ const SchemaReferenceSection: React.FC<{
             <div className="text-xs text-gray-400 text-center py-2">{resolvedEmptyMessage}</div>
           ) : (
             <>
-              <div className="flex justify-end mb-1">
+              <div className="flex justify-end mb-fact">
                 <button
                   type="button"
                   onClick={handleCopyAllPaths}
@@ -439,9 +439,9 @@ export const ActionSchemaReference: React.FC<{
 
           {showRawSchema && (
             <div className="text-[10px] font-mono bg-gray-900 text-gray-100 p-2 rounded-md overflow-x-auto">
-              <div className="text-gray-400 mb-1">{t('schemaReference.rawInputComment', { defaultValue: '// Input schema' })}</div>
+              <div className="text-gray-400 mb-fact">{t('schemaReference.rawInputComment', { defaultValue: '// Input schema' })}</div>
               <pre>{JSON.stringify(action.inputSchema, null, 2)}</pre>
-              <div className="text-gray-400 mt-2 mb-1">{t('schemaReference.rawOutputComment', { defaultValue: '// Output schema' })}</div>
+              <div className="text-gray-400 mt-fact mb-fact">{t('schemaReference.rawOutputComment', { defaultValue: '// Output schema' })}</div>
               <pre>{JSON.stringify(resolvedOutputSchema, null, 2)}</pre>
             </div>
           )}

@@ -69,7 +69,7 @@ export const GroupedActionConfigSection: React.FC<{
               group: translatedGroupLabel,
             })}
           </div>
-          <div className="mt-1 text-xs text-amber-900">
+          <div className="mt-title text-xs text-amber-900">
             {t('groupedAction.disconnected.message', {
               defaultValue:
                 'Steps using its actions will fail at run time until the integration is reconnected under Settings > Integrations.',
@@ -122,7 +122,7 @@ export const GroupedActionConfigSection: React.FC<{
           <div className="text-xs font-semibold text-destructive">
             {t('groupedAction.required.title', { defaultValue: 'Action required' })}
           </div>
-          <div className="mt-1 text-xs text-destructive">
+          <div className="mt-title text-xs text-destructive">
             {t('groupedAction.required.message', {
               defaultValue: 'Select a {{group}} action before configuring inputs or publishing this workflow.',
               group: translatedGroupLabel,

@@ -65,7 +65,7 @@ export default function ResponseDetailModal({
           </div>
         ) : (
           <>
-            <div className="space-y-2">
+            <div className="space-y-fact">
               {metadata?.map((item) => (
                 <div key={item.label} className="flex text-sm">
                   <span className="w-32 font-medium text-gray-700">{item.label}</span>

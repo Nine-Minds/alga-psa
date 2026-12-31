@@ -1536,7 +1536,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   })}
                 </p>
                 {importedBoards.length > 1 && (
-                  <p className="mt-2">
+                  <p className="mt-text">
                     <span className="font-semibold">
                       {t('ticketingConfigStep.common.tipLabel', {
                         defaultValue: 'Tip:'
@@ -1559,7 +1559,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 onClick={() => toggleImportDialog('boards')}
                 className="flex-1"
               >
-                <Package className="w-4 h-4 mr-2" />
+                <Package className="w-4 h-4 mr-toolbar" />
                 {t('ticketingConfigStep.boards.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -2118,7 +2118,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 onClick={() => toggleImportDialog('categories')}
                 className="flex-1"
               >
-                <Package className="w-4 h-4 mr-2" />
+                <Package className="w-4 h-4 mr-toolbar" />
                 {t('ticketingConfigStep.categories.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -2672,7 +2672,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                   })}
                 </p>
                 {importedBoards.length > 1 && (
-                  <p className="mt-2">
+                  <p className="mt-text">
                     <span className="font-semibold">
                       {t('ticketingConfigStep.common.tipLabel', {
                         defaultValue: 'Tip:'
@@ -2723,7 +2723,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 className="flex-1"
                 disabled={!effectiveStatusBoardId}
               >
-                <Package className="w-4 h-4 mr-2" />
+                <Package className="w-4 h-4 mr-toolbar" />
                 {t('ticketingConfigStep.statuses.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -3277,7 +3277,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 onClick={() => toggleImportDialog('priorities')}
                 className="flex-1"
               >
-                <Package className="w-4 h-4 mr-2" />
+                <Package className="w-4 h-4 mr-toolbar" />
                 {t('ticketingConfigStep.priorities.actions.import', {
                   defaultValue: 'Import from standard'
                 })}

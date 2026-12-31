@@ -199,15 +199,15 @@ export function TaskHistory({
                   <span className="font-medium">{getActionLabel(entry.action)}</span>
                   {entry.toStatus && getStatusBadge(entry.toStatus)}
                 </div>
-                <p className="text-sm text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-fact">
                   {t('taskHistory.byPrefix', { defaultValue: 'By:' })}{' '}
                   {entry.userId === 'system' ? t('taskHistory.system', { defaultValue: 'System' }) : entry.userId}
                 </p>
                 {entry.details && Object.keys(entry.details).length > 0 && (
-                  <div className="mt-2 text-sm">
+                  <div className="mt-head text-sm">
                     <details>
                       <summary className="cursor-pointer text-blue-600">{t('taskHistory.detailsLabel', { defaultValue: 'Details' })}</summary>
-                      <pre className="mt-2 bg-gray-50 p-2 rounded text-xs overflow-auto">
+                      <pre className="mt-head bg-gray-50 p-2 rounded text-xs overflow-auto">
                         {JSON.stringify(entry.details, null, 2)}
                       </pre>
                     </details>

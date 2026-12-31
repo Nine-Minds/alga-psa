@@ -314,7 +314,7 @@ export function PoLandedCostDialog({
 
         {preview.length > 0 && (
           <div>
-            <p className="text-sm font-medium mb-1">{t('poLandedCost.previewTitle', 'Allocation preview (pending entries)')}</p>
+            <p className="text-sm font-medium mb-label">{t('poLandedCost.previewTitle', 'Allocation preview (pending entries)')}</p>
             <table className="w-full text-sm" id="po-landed-cost-preview">
               <thead>
                 <tr className="text-left text-gray-500 border-b">

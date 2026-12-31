@@ -411,9 +411,9 @@ export default function DocumentUpload({
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={isBusy}
                                 variant="outline"
-                                className="mt-2 inline-flex items-center"
+                                className="mt-head inline-flex items-center"
                             >
-                                <FileUp className="w-4 h-4 mr-2" />
+                                <FileUp className="w-4 h-4 mr-toolbar" />
                                 {isUploading
                                     ? t('documents.uploadSection.uploading', 'Uploading...')
                                     : t('documents.uploadSection.browse', 'Browse files')}
@@ -445,7 +445,7 @@ export default function DocumentUpload({
                         )}
 
                         {uploadQueue.length > 0 && (
-                            <div className="space-y-2">
+                            <div className="space-y-head">
                                 <div className="flex items-center justify-between gap-toolbar">
                                     <div className="text-sm text-[rgb(var(--color-text-600))] text-center flex-1">
                                         {isUploading
@@ -480,7 +480,7 @@ export default function DocumentUpload({
                                     role="status"
                                     aria-live="polite"
                                     aria-label={t('documents.uploadSection.reflectionLabel', 'Document upload')}
-                                    className="max-h-48 overflow-y-auto space-y-2"
+                                    className="max-h-48 overflow-y-auto space-y-board-card"
                                 >
                                     {uploadQueue.map((item, index) => (
                                         <div
@@ -592,7 +592,7 @@ export default function DocumentUpload({
 
                         {error && (
                             <div className="text-[rgb(var(--color-destructive))] text-sm flex items-center justify-center">
-                                <X className="w-4 h-4 mr-2" />
+                                <X className="w-4 h-4 mr-toolbar" />
                                 {error}
                             </div>
                         )}
@@ -606,7 +606,7 @@ export default function DocumentUpload({
                         disabled={isBusy}
                         className="inline-flex items-center"
                     >
-                        <X className="w-4 h-4 mr-2" />
+                        <X className="w-4 h-4 mr-toolbar" />
                         {t('common.cancel', 'Cancel')}
                     </Button>
                 </div>

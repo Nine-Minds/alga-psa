@@ -159,7 +159,7 @@ export function ConditionalFormExample() {
       
       <div className="mt-block p-tile bg-gray-100 rounded">
         <h2 className="text-lg font-semibold mb-head">How It Works</h2>
-        <p className="mb-2">
+        <p className="mb-head">
           This form uses conditional display logic to show/hide fields based on the values of other fields:
         </p>
         <ul className="list-disc pl-5 space-y-fact">

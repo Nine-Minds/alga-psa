@@ -20,7 +20,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           defaultValue: 'Enterprise Edition feature',
         })}
       </p>
-      <p className="mt-2 text-sm">
+      <p className="mt-fact text-sm">
         {t('marketplaceIssues.proFeature.description', {
           defaultValue:
             'The Marketplace billing issue queue requires Alga PSA Pro.',

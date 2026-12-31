@@ -24,7 +24,7 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
           <MessageCircleWarning className="h-4 w-4 text-rose-500 dark:text-rose-400" />
         </div>
       </CardHeader>
-      <CardContent className="mt-2 flex-1">
+      <CardContent className="mt-head flex-1">
         {issues.length === 0 ? (
           <div className="flex h-48 flex-col items-center justify-center gap-block rounded-lg bg-gradient-to-br from-destructive/5 to-transparent p-tile">
             <div className="rounded-full bg-destructive/15 p-3">
@@ -59,7 +59,7 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
                     {formatDate(issue.submittedAt, { dateStyle: 'medium', timeStyle: 'short' })}
                   </div>
                 </div>
-                <div className="mt-2 flex items-center gap-toolbar text-sm">
+                <div className="mt-fact flex items-center gap-toolbar text-sm">
                   <span className="inline-flex items-center rounded-full bg-destructive/10 px-2 py-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
                     {issue.rating} ★
                   </span>
@@ -82,7 +82,7 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
                   </p>
                 )}
                 {issue.assignedAgentName && (
-                  <div className="mt-2 text-xs text-muted-foreground">
+                  <div className="mt-fact text-xs text-muted-foreground">
                     {t('dashboard.topIssues.fallbacks.assignedTo', {
                       defaultValue: 'Assigned to: {{name}}',
                       name: issue.assignedAgentName,

@@ -30,7 +30,7 @@ const SkeletonLine: React.FC<{
  * Skeleton card for a mapping field
  */
 const SkeletonField: React.FC = () => (
-  <div className="border border-[rgb(var(--color-border-200))] rounded-lg p-tile space-y-2 bg-[rgb(var(--color-card))]">
+  <div className="border border-[rgb(var(--color-border-200))] rounded-lg p-tile space-y-head bg-[rgb(var(--color-card))]">
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-toolbar">
         <SkeletonLine width="16px" height="16px" />
@@ -143,7 +143,7 @@ export const MappingEditorSkeleton: React.FC<MappingEditorSkeletonProps> = ({
           ))}
 
           {/* Unmapped fields section */}
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="flex items-center gap-toolbar">
               <SkeletonLine width="16px" height="16px" />
               <SkeletonLine width="140px" height="12px" />
@@ -243,7 +243,7 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
       )}
 
       {!canRetry && retryCount >= maxRetries && (
-        <div className="space-y-2">
+        <div className="space-y-text">
           <p className="text-sm text-gray-500">
             {t('mappingEditor.error.maxRetriesReached', {
               defaultValue: 'Maximum retry attempts reached.',

@@ -108,7 +108,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
             <span>{formatDateOnly(earliestExpiration)}</span>
           </div>
           {expiringCredits.length > 1 && (
-            <div className="mt-2 text-xs text-gray-500">
+            <div className="mt-fact text-xs text-gray-500">
               {t('credits.expiringBetween', {
                 defaultValue: '{{count}} credits will expire between {{start}} and {{end}}',
                 count: expiringCredits.length,

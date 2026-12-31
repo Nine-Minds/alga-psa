@@ -322,7 +322,7 @@ export function StockLocationsManager({
         const address = formatLocationAddress(rec);
         return (
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <span className="font-medium text-gray-900">{v}</span>
               {rec.is_default && (
                 <Badge variant="primary" size="sm">
@@ -398,7 +398,7 @@ export function StockLocationsManager({
       // row (Edit · Set default · Deactivate).
       minWidth: '460px',
       render: (_: any, rec: IStockLocation) => (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button id={`edit-location-${rec.location_id}`} variant="outline" size="sm" onClick={() => openEdit(rec)}>
             {t('common.edit', 'Edit')}
           </Button>

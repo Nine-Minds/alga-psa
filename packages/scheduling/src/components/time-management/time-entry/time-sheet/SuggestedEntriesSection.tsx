@@ -100,7 +100,7 @@ export function SuggestedEntriesSection({
                     <li
                       key={rowKey}
                       id={`time-sheet-suggestion-${rowKey}`}
-                      className="flex flex-wrap items-center justify-between gap-toolbar px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-toolbar px-tile-x py-list-row"
                     >
                       <div className="min-w-0">
                         <div className="truncate text-sm font-medium">

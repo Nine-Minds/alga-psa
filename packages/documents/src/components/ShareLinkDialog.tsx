@@ -213,7 +213,7 @@ export default function ShareLinkDialog({
                   <Label className="text-sm font-medium">{t('shareLinks.activeLinks', {
                     defaultValue: 'Active links',
                   })}</Label>
-                  <div className="space-y-2 max-h-48 overflow-auto">
+                  <div className="space-y-board-card max-h-48 overflow-auto">
                     {existingLinks.map((link) => (
                       <div
                         key={link.share_id}

@@ -468,7 +468,7 @@ export function BusinessHoursSettings() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               id={`schedule-actions-${record.schedule_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -551,7 +551,7 @@ export function BusinessHoursSettings() {
       render: (_: unknown, record: IHoliday) => (
         <Button
           variant="ghost"
-          className="h-8 w-8 p-0 text-red-600 hover:text-red-700"
+          className="h-control w-control p-0 text-red-600 hover:text-red-700"
           id={`delete-holiday-${record.holiday_id}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -571,7 +571,7 @@ export function BusinessHoursSettings() {
 
   if (loading && schedules.length === 0) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('sla.businessHours.loading', { defaultValue: 'Loading business hours schedules...' })}
@@ -605,7 +605,7 @@ export function BusinessHoursSettings() {
                 id="create-default-schedule"
                 onClick={handleCreateDefaultSchedule}
               >
-                <Star className="h-4 w-4 mr-2" />
+                <Star className="h-4 w-4 mr-toolbar" />
                 {t('sla.businessHours.actions.createDefault', { defaultValue: 'Create default schedule' })}
               </Button>
               <CreateButton
@@ -721,7 +721,7 @@ export function BusinessHoursSettings() {
         id="schedule-dialog"
         maxWidth="max-w-2xl"
       >
-        <div className="space-y-field py-4 max-h-[70vh] overflow-y-auto px-1 -mx-1">
+        <div className="space-y-field max-h-[70vh] overflow-y-auto px-1 -mx-1">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -849,7 +849,7 @@ export function BusinessHoursSettings() {
         title={t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
         id="holiday-dialog"
       >
-        <div className="space-y-field py-4">
+        <div className="space-y-field">
           {/* Holiday Name */}
           <div className="space-y-label">
             <Label htmlFor="holiday-name-field">{t('sla.businessHours.fields.holidayName', { defaultValue: 'Holiday name *' })}</Label>

@@ -224,7 +224,7 @@ export function UnitHistoryDialog({
                       {fmtDateTime(movement.created_at) || t('common.emptyValue', '—')}
                     </div>
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-x-toolbar gap-y-1 text-xs text-gray-600">
+                  <div className="mt-fact flex flex-wrap gap-x-toolbar gap-y-1 text-xs text-gray-600">
                     <span>
                       {t('stockUnits.qty', 'Qty')} <span className="font-mono">{movement.quantity}</span>
                     </span>
@@ -232,7 +232,7 @@ export function UnitHistoryDialog({
                       {locationName(movement.from_location_id)} → {locationName(movement.to_location_id)}
                     </span>
                   </div>
-                  {movement.reason && <div className="mt-1 text-xs text-gray-500">{movement.reason}</div>}
+                  {movement.reason && <div className="mt-fact text-xs text-gray-500">{movement.reason}</div>}
                 </div>
               ))}
             </div>

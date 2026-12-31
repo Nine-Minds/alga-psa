@@ -154,7 +154,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
     <div className={`bg-[rgb(var(--color-card))] rounded-lg border border-[rgb(var(--color-border-200))] ${className}`}>
       {/* Header */}
       <button
-        className="w-full flex items-center justify-between p-4 text-left hover:bg-[rgb(var(--color-border-100))]"
+        className="w-full flex items-center justify-between p-tile text-left hover:bg-[rgb(var(--color-border-100))]"
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center gap-toolbar">

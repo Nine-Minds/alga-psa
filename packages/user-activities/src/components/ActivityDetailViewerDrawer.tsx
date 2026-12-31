@@ -469,7 +469,7 @@ export function ActivityDetailViewerDrawer({
                 <Alert variant="destructive">
                   <AlertDescription>
                     <p className="font-medium">{t('drawer.errorLoadingTimeEntry', { defaultValue: 'Error loading time entry' })}</p>
-                    <p className="mt-1">
+                    <p className="mt-fact">
                       {t('drawer.retryLater', { defaultValue: 'Please try again later.' })}
                     </p>
                   </AlertDescription>

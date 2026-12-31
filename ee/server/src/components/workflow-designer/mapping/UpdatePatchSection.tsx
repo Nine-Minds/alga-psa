@@ -395,7 +395,7 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
 
               {/* Right: authored change rows */}
               <div
-                className="max-h-[420px] space-y-2 overflow-y-auto pr-1"
+                className="max-h-[420px] space-y-head overflow-y-auto pr-1"
                 data-automation-id={`${idPrefix}-changes`}
               >
                 {configuredNames.length === 0 && (

@@ -1501,7 +1501,7 @@ const Documents = ({
                   variant="outline"
                   size="sm"
                 >
-                  <Download className="w-4 h-4 mr-2" />
+                  <Download className="w-4 h-4 mr-toolbar" />
                   PDF
                 </Button>
                 <Button
@@ -1520,7 +1520,7 @@ const Documents = ({
                   variant="outline"
                   size="sm"
                 >
-                  <FileText className="w-4 h-4 mr-2" />
+                  <FileText className="w-4 h-4 mr-toolbar" />
                   {tDoc('actions.markdown', 'Markdown')}
                 </Button>
                 <Button
@@ -1549,7 +1549,7 @@ const Documents = ({
                   variant="outline"
                   size="sm"
                 >
-                  <Printer className="w-4 h-4 mr-2" />
+                  <Printer className="w-4 h-4 mr-toolbar" />
                   {tDoc('actions.print', 'Print')}
                 </Button>
               </>
@@ -1561,7 +1561,7 @@ const Documents = ({
                 variant="outline"
                 size="sm"
               >
-                <Edit3 className="w-4 h-4 mr-2" />
+                <Edit3 className="w-4 h-4 mr-toolbar" />
                 {tDoc('actions.edit', 'Edit')}
               </Button>
             )}
@@ -1769,7 +1769,7 @@ const Documents = ({
                 variant="default"
                 onClick={() => setShowUpload(true)}
               >
-                <Plus className="w-4 h-4 mr-2" />
+                <Plus className="w-4 h-4 mr-toolbar" />
                 {tDoc('actions.upload', 'Upload')}
               </Button>
 
@@ -2079,7 +2079,7 @@ const Documents = ({
               }}
               variant="default"
             >
-              <Plus className="w-4 h-4 mr-2" />
+              <Plus className="w-4 h-4 mr-toolbar" />
               {tDoc('uploadFile', 'Upload file')}
             </Button>
             {entityId && entityType && allowLinkExistingDocuments && (
@@ -2089,7 +2089,7 @@ const Documents = ({
                 variant="default"
                 data-testid="link-documents-button"
               >
-                <Link className="w-4 h-4 mr-2" />
+                <Link className="w-4 h-4 mr-toolbar" />
                 {tDoc('linkDocuments', 'Link existing')}
               </Button>
             )}

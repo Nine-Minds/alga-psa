@@ -111,7 +111,7 @@ export default function LicensePurchaseSuccessPage() {
               <div className="text-center space-y-2">
                 {licenseCount !== undefined && (
                   <div>
-                    <p className="text-sm text-muted-foreground mb-1">
+                    <p className="text-sm text-muted-foreground mb-label">
                       {t('purchaseSuccess.youNowHave', { defaultValue: 'You now have' })}
                     </p>
                     <p className="text-5xl font-bold text-primary-500">
@@ -128,7 +128,7 @@ export default function LicensePurchaseSuccessPage() {
                 )}
                 {isScheduled && scheduledDate && (
                   <div className="mt-block pt-block border-t border-primary-200 dark:border-primary-800">
-                    <p className="text-sm text-muted-foreground mb-1">
+                    <p className="text-sm text-muted-foreground mb-label">
                       {t('purchaseSuccess.changeEffective', { defaultValue: 'Change effective' })}
                     </p>
                     <p className="text-xl font-semibold text-orange-600 dark:text-orange-400">
@@ -209,7 +209,7 @@ export default function LicensePurchaseSuccessPage() {
                 {t('purchaseSuccess.sessionDetails', { defaultValue: 'Session details (for support)' })}
               </summary>
               <div className="mt-block pt-block border-t">
-                <p className="text-xs text-muted-foreground mb-1">
+                <p className="text-xs text-muted-foreground mb-label">
                   {t('purchaseSuccess.sessionId', { defaultValue: 'Session ID:' })}
                 </p>
                 <p className="text-xs font-mono bg-muted p-2 rounded break-all">

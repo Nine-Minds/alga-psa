@@ -484,19 +484,19 @@ export default function KBArticleList({
                       <DropdownMenuContent align="end">
                         {onEdit && (
                           <DropdownMenuItem onClick={() => onEdit(article)}>
-                            <Pencil className="w-4 h-4 mr-2" />
+                            <Pencil className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.edit', { defaultValue: 'Edit' })}
                           </DropdownMenuItem>
                         )}
                         {article.status === 'draft' && onSubmitForReview && (
                           <DropdownMenuItem onClick={() => onSubmitForReview(article)}>
-                            <Send className="w-4 h-4 mr-2" />
+                            <Send className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.submitForReview', { defaultValue: 'Submit for review' })}
                           </DropdownMenuItem>
                         )}
                         {(article.status === 'draft' || article.status === 'review') && onPublish && (
                           <DropdownMenuItem onClick={() => onPublish(article)}>
-                            <CheckCircle className="w-4 h-4 mr-2" />
+                            <CheckCircle className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.publish', { defaultValue: 'Publish' })}
                           </DropdownMenuItem>
                         )}
@@ -505,7 +505,7 @@ export default function KBArticleList({
                             onClick={() => confirmArchive([article])}
                             className="text-destructive focus:text-destructive"
                           >
-                            <Archive className="w-4 h-4 mr-2" />
+                            <Archive className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.archive', { defaultValue: 'Archive' })}
                           </DropdownMenuItem>
                         )}
@@ -515,7 +515,7 @@ export default function KBArticleList({
                             onClick={() => confirmDelete([article])}
                             className="text-destructive focus:text-destructive"
                           >
-                            <Trash2 className="w-4 h-4 mr-2" />
+                            <Trash2 className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.delete', { defaultValue: 'Delete permanently' })}
                           </DropdownMenuItem>
                         )}

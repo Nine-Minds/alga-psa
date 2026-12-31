@@ -59,7 +59,7 @@ export function SchedulingInteractionDetails({
 
         <div>
           <span className="text-sm font-bold">{t('interactionDetails.fields.title', { defaultValue: 'Title' })}</span>
-          <span className="text-sm block mt-1">{interaction.title || t('interactionDetails.noTitle', { defaultValue: 'No title' })}</span>
+          <span className="text-sm block mt-label">{interaction.title || t('interactionDetails.noTitle', { defaultValue: 'No title' })}</span>
         </div>
 
         {noteContent && (
@@ -73,37 +73,37 @@ export function SchedulingInteractionDetails({
 
         <div>
           <span className="text-sm font-bold">{t('interactionDetails.fields.status', { defaultValue: 'Status' })}</span>
-          <span className="text-sm block mt-1">{interaction.status_name || t('interactionDetails.notAvailable', { defaultValue: 'N/A' })}</span>
+          <span className="text-sm block mt-label">{interaction.status_name || t('interactionDetails.notAvailable', { defaultValue: 'N/A' })}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('interactionDetails.fields.user', { defaultValue: 'User' })}</span>
-          <span className="text-sm block mt-1">{interaction.user_name || t('interactionDetails.unknownUser', { defaultValue: 'Unknown' })}</span>
+          <span className="text-sm block mt-label">{interaction.user_name || t('interactionDetails.unknownUser', { defaultValue: 'Unknown' })}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('interactionDetails.fields.client', { defaultValue: 'Client' })}</span>
-          <span className="text-sm block mt-1">{interaction.client_name || t('interactionDetails.noClient', { defaultValue: 'No client associated' })}</span>
+          <span className="text-sm block mt-label">{interaction.client_name || t('interactionDetails.noClient', { defaultValue: 'No client associated' })}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('interactionDetails.fields.contact', { defaultValue: 'Contact' })}</span>
-          <span className="text-sm block mt-1">{interaction.contact_name || t('interactionDetails.noContact', { defaultValue: 'No contact associated' })}</span>
+          <span className="text-sm block mt-label">{interaction.contact_name || t('interactionDetails.noContact', { defaultValue: 'No contact associated' })}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('interactionDetails.fields.startTime', { defaultValue: 'Start time' })}</span>
-          <span className="text-sm block mt-1">{formatDateTime(interaction.start_time, t)}</span>
+          <span className="text-sm block mt-label">{formatDateTime(interaction.start_time, t)}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('interactionDetails.fields.endTime', { defaultValue: 'End time' })}</span>
-          <span className="text-sm block mt-1">{formatDateTime(interaction.end_time, t)}</span>
+          <span className="text-sm block mt-label">{formatDateTime(interaction.end_time, t)}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('interactionDetails.fields.duration', { defaultValue: 'Duration' })}</span>
-          <span className="text-sm block mt-1">{formatDuration(interaction.duration, t)}</span>
+          <span className="text-sm block mt-label">{formatDuration(interaction.duration, t)}</span>
         </div>
       </div>
     </div>

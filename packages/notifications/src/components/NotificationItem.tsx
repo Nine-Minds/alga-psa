@@ -167,7 +167,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
 
             {/* Performed by info */}
             {data.performedByName && (
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                 {t('notifications.item.performedBy', { name: data.performedByName })}
               </p>
             )}
@@ -187,7 +187,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
               {renderPriority(data.priority, data.priorityColor)}
             </div>
             {data.performedByName && (
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                 {t('notifications.item.performedBy', { name: data.performedByName })}
               </p>
             )}
@@ -214,7 +214,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left px-4 py-3 hover:bg-[rgb(var(--color-border-50))] transition-colors ${
+      className={`w-full text-left px-tile-x py-list-row hover:bg-[rgb(var(--color-border-50))] transition-colors ${
         isUnread ? 'bg-blue-500/5' : ''
       }${priorityRowClass ? ` ${priorityRowClass}` : ''}`}
     >
@@ -248,7 +248,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
                 {commentText}
               </p>
               {isInternalComment && (
-                <span className="inline-flex items-center gap-1 mt-1 text-xs text-yellow-700">
+                <span className="inline-flex items-center gap-1 mt-fact text-xs text-yellow-700">
                   <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
                   </svg>

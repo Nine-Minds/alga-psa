@@ -46,7 +46,7 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
         )}
         {/* No description or children for this specific header field to avoid duplication */}
         {errors && <div className="text-red-500 text-sm mt-label">{errors}</div>}
-        {help && <div className="text-gray-600 text-sm mt-1">{help}</div>}
+        {help && <div className="text-gray-600 text-sm mt-fact">{help}</div>}
       </div>
     );
   }
@@ -61,7 +61,7 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
       <div className="my-2"> {/* Minimal wrapper */}
         {children} {/* These are the properties of the object/array */}
         {errors && <div className="text-red-500 text-sm mt-1">{errors}</div>}
-        {help && <div className="text-gray-600 text-sm mt-1">{help}</div>}
+        {help && <div className="text-gray-600 text-sm mt-fact">{help}</div>}
       </div>
     );
   }
@@ -108,7 +108,7 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
       })()}
       {children} {/* This is the actual input widget */}
       {errors && <div className="text-red-500 text-sm mt-1">{errors}</div>}
-      {help && <div className="text-gray-600 text-sm mt-1">{help}</div>}
+      {help && <div className="text-gray-600 text-sm mt-fact">{help}</div>}
     </div>
   );
 };

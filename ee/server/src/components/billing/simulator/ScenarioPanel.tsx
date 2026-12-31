@@ -591,7 +591,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
         </Button>
       </div>
 
-      <div className="space-y-2 p-2">
+      <div className="space-y-field p-2">
         {lines.map((line) => {
           const modified = modifiedLineKeys.has(line.key);
           const expanded = expandedLineKeys.has(line.key);
@@ -759,7 +759,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       })}
                     </Button>
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  <div className="mt-head grid grid-cols-2 gap-1.5">
                     <label className={fieldLabelClass}>
                       {t("contractSimulator.scenario.fields.lineType", {
                         defaultValue: "Line type",
@@ -1038,7 +1038,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                   </div>
                   {line.contract_line_type === "Hourly" && (
                     <>
-                      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                      <div className="mt-1.5 grid grid-cols-2 gap-field">
                         <label className={fieldLabelClass}>
                           {t(
                             "contractSimulator.scenario.fields.lineMinimumBillableMinutes",
@@ -1103,7 +1103,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     </>
                   )}
                   {line.enable_overtime && (
-                    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                    <div className="mt-1.5 grid grid-cols-2 gap-field">
                       <label className={fieldLabelClass}>
                         {t(
                           "contractSimulator.scenario.fields.overtimeThreshold",
@@ -1262,7 +1262,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         </div>
                         <div
                           className={cn(
-                            "mt-1.5 grid gap-1.5",
+                            "mt-1.5 grid gap-field",
                             // Pricing basis labels are too long to share a row.
                             service.item_kind === "product"
                               ? "grid-cols-2"
@@ -1413,7 +1413,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           </p>
                         )}
                         {config.configuration_type === "Hourly" && (
-                          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                          <div className="mt-1.5 grid grid-cols-2 gap-field">
                             <label className={fieldLabelClass}>
                               {t(
                                 "contractSimulator.scenario.fields.minimumBillableMinutes",
@@ -1476,7 +1476,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         {config.configuration_type === "Hourly" &&
                           hourlyMinutesOrNull(line.round_up_to_nearest) !==
                             null && (
-                            <p className="mt-1 text-[10px] text-[rgb(var(--color-text-400))]">
+                            <p className="mt-fact text-[10px] text-[rgb(var(--color-text-400))]">
                               {t(
                                 "contractSimulator.scenario.hourlyRoundingOverriddenByLine",
                                 {
@@ -1488,7 +1488,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           )}
                         {config.configuration_type === "Usage" && (
                           <div className="mt-1.5 space-y-1.5">
-                            <div className="grid grid-cols-2 gap-1.5">
+                            <div className="grid grid-cols-2 gap-field">
                               <label className={fieldLabelClass}>
                                 {t(
                                   "contractSimulator.scenario.fields.usageUnit",
@@ -1656,7 +1656,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                           </div>
                         )}
                         {config.configuration_type === "Bucket" && (
-                          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                          <div className="mt-1.5 grid grid-cols-2 gap-field">
                             <label className={fieldLabelClass}>
                               {t(
                                 line.contract_line_type === "Usage"
@@ -1798,7 +1798,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
           </span>
         </summary>
         <div>
-          <div className="border-t border-[rgb(var(--color-border-200))] p-3">
+          <div className="border-t border-[rgb(var(--color-border-200))] p-tile">
             <div className="flex items-center justify-between text-xs font-semibold text-[rgb(var(--color-text-700))]">
               {t("contractSimulator.scenario.pricingSchedules", {
                 defaultValue: "Pricing schedules",
@@ -1836,11 +1836,11 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             {eligibleScheduleLines.length === 0 && <p className="mt-help text-xs">
               {t("pricingSchedules.dialog.empty.noEligibleLines", { defaultValue: "This contract has no fixed-fee line, so a pricing schedule has nothing to reprice." })}
             </p>}
-            {hasUnitPricedLines && <p className="mt-2 text-xs">
+            {hasUnitPricedLines && <p className="mt-fact text-xs">
               {t("pricingSchedules.dialog.notices.unitPricedExcluded", { defaultValue: "Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead." })}
             </p>}
             {pricingSchedules.length > 0 && (
-              <div className="mt-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
+              <div className="mt-fact grid grid-cols-[1fr_1fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
                 <span>{t("pricingSchedules.list.columns.effectiveDate", { defaultValue: "Effective date" })}</span>
                 <span>{t("pricingSchedules.list.columns.endDate", { defaultValue: "End date" })}</span>
                 <span>{t("pricingSchedules.dialog.fields.lineFee", { defaultValue: "Fee per billing period" })}</span>
@@ -1876,7 +1876,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         })
                       : t("pricingSchedules.dialog.notices.wholeContract", { defaultValue: "Whole contract: fallback schedule for active fixed-fee lines. Line-specific schedules take precedence." })}
                   </p>}
-                  {schedule.contract_line_key && <p className="mt-1 text-xs">
+                  {schedule.contract_line_key && <p className="mt-fact text-xs">
                     {t("pricingSchedules.dialog.fields.lineFeeHelpMixed", { defaultValue: "Replaces the bundle fee of this line in every billing period the schedule covers. Members priced per unit keep their own unit price." })}
                   </p>}
                 </div>
@@ -1962,7 +1962,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             ))}
           </div>
 
-          <div className="border-t border-[rgb(var(--color-border-200))] p-3">
+          <div className="border-t border-[rgb(var(--color-border-200))] p-tile">
             <div className="flex items-center justify-between text-xs font-semibold text-[rgb(var(--color-text-700))]">
               {t("contractSimulator.scenario.discounts", {
                 defaultValue: "Discounts",
@@ -2164,7 +2164,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
             ))}
           </div>
 
-          <div className="border-t border-[rgb(var(--color-border-200))] p-3">
+          <div className="border-t border-[rgb(var(--color-border-200))] p-tile">
             <div className="flex items-center justify-between text-xs font-semibold text-[rgb(var(--color-text-700))]">
               {t("contractSimulator.scenario.adjustments", {
                 defaultValue: "Adjustments",

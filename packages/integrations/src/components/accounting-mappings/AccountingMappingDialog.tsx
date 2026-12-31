@@ -299,7 +299,7 @@ export function AccountingMappingDialog({
   return (
     <Dialog id={dialogId} isOpen={isOpen} onClose={onClose} title={dialogTitle} footer={footer}>
       <DialogContent className="sm:max-w-[520px]">
-        <form id={formId} onSubmit={handleSubmit} className="space-y-field py-4">
+        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
           <div className="space-y-label">
             <Label htmlFor={`${module.id}-alga-select`} className="text-sm font-medium text-foreground">
               {module.labels.dialog.algaField}
@@ -348,7 +348,7 @@ export function AccountingMappingDialog({
             </div>
           ) : null}
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor={`${module.id}-external-select`} className="text-sm font-medium text-foreground">
               {module.labels.dialog.externalField}
             </Label>

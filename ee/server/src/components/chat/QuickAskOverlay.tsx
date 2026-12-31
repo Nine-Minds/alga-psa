@@ -304,7 +304,7 @@ export const QuickAskOverlay: React.FC<QuickAskOverlayProps> = ({
                 <span className="text-[rgb(var(--color-text-400))]">{t('quickAsk.session', { chatId: activeChatId })}</span>
               )}
             </div>
-            <div className="px-3 py-3">
+            <div className="p-tile">
               <Chat
                 key={chatKey}
                 clientUrl={clientUrl}

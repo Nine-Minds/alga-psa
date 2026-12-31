@@ -172,7 +172,7 @@ export default function CreateWorkflowDialog({
                         <Check className="w-4 h-4 text-[rgb(var(--color-primary-600))]" />
                       )}
                     </div>
-                    <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+                    <p className="mt-fact text-sm text-[rgb(var(--color-text-500))]">
                       {option.description}
                     </p>
                   </div>

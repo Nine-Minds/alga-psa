@@ -829,7 +829,7 @@ const SchemaForm: React.FC<{
   const req = new Set(rootResolved.required ?? []);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       {Object.entries(props).map(([key, child]) => (
         <div key={key}>
           {renderField(child, schema, value?.[key], [key], req)}
@@ -938,11 +938,11 @@ const EventCard: React.FC<{
 
       <div className="mt-block flex items-center gap-toolbar" onClick={(e) => e.stopPropagation()}>
         <Button id={`workflow-event-card-${entry.event_id}-simulate`} variant="outline" size="sm" onClick={onSimulate} disabled={!canManage}>
-          <Bell className="h-4 w-4 mr-2" />
+          <Bell className="h-4 w-4 mr-toolbar" />
           {t('automation.eventsCatalog.card.actions.simulate', { defaultValue: 'Simulate' })}
         </Button>
         <Button id={`workflow-event-card-${entry.event_id}-metrics`} variant="outline" size="sm" onClick={onMetrics}>
-          <BarChart3 className="h-4 w-4 mr-2" />
+          <BarChart3 className="h-4 w-4 mr-toolbar" />
           {t('automation.eventsCatalog.card.actions.metrics', { defaultValue: 'Metrics' })}
         </Button>
         <Button id={`workflow-event-card-${entry.event_id}-attach`} size="sm" className="ml-auto" onClick={onAttach} disabled={!canManage} title={t('automation.eventsCatalog.card.actions.attachTitle', { defaultValue: 'Attach (new workflow)' })}>
@@ -1210,7 +1210,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             disabled={!permissions.canManage}
             title={!permissions.canManage ? t('automation.eventsCatalog.header.managePermissionTitle', { defaultValue: 'Requires workflow:manage permission' }) : undefined}
           >
-            <Plus className="h-4 w-4 mr-2" />
+            <Plus className="h-4 w-4 mr-toolbar" />
             {t('automation.eventsCatalog.header.defineCustomEvent', { defaultValue: 'Define custom event' })}
           </Button>
         </div>
@@ -1342,8 +1342,8 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                 <div>
                   <div className="text-lg font-semibold text-gray-900">{selectedEvent.name}</div>
                   <div className="text-xs font-mono text-gray-500">{selectedEvent.event_type}</div>
-                  <div className="mt-2 text-sm text-gray-600">{selectedEvent.description ?? '—'}</div>
-                  <div className="mt-2 flex items-center gap-toolbar flex-wrap">
+                  <div className="mt-fact text-sm text-gray-600">{selectedEvent.description ?? '—'}</div>
+                  <div className="mt-fact flex items-center gap-toolbar flex-wrap">
                     <SourceBadge source={selectedEvent.source} />
                     <EventStatusBadge status={selectedEvent.status} />
                     <SchemaBadge status={selectedEvent.payload_schema_ref_status} />
@@ -1403,7 +1403,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                               {type && <Badge className="text-[10px] bg-gray-100 text-gray-700 border-gray-200">{String(type)}</Badge>}
                             </div>
                             {prop?.description && (
-                              <div className="mt-1 text-[11px] text-gray-500 line-clamp-2">{String(prop.description)}</div>
+                              <div className="mt-fact text-[11px] text-gray-500 line-clamp-2">{String(prop.description)}</div>
                             )}
                           </div>
                         );
@@ -1427,10 +1427,10 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                 </div>
                 {attachedLoading && <div className="mt-2 text-sm text-gray-500">{t('automation.eventsCatalog.details.attached.loading', { defaultValue: 'Loading…' })}</div>}
                 {!attachedLoading && attachedWorkflows && attachedWorkflows.length === 0 && (
-                  <div className="mt-2 text-sm text-gray-500">{t('automation.eventsCatalog.details.attached.empty', { defaultValue: 'No workflows attached.' })}</div>
+                  <div className="mt-fact text-sm text-gray-500">{t('automation.eventsCatalog.details.attached.empty', { defaultValue: 'No workflows attached.' })}</div>
                 )}
                 {!attachedLoading && attachedWorkflows && attachedWorkflows.length > 0 && (
-                  <div className="mt-2 space-y-2">
+                  <div className="mt-head space-y-board-card">
                     {attachedWorkflows.map((wf: any) => (
                       <div key={wf.workflow_id} className="flex items-center justify-between gap-toolbar rounded border border-gray-200 bg-white px-3 py-2">
                         <div className="min-w-0">
@@ -1446,7 +1446,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                         <div className="flex items-center gap-toolbar shrink-0">
                           <Button id={`workflow-event-details-open-workflow-${wf.workflow_id}`} asChild variant="outline" size="sm">
                             <Link href={`/msp/workflow-editor/${encodeURIComponent(wf.workflow_id)}`}>
-                              <ExternalLink className="h-4 w-4 mr-2" />
+                              <ExternalLink className="h-4 w-4 mr-toolbar" />
                               {t('automation.eventsCatalog.details.attached.open', { defaultValue: 'Open' })}
                             </Link>
                           </Button>
@@ -1507,12 +1507,12 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                     }
                   }}
                 >
-                  <Copy className="h-4 w-4 mr-2" />
+                  <Copy className="h-4 w-4 mr-toolbar" />
                   {t('automation.eventsCatalog.schemaModal.copy', { defaultValue: 'Copy' })}
                 </Button>
               </div>
               <pre
-                className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-3"
+                className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
                 dangerouslySetInnerHTML={{ __html: syntaxHighlightJson(JSON.stringify(fullSchema, null, 2)) }}
               />
             </div>
@@ -1622,7 +1622,7 @@ const MetricsDialog: React.FC<{ open: boolean; eventType: string | null; onClose
               />
             </div>
             <Button id="workflow-event-metrics-refresh" variant="outline" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4 mr-toolbar" />
               {t('automation.eventsCatalog.metricsDialog.refresh', { defaultValue: 'Refresh' })}
             </Button>
             {eventType && (
@@ -1968,7 +1968,7 @@ const SimulateDialog: React.FC<{
 
           {mode === 'form' && (
             <div>
-              <div className="text-xs font-medium text-gray-700 mb-2">{t('automation.eventsCatalog.simulateDialog.fields.payload', { defaultValue: 'Payload' })}</div>
+              <div className="text-xs font-medium text-gray-700 mb-head">{t('automation.eventsCatalog.simulateDialog.fields.payload', { defaultValue: 'Payload' })}</div>
               <SchemaForm schema={schema} value={formValue ?? {}} onChange={setFormValue} errors={errors} pickerActions={pickerActions} />
             </div>
           )}
@@ -1976,7 +1976,7 @@ const SimulateDialog: React.FC<{
           {errors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <div className="text-sm font-semibold mb-1">{t('automation.eventsCatalog.simulateDialog.errors.schemaValidationTitle', { defaultValue: 'Schema validation errors' })}</div>
+                <div className="text-sm font-semibold mb-label">{t('automation.eventsCatalog.simulateDialog.errors.schemaValidationTitle', { defaultValue: 'Schema validation errors' })}</div>
                 <ul className="list-disc pl-4 space-y-fact text-xs">
                   {errors.slice(0, 8).map((err, idx) => (
                     <li key={`${err.path}-${idx}`}>{err.path ? `${err.path}: ` : ''}{err.message}</li>
@@ -1990,7 +1990,7 @@ const SimulateDialog: React.FC<{
           {submitError && (
             <Alert variant="destructive">
               <AlertDescription>
-                <div className="text-sm font-semibold mb-1">{t('automation.eventsCatalog.simulateDialog.errors.simulationTitle', { defaultValue: 'Simulation error' })}</div>
+                <div className="text-sm font-semibold mb-title">{t('automation.eventsCatalog.simulateDialog.errors.simulationTitle', { defaultValue: 'Simulation error' })}</div>
                 <div className="text-xs">{submitError}</div>
               </AlertDescription>
             </Alert>

@@ -248,7 +248,7 @@ const FieldEditor: React.FC<{
         </Button>
       </div>
 
-      <div className="mt-2 space-y-field">
+      <div className="mt-head space-y-field">
         <Input
           id={`${stepId}-ai-field-name-${field.id}`}
           label={t('aiSchemaSection.nameLabel', { defaultValue: 'Name' })}
@@ -257,7 +257,7 @@ const FieldEditor: React.FC<{
           onChange={(event) => onUpdate(field.id, (current) => ({ ...current, name: event.target.value }))}
         />
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-gray-700">
+        <label className="flex flex-col gap-label text-xs font-medium text-gray-700">
           <span>{t('aiSchemaSection.answerType', { defaultValue: 'Answer type' })}</span>
           <select
             aria-label={t('aiSchemaSection.answerType', { defaultValue: 'Answer type' })}
@@ -281,7 +281,7 @@ const FieldEditor: React.FC<{
         </label>
 
         {isArray ? (
-          <label className="flex flex-col gap-1 text-xs font-medium text-gray-700">
+          <label className="flex flex-col gap-label text-xs font-medium text-gray-700">
             <span>{t('aiSchemaSection.arrayItems', { defaultValue: 'Array items' })}</span>
             <select
               aria-label={t('aiSchemaSection.arrayItems', { defaultValue: 'Array items' })}
@@ -588,7 +588,7 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
 
       {validationErrors.length > 0 && (
         <div className="rounded-md border border-destructive/30 bg-destructive/10 p-tile text-xs text-destructive">
-          <div className="mb-1 flex items-center gap-1 font-semibold">
+          <div className="mb-label flex items-center gap-1 font-semibold">
             <AlertTriangle className="h-3.5 w-3.5" />
             {t('aiSchemaSection.validationHeading', { defaultValue: 'Schema validation' })}
           </div>

@@ -49,22 +49,22 @@ export function SchedulingProjectTaskDetails({
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.project.label')}</span>
-          <span className="text-sm block mt-1">{task.project_name || t('projectTaskDetails.notAvailable')}</span>
+          <span className="text-sm block mt-label">{task.project_name || t('projectTaskDetails.notAvailable')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.phase.label')}</span>
-          <span className="text-sm block mt-1">{task.phase_name || t('projectTaskDetails.notAvailable')}</span>
+          <span className="text-sm block mt-label">{task.phase_name || t('projectTaskDetails.notAvailable')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.assignedTo.label')}</span>
-          <span className="text-sm block mt-1">{task.assigned_to_name || t('projectTaskDetails.unassigned')}</span>
+          <span className="text-sm block mt-label">{task.assigned_to_name || t('projectTaskDetails.unassigned')}</span>
         </div>
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.dueDate.label')}</span>
-          <span className="text-sm block mt-1">{formatDateTime(task.due_date)}</span>
+          <span className="text-sm block mt-label">{formatDateTime(task.due_date)}</span>
         </div>
 
         <div>

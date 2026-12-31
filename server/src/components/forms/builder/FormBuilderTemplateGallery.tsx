@@ -45,7 +45,7 @@ export function FormBuilderTemplateGallery({
                 id={`service-request-form-template-${template.id}`}
                 type="button"
                 onClick={() => onChoose(template)}
-                className="flex h-full w-full flex-col items-start gap-fact rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-left transition-colors hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-border-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
+                className="flex h-full w-full flex-col items-start gap-fact rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-left transition-colors hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-border-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
               >
                 <Icon className="h-5 w-5 text-[rgb(var(--color-primary-500))]" />
                 <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">

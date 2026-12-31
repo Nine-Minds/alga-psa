@@ -321,7 +321,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
           <button
             type="button"
             onClick={() => setShowHelp(!showHelp)}
-            className="flex items-center justify-between w-full p-4 text-left hover:bg-muted/50"
+            className="flex items-center justify-between w-full p-tile text-left hover:bg-muted/50"
           >
             <div className="flex items-center gap-toolbar">
               <HelpCircle className="h-5 w-5 text-blue-500" />
@@ -341,7 +341,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
             <div className="px-tile-x pb-tile-y space-y-block text-sm text-muted-foreground">
               {source === 'xero' ? (
                 <>
-                  <ol className="list-decimal list-inside space-y-2">
+                  <ol className="list-decimal list-inside space-y-fact">
                     <li>{t('integrations.csv.taxImport.unified.xeroHelp.s1', { defaultValue: 'In Xero, go to Sales > Invoices' })}</li>
                     <li>{t('integrations.csv.taxImport.unified.xeroHelp.s2', { defaultValue: 'Select the invoice tab you want to export from (e.g., Paid, Awaiting Payment)' })}</li>
                     <li>{t('integrations.csv.taxImport.unified.xeroHelp.s3', { defaultValue: '(Optional) Click Search to filter by Start date, End date, or Date type' })}</li>
@@ -354,7 +354,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
                   </p>
                 </>
               ) : (
-                <ol className="list-decimal list-inside space-y-2">
+                <ol className="list-decimal list-inside space-y-fact">
                   <li>{t('integrations.csv.taxImport.qbo.help.steps.s1', { defaultValue: 'In QuickBooks, go to Reports > All Reports' })}</li>
                   <li>{t('integrations.csv.taxImport.qbo.help.steps.s2', { defaultValue: 'Select Sales Tax Liability or Transaction Detail by Account' })}</li>
                   <li>{t('integrations.csv.taxImport.qbo.help.steps.s3', { defaultValue: 'Set the date range to match your exported invoices' })}</li>
@@ -468,10 +468,10 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
                 <AlertDescription>
                   <div>
                     <span className="font-medium">{t('integrations.csv.taxImport.preview.notPendingTitle', { defaultValue: "{{count}} invoice(s) don't use external tax calculation.", count: xeroPreviewResult.notPendingCount })}</span>
-                    <p className="text-xs mt-1 opacity-80">
+                    <p className="text-xs mt-fact opacity-80">
                       {t('integrations.csv.taxImport.preview.notPendingDescription', { defaultValue: 'These invoices were created with internal tax calculation. To import tax from Xero, invoices must be set up with "Pending external" tax source when exported.' })}
                     </p>
-                    <div className="mt-2 space-y-fact">
+                    <div className="mt-head space-y-fact">
                       {xeroPreviewResult.preview
                         .filter(p => p.status === 'not_pending')
                         .slice(0, 3)
@@ -613,7 +613,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
           >
             {isValidating ? (
               <>
-                <span className="animate-spin mr-2">⏳</span>
+                <span className="animate-spin mr-toolbar">⏳</span>
                 {t('integrations.csv.taxImport.actions.validating', { defaultValue: 'Validating...' })}
               </>
             ) : (
@@ -627,12 +627,12 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
           >
             {isImporting ? (
               <>
-                <span className="animate-spin mr-2">⏳</span>
+                <span className="animate-spin mr-toolbar">⏳</span>
                 {t('integrations.csv.taxImport.actions.importing', { defaultValue: 'Importing...' })}
               </>
             ) : (
               <>
-                <Upload className="h-4 w-4 mr-2" />
+                <Upload className="h-4 w-4 mr-toolbar" />
                 {t('integrations.csv.taxImport.actions.importTaxData', { defaultValue: 'Import tax data' })}
               </>
             )}

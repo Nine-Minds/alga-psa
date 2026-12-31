@@ -25,7 +25,7 @@ export default function ResponsesList({ responses }: ResponsesListProps) {
           <MessageCircle className="h-4 w-4 text-primary-500" />
         </div>
       </CardHeader>
-      <CardContent className="mt-2">
+      <CardContent className="mt-head">
         <ResponsesTable responses={responses} />
       </CardContent>
     </Card>
@@ -110,7 +110,7 @@ export function ResponsesTable({ responses }: ResponsesListProps) {
                 )}
                 {/* The rest of the designed form, in one compact line. */}
                 {response.answers?.length ? (
-                  <span className="mt-1 block text-xs text-muted-foreground">
+                  <span className="mt-fact block text-xs text-muted-foreground">
                     {response.answers
                       .map((answer) => `${answer.label}: ${answer.value}`)
                       .join(' · ')}

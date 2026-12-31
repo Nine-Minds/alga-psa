@@ -162,7 +162,7 @@ export function FormBuilderCanvas({
         renderLabelText={renderLabelText}
       >
         {elements.length === 0 ? (
-          <div className="space-y-2 rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center">
+          <div className="space-y-head rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('formBuilder.canvas.emptyHint')}
             </p>

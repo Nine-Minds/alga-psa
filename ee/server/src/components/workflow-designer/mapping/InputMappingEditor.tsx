@@ -828,7 +828,7 @@ export const MappingFieldEditor: React.FC<{
           )}
 
           {effectiveValueType === 'expression' && (
-            <div className="space-y-2">
+            <div className="space-y-field">
               <ExpressionEditorField
                 idPrefix={idPrefix}
                 value={getDisplayValue(value)}
@@ -970,7 +970,7 @@ const StructuredLiteralGroup: React.FC<{
       </div>
 
       {expanded && (
-        <div id={`${id}-content`} className="space-y-block p-3">
+        <div id={`${id}-content`} className="space-y-block p-tile">
           {children}
         </div>
       )}
@@ -1365,7 +1365,7 @@ const LiteralValueEditor: React.FC<{
     if (!supportsNull) return editor;
 
     return (
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         <CustomSelect
           id={`${idPrefix}-literal-null-mode`}
           options={nullableOptions}
@@ -1391,7 +1391,7 @@ const LiteralValueEditor: React.FC<{
   // Purpose-built editors replace the generic nested-object editor when the value is fixed.
   if (customLiteralEditor && !showCustomEditorFields) {
     return (
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         {customLiteralEditor}
         <Button
           id={`${idPrefix}-${customEditorComponent}-edit-fields`}
@@ -1571,7 +1571,7 @@ const LiteralValueEditor: React.FC<{
     };
 
     const renderJsonEditor = () => (
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         <TextArea
           id={`${idPrefix}-literal-json`}
           value={jsonText}
@@ -1947,7 +1947,7 @@ const LiteralValueEditor: React.FC<{
     const showStructured = supportsStructuredEditor && editorMode === 'structured';
 
     return wrapNullableEditor(
-      <div className="space-y-2">
+      <div className="space-y-toolbar">
         {supportsStructuredEditor && (
           <CustomSelect
             id={`${idPrefix}-literal-mode`}

@@ -593,7 +593,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         <div className="flex items-center justify-between">
           <div className="flex items-center">
             {entry?.isDirty && (
-              <span className="text-yellow-500 text-sm mr-2">
+              <span className="text-yellow-500 text-sm mr-toolbar">
                 {t('timeEntryForm.labels.unsavedChanges', { defaultValue: 'Unsaved changes' })}
               </span>
             )}

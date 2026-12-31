@@ -260,7 +260,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
 
               {/* Performed by info */}
               {data.performedByName && (
-                <div className="pt-2 mt-2 border-t border-gray-300">
+                <div className="pt-2 mt-head border-t border-gray-300">
                   <p className="text-sm text-gray-600">
                     {t('notifications.detail.changedBy')} <span className="font-medium text-gray-900">{data.performedByName}</span>
                   </p>
@@ -284,7 +284,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
                 {renderPriority(data.priority, data.priorityColor)}
               </div>
               {data.performedByName && (
-                <p className="text-sm text-gray-600 mt-2">
+                <p className="text-sm text-gray-600 mt-fact">
                   {t('notifications.detail.assignedBy')} <span className="font-medium text-gray-900">{data.performedByName}</span>
                 </p>
               )}

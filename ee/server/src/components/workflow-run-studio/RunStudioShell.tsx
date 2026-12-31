@@ -233,7 +233,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
               onClick={() => fetchStudioContext()}
               disabled={isLoading}
             >
-              <RefreshCw className="mr-2 h-4 w-4" />
+              <RefreshCw className="mr-toolbar h-4 w-4" />
               {t('runStudio.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </>
@@ -310,7 +310,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
                       key={step.id}
                       type="button"
                       onClick={() => setSelectedStepId(step.id)}
-                      className={`w-full rounded border p-3 text-left text-sm transition-colors ${
+                      className={`w-full rounded border p-tile text-left text-sm transition-colors ${
                         selectedStepId === step.id
                           ? 'border-primary-400 bg-primary-50 dark:bg-primary-500/20'
                           : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-[rgb(var(--color-background))]'
@@ -322,7 +322,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
                           {stepStatusById.get(step.id) ?? t('runStudio.status.pending', { defaultValue: 'Pending' })}
                         </Badge>
                       </div>
-                      <div className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{getRunStudioStepSubtitle(step)}</div>
+                      <div className="mt-fact text-xs text-[rgb(var(--color-text-500))]">{getRunStudioStepSubtitle(step)}</div>
                     </button>
                   ))}
                 </div>

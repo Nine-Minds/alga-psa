@@ -296,7 +296,7 @@ export function WorkItemList({
                     id="current-work-item-option"
                     type="button"
                     className={[
-                      'w-full rounded-md border px-4 py-3 text-left transition-colors duration-150',
+                      'w-full rounded-md border p-tile text-left transition-colors duration-150',
                       selectedWorkItemId === pinnedItem.work_item_id
                         ? 'border-[rgb(var(--color-primary-400))] bg-[rgb(var(--color-primary-100))]'
                         : 'border-[rgb(var(--color-border-200))] bg-white hover:bg-[rgb(var(--color-border-50))]',

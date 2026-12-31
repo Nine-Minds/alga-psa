@@ -225,7 +225,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                 defaultValue: 'Service created successfully!'
               })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('billingSetupStep.created.description', {
                 defaultValue: '{{serviceName}} has been added to your service catalog.',
                 serviceName: data.serviceName
@@ -535,7 +535,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                           defaultValue: 'Service types imported successfully!'
                         })}
                   </p>
-                  <p className="text-sm mt-1">
+                  <p className="text-sm mt-fact">
                     {t('billingSetupStep.serviceTypes.import.success.description', {
                       defaultValue: '{{count}} types added to your catalog.',
                       count: importResult.imported

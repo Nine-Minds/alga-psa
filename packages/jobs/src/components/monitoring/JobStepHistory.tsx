@@ -38,7 +38,7 @@ export default function JobStepHistory({ steps }: JobStepHistoryProps) {
               </div>
             </div>
             {step.processedAt && (
-              <div className="text-sm text-[rgb(var(--color-text-600))] mb-1">
+              <div className="text-sm text-[rgb(var(--color-text-600))] mb-fact">
                 <span className="font-medium">{t('stepHistory.labels.processed', { defaultValue: 'Processed:' })}</span> {formatDate(step.processedAt)}
               </div>
             )}

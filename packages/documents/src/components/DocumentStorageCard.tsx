@@ -93,10 +93,10 @@ function VideoPreviewComponent({ fileId, mimeType, fileName, onClick }: VideoPre
                 <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))] text-center px-tile-x">
                     {fileName}
                 </p>
-                <p className="text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))] mt-1">
+                <p className="text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))] mt-fact">
                     {mimeType}
                 </p>
-                <div className="mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="mt-head opacity-0 group-hover:opacity-100 transition-opacity">
                     <div className="bg-black bg-opacity-50 text-white p-2 rounded-full">
                         <Play className="w-4 h-4" />
                     </div>
@@ -168,7 +168,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
         return (
             <div className="text-center p-empty">
                 <Video className="w-16 h-16 text-gray-400 dark:text-[rgb(var(--color-text-400))] mx-auto mb-head" />
-                <p className="text-[rgb(var(--color-text-700))] mb-2 font-medium">
+                <p className="text-[rgb(var(--color-text-700))] mb-fact font-medium">
                     {fileName}
                 </p>
                 <p className="text-[rgb(var(--color-text-500))] mb-block text-sm">
@@ -193,7 +193,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     }}
                     className="mb-head"
                 >
-                    <Download className="w-4 h-4 mr-2" />
+                    <Download className="w-4 h-4 mr-toolbar" />
                     {t('documents.downloadToPlay', 'Download to play')}
                 </Button>
                 <div className="text-xs text-[rgb(var(--color-text-400))] mt-help">
@@ -239,7 +239,7 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
                     variant="outline"
                     size="sm"
                 >
-                    <Download className="w-4 h-4 mr-2" />
+                    <Download className="w-4 h-4 mr-toolbar" />
                     {t('documents.downloadVideo', 'Download video')}
                 </Button>
             </div>
@@ -679,7 +679,7 @@ function DocumentStorageCardComponent({
                                 )}
                             </p>
                             {document.type_name && (
-                                <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
+                                <p className="mt-fact text-xs text-[rgb(var(--color-text-500))] truncate">
                                     {t('documents.card.type', {
                                       type: document.type_name,
                                       defaultValue: 'Type: {{type}}',
@@ -1067,7 +1067,7 @@ function DocumentStorageCardComponent({
                                         }}
                                         className="mt-block"
                                     >
-                                        <Download className="w-4 h-4 mr-2" />
+                                        <Download className="w-4 h-4 mr-toolbar" />
                                         {t('documents.downloadFile', 'Download file')}
                                     </Button>
                                 </div>

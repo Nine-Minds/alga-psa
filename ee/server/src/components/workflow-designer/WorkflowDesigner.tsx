@@ -4360,7 +4360,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     <Card key={`${error.stepPath}-${index}`} className="p-tile border border-destructive/30">
                       <div className="text-xs font-semibold text-destructive">{error.code}</div>
                       <div className="text-sm text-gray-800">{error.message}</div>
-                      <div className="text-xs text-gray-500 mt-1">
+                      <div className="text-xs text-gray-500 mt-fact">
                         {buildPathBreadcrumbs(activeDefinition.steps as Step[], error.stepPath, breadcrumbStepLabel, t).join(' > ') || error.stepPath}
                       </div>
                     </Card>
@@ -4389,7 +4389,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     <Card key={`${warning.stepPath}-${index}`} className="p-tile border border-warning/30">
                       <div className="text-xs font-semibold text-warning">{warning.code}</div>
                       <div className="text-sm text-gray-800">{warning.message}</div>
-                      <div className="text-xs text-gray-500 mt-1">
+                      <div className="text-xs text-gray-500 mt-fact">
                         {buildPathBreadcrumbs(activeDefinition.steps as Step[], warning.stepPath, breadcrumbStepLabel, t).join(' > ') || warning.stepPath}
                       </div>
                     </Card>
@@ -4758,7 +4758,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                       </div>
                                     )}
                                     {eventCatalogStatus === 'loaded' && selectedOption.payload_schema_ref_status !== 'known' && (
-                                      <div className="mt-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                                      <div className="mt-head rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                                         {t('designer.trigger.eventMissingSchemaRef', { defaultValue: 'This event is missing a valid schema reference. Publishing and running are disabled until it is fixed.' })}
                                       </div>
                                     )}
@@ -4923,7 +4923,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         )}
 
                         {mappingRequired && !mappingProvided && (
-                          <div className="mt-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                          <div className="mt-head rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                             <div className="flex flex-wrap items-center justify-between gap-toolbar">
                               <div>
                                 {t('designer.trigger.mappingRequiredMismatch', { defaultValue: 'Mapping is required because trigger schema and workflow input schema do not match.' })}
@@ -5019,10 +5019,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               )}
 
                               {(mappingErrors.length > 0 || mappingWarnings.length > 0) && (
-                                <div className="mt-block space-y-2">
+                                <div className="mt-block space-y-board-card">
                                   {mappingErrors.length > 0 && (
                                     <div className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                                      <div className="font-semibold mb-1">{t('designer.trigger.mappingErrors')}</div>
+                                      <div className="font-semibold mb-label">{t('designer.trigger.mappingErrors')}</div>
                                       <ul className="list-disc pl-4 space-y-fact">
                                         {mappingErrors.slice(0, 5).map((err, idx) => (
                                           <li key={`${err.code}-${idx}`}>{err.message}</li>
@@ -5037,7 +5037,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   )}
                                   {mappingWarnings.length > 0 && (
                                     <div className="rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-foreground">
-                                      <div className="font-semibold mb-1">{t('designer.trigger.mappingWarnings')}</div>
+                                      <div className="font-semibold mb-label">{t('designer.trigger.mappingWarnings')}</div>
                                       <ul className="list-disc pl-4 space-y-fact">
                                         {mappingWarnings.slice(0, 5).map((warn, idx) => (
                                           <li key={`${warn.code}-${idx}`}>{warn.message}</li>
@@ -5153,19 +5153,19 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       </span>
 
                       {payloadSchemaModeDraft === 'inferred' && inferredSchemaStatus === 'loading' && (
-                        <div className="mt-2">
+                        <div className="mt-fact">
                           <Skeleton className="h-4 w-56" />
                         </div>
                       )}
 
                       {payloadSchemaModeDraft === 'inferred' && !effectivePayloadSchemaRef && inferredSchemaStatus !== 'loading' && (
-                        <div className="mt-2 text-xs text-gray-500">
+                        <div className="mt-fact text-xs text-gray-500">
                           {t('designer.form.chooseTriggerHint', { defaultValue: 'Choose a trigger to define available fields.' })}
                         </div>
                       )}
 
                       {inferredSchemaStatus === 'error' && activeDefinition?.trigger?.type === 'event' && (
-                        <div className="mt-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                        <div className="mt-head rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                           {t('designer.form.schemaLoadErrorPrefix', { defaultValue: 'We could not load schema information for' })}{' '}
                           <span className="font-mono">{activeDefinition.trigger.eventName}</span>.{' '}
                           {t('designer.form.schemaLoadErrorSuffix', { defaultValue: 'Check the event catalog entry.' })}
@@ -5180,14 +5180,14 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           <div className="font-semibold">
                             {t('designer.form.draftDifferent', { defaultValue: 'Draft contract differs from published' })}
                           </div>
-                          <div className="mt-1 opacity-90">
+                          <div className="mt-title opacity-90">
                             {t('designer.form.publishedUsesPrefix', { defaultValue: 'The published version uses' })}{' '}
                             <span className="font-mono">{activeWorkflowRecord.payload_schema_ref}</span>.{' '}
                             {t('designer.form.draftResolvesTo', { defaultValue: 'This draft currently resolves to' })}{' '}
                             <span className="font-mono">{effectivePayloadSchemaRef}</span>.
                           </div>
                           {canManage && (
-                            <div className="mt-2">
+                            <div className="mt-head">
                               <Button
                                 id="workflow-designer-pin-to-published-contract"
                                 variant="outline"
@@ -5228,7 +5228,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     )}
 
                     {contractSettingsExpanded && (
-                      <div id="workflow-designer-contract-advanced-panel" className="mt-2 rounded border border-gray-200 bg-gray-50 p-tile">
+                      <div id="workflow-designer-contract-advanced-panel" className="mt-head rounded border border-gray-200 bg-gray-50 p-tile">
                         <div className="flex items-center justify-between gap-toolbar">
                           <div>
                             <div className="text-xs font-semibold text-gray-800 dark:text-gray-200">{t('designer.schemaSettings.lockVersion')}</div>
@@ -5290,7 +5290,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         {payloadSchemaModeDraft === 'pinned' ? (
                           <>
                             <div className="mt-help text-xs text-gray-600">{t('designer.schemaSettings.lockedVersion')}</div>
-                            <div className="mt-2">
+                            <div className="mt-head">
                               {registryStatus === 'loading' ? (
                                 <Skeleton className="h-control w-full" />
                               ) : (
@@ -5349,7 +5349,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               )}
                             </div>
                             {schemaRefAdvanced && !isTimeTrigger(activeDefinition?.trigger) && (
-                              <div className="mt-2">
+                              <div className="mt-head">
                                 <Input
                                   id="workflow-designer-schema"
                                   label={t('designer.schemaSettings.payloadRefAdvanced')}
@@ -5548,7 +5548,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         )}
                         {payloadSchemaStatus === 'loaded' && payloadSchema && (
                           <pre
-                            className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-3"
+                            className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
                             dangerouslySetInnerHTML={{
                               __html: syntaxHighlightJson(JSON.stringify(payloadSchema, null, 2))
                             }}
@@ -5600,7 +5600,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         )}
                         {triggerSchemaModalStatus === 'loaded' && triggerSchemaModalSchema && (
                           <pre
-                            className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-3"
+                            className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
                             dangerouslySetInnerHTML={{
                               __html: syntaxHighlightJson(JSON.stringify(triggerSchemaModalSchema, null, 2))
                             }}
@@ -5656,7 +5656,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                 : t('designer.schemaSettings.publishedSnapshot', { defaultValue: 'Published schema snapshot.' })}
                             </div>
                             <pre
-                              className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-3"
+                              className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
                               dangerouslySetInnerHTML={{
                                 __html: syntaxHighlightJson(JSON.stringify(publishedContractModalSchema, null, 2))
                               }}
@@ -6301,7 +6301,7 @@ const Pipe: React.FC<{
               <div className="flex items-center justify-center w-8 h-8 rounded-full bg-success/15 border-2 border-success" data-testid="pipeline-start">
                 <Play className="h-4 w-4 text-green-600 ml-0.5" />
               </div>
-              <div className="text-xs text-gray-500 mt-1">
+              <div className="text-xs text-gray-500 mt-fact">
                 {t('pipeline.start', { defaultValue: 'Start' })}
               </div>
               {onInsertStep && !disabled && (
@@ -6594,7 +6594,7 @@ const StepCard: React.FC<{
         const thenPath = `${stepPath}.then`;
         const elsePath = `${stepPath}.else`;
         return (
-          <div className="mt-block space-y-2">
+          <div className="mt-block space-y-board-card">
             <BlockSection title={t('designer.blockSection.then', { defaultValue: 'THEN' })} idPrefix={`${step.id}-then`}>
               <Pipe
                 steps={ifStep.then}
@@ -6644,7 +6644,7 @@ const StepCard: React.FC<{
         const tryPath = `${stepPath}.try`;
         const catchPath = `${stepPath}.catch`;
         return (
-          <div className="mt-block space-y-2">
+          <div className="mt-block space-y-board-card">
             <BlockSection title={t('designer.blockSection.try', { defaultValue: 'TRY' })} idPrefix={`${step.id}-try`}>
               <Pipe
                 steps={tcStep.try}
@@ -6741,7 +6741,7 @@ const BlockSection: React.FC<{ title: string; idPrefix: string; children: React.
         {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         {title}
       </button>
-      {isOpen && <div className="p-3 bg-gray-50">{children}</div>}
+      {isOpen && <div className="p-tile bg-gray-50">{children}</div>}
     </div>
   );
 };
@@ -7382,7 +7382,7 @@ export const StepConfigPanel: React.FC<{
 
       {errors.length > 0 && (
         <Card className="border border-destructive/30 bg-destructive/10 p-tile">
-          <div className="text-xs font-semibold text-destructive mb-1">{t('designer.validation.errors')}</div>
+          <div className="text-xs font-semibold text-destructive mb-label">{t('designer.validation.errors')}</div>
           <ul className="text-xs text-destructive space-y-fact">
             {errors.map((error, index) => (
               <li key={`${error.code}-${index}`}>{error.message}</li>
@@ -7393,10 +7393,10 @@ export const StepConfigPanel: React.FC<{
 
       {/* §16.5 - Expression validation errors/warnings */}
       {expressionValidations.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {expressionErrors.length > 0 && (
             <Card className="border border-destructive/30 bg-destructive/10 p-tile">
-              <div className="text-xs font-semibold text-destructive mb-1 flex items-center gap-1">
+              <div className="text-xs font-semibold text-destructive mb-label flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 {t('designer.expression.errorsHeading', { defaultValue: 'Expression errors' })}
               </div>
@@ -7411,7 +7411,7 @@ export const StepConfigPanel: React.FC<{
           )}
           {expressionWarnings.length > 0 && (
             <Card className="border border-warning/30 bg-warning/10 p-tile">
-              <div className="text-xs font-semibold text-warning-foreground mb-1 flex items-center gap-1">
+              <div className="text-xs font-semibold text-warning-foreground mb-label flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 {t('designer.expression.warningsHeading', { defaultValue: 'Warnings' })}
               </div>
@@ -7426,7 +7426,7 @@ export const StepConfigPanel: React.FC<{
           )}
           {expressionInfo.length > 0 && (
             <Card className="border border-muted/50 bg-muted/20 p-tile">
-              <div className="text-xs font-semibold text-muted-foreground mb-1 flex items-center gap-1">
+              <div className="text-xs font-semibold text-muted-foreground mb-label flex items-center gap-1">
                 <Info className="w-3.5 h-3.5" />
                 {t('designer.expression.infoHeading', { defaultValue: 'Expression info' })}
               </div>
@@ -8021,7 +8021,7 @@ export const StepConfigPanel: React.FC<{
       {nonFailingNotFoundInputs.length > 0 && (
         <div
           id={`workflow-step-not-found-hint-${step.id}`}
-          className="space-y-2 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]"
+          className="space-y-head rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]"
           role="note"
         >
           <p>
@@ -8943,7 +8943,7 @@ const SchemaReferenceSection: React.FC<{
           ) : (
             <>
               {/* §16.7 - Copy all paths button */}
-              <div className="flex justify-end mb-1">
+              <div className="flex justify-end mb-fact">
                 <button
                   onClick={handleCopyAllPaths}
                   className="text-[10px] text-gray-500 hover:text-gray-700 flex items-center gap-1"

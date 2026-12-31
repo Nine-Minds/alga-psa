@@ -345,7 +345,7 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
             <CreateButton
               id="survey-trigger-empty-create"
               onClick={handleOpenCreate}
-              className="mt-2"
+              className="mt-head"
               label={t('settings.triggerList.createButton', { defaultValue: 'New trigger' })}
             />
           </div>

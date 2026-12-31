@@ -106,7 +106,7 @@ export function OpportunityCommitmentsSection({ detail }: { detail: IOpportunity
       </p>
 
       {commitments.length > 0 ? (
-        <ul className="mb-block space-y-2">
+        <ul className="mb-block space-y-toolbar">
           {commitments.map((c) => (
             <li key={c.commitment_id} className="flex items-center gap-block text-[13px]">
               <span

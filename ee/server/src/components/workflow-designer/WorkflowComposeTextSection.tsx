@@ -283,7 +283,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
       </div>
 
       <div className="space-y-field">
-        <Card className="space-y-2 border border-gray-200 bg-white p-tile">
+        <Card className="space-y-board-card border border-gray-200 bg-white p-tile">
           {outputs.map((output, index) => {
             const outputErrors = findOutputErrors(output.id, validationErrors);
             const isSelected = selectedOutput?.id === output.id;
@@ -363,7 +363,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   </div>
                 </div>
                 {(outputErrors.label.length > 0 || outputErrors.stableKey.length > 0) && (
-                  <div className="mt-2 space-y-fact text-[11px] text-red-600">
+                  <div className="mt-head space-y-fact text-[11px] text-red-600">
                     {[...outputErrors.label, ...outputErrors.stableKey].map((error, errorIndex) => (
                       <div key={`${output.id}-error-${errorIndex}`}>{error.message}</div>
                     ))}
@@ -405,7 +405,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                     }));
                   }}
                 />
-                <div className="flex flex-col items-start gap-2 text-xs text-gray-500">
+                <div className="flex flex-col items-start gap-head text-xs text-gray-500">
                   <span>
                     {isValidComposeTextStableKey(selectedOutput.stableKey)
                       ? t('composeText.keyHintSafe', { defaultValue: 'Downstream-safe key' })
@@ -438,7 +438,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
             {(selectedOutputErrors.label.length > 0 || selectedOutputErrors.stableKey.length > 0) && (
               <Card className="border border-red-200 bg-red-50 p-tile text-xs text-red-700">
                 <div className="font-semibold">{t('composeText.validationHeading', { defaultValue: 'Validation' })}</div>
-                <ul className="mt-1 space-y-fact">
+                <ul className="mt-fact space-y-fact">
                   {[...selectedOutputErrors.label, ...selectedOutputErrors.stableKey].map((error, index) => (
                     <li key={`${selectedOutput.id}-selected-error-${index}`}>{error.message}</li>
                   ))}

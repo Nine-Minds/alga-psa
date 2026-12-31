@@ -204,7 +204,7 @@ export default function ScheduledReportsList() {
         {/* The cadence below is a workspace wall clock; the next/last run beside
             it is formatted in the reader's own zone. Said once, here, rather
             than labelling every row twice. */}
-        <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+        <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
           {t('scheduledReports.timezoneNote', {
             defaultValue: 'Cadence times are in the workspace timezone; run times are shown in yours.',
           })}
@@ -258,7 +258,7 @@ export default function ScheduledReportsList() {
                           </Badge>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                      <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
                         {report ? t(report.titleKey, { defaultValue: report.titleDefault }) : schedule.reportId}
                         {' · '}
                         {describeCadence(schedule, t)}
@@ -268,7 +268,7 @@ export default function ScheduledReportsList() {
                             })}`
                           : ''}
                       </p>
-                      <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                      <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
                         {t('scheduledReports.nextRun', { defaultValue: 'Next run' })}:{' '}
                         {schedule.isPaused
                           ? t('scheduledReports.status.paused', { defaultValue: 'Paused' })
@@ -281,19 +281,19 @@ export default function ScheduledReportsList() {
                           : ''}
                       </p>
                       {schedule.isPaused && schedule.pausedReason ? (
-                        <p className="mt-1 text-xs text-[rgb(var(--color-text-700))]">
+                        <p className="mt-fact text-xs text-[rgb(var(--color-text-700))]">
                           {t(PAUSED_REASON_LABELS[schedule.pausedReason].key, {
                             defaultValue: PAUSED_REASON_LABELS[schedule.pausedReason].defaultValue,
                           })}
                         </p>
                       ) : null}
                       {schedule.lastError ? (
-                        <p className="mt-1 text-xs text-[rgb(var(--color-destructive))]">
+                        <p className="mt-fact text-xs text-[rgb(var(--color-destructive))]">
                           {t('scheduledReports.lastError', { defaultValue: 'Last error' })}: {translateReportMessage(schedule.lastError, t)}
                         </p>
                       ) : null}
                       {schedule.lastRunWarnings.length > 0 ? (
-                        <ul className="mt-1 space-y-0.5 text-xs text-[rgb(var(--color-text-600))]">
+                        <ul className="mt-fact space-y-0.5 text-xs text-[rgb(var(--color-text-600))]">
                           {schedule.lastRunWarnings.map((warning) => (
                             <li key={`${warning.kind}-${warning.id}`}>
                               {warning.status === 'failed'

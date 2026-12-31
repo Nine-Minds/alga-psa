@@ -232,7 +232,7 @@ export default function CoManagedSeatSetup({ clientId, idPrefix, available, purc
         </Alert>
       )}
       {phase.kind !== 'idle' && intent.current && (
-        <div id={`${idPrefix}-seat-purchase`} role="status" className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm">
+        <div id={`${idPrefix}-seat-purchase`} role="status" className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm">
           <p>{phase.kind === 'waiting'
             ? (phase.exhausted
               ? t('coManaged.seat.purchase.stalled', { defaultValue: 'The new seats have not appeared yet. Check again shortly; you will not be charged twice.' })

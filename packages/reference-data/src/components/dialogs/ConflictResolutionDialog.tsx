@@ -118,7 +118,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
             </div>
           </div>
           
-          <div className="flex-1 overflow-y-auto py-4">
+          <div className="flex-1 overflow-y-auto">
             <div className="space-y-block">
               {conflicts.map((conflict, index) => {
                 const itemId = conflict.referenceItem?.standard_status_id || conflict.referenceItem?.name || `conflict_${index}`;

@@ -318,7 +318,7 @@ export default function ReportsHub({
               ) : (
                 grouped.map((group) => (
                   <div key={group.category}>
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
+                    <p className="mb-label text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
                       {t(CATEGORY_LABELS[group.category].key, {
                         defaultValue: CATEGORY_LABELS[group.category].defaultValue,
                       })}
@@ -376,7 +376,7 @@ export default function ReportsHub({
                     <Link
                       id={`reports-owning-screen-${selected.id}`}
                       href={selected.href}
-                      className="mt-1 inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-500))] underline-offset-2 hover:underline"
+                      className="mt-fact inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-500))] underline-offset-2 hover:underline"
                     >
                       {t('reportsPage.actions.openOwningScreen', { defaultValue: 'Open on its own screen' })}
                       <ExternalLink className="h-3 w-3" />

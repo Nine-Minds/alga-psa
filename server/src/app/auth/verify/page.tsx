@@ -40,7 +40,7 @@ export default async function VerifyPage() {
             <Button
               id="return-to-signin-button"
               variant="outline"
-              className="mt-4"
+              className="mt-block"
             >
               {t('auth.verify.returnToSignIn', { defaultValue: 'Return to sign in' })}
             </Button>

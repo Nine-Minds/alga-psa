@@ -173,7 +173,7 @@ export function GmailDiagnosticsDialog({
                 </span>
               </div>
               <Button id="gmail-diag-copy-bundle" variant="outline" size="sm" onClick={copySupportBundle}>
-                <Copy className="h-4 w-4 mr-2" />
+                <Copy className="h-4 w-4 mr-toolbar" />
                 {copied
                   ? t('gmailDiagnostics.actions.copied', { defaultValue: 'Copied' })
                   : t('gmailDiagnostics.actions.copySupportBundle', { defaultValue: 'Copy support bundle' })}
@@ -183,7 +183,7 @@ export function GmailDiagnosticsDialog({
             {audienceMismatch && (
               <Alert variant="destructive" id="gmail-diag-audience-mismatch">
                 <AlertDescription>
-                  <div className="font-medium mb-1">
+                  <div className="font-medium mb-fact">
                     {t('gmailDiagnostics.audienceMismatch.title', { defaultValue: 'Push audience does not match this instance' })}
                   </div>
                   <div className="text-sm">
@@ -201,7 +201,7 @@ export function GmailDiagnosticsDialog({
             {report.recommendations?.length > 0 && (
               <Alert>
                 <AlertDescription>
-                  <div className="font-medium mb-1">
+                  <div className="font-medium mb-label">
                     {t('gmailDiagnostics.labels.recommendations', { defaultValue: 'Recommendations' })}
                   </div>
                   <ul className="list-disc pl-5 space-y-fact">
@@ -215,7 +215,7 @@ export function GmailDiagnosticsDialog({
 
             <div className="border rounded-md divide-y">
               {report.steps.map((step) => (
-                <details key={step.id} className="p-3">
+                <details key={step.id} className="p-tile">
                   <summary className="cursor-pointer select-none flex items-center justify-between gap-block">
                     <div className="flex items-center gap-toolbar min-w-0">
                       {statusIcon(step.status)}
@@ -224,7 +224,7 @@ export function GmailDiagnosticsDialog({
                     </div>
                     <div className="shrink-0">{renderStatusBadge(step.status)}</div>
                   </summary>
-                  <div className="mt-2 text-sm space-y-2">
+                  <div className="mt-head text-sm space-y-2">
                     {step.remediation && <div>{step.remediation}</div>}
                     {step.error && (
                       <div className="text-destructive bg-destructive/10 border border-destructive/30 rounded p-2">
@@ -232,7 +232,7 @@ export function GmailDiagnosticsDialog({
                           {t('gmailDiagnostics.labels.error', { defaultValue: 'Error' })}
                         </div>
                         <div>{step.error.message}</div>
-                        <div className="text-xs mt-1">
+                        <div className="text-xs mt-fact">
                           {step.error.status ? `status: ${step.error.status}` : ''}
                           {step.error.code ? ` · code: ${step.error.code}` : ''}
                         </div>

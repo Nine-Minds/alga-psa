@@ -1957,17 +1957,17 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   <Link
                     id="run-dialog-start-failure-view-run"
                     href={buildWorkflowRunHref(runStartFailure.runId)}
-                    className="mt-1 inline-block font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2"
+                    className="mt-fact inline-block font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2"
                   >
                     {t('runDialog.actions.viewFailedRun', { defaultValue: 'View failed run' })}
                   </Link>
                 )}
                 {runStartFailure.technicalDetail && (
-                  <details className="mt-2 text-xs text-[rgb(var(--color-text-600))]">
+                  <details className="mt-head text-xs text-[rgb(var(--color-text-600))]">
                     <summary id="run-dialog-start-failure-details" className="cursor-pointer select-none">
                       {t('runDialog.startFailure.technicalDetails', { defaultValue: 'Technical details' })}
                     </summary>
-                    <code className="mt-1 block whitespace-pre-wrap break-all font-mono">
+                    <code className="mt-fact block whitespace-pre-wrap break-all font-mono">
                       {runStartFailure.technicalDetail}
                     </code>
                   </details>
@@ -2183,7 +2183,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
 
             {schemaSource === 'schemaRef' && (
-              <div className="mt-2">
+              <div className="mt-head">
                 <SearchableSelect
                   id="run-dialog-schema-ref"
                   label={t('runDialog.schema.schemaRefLabel', { defaultValue: 'Schema ref' })}
@@ -2195,7 +2195,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   emptyMessage={t('runDialog.schema.noSchemasFound', { defaultValue: 'No schemas found' })}
                 />
                 {customSchemaRef && !customSchema && (
-                  <div className="mt-2 text-xs text-destructive">
+                  <div className="mt-help text-xs text-destructive">
                     {t('runDialog.schema.unknownSchemaRef', { defaultValue: 'Unknown schema ref.' })}
                   </div>
                 )}
@@ -2314,7 +2314,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           )}
 
           {isSystem && (
-            <div className="rounded border border-orange-200 bg-orange-50 p-2 text-xs text-orange-700 space-y-2">
+            <div className="rounded border border-orange-200 bg-orange-50 p-2 text-xs text-orange-700 space-y-head">
               <div>{t('runDialog.systemWorkflowWarning', {
                 defaultValue: 'This is a system workflow. Running it may affect core automation.',
               })}</div>
@@ -2451,7 +2451,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           </div>
 
           {presets.length > 0 && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="text-xs text-gray-500">
                 {t('runDialog.presets.savedPresets', { defaultValue: 'Saved presets' })}
               </div>
@@ -2528,7 +2528,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                 rows={12}
                 className={runPayloadError ? 'border-destructive' : ''}
               />
-              {runPayloadError && <div className="text-xs text-destructive mt-1">{runPayloadError}</div>}
+              {runPayloadError && <div className="text-xs text-destructive mt-help">{runPayloadError}</div>}
             </div>
           ) : (
             <div className="space-y-block">

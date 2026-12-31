@@ -632,7 +632,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
 
   if (isLoadingSnapshot) {
     return (
-      <div className="py-16">
+      <div className="py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t("contractSimulator.loadingSnapshot", {
@@ -652,7 +652,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
             defaultValue: "Pro feature",
           })}
         </p>
-        <p className="mt-2 text-sm text-[rgb(var(--color-text-500))]">
+        <p className="mt-fact text-sm text-[rgb(var(--color-text-500))]">
           {t("contractSimulator.unavailable.description", {
             defaultValue:
               "The contract simulator is available in AlgaPSA Pro.",

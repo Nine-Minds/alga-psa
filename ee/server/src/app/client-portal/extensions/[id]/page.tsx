@@ -52,7 +52,7 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
   if (runnerBackend === 'docker') {
     if (!info.content_hash) {
       return (
-        <div className="space-y-2">
+        <div className="space-y-fact">
           <div className="text-gray-800 font-medium">{t('clientPortal.bundleUnavailableTitle')}</div>
           <div className="text-gray-600 text-sm">{t('clientPortal.bundleUnavailableDescription')}</div>
         </div>
@@ -80,7 +80,7 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
   // Knative backend mode
   if (!info.runner_domain) {
     return (
-      <div className="space-y-2">
+      <div className="space-y-fact">
         <div className="text-gray-800 font-medium">{t('clientPortal.runtimeDomainUnavailableTitle')}</div>
         <div className="text-gray-600 text-sm">{t('clientPortal.runtimeDomainUnavailableDescription')}</div>
       </div>

@@ -315,7 +315,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             minWidth: '250px',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => (
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 {/* Unique IDs for UI reflection system */}
                 <Button
                   id={`view-timesheet-${record.id}-btn`}

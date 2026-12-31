@@ -657,7 +657,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
   if (loading && !queue) {
     return (
       <Card id="marketplace-billing-issues-loading">
-        <CardContent className="py-8">
+        <CardContent>
           <div className="flex flex-col items-center justify-center gap-2">
             <Spinner size="md" />
             <span className="text-sm text-muted-foreground">
@@ -686,7 +686,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           onClick={() => void loadQueue()}
           disabled={loading}
         >
-          <RefreshCw className="mr-2 h-4 w-4" />
+          <RefreshCw className="mr-toolbar h-4 w-4" />
           {t('marketplaceIssues.actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </PageHeaderActions>

@@ -16,7 +16,7 @@ export default function TaskInboxExample() {
   const [view, setView] = useState<'full' | 'embedded'>('full');
   
   return (
-    <div className="container mx-auto py-8">
+    <div>
       <h1 className="text-3xl font-bold mb-head">Task Inbox System</h1>
       
       <Card className="p-card mb-block">

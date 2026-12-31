@@ -226,7 +226,7 @@ export default function SearchPageClient({
         </Badge>
       </span>
       {row.subtitle ? (
-        <span className="mt-1 block text-xs text-gray-600">{row.subtitle}</span>
+        <span className="mt-fact block text-xs text-gray-600">{row.subtitle}</span>
       ) : null}
     </a>
   );
@@ -325,7 +325,7 @@ export default function SearchPageClient({
       </div>
 
       {isUpdatingQuery ? (
-        <section className="space-y-2" aria-label={t('search.loading')}>
+        <section className="space-y-board-card" aria-label={t('search.loading')}>
           {skeletonRows.map((index) => (
             <div key={index} className="animate-pulse rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-tile-x py-list-row">
               <div className="h-4 w-2/3 rounded skeleton-fill" />

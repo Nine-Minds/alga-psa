@@ -15,7 +15,7 @@ export function MetricCard({ label, value }: { label: string; value: number | st
   return (
     <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
       <p className="text-xs font-medium text-[rgb(var(--color-text-500))]">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
+      <p className="mt-label text-2xl font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
     </div>
   );
 }

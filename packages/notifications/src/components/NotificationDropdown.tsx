@@ -158,10 +158,10 @@ export function NotificationDropdown({
             <Spinner size="md" className="text-[rgb(var(--color-text-400))]" />
           </div>
         ) : notifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-empty px-4 text-center">
+          <div className="flex flex-col items-center justify-center p-empty text-center">
             <BellIcon className="w-12 h-12 text-[rgb(var(--color-text-300))] mb-head" />
             <p className="text-sm text-[rgb(var(--color-text-500))] font-medium">{t('notifications.emptyTitle', { defaultValue: 'No notifications' })}</p>
-            <p className="text-xs text-[rgb(var(--color-text-400))] mt-1">{t('notifications.emptyDescription', { defaultValue: "You're all caught up!" })}</p>
+            <p className="text-xs text-[rgb(var(--color-text-400))] mt-fact">{t('notifications.emptyDescription', { defaultValue: "You're all caught up!" })}</p>
           </div>
         ) : (
           (() => {
@@ -205,7 +205,7 @@ export function NotificationDropdown({
                     <button
                       type="button"
                       onClick={() => setLowExpanded((v) => !v)}
-                      className="flex items-center gap-1 w-full px-4 py-2 text-xs font-medium text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]"
+                      className="flex items-center gap-1 w-full px-tile-x py-list-row text-xs font-medium text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]"
                     >
                       {lowExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
                       <span>{t('notifications.lowPriority', { defaultValue: 'Low priority ({{count}})', count: low.length })}</span>
@@ -229,7 +229,7 @@ export function NotificationDropdown({
                 : '/msp/user-activities?focus=notifications'
             }
             onClick={onClose}
-            className="flex items-center justify-center px-4 py-3 text-sm font-medium text-main-600 hover:text-main-700 hover:bg-[rgb(var(--color-border-50))] transition-colors"
+            className="flex items-center justify-center px-tile-x py-list-row text-sm font-medium text-main-600 hover:text-main-700 hover:bg-[rgb(var(--color-border-50))] transition-colors"
           >
             {t('notifications.viewAll', 'View all notifications')}
           </Link>

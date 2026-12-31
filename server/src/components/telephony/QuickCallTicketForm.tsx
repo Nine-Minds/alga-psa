@@ -363,7 +363,7 @@ export function QuickCallTicketForm({
       <h1 id="quick-call-heading" className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
         {t('telephony.quickCall.heading', { defaultValue: 'Log this call' })}
       </h1>
-      <p id="quick-call-caller" className="mt-1 text-sm text-[rgb(var(--color-text-700))]">
+      <p id="quick-call-caller" className="mt-title text-sm text-[rgb(var(--color-text-700))]">
         {[prefill.callerName, prefill.clientName, number].filter(Boolean).join(' · ')
           || t('telephony.quickCall.unknownCaller', { defaultValue: 'Unknown caller' })}
       </p>

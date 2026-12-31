@@ -580,7 +580,7 @@ export function PurchaseOrdersManager({
         const canReceive = RECEIVABLE_STATUSES.has(rec.status);
         const canCancel = rec.status !== 'cancelled' && rec.status !== 'received';
         return (
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             {/* The primary verb for the row's state (Submit a draft, Receive an open PO) gets
                 the emphasized soft variant; Cancel stays quiet. One clear action per row. */}
             {canSubmit && (

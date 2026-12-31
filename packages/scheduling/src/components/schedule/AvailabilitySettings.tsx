@@ -816,7 +816,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   />
                   <div className="flex-1">
                     <Label htmlFor="auto-approval-enabled" className="text-base font-semibold">{t('availabilitySettings.general.autoApproval.title', { defaultValue: 'Enable auto-approval' })}</Label>
-                    <p className="text-sm text-gray-600 mt-1">
+                    <p className="text-sm text-gray-600 mt-label">
                       {t('availabilitySettings.general.autoApproval.description', { defaultValue: 'Automatically approve appointments that meet the criteria configured below' })}
                     </p>
                   </div>
@@ -916,7 +916,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
             </div>
 
             {canManageSystemSettings && <Button id="save-general-settings" onClick={() => handleSaveGeneralSettings()}>
-              <Save className="h-4 w-4 mr-2" />
+              <Save className="h-4 w-4 mr-toolbar" />
               {t('availabilitySettings.general.actions.save', { defaultValue: 'Save general settings' })}
             </Button>}
           </TabsContent>
@@ -1130,7 +1130,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   </Table>
                 </div>
                 <Button id="save-user-hours" onClick={handleSaveUserHours} disabled={isSavingUserHours || !canManageUserHours}>
-                  <Save className="h-4 w-4 mr-2" />
+                  <Save className="h-4 w-4 mr-toolbar" />
                   {isSavingUserHours
                     ? t('common:actions.saving')
                     : t('availabilitySettings.userHours.actions.save', { defaultValue: 'Save user hours' })}
@@ -1254,7 +1254,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   </div>
 
                   {canManageSystemSettings && <Button id="save-service-rules" onClick={handleSaveServiceRules} className="mt-block">
-                    <Save className="h-4 w-4 mr-2" />
+                    <Save className="h-4 w-4 mr-toolbar" />
                     {t('availabilitySettings.serviceRules.actions.save', { defaultValue: 'Save service rules' })}
                   </Button>}
                 </div>
@@ -1302,7 +1302,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   <Label htmlFor="portal-hide-contract-services" className="font-medium">
                     {t('availabilitySettings.serviceRules.portalHideContractServices.label', { defaultValue: 'Only show configured bookable services in the client portal' })}
                   </Label>
-                  <p className="text-xs text-gray-600 mt-1">
+                  <p className="text-xs text-gray-600 mt-label">
                     {t('availabilitySettings.serviceRules.portalHideContractServices.help', { defaultValue: 'Hides the services clients inherit from their contracts, so the portal lists only the services configured above with "Allow booking without contract".' })}
                   </p>
                 </div>
@@ -1333,7 +1333,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   <Label htmlFor="portal-show-service-rates" className="font-medium">
                     {t('availabilitySettings.serviceRules.portalShowServiceRates.label', { defaultValue: 'Show service rates to clients' })}
                   </Label>
-                  <p className="text-xs text-gray-600 mt-1">
+                  <p className="text-xs text-gray-600 mt-label">
                     {t('availabilitySettings.serviceRules.portalShowServiceRates.help', { defaultValue: 'When off, clients never see a price for a service while booking.' })}
                   </p>
                 </div>
@@ -1345,7 +1345,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 id="save-portal-booking"
                 onClick={() => handleSaveGeneralSettings(t('availabilitySettings.serviceRules.feedback.portalBookingSaveSuccess', { defaultValue: 'Client portal booking settings saved' }))}
               >
-                <Save className="h-4 w-4 mr-2" />
+                <Save className="h-4 w-4 mr-toolbar" />
                 {t('availabilitySettings.serviceRules.actions.savePortalBooking', { defaultValue: 'Save portal booking settings' })}
               </Button>}
             </div>
@@ -1425,7 +1425,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
               <div>
                 <h3 className="text-lg font-semibold mb-head">{t('availabilitySettings.exceptions.list.title', { defaultValue: 'Existing exceptions' })}</h3>
-                <div className="space-y-2">
+                <div className="space-y-head">
                   {exceptions.length === 0 ? (
                     <p className="text-gray-500 text-sm">{t('availabilitySettings.exceptions.list.empty', { defaultValue: 'No exceptions configured' })}</p>
                   ) : (

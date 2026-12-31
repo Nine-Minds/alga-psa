@@ -72,7 +72,7 @@ export const JobProgress = ({ jobId }: JobProgressProps) => {
               {t('progress.labels.jobData', { defaultValue: 'Job data' })}
             </h4>
             <div className="border border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">
-              <pre className="text-xs text-[rgb(var(--color-text-600))] bg-[rgb(var(--color-border-50))] p-3 overflow-auto max-h-[200px]">
+              <pre className="text-xs text-[rgb(var(--color-text-600))] bg-[rgb(var(--color-border-50))] p-tile overflow-auto max-h-[200px]">
                 {JSON.stringify(job.header.metadata, null, 2)}
               </pre>
             </div>

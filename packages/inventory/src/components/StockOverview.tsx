@@ -431,7 +431,7 @@ export function StockOverview({
       render: (v: any, rec: InventoryProduct) => {
         const roleLabel = assetRoleLabel(rec.asset_role);
         return (
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-toolbar min-w-0">
             <span className="truncate">{v || t('stock.unnamedProduct', 'Unnamed product')}</span>
             {roleLabel && (
               <Badge variant="outline" size="sm" className="shrink-0">
@@ -484,7 +484,7 @@ export function StockOverview({
       minWidth: '310px',
       headerClassName: 'text-right',
       render: (_: any, rec: InventoryProduct) => (
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id={`print-product-label-${rec.service_id}`}
             variant="ghost"

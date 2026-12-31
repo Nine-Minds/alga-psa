@@ -257,7 +257,7 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
                   )}
                 </div>
                 {isWorkflowLaunchSkipReason(entry.reason) && (
-                  <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+                  <p className="mt-fact text-sm text-[rgb(var(--color-text-600))]">
                     {t(WORKFLOW_LAUNCH_SKIP_REASON_HINT_KEYS[entry.reason as WorkflowLaunchSkipReason], { defaultValue: '' })}
                   </p>
                 )}

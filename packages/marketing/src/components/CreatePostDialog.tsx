@@ -89,7 +89,7 @@ export function CreatePostDialog({
           required
         />
         <div>
-          <div className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">
+          <div className="mb-fact text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('marketing.posts.createDialog.channels', 'Channels')}
           </div>
           {channels.length === 0 ? (

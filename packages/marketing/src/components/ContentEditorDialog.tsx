@@ -120,7 +120,7 @@ export function ContentEditorDialog({
         />
 
         <div>
-          <div className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">
+          <div className="mb-fact text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('marketing.content.dialog.variants', 'Channel variants')}
           </div>
           <p className="mb-head text-xs text-[rgb(var(--color-text-400))]">

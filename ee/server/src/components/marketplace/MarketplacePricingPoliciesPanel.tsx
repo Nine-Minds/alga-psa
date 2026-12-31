@@ -425,7 +425,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         sortable: false,
         render: (_: unknown, row) =>
           row.policy.status === 'active' ? (
-            <div className="flex items-center gap-2 [&>*]:shrink-0">
+            <div className="flex items-center gap-toolbar [&>*]:shrink-0">
               <CreateButton
                 id={`marketplace-policy-new-version-${row.policy.policyKey}`}
                 type="button"
@@ -451,7 +451,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   );
 
   const dialogFooter = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id="marketplace-policy-dialog-cancel"
         type="button"

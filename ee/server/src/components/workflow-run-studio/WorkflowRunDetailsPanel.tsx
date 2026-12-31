@@ -1086,7 +1086,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           <div className="mt-block flex flex-wrap items-center justify-end gap-toolbar border-t border-[rgb(var(--color-border-200))] pt-block">
             {canCancel && (
               <Button id="workflow-run-cancel" variant="outline" size="sm" onClick={() => setConfirmAction('cancel')}>
-                <StopCircle className="h-4 w-4 mr-2" />
+                <StopCircle className="h-4 w-4 mr-toolbar" />
                 {t('runDetails.actions.cancel', { defaultValue: 'Cancel' })}
               </Button>
             )}
@@ -1097,7 +1097,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
             )}
             {canReplay && (
               <Button id="workflow-run-replay" variant="outline" size="sm" onClick={() => setConfirmAction('replay')}>
-                <Repeat className="h-4 w-4 mr-2" />
+                <Repeat className="h-4 w-4 mr-toolbar" />
                 {t('runDetails.actions.replay', { defaultValue: 'Replay' })}
               </Button>
             )}
@@ -1225,7 +1225,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               <div className="font-medium">{runLaunchFailure.title}</div>
               <div className="text-xs">{runLaunchFailure.description}</div>
               {runLaunchFailure.technicalDetail && (
-                <div className="mt-1 text-xs text-destructive/80">
+                <div className="mt-fact text-xs text-destructive/80">
                   {t('runDetails.summary.technicalDetailLabel', { defaultValue: 'Technical detail:' })}{' '}
                   {runLaunchFailure.technicalDetail}
                 </div>
@@ -1254,7 +1254,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 {runDisplayError.stepPath ? ` · ${runDisplayError.stepPath}` : ''}
               </div>
               {runDisplayError.technicalMessage && (
-                <div className="mt-1 text-xs text-destructive/80">
+                <div className="mt-fact text-xs text-destructive/80">
                   {t('runDetails.summary.technicalDetailLabel', { defaultValue: 'Technical detail:' })}{' '}
                   {runDisplayError.technicalMessage}
                 </div>
@@ -1403,7 +1403,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                   ?? t('runDetails.stepDetails.errorCategoryFallback', { defaultValue: 'Error' })} · {formatDateTime(selectedStepDisplayError.at ?? null)}
               </div>
               {selectedStepDisplayError.technicalMessage && (
-                <div className="mt-1 text-xs text-destructive/80">
+                <div className="mt-fact text-xs text-destructive/80">
                   {t('runDetails.stepDetails.technicalDetailLabel', { defaultValue: 'Technical detail:' })}{' '}
                   {selectedStepDisplayError.technicalMessage}
                 </div>
@@ -1416,7 +1416,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               <div className="text-sm font-medium text-gray-700">
                 {t('runDetails.waitHistory.title', { defaultValue: 'Wait history' })}
               </div>
-              <div className="mt-2 space-y-2">
+              <div className="mt-head space-y-board-card">
                 {stepWaits.map((wait) => (
                   <Card key={wait.wait_id} className="p-tile">
                     {(() => {
@@ -1476,14 +1476,14 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               })}
             </div>
             {hasRedactions && (
-              <div className="text-xs text-amber-600 mt-1">
+              <div className="text-xs text-amber-600 mt-fact">
                 {t('runDetails.envelope.redactedNotice', {
                   defaultValue: 'Redacted values shown as {{marker}}.',
                   marker: REDACTION_MARKER,
                 })}
               </div>
             )}
-            <Tabs value={envelopeTab} onValueChange={setEnvelopeTab} className="mt-2">
+            <Tabs value={envelopeTab} onValueChange={setEnvelopeTab} className="mt-head">
               <TabsList className="mb-head">
                 <TabsTrigger value="payload">{t('runDetails.envelope.tabs.payload', { defaultValue: 'Payload' })}</TabsTrigger>
                 <TabsTrigger value="vars">{t('runDetails.envelope.tabs.vars', { defaultValue: 'Vars' })}</TabsTrigger>
@@ -1492,27 +1492,27 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 <TabsTrigger value="raw">{t('runDetails.envelope.tabs.raw', { defaultValue: 'Raw' })}</TabsTrigger>
               </TabsList>
               <TabsContent value="payload">
-                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-3">
+                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-tile">
                   {redactedSnapshot ? renderJson(envelopePayload) : noSnapshotLabel}
                 </pre>
               </TabsContent>
               <TabsContent value="vars">
-                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-3">
+                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-tile">
                   {redactedSnapshot ? renderJson(envelopeVars) : noSnapshotLabel}
                 </pre>
               </TabsContent>
               <TabsContent value="meta">
-                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-3">
+                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-tile">
                   {redactedSnapshot ? renderJson(envelopeMeta) : noSnapshotLabel}
                 </pre>
               </TabsContent>
               <TabsContent value="error">
-                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-3">
+                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-tile">
                   {redactedSnapshot ? renderJson(envelopeError) : noSnapshotLabel}
                 </pre>
               </TabsContent>
               <TabsContent value="raw">
-                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-3">
+                <pre className="max-h-64 overflow-auto rounded-md bg-gray-900 text-gray-100 text-xs p-tile">
                   {redactedSnapshot ? renderJson(redactedSnapshot) : noSnapshotLabel}
                 </pre>
               </TabsContent>
@@ -1524,7 +1524,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               {t('runDetails.invocations.title', { defaultValue: 'Action invocations' })}
             </div>
             {hasRedactions && (
-              <div className="text-xs text-amber-600 mt-1">
+              <div className="text-xs text-amber-600 mt-fact">
                 {t('runDetails.invocations.redactedNotice', {
                   defaultValue: 'Redacted values shown as {{marker}}.',
                   marker: REDACTION_MARKER,
@@ -1532,7 +1532,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               </div>
             )}
             {stepInvocations.length === 0 && (
-              <div className="text-xs text-gray-500 mt-2">{noActionCallsLabel}</div>
+              <div className="text-xs text-gray-500 mt-fact">{noActionCallsLabel}</div>
             )}
             {stepInvocations.map((invocation) => {
               const inputSize = jsonSize(invocation.input_json);
@@ -1672,7 +1672,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                   defaultValue: 'Administrative actions for this run.',
                 })}
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-toolbar">
+              <div className="mt-head flex flex-wrap items-center gap-toolbar">
                 <Button
                   id="workflow-run-audit-export"
                   variant="outline"
@@ -1729,7 +1729,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 defaultValue: 'Administrative actions for this run.',
               })}
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-toolbar">
+            <div className="mt-head flex flex-wrap items-center gap-toolbar">
               <Button
                 id="workflow-run-audit-export"
                 variant="outline"

@@ -42,7 +42,7 @@ export default function JobMetricsDisplay({ metrics }: JobMetricsDisplayProps) {
   const hasFailures = metrics.failed > 0;
 
   return (
-    <Card id="job-metrics-strip" className="px-5 py-3">
+    <Card id="job-metrics-strip" className="p-tile">
       <div className="flex flex-wrap items-center gap-x-block gap-y-head text-sm">
         {segments.map(({ key, label, value, icon: Icon }) => (
           <div key={key} id={`${key}-jobs-metric`} className="flex items-center gap-toolbar">

@@ -643,7 +643,7 @@ export function SalesOrdersManager({
         const fulfilled = asNumber(rec.quantity_fulfilled_total);
         if (ordered <= 0) return t('common.emptyValue', '—');
         return (
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-toolbar">
             <span>{fulfilled} / {ordered}</span>
             {asNumber(rec.drop_ship_line_count) > 0 && (
               <Badge variant="info" size="sm">
@@ -665,7 +665,7 @@ export function SalesOrdersManager({
         const amount = asNumber(rec.invoiceable_amount);
         if (amount <= 0) return t('common.emptyValue', '—');
         return (
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-toolbar">
             <span className="font-medium text-gray-900">{money(amount, rec.currency_code)}</span>
             <Badge variant="success" size="sm">
               {t('salesOrders.badges.readyToInvoice', 'Ready')}
@@ -698,7 +698,7 @@ export function SalesOrdersManager({
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '370px',
       render: (_: any, rec: ISalesOrder) => (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`confirm-so-${rec.so_id}`}
             variant="soft"
@@ -867,7 +867,7 @@ export function SalesOrdersManager({
               <div className="w-8" />
             </div>
             {/* Keep the footer reachable when a large order pushes past the fold. */}
-            <div className="max-h-[22rem] overflow-y-auto space-y-2 pr-1">
+            <div className="max-h-[22rem] overflow-y-auto space-y-toolbar pr-1">
               {form.lines.map((line, idx) => {
                 const missingService = !line.service_id && Number(line.quantity_ordered) > 0;
                 const badQty = Boolean(line.service_id) && !(Number(line.quantity_ordered) > 0);

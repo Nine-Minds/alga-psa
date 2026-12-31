@@ -316,7 +316,7 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
           </div>
 
           {result.failed.length > 0 && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <p className="text-sm font-medium text-destructive">
                 {t('importDialog.results.failedCount', {
                   defaultValue: '{{count}} failed:',
@@ -358,7 +358,7 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
             <p className="text-sm font-medium">
               {t('importDialog.dropzone.title', { defaultValue: 'Drop files here or click to browse' })}
             </p>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground mt-fact">
               {t('importDialog.dropzone.formats', { defaultValue: 'Supports .md and .html files' })}
             </p>
             <input

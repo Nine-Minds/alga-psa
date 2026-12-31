@@ -102,12 +102,12 @@ function BreachDrill({
     };
   }, [dimension, dimensionId, range, t]);
 
-  if (error) return <p className="px-4 py-3 text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
-  if (!result) return <Skeleton className="m-3 h-16" />;
+  if (error) return <p className="p-tile text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
+  if (!result) return <Skeleton className="mx-tile-x my-tile-y h-16" />;
   const rows = result.rows;
   if (rows.length === 0) {
     return (
-      <p className="px-4 py-3 text-sm text-[rgb(var(--color-text-500))]">
+      <p className="p-tile text-sm text-[rgb(var(--color-text-500))]">
         {t('slaBreach.empty.noBreachedTickets', { defaultValue: 'No breached tickets in this window.' })}
       </p>
     );
@@ -116,7 +116,7 @@ function BreachDrill({
   return (
     <>
     {result.truncated && (
-      <p className="px-4 pt-block text-xs text-[rgb(var(--color-text-500))]" id="sla-breach-drill-truncated">
+      <p className="px-tile-x pt-tile-y text-xs text-[rgb(var(--color-text-500))]" id="sla-breach-drill-truncated">
         {t('slaBreach.detail.truncatedNotice', {
           defaultValue:
             'Showing the {{count}} most recent breaches — the ticket count beside the rate still covers the whole window. Narrow the date range to see them all.',

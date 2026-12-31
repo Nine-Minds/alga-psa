@@ -162,7 +162,7 @@ function CredentialTileRow({
         </div>
       )}
       {revealed && (revealed.password !== '' || revealed.otpCode) && (
-        <div className="mt-1 flex flex-wrap items-center gap-toolbar">
+        <div className="mt-fact flex flex-wrap items-center gap-toolbar">
           {revealed.password !== '' && (
             <code
               id={`${rowId}-value`}

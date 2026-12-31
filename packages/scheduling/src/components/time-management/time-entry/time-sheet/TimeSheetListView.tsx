@@ -356,7 +356,7 @@ export function TimeSheetListView({
                         {isLoading ? (
                             renderSkeleton()
                         ) : !hasWorkItems || !hasVisibleEntries ? (
-                            <div className="flex w-full h-48 items-center justify-center py-empty px-4">
+                            <div className="flex w-full h-48 items-center justify-center p-empty">
                                 <div className="flex flex-col items-center justify-center text-center max-w-md">
                                     <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-head">
                                         <ClipboardList className="w-6 h-6 text-gray-400" />

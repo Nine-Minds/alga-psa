@@ -295,7 +295,7 @@ export function SubmissionMappingPanel({
       </div>
 
       {preview && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="text-sm font-medium">
             {t('editor.submissions.mapping.previewTitle', { version: preview.mappingVersionNumber })}
           </div>

@@ -105,7 +105,7 @@ export function NotificationCard({ activity, onViewDetails, onActionComplete }: 
   const isLow = priority === ActivityPriority.LOW;
 
   const cardClassName = [
-    'p-4 transition-shadow cursor-pointer',
+    'p-tile transition-shadow cursor-pointer',
     !notification.isRead ? 'bg-primary-50' : 'bg-white',
     isHigh ? 'shadow-md hover:shadow-lg' : 'shadow-sm hover:shadow-md',
     isLow ? 'opacity-60 hover:opacity-100' : '',

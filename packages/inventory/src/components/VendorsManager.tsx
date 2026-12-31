@@ -178,7 +178,7 @@ export function VendorsManager({
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '340px',
       render: (_: any, rec: IVendor) => (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button id={`edit-vendor-${rec.vendor_id}`} variant="outline" size="sm" onClick={() => openEdit(rec)}>
             {t('common.edit', 'Edit')}
           </Button>

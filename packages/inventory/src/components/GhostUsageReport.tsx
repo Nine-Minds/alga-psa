@@ -356,7 +356,7 @@ export function GhostUsageReport({
     const rid = rec.review_id;
     const busy = rid ? busyRows.has(rid) : false;
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <a
           id={`ghost-usage-worklist-open-${rec.ticket_id}`}
           href={`/msp/tickets/${rec.ticket_id}`}

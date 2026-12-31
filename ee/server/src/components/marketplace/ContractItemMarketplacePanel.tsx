@@ -1094,7 +1094,7 @@ export default function ContractItemMarketplacePanel({
                       )}
                     </div>
                     {preview.reconciliation.holdDecision.isHeld && (
-                      <Alert variant="warning" className="mt-2 min-w-0 overflow-hidden">
+                      <Alert variant="warning" className="mt-head min-w-0 overflow-hidden">
                         <AlertDescription className="min-w-0 space-y-1 break-words text-xs">
                           <div className="flex items-center gap-1 font-medium">
                             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />

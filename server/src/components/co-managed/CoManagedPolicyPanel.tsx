@@ -122,7 +122,7 @@ export default function CoManagedPolicyPanel({ relationshipId, onChanged, refres
           {t('coManaged.policy.explain', { defaultValue: 'Explain access' })}</Button>
         {explainError && <Alert variant="destructive"><AlertDescription id="co-managed-policy-explain-error">
           {t('coManaged.policy.explainError', { defaultValue: 'Could not evaluate access.' })}</AlertDescription></Alert>}
-        {explained && <div id="co-managed-policy-explanation" className="space-y-2" role="status">
+        {explained && <div id="co-managed-policy-explanation" className="space-y-head" role="status">
           <p className="font-medium">{explained.read ? t('coManaged.policy.canSee', { defaultValue: 'They can see this board.' })
             : t('coManaged.policy.cannotSee', { defaultValue: "They can't see this board." })}</p>
           <ul className="space-y-fact">{LAYERS.map(layer => <li key={layer} id={`co-managed-policy-layer-${layer}`} className="flex items-center gap-toolbar text-sm">

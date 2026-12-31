@@ -68,7 +68,7 @@ function NotificationBellInner({ tenant, userId, className = '', initialInbox, i
           <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{title}</div>
           {message && <div className="mt-0.5 text-sm text-[rgb(var(--color-text-600))]">{message}</div>}
           {link && (
-            <div className="mt-2 flex justify-end">
+            <div className="mt-head flex justify-end">
               <Button
                 id={`notification-toast-open-${id}`}
                 size="sm"

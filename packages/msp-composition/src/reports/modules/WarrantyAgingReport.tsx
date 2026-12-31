@@ -149,7 +149,7 @@ export default function WarrantyAgingView() {
           <div className="mt-head space-y-block">
             {report.buckets.map((bucket) => (
               <div key={bucket.bucket} data-bucket={bucket.bucket}>
-                <div className="mb-1 flex items-center justify-between gap-block text-sm">
+                <div className="mb-fact flex items-center justify-between gap-block text-sm">
                   <span className="truncate text-[rgb(var(--color-text-700))]">{bucketLabel(bucket.bucket)}</span>
                   <span className="font-medium text-[rgb(var(--color-text-900))]">{bucket.count}</span>
                 </div>

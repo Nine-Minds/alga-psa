@@ -122,7 +122,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
                 defaultValue: 'Client created successfully!'
               })}
             </p>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('addClientStep.created.description', {
                 defaultValue: '{{clientName}} has been added to your client list.',
                 clientName: data.clientName
@@ -249,7 +249,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
 
       {!isClientCreated && (
         <Alert variant="info">
-          <AlertDescription className="space-y-2">
+          <AlertDescription className="space-y-text">
             <p>
               <span className="font-semibold">
                 {t('addClientStep.common.noteLabel', {

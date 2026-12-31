@@ -136,7 +136,7 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
 
       {/* Errors */}
       {validation.errors.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="flex items-center gap-toolbar text-red-600">
             <XCircle className="h-4 w-4" />
             <span className="font-medium">{t('integrations.csv.preview.errors.title', { defaultValue: 'Errors ({{count}})', count: validation.errors.length })}</span>
@@ -161,7 +161,7 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
 
       {/* Warnings */}
       {validation.warnings.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="flex items-center gap-toolbar text-yellow-600">
             <AlertTriangle className="h-4 w-4" />
             <span className="font-medium">{t('integrations.csv.preview.warnings.title', { defaultValue: 'Warnings ({{count}})', count: validation.warnings.length })}</span>
@@ -186,14 +186,14 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
 
       {/* Duplicate Invoices */}
       {validation.stats.duplicateInvoices.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="flex items-center gap-toolbar text-blue-600">
             <AlertTriangle className="h-4 w-4" />
             <span className="font-medium">{t('integrations.csv.preview.duplicates.title', { defaultValue: 'Duplicate invoices ({{count}})', count: validation.stats.duplicateInvoices.length })}</span>
           </div>
           <Alert variant="info">
             <AlertDescription>
-              <p className="mb-2">
+              <p className="mb-head">
                 {t('integrations.csv.preview.duplicates.description', { defaultValue: 'The following invoices appear multiple times. Their tax amounts will be summed:' })}
               </p>
               <div className="flex flex-wrap gap-toolbar">

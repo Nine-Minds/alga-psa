@@ -178,7 +178,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
           onClick={handleRefresh}
           disabled={isLoading || isRefreshing}
         >
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`mr-toolbar h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           {t('integrations.hudu.passwordsTab.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </div>

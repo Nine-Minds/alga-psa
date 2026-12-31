@@ -211,7 +211,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
                   'Controls the order in which statuses appear in dropdown menus throughout the platform.',
                 )}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-fact">
                 {(() => {
                   const statusesOfType = existingStatuses.filter(s => s.status_type === selectedStatusType);
                   const usedOrders = statusesOfType

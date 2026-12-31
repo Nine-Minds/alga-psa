@@ -63,7 +63,7 @@ function Section({ target, onChanged, layout }: { target: CoManagedTicketScreenT
   const tileId = `co-managed-section-${layout}`;
   const title = t('coManaged.section.title');
   if (error) return <BentoTile id={tileId} title={title} icon={<Handshake className="h-4 w-4" />}>
-    <div role="alert" className="space-y-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+    <div role="alert" className="space-y-head rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
       <p>{t('coManaged.ticket.loadError')}</p>
       <Button id="co-ticket-reload" variant="outline" size="sm" onClick={reload}>{t('coManaged.ticket.reload')}</Button>
     </div>

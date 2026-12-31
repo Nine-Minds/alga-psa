@@ -58,7 +58,7 @@ export default function CoManagedSeatArrangementEnd({ arrangementId, onEnded }: 
           {t('seatEnd.start', { defaultValue: 'End seat arrangement' })}</Button>}
     <ConfirmationDialog id="co-managed-seat-end-confirm" isOpen={preview !== null} onClose={() => setPreview(null)} onConfirm={confirm} isConfirming={busy}
       title={t('seatEnd.title', { defaultValue: 'End the seat arrangement for {{name}}?', name: preview?.clientName ?? '' })}
-      message={preview && <div className="space-y-2 text-sm">
+      message={preview && <div className="space-y-head text-sm">
         <p>{t('seatEnd.intro', { defaultValue: "Ending takes effect on each technician's next request and cannot be undone from here." })}</p>
         <ul className="list-disc pl-5">
           <li>{t('seatEnd.effectTechnicians', { count: preview.technicians, defaultValue: 'Technicians deactivated: {{count}}' })}</li>

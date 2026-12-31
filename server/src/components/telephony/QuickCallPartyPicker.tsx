@@ -144,11 +144,11 @@ export function QuickCallPartyPicker({
       </h1>
       {/* The number is shown back as text only, never as markup or a link. */}
       {number && (
-        <p id="quick-call-picker-number" className="mt-1 text-sm text-[rgb(var(--color-text-700))]">
+        <p id="quick-call-picker-number" className="mt-title text-sm text-[rgb(var(--color-text-700))]">
           {number}
         </p>
       )}
-      <p id="quick-call-picker-reason" className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
+      <p id="quick-call-picker-reason" className="mt-fact text-sm text-[rgb(var(--color-text-600))]">
         {reasonMessage()}
       </p>
 
@@ -195,7 +195,7 @@ export function QuickCallPartyPicker({
               })}
         </p>
         {hits.length > 0 && (
-          <ul id="quick-call-search-results" className="mt-2 space-y-2">
+          <ul id="quick-call-search-results" className="mt-head space-y-2">
             {hits.map((hit) => (
               <li key={`${hit.type}-${hit.id}`}>
                 <Button

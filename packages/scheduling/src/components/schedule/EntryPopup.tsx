@@ -670,9 +670,9 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-2" />
+                  <FileText className="h-4 w-4 mr-toolbar" />
                 ) : (
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                 )}
                 {label}
               </a>
@@ -1110,7 +1110,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
         {hasAttemptedSubmit && validationErrors.length > 0 && (
           <Alert variant="destructive" className="mb-block">
             <AlertDescription>
-              <p className="font-medium mb-2">
+              <p className="font-medium mb-head">
                 {t('entryPopup.validation.summaryTitle', {
                   defaultValue: 'Please fill in the required fields:',
                 })}
@@ -1140,7 +1140,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   defaultValue: 'Approved appointment',
                 })}
               </p>
-              <p className="text-sm mt-1">
+              <p className="text-sm mt-fact">
                 {appointmentRequestData.approved_at
                   ? t('entryPopup.appointmentRequest.approved.descriptionWithDate', {
                       defaultValue: 'This appointment originated from a client request and was approved on {{date}}.',
@@ -1158,7 +1158,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     variant="outline"
                     onClick={() => window.open(appointmentRequestData.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                   >
-                    <ExternalLink className="h-4 w-4 mr-2" />
+                    <ExternalLink className="h-4 w-4 mr-toolbar" />
                     {t('entryPopup.appointmentRequest.approved.joinTeamsMeeting', {
                       defaultValue: 'Join Teams meeting',
                     })}
@@ -1243,7 +1243,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                         defaultValue: 'Cancelled appointment request',
                       })}
                 </p>
-                <p className="text-sm mt-1">
+                <p className="text-sm mt-fact">
                   {appointmentRequestData.status === 'declined' && appointmentRequestData.declined_reason
                     ? t('entryPopup.appointmentRequest.declined.descriptionWithReason', {
                         defaultValue: 'This appointment request was declined: {{reason}}',
@@ -1294,7 +1294,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                         defaultValue: 'Pending appointment request',
                       })}
                     </p>
-                    <p className="text-sm text-rose-700 mt-1">
+                    <p className="text-sm text-rose-700 mt-fact">
                       {t('entryPopup.appointmentRequest.pending.description', {
                         defaultValue: 'This is an appointment request from a client. You can approve or decline it below.',
                       })}
@@ -1362,7 +1362,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       className="flex-1"
                       type="button"
                     >
-                      <Check className="h-4 w-4 mr-2" />
+                      <Check className="h-4 w-4 mr-toolbar" />
                       {t('entryPopup.appointmentRequest.actions.approve', { defaultValue: 'Approve' })}
                     </Button>
                     <Button
@@ -1373,7 +1373,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       className="flex-1"
                       type="button"
                     >
-                      <X className="h-4 w-4 mr-2" />
+                      <X className="h-4 w-4 mr-toolbar" />
                       {t('entryPopup.appointmentRequest.actions.decline', { defaultValue: 'Decline' })}
                     </Button>
                   </div>
@@ -1405,7 +1405,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                         className="flex-1"
                         type="button"
                       >
-                        <X className="h-4 w-4 mr-2" />
+                        <X className="h-4 w-4 mr-toolbar" />
                         {t('entryPopup.appointmentRequest.actions.confirmDecline', {
                           defaultValue: 'Confirm decline',
                         })}
@@ -1691,7 +1691,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   variant="outline"
                   onClick={() => window.open(entryTeamsMeeting.join_url, '_blank', 'noopener,noreferrer')}
                 >
-                  <ExternalLink className="h-4 w-4 mr-2" />
+                  <ExternalLink className="h-4 w-4 mr-toolbar" />
                   {t('entryPopup.teamsMeeting.join', { defaultValue: 'Join Teams meeting' })}
                 </Button>
               </div>
@@ -1709,7 +1709,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       variant="outline"
                       disabled
                     >
-                      <Video className="h-4 w-4 mr-2" />
+                      <Video className="h-4 w-4 mr-toolbar" />
                       {t('entryPopup.teamsMeeting.create', { defaultValue: 'Create Teams meeting' })}
                     </Button>
                   </span>
@@ -1724,7 +1724,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   onClick={handleCreateTeamsMeeting}
                   disabled={isCreatingTeamsMeeting}
                 >
-                  <Video className="h-4 w-4 mr-2" />
+                  <Video className="h-4 w-4 mr-toolbar" />
                   {isCreatingTeamsMeeting
                     ? t('entryPopup.teamsMeeting.creating', { defaultValue: 'Creating Teams meeting…' })
                     : t('entryPopup.teamsMeeting.create', { defaultValue: 'Create Teams meeting' })}

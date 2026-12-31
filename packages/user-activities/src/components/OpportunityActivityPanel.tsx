@@ -119,13 +119,13 @@ export function OpportunityActivityPanel({ opportunityId, onClose }: Opportunity
         </div>
 
         {opportunity.next_action ? (
-          <Alert variant={overdue ? 'destructive' : 'default'} showIcon={false} className="p-3">
+          <Alert variant={overdue ? 'destructive' : 'default'} showIcon={false}>
             <div className="text-xs uppercase tracking-wide text-muted-foreground">
               {t('drawer.nextAction', { defaultValue: 'Next action' })}
             </div>
             <div className="text-sm font-medium text-foreground">{opportunity.next_action}</div>
             {dueDate ? (
-              <div className={`mt-1 text-xs ${overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
+              <div className={`mt-fact text-xs ${overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
                 {overdue
                   ? t('drawer.overdueSince', { defaultValue: 'Overdue since {{date}}', date: dueDate })
                   : t('drawer.dueOn', { defaultValue: 'Due {{date}}', date: dueDate })}

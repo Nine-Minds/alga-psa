@@ -42,7 +42,7 @@ function Effort({ target, refreshKey, variant = 'card' }: Props) {
     const value = totals?.[field];
     return value === null || value === undefined ? t('effort.unavailable') : t('effort.hours', { value: formatNumber(value / 60, { maximumFractionDigits: 2 }) });
   };
-  if (variant === 'inline') return <div className="mt-2 space-y-1" id={`co-effort-split-${identity}`} aria-label={t('effort.title')}>
+  if (variant === 'inline') return <div className="mt-head space-y-fact" id={`co-effort-split-${identity}`} aria-label={t('effort.title')}>
     <p className="text-xs font-medium text-muted-foreground">{t('effort.title')}</p>
     {error ? <p role="alert" className="text-xs">{t('effort.error')}</p> : !totals ? <p role="status" className="text-xs text-muted-foreground">{t('loading')}</p> :
       <dl className="grid grid-cols-3 gap-field">{FIELDS.map(field => <div key={field}>

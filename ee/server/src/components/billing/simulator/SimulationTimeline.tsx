@@ -127,7 +127,7 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
               })}
               onClick={() => onSelectPeriod(period.index)}
               className={cn(
-                "rounded-xl border bg-[rgb(var(--color-card))] p-3 text-left transition-colors",
+                "rounded-xl border bg-[rgb(var(--color-card))] p-tile text-left transition-colors",
                 selected
                   ? "border-[rgb(var(--color-primary-500))] ring-2 ring-[rgb(var(--color-primary-200))] dark:ring-[rgb(var(--color-primary-400)/0.30)]"
                   : "border-[rgb(var(--color-border-200))] hover:border-[rgb(var(--color-primary-300))]",
@@ -139,7 +139,7 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
               <div className="mt-title text-[11px] text-[rgb(var(--color-text-400))]">
                 {dateRange(period)}
               </div>
-              <div className="mt-2.5 font-mono text-lg font-medium text-[rgb(var(--color-text-900))]">
+              <div className="mt-fact font-mono text-lg font-medium text-[rgb(var(--color-text-900))]">
                 {formatCurrency(period.total / 100, currencyCode)}
               </div>
               {deltas.map((delta) => (
@@ -151,7 +151,7 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
                 </div>
               ))}
               {period.markers.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1">
+                <div className="mt-fact flex flex-wrap gap-1">
                   {period.markers.map((marker) => {
                     const meta = MARKER_META[marker];
                     return (

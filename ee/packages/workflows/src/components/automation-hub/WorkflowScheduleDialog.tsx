@@ -1292,7 +1292,7 @@ export default function WorkflowScheduleDialog({
                     ]}
                   />
                   {dayTypeFilter !== 'any' ? (
-                    <div className="space-y-2">
+                    <div className="space-y-help">
                       <CustomSelect
                         id="schedule-dialog-calendar-source"
                         label={t('schedules.dialog.fields.calendarSource', { defaultValue: 'Calendar source' })}
@@ -1438,7 +1438,7 @@ export default function WorkflowScheduleDialog({
                     </div>
 
                     {recurringBuilder.frequency === 'weekly' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <div className="text-sm font-medium text-[rgb(var(--color-text-800))]">
                           {t('schedules.dialog.fields.weekdays', { defaultValue: 'Weekdays' })}
                         </div>
@@ -1476,7 +1476,7 @@ export default function WorkflowScheduleDialog({
                     ) : recurringSummary ? (
                       <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-white px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
                         <div>{recurringSummary}</div>
-                        <div className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+                        <div className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
                           {t('schedules.dialog.recurring.cronPreview', {
                             defaultValue: 'Cron: {{cron}}',
                             cron: effectiveRecurringCron,
@@ -1565,7 +1565,7 @@ export default function WorkflowScheduleDialog({
                     className={jsonError ? 'border-destructive' : ''}
                   />
                   {jsonError && (
-                    <div className="mt-1 text-xs text-destructive">{jsonError}</div>
+                    <div className="mt-help text-xs text-destructive">{jsonError}</div>
                   )}
                 </div>
               ) : (

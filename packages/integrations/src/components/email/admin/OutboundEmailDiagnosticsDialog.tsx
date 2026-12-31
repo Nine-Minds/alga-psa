@@ -249,7 +249,7 @@ export function OutboundEmailDiagnosticsDialog({
               onClick={() => void runDiagnostics(false)}
               disabled={loading}
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4 mr-toolbar" />
               {t('outboundDiagnostics.actions.retry', { defaultValue: 'Retry' })}
             </Button>
           </div>
@@ -285,7 +285,7 @@ export function OutboundEmailDiagnosticsDialog({
                 </>}
               </dl>
               <Button id="outbound-diagnostics-rerun" variant="outline" size="sm" onClick={() => void runDiagnostics(false)}>
-                <RefreshCw className="h-4 w-4 mr-2" />
+                <RefreshCw className="h-4 w-4 mr-toolbar" />
                 {t('outboundDiagnostics.checkAgain', { defaultValue: 'Check again' })}
               </Button>
             </div>
@@ -293,7 +293,7 @@ export function OutboundEmailDiagnosticsDialog({
             {report.recommendations.length > 0 && (
               <Alert>
                 <AlertDescription>
-                  <div className="font-medium mb-1">
+                  <div className="font-medium mb-label">
                     {t('outboundDiagnostics.nextSteps', { defaultValue: 'Next steps' })}
                   </div>
                   <ul className="list-disc pl-5 space-y-fact">
@@ -310,7 +310,7 @@ export function OutboundEmailDiagnosticsDialog({
                 !(step.id === 'live_send_test' && step.status === 'skip')
                 && !(['outbound_provider_selected', 'mailbox_base_path', 'tokens_present'].includes(step.id) && step.status === 'pass')
               ).map(step => (
-                <div key={step.id} className="p-3 space-y-2">
+                <div key={step.id} className="p-tile space-y-head">
                   <div className="flex items-center justify-between gap-toolbar">
                     <div className="flex items-center gap-toolbar">{statusIcon(step.status)}<span className="font-medium">{step.title}</span></div>
                     {renderStatusBadge(step.status)}
@@ -378,7 +378,7 @@ export function OutboundEmailDiagnosticsDialog({
                     onClick={handleLiveSend}
                     disabled={loading}
                   >
-                    <Send className="h-4 w-4 mr-2" />
+                    <Send className="h-4 w-4 mr-toolbar" />
                     {t('outboundDiagnostics.liveSend.sendTest', { defaultValue: 'Send test email' })}
                   </Button>
                 </div>
@@ -387,7 +387,7 @@ export function OutboundEmailDiagnosticsDialog({
             <div className="border-t pt-field space-y-block">
               <div className="flex flex-wrap items-center gap-toolbar">
                 <Button id="outbound-diagnostics-copy-bundle" variant="outline" size="sm" onClick={copySupportBundle}>
-                  <Copy className="h-4 w-4 mr-2" />
+                  <Copy className="h-4 w-4 mr-toolbar" />
                   {copied
                     ? t('outboundDiagnostics.actions.copied', { defaultValue: 'Copied' })
                     : t('outboundDiagnostics.copyReport', { defaultValue: 'Copy report' })}
@@ -398,7 +398,7 @@ export function OutboundEmailDiagnosticsDialog({
                   size="sm"
                   onClick={downloadSupportBundle}
                 >
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                   {t('outboundDiagnostics.downloadReport', { defaultValue: 'Download report' })}
                 </Button>
                 <span className="text-xs text-muted-foreground">
@@ -417,7 +417,7 @@ export function OutboundEmailDiagnosticsDialog({
               {copied && <p role="status" className="text-sm text-muted-foreground">{t('outboundDiagnostics.copyConfirmed', { defaultValue: 'Report copied to clipboard.' })}</p>}
               <details>
                 <summary className="cursor-pointer text-sm font-medium">{t('outboundDiagnostics.technicalDetails', { defaultValue: 'Technical details for support' })}</summary>
-                <pre className="mt-2 max-h-80 overflow-auto rounded bg-muted p-3 text-xs">{bundleJson}</pre>
+                <pre className="mt-head max-h-80 overflow-auto rounded bg-muted p-tile text-xs">{bundleJson}</pre>
               </details>
             </div>
           </div>

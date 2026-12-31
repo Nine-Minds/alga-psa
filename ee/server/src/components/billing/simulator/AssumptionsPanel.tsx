@@ -220,7 +220,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                         changed: changedCount,
                       })}
               </p>
-              <p className="mt-1">
+              <p className="mt-fact">
                 {t("contractSimulator.assumptions.prefillNextStep", {
                   defaultValue:
                     "Updated values are highlighted. Update the simulation to recalculate invoices.",
@@ -302,7 +302,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                   />
                 </div>
                 {flat === 0 && (
-                  <p className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-300">
+                  <p className="mt-help text-[11px] text-amber-700 dark:text-amber-300">
                     {t("contractSimulator.assumptions.zeroActivity", {
                       defaultValue:
                         "This service contributes nothing until assumed activity is greater than zero.",
@@ -310,7 +310,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                   </p>
                 )}
                 {prefillChange && (
-                  <p className="mt-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  <p className="mt-fact text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                     {t("contractSimulator.assumptions.prefillChange", {
                       defaultValue:
                         "Loaded value: {{before}} → {{after}} {{unit}} per service period",

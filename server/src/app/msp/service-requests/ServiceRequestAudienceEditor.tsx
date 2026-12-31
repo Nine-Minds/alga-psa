@@ -95,7 +95,7 @@ export function ServiceRequestAudienceEditor({ definitionId, initialAudience, re
     catch (cause) { setError(cause instanceof Error ? cause.message : tx('saveError', 'Could not save audience.')); }
   };
   return <div id="service-request-audience-editor" className="space-y-field">
-    {!editorShape ? <div className="space-y-2"><p>{tx('convertedReadOnly', 'This migrated audience is preserved as a read-only policy.')}</p><Button id="audience-replace" onClick={() => update({ join: 'or', clauses: [] })}>{tx('replace', 'Replace with a new audience')}</Button></div> : <>
+    {!editorShape ? <div className="space-y-head"><p>{tx('convertedReadOnly', 'This migrated audience is preserved as a read-only policy.')}</p><Button id="audience-replace" onClick={() => update({ join: 'or', clauses: [] })}>{tx('replace', 'Replace with a new audience')}</Button></div> : <>
       <RadioGroup id="service-request-audience-mode" name="service-request-audience-mode" value={selected ? 'selected' : 'everyone'} disabled={disabled} onChange={(mode) => update(mode === 'selected' ? { join: 'or', clauses: [] } : { join: 'and', clauses: [] })} options={[{ value: 'everyone', label: tx('everyone', 'Everyone') }, { value: 'selected', label: tx('scoped', 'Selected clients and client users') }]} />
       {selected && <div className="space-y-field">
         <ClientPicker id="audience-client-picker" searchClients={searchClientsForPicker} selectedClientId={null} excludeIds={clientIds} disabled={disabled} onSelect={(id) => { if (id) add(clause('client.id', [id])); }} />

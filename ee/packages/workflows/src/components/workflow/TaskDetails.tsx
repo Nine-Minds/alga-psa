@@ -248,7 +248,7 @@ export function TaskDetailsComponent({
             id="retry-load-task"
             variant="outline"
             onClick={fetchTaskDetails}
-            className="mt-2"
+            className="mt-head"
           >
             {t('taskDetails.retry', { defaultValue: 'Retry' })}
           </Button>
@@ -287,32 +287,32 @@ export function TaskDetailsComponent({
         <div className="grid grid-cols-2 gap-block mb-block">
           <div>
             <p className="text-sm text-gray-500">{t('taskDetails.fields.status', { defaultValue: 'Status' })}</p>
-            <div className="mt-1">{renderStatusBadge(task.status)}</div>
+            <div className="mt-fact">{renderStatusBadge(task.status)}</div>
           </div>
           <div>
             <p className="text-sm text-gray-500">{t('taskDetails.fields.priority', { defaultValue: 'Priority' })}</p>
-            <div className="mt-1">{renderPriorityBadge(task.priority)}</div>
+            <div className="mt-fact">{renderPriorityBadge(task.priority)}</div>
           </div>
           <div>
             <p className="text-sm text-gray-500">{t('taskDetails.fields.created', { defaultValue: 'Created' })}</p>
-            <p className="mt-1">{formatDate(task.createdAt)}</p>
+            <p className="mt-fact">{formatDate(task.createdAt)}</p>
           </div>
           {task.dueDate && (
             <div>
               <p className="text-sm text-gray-500">{t('taskDetails.fields.dueDate', { defaultValue: 'Due date' })}</p>
-              <p className="mt-1">{formatDate(task.dueDate)}</p>
+              <p className="mt-fact">{formatDate(task.dueDate)}</p>
             </div>
           )}
           {task.claimedBy && (
             <div>
               <p className="text-sm text-gray-500">{t('taskDetails.fields.claimedBy', { defaultValue: 'Claimed by' })}</p>
-              <p className="mt-1">{task.claimedBy === 'me' ? t('taskDetails.youPronoun', { defaultValue: 'You' }) : task.claimedBy}</p>
+              <p className="mt-fact">{task.claimedBy === 'me' ? t('taskDetails.youPronoun', { defaultValue: 'You' }) : task.claimedBy}</p>
             </div>
           )}
           {task.completedBy && (
             <div>
               <p className="text-sm text-gray-500">{t('taskDetails.fields.completedBy', { defaultValue: 'Completed by' })}</p>
-              <p className="mt-1">{task.completedBy === 'me' ? t('taskDetails.youPronoun', { defaultValue: 'You' }) : task.completedBy}</p>
+              <p className="mt-fact">{task.completedBy === 'me' ? t('taskDetails.youPronoun', { defaultValue: 'You' }) : task.completedBy}</p>
             </div>
           )}
         </div>
