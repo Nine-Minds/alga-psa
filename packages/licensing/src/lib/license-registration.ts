@@ -66,6 +66,20 @@ export function licenseTenantMismatch(
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
 /**
+ * The parsed JSON body, or undefined when it is absent or not JSON. A connection
+ * that drops mid-body throws instead: that is a transport failure for the caller
+ * to report or retry, not an answer from the service.
+ */
+export async function readRegisterBody(response: Pick<Response, 'json'>): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
+/**
  * Interpret a `/register` HTTP response. `body` is the parsed JSON (or undefined
  * when absent/unreadable); it is never trusted to be well-formed. Only an
  * `activated` result may be written to `license_state`.
@@ -103,8 +117,33 @@ export function interpretRegisterResponse(
   return { kind: 'activated', licenseToken, applianceCredential, checkInUrl, claims, edition: text(b.edition), tenantId };
 }
 
+export type SubscriptionColumns = Pick<
+  LicenseStateRow,
+  | 'subscription_state'
+  | 'subscription_cancels_at'
+  | 'subscription_resubscribe_url'
+  | 'subscription_context_updated_at'
+  | 'subscription_next_retry_at'
+  | 'subscription_update_payment_url'
+  | 'subscription_end_reason'
+>;
+
+/** No known subscription event. */
+export const NO_SUBSCRIPTION_CONTEXT: SubscriptionColumns = {
+  subscription_state: null,
+  subscription_cancels_at: null,
+  subscription_resubscribe_url: null,
+  subscription_context_updated_at: null,
+  subscription_next_retry_at: null,
+  subscription_update_payment_url: null,
+  subscription_end_reason: null,
+};
+
 /**
- * The `license_state` columns a redeemed code writes. The credential is stored
+ * The `license_state` columns a redeemed code writes. The stored subscription
+ * context describes the registration being replaced (a cancellation there would
+ * read as one here), so it is cleared; the next check-in reports this one's.
+ * The credential is stored
  * in plaintext: high-entropy random bytes in an access-controlled DB, needed as
  * is by the daily check-in.
  */
@@ -112,14 +151,31 @@ export function registrationStateUpdate(
   activated: Extract<RegisterResult, { kind: 'activated' }>,
   applianceId: string,
   now: Date = new Date(),
-): Pick<LicenseStateRow, 'license_token' | 'appliance_id' | 'check_in_url' | 'appliance_credential' | 'last_checkin_at'> {
+): Pick<LicenseStateRow, 'license_token' | 'appliance_id' | 'check_in_url' | 'appliance_credential' | 'last_checkin_at'> & SubscriptionColumns {
   return {
+    ...NO_SUBSCRIPTION_CONTEXT,
     license_token: activated.licenseToken,
     appliance_id: applianceId,
     check_in_url: activated.checkInUrl,
     appliance_credential: activated.applianceCredential,
     last_checkin_at: now,
   };
+}
+
+/**
+ * The `license_state` columns a pasted license key writes. The subscription
+ * context is cleared only when the key replaces another tenant's license: this
+ * registration's own cancellation still holds with a new key.
+ */
+export function licenseKeyStateUpdate(
+  licenseToken: string,
+  storedToken: string | null | undefined,
+  expectedTenantId: string | null | undefined,
+): Pick<LicenseStateRow, 'license_token'> & Partial<SubscriptionColumns> {
+  const stored = storedToken ? verifyLicense(storedToken) : null;
+  const storedAud = stored && (isLicenseVerifyFailure(stored) ? stored.aud : stored.claims.aud);
+  const replacesForeign = licenseTenantMismatch({ aud: storedAud ?? undefined }, expectedTenantId);
+  return { ...(replacesForeign ? NO_SUBSCRIPTION_CONTEXT : {}), license_token: licenseToken };
 }
 
 /** Stable code for a refusal: the UI and the host console map their text by it. */

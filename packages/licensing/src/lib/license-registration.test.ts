@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   interpretRegisterResponse,
+  licenseKeyStateUpdate,
   licenseTenantMismatch,
+  readRegisterBody,
   registerFailureCode,
   registerFailureMessage,
   registrationStateUpdate,
@@ -90,14 +92,37 @@ describe('registration helpers', () => {
     expect(licenseTenantMismatch({ aud: OTHER }, null)).toBe(false);
   });
 
-  it('maps an activation to the license_state columns', () => {
+  const NO_SUBSCRIPTION = {
+    subscription_state: null, subscription_cancels_at: null, subscription_resubscribe_url: null, subscription_context_updated_at: null,
+    subscription_next_retry_at: null, subscription_update_payment_url: null, subscription_end_reason: null,
+  };
+
+  it('maps an activation to the license_state columns, dropping the previous subscription', () => {
     const result = interpretRegisterResponse(200, activation({ aud: OWN }), OWN);
     if (result.kind !== 'activated') throw new Error(result.kind);
     const now = new Date();
     expect(registrationStateUpdate(result, 'appliance-1', now)).toEqual({
       license_token: result.licenseToken, appliance_id: 'appliance-1', appliance_credential: 'credential',
-      check_in_url: 'https://license.example/check-in', last_checkin_at: now,
+      check_in_url: 'https://license.example/check-in', last_checkin_at: now, ...NO_SUBSCRIPTION,
     });
+  });
+
+  it.each([
+    ['a valid license of another tenant', () => signTestLicense({ aud: OTHER }), true],
+    ['an expired license of another tenant', () => signTestLicense({ aud: OTHER, exp: 1 }), true],
+    ['a license of this tenant', () => signTestLicense({ aud: OWN }), false],
+    ['an unbound license', () => signTestLicense(), false],
+    ['no license', () => null, false],
+  ])('a pasted key replacing %s drops the subscription only when it was foreign', (_name, stored, drops) => {
+    expect(licenseKeyStateUpdate('new-key', stored(), OWN)).toEqual({ license_token: 'new-key', ...(drops ? NO_SUBSCRIPTION : {}) });
+  });
+
+  it('separates a body that is not JSON from a dropped connection', async () => {
+    await expect(readRegisterBody(new Response('{"code":"x"}'))).resolves.toEqual({ code: 'x' });
+    await expect(readRegisterBody(new Response('<html>'))).resolves.toBeUndefined();
+    await expect(readRegisterBody(new Response(''))).resolves.toBeUndefined();
+    const dropped = new ReadableStream({ start: (controller) => controller.error(new TypeError('terminated')) });
+    await expect(readRegisterBody(new Response(dropped))).rejects.toThrow('terminated');
   });
 
   it.each<[RegisterFailure, string, RegExp]>([

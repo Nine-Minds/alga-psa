@@ -2,7 +2,9 @@ import { ApplicationFailure } from '@temporalio/activity';
 import { getAdminConnection } from '@alga-psa/db/admin.js';
 import {
   interpretRegisterResponse,
+  licenseKeyStateUpdate,
   licenseTenantMismatch,
+  readRegisterBody,
   registerFailureCode,
   registerFailureMessage,
   registrationStateUpdate,
@@ -64,7 +66,7 @@ export async function applianceLicenseRedeemActivity(input: { claimCode: string 
       appliance_id: applianceId, tenant_id: tenantId,
     }),
   });
-  const body: unknown = await response.json().catch(() => undefined);
+  const body = await readRegisterBody(response); // Throws when the connection drops: Temporal retries.
   // Shared with the License page action: only `activated` may be stored.
   const result = interpretRegisterResponse(response.status, body, tenantId);
   // Transient: Temporal retries. Every refusal is final for this code.
@@ -89,6 +91,8 @@ export async function applianceLicenseApplyActivity(input: { licenseKey: string 
   if (!verified.valid) fail(`License is invalid: ${verified.reason}`, 'invalid_license');
   if (verified.claims.exp * 1000 <= Date.now()) fail('License has expired', 'expired_license');
   if (licenseTenantMismatch(verified.claims, tenantId)) fail('License belongs to a different tenant', 'tenant_mismatch');
-  await knex('license_state').where({ id: row.id }).update({ license_token: token, updated_at: knex.fn.now() });
+  await knex('license_state').where({ id: row.id }).update({
+    ...licenseKeyStateUpdate(token, row.license_token, tenantId), updated_at: knex.fn.now(),
+  });
   return { edition: verified.claims.tier, expiresAt: new Date(verified.claims.exp * 1000).toISOString() };
 }

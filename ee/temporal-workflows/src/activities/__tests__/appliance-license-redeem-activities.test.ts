@@ -64,6 +64,15 @@ function mockFetch(status: number, body?: unknown) {
   return { sentTenant: () => JSON.parse(fn.mock.calls[0][1].body).tenant_id };
 }
 
+/** What the other registration's check-ins left behind: its subscription was cancelled. */
+const FOREIGN_CANCELLATION = {
+  subscription_state: 'cancelled', subscription_cancels_at: new Date(),
+  subscription_resubscribe_url: 'https://portal.example/other', subscription_context_updated_at: new Date(),
+};
+const NO_CANCELLATION = {
+  subscription_state: null, subscription_cancels_at: null, subscription_resubscribe_url: null, subscription_context_updated_at: null,
+};
+
 /** Runs an activity that must refuse for good, having written nothing. */
 async function refusal(run: () => Promise<unknown>): Promise<ApplicationFailure> {
   const before = structuredClone(db.row);
@@ -88,7 +97,7 @@ afterEach(() => {
 
 describe('applianceLicenseRedeemActivity', () => {
   it('replaces a stored license for another tenant with the correct one', async () => {
-    db.row!.license_token = signTestLicense({ aud: FOREIGN });
+    db.row = { ...db.row, ...FOREIGN_CANCELLATION, license_token: signTestLicense({ aud: FOREIGN }) };
     const body = activation(OWN);
     const { sentTenant } = mockFetch(200, body);
 
@@ -97,7 +106,7 @@ describe('applianceLicenseRedeemActivity', () => {
       checkInUrl: body.check_in_url, applianceId: 'appliance-1',
     });
     expect(sentTenant()).toBe(OWN);
-    expect(db.row).toMatchObject({ license_token: body.first_jwt, appliance_credential: 'new-credential', check_in_url: body.check_in_url });
+    expect(db.row).toMatchObject({ license_token: body.first_jwt, appliance_credential: 'new-credential', check_in_url: body.check_in_url, ...NO_CANCELLATION });
   });
 
   it.each([
@@ -130,6 +139,15 @@ describe('applianceLicenseRedeemActivity', () => {
     expect(error.message).toMatch(/HTTP 503/);
     expect(db.writes).toBe(0);
   });
+
+  it('leaves a connection that drops mid-response retryable', async () => {
+    const dropped = new ReadableStream({ start: (controller) => controller.error(new TypeError('terminated')) });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(dropped)));
+    const error = await applianceLicenseRedeemActivity({ claimCode: 'code' }).catch((err) => err);
+    expect(error).not.toBeInstanceOf(ApplicationFailure);
+    expect(error.message).toBe('terminated');
+    expect(db.writes).toBe(0);
+  });
 });
 
 describe('installation tenant', () => {
@@ -156,10 +174,10 @@ describe('installation tenant', () => {
 
 describe('applianceLicenseApplyActivity', () => {
   it('accepts this installation’s key while a foreign license is stored', async () => {
-    db.row!.license_token = signTestLicense({ aud: FOREIGN });
+    db.row = { ...db.row, ...FOREIGN_CANCELLATION, license_token: signTestLicense({ aud: FOREIGN }) };
     const key = signTestLicense({ aud: OWN });
     await expect(applianceLicenseApplyActivity({ licenseKey: key })).resolves.toMatchObject({ edition: 'pro' });
-    expect(db.row!.license_token).toBe(key);
+    expect(db.row).toMatchObject({ license_token: key, ...NO_CANCELLATION });
   });
 
   it('refuses another key for the foreign tenant that is stored', async () => {
