@@ -158,8 +158,8 @@
       "snapshotSyncFailed": "Falha na sincronização do snapshot",
       "contentSaveSuccess": "Conteúdo do artigo salvo",
       "contentSaveError": "Falha ao salvar o conteúdo do artigo",
-      "contentConflict": "Outra pessoa guardou uma versão mais recente deste artigo. O seu texto foi mantido no editor e não foi guardado.",
-      "contentNotSyncedYet": "As suas últimas alterações ainda não foram guardadas. Tente novamente quando a ligação for restabelecida."
+      "contentConflict": "Outra pessoa salvou uma versão mais recente deste artigo. Seu texto foi mantido no editor e não foi salvo.",
+      "contentNotSyncedYet": "Suas últimas alterações ainda não foram salvas. Tente novamente quando a conexão for restabelecida."
     },
     "dialogs": {
       "delete": {
