@@ -200,9 +200,13 @@ vi.mock('@alga-psa/ui', () => ({
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogFooter: ({ children }: any) => <div>{children}</div>,
-  Dialog: ({ children, footer, id, isOpen }: any) => id === 'busy-entry-dialog' && isOpen === false
-    ? null
-    : <div>{children}{id === 'busy-entry-dialog' ? footer : null}</div>,
+  Dialog: ({ children, footer, isOpen, onClose }: any) => isOpen ? (
+    <div>
+      {children}
+      {footer}
+      <button type="button" aria-label="Close" onClick={onClose} />
+    </div>
+  ) : null,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({

@@ -85,20 +85,6 @@ vi.mock('@alga-psa/ui/components/TextArea', () => ({
   TextArea: (props: any) => <textarea {...props} />,
 }));
 
-vi.mock('@alga-psa/ui/components/Switch', () => ({
-  Switch: ({ id, checked, onCheckedChange, label }: any) => (
-    <label htmlFor={id}>
-      {label}
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onCheckedChange(event.target.checked)}
-      />
-    </label>
-  ),
-}));
-
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: any) => <div>{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
@@ -233,7 +219,7 @@ describe('EntryPopup Teams UI', () => {
       />
     );
 
-    const toggle = await screen.findByLabelText('Generate Microsoft Teams meeting link');
+    const toggle = await screen.findByRole('switch', { name: 'Generate Microsoft Teams meeting link' });
     expect(toggle).toBeChecked();
   });
 

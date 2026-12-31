@@ -187,7 +187,7 @@ vi.mock('@alga-psa/ui', () => ({
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogFooter: ({ children }: any) => <div>{children}</div>,
-  Dialog: ({ children }: any) => <div>{children}</div>,
+  Dialog: ({ children, footer, isOpen }: any) => isOpen ? <div>{children}{footer}</div> : null,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({

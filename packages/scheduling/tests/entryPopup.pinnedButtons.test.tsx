@@ -11,6 +11,8 @@ vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: () => ({ enabled: true, loading: false, error: null }),
 }));
 
+vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
+
 vi.mock('@alga-psa/scheduling/actions', () => ({
   getScheduleEntryTeamsMeeting: vi.fn().mockResolvedValue({ success: true, data: null }),
   approveAppointmentRequest: vi.fn(),
@@ -58,11 +60,18 @@ const popup = (isInDrawer: boolean) => (
 );
 
 describe('EntryPopup button row', () => {
-  it.each([
-    ['a dialog', () => popup(false)],
-    ['a drawer', () => <Drawer isOpen onClose={() => {}}>{popup(true)}</Drawer>],
-  ])('is pinned to the bottom edge in %s', (_overlay, element) => {
-    render(element());
+  it('pins the dialog footer outside the scrolling form', () => {
+    render(popup(false));
+    const save = screen.getByRole('button', { name: /save/i }) as HTMLButtonElement;
+    const body = save.form?.closest('.overflow-y-auto');
+    expect(body).toBeTruthy();
+    const footer = body?.nextElementSibling;
+    expect(footer).toHaveClass('flex-shrink-0', 'border-t', 'px-dialog-x');
+    expect(footer).toContainElement(save);
+  });
+
+  it('sticks to the bottom edge inside the drawer', () => {
+    render(<Drawer isOpen onClose={() => {}}>{popup(true)}</Drawer>);
     const row = screen.getByRole('button', { name: /save/i }).closest('.sticky');
     expect(row?.className.split(/\s+/)).toEqual(
       expect.arrayContaining(['-bottom-dialog-y', '-mx-dialog-x', 'border-t', 'px-dialog-x']),
