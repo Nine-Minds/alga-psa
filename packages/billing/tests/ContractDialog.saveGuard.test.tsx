@@ -199,7 +199,7 @@ describe('ContractDialog save guard', () => {
     // The form is complete, so the refusal is not a list of missing fields, and
     // it is scrolled to: it shows above the presets that usually cause it.
     expect(screen.queryByText('Please fill in the required fields:')).toBeNull();
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
 
     fireEvent.submit(form);
     await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(2));
