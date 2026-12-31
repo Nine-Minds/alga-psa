@@ -52,6 +52,7 @@ export function CampaignDialog({
   const [status, setStatus] = useState<MarketingCampaignStatus>('draft');
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
+  const submitting = React.useRef(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -68,7 +69,8 @@ export function CampaignDialog({
   const valid = name.trim().length > 0;
 
   const submit = async () => {
-    if (!valid) return;
+    if (submitting.current || !valid) return;
+    submitting.current = true;
     setSaving(true);
     const payload = {
       name: name.trim(),
@@ -91,6 +93,7 @@ export function CampaignDialog({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
