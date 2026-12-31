@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -42,25 +42,16 @@ export const SkipServicePeriodDialog: React.FC<SkipServicePeriodDialogProps> = (
       })}
       className="max-w-md"
       footer={(
-        <div className="flex justify-end space-x-2">
-          <Button
-            id="cancel-skip-period-button"
-            variant="outline"
-            onClick={onClose}
-            disabled={isSubmitting}
-          >
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="confirm-skip-period-button"
-            onClick={onConfirm}
-            disabled={isSubmitting}
-          >
-            {isSubmitting
-              ? t('automaticInvoices.skip.confirming', { defaultValue: 'Skipping…' })
-              : t('automaticInvoices.skip.confirmAction', { defaultValue: 'Skip period' })}
-          </Button>
-        </div>
+        <FormActions
+          id="skip-period"
+          cancelId="cancel-skip-period-button"
+          saveId="confirm-skip-period-button"
+          mode="edit"
+          saveLabel={t('automaticInvoices.skip.confirmAction', { defaultValue: 'Skip period' })}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          onSave={onConfirm}
+        />
       )}
     >
       <DialogContent>

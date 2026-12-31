@@ -742,8 +742,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                                     key={`${row.record.recordId}:skip`}
                                     id={`skip-service-period-${row.record.recordId}`}
                                     variant="outline"
-                                    size="sm"
-                                    className="h-7 text-xs"
+                                    size="xs"
                                     disabled={mutatingRecordId !== null}
                                     onClick={() => openSkipDialog(row)}
                                   >
@@ -764,8 +763,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                                     key={`${row.record.recordId}:restore`}
                                     id={`restore-service-period-${row.record.recordId}`}
                                     variant="outline"
-                                    size="sm"
-                                    className="h-7 text-xs"
+                                    size="xs"
                                     disabled={mutatingRecordId !== null}
                                     onClick={() => {
                                       startTransition(() => {
