@@ -21,6 +21,8 @@ import { prepareTicketFieldPatch } from '@alga-psa/shared/lib/tickets/boardField
 import { assertTaskEditAllowed } from '@alga-psa/projects/lib/projectTaskWriteAuthorization';
 import { moveProjectTaskStatus, updateProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { publishTicketUpdate } from '@alga-psa/event-bus/ticket-live-updates';
+import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
+import { assertCanModifyScheduleEntry } from './scheduleEntryWriteAccess';
 
 function formatLiveUpdateDisplayName(user: any): string {
   return `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.username || 'Workflow';
@@ -36,6 +38,29 @@ async function editProjectTask(
 ): Promise<void> {
   await assertTaskEditAllowed(trx, tenant, user, taskId, patch);
   await updateProjectTask(trx, tenant, { userId: user.user_id }, { taskId, patch });
+}
+
+/**
+ * Status and assignment changes to a schedule entry, under the schedule's mutation rules. The
+ * entry is looked up by the exact id the caller then writes, so a virtual occurrence id never
+ * reaches its series master.
+ */
+async function assertScheduleEntryEditAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  entryId: string,
+  proposed?: { assigned_user_ids?: string[] }
+): Promise<void> {
+  const existingEntry = await ScheduleEntry.get(trx, tenant, entryId);
+  if (!existingEntry) {
+    throw new Error(`Schedule entry not found: ${entryId}`);
+  }
+  await assertCanModifyScheduleEntry(trx, tenant, user, existingEntry, {
+    action: 'update',
+    denied: 'Permission denied: cannot modify this schedule entry',
+    proposed,
+  });
 }
 
 /**
@@ -63,6 +88,7 @@ export const updateActivityStatus = withAuth(async (
 
       switch (activityType) {
         case ActivityType.SCHEDULE:
+          await assertScheduleEntryEditAllowed(trx, tenant, user as IUserWithRoles, activityId);
           await tenantScopedTable("schedule_entries")
             .where("entry_id", activityId)
             .update({ status: newStatus, updated_at: new Date() });
@@ -205,6 +231,7 @@ export const updateActivityStatusById = withAuth(async (
           });
 
         case ActivityType.SCHEDULE:
+          await assertScheduleEntryEditAllowed(trx, tenant, user as IUserWithRoles, activityId);
           return await tenantScopedTable("schedule_entries")
             .where("entry_id", activityId)
             .update({ status: statusId, updated_at: new Date() });
@@ -617,13 +644,9 @@ export const reassignActivity = withAuth(async (
       switch (activityType) {
         case ActivityType.SCHEDULE:
           // For schedule entries, we need to update the assigned_user_ids array
-          const scheduleEntry = await tenantScopedTable("schedule_entries")
-            .where("entry_id", activityId)
-            .first();
-            
-          if (!scheduleEntry) {
-            throw new Error(`Schedule entry not found: ${activityId}`);
-          }
+          await assertScheduleEntryEditAllowed(trx, tenant, user as IUserWithRoles, activityId, {
+            assigned_user_ids: [newAssigneeId],
+          });
           
           // Replace the assigned users with the new assignee
           await tenantScopedTable("schedule_entries")

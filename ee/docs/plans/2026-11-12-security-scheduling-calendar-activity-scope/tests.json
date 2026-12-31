@@ -182,5 +182,14 @@
       "F004",
       "F016"
     ]
+  },
+  {
+    "id": "T022",
+    "description": "DB-backed integration (scheduleReadAndMutationScope): updateActivityStatus, updateActivityStatusById and reassignActivity on a schedule entry are refused, row and assignees unchanged, for a user with no schedule permissions and for a user_schedule:update holder on a colleague's private entry, and for a sole assignee of an entry whose ticket is out of scope; the sole assignee can still change status with no schedule permissions; non-assignees need user_schedule:read and update; reassignActivity refuses adding an assignee the caller cannot assign; a virtual occurrence id never writes the series master.",
+    "implemented": true,
+    "featureIds": [
+      "F016",
+      "F017"
+    ]
   }
 ]

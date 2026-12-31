@@ -24,7 +24,7 @@ import {
 } from "@alga-psa/types";
 import { hasPermission } from "@alga-psa/auth";
 import { projectStoredScheduleEntryForViewer } from "@alga-psa/scheduling/lib/scheduleReadPipeline";
-import { authorizeScheduleEntryMutation } from "@alga-psa/scheduling/lib/scheduleMutationAuthorization";
+import { assertCanModifyScheduleEntry } from "./scheduleEntryWriteAccess";
 
 export interface CreateAdHocActivityInput {
   title: string;
@@ -116,12 +116,7 @@ async function loadAdHocEntryForViewer(
   return shown;
 }
 
-/**
- * Ensure the caller may change the given ad-hoc entry, using the shared schedule mutation
- * rules. Only user_schedule:update grants edit on other users' entries (read_all does not).
- * An assignee needs no schedule permission for their own item; anyone else needs at least
- * user_schedule:read, the floor `updateScheduleEntry` applies.
- */
+/** Ensure the caller may change the given ad-hoc entry. Call inside the writing transaction. */
 async function assertCanModifyAdHoc(
   trx: Knex.Transaction,
   tenant: string,
@@ -130,25 +125,10 @@ async function assertCanModifyAdHoc(
   action: "update" | "delete"
 ): Promise<void> {
   const existingEntry = await loadStoredAdHocEntry(trx, tenant, entryId);
-  const denied = `Permission denied: cannot ${action === "delete" ? "delete" : "modify"} this ad-hoc item`;
-
-  const isAssignee = existingEntry.assigned_user_ids.includes(user.user_id);
-  if (!isAssignee && !(await hasPermission(user, "user_schedule", "read", trx))) {
-    throw new Error(denied);
-  }
-
-  const authorization = await authorizeScheduleEntryMutation(trx, {
-    tenant,
-    entryId,
+  await assertCanModifyScheduleEntry(trx, tenant, user, existingEntry, {
     action,
-    principal: user,
-    canViewAll: await hasPermission(user, "user_schedule", "update", trx),
-    existingEntry,
+    denied: `Permission denied: cannot ${action === "delete" ? "delete" : "modify"} this ad-hoc item`,
   });
-  if (!authorization.allowed) {
-    // The route picks the HTTP status from the message, so don't pass the authorizer's wording on.
-    throw new Error(denied);
-  }
 }
 
 /**

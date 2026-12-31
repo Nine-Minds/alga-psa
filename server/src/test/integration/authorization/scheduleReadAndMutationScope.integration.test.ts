@@ -9,6 +9,7 @@ import {
   publishBundleRevision,
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
+import { ActivityType } from '@alga-psa/types';
 import { STARTER_AUTHORIZATION_BUNDLES } from '@alga-psa/authorization/bundles/starterBundles';
 import {
   createScheduleEntryReadScope,
@@ -50,6 +51,8 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
     hasPermission: vi.fn(async () => true),
   };
 });
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -826,6 +829,116 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
       );
       expect(occurrence.success).toBe(true);
       expect(occurrence.entry.title).toBe('Occurrence Update');
+    });
+  });
+
+  describe('T022: activity status and assignment actions follow the schedule mutation rules', () => {
+    type Action = 'updateActivityStatus' | 'updateActivityStatusById' | 'reassignActivity';
+    const STATUS_ACTIONS = ['updateActivityStatus', 'updateActivityStatusById'] as const;
+    const ALL_ACTIONS: Action[] = [...STATUS_ACTIONS, 'reassignActivity'];
+
+    async function run(action: Action, entryId: string, value: string) {
+      const actions = await import('../../../../../packages/user-activities/src/actions/activityStatusActions');
+      return actions[action](entryId, ActivityType.SCHEDULE, value);
+    }
+
+    /** In a savepoint, so a database error from the action cannot abort the test's transaction. */
+    async function attempt(action: Action, entryId: string, value = action === 'reassignActivity' ? otherUser : 'closed') {
+      try {
+        return await ctx.db.transaction(async (savepoint: any) => {
+          harness.db = savepoint;
+          return run(action, entryId, value);
+        });
+      } finally {
+        harness.db = ctx.db;
+      }
+    }
+
+    async function snapshot(entryId: string) {
+      return {
+        row: await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: entryId }).first(),
+        assignees: await ctx.db('schedule_entry_assignees')
+          .where({ tenant: ctx.tenantId, entry_id: entryId })
+          .pluck('user_id'),
+      };
+    }
+
+    async function grantSchedule(...granted: Array<'read' | 'update'>) {
+      const { hasPermission } = await import('@alga-psa/auth');
+      vi.mocked(hasPermission).mockImplementation(async (_user: any, resource: string, action: string) =>
+        resource !== 'user_schedule' || (granted as string[]).includes(action));
+    }
+
+    async function colleaguePrivateEntry(): Promise<string> {
+      const entryId = await seedEntry({ title: 'Colleague Private', assignees: [colleague] });
+      await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: entryId }).update({ is_private: true });
+      return entryId;
+    }
+
+    const DENIED_CALLERS = {
+      'a user with no schedule permissions, on a private entry of a colleague': async () => {
+        await grantSchedule();
+        return colleaguePrivateEntry();
+      },
+      'a user_schedule:update holder, on a private entry of a colleague': async () => {
+        await grantSchedule('read', 'update');
+        return colleaguePrivateEntry();
+      },
+      'the sole assignee, on an entry for a ticket outside their read scope': async () => {
+        const ticket = await seedTicket({ title: 'Out Of Scope Ticket', clientId: clientB });
+        const entryId = await seedEntry({
+          title: 'Masked Own Entry', workItemType: 'ticket', workItemId: ticket, assignees: [ctx.userId],
+        });
+        await assignBundle({
+          rules: [{ resourceType: 'ticket', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } }],
+        });
+        return entryId;
+      },
+    };
+
+    describe.each(ALL_ACTIONS)('%s', (action) => {
+      it.each(Object.keys(DENIED_CALLERS) as Array<keyof typeof DENIED_CALLERS>)('refuses %s', async (caller) => {
+        const entryId = await DENIED_CALLERS[caller]();
+        const before = await snapshot(entryId);
+        await expect(attempt(action, entryId)).rejects.toThrow(/Permission denied/i);
+        expect(await snapshot(entryId)).toEqual(before);
+      });
+    });
+
+    it.each(STATUS_ACTIONS)('%s lets the sole assignee change their own entry without schedule permissions', async (action) => {
+      const entryId = await seedEntry({ title: 'Own Entry', assignees: [ctx.userId] });
+      await grantSchedule();
+      await expect(run(action, entryId, 'closed')).resolves.toBe(true);
+      expect((await snapshot(entryId)).row.status).toBe('closed');
+    });
+
+    it.each(STATUS_ACTIONS)('%s applies the user_schedule:read floor and the update permission to non-assignees', async (action) => {
+      const entryId = await seedEntry({ title: 'Colleague Entry', assignees: [colleague] });
+      await grantSchedule('update');
+      await expect(attempt(action, entryId)).rejects.toThrow(/Permission denied/i);
+      await grantSchedule('read', 'update');
+      await expect(run(action, entryId, 'closed')).resolves.toBe(true);
+      expect((await snapshot(entryId)).row.status).toBe('closed');
+    });
+
+    it('reassignActivity refuses to add an assignee whose calendar the caller cannot edit', async () => {
+      const entryId = await seedEntry({ title: 'Own Entry To Hand Over', assignees: [ctx.userId] });
+      await grantSchedule('read');
+      const before = await snapshot(entryId);
+      await expect(attempt('reassignActivity', entryId)).rejects.toThrow(/Permission denied/i);
+      expect(await snapshot(entryId)).toEqual(before);
+    });
+
+    it.each(ALL_ACTIONS)('%s never writes the series master for a virtual occurrence id', async (action) => {
+      const masterId = await seedEntry({
+        title: 'Own Series',
+        assignees: [ctx.userId],
+        isRecurring: true,
+        recurrencePattern: { frequency: 'daily', interval: 1, count: 3, exceptions: [] },
+      });
+      const before = await snapshot(masterId);
+      await expect(attempt(action, `${masterId}_${day.getTime()}`)).rejects.toThrow();
+      expect(await snapshot(masterId)).toEqual(before);
     });
   });
 });

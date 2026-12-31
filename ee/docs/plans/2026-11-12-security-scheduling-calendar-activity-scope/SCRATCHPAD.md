@@ -108,9 +108,12 @@ Legend: PRESENT = the described defect is still in the code; PARTIAL = partly mi
 - `actions/adHocActivityCore.ts` (`updateAdHocActivityForApi`, `setAdHocActivityDoneForApi`, `deleteAdHocActivityForApi`, behind the `withAuth` wrappers and `/api/v1/activities/ad-hoc/*`): **Gap found & fixed**. Now routed through `authorizeScheduleEntryMutation` in the write transaction. `canViewAll` is `user_schedule:update` for writes and `update || read_all` for reads. The `user_schedule:read` floor applies to non-assignees only, so an assignee keeps their own item without it.
 - `getAdHocActivityForApi`, `getAdHocActivityAsActivityForApi`: **Gap found & fixed**. Both go through `projectStoredScheduleEntryForViewer`; the second now takes the viewer.
 - Behaviour: a co-assignee on a shared ad-hoc item no longer edits it just by being assigned (the shared rule gives automatic edit to a sole assignee only). A calendar editor with `user_schedule:read` can now change a colleague's non-private ad-hoc item, as on the schedule.
+- `actions/activityStatusActions.ts` (`updateActivityStatus`, `updateActivityStatusById`, `reassignActivity`, `ActivityType.SCHEDULE` branches): **Gap found & fixed**. Each authorizes in the write transaction with the same rule as the ad-hoc writes (`actions/scheduleEntryWriteAccess.ts`, not a `'use server'` module); `reassignActivity` also proposes the new assignee. The entry is looked up by the exact id written, so a virtual occurrence id does not reach the series master.
 
-### Open gaps found, not fixed here
-- `packages/user-activities/src/actions/activityStatusActions.ts`: `updateActivityStatus`, `updateActivityStatusById` and `reassignActivity` write `schedule_entries` by id for `ActivityType.SCHEDULE` with no schedule authorization. (`reassignActivity` also writes an `assigned_user_ids` column that lives in `schedule_entry_assignees`.)
+### Known bug, not fixed here
+- `reassignActivity` on a schedule entry writes `schedule_entries.assigned_user_ids`, a column that does not exist (assignees are in `schedule_entry_assignees`). An authorized call still fails.
+
+### Open gap found, not fixed here (recommended follow-up)
 - `server/src/lib/api/services/TimeSheetService.ts`: REST `updateScheduleEntry` / `deleteScheduleEntry` apply calendar access and the private rule but not the stored work-item read scope.
 
 ### Write target

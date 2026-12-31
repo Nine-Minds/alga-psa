@@ -18,6 +18,8 @@ work item pickers and time sheets.
   meant for.
 - To-do items added from My Activities now follow the same rules as the schedule. You can't
   read or change someone else's private item.
+- Changing the status of a schedule entry from My Activities follows the schedule's rules
+  too.
 - Permission to view everyone's schedule no longer lets you edit, complete or delete another
   person's to-do item. That takes permission to edit schedules, or edit access to their
   calendar.
