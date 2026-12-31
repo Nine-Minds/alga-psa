@@ -231,6 +231,10 @@ const Drawer = ({
 };
 
 export interface DrawerHeaderProps {
+  /** `BackNav` to the panel's own list, before the title. */
+  back?: React.ReactNode;
+  /** The record's logo or photo, before the title. */
+  media?: React.ReactNode;
   title: React.ReactNode;
   /** Status beside the title. */
   badges?: React.ReactNode;
@@ -244,7 +248,7 @@ export interface DrawerHeaderProps {
  * which stays while the panel scrolls. Anywhere else, such as the same form on a page, it is a
  * plain heading row.
  */
-export const DrawerHeader = ({ title, badges, actions, id }: DrawerHeaderProps): React.ReactElement | null => {
+export const DrawerHeader = ({ back, media, title, badges, actions, id }: DrawerHeaderProps): React.ReactElement | null => {
   const bar = React.useContext(DrawerBarContext);
   const register = bar?.register;
   React.useLayoutEffect(() => register?.(), [register]);
@@ -252,6 +256,8 @@ export const DrawerHeader = ({ title, badges, actions, id }: DrawerHeaderProps):
   const row = (
     <div className={`flex flex-wrap items-center justify-between gap-x-toolbar gap-y-label ${bar ? '' : 'mb-head'}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-toolbar gap-y-label">
+        {back}
+        {media}
         <h2 id={id} className={`${OVERLAY_TITLE} min-w-0`}>{title}</h2>
         {badges}
       </div>

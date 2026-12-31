@@ -48,6 +48,8 @@ export const BACK_TO_KEYS = [
   'taxRates',
   'quickBooksSettings',
   'serviceRequests',
+  'serviceRequest',
+  'surveyTemplates',
   'myRequests',
   'knowledgeBase',
   'articles',

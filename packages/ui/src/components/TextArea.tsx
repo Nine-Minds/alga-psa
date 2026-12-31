@@ -140,7 +140,7 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
   };
 
   return (
-    <div className={cn('mb-field px-0.5', wrapperClassName)}>
+    <div className={cn('px-0.5', wrapperClassName)}>
       {label && (
         <label
           htmlFor={finalAutomationProps.id}
