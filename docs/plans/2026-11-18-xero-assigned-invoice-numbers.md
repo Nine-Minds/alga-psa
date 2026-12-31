@@ -250,7 +250,7 @@ All of these go into the repo's existing test layout.
 
 ## Files to change (for the implementation step)
 
-- `server/migrations/<ts>_add_invoice_number_source.cjs` (new)
+- `server/migrations/20261231140000_add_invoice_number_source.cjs` (new)
 - `packages/integrations/src/lib/xero/xeroInvoiceNumberingSettings.ts` (new)
 - `packages/integrations/src/lib/xero/xeroClientService.ts`: `findInvoicesByReference`, the `Idempotency-Key` option
 - `packages/integrations/src/actions/integrations/xeroActions.ts` and `actions/index.ts`: get/set actions

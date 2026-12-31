@@ -9,7 +9,7 @@
  *
  * Citus-safe: a constant DEFAULT with NOT NULL is a metadata-only add on the
  * distributed table. The CHECK constraint is added NOT VALID (no scan under
- * the ACCESS EXCLUSIVE lock) and validated by 20261224100100; both steps are
+ * the ACCESS EXCLUSIVE lock) and validated by 20261231140100; both steps are
  * idempotent so a re-run is harmless.
  *
  * @param {import('knex').Knex} knex
