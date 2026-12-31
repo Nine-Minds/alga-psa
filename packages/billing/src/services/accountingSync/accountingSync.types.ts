@@ -116,7 +116,7 @@ export interface AdjustmentSyncWork {
   step: 'correction' | 'cash_note_refund' | 'credit_application' | 'credit_restoration';
   /** Stable identity within the step, retained from the financial ledger. */
   reference: string;
-  state: 'waiting' | 'blocked' | 'ready';
+  state: 'waiting' | 'blocked' | 'ready' | 'review';
   reason?: string;
   remoteIds?: Record<string, string>;
   allocationId?: string;

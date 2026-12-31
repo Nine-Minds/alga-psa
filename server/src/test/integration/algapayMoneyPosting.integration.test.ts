@@ -2246,6 +2246,23 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       setUnavailable: (value: boolean) => { unavailable = value; } };
   }
 
+  async function drawReconciliationCredit(f: Awaited<ReturnType<typeof reconciliationFixture>>) {
+    const targetInvoiceId = randomUUID();
+    await db('invoices').insert({
+      tenant: f.tenant, invoice_id: targetInvoiceId, client_id: f.clientId, billing_profile_id: f.profileId,
+      invoice_number: 'INV-NEXT', status: 'sent', invoice_date: host.clock.now(), due_date: host.clock.now(),
+      finalized_at: host.clock.now(), currency_code: 'USD', total_amount: 50000, subtotal: 50000, tax: 0,
+      credit_applied: 0, invoice_type: 'standard', is_manual: true,
+    });
+    await db('invoice_charges').insert({
+      tenant: f.tenant, invoice_id: targetInvoiceId, description: 'Eligible service', is_manual: true,
+      quantity: 1, unit_price: 50000, net_amount: 50000, total_price: 50000, tax_amount: 0,
+    });
+    await runWithTenant(f.tenant, () =>
+      applyCreditToInvoiceInternal(f.tenant, f.user, f.clientId, targetInvoiceId, 5000));
+    return targetInvoiceId;
+  }
+
   it('T025 recovers a committed remote write after losing the worker and serializes repair before importing its echo', async () => {
     const f = await reconciliationFixture('split');
     const [cash, credit] = f.operations;
@@ -2312,19 +2329,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(Number(before.payments.reduce((total, row) => total + Number(row.amount), 0))).toBe(40000);
     expect(f.observedAmounts.get(cash.op_id)!.effectMinor + f.observedAmounts.get(credit.op_id)!.effectMinor).toBe(15000);
 
-    const targetInvoiceId = randomUUID();
-    await db('invoices').insert({
-      tenant: f.tenant, invoice_id: targetInvoiceId, client_id: f.clientId, billing_profile_id: f.profileId,
-      invoice_number: 'INV-NEXT', status: 'sent', invoice_date: host.clock.now(), due_date: host.clock.now(),
-      finalized_at: host.clock.now(), currency_code: 'USD', total_amount: 50000, subtotal: 50000, tax: 0,
-      credit_applied: 0, invoice_type: 'standard', is_manual: true,
-    });
-    await db('invoice_charges').insert({
-      tenant: f.tenant, invoice_id: targetInvoiceId, description: 'Eligible service', is_manual: true,
-      quantity: 1, unit_price: 50000, net_amount: 50000, total_price: 50000, tax_amount: 0,
-    });
-    await runWithTenant(f.tenant, () =>
-      applyCreditToInvoiceInternal(f.tenant, f.user, f.clientId, targetInvoiceId, 5000));
+    const targetInvoiceId = await drawReconciliationCredit(f);
     expect(await f.state(credit)).toMatchObject({ state: 'review' });
     await f.run();
     expect(await f.state(credit)).toMatchObject({ state: 'queued', reason: 'awaiting_destination_invoice_mapping' });
@@ -2396,6 +2401,136 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.state(cash)).toMatchObject({ state: 'synced' });
     await f.run(db, provider);
     expect(attempts).toHaveLength(3);
+  }, 60_000);
+
+  it('T025 holds dependent writes when invoice and correction mappings disagree on the credit note', async () => {
+    const f = await reconciliationFixture('split', 'xero');
+    const [cash, credit] = f.operations;
+    const cashNote = await f.map('invoice', cash.payload!.creditNoteInvoiceId as string, 'wrong-cash-note');
+    const creditNote = await f.map('invoice', credit.payload!.creditNoteInvoiceId as string, 'wrong-spendable-note');
+    const targetInvoiceId = await drawReconciliationCredit(f);
+    await f.map('invoice', targetInvoiceId, 'next-invoice');
+    const creditEconomics = f.observedAmounts.get(credit.op_id)!;
+    creditEconomics.remainingCreditMinor = 0;
+    creditEconomics.openReceivablesMinor['next-invoice'] = 45000;
+    const snapshot = async () => ({
+      payments: await f.payments(), credits: await f.credits(), commands: await f.cashCommands(),
+      allocations: await db('credit_allocations').where({ tenant: f.tenant }).orderBy('allocation_id'),
+      effects: await db('algapay_adjustment_effects').where({ tenant: f.tenant }).orderBy('effect_id'),
+    });
+    const before = await snapshot();
+    const write = vi.fn(f.provider.write);
+    const provider = { ...f.provider, write };
+    await f.run(db, provider);
+    await f.run(db, provider);
+    expect(write.mock.calls.map(([request]) => request.step)).toEqual(['correction', 'correction']);
+    expect(await snapshot()).toEqual(before);
+    for (const operation of [cash, credit]) {
+      expect(await f.state(operation)).toMatchObject({ state: 'review', reason: 'adjustment_credit_note_mapping_conflict' });
+      expect(await db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
+        .whereRaw("context_data->>'entity_id' = ?", [operation.op_id]))
+        .toMatchObject([{ context_data: { reason: 'adjustment_credit_note_mapping_conflict' } }]);
+    }
+
+    for (const [operation, mapping] of [[cash, cashNote], [credit, creditNote]] as const) {
+      const remote = f.remote.get(operation.algapay_effect_id!)!;
+      await db('tenant_external_entity_mappings').where({ tenant: f.tenant, id: mapping.id })
+        .update({ external_entity_id: remote.remoteId });
+    }
+    await f.run(db, provider);
+    const dependents = write.mock.calls.slice(2).map(([request]) => request)
+      .sort((left, right) => left.step.localeCompare(right.step));
+    expect(dependents).toMatchObject([
+      { step: 'cash_note_refund', prerequisiteIds: { cashNote: f.remote.get(cash.algapay_effect_id!)!.remoteId } },
+      { step: 'credit_application', prerequisiteIds: { creditNote: f.remote.get(credit.algapay_effect_id!)!.remoteId } },
+    ]);
+    expect(await f.state(cash)).toMatchObject({ state: 'synced' });
+    expect(await f.state(credit)).toMatchObject({ state: 'synced' });
+    expect(await snapshot()).toEqual(before);
+
+    // A later relink cannot let already-completed dependent work hide drift.
+    await db('tenant_external_entity_mappings').where({ tenant: f.tenant, id: cashNote.id })
+      .update({ external_entity_id: 'wrong-cash-note' });
+    expect(await f.state(cash)).toMatchObject({ state: 'review' });
+    await f.run(db, provider);
+    expect(await f.state(cash)).toMatchObject({ state: 'review', reason: 'adjustment_credit_note_mapping_conflict' });
+    expect(write).toHaveBeenCalledTimes(4);
+    expect(await snapshot()).toEqual(before);
+  }, 60_000);
+
+  it('T025 quarantines unmatched and foreign-destination adjustment references before generic payment import', async () => {
+    const f = await reconciliationFixture('repayment');
+    const [operation] = f.operations;
+    await f.run();
+    expect(await f.state(operation)).toMatchObject({ state: 'synced' });
+    const incomingScope = { ...f.scope, targetRealm: 'company-b' };
+    accountingQbo.set(f.tenant, incomingScope.targetRealm);
+    const { invoiceId } = await createInvoice(f.tenant, { totalAmount: 50000 });
+    await f.ledger.insert({
+      algaEntityType: 'invoice', algaEntityId: invoiceId, externalEntityId: 'unpaid-invoice',
+      targetRealm: incomingScope.targetRealm,
+    });
+
+    const payment = (externalId: string): AccountingExternalChange => ({
+      entityType: 'Payment', externalId, deleted: false, syncToken: '1',
+      normalized: {
+        reference: externalId, currency: 'USD', totalCents: 1000, isCreditApplication: false,
+        allocations: [{ externalInvoiceId: 'unpaid-invoice', amountCents: 1000 }],
+      },
+    });
+    const unknown = { ...payment('unknown-adjustment'), adjustmentReference: randomUUID() };
+    const foreign = { ...payment('foreign-adjustment'), adjustmentReference: operation.algapay_effect_id! };
+    const wrongOrganisation = payment('wrong-organisation');
+    await f.ledger.insert({
+      algaEntityType: 'algapay_adjustment_effect', algaEntityId: randomUUID(),
+      externalEntityId: wrongOrganisation.externalId, targetRealm: incomingScope.targetRealm,
+      metadata: { organisationId: 'foreign-organisation', entityType: 'Payment', syncToken: '1' },
+    });
+    const ordinary = payment('ordinary-payment');
+    const changes = [unknown, foreign, wrongOrganisation, ordinary];
+    const adapter = {
+      type: incomingScope.adapterType, capabilities: () => ({ supportsChangePolling: true }),
+      fetchChanges: async () => ({ changes, fetchedAt: host.clock.now().toISOString(), truncated: false }),
+      adjustmentAccounting: async () => f.provider,
+    } as unknown as AccountingExportAdapter;
+    const snapshot = async () => ({
+      original: await f.payments(), credits: await f.credits(), commands: await f.cashCommands(),
+      allocations: await db('credit_allocations').where({ tenant: f.tenant }),
+    });
+    const original = await snapshot();
+    const writes = [...f.writes];
+
+    // Exercise exception dedupe with overlapping imports and then use the real
+    // inbound cycle, where an ordinary payment on the same invoice must post.
+    const filtered = await Promise.all([filterAdjustmentEchoes(incomingScope, changes), filterAdjustmentEchoes(incomingScope, changes)]);
+    expect(filtered).toEqual([[ordinary], [ordinary]]);
+    expect(await runAccountingSyncCycle({ ...incomingScope, adapter, force: true }))
+      .toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 1, paymentsReversed: 0 } });
+    expect(await db('invoice_payments').where({ tenant: f.tenant, invoice_id: invoiceId }))
+      .toMatchObject([{ reference_number: ordinary.externalId }]);
+    const exceptions = await db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
+      .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound'])
+      .orderByRaw("context_data->'remote'->>'id'");
+    expect(exceptions).toMatchObject([
+      { context_data: {
+        realm: 'company-b', observedOrganisation: 'company-b', reason: 'inbound_adjustment_destination_conflict',
+        adjustmentReference: foreign.adjustmentReference, remote: { id: foreign.externalId },
+      } },
+      { context_data: {
+        realm: 'company-b', observedOrganisation: 'company-b', reason: 'inbound_adjustment_reference_unmatched',
+        adjustmentReference: unknown.adjustmentReference, remote: { id: unknown.externalId },
+      } },
+      { context_data: {
+        realm: 'company-b', observedOrganisation: 'company-b', reason: 'inbound_adjustment_destination_conflict',
+        adjustmentReference: null, remote: { id: wrongOrganisation.externalId },
+      } },
+    ]);
+    const inputMappings = await db('tenant_external_entity_mappings').where({ tenant: f.tenant })
+      .whereIn('external_entity_id', [unknown.externalId, foreign.externalId]);
+    expect(inputMappings).toEqual([]);
+    expect(await snapshot()).toEqual(original);
+    expect(f.writes).toEqual(writes);
+    expect(await f.rows().where({ op_id: operation.op_id }).first()).toMatchObject({ state: 'synced', pending_inbound: [] });
   }, 60_000);
 
   it('T025 verifies repayment without changing revenue or tax and reopens an evidence-based resolution', async () => {

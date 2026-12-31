@@ -29,7 +29,17 @@ type Readiness = Pick<AdjustmentSyncWork, 'state' | 'reason' | 'remoteIds'>;
 
 const waiting = (reason: string): Readiness => ({ state: 'waiting', reason });
 const blocked = (reason: string): Readiness => ({ state: 'blocked', reason });
+const reviewRequired = (reason: string): Readiness => ({ state: 'review', reason });
 const ready = (remoteIds: Record<string, string>): Readiness => ({ state: 'ready', remoteIds });
+
+function destinationOrganisation(
+  connections: AdjustmentAccountingConnections, tenant: string, adapterType: string, realm: string | null,
+) {
+  if (connections.tenant !== tenant || connections.unavailableProviders.some(provider => provider === adapterType)) return;
+  const matches = connections.candidates.filter(candidate =>
+    candidate.adapterType === adapterType && candidate.targetRealm === realm);
+  return matches.length === 1 ? matches[0].organisationId : undefined;
+}
 
 function destinationRealms(scope: AdjustmentSyncScope, organisation: string, connections: AdjustmentAccountingConnections) {
   if (scope.adapterType !== 'xero') return [scope.targetRealm];
@@ -57,7 +67,7 @@ function mappingLookup(scope: AdjustmentSyncScope, organisation: string, realms:
     const remoteIds = new Set(compatible.map(row => row.external_entity_id));
     return {
       id: remoteIds.size === 1 ? compatible[0].external_entity_id : undefined,
-      entityType: remoteIds.size === 1 ? compatible[0].metadata?.entityType : undefined,
+      entityTypes: new Set(compatible.flatMap(row => row.metadata?.entityType ? [row.metadata.entityType] : [])),
       // Existing incompatible links are historical ownership evidence.
       conflict: rows.length > 0 && remoteIds.size !== 1,
     };
@@ -188,16 +198,25 @@ async function originalReadiness(
   });
 }
 
-async function noteMapping(findMapping: FindMapping | undefined, noteId: string, effectId: string) {
-  const note = await findMapping?.('invoice', noteId);
-  if (note?.id || note?.conflict) return note;
-  const correction = await findMapping?.('algapay_adjustment_effect', effectId);
-  return correction?.entityType === 'CreditMemo' ? correction : note;
+async function noteMapping(
+  findMapping: FindMapping | undefined, noteId: string, effectId: string,
+): Promise<{ id?: string; conflict: boolean } | undefined> {
+  if (!findMapping) return;
+  const [note, correction] = await Promise.all([
+    findMapping('invoice', noteId), findMapping('algapay_adjustment_effect', effectId),
+  ]);
+  if (note.conflict || correction.conflict ||
+    (note.id && [...note.entityTypes].some(type => type !== 'CreditMemo')) ||
+    (correction.id && (correction.entityTypes.size !== 1 || !correction.entityTypes.has('CreditMemo'))) ||
+    (note.id && correction.id && note.id !== correction.id)) {
+    return { conflict: true };
+  }
+  return note.id ? note : correction;
 }
 
 async function creditWork(
   scope: AdjustmentSyncScope, operation: AccountingSyncOperation, parent: AdjustmentSyncWork,
-  findMapping: FindMapping | undefined, includeCompleted: boolean,
+  findMapping: FindMapping | undefined, includeCompleted: boolean, note: Awaited<ReturnType<typeof noteMapping>>,
 ): Promise<AdjustmentSyncWork[]> {
   const db = tenantDb(scope.knex, scope.tenantId);
   const issuance = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
@@ -210,7 +229,6 @@ async function creditWork(
   const effects = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
     .where({ leg_id: issuance.leg_id, effect_kind: 'credit_application' })
     .orderBy('posted_at').orderBy('effect_id');
-  const note = await noteMapping(findMapping, issuance.credit_note_invoice_id, issuance.effect_id);
   const result: AdjustmentSyncWork[] = [];
   for (const effect of effects) {
     const allocation = await db.table('credit_allocations')
@@ -230,7 +248,7 @@ async function creditWork(
       effect.adjustment_id === issuance.adjustment_id && effect.attempt_id === issuance.attempt_id;
     const current = findMapping && parent.state === 'ready' ? (
       !hasEvidence ? blocked('missing_credit_allocation_evidence')
-        : !note?.id ? (note?.conflict ? blocked('credit_note_mapping_requires_resolution') : waiting('awaiting_credit_note_mapping'))
+        : !note?.id ? waiting('awaiting_credit_note_mapping')
         : !target?.id ? (target?.conflict ? blocked('destination_invoice_mapping_requires_resolution') : waiting('awaiting_destination_invoice_mapping'))
         : ready({ creditNote: note.id, invoice: target.id })
     ) : { state: parent.state, reason: parent.reason };
@@ -298,9 +316,8 @@ export async function planDelivery(
   ]);
   const matchesBinding = (op: AccountingSyncOperation) => {
     const organisation = op.target_organisation_id;
-    return Boolean(organisation && connections.tenant === scope.tenantId &&
-      connections.candidates.some(candidate => candidate.adapterType === op.adapter_type &&
-        candidate.targetRealm === op.target_realm && candidate.organisationId === organisation) &&
+    return Boolean(organisation &&
+      destinationOrganisation(connections, scope.tenantId, op.adapter_type, op.target_realm) === organisation &&
       (!settings.defaultRealm || [op.target_realm, organisation].includes(settings.defaultRealm)));
   };
   for (const operation of operations) {
@@ -323,9 +340,15 @@ export async function planDelivery(
     const prerequisite = !organisation || !compatible ? destinationDelay
       : operation.status === 'done' && !reconciliationOperationId ? ready({})
       : await originalReadiness(scope, operation, settings, organisation, realms, plan, schedule);
+    const noteId = operation.payload?.creditNoteInvoiceId;
+    const spendable = operation.operation === 'algapay_spendable_credit';
+    const cashNoteRefund = includeCashNoteRefund && operation.operation === 'algapay_cash_correction';
+    const note = (spendable || cashNoteRefund) && typeof noteId === 'string'
+      ? await noteMapping(findMapping, noteId, operation.alga_entity_id) : undefined;
     const parent: AdjustmentSyncWork = {
       operationId: operation.op_id, effectId: operation.alga_entity_id,
-      step: 'correction', reference: operation.alga_entity_id, ...prerequisite,
+      step: 'correction', reference: operation.alga_entity_id,
+      ...(note?.conflict ? reviewRequired('adjustment_credit_note_mapping_conflict') : prerequisite),
     };
     if (operation.status === 'pending' || reconciliationOperationId) {
       plan.work.push(parent);
@@ -334,31 +357,36 @@ export async function planDelivery(
         await new SyncOperationsRepository(scope.knex).setDependencyReason(scope.tenantId, operation.op_id, reason);
       }
     }
-    if (includeCashNoteRefund && operation.operation === 'algapay_cash_correction') {
-      const noteId = operation.payload?.creditNoteInvoiceId;
-      const note = typeof noteId === 'string' ? await noteMapping(findMapping, noteId, parent.effectId) : undefined;
+    if (cashNoteRefund) {
       const refund = await findMapping?.('algapay_cash_note_refund', parent.effectId);
       if (!refund?.id || reconciliationOperationId) plan.work.push({
         operationId: parent.operationId, effectId: parent.effectId, reference: `cash-note-refund:${parent.reference}`, step: 'cash_note_refund',
-        ...(parent.state !== 'ready' ? prerequisite
+        ...(parent.state !== 'ready' ? { state: parent.state, reason: parent.reason }
           : refund?.conflict ? blocked('cash_note_refund_mapping_requires_resolution')
           : note?.id ? ready({ ...prerequisite.remoteIds, cashNote: note.id })
-          : note?.conflict ? blocked('cash_note_mapping_requires_resolution') : waiting('awaiting_cash_note_mapping')),
+          : waiting('awaiting_cash_note_mapping')),
       });
     }
-    if (operation.operation === 'algapay_spendable_credit') {
-      plan.work.push(...await creditWork(scope, operation, parent, findMapping, Boolean(reconciliationOperationId)));
+    if (spendable) {
+      plan.work.push(...await creditWork(scope, operation, parent, findMapping, Boolean(reconciliationOperationId), note));
     }
   }
   return plan;
 }
 
+export interface InboundAdjustmentReview {
+  operation?: AccountingSyncOperation;
+  organisation?: string;
+  previousVersion?: string | null;
+  reason: string;
+}
+
 export async function filterEchoes(
   scope: AdjustmentSyncScope, changes: AccountingExternalChange[], readConnections: ConnectionReader,
-  review: (operation: AccountingSyncOperation, change: AccountingExternalChange, previousVersion: string | null) => Promise<void>,
+  review: (change: AccountingExternalChange, review: InboundAdjustmentReview) => Promise<void>,
 ): Promise<AccountingExternalChange[]> {
   const candidates = changes.filter(change =>
-    ['Payment', 'CreditMemo', 'RefundReceipt', 'Invoice'].includes(change.entityType));
+    change.adjustmentReference !== undefined || ['Payment', 'CreditMemo', 'RefundReceipt', 'Invoice'].includes(change.entityType));
   if (!candidates.length) return changes;
   const db = tenantDb(scope.knex, scope.tenantId);
   const query = db.table<ExternalEntityMappingRow>('tenant_external_entity_mappings')
@@ -371,60 +399,74 @@ export async function filterEchoes(
   const mappings = (await query).filter(row => candidates.some(change =>
     row.external_entity_id === change.externalId &&
     (!row.metadata?.entityType || row.metadata.entityType === change.entityType)));
-  const referenceEffect = (reference: string | undefined) =>
-    reference?.replace(/^cash-note-refund:/, '').split(':')[0];
-  const references = candidates.flatMap(change => {
-    const id = referenceEffect(change.adjustmentReference);
-    return id && isUuid(id) ? [id] : [];
-  });
-  if (!mappings.length && !references.length) return changes;
+  const referenceEffect = (reference: string | undefined) => {
+    const id = reference?.replace(/^cash-note-refund:/, '').split(':')[0];
+    return id && isUuid(id) ? id.toLowerCase() : undefined;
+  };
+  const attested = candidates.filter(change => change.adjustmentReference !== undefined);
+  const references = attested.flatMap(change => referenceEffect(change.adjustmentReference) ?? []);
+  if (!mappings.length && !attested.length) return changes;
   const connections = await readConnections(scope.tenantId);
-  const organisation = connections.candidates.find(candidate =>
-    candidate.adapterType === scope.adapterType && candidate.targetRealm === scope.targetRealm)?.organisationId;
-  if (!organisation || connections.tenant !== scope.tenantId ||
-    connections.unavailableProviders.some(provider => provider === scope.adapterType)) {
+  const organisation = destinationOrganisation(connections, scope.tenantId, scope.adapterType, scope.targetRealm);
+  if (!organisation) {
+    for (const change of attested) await review(change, { reason: 'inbound_adjustment_destination_unavailable' });
+    const potentialEchoWithoutReference = candidates.some(change => change.adjustmentReference === undefined &&
+      mappings.some(row => row.external_entity_id === change.externalId &&
+        (!row.metadata?.entityType || row.metadata.entityType === change.entityType)));
+    if (!potentialEchoWithoutReference) return changes.filter(change => change.adjustmentReference === undefined);
     // Fail before generic inbound application. The cycle retains its cursor
     // so a later poll can verify ownership against the original destination.
     throw new Error('Accounting destination identity unavailable for a potential AlgaPay adjustment echo');
   }
   const realms = destinationRealms(scope, organisation, connections);
-  const owned = mappings.filter(row => realms.includes(row.external_realm_id ?? '') && isUuid(row.alga_entity_id));
-  if (!owned.length && !references.length) return changes;
+  const owned = mappings.filter(row => realms.includes(row.external_realm_id ?? ''));
+  if (!owned.length && !attested.length) return changes;
+  const mappedEffects = owned.map(row => row.alga_entity_id).filter(isUuid);
   const effects = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
-    .whereIn('effect_id', [...new Set([...owned.map(row => row.alga_entity_id), ...references])]);
+    .whereIn('effect_id', [...new Set([...mappedEffects, ...references])]);
   const applications = new Map(effects.filter(effect => effect.effect_kind === 'credit_application')
     .map(effect => [effect.effect_id, effect.leg_id]));
   const issuance = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
     .where({ effect_kind: 'credit_issuance' }).whereIn('leg_id', [...new Set(applications.values())]);
   const bindings = await db.table<AccountingSyncOperation>('accounting_sync_operations')
-    .where({ adapter_type: scope.adapterType, target_realm: scope.targetRealm })
     .whereIn('algapay_effect_id', [...effects, ...issuance].map(effect => effect.effect_id));
   const byEffect = new Map(bindings.map(operation => [operation.algapay_effect_id, operation]));
   const byLeg = new Map(issuance.map(effect => [effect.leg_id, byEffect.get(effect.effect_id)]));
+  const bindingForEffect = (effect: string) => byEffect.get(effect) ?? byLeg.get(applications.get(effect) ?? '');
+  const inScope = (operation: AccountingSyncOperation) =>
+    operation.adapter_type === scope.adapterType && operation.target_realm === scope.targetRealm;
   const handled = new Set<AccountingExternalChange>();
   for (const change of candidates) {
     const matches = owned.filter(row => row.external_entity_id === change.externalId &&
       (!row.metadata?.entityType || row.metadata.entityType === change.entityType));
     if (!matches.length) {
+      if (change.adjustmentReference === undefined) continue;
+      handled.add(change);
       const effect = referenceEffect(change.adjustmentReference);
-      const operation = effect && (byEffect.get(effect) ?? byLeg.get(applications.get(effect) ?? ''));
-      if (operation) {
-        handled.add(change);
-        await review(operation, change, null);
-      }
+      const binding = effect ? bindingForEffect(effect) : undefined;
+      const scopeConflict = binding && (!inScope(binding) || binding.target_organisation_id !== organisation);
+      await review(change, {
+        organisation,
+        operation: binding && inScope(binding) ? binding : undefined,
+        reason: scopeConflict ? 'inbound_adjustment_destination_conflict' : 'inbound_adjustment_reference_unmatched',
+      });
       continue;
     }
     handled.add(change);
     for (const match of matches) {
-      const operation = byEffect.get(match.alga_entity_id) ?? byLeg.get(applications.get(match.alga_entity_id) ?? '');
-      if (!operation) continue;
-      const verified = matches.length === 1 && !change.deleted && !match.deleted_at &&
-        match.metadata?.deleted !== true && operation.target_organisation_id === organisation &&
-        match.metadata?.organisationId === organisation &&
-        match.metadata?.entityType === change.entityType && change.syncToken &&
+      const binding = bindingForEffect(match.alga_entity_id.toLowerCase());
+      const operation = binding && inScope(binding) ? binding : undefined;
+      const scopeConflict = match.metadata?.organisationId !== organisation ||
+        (binding && (!operation || binding.target_organisation_id !== organisation));
+      const verified = operation && !scopeConflict && matches.length === 1 && !change.deleted && !match.deleted_at &&
+        match.metadata?.deleted !== true && match.metadata?.entityType === change.entityType && change.syncToken &&
         match.metadata?.syncToken === change.syncToken &&
-        (!change.adjustmentReference || change.adjustmentReference === match.metadata?.adjustmentReference);
-      if (!verified) await review(operation, change, match.metadata?.syncToken ?? null);
+        (change.adjustmentReference === undefined || change.adjustmentReference === match.metadata?.adjustmentReference);
+      if (!verified) await review(change, {
+        organisation, operation, previousVersion: match.metadata?.syncToken ?? null,
+        reason: scopeConflict ? 'inbound_adjustment_destination_conflict'
+          : change.deleted ? 'provider_record_deleted' : 'provider_record_changed_or_unverified',
+      });
     }
   }
   return changes.filter(change => !handled.has(change));

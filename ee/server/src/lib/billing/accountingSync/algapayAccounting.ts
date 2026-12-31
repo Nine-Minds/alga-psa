@@ -250,7 +250,7 @@ export async function filterConfirmedAdjustmentEchoes(
   const { filterEchoes } = await loadDeliveryModule();
   const { reviewAdjustmentObservation } = await import('./adjustmentReconciliation');
   return filterEchoes(scope, changes, readAdjustmentAccountingConnections,
-    (operation, change, previousVersion) => reviewAdjustmentObservation(scope.knex, operation, change, previousVersion));
+    (change, review) => reviewAdjustmentObservation(scope, change, review));
 }
 
 export async function reconcileAdjustmentDelivery(

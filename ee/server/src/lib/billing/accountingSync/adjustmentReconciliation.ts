@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -12,7 +12,7 @@ import {
 } from '@alga-psa/billing/services/accountingSync/accountingSync.types';
 import { WorkflowTaskSyncExceptionService } from '@alga-psa/billing/services/accountingSync/syncExceptionService';
 import type { ExternalEntityMappingRow } from '@alga-psa/billing/services/accountingSync/syncMappingLedger';
-import { planDelivery, type ConnectionReader } from './adjustmentDelivery';
+import { planDelivery, type ConnectionReader, type InboundAdjustmentReview } from './adjustmentDelivery';
 import { compareEconomics, readExpectedEconomics } from './adjustmentEconomics';
 
 type ReconciliationState = 'queued' | 'blocked' | 'syncing' | 'synced' | 'review' | 'manually_reconciled';
@@ -106,21 +106,38 @@ async function publish(
 }
 
 export async function reviewAdjustmentObservation(
-  knex: Knex, operation: AccountingSyncOperation, change: AccountingExternalChange,
-  previouslyVerifiedVersion: string | null,
+  scope: AdjustmentSyncScope, change: AccountingExternalChange, review: InboundAdjustmentReview,
 ) {
-  await knex.transaction(async trx => {
+  const { operation, organisation, previousVersion, reason } = review;
+  const remote: InboundIssue = {
+    id: change.externalId, type: change.entityType, version: change.syncToken ?? null,
+    previouslyVerifiedVersion: previousVersion ?? null, deleted: change.deleted,
+  };
+  const detail = { remote, adjustmentReference: change.adjustmentReference ?? null, observedOrganisation: organisation ?? null };
+  await scope.knex.transaction(async trx => {
+    if (!operation) {
+      // No operation row exists to serialize this exception. Scope the lock and
+      // dedupe key to the incoming destination and provider record.
+      const key = createHash('sha256').update(JSON.stringify([
+        scope.tenantId, scope.adapterType, scope.targetRealm, organisation ?? null, remote.type, remote.id,
+      ])).digest('hex');
+      await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`algapay_inbound:${key}`]);
+      await new WorkflowTaskSyncExceptionService(trx, scope.tenantId).createOrUpdate({
+        type: EXCEPTION, entityType: 'algapay_adjustment_inbound', entityId: key,
+        title: 'Unmatched AlgaPay accounting observation requires review',
+        context: {
+          realm: scope.targetRealm, adapter_type: scope.adapterType, reason,
+          ownerAction: 'verify_provider_effect', ...detail,
+        },
+      });
+      return;
+    }
     const row = await lockedRow(trx, operation);
-    const remote: InboundIssue = {
-      id: change.externalId, type: change.entityType, version: change.syncToken ?? null,
-      previouslyVerifiedVersion, deleted: change.deleted,
-    };
     const ctx = context(trx, operation);
     const pending = row.pending_inbound.filter(issue => issue.id !== remote.id || issue.type !== remote.type);
     await ctx.row().update({ pending_inbound: JSON.stringify([...pending, remote]) });
-    const reason = change.deleted ? 'provider_record_deleted' : 'provider_record_changed_or_unverified';
-    await ctx.journal('inbound_review', { remote, reason });
-    await publish(trx, operation, row, 'review', reason, null, row.manual_resolution, { remote });
+    await ctx.journal('inbound_review', { ...detail, reason });
+    await publish(trx, operation, row, 'review', reason, null, row.manual_resolution, detail);
   });
 }
 
@@ -385,6 +402,8 @@ async function workFor(scope: AdjustmentSyncScope, op: AccountingSyncOperation, 
 }
 
 function unavailableWork(work: AdjustmentSyncWork[]): Outcome | undefined {
+  const review = work.find(item => item.state === 'review');
+  if (review) return { state: 'review', reason: review.reason ?? 'prerequisite_requires_review' };
   const blocked = work.find(item => item.state === 'blocked');
   const waiting = work.find(item => item.state === 'waiting');
   if (blocked) return { state: 'blocked', reason: blocked.reason ?? 'prerequisite_blocked' };
