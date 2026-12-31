@@ -7,6 +7,8 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { exportWorkspaceToTemplateAst } from '../../ast/workspaceAst';
 import type { DesignerNode } from '../../state/designerStore';
 import { createEmptyDesignerTransformWorkspace, useInvoiceDesignerStore } from '../../state/designerStore';
@@ -597,10 +599,8 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
         </div>
         <div className="flex flex-wrap items-center gap-x-toolbar gap-y-1">
           <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-            <input
+            <Checkbox
               id="designer-table-border-outer"
-              type="checkbox"
-              className="rounded border-slate-300 dark:border-slate-600"
               checked={tableBorderConfig.outer}
               onChange={(event) => {
                 setNodeProp(node.id, 'metadata.tableBorderPreset', 'custom', false);
@@ -610,10 +610,8 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
             {t('invoiceDesigner.tableEditor.style.borderOuter', { defaultValue: 'Outer' })}
           </label>
           <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-            <input
+            <Checkbox
               id="designer-table-border-rows"
-              type="checkbox"
-              className="rounded border-slate-300 dark:border-slate-600"
               checked={tableBorderConfig.rowDividers}
               onChange={(event) => {
                 setNodeProp(node.id, 'metadata.tableBorderPreset', 'custom', false);
@@ -623,10 +621,8 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
             {t('invoiceDesigner.tableEditor.style.borderRows', { defaultValue: 'Rows' })}
           </label>
           <label className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-            <input
+            <Checkbox
               id="designer-table-border-columns"
-              type="checkbox"
-              className="rounded border-slate-300 dark:border-slate-600"
               checked={tableBorderConfig.columnDividers}
               onChange={(event) => {
                 setNodeProp(node.id, 'metadata.tableBorderPreset', 'custom', false);
@@ -755,7 +751,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                 onChange={(event) => updateColumn(column.id, { key: event.target.value }, false)}
                 onBlur={(event) => updateColumn(column.id, { key: event.target.value }, true)}
                 placeholder="item.field"
-                className="text-xs font-mono"
+                className="text-xs font-code"
               />
               {bindingKeySuggestions.length > 0 && (
                 <div className="mt-1 flex flex-wrap gap-1">
@@ -834,7 +830,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                                 updateColumnLines(column.id, next, true);
                               }}
                               placeholder="item.field"
-                              className="text-xs font-mono"
+                              className="text-xs font-code"
                             />
                             <button
                               id={`remove-stacked-line-${column.id}-${lineId}`}
@@ -948,7 +944,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
               key={`binding-${suggestion}`}
               className="flex items-center justify-between rounded px-2 py-0.5 bg-slate-50 dark:bg-[rgb(var(--color-background))]"
             >
-              <code className="text-[11px] text-slate-600 dark:text-slate-400">{suggestion}</code>
+              <Code className="text-[11px] text-slate-600 dark:text-slate-400">{suggestion}</Code>
               <span className="text-[10px] text-slate-400 dark:text-slate-500">
                 {suggestion.startsWith('item.aggregates.')
                   ? t('invoiceDesigner.tableEditor.reference.transformAggregate', { defaultValue: 'Transform aggregate' })
@@ -963,7 +959,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
           {!isGroupedTransformsOutput &&
             columnPresets.map((preset) => (
               <div key={`legend-${preset.id}`} className="flex items-center justify-between rounded px-2 py-0.5 bg-slate-50 dark:bg-[rgb(var(--color-background))]">
-                <code className="text-[11px] text-slate-600 dark:text-slate-400">{preset.key}</code>
+                <Code className="text-[11px] text-slate-600 dark:text-slate-400">{preset.key}</Code>
                 <span className="text-[10px] text-slate-400 dark:text-slate-500">{preset.description}</span>
               </div>
             ))}

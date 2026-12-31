@@ -639,7 +639,7 @@ const RecurringServicePeriodsTab: React.FC<RecurringServicePeriodsTabProps> = ({
                     defaultValue: 'Candidate records JSON',
                   })}
                   <textarea
-                    className="mt-label min-h-40 w-full rounded-md border px-3 py-2 font-mono text-xs"
+                    className="mt-label min-h-40 w-full rounded-md border px-3 py-2 font-code text-xs"
                     value={candidateRecordsJson}
                     onChange={(event) => setCandidateRecordsJson(event.target.value)}
                   />

@@ -2154,7 +2154,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               <ul id="form-field-errors" className="mt-fact list-disc pl-5">
                 {Object.entries(fieldErrors).map(([path, message]) => (
                   <li key={path}>
-                    <span className="font-mono">{path}</span>: {message}
+                    <span className="font-code">{path}</span>: {message}
                   </li>
                 ))}
               </ul>
