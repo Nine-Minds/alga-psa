@@ -177,6 +177,8 @@ export interface TaxProviderConnectionStatus {
  * store cannot be read or written.
  */
 export interface TaxProviderConnection {
+  /** A fact about the deployment, not the tenant: it needs no credential read. */
+  endpointOverridden(): boolean;
   status(tenant: string): Promise<TaxProviderConnectionStatus>;
   /** Saves nothing and names the fields when the input is not acceptable. */
   save(tenant: string, credentials: unknown): Promise<{ invalidFields: string[] }>;

@@ -25431,26 +25431,54 @@
         "type": "object",
         "properties": {
           "data": {
-            "type": "object",
-            "properties": {
-              "ok": {
-                "type": "boolean"
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "endpoint_overridden": {
+                    "type": "boolean",
+                    "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+                  }
+                },
+                "required": [
+                  "ok",
+                  "endpoint_overridden"
+                ]
               },
-              "reason": {
-                "type": "string",
-                "description": "Set when ok is false, e.g. not_connected, bad_credentials or unavailable."
-              },
-              "message": {
-                "type": "string"
-              },
-              "endpoint_overridden": {
-                "type": "boolean",
-                "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+              {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean",
+                    "enum": [
+                      false
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Why it failed, e.g. not_connected, bad_credentials or unavailable."
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "endpoint_overridden": {
+                    "type": "boolean",
+                    "description": "True when this deployment sends every Avalara call to one configured address, so the chosen sandbox or production environment was not contacted."
+                  }
+                },
+                "required": [
+                  "ok",
+                  "reason",
+                  "message",
+                  "endpoint_overridden"
+                ]
               }
-            },
-            "required": [
-              "ok",
-              "endpoint_overridden"
             ]
           },
           "meta": {

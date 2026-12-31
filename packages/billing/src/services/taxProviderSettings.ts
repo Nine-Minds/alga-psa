@@ -106,7 +106,7 @@ export interface ClientTaxProviderView {
   client_id: string;
   /** NULL inherits the tenant default; 'none' is an explicit "no provider". */
   tax_provider_override: string | null;
-  effective: EffectiveTaxProvider;
+  effective: { provider_id: string | null; source: EffectiveTaxProvider['source'] };
 }
 
 export interface ServiceProviderTaxCodeView {
@@ -286,15 +286,15 @@ export async function clearAvalaraCredentials(knex: Knex, tenant: string): Promi
 }
 
 export async function testAvalaraConnection(tenant: string): Promise<AvalaraConnectionTest> {
-  let endpointOverridden = false;
+  // Known before any credential read, so every failed result reports it too.
+  const endpointOverridden = (await requireAvalaraConnection()).endpointOverridden();
   try {
-    const avalara = await connectedAvalara(tenant);
-    endpointOverridden = avalara.endpointOverridden;
-    await viaProvider(() => avalara.provider.testConnection());
+    const { provider } = await connectedAvalara(tenant);
+    await viaProvider(() => provider.testConnection());
     return { ok: true, endpoint_overridden: endpointOverridden };
   } catch (error) {
-    // A failed test is the answer asked for; a build without Avalara is not.
-    if (!(error instanceof TaxProviderSettingsError) || error.code === 'provider_unavailable') throw error;
+    // A failed test is the answer asked for.
+    if (!(error instanceof TaxProviderSettingsError)) throw error;
     return { ok: false, reason: error.code, message: error.message, endpoint_overridden: endpointOverridden };
   }
 }
@@ -340,11 +340,9 @@ async function readClientOverride(knex: Knex | Knex.Transaction, tenant: string,
 }
 
 async function clientView(knex: Knex, tenant: string, clientId: string): Promise<ClientTaxProviderView> {
-  return {
-    client_id: clientId,
-    tax_provider_override: await readClientOverride(knex, tenant, clientId),
-    effective: await resolveEffectiveTaxProvider(knex, tenant, clientId),
-  };
+  const override = await readClientOverride(knex, tenant, clientId);
+  const { providerId, source } = await resolveEffectiveTaxProvider(knex, tenant, clientId);
+  return { client_id: clientId, tax_provider_override: override, effective: { provider_id: providerId, source } };
 }
 
 export async function getClientTaxProvider(

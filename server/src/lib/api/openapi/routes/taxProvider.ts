@@ -47,12 +47,15 @@ export function registerTaxProviderRoutes(
       client_overrides: zOpenApi.number().int(),
     }).describe('Settings that still choose Avalara. Clearing credentials does not change them.'),
   }));
-  const Test = envelope('AvalaraConnectionTest', zOpenApi.object({
-    ok: zOpenApi.boolean(),
-    reason: zOpenApi.string().optional().describe('Set when ok is false, e.g. not_connected, bad_credentials or unavailable.'),
-    message: zOpenApi.string().optional(),
-    endpoint_overridden: endpointOverridden,
-  }));
+  const Test = envelope('AvalaraConnectionTest', zOpenApi.union([
+    zOpenApi.object({ ok: zOpenApi.literal(true), endpoint_overridden: endpointOverridden }),
+    zOpenApi.object({
+      ok: zOpenApi.literal(false),
+      reason: zOpenApi.string().describe('Why it failed, e.g. not_connected, bad_credentials or unavailable.'),
+      message: zOpenApi.string(),
+      endpoint_overridden: endpointOverridden,
+    }),
+  ]));
   const TaxCodes = envelope('AvalaraTaxCodes', zOpenApi.array(zOpenApi.object({ code: zOpenApi.string(), description: nullableString })));
   const ClientProvider = envelope('ClientTaxProvider', zOpenApi.object({
     client_id: zOpenApi.string().guid(),

@@ -73,14 +73,17 @@ export function createAvalaraTaxProviderDefinition(
     clients.delete(tenant);
   }
 
+  const endpointOverridden = () => Boolean(options.baseUrl || process.env.AVATAX_API_BASE_URL?.trim());
+
   return {
     id: AVALARA_TAX_PROVIDER_ID,
     connection: {
+      endpointOverridden,
       async status(tenant) {
         const stored = await readStoredCredentials(tenant);
         return {
           connected: Boolean(stored) && isComplete(stored as string),
-          endpointOverridden: Boolean(options.baseUrl || process.env.AVATAX_API_BASE_URL?.trim()),
+          endpointOverridden: endpointOverridden(),
         };
       },
       async save(tenant, credentials) {

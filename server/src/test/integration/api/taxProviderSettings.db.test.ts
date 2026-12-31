@@ -10,6 +10,8 @@ import crypto from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
+import Ajv2020 from 'ajv/dist/2020';
+import addFormats from 'ajv-formats';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -21,6 +23,7 @@ import { registerTaxProvider } from '@alga-psa/billing/lib/tax-provider/registry
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../../packages/billing/src/actions/_dbTestUtils';
 import { AVALARA_CREDENTIALS_SECRET } from '../../../../../ee/packages/avalara/src/lib/contracts';
 import { startHarness, type Harness } from '../../../../../ee/packages/avalara/tests/taxProviderHarness';
+import { generateBaseDocument } from '@/lib/api/openapi';
 import * as settingsRoute from '@/app/api/v1/financial/tax/provider-settings/route';
 import * as credentialsRoute from '@/app/api/v1/financial/tax/avalara/credentials/route';
 import * as testRoute from '@/app/api/v1/financial/tax/avalara/test-connection/route';
@@ -216,6 +219,18 @@ const connect = async (f: Fixture, account: object) => {
   expect((await api.save(f.admin, account)).status).toBe(200);
 };
 
+/** A directory where the secret file belongs cannot be read. */
+async function withUnreadableSecret(f: Fixture, work: () => Promise<void>) {
+  const secret = path.join(process.env.SECRET_FS_BASE_PATH!, 'tenants', f.tenant, AVALARA_CREDENTIALS_SECRET);
+  await rm(secret, { force: true });
+  await mkdir(secret, { recursive: true });
+  try {
+    await work();
+  } finally {
+    await rm(secret, { recursive: true });
+  }
+}
+
 beforeAll(async () => {
   wireLocalTestDbEnv();
   // First: the secret store fixes its directory on first use.
@@ -404,24 +419,29 @@ describe('credentials cannot be read back', () => {
 
   it('does not report an unreadable secret store as not connected', async () => {
     await connect(A, ACCOUNT.A);
-    // A directory where the secret file belongs cannot be read.
-    const secret = path.join(process.env.SECRET_FS_BASE_PATH!, 'tenants', A.tenant, AVALARA_CREDENTIALS_SECRET);
-    await rm(secret);
-    await mkdir(secret);
-    try {
+    await withUnreadableSecret(A, async () => {
       const status = await api.settings(A.admin);
       expect(status.status).toBe(502);
       expect(status.text).not.toContain('"connected"');
-      expect((await api.test(A.admin)).body.data).toMatchObject({ ok: false, reason: 'unavailable' });
-    } finally {
-      await rm(secret, { recursive: true });
-    }
+      expect((await api.test(A.admin)).body.data).toMatchObject({ ok: false, reason: 'unavailable', endpoint_overridden: false });
+    });
   });
 
   it('says when the deployment overrides the environment\'s address', async () => {
-    await connect(A, ACCOUNT.A);
     process.env.AVATAX_API_BASE_URL = 'https://sandbox-rest.avatax.com';
     try {
+      // Failed tests say so too: never connected, incomplete credentials, unreadable store.
+      const notConnected = { ok: false, reason: 'not_connected', endpoint_overridden: true };
+      expect((await api.settings(A.admin)).body.data.avalara).toMatchObject({ connected: false, endpoint_overridden: true });
+      expect((await api.test(A.admin)).body.data).toMatchObject(notConnected);
+      expect(await asUser(A.admin, () => actions.testAvalaraConnection())).toMatchObject(notConnected);
+      await h.store(A.tenant, '{}');
+      expect((await api.test(A.admin)).body.data).toMatchObject(notConnected);
+      await withUnreadableSecret(A, async () => {
+        expect((await api.test(A.admin)).body.data).toMatchObject({ ok: false, reason: 'unavailable', endpoint_overridden: true });
+      });
+
+      await connect(A, ACCOUNT.A);
       expect((await api.settings(A.admin)).body.data.avalara.endpoint_overridden).toBe(true);
       expect((await api.test(A.admin)).body.data).toEqual({ ok: true, endpoint_overridden: true });
     } finally {
@@ -522,7 +542,8 @@ describe('settings round trip', () => {
     expect(await resolve(clientId)).toEqual({ providerId: 'avalara', source: 'tenant_default' });
 
     const none = await api.setClient(A.admin, clientId, 'none');
-    expect(none.body.data).toMatchObject({ tax_provider_override: 'none', effective: { providerId: null } });
+    expect(none.body.data).toMatchObject({ tax_provider_override: 'none' });
+    expect(none.body.data.effective).toEqual({ provider_id: null, source: 'client_override' });
     expect(await resolve(clientId)).toEqual({ providerId: null, source: 'client_override' });
 
     // A second profile keeps its own row through every change.
@@ -593,6 +614,82 @@ describe('settings round trip', () => {
     }
     expect((await api.updateSettings(A.admin, {})).status).toBe(400);
   });
+});
+
+describe('published response schemas', () => {
+  const NEW_PATHS = /\/financial\/tax\/(avalara|provider-settings)|\/tax-provider|\/address-check|\/provider-tax-code/;
+
+  /** The registry's document with every object closed, so an undocumented field fails as a missing one does. */
+  function strictSchemas() {
+    const document = JSON.parse(JSON.stringify(generateBaseDocument({ title: 'Tax', version: '1', edition: 'ee' })));
+    const close = (node: unknown) => {
+      if (!node || typeof node !== 'object') return;
+      if ('properties' in node) Object.assign(node, { additionalProperties: false });
+      Object.values(node).forEach(close);
+    };
+    close(document.components.schemas);
+
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    addFormats(ajv);
+    ajv.addSchema({ ...document, $id: 'https://alga.test/spec.json' });
+    const operations = new Map<string, ReturnType<typeof ajv.compile>>();
+    for (const [url, methods] of Object.entries<Record<string, any>>(document.paths)) {
+      if (!NEW_PATHS.test(url)) continue;
+      for (const [method, operation] of Object.entries(methods)) {
+        const { $ref } = operation.responses['200'].content['application/json'].schema;
+        operations.set(`${method.toUpperCase()} ${url}`, ajv.compile({ $ref: `https://alga.test/spec.json${$ref}` }));
+      }
+    }
+    return operations;
+  }
+
+  it('match real successful responses from every new endpoint exactly', async () => {
+    const schemas = strictSchemas();
+    const checked = new Set<string>();
+    const check = async (operation: string, pending: ReturnType<typeof call>) => {
+      const response = await pending;
+      expect(response.status, `${operation}: ${response.text}`).toBe(200);
+      const validate = schemas.get(operation);
+      expect(validate, `${operation} is not registered`).toBeDefined();
+      validate!(response.body);
+      expect(validate!.errors ?? [], `${operation}: ${response.text}`).toEqual([]);
+      checked.add(operation);
+      return response.body.data;
+    };
+    const tax = '/api/v1/financial/tax';
+    const client = '/api/v1/clients/{id}';
+    const service = '/api/v1/services/{id}/provider-tax-code';
+    const testConnection = `POST ${tax}/avalara/test-connection`;
+
+    // Nulls first: nothing set and nothing connected.
+    await check(`GET ${tax}/provider-settings`, api.settings(A.admin));
+    await check(`GET ${client}/tax-provider`, api.client(A.admin, A.clientId));
+    await check(`GET ${service}`, api.serviceCode(A.admin, A.serviceId));
+    expect(await check(testConnection, api.test(A.admin))).toMatchObject({ ok: false });
+
+    await check(`PUT ${tax}/avalara/credentials`, api.save(A.admin, ACCOUNT.A));
+    expect(await check(testConnection, api.test(A.admin))).toMatchObject({ ok: true });
+    await check(`PUT ${tax}/provider-settings`, api.updateSettings(A.admin, { default_tax_provider: 'avalara', default_provider_tax_code: 'NT' }));
+    await check(`GET ${tax}/provider-settings`, api.settings(A.admin));
+    await check(`PUT ${client}/tax-provider`, api.setClient(A.admin, A.clientId, 'avalara'));
+    await check(`GET ${client}/tax-provider`, api.client(A.admin, A.clientId));
+    await check(`PUT ${service}`, api.setServiceCode(A.admin, A.serviceId, 'NT'));
+    expect(await check(`GET ${tax}/avalara/tax-codes`, api.codes(A.admin))).not.toEqual([]);
+    expect((await check(`POST ${client}/tax-provider/address-check`, api.clientAddress(A.admin, A.clientId))).suggestions).not.toEqual([]);
+    h.sandbox.config.unresolvablePostalCodes = ['98501'];
+    expect((await check(
+      `POST ${client}/locations/{locationId}/address-check`, api.locationAddress(A.admin, A.clientId, A.locationId),
+    )).messages).not.toEqual([]);
+    await check(`DELETE ${tax}/avalara/credentials`, api.clear(A.admin));
+
+    expect([...checked].sort()).toEqual([...schemas.keys()].sort());
+
+    // The check itself refuses a renamed field, which is one missing and one undocumented.
+    const validate = schemas.get(`GET ${client}/tax-provider`)!;
+    const data = { client_id: A.clientId, tax_provider_override: null };
+    expect(validate({ data: { ...data, effective: { provider_id: null, source: 'none' } } })).toBe(true);
+    expect(validate({ data: { ...data, effective: { providerId: null, source: 'none' } } })).toBe(false);
+  }, 120_000);
 });
 
 describe('Community build', () => {
