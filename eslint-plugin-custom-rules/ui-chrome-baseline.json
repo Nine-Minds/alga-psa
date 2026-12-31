@@ -2714,7 +2714,7 @@
     "ui-raw-button": 3
   },
   "packages/integrations/src/components/settings/integrations/MicrosoftIntegrationSettings.tsx": {
-    "ui-page-spacing": 29,
+    "ui-page-spacing": 25,
     "ui-settings-spacing": 2
   },
   "packages/integrations/src/components/settings/integrations/MicrosoftProfileFormDialog.tsx": {
