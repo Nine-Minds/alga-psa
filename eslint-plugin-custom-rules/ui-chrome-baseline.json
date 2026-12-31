@@ -489,12 +489,12 @@
   "ee/server/src/components/settings/integrations/entra/EntraMappingRemapDialog.tsx": {
     "ui-dialog-footer": 1,
     "ui-error-text": 2,
-    "ui-overlay-spacing": 12
+    "ui-overlay-spacing": 10
   },
   "ee/server/src/components/settings/integrations/entra/EntraMappingUnmapDialog.tsx": {
     "ui-dialog-footer": 1,
     "ui-error-text": 1,
-    "ui-overlay-spacing": 7
+    "ui-overlay-spacing": 5
   },
   "ee/server/src/components/settings/integrations/entra/EntraScheduleTab.tsx": {
     "ui-error-text": 1
@@ -2734,7 +2734,6 @@
   },
   "packages/inventory/src/components/TransfersManager.tsx": {
     "ui-list-spacing": 10,
-    "ui-raw-label": 1,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/UnitHistoryDialog.tsx": {
@@ -4514,13 +4513,11 @@
     "ui-settings-spacing": 18
   },
   "server/src/components/settings/security/AdminWebhooksSetup.tsx": {
-    "ui-dialog-heading": 9,
+    "ui-dialog-heading": 1,
     "ui-error-text": 1,
-    "ui-overlay-spacing": 10,
-    "ui-page-spacing": 41,
-    "ui-raw-button": 3,
-    "ui-raw-label": 6,
-    "ui-required-mark": 1,
+    "ui-overlay-spacing": 5,
+    "ui-page-spacing": 11,
+    "ui-raw-button": 1,
     "ui-settings-spacing": 8
   },
   "server/src/components/settings/security/McpSubscriptionSummary.tsx": {
@@ -4531,8 +4528,7 @@
     "ui-table-column-fixed-width": 1
   },
   "server/src/components/settings/security/inbound/InboundWebhookMappingFieldRow.tsx": {
-    "ui-error-text": 4,
-    "ui-page-spacing": 5
+    "ui-error-text": 3
   },
   "server/src/components/surveys/SurveyFormResponse.tsx": {
     "ui-page-heading": 1,

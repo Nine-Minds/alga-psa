@@ -2765,6 +2765,9 @@ These are source counts. A row can cover a form, an import step, a table or a pr
 The scan found 452 shared dialog tags in 358 application files, including
 the additional rows below. It excludes tests, UI kit examples, the shared implementations
 and the separate agreement dialog component. Each scanned tag supplies a title.
+The table counts Entra remap and unmap at their initial small width. Both expand
+to ordinary width for affected contacts. The shared New status dialog used by six
+project and template callers is tracked separately below.
 284 contain a `Form` directly. 39 contain an input with no direct `Form`.
 The remaining raw labels and body headings include group labels, list entries, previews
 and import steps. A field that depends on a choice still mounts only when applicable.
@@ -2787,16 +2790,16 @@ or dismiss guard works in a running app.
 
 | Repository ceiling | Before | Current |
 |---|---:|---:|
-| `ui-raw-label` | 703 | 443 |
-| `ui-error-text` | 432 | 358 |
+| `ui-raw-label` | 703 | 436 |
+| `ui-error-text` | 432 | 357 |
 | `ui-dialog-footer` | 367 | 112 |
-| `ui-dialog-heading` | 160 | 93 |
-| `ui-required-mark` | 63 | 43 |
+| `ui-dialog-heading` | 160 | 85 |
+| `ui-required-mark` | 63 | 42 |
 | `ui-native-date` | 25 | 16 |
-| `ui-overlay-spacing` | 1003 | 884 |
-| `ui-raw-button` | 573 | 570 |
+| `ui-overlay-spacing` | 1003 | 875 |
+| `ui-raw-button` | 573 | 568 |
 | `ui-editor-look` | 6 | 6 |
-| `requiredStar` | 160 | 88 |
+| `requiredStar` | 160 | 87 |
 
 Before is the first integration of the shared form and spacing branches at `8228423cb4`.
 The current totals include later upstream merges. Page fields in mixed files and drawer
@@ -2809,6 +2812,14 @@ appearance, pinned summaries and dismiss guards.
 |---|---|
 | Inventory receipts and counts | Ctrl/Cmd+Enter submits the focused row. Outside a row it does nothing when several forms are open. A blank count stays unrecorded. An explicit zero is valid. |
 | Inventory create and edit dialogs | Ctrl/Cmd+S and Ctrl/Cmd+Enter use the same field checks as the footer and submit once. |
+| New credit | Save waits for the client currency. A pending lookup, failed lookup or repeated shortcut cannot grant another credit. |
+| Transfer credit | The starting balance, limit, preview and submitted amount use the credit currency. A different target currency gives a field error. |
+| Quick invoice | Reopening clears the selection until the current lookup succeeds. Late responses, failed refreshes and repeated submissions cannot issue another invoice. |
+| Contract assignment and recurrence | Date, renewal and recurrence errors link only to fields still on the form. |
+| Asset types and maintenance | Missing names and performed dates link to the corresponding controls. |
+| Transfers | Identical locations, missing service lines and empty load quantities have linked errors. |
+| Webhooks | Mapping errors, invalid headers and retry configuration errors link to their fields. Server refusals stay inside the open form. |
+| Entra remap and unmap | Lists show every inspected contact with wrapping names and internal scrolling. Ambiguous matches also use ordinary width. |
 | Payments and refunds | A second submission while a request is pending does not send another request. |
 | Project templates, priorities, tax regions, interaction types, time entries and marketplace credentials | The first failed Save links to the visible invalid fields. Legacy tax codes stay read-only. |
 | Contact client change | The list of affected contact groups uses ordinary width, including when rendered by a child component. |
@@ -2820,6 +2831,7 @@ appearance, pinned summaries and dismiss guards.
 | Phase row and Edit project | Open task statuses, change a status and check dismissal with unsaved edits. Both use `ProjectTaskStatusSettings`. |
 | Task status library | Create and edit a status, leave the name empty, follow its summary link, then open Choose icon. |
 | Status columns | Check Delete status with affected tasks, the move target and the confirmation action. The scope chip and column list do not own separate dialog shells. |
+| New status from projects and templates | `packages/ui/src/components/QuickAddStatus.tsx` uses ordinary width, shared fields and pinned actions. Try a blank and duplicate name and follow the summary link. |
 | Template task statuses | Check the replacement action and chooser in `TemplateStatusManager`. |
 | Shared confirmations | Check a plain question and an unblocked delete at 448 px. Affected or blocking records need 768 px, wrapping names and an internally scrolling list. |
 
@@ -2873,6 +2885,7 @@ form still needs review before its width can be considered final.
 - The custom asset attribute editor also shows shared labels, required marks and field errors when embedded in asset editing.
 - Schedule entry fields use the same controls when the entry opens in a drawer.
 - The task status editor also appears in Edit project.
+- The shared New status dialog also changes in project and template creation flows.
 - Project template fields that share required label translations use the field mark.
 - Contact details editors use shared labels in their parent forms.
 - Quick Ask uses its title bar and X in both modes.
@@ -2959,7 +2972,7 @@ Dialogs with fields, one row for each file.
 | `assets: QuickAddAsset` † | Quick add asset | 480 | 1/0/25 | 2/0/10 | red border, box 3, toast; Save + Save off | named, sticky | h3 | CurrencyInput | label 25, foot 1, head 1 | Changed<br>ordinary · form · actions |
 | `assets: settings/AssetNumberingSettings` † | Edit client prefix / Add client prefix | 512 | 1/0/1 | 0/0/0 | box 2; Save + Save off | FormActions, sticky | – | – | label 1 | Changed<br>small · form · actions |
 | `assets: settings/AssetStatusesManager` | Edit status / Add status | 512 | 0/0/2 | 0/0/0 | toast; Save + Save off | FormActions, sticky | – | – | label 2 | Changed<br>small · form · actions |
-| `assets: settings/AssetTypesManager` | Edit asset type / Add asset type; Delete asset type | 672, 768 | 0/3/0 | 0/0/0 | box 3; Save | Save, sticky; delete, sticky | – | NumericInput | foot 2 | Changed<br>ordinary · form · actions · label<br>ordinary |
+| `assets: settings/AssetTypesManager` | Edit asset type / Add asset type; Delete asset type | 672, 768 | 0/3/0 | 0/0/0 | box 3; Save | Save, sticky; delete, sticky | – | NumericInput | foot 2 | Changed<br>ordinary · form · actions<br>ordinary |
 | `assets: settings/RemoteAccessLinksManager` † | Edit remote access link / Add remote access link | 576 | 0/0/2 | 0/0/0 | toast; Save | FormActions, sticky | – | – | label 2 | Changed<br>small · form · actions |
 | `assets: tabs/CreateMaintenanceScheduleDialog` | Edit maintenance schedule / Schedule maintenance | 768 | 1/9/0 | 5/0/12 | box 1; Save | Save, sticky | – | DatePicker, NumericInput | foot 1 | Changed<br>ordinary · form · actions |
 | `assets: tabs/EditAssetSoftwareDialog` | Add software / Edit software | 768 | 0/5/0 | 0/0/0 | – | FormActions, sticky | – | DatePicker | 0 | Changed<br>ordinary · form · actions |
@@ -2984,7 +2997,7 @@ Dialogs with fields, one row for each file.
 | `billing: contracts/CreateCustomContractLineDialog` † | Create custom contract line | 768 | 2/20/0 | 1/0/6 | red border, box 2; Save | named, sticky | h3 ×6, h4 | **browser date** ×2, NumericInput ×3, CurrencyInput ×3 | foot 1, head 7, date 2 | Changed<br>sections · form · actions |
 | `billing: contracts/PricingScheduleDialog` | Edit pricing schedule / Add pricing schedule | 512 | 3/7/0 | 0/5/0 | box 1; Save | Save, sticky | – | DatePicker ×2, NumericInput, CurrencyInput | foot 1, star 5 | Changed<br>ordinary · form · actions |
 | `billing: contracts/UsageLegacyTransitionDialog` | Set up recurring seats / Report a period count | 768 | 0/0/1 | 0/0/0 | box 1; server | named, sticky | – | **browser date** | foot 2, label 1, date 1 | Changed<br>ordinary · form · actions |
-| `billing: credits/AddCreditButton` | Add credit | 768 | 2/1/0 | 1/1/0 | box 1; Save + Save off | named, body | – | DatePicker, CurrencyInput | star 1, foot 1 | Changed<br>ordinary · form · actions |
+| `billing: credits/AddCreditButton` | Add credit | 768 | 2/1/0 | 1/1/0 | box 1; Save + Save off | named, body | – | DatePicker, CurrencyInput | star 1, foot 1 | Changed<br>ordinary · form · actions · guard |
 | `billing: credits/EditCreditExpirationDialog` | none | 768 | 0/0/0 | 0/0/0 | box 1; Save | FormActions, body | h2 | DatePicker | head 1 | Changed<br>ordinary · form · actions |
 | `billing: credits/ExpireCreditDialog` | none | 768 | 0/1/0 | 0/0/0 | box 2; server | delete, body | h2 | – | head 1, foot 1 | Changed<br>ordinary · form |
 | `billing: credits/TransferCreditDialog` | none | 768 | 1/2/0 | 1/1/0 | box 1; server + Save off | named, body | h2 | CurrencyInput | head 1, star 1, foot 1 | Changed<br>ordinary · form · actions |
@@ -3065,8 +3078,8 @@ Dialogs with fields, one row for each file.
 | `ee: service-principals/ServicePrincipalKeysDialog` | API keys for … | 768 | 1/0/0 | 0/0/0 | toast; server | none here | – | – | 0 | Changed<br>ordinary · fields |
 | `ee: settings/account/CancellationFeedbackModal` | Cancel subscription? | 576 | 2/0/0 | 0/0/0 | box 1, toast; Save | delete, sticky | – | – | foot 1 | Changed<br>small · fields |
 | `ee: settings/integrations/entra/EntraDiagnosticsDialog` † | Entra diagnostics | 896 | 3/0/0 | 0/0/0 | red border, box 1; server | named, sticky | – | – | foot 1, err 1 | Changed<br>custom · fields |
-| `ee: settings/integrations/entra/EntraMappingRemapDialog` | Remap … | 576 | 1/2/0 | 0/0/0 | box 2; Save | named, sticky | – | – | foot 1, err 2 | Changed<br>small · fields |
-| `ee: settings/integrations/entra/EntraMappingUnmapDialog` | Unmap … | 576 | 1/1/0 | 0/0/0 | box 1; Save | delete, sticky | – | – | foot 1, err 1 | Changed<br>small · fields |
+| `ee: settings/integrations/entra/EntraMappingRemapDialog` | Remap … | 576 | 1/2/0 | 0/0/0 | box 2; Save | named, sticky | – | – | foot 1, err 2 | Changed<br>small or ordinary with records · fields |
+| `ee: settings/integrations/entra/EntraMappingUnmapDialog` | Unmap … | 576 | 1/1/0 | 0/0/0 | box 1; Save | delete, sticky | – | – | foot 1, err 1 | Changed<br>small or ordinary with records · fields |
 | `ee: settings/integrations/entra/EntraSharedDirectoryEditorDialog` † | Manage clients for … | 896 | 0/9/0 | 0/0/0 | box 1; Save + Save off | Save, sticky | – | – | foot 1, err 1 | Changed<br>custom · fields |
 | `ee: settings/integrations/EntraCippConnectDialog` | Reconnect CIPP / Connect CIPP | 768 | 0/6/0 | 0/0/0 | box 2; Save + Save off | named, sticky | – | – | foot 1, head 1 | Changed<br>ordinary · fields |
 | `ee: settings/integrations/MarketplaceIntegrationSettings` | Add marketplace connection; Add source — … / Add source | 512, 448 | 0/9/0 | 6/0/0 | box 1; Save + Save off | Save, sticky; named, sticky | – | – | foot 2 | Changed<br>ordinary · form · actions<br>small · form · actions |
@@ -3102,7 +3115,7 @@ Dialogs with fields, one row for each file.
 | `inventory: StockLocationsManager` | Edit location / Add location; Stock at … / Stock | 768 (2) | 5/0/1 | 1/0/0 | toast; server | Save, body; none here | – | – | label 1, foot 1 | Changed<br>ordinary · form · actions<br>ordinary |
 | `inventory: StockOverview` † | Receive stock; Stock levels — … | 768 (2) | 5/0/0 | 4/0/0 | field 1, toast; Save | Save, sticky; named, body | – | NumericInput, CurrencyInput | foot 2, err 1 | Changed<br>ordinary · form · actions<br>ordinary |
 | `inventory: StockUnitsManager` | Restock a returned unit | 768 | 7/0/1 | 3/0/0 | toast; server | Save, body | – | NumericInput, CurrencyInput | label 1, foot 1 | Changed<br>ordinary · form · actions |
-| `inventory: TransfersManager` | Dispatch transfer; Van load list | 768 (2) | 4/0/3 | 2/0/2 | toast; server + Save off | Save, body; named, body | – | NumericInput ×2 | label 3, foot 2 | Changed<br>ordinary · form · actions · label<br>ordinary · form · actions · guard |
+| `inventory: TransfersManager` | Dispatch transfer; Van load list | 768 (2) | 4/0/3 | 2/0/2 | toast; server + Save off | Save, body; named, body | – | NumericInput ×2 | label 3, foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions · guard |
 | `inventory: VendorBillsManager` | Add vendor bill; Bill … — … / Bill | 768, 672 | 3/0/0 | 1/0/0 | toast; server | Save, body; Close only, body | – | – | foot 2 | Changed<br>ordinary · form · actions<br>ordinary |
 | `inventory: VendorPriceList` | Price list — … / Price list | 768 | 6/0/0 | 0/0/0 | toast; server | Close only, body | – | CurrencyInput, NumericInput | foot 1 | Changed<br>ordinary · form · actions |
 | `inventory: VendorsManager` | Edit vendor / Add vendor | 768 | 6/0/0 | 1/0/0 | toast; server + Save off | FormActions, body | – | – | 0 | Changed<br>ordinary · form · actions |
@@ -3187,7 +3200,7 @@ Dialogs with fields, one row for each file.
 | `server: settings/migrations/NewExportDialog` | New export | 768 | 0/2/0 | 0/0/0 | box 2; server | named, body | – | – | foot 1 | Changed<br>ordinary · fields · label |
 | `server: settings/secrets/SecretDialog` | Edit secret / New secret | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | – | 0, done in card 2 | Existing<br>ordinary · form · actions |
 | `server: settings/secrets/SecretsManagement` | Delete secret | 768 | 0/0/1 | 0/0/0 | toast; server + Save off | delete, sticky | – | – | foot 1, label 1 | Changed<br>ordinary · fields |
-| `server: settings/security/AdminWebhooksSetup` † | Webhook secret; Edit inbound webhook / Create inbound webhook; Send test request; Signing secret; Edit webhook / Create webhook | 768 (4), 672 | 23/0/6 | 5/1/0 | red border, box 5; Save + Save off | Close only, body (2); Save, body (2); named, body | h3 ×7, h4 ×4, h5 ×3 | NumericInput | foot 5, head 14, label 6, star 1, err 1 | Changed<br>ordinary<br>sections · form · actions · label · heading<br>ordinary · form · actions<br>ordinary<br>sections · form · actions |
+| `server: settings/security/AdminWebhooksSetup` † | Webhook secret; Edit inbound webhook / Create inbound webhook; Send test request; Signing secret; Edit webhook / Create webhook | 768 (4), 672 | 23/0/6 | 5/1/0 | red border, box 5; Save + Save off | Close only, body (2); Save, body (2); named, body | h3 ×7, h4 ×4, h5 ×3 | NumericInput | foot 5, head 14, label 6, star 1, err 1 | Changed<br>ordinary<br>sections · form · actions<br>ordinary · form · actions<br>ordinary<br>sections · form · actions |
 | `sla: BusinessHoursSettings` | Edit schedule / Create schedule; Add holiday | 768 (2) | 0/8/0 | 0/0/8 | box 2, toast; Save + Save off | Save, body (2) | – | TimePicker ×2, DatePicker | 0 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
 | `tickets: BulkAddTagsDialog` | Add tags to selected tickets | 448 | 0/0/0 | 0/0/0 | box 1; server | named, body | – | – | foot 1 | Changed<br>small · form · actions |
 | `tickets: BulkAssignTicketsDialog` | Assign selected tickets | 448 | 0/0/0 | 0/0/0 | box 2; Save | named, body | – | – | foot 1 | Changed<br>small · form · actions |

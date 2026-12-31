@@ -597,7 +597,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/ui/src/components/MultiContactPicker.tsx', 15],
   ['packages/ui/src/components/MultiUserAndTeamPicker.tsx', 15],
   ['packages/ui/src/components/MultiUserPicker.tsx', 12],
-  ['packages/ui/src/components/QuickAddStatus.tsx', 9],
   ['packages/ui/src/components/SearchInput.tsx', 4],
   ['packages/ui/src/components/ThemeToggle.tsx', 1],
   ['packages/ui/src/components/TimezonePicker.tsx', 8],
@@ -703,8 +702,8 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['server/src/components/settings/secrets/SecretsManagement.tsx', 4],
   ['server/src/components/settings/security/AdminApiKeysSetup.tsx', 2],
   ['server/src/components/settings/security/AdminSessionManagement.tsx', 1],
-  ['server/src/components/settings/security/AdminWebhooksSetup.tsx', 121],
-  ['server/src/components/settings/security/inbound/InboundWebhookMappingFieldRow.tsx', 6],
+  ['server/src/components/settings/security/AdminWebhooksSetup.tsx', 96],
+  ['server/src/components/settings/security/inbound/InboundWebhookMappingFieldRow.tsx', 3],
   ['server/src/context/DrawerContext.tsx', 1],
   ['server/src/lib/workflow/forms/customFieldTemplate.tsx', 13],
 ]);
