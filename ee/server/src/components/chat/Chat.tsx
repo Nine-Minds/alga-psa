@@ -15,7 +15,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { CodeBlock } from '@alga-psa/ui/components/Code';
+import { Code, TextPreview } from '@alga-psa/ui/components/Code';
 import type { TFunction } from 'i18next';
 import { useAIChatContext } from '@product/chat/context';
 
@@ -1693,14 +1693,17 @@ export const Chat: React.FC<ChatProps> = ({
       formatted.includes('\n') ||
       formatted.split(',').length > 6;
 
+    const isStructured = value !== null && typeof value === 'object';
     if (!isLongValue) {
-      return formatted;
+      return isStructured ? <Code>{formatted}</Code> : formatted;
     }
 
     return (
       <details className="function-arg-value-collapsible">
         <summary>{t('chat.viewFullValue')}</summary>
-        <CodeBlock boxed={false} className="function-arg-value-full">{formatted}</CodeBlock>
+        <TextPreview mimeType={isStructured ? 'application/json' : undefined} className="function-arg-value-full">
+          {formatted}
+        </TextPreview>
       </details>
     );
   };
@@ -1858,7 +1861,7 @@ export const Chat: React.FC<ChatProps> = ({
                   <div className="function-approval-bubble">
                     <div className="function-approval-header">
                       <span className="function-approval-badge">{method}</span>
-                      <span className="function-approval-endpoint">{endpointLabel}</span>
+                      <span className="function-approval-endpoint font-identifier">{endpointLabel}</span>
                     </div>
                     <h3 className="function-approval-title">
                       {pendingFunction.metadata.displayName}
@@ -1903,7 +1906,7 @@ export const Chat: React.FC<ChatProps> = ({
                               {pendingArgumentEntries.map(([key, value]) => (
                                 <li key={key} className="function-arg-item">
                                   <span className="function-arg-key">{formatArgumentKey(key)}</span>
-                                  <span className="function-arg-value">{renderArgumentValue(value)}</span>
+                                  <div className="function-arg-value">{renderArgumentValue(value)}</div>
                                 </li>
                               ))}
                             </ul>

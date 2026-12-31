@@ -253,7 +253,6 @@
 }
 
 .function-approval-endpoint {
-  font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.78rem;
   color: rgb(var(--color-text-600));
 }
