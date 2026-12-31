@@ -576,7 +576,7 @@ Further fields on entities described above:
 | `invoices` | `credit_expires_at`, `prepayment_description`, `draft_revision`, `payment_term_code`, `payment_term_name`, `payment_term_rule`, `payment_term_source`, `due_date_overridden` |
 | `invoice_charges` | `manual_credit`, `external_tax_minor`, `external_tax_code`, `external_tax_rate`, `unit_code`, `unit_label`, `profile_source`, `adjustment_kind`, `adjustment_revision`, `adjustment_scope`, `adjustment_base_minor`, `adjustment_reason`, `adjustment_period_start`, `adjustment_period_end`, `manual_details`, `bundle` |
 | `quotes` | `internal_notes`, `terms_blocks`, `recurring_section_title`, `one_time_section_title`, `viewed_at`, `cancelled_at`, `archived_at`, `accepted_by_package_record_id`, `rejection_reason` |
-| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `unit_code` |
+| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `catalog_description_edited` (2.17), `unit_code` |
 | `invoice_time_links` | `snapshot` |
 | `services` | `sku`, `unit_code`, `cost_minor`, `cost_currency_code` |
 | `time_records` | `unresolved_reason`, `acknowledged_at`, `acknowledged_by_package_record_id` |
@@ -1004,6 +1004,15 @@ the package. The entries are in no particular order: sort them by `occurred_at`.
 (the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner and co-managed exports
 write it for `shared_it` only, because `client_visible` says the rest.
 
+### Quote line description edited (AMP 2.17)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `quote_items` | `catalog_description_edited` | boolean | `false` | The line's description text was edited for this quote and differs from the product's text |
+
+A package in which no line is edited declares an earlier version and has no such column, in the package and in
+the CSV bundle. A package without the column restores every line with `false`.
+
 ### Tax provider settings (AMP 2.16)
 
 The external tax calculation service a workspace uses. A package in which none of these holds a value declares an
@@ -1053,7 +1062,7 @@ Up to three statements in `exclusions` have fixed ids. They say how many entries
 A field whose name looks like a secret (`password`, `token`, `api_key` and the like) is left out at any depth, even from
 an entry that travels.
 
-### Signed quote content (AMP 2.17)
+### Signed quote content (AMP 2.18)
 
 | `quote_decisions` field | Meaning |
 | --- | --- |
@@ -1063,7 +1072,7 @@ an entry that travels.
 | `snapshot_hash` | SHA-256 of the canonical JSON of `snapshot_content`, as made at signing |
 | `snapshot_standard_layout_code` | Code of the built-in layout named by the content, when it is one. Not covered by the hash |
 
-The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-217) says what the import
+The first four travel together or not at all. The [spec](spec.md#signed-quote-content-amp-218) says what the import
 rewrites; the hash of the restored content differs from `snapshot_hash`.
 
 ### Price book, cadence and work item fields

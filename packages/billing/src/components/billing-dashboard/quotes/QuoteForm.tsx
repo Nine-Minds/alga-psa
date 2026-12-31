@@ -60,6 +60,7 @@ import type { PartialBlock } from '@blocknote/core';
 import { flattenBlockContentToPlainText } from '@alga-psa/formatting/blocknoteUtils';
 import { getQuoteValidityDays } from '../../../constants/billing';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
+import { normalizeCatalogDescription } from '../../../lib/quoteItemCatalogDescription';
 
 // Cadence key -> the `quoteForm.sidebar.cadence.*` leaf. Unknown cadences fall
 // back to the adapter's English `entry.name` so a new cadence never renders a

@@ -647,6 +647,13 @@
       "allLocationsInUse": "Ogni sede attiva di questo cliente ha già un gruppo in questo preventivo.",
       "emptyGroup": "Ancora nessuna voce per questa sede."
     },
+    "productDescription": {
+      "edited": "Modificata per questo preventivo",
+      "label": "Descrizione del prodotto",
+      "matchesProduct": "Corrisponde al prodotto",
+      "productGone": "Prodotto non più presente nel catalogo",
+      "useCurrent": "Usa la descrizione attuale del prodotto"
+    },
     "taxUnresolved": {
       "badge": "Nessuna aliquota fiscale per {{region}}",
       "badgeNoRegion": "Aliquota fiscale predefinita non disponibile",

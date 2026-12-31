@@ -5,7 +5,7 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
-import { AMP_ALLOWLISTED_TABLES, AMP_LIMITS, AMP_217_COLUMNS, type AmpTable } from '@alga-psa/migration-spec';
+import { AMP_ALLOWLISTED_TABLES, AMP_LIMITS, AMP_218_COLUMNS, type AmpTable } from '@alga-psa/migration-spec';
 import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
 
 let storage: LocalStorageProvider, db: Knex, directory: string;
@@ -200,7 +200,7 @@ describe('signed quote content in a workspace transfer', () => {
 
     const exported = await exportPackage(source);
     expect(exported.blocking).toEqual([]);
-    expect(exported.version).toBe('2.17.0');
+    expect(exported.version).toBe('2.18.0');
     // The package holds the content and hash made at signing.
     const acceptedRow = exported.decisions.find(row => String(row.quote_package_record_id).endsWith(id.accepted))!;
     expect(JSON.parse(String(acceptedRow.snapshot_content))).toEqual(before.accepted);
@@ -301,10 +301,10 @@ describe('signed quote content in a workspace transfer', () => {
     }
   }, 240_000);
 
-  it('still imports a package from before 2.17, without signed content', async () => {
+  it('still imports a package from before 2.18, without signed content', async () => {
     const { tenant: source } = await seed();
     const { path } = await exportPackage(source);
-    const older = await rewrite(path, row => { for (const column of AMP_217_COLUMNS.quote_decisions) delete row[column]; }, '2.13.0');
+    const older = await rewrite(path, row => { for (const column of AMP_218_COLUMNS.quote_decisions) delete row[column]; }, '2.13.0');
     const { own, activate } = await transfer(older);
     expect((await own('quote_decisions')).map(row => [row.snapshot_id, row.snapshot_version, row.snapshot_content, row.snapshot_hash])).toEqual(Array(3).fill([null, null, null, null]));
     expect((await activate()).state).toBe('activated');
