@@ -65,12 +65,12 @@
     },
     "lastPhoneTypeUsage": {
       "title": "Sista användningen av telefontypen",
-      "message_one": "Följande anpassade telefontyp används inte längre av någon kontakt: {{labels}}. Vill du radera typdefinitionen eller behålla den för framtida bruk?",
-      "message_other": "Följande anpassade telefontyper används inte längre av någon kontakt: {{labels}}. Vill du radera typdefinitionerna eller behålla dem för framtida bruk?",
+      "message_one": "Följande anpassade telefontyp används inte längre av någon kontakt. Vill du radera typdefinitionen eller behålla den för framtida bruk?",
+      "message_other": "Följande anpassade telefontyper används inte längre av någon kontakt. Vill du radera typdefinitionerna eller behålla dem för framtida bruk?",
       "deleteType": "Radera typ",
       "keepType": "Behåll typ",
-      "message_few": "Följande anpassade telefontyper används inte längre av någon kontakt: {{labels}}. Vill du radera typdefinitionerna eller behålla dem för framtida bruk?",
-      "message_many": "Följande anpassade telefontyper används inte längre av någon kontakt: {{labels}}. Vill du radera typdefinitionerna eller behålla dem för framtida bruk?"
+      "message_few": "Följande anpassade telefontyper används inte längre av någon kontakt. Vill du radera typdefinitionerna eller behålla dem för framtida bruk?",
+      "message_many": "Följande anpassade telefontyper används inte längre av någon kontakt. Vill du radera typdefinitionerna eller behålla dem för framtida bruk?"
     },
     "print": {
       "title": "Kontakter",

@@ -65,8 +65,8 @@
     },
     "lastPhoneTypeUsage": {
       "title": "Laatste gebruik van telefoonsoort",
-      "message_one": "Het volgende aangepaste telefoontype wordt niet langer door een contact gebruikt: {{labels}}. Wilt u de typedefinitie verwijderen of bewaren voor toekomstig gebruik?",
-      "message_other": "De volgende aangepaste telefoontypen worden niet langer door een contact gebruikt: {{labels}}. Wilt u de typedefinities verwijderen of bewaren voor toekomstig gebruik?",
+      "message_one": "Het volgende aangepaste telefoontype wordt niet langer door een contact gebruikt. Wilt u de typedefinitie verwijderen of bewaren voor toekomstig gebruik?",
+      "message_other": "De volgende aangepaste telefoontypen worden niet langer door een contact gebruikt. Wilt u de typedefinities verwijderen of bewaren voor toekomstig gebruik?",
       "deleteType": "Soort verwijderen",
       "keepType": "Soort behouden"
     },

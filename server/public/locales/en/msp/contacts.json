@@ -65,12 +65,12 @@
     },
     "lastPhoneTypeUsage": {
       "title": "Last phone type usage",
-      "message_one": "The following custom phone type is no longer used by any contact: {{labels}}. Delete the type definition, or keep it for future use?",
-      "message_other": "The following custom phone types are no longer used by any contact: {{labels}}. Delete the type definitions, or keep them for future use?",
+      "message_one": "The following custom phone type is no longer used by any contact. Delete the type definition, or keep it for future use?",
+      "message_other": "The following custom phone types are no longer used by any contact. Delete the type definitions, or keep them for future use?",
       "deleteType": "Delete type",
       "keepType": "Keep type",
-      "message_few": "The following custom phone types are no longer used by any contact: {{labels}}. Delete the type definitions, or keep them for future use?",
-      "message_many": "The following custom phone types are no longer used by any contact: {{labels}}. Delete the type definitions, or keep them for future use?"
+      "message_few": "The following custom phone types are no longer used by any contact. Delete the type definitions, or keep them for future use?",
+      "message_many": "The following custom phone types are no longer used by any contact. Delete the type definitions, or keep them for future use?"
     },
     "print": {
       "title": "Contacts",

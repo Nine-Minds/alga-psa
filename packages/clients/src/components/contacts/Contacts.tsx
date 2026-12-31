@@ -1130,12 +1130,19 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
           title={t('contactsPage.lastPhoneTypeUsage.title', {
             defaultValue: 'Last phone type usage'
           })}
-          message={t('contactsPage.lastPhoneTypeUsage.message', {
-            defaultValue:
-              'The following custom phone types are no longer used by any contact: {{labels}}. Delete the type definitions, or keep them for future use?',
-            count: lastUsagePhoneTypes.length,
-            labels: lastUsagePhoneTypes.map(type => `"${type.label}"`).join(', ')
-          })}
+          message={
+            <div className="space-y-head">
+              <p>{t('contactsPage.lastPhoneTypeUsage.message', {
+                defaultValue: 'The following custom phone types are no longer used by any contact. Delete the type definitions, or keep them for future use?',
+                count: lastUsagePhoneTypes.length,
+              })}</p>
+              <ul className="max-h-48 overflow-y-auto list-disc list-inside">
+                {lastUsagePhoneTypes.map(type => (
+                  <li key={type.contact_phone_type_id}>{type.label}</li>
+                ))}
+              </ul>
+            </div>
+          }
           confirmLabel={t('contactsPage.lastPhoneTypeUsage.deleteType', {
             defaultValue: 'Delete type'
           })}

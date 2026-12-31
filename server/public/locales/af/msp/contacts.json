@@ -65,8 +65,8 @@
     },
     "lastPhoneTypeUsage": {
       "title": "Ongebruikte telefoontipes",
-      "message_one": "Geen kontakpersoon gebruik meer die pasgemaakte telefoontipe {{labels}} nie. Wil u die tipe skrap of vir toekomstige gebruik behou?",
-      "message_other": "Geen kontakpersoon gebruik meer die pasgemaakte telefoontipes {{labels}} nie. Wil u die tipes skrap of vir toekomstige gebruik behou?",
+      "message_one": "Geen kontakpersoon gebruik meer die pasgemaakte telefoontipe nie. Wil u die tipe skrap of vir toekomstige gebruik behou?",
+      "message_other": "Geen kontakpersoon gebruik meer die pasgemaakte telefoontipes nie. Wil u die tipes skrap of vir toekomstige gebruik behou?",
       "deleteType": "Skrap",
       "keepType": "Behou"
     },

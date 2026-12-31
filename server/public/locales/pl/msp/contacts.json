@@ -65,12 +65,12 @@
     },
     "lastPhoneTypeUsage": {
       "title": "Ostatnie użycie typu telefonu",
-      "message_one": "Niestandardowy typ telefonu nie jest już używany przez żaden kontakt: {{labels}}. Usunąć definicję typu czy zachować ją na przyszłość?",
-      "message_other": "Niestandardowe typy telefonów nie są już używane przez żaden kontakt: {{labels}}. Usunąć definicje typów czy zachować je na przyszłość?",
+      "message_one": "Niestandardowy typ telefonu nie jest już używany przez żaden kontakt. Usunąć definicję typu czy zachować ją na przyszłość?",
+      "message_other": "Niestandardowe typy telefonów nie są już używane przez żaden kontakt. Usunąć definicje typów czy zachować je na przyszłość?",
       "deleteType": "Usuń typ",
       "keepType": "Zachowaj typ",
-      "message_few": "Niestandardowe typy telefonów nie są już używane przez żaden kontakt: {{labels}}. Usunąć definicje typów czy zachować je na przyszłość?",
-      "message_many": "Niestandardowe typy telefonów nie są już używane przez żaden kontakt: {{labels}}. Usunąć definicje typów czy zachować je na przyszłość?"
+      "message_few": "Niestandardowe typy telefonów nie są już używane przez żaden kontakt. Usunąć definicje typów czy zachować je na przyszłość?",
+      "message_many": "Niestandardowe typy telefonów nie są już używane przez żaden kontakt. Usunąć definicje typów czy zachować je na przyszłość?"
     },
     "print": {
       "title": "Kontakty",

@@ -65,12 +65,12 @@
     },
     "lastPhoneTypeUsage": {
       "title": "Ultimo utilizzo del tipo di telefono",
-      "message_one": "Il seguente tipo di telefono personalizzato non è più usato da alcun contatto: {{labels}}. Eliminare la definizione del tipo o mantenerla per un uso futuro?",
-      "message_other": "I seguenti tipi di telefono personalizzati non sono più usati da alcun contatto: {{labels}}. Eliminare le definizioni dei tipi o mantenerle per un uso futuro?",
+      "message_one": "Il seguente tipo di telefono personalizzato non è più usato da alcun contatto. Eliminare la definizione del tipo o mantenerla per un uso futuro?",
+      "message_other": "I seguenti tipi di telefono personalizzati non sono più usati da alcun contatto. Eliminare le definizioni dei tipi o mantenerle per un uso futuro?",
       "deleteType": "Elimina tipo",
       "keepType": "Mantieni tipo",
-      "message_few": "I seguenti tipi di telefono personalizzati non sono più usati da alcun contatto: {{labels}}. Eliminare le definizioni dei tipi o mantenerle per un uso futuro?",
-      "message_many": "I seguenti tipi di telefono personalizzati non sono più usati da alcun contatto: {{labels}}. Eliminare le definizioni dei tipi o mantenerle per un uso futuro?"
+      "message_few": "I seguenti tipi di telefono personalizzati non sono più usati da alcun contatto. Eliminare le definizioni dei tipi o mantenerle per un uso futuro?",
+      "message_many": "I seguenti tipi di telefono personalizzati non sono più usati da alcun contatto. Eliminare le definizioni dei tipi o mantenerle per un uso futuro?"
     },
     "print": {
       "title": "Contatti",
