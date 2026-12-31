@@ -31,6 +31,7 @@ interface InvoiceRow {
 
 interface ChargeRow {
   item_id: string;
+  billing_profile_id: string | null;
   service_id: string | null;
   client_contract_id: string | null;
   location_id: string | null;
@@ -127,17 +128,39 @@ const ADDRESS_COLUMNS = [
   'country_code',
 ];
 
+/** Exemption as one billing profile answers it. */
+interface TaxIdentity {
+  isExempt: boolean;
+  certificateNumber: string | null;
+}
+
+interface ProfileRow {
+  billing_profile_id: string;
+  client_id: string;
+  is_default: boolean;
+  is_tax_exempt: boolean | null;
+  tax_exemption_certificate: string | null;
+}
+
 /**
- * The invoice profile's exemption, each field inheriting from the client.
+ * Exemption is answered per charge, as charge computation does (`identityFor`
+ * in `compute/taxContext.ts`): the charge's billing profile, else the invoice's,
+ * else the client's default, with unset fields inherited from the client. One
+ * invoice can therefore mix exempt and taxable lines.
+ *
+ * `calculateAndDistributeTax` checks only the client's flag, so it taxes a rated
+ * line on an exempt profile that this document marks exempt.
+ *
  * Read here rather than through `resolveEffectiveBillingIdentity`, which may
  * create the client's default profile.
  */
-async function loadCustomerAndExemption(
+async function loadCustomer(
   knex: Knex | Knex.Transaction,
   tenant: string,
   clientId: string,
-  billingProfileId: string | null,
-): Promise<{ name: string; exemption: TaxProviderExemption }> {
+  invoiceProfileId: string | null,
+  chargeProfileIds: Array<string | null>,
+): Promise<{ name: string; identityFor: (chargeProfileId: string | null) => TaxIdentity }> {
   const db = tenantDb(knex, tenant);
   const client = await db.table('clients')
     .where({ client_id: clientId })
@@ -146,26 +169,49 @@ async function loadCustomerAndExemption(
     throw new Error(`Client ${clientId} not found in tenant ${tenant}.`);
   }
 
-  const profile = await db.table('client_billing_profiles')
-    .where(billingProfileId
-      ? { billing_profile_id: billingProfileId }
-      : { client_id: clientId, is_default: true })
-    .first('is_tax_exempt', 'tax_exemption_certificate');
-  if (billingProfileId && !profile) {
-    throw new Error(`Billing profile ${billingProfileId} not found in tenant ${tenant}.`);
+  const referencedIds = [...new Set([invoiceProfileId, ...chargeProfileIds].flatMap((id) => id ?? []))];
+  const profiles: ProfileRow[] = await db.table('client_billing_profiles')
+    .where((query) => query
+      .whereIn('billing_profile_id', referencedIds)
+      .orWhere({ client_id: clientId, is_default: true }))
+    .select('billing_profile_id', 'client_id', 'is_default', 'is_tax_exempt', 'tax_exemption_certificate');
+  const profileById = new Map(profiles.map((profile) => [profile.billing_profile_id, profile]));
+  const missingId = referencedIds.find((id) => !profileById.has(id));
+  if (missingId) {
+    throw new Error(`Billing profile ${missingId} not found in tenant ${tenant}.`);
   }
+  // A referenced profile may be a default too, so match the client as well.
+  const defaultProfile = profiles.find((profile) => profile.is_default && profile.client_id === clientId);
 
-  const isExempt = Boolean(profile?.is_tax_exempt ?? client.is_tax_exempt);
   return {
     name: client.client_name,
-    exemption: {
-      isExempt,
-      certificateNumber: isExempt
-        ? text(profile?.tax_exemption_certificate ?? client.tax_exemption_certificate)
-        : null,
-      // Nothing in the schema records an exemption reason category.
-      usageCode: null,
+    identityFor: (chargeProfileId) => {
+      const profileId = chargeProfileId ?? invoiceProfileId;
+      const profile = profileId ? profileById.get(profileId) : defaultProfile;
+      const isExempt = Boolean(profile?.is_tax_exempt ?? client.is_tax_exempt);
+      return {
+        isExempt,
+        certificateNumber: isExempt
+          ? text(profile?.tax_exemption_certificate ?? client.tax_exemption_certificate)
+          : null,
+      };
     },
+  };
+}
+
+/**
+ * The document-wide exemption. Consumers apply it to every line, so it is set
+ * only when every line is exempt by client or profile; otherwise the lines carry
+ * it. There is one certificate field, so differing certificates leave it null.
+ */
+function documentExemption(identities: TaxIdentity[]): TaxProviderExemption {
+  const isExempt = identities.every((identity) => identity.isExempt);
+  const certificates = new Set(identities.map((identity) => identity.certificateNumber));
+  return {
+    isExempt,
+    certificateNumber: isExempt && certificates.size === 1 ? identities[0].certificateNumber : null,
+    // Nothing in the schema records an exemption reason category.
+    usageCode: null,
   };
 }
 
@@ -312,12 +358,16 @@ export async function buildTaxableDocument(
   const settings = await db.table('tenant_settings').first('default_provider_tax_code');
   const defaultTaxCode = text(settings?.default_provider_tax_code);
 
-  const { name, exemption } = await loadCustomerAndExemption(
+  const { name, identityFor } = await loadCustomer(
     knex,
     tenant,
     invoice.client_id,
     invoice.billing_profile_id,
+    sourceLines.map((line) => line.charge.billing_profile_id),
   );
+  const identities = sourceLines.map((line) => identityFor(line.charge.billing_profile_id));
+  // A document with no lines takes the invoice's own answer.
+  const exemption = documentExemption(identities.length ? identities : [identityFor(null)]);
 
   // Billing address, then default, as the invoice view resolves it.
   const customerAddress = toAddress(await db.table('client_locations')
@@ -339,7 +389,7 @@ export async function buildTaxableDocument(
     return addressByLocation.get(locationId) ?? customerAddress;
   };
 
-  const lines: TaxProviderLine[] = sourceLines.map((line) => {
+  const lines: TaxProviderLine[] = sourceLines.map((line, index) => {
     const service = line.serviceId ? serviceById.get(line.serviceId) : undefined;
     const isFixedComponent = line.lineId !== line.charge.item_id;
     return {
@@ -348,7 +398,7 @@ export async function buildTaxableDocument(
       amount: amounts.get(line.lineId) ?? line.amount,
       quantity: line.quantity,
       taxCode: text(service?.provider_tax_code) ?? defaultTaxCode,
-      isExempt: exemption.isExempt || line.amount < 0 || isExplicitlyNonTaxable(line, service),
+      isExempt: identities[index].isExempt || line.amount < 0 || isExplicitlyNonTaxable(line, service),
       // Components share the bundle's description, so name the service instead.
       description: (isFixedComponent ? service?.service_name : null) ?? line.description,
       address: lineAddress(line.charge.location_id),

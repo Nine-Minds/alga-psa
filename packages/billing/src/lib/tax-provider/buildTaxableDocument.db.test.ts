@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../actions/_dbTestUtils';
 import { calculateAndDistributeTax } from '../../services/invoiceService';
+import { createFakeTaxProvider } from '../../test-utils/fakeTaxProvider';
 import { buildTaxableDocument } from './buildTaxableDocument';
 
 // Real Postgres. Set TEST_DB_PORT and a private TEST_DB_NAME (test_*).
@@ -118,6 +119,28 @@ async function insertFixedDetail(
     ...extra,
   });
   return detailId;
+}
+
+async function insertProfile(clientId: string, extra: Record<string, unknown> = {}) {
+  const profileId = uuidv4();
+  await db('client_billing_profiles').insert({
+    tenant, billing_profile_id: profileId, client_id: clientId, name: `Profile ${profileId.slice(0, 8)}`, ...extra,
+  });
+  return profileId;
+}
+
+/** A client of its own, with the default profile the database requires first. */
+async function insertProfiledClient(extra: Record<string, unknown> = {}) {
+  const clientId = uuidv4();
+  await db('clients').insert({ tenant, client_id: clientId, client_name: `Profiled ${clientId.slice(0, 8)}`, ...extra });
+  await insertProfile(clientId, { is_default: true });
+  return clientId;
+}
+
+async function fakeTaxByLine(document: Awaited<ReturnType<typeof buildTaxableDocument>>) {
+  const provider = await createFakeTaxProvider().definition.forTenant(tenant);
+  const calculation = await provider.calculate(document);
+  return Object.fromEntries(calculation.lines.map((line) => [line.lineId, line.taxAmount]));
 }
 
 /** Builds while recording every statement, so a write cannot go unnoticed. */
@@ -306,6 +329,72 @@ describe('buildTaxableDocument rules', () => {
     const profileResult = await build(forProfile);
     expect(profileResult.document.exemption).toMatchObject({ isExempt: true, certificateNumber: 'CERT-2' });
     expect(profileResult.line(second).isExempt).toBe(true);
+  });
+
+  it.each([
+    ['taxable', 'exempt'],
+    ['exempt', 'taxable'],
+  ])('resolves a mixed invoice per charge: %s invoice profile, one %s-profile charge', async (invoiceKind, chargeKind) => {
+    const clientId = await insertProfiledClient();
+    const profiles: Record<string, string> = {
+      taxable: await insertProfile(clientId, { is_tax_exempt: false }),
+      exempt: await insertProfile(clientId, { is_tax_exempt: true, tax_exemption_certificate: 'CERT-3' }),
+    };
+    const invoiceId = await insertInvoice({ client_id: clientId, billing_profile_id: profiles[invoiceKind] });
+    // No profile of its own, so the invoice's applies.
+    const inherited = await insertCharge(invoiceId, 1000, { service_id: ratedA });
+    const own = await insertCharge(invoiceId, 2000, { service_id: ratedA, billing_profile_id: profiles[chargeKind] });
+
+    const { document, line } = await build(invoiceId);
+
+    const byKind: Record<string, string> = { [invoiceKind]: inherited, [chargeKind]: own };
+    expect(document.exemption).toEqual({ isExempt: false, certificateNumber: null, usageCode: null });
+    expect(line(byKind.exempt).isExempt).toBe(true);
+    expect(line(byKind.taxable).isExempt).toBe(false);
+    expect(await fakeTaxByLine(document)).toEqual({
+      [byKind.exempt]: 0,
+      [byKind.taxable]: byKind.taxable === inherited ? 100 : 200,
+    });
+  });
+
+  it('inherits the client exemption when the charge profile leaves it unset', async () => {
+    const clientId = await insertProfiledClient({ is_tax_exempt: true, tax_exemption_certificate: 'CERT-4' });
+    const taxed = await insertProfile(clientId, { is_tax_exempt: false });
+    const unset = await insertProfile(clientId);
+    const invoiceId = await insertInvoice({ client_id: clientId, billing_profile_id: taxed });
+    const charge = await insertCharge(invoiceId, 100, { service_id: ratedA, billing_profile_id: unset });
+
+    const { document, line } = await build(invoiceId);
+
+    expect(line(charge).isExempt).toBe(true);
+    expect(document.exemption).toMatchObject({ isExempt: true, certificateNumber: 'CERT-4' });
+  });
+
+  it('applies the parent charge profile to fixed-plan components', async () => {
+    const clientId = await insertProfiledClient();
+    const exemptProfile = await insertProfile(clientId, { is_tax_exempt: true });
+    const invoiceId = await insertInvoice({ client_id: clientId });
+    const bundle = await insertCharge(invoiceId, 100, { billing_profile_id: exemptProfile });
+    const first = await insertFixedDetail(bundle, ratedA, 60);
+    const second = await insertFixedDetail(bundle, ratedB, 40);
+    const outside = await insertCharge(invoiceId, 100, { service_id: ratedA });
+
+    const { document, line } = await build(invoiceId);
+
+    expect([first, second, outside].map((id) => line(id).isExempt)).toEqual([true, true, false]);
+    expect(document.exemption.isExempt).toBe(false);
+  });
+
+  it('gives no document certificate when exempt lines have different ones', async () => {
+    const clientId = await insertProfiledClient();
+    const one = await insertProfile(clientId, { is_tax_exempt: true, tax_exemption_certificate: 'CERT-5' });
+    const two = await insertProfile(clientId, { is_tax_exempt: true, tax_exemption_certificate: 'CERT-6' });
+    const invoiceId = await insertInvoice({ client_id: clientId });
+    await insertCharge(invoiceId, 100, { billing_profile_id: one });
+    await insertCharge(invoiceId, 100, { billing_profile_id: two });
+
+    expect((await build(invoiceId)).document.exemption)
+      .toEqual({ isExempt: true, certificateNumber: null, usageCode: null });
   });
 
   it('uses the service tax code, then the tenant default, then null', async () => {
