@@ -56,9 +56,10 @@ export default function CoManagedSeatSharedProjects({ arrangementId, onChanged }
   };
 
   const columns: ColumnDefinition<Project>[] = [
-    { title: t('seatProjects.columnProject', { defaultValue: 'Project' }), dataIndex: 'projectName',
+    { title: t('seatProjects.columnProject', { defaultValue: 'Project' }), dataIndex: 'projectName', kind: 'name',
       render: (name: string, row: Project) => <span>{name}{row.isInactive && <>{' '}<Badge variant="secondary" size="sm">{t('seatProjects.inactive', { defaultValue: 'Inactive' })}</Badge></>}</span> },
-    { title: t('seatProjects.columnShared', { defaultValue: 'Shared with technicians' }), dataIndex: 'shared',
+    { title: t('seatProjects.columnShared', { defaultValue: 'Shared with technicians' }), dataIndex: 'shared', kind: 'status',
+    keep: 'always',
       render: (_: boolean, row: Project) => <Switch id={`co-managed-seat-project-share-${row.projectId}`} checked={row.shared}
         disabled={busyProject === row.projectId}
         aria-label={t('seatProjects.shareLabel', { name: row.projectName, defaultValue: 'Share {{name}} with technicians' })}

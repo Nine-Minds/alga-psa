@@ -4,6 +4,7 @@ import {
   cleanupOrphanedMigrationUploads,
 } from '../migrations/cleanupAmpStaging';
 import { reclaimAbandonedPreparations } from '../migrations/migrationRunnerRecovery';
+import logger from '@alga-psa/core/logger';
 import { expireTenantExports } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
@@ -30,6 +31,7 @@ import { registerCoManagedUploadCleanup } from './handlers/coManagedUploadCleanu
 import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
+import { fulfillAlgaPayAdjustmentCredit, tenantsWithAlgaPayAdjustmentCredit } from './handlers/algapayAdjustmentCreditHandler';
 import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handlers/algapaySyncHandler';
 import { marketplaceRenewalWindowScanHandler } from './handlers/marketplaceRenewalWindowScanHandler';
 
@@ -63,6 +65,12 @@ export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) =>
   .where({ is_enabled: true })
   .whereNotNull('unassigned_escalation_minutes')
   .distinct('tenant');
+
+// Loaded on use to keep the conversation engine out of the registry's import graph.
+const conversationFileCleanup = () => import('./handlers/conversationFileCleanupHandler');
+
+// Loaded on use, like the handler, to keep the webhook model out of the registry's import graph.
+const webhookSubscriptionCleanup = () => import('./handlers/cleanupExpiredWebhookSubscriptionsHandler');
 
 let registered = false;
 
@@ -102,6 +110,12 @@ export function registerServerMaintenanceJobs(): void {
       const { knex } = await createTenantKnex(tenant);
       await expireUploadSessions(knex, tenant);
     },
+  });
+  // Every tenant, not capability-gated: switching ticket conversations off must not strand files.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.conversationFileCleanup, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async tenant => (await conversationFileCleanup()).conversationFileCleanupHandler(tenant),
   });
   // Sweeps every tenant in one statement; returns immediately outside Enterprise.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupAiSessionKeys, {
@@ -191,6 +205,18 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithActiveAlgaPayConnections,
     concurrency: 3,
   });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapayAdjustmentCredit, {
+    scope: 'tenant',
+    run: fulfillAlgaPayAdjustmentCredit,
+    tenants: tenantsWithAlgaPayAdjustmentCredit,
+    concurrency: 3,
+  });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupExpiredWebhookSubscriptions, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async (tenantId) => (await webhookSubscriptionCleanup()).cleanupExpiredWebhookSubscriptionsHandler({ tenantId }),
+    tenants: async (db) => (await webhookSubscriptionCleanup()).tenantsWithWebhookSubscriptions(db),
+  });
   // Marketplace subscription renewal-window scan (EE-only; inert no-op in CE).
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.marketplaceRenewalWindowScan, {
     scope: 'tenant',
@@ -198,12 +224,24 @@ export function registerServerMaintenanceJobs(): void {
     tenants: tenantsWithMarketplaceRenewalRules,
     concurrency: 3,
   });
-  // Converges per-integration RMM polling schedules with rmm_integrations.
+  // Converges per-integration RMM polling schedules with rmm_integrations, then
+  // the Salesbuildr sync schedules. Each keeps its own failure: neither stops
+  // the other, and an RMM failure is still reported as this job's failure.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.rmmPollingReconcile, {
     scope: 'system',
     run: async () => {
-      const { reconcileRmmPollingSchedules } = await import('@alga-psa/jobs/handlers/rmmAlertPollingHandlers');
-      return reconcileRmmPollingSchedules(await initializeJobRunner());
+      const runner = await initializeJobRunner();
+      try {
+        const { reconcileRmmPollingSchedules } = await import('@alga-psa/jobs/handlers/rmmAlertPollingHandlers');
+        return await reconcileRmmPollingSchedules(runner);
+      } finally {
+        try {
+          const { reconcileSalesbuildrSchedules } = await import('@enterprise/lib/integrations/salesbuildr/schedule');
+          await reconcileSalesbuildrSchedules(runner);
+        } catch (error) {
+          logger.error('[SalesbuildrScheduleReconciler] pass failed', error);
+        }
+      }
     },
   });
 

@@ -21,7 +21,11 @@ let locale: 'en' | 'de' = 'de';
 const i18n = createInstance();
 await i18n.init({ lng: 'de', resources: { en: { translation: en }, de: { translation: de } }, interpolation: { escapeValue: false } });
 const translators = { de: i18n.getFixedT('de'), en: i18n.getFixedT('en') };
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: translators[locale] }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
+  useTranslation: () => ({ t: translators[locale] }),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('../../../actions/policyActions', () => ({
   getPermissions: async () => [{ permission_id: 'report', resource: 'service_summary_report', action: 'read', description: 'See the Service summary report in the client portal', msp: false, client: true }],
   getInspectableRoles: async () => [{ role_id: 'portal-role', role_name: 'Portal reader', msp: false, client: true }],
@@ -29,8 +33,8 @@ vi.mock('../../../actions/policyActions', () => ({
   assignPermissionToRole: vi.fn(), removePermissionFromRole: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/components/Card', () => Object.fromEntries(['Card', 'CardHeader', 'CardContent', 'CardTitle', 'CardDescription'].map(name => [name, ({ children }: any) => h('div', null, children)])));
-vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ options, value, onValueChange, placeholder }: any) =>
-  h('select', { 'aria-label': placeholder, value, onChange: (event: any) => onValueChange(event.target.value) }, options.map((option: any) => h('option', { key: option.value, value: option.value }, option.label))),
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, options, value, onValueChange }: any) =>
+  h('select', { id, value: value ?? 'all', onChange: (event: any) => onValueChange(event.target.value) }, options.map((option: any) => h('option', { key: option.value, value: option.value }, option.label))),
 }));
 vi.mock('@alga-psa/ui/components/ViewSwitcher', () => ({ default: ({ options, onChange }: any) =>
   h('div', null, options.map((option: any) => h('button', { key: option.value, onClick: () => onChange(option.value) }, option.label))),
@@ -45,20 +49,23 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialo
 vi.mock('./ManagedRoleNotice', () => ({ ManagedRoleNotice: () => null }));
 const { default: PermissionsMatrix } = await import('./PermissionsMatrix');
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
 it('translates the report resource, dropdown and tooltip in both matrix views', async () => {
   const { rerender } = render(h(PermissionsMatrix));
   fireEvent.click(screen.getByText(de.permissions.views.clientPortal));
   await screen.findByRole('option', { name: 'Leistungsübersichtsbericht' });
-  fireEvent.change(screen.getByLabelText(de.permissions.filters.selectRole), { target: { value: 'portal-role' } });
+  fireEvent.change(document.getElementById('permissions-filter-role')!, { target: { value: 'portal-role' } });
   expect(await screen.findByTitle(de.permissions.descriptions.service_summary_report.read)).toBeTruthy();
   expect(screen.getAllByText('Leistungsübersichtsbericht')).toHaveLength(2);
   expect(screen.queryByTitle(en.permissions.descriptions.service_summary_report.read)).toBeNull();
 
   // The all-roles resource view uses a separate tooltip renderer and stats line.
-  fireEvent.change(screen.getByLabelText(de.permissions.filters.selectRole), { target: { value: 'all' } });
-  fireEvent.change(screen.getByLabelText(de.permissions.filters.filterByResource), { target: { value: 'service_summary_report' } });
+  fireEvent.change(document.getElementById('permissions-filter-role')!, { target: { value: 'all' } });
+  fireEvent.change(document.getElementById('permissions-filter-resource')!, { target: { value: 'service_summary_report' } });
   expect(await screen.findByTitle(de.permissions.descriptions.service_summary_report.read)).toBeTruthy();
   expect(screen.getByText('1 Rolle für Leistungsübersichtsbericht')).toBeTruthy();
 
@@ -66,4 +73,37 @@ it('translates the report resource, dropdown and tooltip in both matrix views', 
   rerender(h(PermissionsMatrix));
   expect(await screen.findByRole('option', { name: 'Service summary report' })).toBeTruthy();
   expect(screen.getByTitle(en.permissions.descriptions.service_summary_report.read)).toBeTruthy();
+});
+
+const roleControl = () => document.getElementById('permissions-filter-role') as HTMLSelectElement;
+const portalView = () => screen.getByText('Client portal', { selector: 'button' });
+
+it('opens the client portal view again with its role after a reload, and drops the role with the view', async () => {
+  locale = 'en';
+  const { unmount } = render(h(PermissionsMatrix));
+  fireEvent.click(portalView());
+  await screen.findByRole('option', { name: 'Portal reader' });
+  fireEvent.change(roleControl(), { target: { value: 'portal-role' } });
+  await screen.findByRole('checkbox');
+  expect(window.location.search).toBe('?perms.view=client&perms.role=portal-role');
+  unmount();
+
+  render(h(PermissionsMatrix));
+  await screen.findByRole('checkbox');
+  expect(roleControl().selectedOptions[0].textContent).toBe('Portal reader');
+
+  fireEvent.click(screen.getByText('MSP'));
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(window.location.search).toBe('');
+});
+
+it('never edits a role of the other view', async () => {
+  locale = 'en';
+  window.history.replaceState(null, '', '/?perms.role=portal-role');
+  render(h(PermissionsMatrix));
+  // Loaded: the roles arrive together with the resources.
+  await screen.findByText(en.permissions.stats.empty);
+  await new Promise(settled => setTimeout(settled));
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(screen.getByText(en.permissions.stats.empty)).toBeTruthy();
 });

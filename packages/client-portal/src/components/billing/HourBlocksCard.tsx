@@ -72,7 +72,7 @@ export default function HourBlocksCard() {
       <div className="flex items-start justify-between">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-gray-500">
-            {t('hourBlocks.title', 'Prepaid Hour Blocks')}
+            {t('hourBlocks.title', 'Prepaid hour blocks')}
           </p>
           {blocks.length === 0 ? (
             <Skeleton className="mt-2 h-8 w-3/4" />

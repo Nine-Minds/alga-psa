@@ -96,12 +96,16 @@ function makeView(over: { frequency?: string; cadenceOwner?: string; clientCycle
   };
 }
 
-function Harness({ view, onEdits }: { view: any; onEdits?: (edits: any[]) => void }) {
+function Harness({ view, onEdits, fromBillingProfile }: {
+  view: any;
+  onEdits?: (edits: any[]) => void;
+  fromBillingProfile?: boolean;
+}) {
   const [edits, setEdits] = useState<any[]>([]);
   onEdits?.(edits);
   return (
     <CurrencyFormatProvider currencyCode="USD">
-      <TemplateLinesStep view={view} isLoading={false} loadError={null} edits={edits} onChange={setEdits} />
+      <TemplateLinesStep view={view} isLoading={false} loadError={null} edits={edits} onChange={setEdits} fromBillingProfile={fromBillingProfile} />
     </CurrencyFormatProvider>
   );
 }
@@ -114,6 +118,12 @@ describe('TemplateLinesStep (client-cadence frequency)', () => {
     expect(container.querySelector('#tpl-line-frequency-l1')).toBeNull();
     expect(screen.getByText("Lines follow the client's billing schedule (monthly).")).toBeTruthy();
     expect(container.querySelector('[data-automation-id="tpl-line-frequency-choice-l1"]')).toBeNull();
+  });
+
+  it.each(['monthly', 'quarterly'])('names the billing profile when the cycle is its own (%s line)', (frequency) => {
+    render(<Harness view={makeView({ frequency })} fromBillingProfile />);
+    expect(screen.getByText("Lines follow their billing profile's billing cycle (monthly).")).toBeTruthy();
+    expect(screen.queryByText(/client's billing schedule \(monthly\)/)).toBeNull();
   });
 
   it('asks the divergent line which cadence it means, with both rates spelled out', () => {
@@ -137,19 +147,19 @@ describe('TemplateLinesStep (client-cadence frequency)', () => {
     const clientNotice = "Lines follow the client's billing schedule (monthly).";
     const contractNotice = "Lines bill quarterly on the contract's own schedule.";
     expect(screen.getByText(clientNotice)).toBeInTheDocument();
-    expect(screen.queryByText(/open the Contract Lines tab/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/open the Contract lines tab/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('radio', { name: /on the contract’s own schedule/ }));
     expect(screen.getByText(contractNotice)).toBeInTheDocument();
     expect(screen.queryByText(clientNotice)).not.toBeInTheDocument();
-    expect(screen.queryByText(/This line invoices on the client billing schedule/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/per client billing period/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/This line's billing cycle is/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/per billing period/)).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /on the contract’s own schedule/ })).toBeChecked();
 
     fireEvent.click(screen.getByRole('radio', { name: /every monthly \(client schedule\)/ }));
     expect(screen.getByText(clientNotice)).toBeInTheDocument();
     expect(screen.queryByText(contractNotice)).not.toBeInTheDocument();
-    expect(screen.getByText('Fixed base rate (per client billing period (monthly))')).toBeInTheDocument();
+    expect(screen.getByText('Fixed base rate (per billing period (monthly))')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /every monthly \(client schedule\)/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /on the contract’s own schedule/ })).toBeInTheDocument();
   });
@@ -168,7 +178,7 @@ describe('TemplateLinesStep (client-cadence frequency)', () => {
     );
     expect(screen.getByText("Lines bill monthly on the contract's own schedule.")).toBeInTheDocument();
     expect(screen.queryByText(/Lines follow the client's billing schedule/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/per client billing period/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/per billing period/)).not.toBeInTheDocument();
   });
 
   it('qualifies a mixed fixed bundle amount and its additional unit charges before approval', () => {

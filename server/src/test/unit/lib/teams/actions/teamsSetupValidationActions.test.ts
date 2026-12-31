@@ -269,6 +269,16 @@ describe('validateTeamsGraphCredentials (T091)', () => {
     expect((result as { message: string }).message).toContain('AADSTS90002');
   });
 
+  it('maps a Conditional Access block to conditional_access_blocked with the fix', async () => {
+    fetchMock.mockResolvedValueOnce(
+      aadErrorResponse('AADSTS53003', 'Access has been blocked by Conditional Access policies.', 400)
+    );
+
+    const result = await validateTeamsGraphCredentialsImpl(USER, { tenant: TENANT });
+    expect(result).toMatchObject({ status: 'failed', reason: 'conditional_access_blocked' });
+    expect((result as { message: string }).message).toMatch(/Conditional Access policy in your Microsoft tenant/);
+  });
+
   it('maps token endpoint rejections without a known AADSTS code to token_failure', async () => {
     fetchMock.mockResolvedValueOnce(
       aadErrorResponse('AADSTS500011', 'The resource principal was not found.', 400)

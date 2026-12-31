@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planExistingMemberWrite } from '../src/lib/billing/contractLineMemberDiff';
 import {
-  parseProductRateInput,
   rateInputValue,
   resolveInitialRecurringProductRate,
 } from '../src/lib/billing/contractLineRateInput';
@@ -91,37 +90,6 @@ describe('rateInputValue', () => {
     expect(rateInputValue(4500)).toBe('45.00');
     expect(rateInputValue(4550)).toBe('45.50');
     expect(rateInputValue(12345)).toBe('123.45');
-  });
-});
-
-describe('parseProductRateInput', () => {
-  it('returns null for empty and whitespace-only strings', () => {
-    expect(parseProductRateInput('')).toBeNull();
-    expect(parseProductRateInput('   ')).toBeNull();
-    expect(parseProductRateInput('\t\n')).toBeNull();
-  });
-
-  it('returns 0 (positive zero, not null or -0) for explicit zero inputs', () => {
-    expect(parseProductRateInput('0')).toBe(0);
-    expect(parseProductRateInput('0.00')).toBe(0);
-    expect(parseProductRateInput(' 0.0 ')).toBe(0);
-    expect(Object.is(parseProductRateInput('0.00'), 0)).toBe(true);
-  });
-
-  it('parses positive whole and decimal amounts into integer minor units', () => {
-    expect(parseProductRateInput('45')).toBe(4500);
-    expect(parseProductRateInput('45.')).toBe(4500);
-    expect(parseProductRateInput('45.5')).toBe(4550);
-    expect(parseProductRateInput('45.50')).toBe(4550);
-    expect(parseProductRateInput(' 19.99 ')).toBe(1999);
-    expect(parseProductRateInput('.50')).toBe(50);
-  });
-
-  it('returns null for negative or non-numeric strings', () => {
-    expect(parseProductRateInput('-5')).toBeNull();
-    expect(parseProductRateInput('-0.01')).toBeNull();
-    expect(parseProductRateInput('abc')).toBeNull();
-    expect(parseProductRateInput('12abc')).toBeNull();
   });
 });
 

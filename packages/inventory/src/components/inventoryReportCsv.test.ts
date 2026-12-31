@@ -1,6 +1,8 @@
 // @vitest-environment node
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { stockUnitCsvHeaders } from './stockUnitsCsv';
 import { toCsv } from '@alga-psa/ui/lib/csv';
 import type { MarginReport, WriteOffReportData } from '../actions';
 
@@ -151,4 +153,14 @@ describe('inventory report CSVs', () => {
     // An empty worklist still gets its heading, so a reader can tell it was empty rather than missing.
     expect(csv).toContain('Confirmed — record the material');
   });
+});
+
+it.each([
+  ['en', 'Serial Number,Product,MAC Address,Status,Location,Client,Warranty Expires,Unit Cost'],
+  ['pt', 'Número de Série,Produto,Endereço MAC,Status,Localização,Cliente,Garantia Expira,Custo unitário'],
+])('preserves the original %s stock unit CSV headers independently of table casing', (locale, expected) => {
+  const file = new URL(`../../../../server/public/locales/${locale}/features/inventory.json`, import.meta.url);
+  const messages = JSON.parse(readFileSync(file, 'utf8'));
+  const headers = stockUnitCsvHeaders((key) => key.split('.').reduce((value, part) => value[part], messages));
+  expect(headers.join(',')).toBe(expected);
 });

@@ -180,6 +180,12 @@
       "cpuCoreCount_one": "{{count}} kärna",
       "cpuCoreCount_other": "{{count}} kärnor",
       "cpuCoreCount_many": "{{count}} kärnor"
+    },
+    "orderImport": {
+      "setupFee": "Installation: {{item}}",
+      "discount": "Rabatt",
+      "imported": "Beställningen importerades som offert {{quote}}.",
+      "importedNumbered": "Beställning {{order}} importerades som offert {{quote}}."
     }
   },
   "errors": {

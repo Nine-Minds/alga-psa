@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog'
 import { Button } from '@alga-psa/ui/components/Button'
+import { CreateButton } from '@alga-psa/ui/components/CreateButton'
 import { Input } from '@alga-psa/ui/components/Input'
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput'
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions'
@@ -13,10 +14,13 @@ import { Switch } from '@alga-psa/ui/components/Switch'
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert'
 import { createServiceWithPricing, type CreateServiceInput, createServiceTypeInline, updateServiceTypeInline, deleteServiceTypeInline } from '@alga-psa/billing/actions/serviceActions'
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions'
-import { CURRENCY_OPTIONS, getCurrencySymbol } from '@alga-psa/core'
-import { minorUnitsToRateText, rateTextToMinorUnits } from '@alga-psa/billing/lib/currency/rateInput'
+import { CURRENCY_OPTIONS } from '@alga-psa/core'
+import { rateTextToMinorUnits } from '@alga-psa/billing/lib/currency/rateInput'
 // Import getTaxRates and ITaxRate instead
 import { getTaxRates } from '@alga-psa/billing/actions/taxRateActions'; // Removed getActiveTaxRegions
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { getTenantTaxSettings } from '@alga-psa/billing/actions/taxSettingsActions';
 import {
   INHERIT_TAX_RATE_VALUE,
@@ -137,7 +141,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
         value,
         label:
           value === 'fixed'
-            ? t('common.billingMethod.fixedFee', { defaultValue: 'Fixed Fee' })
+            ? t('common.billingMethod.fixedFee', { defaultValue: 'Fixed fee' })
             : value === 'hourly'
               ? t('common.billingMethod.hourly', { defaultValue: 'Hourly' })
               : t('common.billingMethod.usage', { defaultValue: 'Usage' }),
@@ -287,7 +291,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
         }))
       }
       if (serviceData.billing_method === 'usage' && !serviceData.unit_of_measure.trim()) {
-        errors.push(t('quickAddService.validation.unitOfMeasureRequired', { defaultValue: 'Usage services require a unit.' }));
+        errors.push(t('quickAddService.validation.unitOfMeasureRequired', { defaultValue: 'Unit of measure is required' }));
       }
       
       if (errors.length > 0) {
@@ -316,7 +320,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
       if (selectedServiceTypeName === 'Hardware') { // Check name
         if (!serviceData.sku) {
           setError(t('quickAddService.validation.skuRequiredForHardware', {
-            defaultValue: 'SKU is required for Hardware'
+            defaultValue: 'SKU is required for hardware'
           }))
           return
         }
@@ -326,7 +330,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
       if (selectedServiceTypeName === 'Software License') { // Check name
         if (!serviceData.license_term) {
           setError(t('quickAddService.validation.licenseTermRequired', {
-            defaultValue: 'License term is required for Software Licenses'
+            defaultValue: 'License term is required for Software licenses'
           }))
           return
         }
@@ -424,18 +428,17 @@ if (isActionMessageError(createdService)) {
     <>
       {/* Only render trigger button in uncontrolled mode */}
       {!isControlled && (
-        <Button
+        <CreateButton
           ref={setTriggerButton}
           id={triggerId}
           onClick={() => setInternalOpen(true)}
-        >
-          {t('quickAddService.actions.trigger', { defaultValue: 'Add Service' })}
-        </Button>
+          label={t('quickAddService.actions.trigger', { defaultValue: 'New service' })}
+        />
       )}
       <Dialog
         isOpen={dialogOpen}
         onClose={handleDialogClose}
-        title={t('quickAddService.dialog.title', { defaultValue: 'Add New Service' })}
+        title={t('quickAddService.dialog.title', { defaultValue: 'Add new service' })}
         className="max-w-[550px]"
         footer={(
           <div className="flex justify-end space-x-2">
@@ -456,7 +459,7 @@ if (isActionMessageError(createdService)) {
                   : ''
               }
             >
-              {t('quickAddService.actions.save', { defaultValue: 'Save Service' })}
+              {t('quickAddService.actions.save', { defaultValue: 'Save service' })}
             </Button>
           </div>
         )}
@@ -481,14 +484,14 @@ if (isActionMessageError(createdService)) {
           <form id="quick-add-service-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div>
               <Label htmlFor="serviceName" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('quickAddService.fields.serviceName.label', { defaultValue: 'Service Name *' })}
+                {t('quickAddService.fields.serviceName.label', { defaultValue: 'Service name *' })}
               </Label>
               <Input
                 id="serviceName"
                 value={serviceData.service_name}
                 onChange={(e) => setServiceData({ ...serviceData, service_name: e.target.value })}
                 placeholder={t('quickAddService.fields.serviceName.placeholder', {
-                  defaultValue: 'Service Name'
+                  defaultValue: 'Service name'
                 })}
                 required
                 className={hasAttemptedSubmit && !serviceData.service_name.trim() ? 'border-red-500' : ''}
@@ -499,7 +502,7 @@ if (isActionMessageError(createdService)) {
             <div>
               <EditableServiceTypeSelect
                 label={t('quickAddService.fields.serviceType.label', {
-                  defaultValue: 'Service Type *'
+                  defaultValue: 'Service type *'
                 })}
                 value={serviceData.custom_service_type_id}
                 onChange={(value) => {
@@ -540,7 +543,7 @@ if (isActionMessageError(createdService)) {
 
             <div>
               <Label htmlFor="billingMethod" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('quickAddService.fields.billingMethod.label', { defaultValue: 'Billing Method *' })}
+                {t('quickAddService.fields.billingMethod.label', { defaultValue: 'Billing method *' })}
               </Label>
               <CustomSelect
                 options={billingMethodOptions}
@@ -562,7 +565,7 @@ if (isActionMessageError(createdService)) {
                 value={serviceData.description || ''}
                 onChange={(e) => setServiceData({ ...serviceData, description: e.target.value })}
                 placeholder={t('quickAddService.fields.description.placeholder', {
-                  defaultValue: 'Service Description'
+                  defaultValue: 'Service description'
                 })}
               />
             </div>
@@ -577,14 +580,14 @@ if (isActionMessageError(createdService)) {
                     {serviceData.billing_method === 'fixed'
                       ? t('quickAddService.fields.pricing.rateType.monthly', { defaultValue: 'Monthly' })
                       : serviceData.billing_method === 'hourly'
-                        ? t('quickAddService.fields.pricing.rateType.perHour', { defaultValue: 'Per Hour' })
+                        ? t('quickAddService.fields.pricing.rateType.perHour', { defaultValue: 'Per hour' })
                         : serviceData.billing_method === 'usage'
                           ? t('quickAddService.fields.pricing.rateType.usage', { defaultValue: 'Usage' })
                           : t('quickAddService.fields.pricing.rateType.rate', { defaultValue: 'Rate' })}
                     )
                   </span>
                 </label>
-                <Button
+                <CreateButton
                   id="add-currency-btn"
                   type="button"
                   variant="outline"
@@ -599,9 +602,8 @@ if (isActionMessageError(createdService)) {
                     }
                   }}
                   disabled={!prices[0].currency_code || prices.length >= CURRENCY_OPTIONS.length}
-                >
-                  {t('quickAddService.actions.addCurrency', { defaultValue: '+ Add Currency' })}
-                </Button>
+                  label={t('quickAddService.actions.addCurrency', { defaultValue: 'Add currency' })}
+                />
               </div>
 
               <div className="space-y-3">
@@ -625,46 +627,23 @@ if (isActionMessageError(createdService)) {
                         })}
                       />
                     </div>
-                    <div className="relative flex-1">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                        {getCurrencySymbol(price.currency_code)}
-                      </span>
-                      <Input
-                        id={`price-rate-${index}`}
-                        type="text"
-                        inputMode="decimal"
-                        value={priceInputs[index] ?? ''}
-                        onChange={(e) => {
-                          // Allow any input during editing - only filter non-numeric except decimal
-                          const value = e.target.value.replace(/[^0-9.]/g, '');
-                          const decimalCount = (value.match(/\./g) || []).length;
-                          if (decimalCount <= 1) {
-                            const newInputs = [...priceInputs];
-                            newInputs[index] = value;
-                            setPriceInputs(newInputs);
-                          }
-                        }}
-                        onBlur={() => {
-                          if (!price.currency_code) return;
-                          // Convert to the currency's minor units and update prices on blur
-                          const inputValue = priceInputs[index] ?? '';
-                          const minorUnits = rateTextToMinorUnits(inputValue, price.currency_code);
-                          const newPrices = [...prices];
-                          newPrices[index] = { ...newPrices[index], rate: minorUnits };
-                          setPrices(newPrices);
-                          // Format the display value
-                          const newInputs = [...priceInputs];
-                          newInputs[index] = inputValue.trim() !== ''
-                            ? minorUnitsToRateText(minorUnits, price.currency_code)
-                            : '';
-                          setPriceInputs(newInputs);
-                        }}
-                        placeholder={t('quickAddService.fields.pricing.placeholders.rate', {
-                          defaultValue: '0.00'
-                        })}
-                        className={`pl-10 ${hasAttemptedSubmit && index === 0 && (priceInputs[0] ?? '').trim() === '' ? 'border-red-500' : ''}`}
-                      />
-                    </div>
+                    <CurrencyInput
+                      id={`price-rate-${index}`}
+                      containerClassName="flex-1"
+                      className={hasAttemptedSubmit && index === 0 && (priceInputs[0] ?? '').trim() === '' ? 'border-red-500' : ''}
+                      currencyCode={price.currency_code}
+                      min={0}
+                      value={textToNumber(priceInputs[index])}
+                      onChange={(rate) => {
+                        const newInputs = [...priceInputs];
+                        newInputs[index] = numberToText(rate);
+                        setPriceInputs(newInputs);
+                        if (!price.currency_code) return;
+                        const newPrices = [...prices];
+                        newPrices[index] = { ...newPrices[index], rate: rateTextToMinorUnits(rate ?? 0, price.currency_code) };
+                        setPrices(newPrices);
+                      }}
+                    />
                     {prices.length > 1 && (
                       <Button
                         id={`remove-price-${index}`}
@@ -697,7 +676,7 @@ if (isActionMessageError(createdService)) {
               <div>
                 <Label htmlFor="quick-add-service-unit-of-measure" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                   {t('quickAddService.fields.unitOfMeasure.label', {
-                    defaultValue: 'Unit of Measure'
+                    defaultValue: 'Unit of measure'
                   })}{serviceData.billing_method === 'usage' ? ' *' : ''}
                 </Label>
                 <UnitOfMeasureInput
@@ -726,7 +705,7 @@ if (isActionMessageError(createdService)) {
             {/* Replaced Is Taxable Switch and Tax Region Select with Tax Rate Select */}
             <div>
               <Label htmlFor="taxRate" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('quickAddService.fields.taxRate.label', { defaultValue: 'Tax Rate (Optional)' })}
+                {t('quickAddService.fields.taxRate.label', { defaultValue: 'Tax rate (optional)' })}
               </Label>
               <CustomSelect
                   id="quick-add-service-tax-rate-select"
@@ -737,7 +716,7 @@ if (isActionMessageError(createdService)) {
                           defaultValue: 'Loading tax rates...'
                         })
                       : t('quickAddService.fields.taxRate.placeholder', {
-                          defaultValue: 'Select Tax Rate (optional)'
+                          defaultValue: 'Select tax rate (optional)'
                         })
                   }
                   onValueChange={(value) => setServiceData({
@@ -800,17 +779,14 @@ if (isActionMessageError(createdService)) {
                 <div>
                   <Label htmlFor="inventoryCount" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('quickAddService.fields.inventoryCount.label', {
-                      defaultValue: 'Inventory Count'
+                      defaultValue: 'Inventory count'
                     })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="inventoryCount"
-                    type="number"
-                    value={serviceData.inventory_count || 0}
-                    onChange={(e) => setServiceData({ ...serviceData, inventory_count: parseInt(e.target.value) })}
-                    placeholder={t('quickAddService.fields.inventoryCount.placeholder', {
-                      defaultValue: 'Inventory Count'
-                    })}
+                    maxDecimals={0}
+                    value={serviceData.inventory_count || undefined}
+                    onChange={(count) => setServiceData({ ...serviceData, inventory_count: count ?? 0 })}
                   />
                 </div>
               </>
@@ -821,22 +797,19 @@ if (isActionMessageError(createdService)) {
               <>
                 <div>
                   <Label htmlFor="seatLimit" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                    {t('quickAddService.fields.seatLimit.label', { defaultValue: 'Seat Limit' })}
+                    {t('quickAddService.fields.seatLimit.label', { defaultValue: 'Seat limit' })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="seatLimit"
-                    type="number"
-                    value={serviceData.seat_limit || 0}
-                    onChange={(e) => setServiceData({ ...serviceData, seat_limit: parseInt(e.target.value) })}
-                    placeholder={t('quickAddService.fields.seatLimit.placeholder', {
-                      defaultValue: 'Seat Limit'
-                    })}
+                    maxDecimals={0}
+                    value={serviceData.seat_limit || undefined}
+                    onChange={(count) => setServiceData({ ...serviceData, seat_limit: count ?? 0 })}
                   />
                 </div>
                 <div>
                   <Label htmlFor="licenseTerm" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('quickAddService.fields.licenseTerm.label', {
-                      defaultValue: 'License Term'
+                      defaultValue: 'License term'
                     })}
                   </Label>
                   <CustomSelect

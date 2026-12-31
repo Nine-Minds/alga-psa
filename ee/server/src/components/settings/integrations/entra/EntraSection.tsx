@@ -2,13 +2,7 @@
 
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Card } from '@alga-psa/ui/components/Card';
-
-// LEVERAGE: pattern integration-section — every panel in this module was a
-// hand-rolled `rounded-lg border border-border/70 bg-background p-4` div: no
-// elevation, no icon, no way to say "this one is the problem". Seventeen copies
-// across eleven files. If a second integration wants the same shell, this
-// belongs in the UI kit rather than in a feature directory.
+import { SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 
 export type EntraSectionTone = 'default' | 'blocking' | 'warning' | 'success';
 
@@ -17,67 +11,71 @@ export type EntraSectionTone = 'default' | 'blocking' | 'warning' | 'success';
  * of what it contains. A neutral section is the overwhelming default, which is
  * what makes a toned one worth noticing.
  */
-const TONE_SHELL: Record<EntraSectionTone, string> = {
-  default: 'border-[rgb(var(--color-border-200))]',
+const TONE_BORDER: Record<EntraSectionTone, string | undefined> = {
+  default: undefined,
   blocking: 'border-destructive/40',
   warning: 'border-warning/40',
-  success: 'border-[rgb(var(--color-border-200))]',
+  success: undefined,
 };
 
-const TONE_CHIP: Record<EntraSectionTone, string> = {
-  default: 'chip-primary',
-  blocking: 'bg-alert-destructive-bg text-destructive',
-  warning: 'bg-alert-warning-bg text-warning',
-  success: 'bg-alert-success-bg text-success',
-};
+const InsideSection = React.createContext(false);
 
 interface EntraSectionProps {
   id?: string;
-  /** The section's subject, in one glyph. Decorative to a screen reader — the title carries the meaning. */
-  icon: LucideIcon;
+  /** Not drawn: a setting group has no icon. Kept so that the callers name their subject. */
+  icon?: LucideIcon;
   title: string;
-  /** One line under the title, when the title alone does not say what the section is for. */
+  /** The state of what the section is about, beside its title. */
+  badges?: React.ReactNode;
+  /** What the section is for. Every section has one. */
   description?: React.ReactNode;
-  /** Controls that act on the section as a whole, aligned to the title. */
+  /** Controls that act on the section as a whole, beside its title. */
   action?: React.ReactNode;
   tone?: EntraSectionTone;
-  className?: string;
-  /** Padding around the body only — set to false when the child is a DataTable, which brings its own. */
-  bodyClassName?: string;
+  /** The heading above the content, for a table that does not fit at the right. */
+  wide?: boolean;
   children?: React.ReactNode;
 }
 
+/**
+ * A setting group of the Entra screens. Inside another one (the contact preview
+ * in a setup step, for example) it is a part of that group and not a card in a card.
+ */
 export function EntraSection({
   id,
-  icon: Icon,
   title,
+  badges,
   description,
   action,
   tone = 'default',
-  className,
-  bodyClassName,
+  wide,
   children,
 }: EntraSectionProps): React.JSX.Element {
-  return (
-    <Card id={id} className={`p-4 ${TONE_SHELL[tone]} ${className ?? ''}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md ${TONE_CHIP[tone]}`}
-          >
-            <Icon className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">{title}</p>
-            {description ? (
-              <p className="text-xs text-muted-foreground">{description}</p>
-            ) : null}
-          </div>
-        </div>
-        {action ? <div className="flex-shrink-0">{action}</div> : null}
+  if (React.useContext(InsideSection)) {
+    return (
+      <div id={id}>
+        <SettingsPart title={title} help={description}>
+          {badges || action ? <SettingsRow>{badges}{action}</SettingsRow> : null}
+          {children}
+        </SettingsPart>
       </div>
-      {children ? <div className={bodyClassName ?? 'mt-3'}>{children}</div> : null}
-    </Card>
+    );
+  }
+
+  return (
+    <InsideSection.Provider value>
+      <SettingsSection
+        id={id}
+        title={title}
+        badges={badges}
+        description={description}
+        actions={action}
+        wide={wide}
+        className={TONE_BORDER[tone]}
+      >
+        {children}
+      </SettingsSection>
+    </InsideSection.Provider>
   );
 }
 

@@ -24,7 +24,7 @@ const ReceiverNode = ({ data, id }: NodeProps<Office365ReceiverNodeData>) => {
       <div>
         <strong>{data.label}</strong>
         <div>{t('designer.nodes.clientId', { defaultValue: 'Client ID:' })} {data.clientId?.template}</div>
-        <div>{t('designer.nodes.userEmail', { defaultValue: 'User Email:' })} {data.userEmail?.template}</div>
+        <div>{t('designer.nodes.userEmail', { defaultValue: 'User email:' })} {data.userEmail?.template}</div>
       </div>
       <Handle type="source" position={Position.Right} style={{ right: '-5px' }} />
     </div>

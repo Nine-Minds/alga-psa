@@ -579,6 +579,18 @@ describe('MigrationPreflightPanel dry-run preview & conflict resolution', () => 
     expect(screen.getByText('Already migrated')).toBeTruthy();
   });
 
+  it('says that the run waits for a full import', async () => {
+    actions.getReport.mockResolvedValue({ state: 'ready', issues: [], plan: [], preflightedAt: '2026-12-10T10:05:00Z' });
+    actions.getRecords.mockResolvedValue({ records: [], counts: { conflict: 0, matched: 0, new: 0, skipped: 0 }, total: 0 });
+    actions.execute.mockResolvedValue({ error: 'TENANT_IMPORT_ACTIVE' });
+    const onStateChanged = vi.fn();
+    render(<MigrationPreflightPanel details={makeDetails('ready')} onStateChanged={onStateChanged} />);
+    await waitFor(() => expect(document.getElementById('amp-run-migration-button')).toBeEnabled());
+    fireEvent.click(document.getElementById('amp-run-migration-button')!);
+    expect(await screen.findByText(/^A full import into this workspace is not finished\./)).toBeTruthy();
+    expect(onStateChanged).not.toHaveBeenCalled();
+  });
+
   it('resolves conflicts via choose target, create new, and skip, enabling Run migration only when zero conflicts remain', async () => {
     const groups = makeFixtureRecords();
     let currentState: MigrationJobDetails['state'] = 'blocked';

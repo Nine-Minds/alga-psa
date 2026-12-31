@@ -429,6 +429,19 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     expect(await screen.findByRole('button', { name: 'New app registration' })).toBeEnabled();
   });
 
+  it('keeps the service app pickers disabled while the settings reload', async () => {
+    const user = userEvent.setup();
+
+    render(<MicrosoftIntegrationSettings />);
+
+    await waitFor(() => expect(screen.getByTestId('microsoft-binding-select-email')).toBeEnabled());
+
+    getMicrosoftIntegrationStatusMock.mockImplementationOnce(() => new Promise(() => {}));
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(screen.getByTestId('microsoft-binding-select-email')).toBeDisabled();
+  });
+
   it('opens inbound email provider configuration from the hosted Microsoft CTA', async () => {
     const user = userEvent.setup();
     getMicrosoftIntegrationStatusMock.mockResolvedValue(buildStatus({
@@ -870,7 +883,7 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     const displayNameInput = within(editDialog).getByDisplayValue('Primary Profile');
     await user.clear(displayNameInput);
     await user.type(displayNameInput, 'Primary Profile Updated');
-    await user.click(within(editDialog).getByRole('button', { name: 'Save Changes' }));
+    await user.click(within(editDialog).getByRole('button', { name: 'common:actions.saveChanges' }));
 
     await waitFor(() => {
       expect(updateMicrosoftProfileMock).toHaveBeenCalledWith({

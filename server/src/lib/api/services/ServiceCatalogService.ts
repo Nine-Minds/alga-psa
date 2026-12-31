@@ -1,10 +1,11 @@
+import { catalogCostPolicyForApi } from './catalogCostPolicy';
 import type { IService } from '@/interfaces/billing.interfaces';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveCatalogUnitForCreate, resolveCatalogUnitForUpdate } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
 import { onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { splitServicePricesByEffectiveDate } from '@alga-psa/billing/models/service';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
-import { detachProductDocuments } from '@alga-psa/shared/lib/productDocuments';
+import { deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
 import {
   isServiceCatalogPricingError,
   writeServiceCatalogPricing,
@@ -15,7 +16,7 @@ import { createServiceCore, ServiceCatalogCoreError } from '@alga-psa/billing/li
 import { activateDuePriceBookItems } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { ListOptions } from '../controllers/types';
-import { NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 
 type SortField = 'service_name' | 'billing_method' | 'default_rate';
 
@@ -228,11 +229,12 @@ export class ServiceCatalogService extends BaseService<IService> {
     // future-dated rows are returned separately as `scheduled_prices` so a
     // consumer reading `prices[0]` cannot take an increase that has not
     // started yet.
+    const costPolicy = await catalogCostPolicyForApi(context, knex);
     const data = servicesData.map((service: any) => {
       const { current, scheduled } = splitServicePricesByEffectiveDate(
         pricesByService[service.service_id] || [],
       );
-      return { ...service, prices: current, scheduled_prices: scheduled };
+      return costPolicy.project({ ...service, prices: current, scheduled_prices: scheduled });
     });
 
     return { data, total };
@@ -262,7 +264,8 @@ export class ServiceCatalogService extends BaseService<IService> {
       .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);
 
     const { current, scheduled } = splitServicePricesByEffectiveDate(prices);
-    return { ...service, prices: current, scheduled_prices: scheduled } as IService;
+    const costPolicy = await catalogCostPolicyForApi(context, knex);
+    return costPolicy.project({ ...service, prices: current, scheduled_prices: scheduled } as IService);
   }
 
   async create(data: Partial<IService>, context: ServiceContext): Promise<IService> {
@@ -367,21 +370,19 @@ export class ServiceCatalogService extends BaseService<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
 
-    const existing = await tenantDb(knex, tenant).table('service_catalog')
-      .where('service_id', id)
-      .select('item_kind')
-      .first();
-
-    await withTransaction(knex, async (trx) => {
-      await tenantDb(trx, tenant).table('service_catalog')
-        .where('service_id', id)
-        .delete();
-      await detachProductDocuments(trx, tenant, id);
-    });
+    const result = await deleteServiceWithValidation(knex, tenant, id, context.userId);
+    if (result.code === 'NOT_FOUND') {
+      throw new NotFoundError('Service not found');
+    }
+    if (!result.deleted) {
+      throw new ConflictError(result.message ?? 'Cannot delete service', {
+        dependencies: result.dependencies.filter((dependency) => dependency.blocking !== false),
+      });
+    }
 
     await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, id, {
       userId: context.userId,
-      itemKind: existing?.item_kind,
+      itemKind: result.itemKind,
     });
   }
 

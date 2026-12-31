@@ -14,6 +14,29 @@ import {
 } from '../../lib/service-requests/providers/registry';
 import { getServiceRequestEnterpriseProviderRegistrations } from '../../../../ee/server/src/lib/service-requests/providers';
 
+
+function clientReadScope(tenant: string, clientId: string): any {
+  return {
+    tenant,
+    subject: null,
+    rules: [],
+    requestCache: null,
+    contactVisibility: {
+      ticketScope: 'client',
+      effectiveTicketScope: 'client',
+      isClientAdmin: false,
+      contactId: 'test-contact',
+      clientId,
+      visibilityGroupIds: [],
+      visibleBoardIds: null,
+      grantedTicketProfileIds: [],
+      defaultBillingProfileId: null,
+      serviceRequestScope: 'client',
+      effectiveServiceRequestScope: 'client',
+    },
+  };
+}
+
 describe('service request client ownership and attachment authorization', () => {
   let db: Knex;
   let tenantColumns: Record<string, unknown>;
@@ -216,27 +239,27 @@ describe('service request client ownership and attachment authorization', () => 
       ],
     });
 
-    const allowedList = await listClientServiceRequestSubmissions(db, tenant, allowedClientId);
-    const otherList = await listClientServiceRequestSubmissions(db, tenant, otherClientId);
+    const allowedList = await listClientServiceRequestSubmissions(db, tenant, clientReadScope(tenant, allowedClientId));
+    const otherList = await listClientServiceRequestSubmissions(db, tenant, clientReadScope(tenant, otherClientId));
     expect(allowedList.map((row) => row.submission_id)).toContain(submitResult.submissionId);
     expect(otherList).toHaveLength(0);
 
     const allowedDetail = await getClientServiceRequestSubmissionDetail(
       db,
       tenant,
-      allowedClientId,
+      clientReadScope(tenant, allowedClientId),
       submitResult.submissionId
     );
     const deniedDetail = await getClientServiceRequestSubmissionDetail(
       db,
       tenant,
-      otherClientId,
+      clientReadScope(tenant, otherClientId),
       submitResult.submissionId
     );
 
     expect(allowedDetail).not.toBeNull();
     expect(allowedDetail?.attachments).toHaveLength(1);
-    expect(allowedDetail?.attachments[0].file_name).toBe('notes.txt');
+    expect(allowedDetail?.attachments?.[0].file_name).toBe('notes.txt');
     expect(deniedDetail).toBeNull();
   });
 });

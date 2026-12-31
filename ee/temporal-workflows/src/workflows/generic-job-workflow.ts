@@ -180,6 +180,19 @@ const migrationApplyActivities = proxyActivities<Pick<typeof activities, 'execut
   retry: { maximumAttempts: 3, initialInterval: '1m', maximumInterval: '2m', backoffCoefficient: 2 },
 });
 
+// A Salesbuildr sync stops itself after 20 minutes and leaves a cursor, so 30
+// is a backstop rather than the limit it normally meets. Cancellation reaches an
+// activity with a heartbeat, and the SDK sends those at most every 80% of the
+// heartbeat timeout, so the timeout is short: 30 seconds stops a cancelled run,
+// and finds a lost worker, within that. The second attempt resumes from the
+// cursor.
+const SALESBUILDR_SYNC_JOB = 'salesbuildr-sync';
+const salesbuildrSyncActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
+  startToCloseTimeout: '30m',
+  heartbeatTimeout: '30s',
+  retry: { maximumAttempts: 2, initialInterval: '30s', maximumInterval: '1m', backoffCoefficient: 2 },
+});
+
 // A tenant export reads one snapshot, copies its files and writes the package
 // in this worker. Two hours is room for the largest package (1 GiB) at a slow
 // store; the heartbeat notices a lost worker long before that. An attempt that
@@ -326,9 +339,11 @@ export async function genericJobWorkflow(
           ? migrationPullActivities
           : jobName === MIGRATION_APPLY_JOB
             ? migrationApplyActivities
-            : jobName === TENANT_EXPORT_JOB
-              ? tenantExportActivities
-              : activities;
+            : jobName === SALESBUILDR_SYNC_JOB
+              ? salesbuildrSyncActivities
+              : jobName === TENANT_EXPORT_JOB
+                ? tenantExportActivities
+                : activities;
     const result = await handlerActivities.executeJobHandler({
       jobId,
       jobName,

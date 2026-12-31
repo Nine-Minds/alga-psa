@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(), release: vi.fn(), link: vi.fn(), initialize: vi.fn(), runner: vi.fn(), schedule: vi.fn(), active: vi.fn(), reconcile: vi.fn(),
+  create: vi.fn(), release: vi.fn(), link: vi.fn(), initialize: vi.fn(), runner: vi.fn(), schedule: vi.fn(), active: vi.fn(), reconcile: vi.fn(), target: vi.fn(),
 }));
-vi.mock('@alga-psa/db', () => ({ createTenantKnex: async () => ({ knex: {} }), tenantDb: vi.fn() }));
+const knex = vi.hoisted(() => ({ transaction: async (work: (trx: unknown) => unknown) => work({}) }));
+vi.mock('@alga-psa/db', () => ({
+  registerTenantTables: () => undefined,
+  getTenantTableScope: () => undefined,
+  createTenantKnex: async () => ({ knex }),
+  tenantDb: () => ({ table: () => ({ forShare: () => ({ first: mocks.target }) }) }),
+}));
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: async () => ({ tenant: 'tenant-a', user_id: 'operator', user_type: 'internal' }),
 }));
@@ -47,8 +53,15 @@ describe('tenant export dispatch rollback', () => {
   it('recovers an export whose worker died before asking for its slot', async () => {
     mocks.active.mockResolvedValueOnce({ exportJobId: 'lost-export' });
     await startTenantExport({ formats: ['amp'], includeFiles: false });
-    expect(mocks.reconcile).toHaveBeenCalledExactlyOnceWith({}, 'tenant-a', 'lost-export');
+    expect(mocks.reconcile).toHaveBeenCalledExactlyOnceWith(knex, 'tenant-a', 'lost-export');
     expect(mocks.reconcile.mock.invocationCallOrder[0]).toBeLessThan(mocks.create.mock.invocationCallOrder[0]);
+  });
+
+  it('takes no slot while the tenant is held for a full import', async () => {
+    mocks.target.mockResolvedValue({ suspended_reason: 'amp_tenant_import' });
+    await expect(startTenantExport({ formats: ['amp'], includeFiles: true })).resolves.toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.schedule).not.toHaveBeenCalled();
   });
 
   it('retains a successfully dispatched slot', async () => {

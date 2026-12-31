@@ -157,7 +157,7 @@ describe('InvoiceDetailsDialog recurring service periods', () => {
       expect(screen.getByText('Managed Firewall')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Service Periods:')).toBeInTheDocument();
+    expect(screen.getByText('Service periods:')).toBeInTheDocument();
     const firewallRow = screen.getByText('Managed Firewall').closest('tr');
     expect(firewallRow).not.toBeNull();
     expect(within(firewallRow as HTMLElement).getAllByRole('listitem').map((node) => node.textContent)).toEqual([
@@ -200,12 +200,12 @@ describe('InvoiceDetailsDialog recurring service periods', () => {
 
     const legacySummaryRow = screen.getByText('Legacy Summary Service').closest('tr');
     expect(legacySummaryRow).not.toBeNull();
-    expect(within(legacySummaryRow as HTMLElement).getByText('Service Period: 2025-12-01 - 2026-01-01')).toBeInTheDocument();
-    expect(within(legacySummaryRow as HTMLElement).queryByText('Service Periods:')).not.toBeInTheDocument();
+    expect(within(legacySummaryRow as HTMLElement).getByText('Service period: 2025-12-01 - 2026-01-01')).toBeInTheDocument();
+    expect(within(legacySummaryRow as HTMLElement).queryByText('Service periods:')).not.toBeInTheDocument();
 
     const manualRow = screen.getByText('Manual Credit').closest('tr');
     expect(manualRow).not.toBeNull();
-    expect(within(manualRow as HTMLElement).queryByText(/Service Period/)).not.toBeInTheDocument();
+    expect(within(manualRow as HTMLElement).queryByText(/Service period/)).not.toBeInTheDocument();
     expect(within(manualRow as HTMLElement).getByText('Financial-only line. No recurring service period.')).toBeInTheDocument();
   });
 
@@ -227,7 +227,7 @@ describe('InvoiceDetailsDialog recurring service periods', () => {
 
     const recurringRow = screen.getByText('Managed Firewall').closest('tr');
     expect(recurringRow).not.toBeNull();
-    expect(within(recurringRow as HTMLElement).getByText('Service Periods:')).toBeInTheDocument();
+    expect(within(recurringRow as HTMLElement).getByText('Service periods:')).toBeInTheDocument();
     expect(within(recurringRow as HTMLElement).getAllByRole('listitem').map((node) => node.textContent)).toEqual([
       '2026-01-01 - 2026-02-01',
       '2026-02-01 - 2026-03-01',
@@ -235,7 +235,7 @@ describe('InvoiceDetailsDialog recurring service periods', () => {
 
     const manualRow = screen.getByText('Manual Credit').closest('tr');
     expect(manualRow).not.toBeNull();
-    expect(within(manualRow as HTMLElement).queryByText(/Service Period/)).not.toBeInTheDocument();
+    expect(within(manualRow as HTMLElement).queryByText(/Service period/)).not.toBeInTheDocument();
     expect(within(manualRow as HTMLElement).getByText('Financial-only line. No recurring service period.')).toBeInTheDocument();
   });
 
@@ -257,12 +257,12 @@ describe('InvoiceDetailsDialog recurring service periods', () => {
 
     const clientCadenceRow = screen.getByText('Managed Firewall').closest('tr');
     expect(clientCadenceRow).not.toBeNull();
-    expect(within(clientCadenceRow as HTMLElement).getByText('Service Periods:')).toBeInTheDocument();
+    expect(within(clientCadenceRow as HTMLElement).getByText('Service periods:')).toBeInTheDocument();
 
     const contractCadenceRow = screen.getByText('Contract Anniversary Backup').closest('tr');
     expect(contractCadenceRow).not.toBeNull();
     expect(
-      within(contractCadenceRow as HTMLElement).getByText('Service Period: 2026-01-08 - 2026-02-08')
+      within(contractCadenceRow as HTMLElement).getByText('Service period: 2026-01-08 - 2026-02-08')
     ).toBeInTheDocument();
   });
 });

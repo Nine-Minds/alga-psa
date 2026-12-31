@@ -4,7 +4,8 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Circle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Circle } from 'lucide-react';
 import type { TemplateStatusMapping, TemplateWizardData } from '../../../types/templateWizard';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
@@ -243,7 +244,7 @@ export function TemplateStatusColumnsStep({
   };
 
   const selectedScopeLabel = selectedPhaseTempId
-    ? data.phases.find((phase) => phase.temp_id === selectedPhaseTempId)?.phase_name || 'Phase'
+    ? data.phases.find((phase) => phase.temp_id === selectedPhaseTempId)?.phase_name || t('tasks.phase', 'Phase')
     : t('templates.statuses.template_defaults');
 
   return (
@@ -331,15 +332,13 @@ export function TemplateStatusColumnsStep({
               ) : (
                 <p className="text-sm text-gray-500">{t('templates.statuses.all_in_use')}</p>
               )}
-              <Button
+              <CreateButton
                 id="add-new-status-empty"
                 variant="outline"
                 onClick={() => setShowQuickAddStatus(true)}
                 disabled={!editableMappings}
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('templates.statuses.create_new')}
-              </Button>
+                label={t('templates.statuses.create_new')}
+              />
             </div>
           </div>
         ) : (
@@ -433,24 +432,20 @@ export function TemplateStatusColumnsStep({
             />
 
             <div className="flex flex-wrap items-center gap-2 pt-2">
-              <Button
+              <CreateButton
                 id="add-existing-status"
                 variant="outline"
                 onClick={() => addStatusMapping()}
                 disabled={isLoadingStatuses || !editableMappings || Boolean(pendingMapping)}
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('settings.statuses.add_existing', 'Add Existing')}
-              </Button>
-              <Button
+                label={t('settings.statuses.add_existing', 'Add existing')}
+              />
+              <CreateButton
                 id="add-new-status"
                 variant="outline"
                 onClick={() => setShowQuickAddStatus(true)}
                 disabled={!editableMappings}
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                {t('templates.statuses.create_new')}
-              </Button>
+                label={t('templates.statuses.create_new')}
+              />
               {pendingMapping && (
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   {t('templates.statuses.pending_row_hint')}

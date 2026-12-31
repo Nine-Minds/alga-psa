@@ -49,7 +49,7 @@ export default function BulkAddTagsToTasksDialog({
       isOpen={isOpen}
       onClose={onClose}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.tags.dialogTitle', 'Add Tags to Selected Tasks')}
+      title={t('bulk.tags.dialogTitle', 'Add tags to selected tasks')}
       className="max-w-md"
     >
       <DialogContent>
@@ -95,7 +95,7 @@ export default function BulkAddTagsToTasksDialog({
               ? t('bulk.tags.submitting', 'Adding tags...')
               : t('bulk.tags.confirm', {
                   count: taskCount,
-                  defaultValue: taskCount === 1 ? 'Add Tags to {{count}} Task' : 'Add Tags to {{count}} Tasks',
+                  defaultValue: taskCount === 1 ? 'Add tags to {{count}} task' : 'Add tags to {{count}} tasks',
                 })}
           </Button>
         </div>

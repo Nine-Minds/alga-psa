@@ -13,6 +13,7 @@ import { estimateTenantExport, startTenantExport } from '@/lib/migrations/tenant
 import type { TenantExportEstimate, TenantExportFormat } from '@/lib/migrations/types';
 import {
   AMP_TRANSFER_VERSION,
+  EXPORT_FAILURE_COPY,
   exportLimitMessage,
   formatMigrationBytes,
   formatMigrationCount,
@@ -78,8 +79,12 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
     setIsStarting(true);
     setError(null);
     try {
-      const { exportJobId } = await startTenantExport({ formats: FORMATS[choice], includeFiles });
-      onStarted(exportJobId);
+      const started = await startTenantExport({ formats: FORMATS[choice], includeFiles });
+      if ('error' in started) {
+        setError({ key: 'importExport.export.failures.tenantImportActive', defaultValue: EXPORT_FAILURE_COPY.tenantImportActive });
+        return;
+      }
+      onStarted(started.exportJobId);
     } catch (startError) {
       setError({ error: startError, key: 'importExport.export.errors.start', defaultValue: 'The export could not be started.' });
     } finally {
@@ -101,7 +106,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
       <DialogContent>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            {t('importExport.export.dialog.scope', { defaultValue: 'This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes and billable time. Credentials, sessions, connections to other systems, logs and personal display preferences are never included. Any other business records or details left out are listed on the finished export.' })}
+            {t('importExport.export.dialog.scope', { defaultValue: 'This exports the whole book of business for this tenant: clients, contacts, tickets and their comments, assets, projects, documents, knowledge articles, contracts, invoices, quotes, billable time and the audit log of recorded changes. Credentials, sessions, connections to other systems, technical logs and personal display preferences are never included, and neither are audit entries about credentials, passwords and sign-in. Any other business records or details left out are listed on the finished export.' })}
           </p>
 
           {isEstimating ? (
@@ -178,7 +183,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
               ]}
             />
             <p className="text-xs text-muted-foreground">
-              {t('importExport.export.dialog.formatHelp', { version: AMP_TRANSFER_VERSION, defaultValue: 'AMP workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP {{version}} compatibility and exclusions before transfer. CSV provides one spreadsheet per record type.' })}
+              {t('importExport.export.dialog.formatHelp', { version: AMP_TRANSFER_VERSION, defaultValue: 'Choose AMP {{version}} with files to import the data into a new workspace. CSV provides one spreadsheet per record type and cannot be imported back.' })}
             </p>
           </div>
 
@@ -190,6 +195,14 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
               <p className="mt-1 text-xs text-muted-foreground">
                 {t('importExport.export.dialog.includeFilesHelp', { defaultValue: 'Document and attachment bytes travel with the records. Turn this off for a records-only export.' })}
               </p>
+              {includeFiles && (estimate?.invoicePdfsToRender ?? 0) > 0 && (
+                <p id="tenant-export-invoice-pdfs-note" className="mt-1 text-xs text-muted-foreground">
+                  {t('importExport.export.dialog.invoicePdfs', {
+                    defaultValue: 'Finalized invoices and credit notes without a PDF that can be confirmed as the issued one: {{number}}. The export makes a PDF for each and marks it as made for the export, which takes extra time.',
+                    number: formatMigrationCount(estimate!.invoicePdfsToRender, i18n.language),
+                  })}
+                </p>
+              )}
             </div>
             <Switch
               id="tenant-export-include-files-switch"

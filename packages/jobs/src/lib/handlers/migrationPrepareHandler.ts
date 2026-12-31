@@ -14,7 +14,8 @@
  * for later rather than queueing inside its activity slot.
  *
  * The job owns one transition at a time: `uploaded` → `converting` →
- * `inspecting` → `needs_configuration`, or
+ * `inspecting` → `needs_configuration`, or `transfer_review` for a whole tenant
+ * whose admin has to read the review first, or
  * `rejected` with the validator's findings, or `failed` with a reason code.
  * Every step is safe to repeat: an already-staged job is a no-op, and a job that
  * died mid-conversion starts again from the source files in storage.
@@ -29,12 +30,12 @@ import { createReadStream } from 'node:fs';
 import { open, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { Knex } from 'knex';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { RecordsImportFileError } from '@alga-psa/shared/lib/recordsImport/file';
-import type { RecordsImportFailureCode } from '@alga-psa/shared/lib/recordsImport/types';
 import { validateSystemArtifact } from '@alga-psa/storage/config/storage';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
@@ -47,7 +48,11 @@ import {
   type ConversionTask,
   type ConversionValidation,
 } from '../migrations/conversionWorker';
-import { parsePullOptionsRecord } from '../migrations/types';
+import { REVIEW_REPORT, WHOLE_TENANT_ENTITY, migrationTargetPolicies, parsePullOptionsRecord, tenantImportScope } from '../migrations/types';
+import { MigrationPlanner } from '../migrations/apply/MigrationPlanner';
+import { dispatchMigrationApply } from '../migrations/applyDispatch';
+import { beginTenantImport } from '../migrations/tenantImportAdmission';
+import { loadReview, reviewTenantImport, saveReport } from '../migrations/tenantImportReview';
 import { validateConnectWiseFiles } from '../migrations/connectWiseUpload';
 import {
   CONVERSION_DEFER_MS,
@@ -68,6 +73,7 @@ import {
 import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
 import { validateHaloPsaFiles } from '../migrations/haloPsaUpload';
 import { validateSnipeItFiles } from '../migrations/snipeItUpload';
+import { spreadsheetFailureFindings } from '../migrations/migrationUploadErrors';
 import { packageDigest } from '../migrations/packageFile';
 import { assertWorkspacePackageBinding } from '../migrations/workspaceProvenance';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
@@ -101,6 +107,7 @@ const PACKAGE_MIME = 'application/vnd.alga.amp+zip';
 
 interface MigrationJobRow {
   created_target?: boolean;
+  target_policies?: unknown;
   records_import: unknown;
   migration_job_id: string;
   state: string;
@@ -112,6 +119,8 @@ interface MigrationJobRow {
   pull_options: unknown;
   source_account_key: string | null;
   entity_type: string | null;
+  /** The mapping the user confirmed for a spreadsheet; null when the headers decide. */
+  column_mapping: unknown;
 }
 
 export async function handleMigrationPrepareJob(jobId: string, data: MigrationPrepareJobData): Promise<void> {
@@ -187,8 +196,9 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
       .whereIn('state', CLAIMABLE_STATES as unknown as string[])
       .whereRaw("(state NOT IN ('converting', 'inspecting') OR updated_at <= ?)", [new Date(Date.now() - PREPARE_CLAIM_STALE_MS)]);
     // A records import goes on to apply by itself. Once it was queued, a late
-    // delivery must not stage its rows again: they may have been imported.
-    if (profile) claim.whereNull('queued_at');
+    // delivery must not stage its rows again: they may have been imported. And
+    // one that has ended stays ended, because its user was told so.
+    if (profile) claim.whereNull('queued_at').whereNot('state', 'failed');
     const claimed = await claim.update({
       state: 'converting',
       failure_code: null,
@@ -206,7 +216,7 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
     const heartbeat = setInterval(() => {
       void db()
         .table('migration_jobs')
-        .where({ migration_job_id: migrationJobId }).whereIn('state', ['converting', 'inspecting'])
+        .where({ migration_job_id: migrationJobId }).whereIn('state', ['converting', 'inspecting', 'needs_configuration'])
         .update({ updated_at: knex.fn.now() })
         .catch((error: unknown) => {
           logger.warn('[migration_prepare] could not stamp the claim', { tenant: tenantId, migrationJobId, error });
@@ -243,15 +253,23 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
         package_sha256: prepared.packageSha256,
         updated_at: knex.fn.now(),
       });
-      // An ordinary upload can validate and retain the bytes, never grant
-      // installation authority or create domain rows in the receiving tenant.
-      if (!job.created_target && job.source_type === 'amp' && prepared.validation.manifest?.source_system === 'alga-psa'
-        && prepared.validation.rowCounts.workspaces) {
-        await db().table('migration_jobs').where({ migration_job_id: migrationJobId, state: 'inspecting' }).update({
-          state: 'failed', failure_code: 'transfer_handoff', completed_at: knex.fn.now(), updated_at: knex.fn.now(),
-          error: `${tenantId} / ${migrationJobId} / SHA-256 ${prepared.packageSha256}`,
-        });
-        return;
+      const wholeTenant = !job.created_target && job.source_type === 'amp' && prepared.validation.manifest?.source_system === 'alga-psa'
+        && Boolean(prepared.validation.rowCounts.workspaces);
+      if (wholeTenant) {
+        const review = await reviewTenantImport(knex, tenantId, { packagePath: prepared.packagePath, validation: prepared.validation });
+        // Uploading a package grants nothing: until the tenant's admin has read the review
+        // and started the import, the bytes are kept and no record is staged. What is read
+        // again after that must still be what they accepted.
+        const admitted = tenantImportScope(migrationTargetPolicies(job));
+        if (!admitted || review.state !== 'ready' || !isDeepStrictEqual(storedForm(review.gaps), admitted.gaps)
+          || !isDeepStrictEqual(storedForm(review.counts), admitted.counts)) {
+          await saveReport(knex, tenantId, migrationJobId, REVIEW_REPORT, review);
+          await db().table('migration_jobs').where({ migration_job_id: migrationJobId, state: 'inspecting' }).update({
+            state: review.state === 'blocked' ? 'blocked' : 'transfer_review', source_system: 'alga-psa', entity_type: WHOLE_TENANT_ENTITY,
+            target_policies: '{}', updated_at: knex.fn.now(),
+          });
+          return;
+        }
       }
       staging = true;
       logger.info('[migration_prepare] staging natively', {
@@ -267,10 +285,22 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
       logger.info('[migration_prepare] staged', {
         tenant: tenantId, migrationJobId, rejected: staged.rejected, counts: staged.stagedCounts,
       });
+      if (wholeTenant && !staged.rejected) await startTenantImport(knex, tenantId, migrationJobId);
     } catch (error) {
-      if (error instanceof RecordsImportRefusedError || error instanceof RecordsImportFileError) {
-        await fail(knex, tenantId, migrationJobId, error.code, error, []);
-        return;
+      if (profile) {
+        // A slow attempt must not overwrite the end another one wrote meanwhile.
+        const own = () => db().table('migration_jobs')
+          .where({ migration_job_id: migrationJobId }).whereIn('state', ['converting', 'inspecting']);
+        if (error instanceof RecordsImportRefusedError || error instanceof RecordsImportFileError) {
+          await own().update({
+            state: 'failed', failure_code: error.code, error: error.message.slice(0, 2000),
+            completed_at: knex.fn.now(), updated_at: knex.fn.now(),
+          });
+          return;
+        }
+        // The host's or the storage's trouble: the import goes back to waiting, for the runner's retry or the sweep.
+        await own().update({ state: 'uploaded', updated_at: knex.fn.now() });
+        throw error;
       }
       const code = staging ? 'staging_failed' : failureCodeOf(error);
       if (code === 'package_rejected') {
@@ -286,11 +316,16 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
         });
         return;
       }
-      await fail(knex, tenantId, migrationJobId, code, error, diagnosticsOf(error));
+      const message = error instanceof Error ? error.message : String(error);
       logger.error('[migration_prepare] failed', {
-        tenant: tenantId, migrationJobId, failureCode: code,
-        error: error instanceof Error ? error.message : String(error),
+        tenant: tenantId, migrationJobId, failureCode: code, error: message,
       });
+      const diagnostics = diagnosticsOf(error);
+      // Generic spreadsheet failures are rendered from their code and safe row findings.
+      const spreadsheet = job.source_type === 'generic';
+      const summary = error instanceof Error ? message.slice(0, 2000) : message;
+      await fail(knex, tenantId, migrationJobId, code, spreadsheet ? null : summary,
+        spreadsheet ? spreadsheetFailureFindings(code, diagnostics) : diagnostics);
       // Only a failure another attempt could survive is reported to the runner;
       // a refused package would otherwise be converted twice more for nothing.
       if (RETRYABLE_FAILURES.has(code)) throw error;
@@ -300,6 +335,27 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
       await rm(directory, { recursive: true, force: true });
     }
   });
+}
+
+/** A value as the database hands it back. */
+const storedForm = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+
+/** The admin already started this import; staging was the last step before its first write. */
+async function startTenantImport(knex: Knex, tenant: string, migrationJobId: string): Promise<void> {
+  const plan = await new MigrationPlanner(knex, tenant).preflight(migrationJobId);
+  if (plan.state !== 'ready') {
+    const review = await loadReview(knex, tenant, migrationJobId);
+    // Nothing was written, so the start is withdrawn: the package can be checked again.
+    await knex.transaction(async trx => {
+      await saveReport(trx, tenant, migrationJobId, REVIEW_REPORT, { ...review, state: 'blocked',
+        blockers: plan.issues.filter(issue => issue.severity === 'blocking').map(issue => ({ code: issue.code, ...(issue.entityType ? { entity: issue.entityType } : {}) })) });
+      await tenantDb(trx, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).update({ target_policies: '{}', updated_at: trx.fn.now() });
+    });
+    return;
+  }
+  if (!await beginTenantImport(knex, tenant, migrationJobId)) return;
+  const { owner_user_id: userId } = await tenantDb(knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first('owner_user_id');
+  await dispatchMigrationApply(knex, tenant, { migrationJobId, userId });
 }
 
 /** What the conversion thread reported about one source. */
@@ -359,6 +415,9 @@ async function prepare(
   if (!validation.valid) {
     return { ...converted, packagePath: outputPath, packageFileId: job.source_file_id ?? '', packageFileName: job.source_file_name, packageSha256: '' };
   }
+  if (sourceType === 'generic' && !hasImportableRecords(validation)) {
+    await writeConversionNotes(knex, tenant, job.migration_job_id, converted);
+  }
   requireImportableRecords(validation, 'The converted package');
 
   const { size } = await stat(outputPath);
@@ -390,10 +449,13 @@ async function prepare(
  * job — the row counts come from the thread's validation, so the host never
  * opens the package to find out.
  */
+function hasImportableRecords(validation: ConversionValidation): boolean {
+  return AMP_ENTITY_TABLES.some((entity) => (validation.rowCounts[entity] ?? 0) > 0);
+}
+
 function requireImportableRecords(validation: ConversionValidation, subject: string): void {
-  if (AMP_ENTITY_TABLES.some((entity) => (validation.rowCounts[entity] ?? 0) > 0)) return;
-  throw new ConversionWorkerError('no_importable_records',
-    `${subject} carries no record any entity could import`);
+  if (hasImportableRecords(validation)) return;
+  throw new ConversionWorkerError('no_importable_records', `${subject} carries no record any entity could import`);
 }
 
 /** What the thread is asked to do, and with which source files on disk. */
@@ -407,7 +469,8 @@ async function conversionFor(
   outputPath: string,
 ): Promise<ConversionTask> {
   if (sourceType === 'generic') {
-    const extension = job.source_file_name.toLowerCase().endsWith('.xlsx') ? 'xlsx' : 'csv';
+    // After an earlier attempt that got past the conversion, the job is named after its package: `people.xlsx.amp`.
+    const extension = /\.xlsx(\.amp)*$/i.test(job.source_file_name) ? 'xlsx' : 'csv';
     const [downloaded] = await downloadMigrationSources([{ fileId: fileIds[0], name: `source.${extension}` }], directory);
     // The namespace derives from the source bytes, so the same spreadsheet
     // uploaded twice keeps its identities — including across a retry, which is
@@ -422,6 +485,7 @@ async function conversionFor(
       entityType: job.entity_type ?? '',
       sourceSystem: 'csv-upload',
       ...(defaultCurrency ? { defaultCurrency } : {}),
+      ...(job.column_mapping ? { mapping: job.column_mapping as Record<string, string> } : {}),
     };
   }
 
@@ -563,8 +627,8 @@ async function fail(
   knex: Knex,
   tenant: string,
   migrationJobId: string,
-  code: MigrationFailureCode | RecordsImportFailureCode,
-  error: unknown,
+  code: MigrationFailureCode,
+  message: string | null,
   diagnostics: ConversionValidation['diagnostics'],
 ): Promise<void> {
   const bounded = diagnostics.slice(0, MAX_PERSISTED_FAILURE_DIAGNOSTICS);
@@ -572,7 +636,7 @@ async function fail(
     state: 'failed',
     failure_code: code,
     failure_diagnostics: bounded.length > 0 ? JSON.stringify(bounded) : null,
-    error: error instanceof Error ? error.message.slice(0, 2000) : String(error).slice(0, 2000),
+    error: message,
     completed_at: knex.fn.now(),
     updated_at: knex.fn.now(),
   }).catch((updateError) => {

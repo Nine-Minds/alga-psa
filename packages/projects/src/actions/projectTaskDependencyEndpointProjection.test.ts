@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   decisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
-  tasks: [{ task_id: 'request', phase_id: 'phase-request', task_name: 'Requested task' }],
+  tasks: [{
+    task_id: 'request',
+    phase_id: 'phase-request',
+    task_name: 'Requested task',
+    description: 'Plain task content',
+    description_rich_text: JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Private rich content' }] }]),
+  }],
   phases: [{ phase_id: 'phase-request', project_id: 'p1', phase_name: 'Request phase', wbs_code: '1' }],
   taskOwners: { request: 'p1', denied: 'p2', redacted: 'p3', visible: 'p4' } as Record<string, string>,
   dependencies: {
@@ -89,6 +95,29 @@ import { getAllProjectTasksForListView, getProjectTaskData, getTaskDependencies,
 describe('dependency endpoint project authorization and projection', () => {
   beforeEach(() => state.decisions.clear());
 
+  it.each([
+    { field: 'description', hidden: true },
+    { field: 'fields.project_task.description', hidden: true },
+    { field: 'fields.values.description_rich_text', hidden: true },
+    { field: 'projects.description', hidden: false },
+  ])('projects both description representations in task loaders for $field', async ({ field, hidden }) => {
+    state.decisions.set('p1', { allowed: true, redactedFields: [field] });
+    for (const result of [
+      await getTasksForPhase('phase-request'),
+      await getAllProjectTasksForListView('p1'),
+      await getProjectTaskData('p1'),
+    ]) {
+      expect(result).toMatchObject({ tasks: [{ task_id: 'request', task_name: 'Requested task' }] });
+      if (hidden) {
+        expect(result).not.toHaveProperty('tasks.0.description');
+        expect(result).not.toHaveProperty('tasks.0.description_rich_text');
+        expect(JSON.stringify(result)).not.toContain('Private rich content');
+      } else {
+        expect(result).toMatchObject({ tasks: [state.tasks[0]] });
+      }
+    }
+  });
+
   it('suppresses a denied endpoint and clears specifically protected endpoint fields', async () => {
     state.decisions.set('p2', { allowed: false, redactedFields: [] });
     state.decisions.set('p3', { allowed: true, redactedFields: ['project_tasks.task_name', 'project_tasks.wbs_code'] });
@@ -102,6 +131,19 @@ describe('dependency endpoint project authorization and projection', () => {
       predecessor_task: { task_name: '', wbs_code: '' },
     });
   });
+
+  it.each(['tasks.task_name', 'fields.project_tasks.task_name', 'fields.values.task_name'])(
+    'masks names through the canonical %s alias',
+    async (field) => {
+      state.decisions.set('p3', { allowed: true, redactedFields: [field] });
+      const result = await getTaskDependencies('request');
+      expect(result.predecessors[1]).toMatchObject({
+        predecessor_task_name: '',
+        predecessor_task: { task_name: '', wbs_code: '1.8' },
+      });
+      expect(JSON.stringify(result)).not.toContain('Redact name');
+    },
+  );
 
   it('suppresses wildcard protected endpoints while retaining unrestricted endpoint metadata', async () => {
     state.decisions.set('p2', { allowed: true, redactedFields: ['*'] });

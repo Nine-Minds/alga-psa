@@ -62,6 +62,10 @@ vi.mock('@/lib/actions/coManagedProjectTaskActions', () => ({
 
 // Radix Tooltip around a Popover trigger loops on compose-refs under jsdom (the column picker); the tooltip is presentation only.
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</>, TooltipProvider: ({ children }: any) => <>{children}</> }));
+// The switches of the filter row loop the same way: without i18next, `t` is a new function on every render and the comment counts load again.
+vi.mock('@alga-psa/ui/components/Switch', () => ({
+  Switch: ({ id, checked, disabled, onCheckedChange }: any) => <input type="checkbox" role="switch" id={id} checked={checked} disabled={disabled} onChange={e => onCheckedChange(e.target.checked)} />,
+}));
 // Radix Select's trigger loops on compose-refs under jsdom; every other suite that renders it stubs it the same way.
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, options = [], value, onValueChange, placeholder, disabled }: any) => (
@@ -162,14 +166,14 @@ describe('shared project screen renders through the real provider stack', () => 
     expect(noCustomerIdReachedTags()).toEqual([]);
   });
 
-  it('a view-only project renders no editable control, no Update, no Assign to me and no draggable card', async () => {
+  it('a view-only project renders no editable control, no Save changes, no Assign to me and no draggable card', async () => {
     h.read = { ...readModel(), canCollaborate: false };
     h.search = `taskId=${TASK_ID}`;
     await renderRoute();
     expect(await screen.findByDisplayValue('Patch servers', {}, { timeout: 8000 })).toBeInTheDocument();
     const dialog = await screen.findByRole('dialog');
     await screen.findByText(/Assigned to QA Tester/);
-    expect(screen.queryByRole('button', { name: /^(update|save)$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(update|save|save changes|(common:)?actions\.saveChanges)$/i })).toBeNull();
     expect(document.getElementById('save-button')).toBeNull();
     expect(screen.queryByText('Assign to me')).toBeNull();
     const enabled = Array.from(dialog.querySelectorAll<HTMLElement>('input, textarea, select, button[role="combobox"]'))

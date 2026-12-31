@@ -18,6 +18,8 @@ export type MigrationJobState =
   | 'uploaded'
   | 'converting'
   | 'inspecting'
+  /** A whole-tenant package was checked; its admin reads the review and starts the import. */
+  | 'transfer_review'
   | 'needs_configuration'
   | 'rejected'
   | 'preflighting'
@@ -353,16 +355,244 @@ export interface PriceBookMigrationConfiguration {
   currency?: string | null;
 }
 
-export interface MigrationTargetPolicies {
-  // Only an installation-owned migration_jobs row can grant this scope.
-  transfer?: { target: string; digest: string; packageId: string; counts: Record<string, number>;
-    /** What the operator accepted leaving at the source; repeated in the transfer report. */
-    notCarried?: string[] };
-  createTargetTenant: true;
+/** What an admitted whole-tenant package is bound to. */
+export interface TransferScope {
+  target: string;
+  digest: string;
+  packageId: string;
+  counts: Record<string, number>;
+}
+/** One thing a package does not bring, as the exports screen already states it. `names` lists the files it is about. */
+export interface TransferGap extends TenantExportExclusion {
+  /** `changed`: the records arrive, but cancelled, ended or switched off. */
+  category: 'money' | 'changed' | 'files' | 'unknown' | 'records';
+  names?: string[];
+}
+/** A tenant admin's own admission: the target is the session's tenant, and never comes from the package. */
+export interface TenantImportScope extends TransferScope {
+  admission: 'tenant_admin';
+  /** Everything the admin accepted doing without, who accepted it and when. */
+  gaps: TransferGap[];
+  /** The records here the admin agreed to have replaced. The import writes over no other product, vendor, stock location or supplier offer. */
+  replaces?: TenantImportReplacements;
+  admittedBy: string;
+  admittedAt: string;
+}
+interface TargetSafetyPolicies {
   deactivateImportedUsers: true;
   requireReauthForConnections: true;
   pauseDispatch: true;
 }
+/** The installation operator's admission: it created the target tenant. */
+export interface OperatorTargetPolicies extends TargetSafetyPolicies {
+  // Only an installation-owned migration_jobs row can grant this scope.
+  transfer?: TransferScope & {
+    admission?: undefined;
+    /** What the operator accepted leaving at the source; repeated in the transfer report. */
+    notCarried?: string[] };
+  createTargetTenant: true;
+}
+export interface TenantImportTargetPolicies extends TargetSafetyPolicies {
+  existingTarget: true;
+  transfer: TenantImportScope;
+}
+export type MigrationTargetPolicies = OperatorTargetPolicies | TenantImportTargetPolicies;
+
+/** Marks a job whose package is a whole tenant, in the column that says what a spreadsheet's rows are. */
+export const WHOLE_TENANT_ENTITY = 'workspaces';
+export function isTenantImportJob(job: { source_type?: unknown; entity_type?: unknown; created_target?: unknown }): boolean {
+  return job.source_type === 'amp' && job.entity_type === WHOLE_TENANT_ENTITY && job.created_target !== true;
+}
+
+/** Where a whole-tenant import stands, for the person who has to do something about it or wait. */
+export type TenantImportStage =
+  | 'checking' | 'review' | 'not_fresh' | 'blocked' | 'failed'
+  | 'running' | 'stopped'
+  /** Everything is restored; the tenant is held until its admin confirms. */
+  | 'confirm'
+  | 'partial' | 'complete';
+
+/** Records named to an admin: how many, and the first few by name. */
+export interface NamedRecords {
+  area: string;
+  count: number;
+  names: string[];
+}
+
+/** Why a package cannot be imported, for a screen to state. */
+export interface TenantImportBlocker {
+  code: string;
+  entity?: string;
+}
+
+/** Why one record could not be written, for a screen to state. */
+export type TenantImportFailureReason = 'DEPENDENCY' | 'DUPLICATE' | 'MISSING_VALUE' | 'INVALID_VALUE' | 'FILE' | 'OTHER';
+export interface TenantImportFailedRecord {
+  entity: string;
+  /** What a person finds the record by, or its id at the source. */
+  name: string;
+  reason: TenantImportFailureReason;
+  /** The worker's own words, for whoever supports the installation. */
+  detail: string;
+}
+/** What a stopped import could not do. */
+export interface TenantImportStop {
+  /** Records that are still not written, by type; `records` names the first of them. */
+  failed: Record<string, number>;
+  records: TenantImportFailedRecord[];
+  code: 'RECORDS_FAILED' | 'NOT_RECONCILED' | 'PERMISSION_DENIED' | 'BLOCKED' | 'INTERRUPTED' | 'OTHER' | null;
+  /** NOT_RECONCILED: the first record that differs from the package. */
+  difference?: { entity: string; name?: string };
+  /** BLOCKED: what the check before the first write found. */
+  blockers: TenantImportBlocker[];
+  /** The worker's own words, unless `code` already says all of it. */
+  detail: string | null;
+}
+
+/** Report types of a whole-tenant import: its review, what the tenant held when it started, and who confirmed it. */
+export const REVIEW_REPORT = 'transfer_review';
+export const BASELINE_REPORT = 'transfer_baseline';
+export const CONFIRMATION_REPORT = 'activation';
+
+/** A role by its name, and whose it is: the screen has the words for the side. */
+export interface ReviewedRole {
+  name: string;
+  side: 'staff' | 'client_portal';
+}
+
+/** Products, vendors, stock locations and marketplace supplier offers of this tenant that the import would change, by both names. */
+export interface TenantImportReplacements {
+  /**
+   * Each becomes the packaged record: all its fields, what was set up for a product, and the costs of an offer. `code` is what
+   * two products share. `pricing` marks a product whose own marketplace rules are switched off or whose own offers are unlinked.
+   */
+  records: Array<{ entity: 'services' | 'suppliers' | 'inventory_locations' | 'marketplace_supplier_offers'; id: string; name: string; packageRecordId: string; incoming: string;
+    code?: 'sku' | 'barcode'; value?: string; pricing?: true }>;
+  /** Products that stay as they are but give this code up to the packaged product. */
+  codes: Array<{ id: string; name: string; code: 'sku' | 'barcode'; value: string; incoming: string }>;
+}
+
+/** `transfer_review`: what an admin reads before a whole-tenant import starts. */
+export interface TenantImportReview {
+  state: 'ready' | 'not_fresh' | 'blocked';
+  digest: string;
+  packageId: string;
+  exportedAt: string | null;
+  /** Identifies what was shown; the start of the import names it, so nothing is accepted unseen. */
+  fingerprint: string;
+  counts: Record<string, number>;
+  gaps: TransferGap[];
+  blockers: TenantImportBlocker[];
+  /** The tenant's own work that stands in the way. */
+  found: NamedRecords[];
+  people: {
+    /** Arrive inactive. */
+    arriving: number;
+    /** Packaged people who already have an account here; it stays as it is. */
+    matched: string[];
+    /** Internal users who are active under the same email in another tenant and cannot be activated until they are not. */
+    activeElsewhere: string[];
+  };
+  /** Records that will exist twice under one name. */
+  duplicates: NamedRecords[];
+  /** Active workflows of this tenant that start from a date a record carries. Absent when there are none. */
+  reminders?: string[];
+  /** Absent when nothing here is written over. */
+  replaces?: TenantImportReplacements;
+  /** The list grew after the admin had agreed to it, so the start was withdrawn. */
+  replacesChanged?: true;
+  /** Roles of this tenant whose permissions become the source's. Reviews stored earlier hold them as text. */
+  rolesChanging: Array<ReviewedRole | string>;
+}
+
+/** What stock, orders, bills and materials add up to, as restored; the source adds up to the same. Money is in minor units. */
+export interface CommerceTotals {
+  stock: {
+    onHand: string; reserved: string; held: string;
+    /** Levels that disagree with the movement history. They are copied, not repaired, so both numbers are the same. */
+    levelsOffLedger: { source: number; restored: number };
+  };
+  money: Record<string, {
+    ordered: string; received: string; landedCosts: string;
+    /** Vendor bills, without the void ones. */
+    billed: string;
+    sold: string; soldInvoiced: string; materialsBilled: string; materialsUnbilled: string;
+  }>;
+}
+
+/** Bucket and prepaid hours, usage totals and discounts, as restored; the source has the same. Hours are in minutes. */
+export interface ContractUsageTotals {
+  buckets: {
+    used: string; overage: string; rolledOver: string;
+    /** Periods whose minutes differ from their own time entries. They are copied, not recalculated. */
+    periodsOffHistory: number;
+  };
+  prepaid: {
+    /** Without voided blocks. */
+    purchased: string;
+    /** On blocks that can still be used. */
+    remaining: string;
+    /** Blocks that fall due after the import. */
+    scheduled: number;
+  };
+  usage: { recorded: string; billed: string };
+  discounts: number;
+}
+
+/** Templates and presets, as restored. What is incomplete here is so at the source as well. */
+export interface ContractTemplateTotals {
+  /** By state: published, draft or archived. */
+  templates: Record<string, number>;
+  presets: number;
+  /** Client contracts that still name their template. */
+  contracts: number;
+  /** Further currencies that lack an amount a contract in them needs. */
+  incompleteCurrencies: number;
+  /** Default discounts for a line or service that was deleted. */
+  brokenDiscounts: number;
+}
+
+/** Marketplace pricing rules, as restored. */
+export interface MarketplacePricingTotals {
+  /** By state: active or archived. */
+  policies: Record<string, number>;
+  /** `held` wait for a provider that is not connected here; `on` work. The rest was off at the source. */
+  assignments: { on: number; held: number };
+  quantityLinks: { on: number; held: number };
+  /** The offers and subscriptions the held ones name, with their provider. */
+  waitsFor: { count: number; names: string[] };
+  calculations: number;
+  publications: number;
+  /** Finalized invoices with the costs and margins they were billed with. */
+  invoices: number;
+  /** Records that contradicted each other at the source. They are copied, not repaired. */
+  disagreements: number;
+}
+
+/** `transfer` on a tenant admin's import: what was restored, and everything that was not. */
+export interface TenantImportReport {
+  sha256: string;
+  packageId: string;
+  counts: Record<string, number>;
+  currencies: Record<string, { total: string; tax: string; paid: string; appliedCredit: string; outstanding: string }>;
+  /** Absent when the package has none of these records. */
+  commerce?: CommerceTotals;
+  /** Absent when the package has none of these records. */
+  contractUsage?: ContractUsageTotals;
+  /** Absent when the package has neither templates nor presets. */
+  contractTemplates?: ContractTemplateTotals;
+  /** Absent when the package has none of these records, or this installation has no marketplace. */
+  marketplacePricing?: MarketplacePricingTotals;
+  /** Something was left out. The import is never called complete. */
+  partial: boolean;
+  gaps: TransferGap[];
+  acceptedBy: string;
+  acceptedAt: string;
+  adjustments: Partial<Record<string, string[]>>;
+  kept: NamedRecords[];
+  made: NamedRecords[];
+}
+
 /** Optional marketplace wholesale/MSRP spreadsheet payload stored when `marketplace-subscriptions` is enabled. */
 export interface MarketplaceSpreadsheetMigrationConfiguration {
   sourceDigest: string;
@@ -439,6 +669,8 @@ export interface MigrationJobSummary {
   entityCounts: Partial<Record<AmpEntityType, MigrationEntityProgress>>;
   /** `pull` for a job that downloaded its own sources; `upload` otherwise. */
   sourceOrigin: MigrationSourceOrigin;
+  /** Set when the package is a whole tenant, uploaded by its admin: the job has its own screen. */
+  tenantImport?: TenantImportStage;
 }
 
 export interface MigrationEntityProgress {
@@ -679,12 +911,16 @@ export const CATALOG_PRICE_OUTCOMES: readonly CatalogPriceOutcome[] = [
 /** One row of the price preview. Item ids never appear here; the UI shows names. */
 export interface CatalogPricePlanRow {
   packageRecordId: string;
-  /** 1-based data row of the upload. */
+  /** Row of the uploaded file, as a spreadsheet counts it: the header row is 1. */
   sourceRow: number;
   outcome: CatalogPriceOutcome;
   /** Block code when the row will not be imported (`CATALOG_PRICE_DUPLICATE_ROW`, ...). */
   code: string | null;
   message: string | null;
+  /** The price as typed when it can mean two amounts, so that the browser can say so in the user's language. */
+  ambiguousPrice?: string;
+  /** The cost as typed when it cannot be used: a new item is then created without a cost. */
+  refusedCost?: { text: string; reason: string };
   itemName: string | null;
   itemKind: 'product' | 'service' | null;
   currency: string | null;
@@ -842,7 +1078,10 @@ function orderedEntities(): AmpEntityType[] {
   while (pending.size) {
     let progressed = false;
     for (const entity of pending) {
-      if (AMP_POLYMORPHIC_REFERENCES[entity]?.targetTables.some(target => pending.has(target))) continue;
+      // An audit entry can be about a record of any type, so every other record is there before it.
+      if (entity === 'audit_entries' && pending.size > 1) continue;
+      const link = AMP_POLYMORPHIC_REFERENCES[entity];
+      if (link && !link.optional && link.targetTables.some(target => pending.has(target))) continue;
       if (AMP_ENTITY_REFERENCES[entity].some(edge => !edge.deferred && edge.targetTable !== entity && pending.has(edge.targetTable))) continue;
       ordered.push(entity); pending.delete(entity); progressed = true;
     }
@@ -869,12 +1108,21 @@ export function parseConfiguration(raw: unknown): MigrationJobConfiguration {
 /** Only engine-owned job columns can authorize a full workspace target. Editable configuration
  * never grants this policy, even if a caller sends a similarly named configuration property. */
 export function migrationTargetPolicies(job: { created_target?: unknown; target_policies?: unknown }): MigrationTargetPolicies | undefined {
-  if (job.created_target !== true) return undefined;
   const raw = typeof job.target_policies === 'string' ? JSON.parse(job.target_policies) : job.target_policies;
   if (!raw || typeof raw !== 'object') return undefined;
   const value = raw as Record<string, unknown>;
-  if (!['createTargetTenant', 'deactivateImportedUsers', 'requireReauthForConnections', 'pauseDispatch'].every(key => value[key] === true)) return undefined;
-  return value as unknown as MigrationTargetPolicies;
+  if (!['deactivateImportedUsers', 'requireReauthForConnections', 'pauseDispatch'].every(key => value[key] === true)) return undefined;
+  // The operator's admission created the tenant; a tenant admin's never does. Neither passes for the other.
+  if (job.created_target === true) return value.createTargetTenant === true ? value as unknown as OperatorTargetPolicies : undefined;
+  const transfer = value.transfer as Partial<TenantImportScope> | undefined;
+  return value.existingTarget === true && transfer?.admission === 'tenant_admin' && transfer.target && transfer.digest && transfer.packageId
+    ? value as unknown as TenantImportTargetPolicies : undefined;
+}
+
+/** The tenant admin's admission of this job, when that is what let it in. */
+export function tenantImportScope(policies: MigrationTargetPolicies | undefined): TenantImportScope | undefined {
+  // Narrowed by property: without strictNullChecks (ee/server) `admission` does not discriminate.
+  return policies && 'existingTarget' in policies && policies.transfer.admission === 'tenant_admin' ? policies.transfer : undefined;
 }
 
 /**
@@ -908,10 +1156,30 @@ export const FULL_TRANSFER_MINIMUM_MINOR = 7;
  */
 export const WORKSPACE_EXPORT_ROWS_PER_ENTITY = 500_000;
 
+/** Record types an export writes to disk page by page. They answer to the limit of the format, not to the one above, and take no memory. */
+export const STREAMED_EXPORT_ENTITIES: ReadonlySet<string> = new Set<AmpEntityType>(['audit_entries']);
+
 /** Artifacts expire this long after the export completed; the retention job then deletes the bytes. */
 export const TENANT_EXPORT_RETENTION_DAYS = 7;
 
 export const TENANT_EXPORT_JOB_NAME = 'tenant_export';
+/**
+ * The Enterprise worker runs exports and has no browser, so it asks the application server for the invoice PDFs
+ * an export lacks. The server leaves them in storage under this artifact kind; the worker takes and deletes them.
+ */
+export const TENANT_EXPORT_INVOICE_PDFS_JOB = 'tenant-export-invoice-pdfs';
+export const TENANT_EXPORT_INVOICE_PDF_ARTIFACT = 'invoice-pdf';
+export interface TenantExportInvoicePdfsJobData {
+  tenantId: string;
+  userId: string;
+  exportJobId: string;
+  attempt: number;
+  invoiceIds: string[];
+  /** The event-bus request the server completes once the batch is done. */
+  replyTo: string;
+  /** No render starts after this moment; nobody waits for it any more. */
+  deadlineAt: string;
+}
 
 export type TenantExportState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'expired';
 export type TenantExportFormat = 'amp' | 'csv';
@@ -933,6 +1201,8 @@ export interface TenantExportProgress {
   entitiesTotal: number;
   rows: number;
   files: number;
+  /** Invoice PDFs made for this export so far; absent until that starts. */
+  pdfs?: { done: number; total: number };
 }
 
 /**
@@ -952,6 +1222,8 @@ export interface TenantExportExclusion {
   fields?: string;
   /** How many exclusion rows in the package say exactly the same thing. */
   occurrences?: number;
+  /** What those records are called, every one of them. The list of exports leaves this out. */
+  names?: string[];
 }
 
 /**
@@ -960,7 +1232,7 @@ export interface TenantExportExclusion {
  * `LIMIT` carries an AMP limit overage, so the failure reads with the same
  * localized copy the dialog uses before the export starts.
  */
-export type TenantExportFailureCode = 'LIMIT' | 'TOO_LARGE' | 'ARTIFACT_TOO_LARGE' | 'RUNNER_LOST' | 'NO_PROGRESS' | 'UNKNOWN';
+export type TenantExportFailureCode = 'LIMIT' | 'TOO_LARGE' | 'ARTIFACT_TOO_LARGE' | 'RUNNER_LOST' | 'NO_PROGRESS' | 'TENANT_IMPORT_ACTIVE' | 'UNKNOWN';
 
 export interface TenantExportFailure {
   /** The English sentence kept on the row for logs and support. */
@@ -1041,6 +1313,8 @@ export interface TenantExportEstimate {
   totalRows: number;
   fileCount: number;
   fileBytes: number;
+  /** Finalized invoices and credit notes without a PDF that can be confirmed as the issued one: an export with files makes one for each. */
+  invoicePdfsToRender: number;
   /** Limits that would stop the export from being written as asked. */
   exceeded: TenantExportLimitOverage[];
   /**
@@ -1081,6 +1355,8 @@ export function summarizeTenantExportLimits(input: {
    * top of its files, so the ZIP-entry budget is not the file count alone. */
   entityCount?: number;
   largestEntity?: { entity: string; count: number };
+  /** The largest of `STREAMED_EXPORT_ENTITIES`; `largestEntity` is the largest of the others. */
+  largestStreamedEntity?: { entity: string; count: number };
 }): Pick<TenantExportEstimate, 'exceeded' | 'notices' | 'fitsWithFiles' | 'fitsRecordsOnly'> {
   const exceeded: TenantExportLimitOverage[] = [];
   if (input.fileBytes > input.packageBytes) {
@@ -1098,6 +1374,14 @@ export function summarizeTenantExportLimits(input: {
       value: WORKSPACE_EXPORT_ROWS_PER_ENTITY,
       actual: input.largestEntity.count,
       entity: input.largestEntity.entity,
+    });
+  }
+  if (input.largestStreamedEntity && input.largestStreamedEntity.count > AMP_LIMITS.rowsPerEntity) {
+    exceeded.push({
+      limit: 'rowsPerEntity',
+      value: AMP_LIMITS.rowsPerEntity,
+      actual: input.largestStreamedEntity.count,
+      entity: input.largestStreamedEntity.entity,
     });
   }
   if (input.totalRows > AMP_LIMITS.rowsPerPackage) {

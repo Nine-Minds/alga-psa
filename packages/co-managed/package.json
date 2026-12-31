@@ -38,6 +38,10 @@
       "types": "./src/seatInvitation.ts",
       "import": "./src/seatInvitation.ts"
     },
+    "./seatInvitationContactAuthority": {
+      "types": "./src/seatInvitationContactAuthority.ts",
+      "import": "./src/seatInvitationContactAuthority.ts"
+    },
     "./seatInvitationRegistration": {
       "types": "./src/seatInvitationRegistration.ts",
       "import": "./src/seatInvitationRegistration.ts"

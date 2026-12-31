@@ -32,7 +32,7 @@ vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input 
 vi.mock('@alga-psa/ui/components/Checkbox', () => ({ Checkbox: (props: any) => <input type="checkbox" {...props} /> }));
 vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children }: any) => <div role="alert">{children}</div>, AlertDescription: ({ children }: any) => <div>{children}</div> }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (_k: string, o?: Record<string, unknown>) => (o?.defaultValue as string | undefined) ?? _k }), useFormatters: () => ({ formatCurrency: (v: number) => `$${v.toFixed(2)}` }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => undefined, useTranslation: () => ({ t: (_k: string, o?: Record<string, unknown>) => (o?.defaultValue as string | undefined) ?? _k }), useFormatters: () => ({ formatCurrency: (v: number) => `$${v.toFixed(2)}` }) }));
 
 import ManualInvoices from './ManualInvoices';
 
@@ -64,7 +64,7 @@ describe('manual invoice editor taxability label', () => {
     renderDraft();
     await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
     await screen.findByText('Support');
-    expect(screen.queryByText('(Non-Taxable)')).toBeNull();
+    expect(screen.queryByText('(Non-taxable)')).toBeNull();
   });
 
   it('T012e: keeps "(Non-Taxable)" for a saved charge persisted as non_taxable on a delegated draft', async () => {
@@ -73,21 +73,21 @@ describe('manual invoice editor taxability label', () => {
     mocks.snapshot.mockImplementation(async () => ({ ...saved }));
     renderDraft(saved);
     await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
-    expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
+    expect(await screen.findByText('(Non-taxable)')).toBeTruthy();
   });
 
   it('keeps "(Non-Taxable)" when the client uses internal tax', async () => {
     provider('xero', false);
     renderDraft();
     await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
-    expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
+    expect(await screen.findByText('(Non-taxable)')).toBeTruthy();
   });
 
   it('T063: keeps the "(Non-Taxable)" label for a null-rate service on a QuickBooks delegated draft (unchanged from main)', async () => {
     provider('quickbooks', true);
     renderDraft();
     await waitFor(() => expect(lineTaxContext).toHaveBeenCalledWith('client-1'));
-    expect(await screen.findByText('(Non-Taxable)')).toBeTruthy();
+    expect(await screen.findByText('(Non-taxable)')).toBeTruthy();
   });
 
   it.each([
@@ -107,7 +107,7 @@ describe('manual invoice editor taxability label', () => {
       expect(serviceSelect).toBeTruthy();
     });
     fireEvent.change(serviceSelect!, { target: { value: 'svc-1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     const [added] = mocks.update.mock.calls[0][1].newItems;
     expect(added).toMatchObject({ service_id: 'svc-1' });

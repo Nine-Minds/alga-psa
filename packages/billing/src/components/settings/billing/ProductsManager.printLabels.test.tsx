@@ -28,6 +28,10 @@ const tMock = vi.hoisted(() => ((key: string, options?: { defaultValue?: string;
   return value;
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('react-hot-toast', () => ({ default: toastMock, toast: toastMock, Toaster: () => null }));
 
 vi.mock('../../../actions/serviceActions', () => ({
@@ -127,6 +131,9 @@ const renderProducts = async () => {
   render(<ProductsManager />);
   await screen.findByTestId('data-row-prod-1');
 };
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ProductsManager print label', () => {
   it('prints one product from the row menu, named with its SKU', async () => {

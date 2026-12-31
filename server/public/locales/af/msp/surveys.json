@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Opnames oor kliëntetevredenheid",
-    "description": "Monitor die gehalte van antwoorde, ontleed tendense in kliëntetevredenheid en volg terugvoer op.",
-    "badge": "Insig in kliëntetevredenheid",
     "nav": {
       "dashboard": "Kontrolepaneel",
       "responses": "Antwoorde",
@@ -92,7 +90,6 @@
       },
       "actions": {
         "create": "Skep sjabloon",
-        "save": "Stoor wysigings",
         "delete": "Skrap sjabloon"
       },
       "delete": {
@@ -176,7 +173,6 @@
       },
       "actions": {
         "create": "Skep sneller",
-        "save": "Stoor wysigings",
         "delete": "Skrap sneller"
       },
       "noTemplates": "Skep ’n opnamesjabloon voordat u snellers byvoeg.",
@@ -262,16 +258,13 @@
       },
       "placeholders": {
         "allTemplates": "Alle sjablone",
-        "allTechnicians": "Alle tegnici",
-        "allClients": "Alle kliënte"
+        "allTechnicians": "Alle tegnici"
       },
       "actions": {
-        "apply": "Pas toe",
         "reset": "Stel terug"
       }
     },
     "page": {
-      "filterTitle": "Filtreer antwoorde",
       "loading": "Verfris tans antwoorde...",
       "error": "Die opnameantwoorde kon nie gelaai word nie. Probeer weer.",
       "pageSizeOptions": {

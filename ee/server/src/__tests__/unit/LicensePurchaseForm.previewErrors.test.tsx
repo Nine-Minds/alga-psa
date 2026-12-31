@@ -27,6 +27,7 @@ vi.mock('server/src/components/layout/VendorSupportDialog', () => ({
   VENDOR_SUPPORT_FALLBACK_URL: 'https://www.nineminds.com/support',
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (key: string, options?: any) => options?.defaultValue ?? key }),
   useFormatters: () => ({ formatCurrency: (value: number) => `$${value}`, formatDate: () => '' }),
 }));

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
@@ -107,19 +108,15 @@ export function ListViewSaveDialog({
           </Button>
         )}
       </div>
-      <div className="flex gap-2">
-        <Button id={`${id}-dialog-cancel-button`} type="button" variant="ghost" onClick={onClose} disabled={isSaving}>
-          {t('actions.cancel', 'Cancel')}
-        </Button>
-        <Button
-          id={`${id}-dialog-save-button`}
-          type="button"
-          disabled={isSaving}
-          onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
-        >
-          {t('actions.save', 'Save')}
-        </Button>
-      </div>
+      <FormActions
+        id={`${id}-dialog`}
+        cancelId={`${id}-dialog-cancel-button`}
+        saveId={`${id}-dialog-save-button`}
+        mode={mode === 'create' ? 'create' : 'edit'}
+        isSaving={isSaving}
+        onCancel={onClose}
+        onSave={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
+      />
     </div>
   );
 
@@ -131,27 +128,22 @@ export function ListViewSaveDialog({
       title={mode === 'create'
         ? t('listViews.dialog.createTitle', 'Save as new view')
         : t('listViews.dialog.manageTitle', 'Manage view')}
-      className="max-w-md"
       footer={footer}
     >
       <DialogContent>
-        <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-4">
-          <div>
-            <Input
-              id={`${id}-name-input`}
-              label={t('listViews.dialog.nameLabel', 'Name')}
-              value={name}
-              maxLength={LIST_VIEW_NAME_MAX_LENGTH}
-              autoFocus
-              onChange={(event) => {
-                setName(event.target.value);
-                if (nameError) setNameError(null);
-              }}
-            />
-            {nameError && (
-              <p className="mt-1 text-sm text-[rgb(var(--color-destructive))]" role="alert">{nameError}</p>
-            )}
-          </div>
+        <form id={formId} onSubmit={handleSubmit} noValidate className="mt-2 space-y-field">
+          <Input
+            id={`${id}-name-input`}
+            label={t('listViews.dialog.nameLabel', 'Name')}
+            required
+            error={nameError ?? undefined}
+            value={name}
+            maxLength={LIST_VIEW_NAME_MAX_LENGTH}
+            onChange={(event) => {
+              setName(event.target.value);
+              if (nameError) setNameError(null);
+            }}
+          />
           <RadioGroup
             id={`${id}-visibility`}
             name={`${id}-visibility`}

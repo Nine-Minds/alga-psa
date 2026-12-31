@@ -37,6 +37,7 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: stableT }),
 }));
 
@@ -70,19 +71,16 @@ vi.mock('@alga-psa/ui/components/Label', () => ({
   Label: ({ children, ...props }: any) => <label {...props}>{children}</label>,
 }));
 
-vi.mock('@alga-psa/ui/components/SwitchWithLabel', () => ({
-  SwitchWithLabel: ({ id, label, checked, onCheckedChange, disabled }: any) => (
-    <label htmlFor={id}>
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onCheckedChange(e.target.checked)}
-      />
-      <span>{label}</span>
-    </label>
+vi.mock('@alga-psa/ui/components/Switch', () => ({
+  Switch: ({ id, checked, onCheckedChange, disabled }: any) => (
+    <input
+      id={id}
+      type="checkbox"
+      role="switch"
+      checked={checked}
+      disabled={disabled}
+      onChange={(e) => onCheckedChange(e.target.checked)}
+    />
   ),
 }));
 

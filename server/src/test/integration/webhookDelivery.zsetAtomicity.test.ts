@@ -118,4 +118,65 @@ describe('webhookDelivery ZSET atomicity (T030)', () => {
     // Exactly one worker won the claim and ran the processor.
     expect(processorSpy).toHaveBeenCalledTimes(1);
   });
+
+  async function twoWorkers(processor: WebhookDeliveryProcessor) {
+    const workerA = WebhookDeliveryQueue.getInstance({ checkIntervalMs: 999_999 });
+    await workerA.initialize(async () => redis, processor);
+    WebhookDeliveryQueue.resetInstance();
+    const workerB = WebhookDeliveryQueue.getInstance({ checkIntervalMs: 999_999 });
+    await workerB.initialize(async () => redis, processor);
+    return { workerA, workerB };
+  }
+
+  const waitingJob = (): WebhookDeliveryJob => ({
+    webhookId: 'webhook-1',
+    eventId: 'event-wait',
+    eventType: 'ticket.assigned',
+    occurredAt: '2026-05-06T15:00:00.000Z',
+    tenantId: 'tenant-a',
+    payload: { ticket_id: 't1', tags: [] } as any,
+    attempt: 1,
+    deliverAt: Date.now() - 1,
+  });
+  const queued = () => redis.zRangeByScore('alga-psa:webhook-out:queue', 0, Number.MAX_SAFE_INTEGER);
+
+  it('two racing workers neither lose nor double a job requeued with the same attempt', async () => {
+    const processor = vi.fn<WebhookDeliveryProcessor>()
+      .mockResolvedValueOnce({ outcome: 'wait', reason: 'rate_limited', retryDelayMs: 0 })
+      .mockResolvedValue({ outcome: 'delivered' });
+    const { workerA, workerB } = await twoWorkers(processor);
+    await workerA.enqueue(waitingJob());
+
+    for (let i = 0; i < 20; i += 1) {
+      await Promise.all([workerA.process(), workerB.process()]);
+    }
+    await workerA.shutdown();
+    await workerB.shutdown();
+
+    expect(processor.mock.calls.map(([job]) => job.attempt)).toEqual([1, 1]);
+    expect(await queued()).toEqual([]);
+  });
+
+  it('a worker with an outdated ready list puts a waiting job back instead of trying it early', async () => {
+    const processor = vi.fn<WebhookDeliveryProcessor>()
+      .mockResolvedValue({ outcome: 'wait', reason: 'rate_limited', retryDelayMs: 60_000 });
+    const { workerA, workerB } = await twoWorkers(processor);
+    await workerA.enqueue(waitingJob());
+
+    // B reads the ready list, then A claims the job and requeues it before B claims.
+    const readReady = redis.zRangeByScore.bind(redis);
+    vi.spyOn(redis, 'zRangeByScore').mockImplementationOnce(async (...args) => {
+      const outdated = await readReady(...args);
+      await workerA.process();
+      await vi.waitFor(async () => expect(await queued()).toHaveLength(1));
+      return outdated;
+    });
+    await workerB.process();
+    await workerA.shutdown();
+    await workerB.shutdown();
+
+    expect(processor).toHaveBeenCalledTimes(1);
+    expect(await queued()).toEqual(['event-wait:webhook-1:1']);
+    expect(await redis.zRangeByScore('alga-psa:webhook-out:queue', 0, Date.now())).toEqual([]);
+  });
 });

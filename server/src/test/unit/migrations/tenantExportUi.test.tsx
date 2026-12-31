@@ -88,6 +88,7 @@ const estimate = (overrides: Partial<TenantExportEstimate> = {}): TenantExportEs
   totalRows: 4630,
   fileCount: 18,
   fileBytes: 5_000_000,
+  invoicePdfsToRender: 0,
   exceeded: [],
   notices: [],
   fitsWithFiles: true,
@@ -123,7 +124,7 @@ describe('the exports history (T050, T053, T055, T057, T059)', () => {
 
     expect(await screen.findByText('No exports yet')).toBeTruthy();
     expect(screen.getByText(/AMP is a validated archive/)).toBeTruthy();
-    expect(screen.getByText(/Workspace import requires an installation operator and a fresh destination/)).toBeTruthy();
+    expect(screen.getByText(/can import an AMP 2\.7 package with files into a new workspace/)).toBeTruthy();
     expect(screen.getByText(/A CSV bundle is a ZIP/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Read the AMP package reference' })).toBeTruthy();
   });
@@ -254,7 +255,7 @@ describe('localized streaming download failures on both export screens (T098)', 
     });
     const onBack = vi.fn();
     render(<ExportDetail exportJobId="export-1" onBack={onBack} onRunAgain={vi.fn()} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Back to Exports' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to exports' }));
     expect(onBack).toHaveBeenCalledOnce();
   });
 
@@ -278,7 +279,7 @@ describe('the new export dialog (T051, T052)', () => {
     render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={onStarted} />);
 
     expect(await screen.findByText(/4,630 records · 18 files/)).toBeTruthy();
-    expect(screen.getByText(/For billing restoration, include files/)).toBeTruthy();
+    expect(screen.getByText(/to import the data into a new workspace/)).toBeTruthy();
     expect(screen.getByText('Tickets')).toBeTruthy();
     // Billing travels with a tenant's own export, so the estimate names it (T078).
     expect(screen.getByText('Invoices')).toBeTruthy();
@@ -292,6 +293,14 @@ describe('the new export dialog (T051, T052)', () => {
       expect(actions.startTenantExport).toHaveBeenCalledWith({ formats: ['csv'], includeFiles: false })
     );
     expect(onStarted).toHaveBeenCalledWith('export-2');
+  });
+
+  it('says how many invoice PDFs an export with files has to make', async () => {
+    actions.estimateTenantExport.mockResolvedValue(estimate({ invoicePdfsToRender: 1240 }));
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={vi.fn()} />);
+    expect(await screen.findByText(/without a PDF that can be confirmed as the issued one: 1,240\./)).toBeTruthy();
+    await userEvent.click(document.getElementById('tenant-export-include-files-switch')!);
+    expect(screen.queryByText(/without a PDF that can be confirmed/)).toBeNull();
   });
 
   it('offers records only when the files cannot fit, and turns them off', async () => {
@@ -416,6 +425,44 @@ describe('one export in detail (T055, T056, T058)', () => {
     expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
   });
 
+  it('says where the invoice PDFs came from, and names every invoice without one', async () => {
+    const numbers = Array.from({ length: 73 }, (_unused, index) => `INV-${index + 1}`);
+    actions.getTenantExportDetails.mockResolvedValue(details(exportRecord({
+      rowCounts: { invoices: 90, 'invoices.pdf_stored': 11, 'invoices.pdf_rendered': 6, 'invoices.pdf_missing': 73 },
+      exclusions: [
+        { reason: 'deferred', detail: 'prose', code: 'INVOICE_PDFS_RENDERED', entity: 'invoices', count: 6, fields: '2026-12-07T10:03:00.000Z' },
+        { reason: 'attachment_unreadable', detail: 'prose', code: 'INVOICE_PDF_MISSING', entity: 'invoices', occurrences: 73, names: numbers },
+      ],
+    })));
+    render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+
+    expect(await screen.findByText('PDFs of finalized invoices and credit notes')).toBeTruthy();
+    expect(screen.getByText('The PDF stored with the invoice, unchanged').nextSibling?.textContent).toBe('11');
+    expect(screen.getByText(/^Made for this export on 12.*, because no stored PDF could be confirmed as the issued one/).nextSibling?.textContent).toBe('6');
+    expect(screen.getByText(/^No PDF: no stored PDF could be confirmed/).nextSibling?.textContent).toBe('73');
+    const listed = () => document.getElementById('tenant-export-invoices-without-pdf')!.textContent!.split(', ');
+    expect(listed()).toEqual(numbers.slice(0, 50));
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 73' }));
+    expect(listed()).toEqual(numbers);
+    await userEvent.click(screen.getByRole('button', { name: 'Show the first 50 only' }));
+    expect(listed()).toHaveLength(50);
+    // Said once, and not counted as a record type.
+    expect(screen.queryByText('Left out of this export')).toBeNull();
+    expect(screen.getAllByText('90')).toHaveLength(1);
+    expect(screen.queryByText(/pdf_/)).toBeNull();
+  });
+
+  it('says how far the invoice PDFs are while they are made', async () => {
+    const running = (done: number) => details(exportRecord({ state: 'running', artifacts: [], expiresAt: null, progress: { entity: 'invoices', entitiesDone: 1, entitiesTotal: 1, rows: 90, files: 11, pdfs: { done, total: 1240 } } }));
+    actions.getTenantExportDetails.mockResolvedValue(running(120));
+    const view = render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+    expect(await screen.findByText('Making invoice PDFs: 120 of 1,240')).toBeTruthy();
+    view.unmount();
+    actions.getTenantExportDetails.mockResolvedValue(running(1240));
+    render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+    expect(await screen.findByText(/90 records · 11 files/)).toBeTruthy();
+  });
+
   it('cancels a running export from its detail view', async () => {
     actions.getTenantExportDetails.mockResolvedValue(details(exportRecord({ state: 'running', artifacts: [] })));
     render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
@@ -475,6 +522,16 @@ describe('estimate admission and unknown action failures (T099, T100)', () => {
     await act(async () => { finishOld(estimate()); });
     expect(screen.queryByText(/4,630 records/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Start export' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('says that a full import is in the way instead of opening an export that cannot run', async () => {
+    actions.startTenantExport.mockResolvedValue({ error: 'TENANT_IMPORT_ACTIVE' });
+    const onStarted = vi.fn();
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={onStarted} />);
+    await screen.findByText(/4,630 records/);
+    await userEvent.click(screen.getByRole('button', { name: 'Start export' }));
+    expect(await screen.findByText(/A full import into this workspace is not finished, so no export can run/)).toBeTruthy();
+    expect(onStarted).not.toHaveBeenCalled();
   });
 
   it('localizes an unknown Start failure', async () => {

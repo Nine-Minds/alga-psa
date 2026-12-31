@@ -5,6 +5,9 @@ import { JobHandlerRegistry } from './jobHandlerRegistry';
 import { BaseJobData } from './interfaces';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { JobService } from '../../services/job.service';
+// Reserves the seat role's name in the process that runs migration_prepare, so a package using it is
+// refused. The Temporal worker gets this from its co-managed activities.
+import '@alga-psa/co-managed/seatRole';
 
 // Import all job handlers
 import { generateInvoiceHandler, GenerateInvoiceData } from './handlers/generateInvoiceHandler';
@@ -31,7 +34,8 @@ import {
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 import { handleTenantExportJob, type TenantExportJobData } from '@alga-psa/jobs/handlers/tenantExportHandler';
-import { TENANT_EXPORT_JOB_NAME } from '@alga-psa/jobs/lib/migrations/types';
+import { TENANT_EXPORT_INVOICE_PDFS_JOB, TENANT_EXPORT_JOB_NAME } from '@alga-psa/jobs/lib/migrations/types';
+import { tenantExportInvoicePdfHandler, type TenantExportInvoicePdfJobData } from './handlers/tenantExportInvoicePdfHandler';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -211,6 +215,11 @@ import {
   HUDU_AUTO_SYNC_JOB,
   HuduAutoSyncJobData,
 } from './handlers/huduAutoSyncHandler';
+import {
+  salesbuildrApplyHandler,
+  SALESBUILDR_APPLY_JOB,
+  SalesbuildrApplyJobData,
+} from './handlers/salesbuildrApplyHandler';
 import {
   MARKETPLACE_READER_INGEST_JOB,
   marketplaceReaderIngestHandler,
@@ -649,11 +658,26 @@ export async function registerAllJobHandlers(
     {
       name: TENANT_EXPORT_JOB_NAME,
       handler: async (jobId, data) => {
+        // Registers the renderer of the invoices that have no stored PDF.
+        await import('@alga-psa/billing/services/invoicePdfExportRenderer');
         await handleTenantExportJob({ id: jobId, data } as any);
       },
       retry: { maxAttempts: 1 },
       timeoutMs: 2 * 60 * 60 * 1000, // a whole book of business with files
       workflowExecutionTimeoutMs: 7 * 60 * 60 * 1000, // three two-hour activities plus retry backoff
+    },
+    registerOpts
+  );
+
+  // The invoice PDFs an export in the Temporal worker lacks: the worker has no
+  // browser. Community never requests it, as its export runs in this process.
+  JobHandlerRegistry.register<TenantExportInvoicePdfJobData>(
+    {
+      name: TENANT_EXPORT_INVOICE_PDFS_JOB,
+      handler: async (_jobId, data) => {
+        await tenantExportInvoicePdfHandler(data);
+      },
+      retry: { maxAttempts: 1 },
     },
     registerOpts
   );
@@ -1182,6 +1206,32 @@ export async function registerAllJobHandlers(
   // ============================================================================
 
   if (includeEnterprise) {
+    // Salesbuildr sync runs natively in the Temporal worker. This entry only
+    // gives its workflow room for the activity's two attempts; the web app must
+    // never do the work, so a runner that calls the handler here is told so.
+    JobHandlerRegistry.register<BaseJobData>(
+      {
+        name: 'salesbuildr-sync',
+        handler: async () => {
+          throw new Error('salesbuildr-sync runs in the Temporal worker; this server uses a job runner that cannot execute it');
+        },
+        retry: { maxAttempts: 1 },
+        workflowExecutionTimeoutMs: 65 * 60 * 1000,
+      },
+      registerOpts
+    );
+    JobHandlerRegistry.register<SalesbuildrApplyJobData>(
+      {
+        name: SALESBUILDR_APPLY_JOB,
+        handler: async (_jobId, data) => {
+          await salesbuildrApplyHandler(data);
+        },
+        // A record that failed is offered again by the next sync.
+        retry: { maxAttempts: 1 },
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<WorkflowQuotaResumeScanJobData & BaseJobData>(
       {
         name: 'workflow-quota-resume-scan',
@@ -1351,6 +1401,7 @@ export function getAvailableJobHandlers(): string[] {
     'asset_import',
     GENERATE_DOCUMENT_PREVIEWS_JOB,
     KB_ARTICLE_IMPORT_JOB,
+    TENANT_EXPORT_INVOICE_PDFS_JOB,
     // Usage & Reconciliation
     SEARCH_VISIBLE_USER_REINDEX_JOB_NAME,
     SEARCH_CLIENT_SCOPE_REINDEX_JOB_NAME,

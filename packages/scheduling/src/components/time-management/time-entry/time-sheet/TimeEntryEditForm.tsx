@@ -8,6 +8,7 @@ import { BillingAttributionInspector } from '@alga-psa/ui/components/BillingAttr
 import { formatISO, parseISO, setHours, setMinutes, setSeconds } from 'date-fns';
 import { IService } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -42,7 +43,7 @@ const SHEET_STATUS_FALLBACKS: Record<string, string> = {
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   APPROVED: 'Approved',
-  CHANGES_REQUESTED: 'Changes Requested',
+  CHANGES_REQUESTED: 'Changes requested',
 };
 
 const parseDateOnlyLocal = (value: string): Date => {
@@ -69,6 +70,13 @@ const buildZonedTimeInstant = (
     timeZone,
   );
 };
+
+/**
+ * Billable minutes for a new duration. A duration of 0 is a field emptied while typing (it cannot be
+ * saved), so it keeps the billable choice: storing 0 would mark the entry as not billable.
+ */
+const billableMinutesFor = (billableMinutes: number, durationMinutes: number): number =>
+  billableMinutes === 0 || durationMinutes === 0 ? billableMinutes : durationMinutes;
 
 const TimeEntryEditForm = memo(function TimeEntryEditForm({
   id,
@@ -254,15 +262,15 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
     };
   }, [periodCatalog, selectedDate, formatDate, t]);
 
-  const validateTimes = useCallback(() => {
-    if (!entry?.start_time || !entry?.end_time) return false;
+  const validateTimes = useCallback((span = entry) => {
+    if (!span?.start_time || !span?.end_time) return false;
     const newErrors = getTimeEntryValidationErrors(
-      { start_time: entry.start_time, end_time: entry.end_time },
+      { start_time: span.start_time, end_time: span.end_time },
       useSubjectZone ? workTimeZone : undefined,
     );
     setValidationErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [entry?.start_time, entry?.end_time, useSubjectZone, workTimeZone]);
+  }, [entry, useSubjectZone, workTimeZone]);
 
   // Get client ID from entry or work item
   useEffect(() => {
@@ -502,7 +510,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
 
     setValidationErrors({});
     if (showErrors) {
-      validateTimes();
+      validateTimes(updatedEntry);
     }
   }, [isEditable, entry, index, markEntryAsDirty, onUpdateEntry, onUpdateTimeInputs, showErrors, updateBillableDuration, validateTimes, useSubjectZone, workTimeZone]);
 
@@ -536,7 +544,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       ? clampDurationToZonedSameDay(startTime, requestedTotalMinutes, workTimeZone as string)
       : clampDurationToSameDay(startTime, requestedTotalMinutes);
 
-    const newBillableDuration = entry.billable_duration === 0 ? 0 : totalMinutes;
+    const newBillableDuration = billableMinutesFor(entry.billable_duration, totalMinutes);
 
     const updatedEntry = markEntryAsDirty({
       ...entry,
@@ -572,7 +580,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       duration: durationError,
     }));
     if (showErrors && !durationError) {
-      validateTimes();
+      validateTimes(updatedEntry);
     }
   }, [durationHours, durationMinutes, entry, index, isEditable, markEntryAsDirty, onUpdateEntry, onUpdateTimeInputs, showErrors, t, validateTimes, useSubjectZone, workTimeZone, formatInputTime]);
 
@@ -597,7 +605,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
               variant="destructive"
               disabled={!isEditable}
             >
-              {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete Time Entry' })}
+              {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete time entry' })}
             </Button>
           </div>
         </div>
@@ -760,7 +768,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
               ...entry,
               start_time: formatISO(newStartTime),
               end_time: formatISO(newEndTime),
-              billable_duration: entry.billable_duration === 0 ? 0 : durationMinutes,
+              billable_duration: billableMinutesFor(entry.billable_duration, durationMinutes),
             }));
             onUpdateTimeInputs({
               [`start-${index}`]: formatInputTime(newStartTime),
@@ -797,7 +805,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start Time' })}
+            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start time' })}
           </label>
           <TimePicker
             id={`${id}-start-time-${index}`}
@@ -813,7 +821,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         </div>
         <div className="space-y-1.5">
           <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.endTime', { defaultValue: 'End Time' })}
+            {t('timeEntryForm.labels.endTime', { defaultValue: 'End time' })}
           </label>
           <TimePicker
             id={`${id}-end-time-${index}`}
@@ -896,20 +904,14 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       {/* Only show save button for multi-entry editing (when onSave is provided) */}
       {isEditable && onSave && (
         <div className="flex justify-end border-t border-gray-200 pt-4">
-          <div className="flex flex-col items-end gap-2">
-            <Button
-              id={`${id}-save-entry-${index}-btn`}
-              onClick={handleSave}
-              variant="default"
-              size="default"
-              className="w-32"
-              disabled={disableSave}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.saveGeneric', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id={`${id}-entry-${index}`}
+            saveId={`${id}-save-entry-${index}-btn`}
+            mode={entry?.entry_id && !isNewEntry ? 'edit' : 'create'}
+            isSaving={isSaving}
+            saveDisabled={disableSave}
+            onSave={handleSave}
+          />
         </div>
       )}
     </div>

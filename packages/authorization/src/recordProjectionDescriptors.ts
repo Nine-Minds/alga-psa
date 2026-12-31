@@ -364,6 +364,7 @@ export const TICKET_RECORD_SOURCE: RedactableRecordSource = {
     contact_name: ids('contact_name_id', 'contacts', 'contacts.full_name'),
     contact_email: ids('contact_name_id', 'contacts'),
     contact_phone: ids('contact_name_id', 'contacts'),
+    contact_group_name: ids('contact_group_id', 'client_portal_visibility_groups'),
     status_name: ids('status_id', 'statuses'),
     status_is_closed: ids('status_id', 'statuses'),
     priority_name: ids('priority_id', 'priorities'),
@@ -503,11 +504,37 @@ export const QUOTE_CONVERSION_PREVIEW_DISCOUNT_SOURCE: RedactableRecordSource = 
   },
 };
 
+/** A line named in a client-change report; it stays under the quote line's own policy. */
+const QUOTE_TAX_AREA_LINE_SOURCE: RedactableRecordSource = {
+  policySource: QUOTE_LINE_RECORD_SOURCE,
+  resource: ['quote_items'],
+  identifier: ids('quote_item_id', 'quote_items.quote_item_id'),
+  fields: {},
+  derived: {
+    from: ids('quote_items.tax_region'),
+    to: ids('quote_items.tax_region', 'quote_items.location_id'),
+    tax_region: ids('quote_items.tax_region'),
+    location_id: ids('quote_items.location_id'),
+  },
+};
+
+const QUOTE_TAX_AREA_CHANGES_SOURCE: RedactableRecordSource = {
+  resource: [],
+  identifier: [],
+  fields: {},
+  derived: {},
+  children: { changed: QUOTE_TAX_AREA_LINE_SOURCE, kept: QUOTE_TAX_AREA_LINE_SOURCE },
+};
+
 const QUOTE_ACTIVITY_METADATA_SOURCE: RedactableRecordSource = {
   resource: [],
   identifier: [],
   fields: { comment: [] },
   derived: {},
+  children: {
+    tax_area_changes: QUOTE_TAX_AREA_CHANGES_SOURCE,
+    cleared_locations: QUOTE_TAX_AREA_LINE_SOURCE,
+  },
 };
 
 /** Quote audit rows keep the activity table namespace; approval comments are copied into both metadata and description. */
@@ -546,6 +573,8 @@ export const QUOTE_RECORD_SOURCE: RedactableRecordSource = {
     items: QUOTE_LINE_RECORD_SOURCE,
     quote_items: QUOTE_LINE_RECORD_SOURCE,
     activities: QUOTE_ACTIVITY_SOURCE,
+    quote_activities: QUOTE_ACTIVITY_SOURCE,
+    tax_area_changes: QUOTE_TAX_AREA_CHANGES_SOURCE,
   },
 };
 
