@@ -6,13 +6,11 @@ import { Form } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Label } from '@alga-psa/ui/components/Label';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel'; // Import SwitchWithLabel
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getCurrentDateInUserTimeZone } from '@alga-psa/core';
@@ -124,52 +122,15 @@ export function ClientContractDialog({
     isOpen
   ]);
 
-  const handleSubmit = async (e: React.FormEvent) => { // Make async
-    e.preventDefault();
-    setError(null); // Clear previous errors
+  const parsedNoticePeriodDays = noticePeriodDays.trim() ? Number.parseInt(noticePeriodDays, 10) : undefined;
+  const parsedRenewalTermMonths = renewalTermMonths.trim() ? Number.parseInt(renewalTermMonths, 10) : undefined;
+  const [isSaving, setIsSaving] = useState(false);
 
-    if (!startDate) {
-      setError(t('clientContractDialog.startDateRequired', { defaultValue: 'Start date is required' }));
-      return;
-    }
-
-    if (!isOngoing && !endDate) {
-      setError(t('clientContractDialog.endDateRequired', { defaultValue: 'End date is required when not ongoing' }));
-      return;
-    }
-
-    if (!isOngoing && endDate && new Date(endDate) <= new Date(startDate)) {
-      setError(t('clientContractDialog.endDateAfterStart', { defaultValue: 'End date must be after start date' }));
-      return;
-    }
-
-    const parsedNoticePeriodDays = noticePeriodDays.trim()
-      ? Number.parseInt(noticePeriodDays.trim(), 10)
-      : undefined;
-    if (
-      !useTenantRenewalDefaults &&
-      parsedNoticePeriodDays !== undefined &&
-      (!Number.isFinite(parsedNoticePeriodDays) || parsedNoticePeriodDays < 0)
-    ) {
-      setError(t('clientContractDialog.noticePeriodInvalid', { defaultValue: 'Notice period days must be a non-negative whole number' }));
-      return;
-    }
-
-    const parsedRenewalTermMonths = renewalTermMonths.trim()
-      ? Number.parseInt(renewalTermMonths.trim(), 10)
-      : undefined;
-    if (!isOngoing && !useTenantRenewalDefaults && renewalMode === 'auto') {
-      if (
-        parsedRenewalTermMonths === undefined ||
-        !Number.isFinite(parsedRenewalTermMonths) ||
-        parsedRenewalTermMonths <= 0
-      ) {
-        setError(t('clientContractDialog.renewalTermInvalid', { defaultValue: 'Renewal term months must be a positive whole number for auto-renew contracts' }));
-        return;
-      }
-    }
-
-    try { // Add try block
+  const handleSubmit = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setError(null);
+    try {
       await onContractAssigned({
         startDate,
         endDate: isOngoing ? null : endDate,
@@ -188,6 +149,8 @@ export function ClientContractDialog({
     } catch (err) {
       console.error('Failed to save client contract:', err);
       setError(t('clientContractDialog.saveError', { defaultValue: 'Failed to save contract. Please try again.' }));
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -202,6 +165,7 @@ export function ClientContractDialog({
     <FormActions
       id="client-contract-dialog"
       form="client-contract-dialog-form"
+      isSaving={isSaving}
       mode={initialStartDate ? 'edit' : 'create'}
       cancelId="cancel-contract-assignment-btn"
       saveId="save-contract-assignment-btn"
@@ -237,7 +201,11 @@ export function ClientContractDialog({
               </div>
             )}
             <FormSection title={t('common:form.sections.dates')} description={t('common:form.sections.datesHelp')}>
-            <FormField label={t('clientContractDialog.startDate', { defaultValue: 'Start date' })}>
+            <FormField
+              label={t('clientContractDialog.startDate', { defaultValue: 'Start date' })}
+              required
+              error={!startDate ? t('clientContractDialog.startDateRequired', { defaultValue: 'Start date is required' }) : null}
+            >
               <DatePicker
                 id="start-date"
                 placeholder={t('clientContractDialog.startDate', { defaultValue: 'Start date' })}
@@ -261,7 +229,15 @@ export function ClientContractDialog({
             
             {!isOngoing && (
               <>
-                <FormField label={t('clientContractDialog.endDate', { defaultValue: 'End date' })}>
+                <FormField
+                  label={t('clientContractDialog.endDate', { defaultValue: 'End date' })}
+                  required
+                  error={!endDate
+                  ? t('clientContractDialog.endDateRequired', { defaultValue: 'End date is required when not ongoing' })
+                  : new Date(endDate) <= new Date(startDate)
+                    ? t('clientContractDialog.endDateAfterStart', { defaultValue: 'End date must be after start date' })
+                    : null}
+                >
                   <DatePicker
                     id="end-date"
                     placeholder={t('clientContractDialog.endDate', { defaultValue: 'End date' })}
@@ -303,7 +279,12 @@ export function ClientContractDialog({
                   )}
 
                   {!useTenantRenewalDefaults && renewalMode !== 'none' && (
-                    <FormField label={t('clientContractDialog.noticePeriodDays', { defaultValue: 'Notice period (days)' })}>
+                    <FormField
+                      label={t('clientContractDialog.noticePeriodDays', { defaultValue: 'Notice period (days)' })}
+                      error={parsedNoticePeriodDays !== undefined && (!Number.isFinite(parsedNoticePeriodDays) || parsedNoticePeriodDays < 0)
+                      ? t('clientContractDialog.noticePeriodInvalid', { defaultValue: 'Notice period days must be a non-negative whole number' })
+                      : null}
+                    >
                       <NumericInput
                         id="client-contract-notice-period-days"
                         maxDecimals={0}
@@ -315,7 +296,13 @@ export function ClientContractDialog({
                   )}
 
                   {!useTenantRenewalDefaults && renewalMode === 'auto' && (
-                    <FormField label={t('clientContractDialog.renewalTermMonths', { defaultValue: 'Renewal term (months)' })}>
+                    <FormField
+                      label={t('clientContractDialog.renewalTermMonths', { defaultValue: 'Renewal term (months)' })}
+                      required
+                      error={parsedRenewalTermMonths === undefined || !Number.isFinite(parsedRenewalTermMonths) || parsedRenewalTermMonths <= 0
+                      ? t('clientContractDialog.renewalTermInvalid', { defaultValue: 'Renewal term months must be a positive whole number for auto-renew contracts' })
+                      : null}
+                    >
                       <NumericInput
                         id="client-contract-renewal-term-months"
                         maxDecimals={0}

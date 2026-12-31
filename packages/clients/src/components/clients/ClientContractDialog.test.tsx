@@ -14,10 +14,11 @@ process.env.TZ = 'America/Los_Angeles';
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { dateToString } from '@alga-psa/ui/lib/dateInput';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key,
   }),
@@ -75,4 +76,25 @@ describe('ClientContractDialog start date', () => {
 
     expect(screen.getByTestId('start-date')).toHaveValue('2026-03-31');
   });
+});
+
+it('links date and renewal errors only while their controls are active', () => {
+  const assign = vi.fn();
+  const props = {
+    isOpen: true,
+    onContractAssigned: assign,
+    initialStartDate: '2026-03-31',
+    initialUseTenantRenewalDefaults: false,
+    initialRenewalMode: 'auto' as const,
+    initialNoticePeriodDays: -1,
+  };
+  const { container, rerender } = render(<ClientContractDialog {...props} initialEndDate="2026-03-01" />);
+  fireEvent.submit(container.querySelector('form')!);
+  expect(assign).not.toHaveBeenCalled();
+  expect(Array.from(container.querySelectorAll('[data-field-link]'), link => link.textContent))
+    .toEqual(['End date', 'Notice period (days)', 'Renewal term (months)']);
+  rerender(<ClientContractDialog {...props} initialEndDate={null} />);
+  expect(container.querySelector('[data-field-link]')).toBeNull();
+  fireEvent.submit(container.querySelector('form')!);
+  expect(assign).toHaveBeenCalledOnce();
 });
