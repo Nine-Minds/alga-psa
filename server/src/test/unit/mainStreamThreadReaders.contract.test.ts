@@ -437,6 +437,8 @@ const EXEMPT_READERS: Allowance[] = [
     PROJECT_TASK),
   allow('server/src/lib/eventBus/subscribers/webhook/webhookProjectPayload.ts', 'fetchDeliverableComment', 1, 0,
     PROJECT_TASK),
+  allow('server/src/lib/eventBus/subscribers/webhook/webhookProjectPayload.ts', 'mayCommentLinkLeave', 1, 0,
+    PROJECT_TASK),
   allow('packages/ee/src/services/documentAssistContextService.ts', 'mainStreamCommentCondition', 1, 0,
     'The Community stub copy of the helper itself.'),
   // Workspace transfer (AMP). The export statements themselves carry the helper.
