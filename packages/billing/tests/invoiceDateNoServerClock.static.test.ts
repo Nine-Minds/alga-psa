@@ -9,9 +9,12 @@ const SCAN_ROOTS = [
   resolve(repoRoot, 'server/src/lib/api'),
 ];
 
-// Low-level persistence DAO receives already-resolved invoice fields from its callers.
 const ALLOWLIST_NO_RESOLVER = new Set([
+  // Low-level persistence DAO receives already-resolved invoice fields from its callers.
   'packages/billing/src/models/invoice.ts',
+  // AlgaPay refund flows write credit notes, which have no payment terms.
+  'packages/billing/src/services/algapay/issueRefundCredit.ts',
+  'packages/billing/src/services/algapay/consumedRefundCorrection.ts',
 ]);
 
 function walkSourceFiles(dir: string): string[] {

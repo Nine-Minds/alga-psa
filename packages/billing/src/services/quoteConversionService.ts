@@ -11,7 +11,13 @@ import type {
   QuoteConversionPreviewDiscount,
   QuoteConversionPreviewItem,
 } from '@alga-psa/types';
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import {
+  localDateForInstant,
+  resolveEffectiveTimeZone,
+  tenantDb,
+  toTemporalInstant,
+  withTransaction,
+} from '@alga-psa/db';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
@@ -911,9 +917,15 @@ async function convertQuoteToDraftInvoiceRecords(
   // insert. A quote-converted charge has no contract line and no work item, so
   // the chain terminates immediately at the client default (F032). Terms
   // resolve profile first, then client.
-  const explicitQuoteDate = quote.accepted_at || quote.quote_date;
+  let explicitQuoteDate: string | undefined;
+  if (quote.accepted_at) {
+    const timeZone = await resolveEffectiveTimeZone(knexOrTrx, tenant);
+    explicitQuoteDate = localDateForInstant(toTemporalInstant(quote.accepted_at), timeZone).toString();
+  } else if (quote.quote_date) {
+    explicitQuoteDate = toIsoString(quote.quote_date);
+  }
   const { invoiceDate, billingTerms } = await resolveInvoiceDates(knexOrTrx, tenant, {
-    invoiceDate: explicitQuoteDate ? toIsoString(explicitQuoteDate) : undefined,
+    invoiceDate: explicitQuoteDate,
     clientId: quote.client_id,
   });
   const quoteBillingProfileId = billingTerms!.billingProfileId;
