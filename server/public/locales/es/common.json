@@ -1621,13 +1621,13 @@
     },
     "sections": {
       "details": "Detalles",
-      "detailsHelp": "Introduce el nombre y los datos básicos.",
-      "locationHelp": "Introduce la dirección y los datos de contacto locales.",
-      "contactHelp": "Elige cómo contactar con esta persona.",
+      "detailsHelp": "Ingrese el nombre y los datos básicos.",
+      "locationHelp": "Ingrese la dirección y los datos de contacto locales.",
+      "contactHelp": "Elija cómo contactar a esta persona.",
       "additional": "Datos adicionales",
-      "additionalHelp": "Añade contexto para tu equipo.",
+      "additionalHelp": "Agregue contexto para su equipo.",
       "dates": "Fechas",
-      "datesHelp": "Indica cuándo empieza y termina la asignación."
+      "datesHelp": "Indique cuándo empieza y termina la asignación."
     }
   },
   "pickers": {
