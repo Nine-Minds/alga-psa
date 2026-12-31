@@ -50,10 +50,10 @@ export default function CoManagedSeatAccess({ panel, idPrefix, onChanged }: {
   };
 
   return (
-    <div id={`${idPrefix}-access`} className="space-y-6">
+    <div id={`${idPrefix}-access`} className="space-y-block">
       {message && <Alert variant={message.tone === 'error' ? 'destructive' : 'default'}><AlertDescription role="status">{message.text}</AlertDescription></Alert>}
       {!options ? <p role="status">{t('coManaged.loading')}</p> : <>
-        <section className="space-y-2">
+        <section className="space-y-field">
           <h4 className="font-semibold">{t('coManaged.seat.boards.title', { defaultValue: 'Board scope' })}</h4>
           <p className="text-sm text-muted-foreground">{t('coManaged.seat.boards.hint', { defaultValue: 'Technicians work tickets of this client on the boards ticked here. With none ticked they see no tickets.' })}</p>
           <CoManagedSeatBoardPicker idPrefix={idPrefix} boards={options.boards} value={scope} onChange={setScope} disabled={busy !== null} />
@@ -80,7 +80,7 @@ export default function CoManagedSeatAccess({ panel, idPrefix, onChanged }: {
             {t('coManaged.seat.projects.save', { defaultValue: 'Save shared projects' })}
           </Button>
         </section>
-        <section className="space-y-2">
+        <section className="space-y-field">
           <h4 className="font-semibold">{t('coManaged.seat.handoff.title', { defaultValue: 'Handoff defaults' })}</h4>
           <CustomSelect id={`${idPrefix}-handoff-assignee`}
             label={t('coManaged.seat.handoff.assignee', { defaultValue: 'Assign tickets handed to you to' })}

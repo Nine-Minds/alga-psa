@@ -138,7 +138,7 @@ export function QuickCallPartyPicker({
   };
 
   return (
-    <Card id="quick-call-party-picker" className="mx-auto mt-6 w-full max-w-2xl p-6">
+    <Card id="quick-call-party-picker" className="mx-auto mt-block w-full max-w-2xl p-card">
       <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
         {t('telephony.quickCall.heading', { defaultValue: 'Log this call' })}
       </h1>
@@ -153,7 +153,7 @@ export function QuickCallPartyPicker({
       </p>
 
       {candidates.length > 0 && (
-        <ul id="quick-call-candidates" className="mt-4 space-y-2">
+        <ul id="quick-call-candidates" className="mt-block space-y-2">
           {candidates.map((candidate, index) => (
             <li key={`${candidate.contactId ?? candidate.clientId ?? index}`}>
               <Button
@@ -175,8 +175,8 @@ export function QuickCallPartyPicker({
         </ul>
       )}
 
-      <div className="mt-4">
-        <label htmlFor="quick-call-search" className="mb-1 block text-sm font-medium">
+      <div className="mt-field">
+        <label htmlFor="quick-call-search" className="mb-label block text-sm font-medium">
           {t('telephony.quickCall.searchLabel', { defaultValue: 'Find a contact or client' })}
         </label>
         <Input

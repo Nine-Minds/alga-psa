@@ -46,9 +46,9 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
   };
 
   if (state?.state === 'active' || state?.state === 'terminated') return <>{children}</>;
-  return <div className="mx-auto max-w-3xl p-6">
+  return <div className="max-w-3xl">
     <Card><CardHeader><CardTitle>{t('coManaged.acceptance.title')}</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {error && <p role="alert" className="text-destructive">{t('coManaged.acceptance.error')}</p>}
         {!state && !error && <p role="status">{t('coManaged.loading')}</p>}
         {state?.state === 'unavailable' && <p>{t('coManaged.acceptance.preparing')}</p>}
@@ -58,14 +58,14 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
           <p>{t('coManaged.acceptance.description', { sponsor: state.scope.sponsorName })}</p>
           <p>{t(state.scope.visibilityMode === 'board_scope'
             ? 'coManaged.acceptance.boardScope' : 'coManaged.acceptance.escalationOnly')}</p>
-          {state.scope.boards.length > 0 && <ul className="list-disc space-y-1 pl-6">
+          {state.scope.boards.length > 0 && <ul className="list-disc space-y-fact pl-6">
             {state.scope.boards.map(board => <li key={board.id}>{board.name} — {t(board.canCollaborate
               ? 'coManaged.acceptance.collaborate' : 'coManaged.acceptance.readOnly')}</li>)}
           </ul>}
           <p>{t('coManaged.acceptance.destination', { board: state.scope.escalationBoard.name })}</p>
           <p>{t('coManaged.acceptance.initialLimits')}</p>
           <p>{t('coManaged.acceptance.control')}</p>
-          {state.canAccept ? <div className="flex flex-wrap gap-2">
+          {state.canAccept ? <div className="flex flex-wrap gap-toolbar">
             <Button id="co-managed-accept-relationship" onClick={() => void answer(acceptCustomerCoManagedRelationship, true)} disabled={busy || error}>
               {t('coManaged.acceptance.accept')}
             </Button>
@@ -83,9 +83,9 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
     </Card>
     <Dialog id="co-managed-decline-confirm" isOpen={confirmingDecline} onClose={() => { if (!busy) setConfirmingDecline(false); }}
       title={t('coManaged.acceptance.declineTitle')}>
-      <div className="space-y-4">
+      <div className="space-y-block">
         <p>{t('coManaged.acceptance.declineDescription')}</p>
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button id="co-managed-decline-confirm-button" disabled={busy} onClick={() => void answer(declineCustomerCoManagedRelationship)}>
             {t('coManaged.acceptance.confirmDecline')}
           </Button>

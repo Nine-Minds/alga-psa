@@ -1764,13 +1764,13 @@ export const Chat: React.FC<ChatProps> = ({
             <div className="m-auto justify-center flex items-center text-center" style={{ minHeight: '300px' }}>
               <div className="initial-alga">
                 <Image
-                  className="mb-6"
+                  className="mb-block"
                   src="/avatar-purple-no-shadow.svg"
                   alt={t('chat.avatarAlt')}
                   width={150}
                   height={150}
                 />
-                <h1 className="mt-6 text-2xl mx-1">
+                <h1 className="mt-block text-2xl mx-1">
                   {t('chat.greeting')}
                 </h1>
               </div>
@@ -2101,7 +2101,7 @@ export const Chat: React.FC<ChatProps> = ({
         title={t('chat.validation.dialogTitle')}
         id="chat-empty-message-dialog"
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="chat-empty-message-dialog-ok"
               onClick={closeValidationDialog}

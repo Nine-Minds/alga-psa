@@ -84,15 +84,15 @@ function Section({ target, onChanged, layout }: { target: CoManagedTicketScreenT
     action={<Button id="co-ticket-history-open" type="button" variant="ghost" size="xs" className="h-6 w-6 p-0"
       aria-label={t('coManaged.section.viewHistory')} title={t('coManaged.section.viewHistory')} onClick={() => setHistoryOpen(true)}>
       <History className="h-4 w-4" /></Button>}>
-    <div className="space-y-3">
-      {responsible && <div id="co-ticket-responsibility" className="flex items-center justify-between gap-2 text-sm">
+    <div className="space-y-field">
+      {responsible && <div id="co-ticket-responsibility" className="flex items-center justify-between gap-toolbar text-sm">
         <span className="flex-shrink-0 text-[rgb(var(--color-text-500))]">{t('coManaged.section.responsible')}</span>
         <span className="min-w-0 truncate font-medium text-[rgb(var(--color-text-800))]" title={responsible}>{responsible}</span>
       </div>}
       {!screen.canWrite && <p id="co-ticket-read-only" role="status" className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2 text-xs text-[rgb(var(--color-text-500))]">{t('coManaged.ticket.readOnly')}</p>}
       <CoManagedAssignmentField resource={resource} refreshKey={refresh} onSaved={saved} onUnavailable={unavailable} />
       <CoManagedTicketSlaStatus resource={resource} />
-      {canAct && (screen.canEscalate || screen.canHandBack || screen.canRevoke) && <div id="co-ticket-handoff-actions" className="flex flex-wrap gap-2">
+      {canAct && (screen.canEscalate || screen.canHandBack || screen.canRevoke) && <div id="co-ticket-handoff-actions" className="flex flex-wrap gap-toolbar">
         {screen.canEscalate && <Button id="co-ticket-escalate" size="sm" onClick={() => setAction('escalate')}>{t('coManaged.ticket.escalate')}</Button>}
         {screen.canHandBack && <Button id="co-ticket-handback" size="sm" onClick={() => setAction('handback')}>{t(`coManaged.ticket.${screen.side === 'customer' ? 'takeBack' : 'handback'}`)}</Button>}
         {screen.canRevoke && <Button id="co-ticket-revoke" size="sm" variant="outline" onClick={() => setAction('revoke')}>{t('coManaged.ticket.revoke')}</Button>}

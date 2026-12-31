@@ -55,7 +55,7 @@ export default function CoManagedPurchaseReview({ controller, idPrefix = 'co-man
   return (
     <>
       <Dialog id={`${idPrefix}-purchase-review`} isOpen={preview !== null} onClose={() => { if (!busy) setPreview(null); }} title={t('coManaged.confirmTitle')}>
-        {preview && <div className="space-y-4">
+        {preview && <div className="space-y-field">
           <p>{t('coManaged.monthlyTotal', { count: preview.quantity, amount: money(preview.monthlyTotal, preview.currency) })}</p>
           <p>{t('coManaged.dueNow', { amount: money(preview.amountDue, preview.currency) })}</p>
           <Button id={`${idPrefix}-confirm-purchase`} disabled={busy} onClick={() => void confirm()}>{t('coManaged.confirmPurchase')}</Button>

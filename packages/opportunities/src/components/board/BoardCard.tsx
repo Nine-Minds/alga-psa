@@ -35,12 +35,12 @@ export function BoardCard({
   return (
     <div
       id={`opportunity-board-card-${item.opportunity_id}`}
-      className="mb-2 w-full rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-left card-elevated transition-colors hover:border-[rgb(var(--color-primary-300))]"
+      className="mb-2 w-full rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-left card-elevated transition-colors hover:border-[rgb(var(--color-primary-300))]"
       draggable={draggable}
       onDragStart={onDragStart ? (e) => onDragStart(e, item) : undefined}
       onDragEnd={onDragEnd ? (e) => onDragEnd(e, item) : undefined}
     >
-      <div className="mb-1 flex items-start justify-between gap-2">
+      <div className="mb-1 flex items-start justify-between gap-toolbar">
         <Button
           id={`opportunity-board-open-${item.opportunity_id}`}
           variant="link"

@@ -101,19 +101,19 @@ function OnboardingRedirectFallback() {
   const { t } = useTranslation('msp/core');
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[rgb(var(--color-background))] px-6">
+    <div className="flex min-h-screen items-center justify-center bg-[rgb(var(--color-background))] px-tile-x">
       <div className="max-w-md text-center" role="status" aria-live="polite">
-        <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-[rgb(var(--color-border-300))] border-t-[rgb(var(--color-primary-500))]" />
+        <div className="mx-auto mb-block h-10 w-10 animate-spin rounded-full border-2 border-[rgb(var(--color-border-300))] border-t-[rgb(var(--color-primary-500))]" />
         <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
           {t('onboardingRedirect.title')}
         </h1>
-        <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
+        <p className="mt-title text-sm text-[rgb(var(--color-text-600))]">
           {t('onboardingRedirect.description')}
         </p>
         <a
           id="msp-onboarding-redirect-fallback-link"
           href="/msp/onboarding"
-          className="mt-4 inline-flex text-sm font-medium text-[rgb(var(--color-primary-600))] underline-offset-4 hover:underline"
+          className="mt-block inline-flex text-sm font-medium text-[rgb(var(--color-primary-600))] underline-offset-4 hover:underline"
         >
           {t('onboardingRedirect.action')}
         </a>

@@ -88,7 +88,7 @@ export function WorkQueue({
       ) : null}
 
       {actionItems.length > 0 ? (
-        <div className="mb-4 flex justify-end">
+        <div className="mb-head flex justify-end">
           <ViewSwitcher<'cards' | 'table'>
             currentView={view}
             onChange={changeView}
@@ -114,7 +114,7 @@ export function WorkQueue({
       {empty ? (
         <div
           id="opportunities-queue-clear"
-          className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[rgb(var(--color-border-300))] px-6 py-14 text-center"
+          className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[rgb(var(--color-border-300))] px-tile-x py-empty text-center"
         >
           <CheckCircle2 className="h-6 w-6 text-[rgb(var(--badge-success-text))]" aria-hidden />
           <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">

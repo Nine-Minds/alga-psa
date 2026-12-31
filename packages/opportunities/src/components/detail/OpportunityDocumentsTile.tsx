@@ -133,7 +133,7 @@ export function OpportunityDocumentsTile({
                     <button
                       type="button"
                       onClick={() => setViewingDocument(doc)}
-                      className="group flex w-full min-w-0 items-center gap-2 text-left text-sm"
+                      className="group flex w-full min-w-0 items-center gap-toolbar text-left text-sm"
                       title={doc.document_name}
                     >
                       <BentoMicroBadge>{documentExtension(doc)}</BentoMicroBadge>

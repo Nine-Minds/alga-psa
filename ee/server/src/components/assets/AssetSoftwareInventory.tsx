@@ -94,7 +94,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
         className="w-full flex items-center justify-between p-4 text-left hover:bg-gray-50"
         onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Package className="h-5 w-5 text-[rgb(var(--color-primary-500))]" />
           <span className="font-medium">{t('assetSoftwareInventory.heading')}</span>
           <span className="chip-primary inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full">
@@ -119,7 +119,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
           {/* Software List */}
           <div className="max-h-80 overflow-y-auto">
             {displaySoftware.length === 0 ? (
-              <div className="p-4 text-center text-sm text-gray-500">
+              <div className="p-empty text-center text-sm text-gray-500">
                 {t('assetSoftwareInventory.noMatch')}
               </div>
             ) : (
@@ -131,7 +131,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
                         <p className="text-sm font-medium text-gray-900 truncate">
                           {sw.name}
                         </p>
-                        <div className="flex items-center gap-2 mt-1">
+                        <div className="flex items-center gap-toolbar mt-1">
                           {sw.version && (
                             <span className="text-xs text-gray-500">{t('assetSoftwareInventory.version', { version: sw.version })}</span>
                           )}

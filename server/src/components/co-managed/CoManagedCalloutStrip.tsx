@@ -28,10 +28,10 @@ function WorkCallout() {
       id="co-managed-callout"
       role="status"
       data-testid="co-managed-callout"
-      className="mb-3 flex items-center gap-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2 text-sm"
+      className="mb-block flex items-center gap-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2 text-sm"
     >
       <span className="font-medium">{t('coManaged.callout.title', { defaultValue: 'Customer tickets need you' })}</span>
-      <div className="flex flex-1 flex-wrap items-center gap-3">
+      <div className="flex flex-1 flex-wrap items-center gap-block">
         {signals.escalatedUnassigned > 0 && (
           <Link id="co-managed-callout-escalated" href={calloutHref('escalated_unassigned')} className="underline-offset-2 hover:underline">
             {t('coManaged.callout.escalatedUnassigned', {

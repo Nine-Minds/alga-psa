@@ -48,7 +48,7 @@ export default function CoManagedAssignmentField({ resource, refreshKey, onSaved
     : t('coManaged.ticket.restricted'))
     : assignment ? `${assignment.organizationName} · ${assignment.name}`
     : t(state.hasAssignment ? 'coManaged.ticket.assignment.unavailable' : 'coManaged.projects.assignment.unassigned');
-  return <div id="co-ticket-assignment" className="flex items-start justify-between gap-2 text-sm">
+  return <div id="co-ticket-assignment" className="flex items-start justify-between gap-toolbar text-sm">
     <span className="flex-shrink-0 text-[rgb(var(--color-text-500))]">{t('coManaged.projects.assignment.title')}</span>
     {/* The value wraps (never truncates): an organization and a person name can both be long. */}
     <span id="co-ticket-assignment-value" className="min-w-0 flex-1 break-words text-right font-medium text-[rgb(var(--color-text-800))]">{summary}</span>
@@ -122,14 +122,14 @@ function AssignmentDialog({ resource, state, onClose, onSaved, onUnavailable, on
   const choice = choices.options.find(option => option.id === selected);
   const unchanged = false; // the reader discloses names only, never the assignee's identity, so there is no current id to compare
   return <Dialog id="co-ticket-assignment-dialog" isOpen title={t('coManaged.projects.assignment.title')} onClose={() => { if (!inFlight.current) onClose(); }} hideCloseButton={busy}
-    footer={<div className="flex flex-wrap justify-end gap-2">
+    footer={<div className="flex flex-wrap justify-end gap-toolbar">
       {state.hasAssignment && <Button id="co-ticket-assignment-clear" variant="outline" disabled={blocked} onClick={() => void save(null)}>{t('coManaged.projects.assignment.clear')}</Button>}
       <Button id="co-ticket-assignment-cancel" variant="outline" disabled={busy} onClick={onClose}>{t('coManaged.ticket.cancel')}</Button>
       {pending ? <Button id="co-ticket-assignment-retry" disabled={busy} onClick={() => void save(pending.assignee)}>{t('coManaged.ticket.retry')}</Button>
         : state.canAssign && <Button id="co-ticket-assignment-save" disabled={blocked || !choice || unchanged}
           onClick={() => { if (choice) void save({ tenant: choice.tenant, kind: choice.kind, id: choice.id }); }}>{t('coManaged.projects.assignment.assign')}</Button>}
     </div>}>
-    <DialogContent><div className="space-y-3">
+    <DialogContent><div className="space-y-field">
       {state.canAssign && <>
         <CustomSelect id="co-ticket-assignment-kind" label={t('coManaged.projects.assignment.kind')} value={kind} disabled={blocked}
           options={(['user', 'team'] as const).map(value => ({ value, label: t(`coManaged.projects.assignment.${value}`) }))}

@@ -99,7 +99,7 @@ describe('purchase-only co-managed overview', () => {
     expect(setup).toHaveAttribute('href', '/msp/clients/pilot-client?tab=co-managed');
     expect(setup).toHaveClass('inline-flex', 'border');
     expect(refresh).toHaveClass('border');
-    expect(setup.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-3');
+    expect(setup.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-toolbar');
     expect(setup.parentElement).toContainElement(keep);
     expect(setup.parentElement).toContainElement(refresh);
   });

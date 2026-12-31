@@ -313,7 +313,7 @@ export default function ApplianceAiSection(): React.JSX.Element {
             : t("aiConsent.acceptDialog.confirm", { defaultValue: "I agree, enable AI" })
         }
         message={
-          <div className="space-y-3 text-sm text-[rgb(var(--color-text-700))]">
+          <div className="space-y-block text-sm text-[rgb(var(--color-text-700))]">
             <p>
               {t("aiConsent.acceptDialog.body", {
                 defaultValue:

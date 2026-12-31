@@ -318,7 +318,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
     <div className={`h-full flex flex-col bg-white${priorityContainerClass}`} id="notification-detail-view">
       {/* Header */}
       <div className="flex-shrink-0 border-b border-gray-200">
-        <div className="px-6 py-4">
+        <div className="pb-block">
           <div className="flex items-start justify-between mb-head">
             <div className={`flex items-center gap-toolbar p-tile rounded-lg ${style.bgColor} border ${style.borderColor}`}>
               <div className={style.iconColor}>
@@ -373,7 +373,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto">
-        <div className="px-6 py-6 space-y-block">
+        <div className="space-y-block pt-block">
           {/* Main content */}
           <div className="prose max-w-none">
             {renderRichContent()}

@@ -108,7 +108,7 @@ export function OpportunityBoard({
   };
 
   return (
-    <div id="opportunities-board" className="flex gap-3 overflow-x-auto pb-2">
+    <div id="opportunities-board" className="flex gap-toolbar overflow-x-auto pb-2">
       {OPEN_COLUMNS.map((stage) => {
         const label = OPPORTUNITY_STAGE_LABELS[stage];
         const columnItems = byStage.get(stage) ?? [];

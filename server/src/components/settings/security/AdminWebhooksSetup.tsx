@@ -19,7 +19,7 @@ import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import Drawer from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import {
   Dialog,
   DialogContent,
@@ -1948,21 +1948,14 @@ function InboundWebhooksListView() {
         id="inbound-webhook-delivery-detail"
         isOpen={selectedInboundDelivery !== null}
         onClose={() => setSelectedInboundDelivery(null)}
-        hideCloseButton
+        closeButtonId="inbound-webhook-delivery-detail-close"
         width="min(720px, 100vw)"
       >
         {selectedInboundDelivery ? (
-          <div className="space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">
-                  {t('security.webhooks.inbound.deliveryDetail.title')}
-                </h3>
-                <p className="mt-1 break-all text-sm text-gray-500">
-                  {selectedInboundDelivery.deliveryId}
-                </p>
-              </div>
-              <div className="flex gap-2">
+          <div className="space-y-block">
+            <DrawerHeader
+              title={t('security.webhooks.inbound.deliveryDetail.title')}
+              actions={(
                 <Button
                   id="inbound-webhook-delivery-detail-replay"
                   variant="outline"
@@ -1970,15 +1963,11 @@ function InboundWebhooksListView() {
                 >
                   {t('security.webhooks.inbound.deliveryDetail.replay')}
                 </Button>
-                <Button
-                  id="inbound-webhook-delivery-detail-close"
-                  variant="ghost"
-                  onClick={() => setSelectedInboundDelivery(null)}
-                >
-                  {t('security.webhooks.inbound.deliveryDetail.close')}
-                </Button>
-              </div>
-            </div>
+              )}
+            />
+            <p className="break-all text-sm text-gray-500">
+              {selectedInboundDelivery.deliveryId}
+            </p>
             <dl className="grid gap-3 sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-medium text-gray-500">{t('security.webhooks.inbound.deliveryDetail.received')}</dt>

@@ -83,14 +83,14 @@ export function HuduArticlePicker({ id, disabled = false, onPick }: HuduArticleP
         className="max-w-2xl"
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <SearchInput
               id={`${id}-search`}
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
               onClear={() => setSearchInput('')}
               placeholder={t('templates.links.huduSearch', 'Search Hudu articles...')}
-              className="w-full h-9 text-sm"
+              className="w-full text-sm"
             />
             {loading && <p className="text-sm text-[rgb(var(--color-text-500))]">{t('templates.links.huduLoading', 'Loading Hudu articles...')}</p>}
             {!loading && result?.state === 'disconnected' && (
@@ -111,7 +111,7 @@ export function HuduArticlePicker({ id, disabled = false, onPick }: HuduArticleP
               ) : (
                 <ul className="divide-y">
                   {result.articles.map((article) => (
-                    <li key={article.id} className="flex items-center justify-between gap-3 py-2">
+                    <li key={article.id} className="flex items-center justify-between gap-toolbar py-2">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{article.name}</p>
                         {(article.company_name || article.client_name) && (
@@ -140,7 +140,7 @@ export function HuduArticlePicker({ id, disabled = false, onPick }: HuduArticleP
               )
             )}
             {result?.state === 'ok' && (page > 1 || result.hasMore) && (
-              <div className="flex justify-end gap-2">
+              <div className="flex justify-end gap-toolbar">
                 <Button id={`${id}-prev`} type="button" size="sm" variant="ghost" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
                   {t('templates.links.huduPrev', 'Previous')}
                 </Button>

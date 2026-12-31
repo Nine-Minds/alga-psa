@@ -50,7 +50,7 @@ export default function CoManagedSeatArrangementEnd({ arrangementId, onEnded }: 
     } catch { setMessage(failed()); } finally { setBusy(false); setPreview(null); }
   };
 
-  return <div id="co-managed-seat-end" className="space-y-3">
+  return <div id="co-managed-seat-end" className="space-y-field">
     {message && <Alert variant="destructive"><AlertDescription id="co-managed-seat-end-message">{message}</AlertDescription></Alert>}
     {done
       ? <Alert><AlertDescription id="co-managed-seat-end-done">{t('seatEnd.done', { defaultValue: 'The seat arrangement has ended.' })}</AlertDescription></Alert>

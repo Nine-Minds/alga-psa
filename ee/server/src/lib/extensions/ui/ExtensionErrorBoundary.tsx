@@ -13,7 +13,7 @@ import { logger, ExtensionErrorBoundaryProps, ExtensionErrorBoundaryState } from
  */
 const DefaultErrorFallback = ({ error, extensionId }: { error: Error, extensionId: string }) => (
   <div
-    className="rounded-md border border-destructive/30 bg-destructive/10 p-4 text-sm"
+    className="rounded-md border border-destructive/30 bg-destructive/10 p-tile text-sm"
     data-extension-error={extensionId}
   >
     <div className="font-medium text-destructive">Extension Error</div>

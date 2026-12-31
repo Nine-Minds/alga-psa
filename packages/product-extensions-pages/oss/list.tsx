@@ -1,5 +1,5 @@
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 
 export async function generateMetadata() {
   const { t } = await getServerTranslation(undefined, 'msp/extensions');
@@ -11,8 +11,8 @@ export default async function Page() {
   const { t } = await getServerTranslation(undefined, 'msp/extensions');
 
   return (
-    <div>
-      <PageHeader title={t('page.unavailable.title')} subtitle={t('page.unavailable.description')} />
-    </div>
+    <ListPage>
+      <ListPageHeading title={t('page.unavailable.title')} subtitle={t('page.unavailable.description')} />
+    </ListPage>
   );
 }

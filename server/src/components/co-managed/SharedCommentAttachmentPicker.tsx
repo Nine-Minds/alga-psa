@@ -35,9 +35,9 @@ export default function SharedCommentAttachmentPicker({ staging, limits, attacha
         {t('coManaged.conversation.files.help', { count: limits.maxFiles, size: Math.floor(limits.maxBytes / 1048576) })}
       </p>
       {files.length > 0 && (
-        <ul className="space-y-1">
+        <ul className="space-y-fact">
           {files.map(({ key, file }) => (
-            <li key={key} className="flex items-center justify-between gap-2 text-sm">
+            <li key={key} className="flex items-center justify-between gap-toolbar text-sm">
               <span className="truncate">{file.name}</span>
               <Button id={`co-shared-comment-file-remove-${key}`} type="button" variant="ghost" size="sm" disabled={disabled}
                 aria-label={t('coManaged.conversation.files.removeNamed', { name: file.name })} onClick={() => staging.remove(key)}>

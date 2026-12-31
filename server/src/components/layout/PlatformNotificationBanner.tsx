@@ -57,7 +57,7 @@ export function PlatformNotificationBanner({ initialNotices }: {
       {notifications.map((notification) => (
         <Alert key={notification.notification_id} variant={toAlertVariant(notification.variant)}>
           <AlertDescription>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-toolbar">
               <div
                 className="flex-1 text-sm"
                 dangerouslySetInnerHTML={{ __html: notification.banner_content }}

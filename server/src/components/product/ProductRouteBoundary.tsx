@@ -36,10 +36,10 @@ export function ProductRouteBoundary({ behavior, scope }: ProductRouteBoundaryPr
   const homeHref = SCOPE_HOME[scope];
 
   return (
-    <div className="container mx-auto p-6">
+    <div>
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {isUpgradeBoundary ? <Lock className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
             <CardTitle>{title}</CardTitle>
           </div>

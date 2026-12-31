@@ -93,11 +93,11 @@ export function HuduDocumentsTab() {
   const hasMore = result?.state === 'ok' && result.hasMore;
 
   return (
-    <div id="hudu-docs-tab" className="space-y-4">
+    <div id="hudu-docs-tab" className="space-y-block">
       <ListFilterToolbar
         controller={list}
         end={(
-          <div id="hudu-docs-attribution" className="flex items-center gap-2 text-sm text-gray-500">
+          <div id="hudu-docs-attribution" className="flex items-center gap-toolbar text-sm text-gray-500">
             <BookOpen className="h-4 w-4 shrink-0" />
             <span>{t('integrations.hudu.documentsTab.source', { defaultValue: 'Source: Hudu' })}</span>
           </div>
@@ -134,7 +134,7 @@ export function HuduDocumentsTab() {
       {!isLoading && result?.state === 'ok' && (
         <Card id="hudu-docs-list">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-toolbar text-base">
               <BookOpen className="h-4 w-4 shrink-0" />
               {t('integrations.hudu.documentsTab.title', { defaultValue: 'Hudu articles' })}
             </CardTitle>
@@ -150,18 +150,18 @@ export function HuduDocumentsTab() {
               <table id="hudu-docs-table" className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase text-gray-500">
-                    <th className="py-2 pr-4 font-medium">
+                    <th className="py-list-row pr-4 font-medium">
                       {t('integrations.hudu.documentsTab.articleColumn', { defaultValue: 'Article' })}
                     </th>
-                    <th className="py-2 pr-4 font-medium">
+                    <th className="py-list-row pr-4 font-medium">
                       {t('integrations.hudu.documentsTab.clientColumn', { defaultValue: 'Client' })}
                     </th>
-                    <th className="py-2 pr-4 font-medium">
+                    <th className="py-list-row pr-4 font-medium">
                       {t('integrations.hudu.documentsTab.companyColumn', {
                         defaultValue: 'Hudu company',
                       })}
                     </th>
-                    <th className="py-2 font-medium">
+                    <th className="py-list-row font-medium">
                       {t('integrations.hudu.documentsTab.updatedColumn', { defaultValue: 'Updated' })}
                     </th>
                   </tr>
@@ -169,7 +169,7 @@ export function HuduDocumentsTab() {
                 <tbody className="divide-y divide-gray-100">
                   {result.articles.map((article) => (
                     <tr key={article.id} id={`hudu-docs-row-${article.id}`}>
-                      <td className="py-2 pr-4">
+                      <td className="py-list-row pr-4">
                         {article.url ? (
                           <a
                             id={`hudu-docs-link-${article.id}`}
@@ -201,7 +201,7 @@ export function HuduDocumentsTab() {
                           </Badge>
                         )}
                       </td>
-                      <td className="py-2 pr-4">
+                      <td className="py-list-row pr-4">
                         {article.client_name ? (
                           <span id={`hudu-docs-client-${article.id}`}>{article.client_name}</span>
                         ) : (
@@ -212,10 +212,10 @@ export function HuduDocumentsTab() {
                           </Badge>
                         )}
                       </td>
-                      <td id={`hudu-docs-company-${article.id}`} className="py-2 pr-4 text-gray-500">
+                      <td id={`hudu-docs-company-${article.id}`} className="py-list-row pr-4 text-gray-500">
                         {article.company_name ?? '—'}
                       </td>
-                      <td id={`hudu-docs-updated-${article.id}`} className="py-2 text-gray-500">
+                      <td id={`hudu-docs-updated-${article.id}`} className="py-list-row text-gray-500">
                         {article.updated_at
                           ? new Date(article.updated_at).toLocaleDateString()
                           : '—'}
@@ -229,7 +229,7 @@ export function HuduDocumentsTab() {
         </Card>
       )}
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex items-center justify-end gap-toolbar">
         <Button
           id="hudu-docs-prev"
           variant="outline"
