@@ -132,6 +132,8 @@ const fillForm = async () => {
 describe('ContractDialog save guard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // clearAllMocks keeps queued "once" results, which would leak into a retry.
+    actionMocks.saveQuickAddContract.mockReset();
     actionMocks.getClientByIdForBilling.mockResolvedValue(
       { client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD', billing_cycle: 'monthly' },
     );
@@ -199,7 +201,8 @@ describe('ContractDialog save guard', () => {
     // The form is complete, so the refusal is not a list of missing fields, and
     // it is scrolled to: it shows above the presets that usually cause it.
     expect(screen.queryByText('Please fill in the required fields:')).toBeNull();
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    // The scroll is an effect, so it can run after the text is already in the DOM.
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
 
     fireEvent.submit(form);
     await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(2));
