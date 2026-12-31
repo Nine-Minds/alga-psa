@@ -4573,7 +4573,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await new WorkflowTaskSyncExceptionService(db, f.tenant).countOpen(f.scope.targetRealm)).toBe(0);
     }, 60_000);
 
-  it.each(['complete', 'still conflicting', 'unavailable', 'independent claim'] as const)(
+  it.each(['complete', 'stale mapping reference', 'still conflicting', 'unavailable', 'independent claim'] as const)(
     'T025 recovers conflicting durable and external mapping owners (%s)', async proof => {
       const f = await reconciliationFixture('split', 'xero');
       const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
@@ -4597,7 +4597,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       const peer = await mapping(creditRef).first();
       await mapping(creditRef).delete();
       expect(await mapping(cashRef).update({ alga_entity_id: creditRef,
-        metadata: { ...original.metadata, adjustmentReference: creditRef } })).toBe(1);
+        ...(proof === 'stale mapping reference' ? {} : {
+          metadata: { ...original.metadata, adjustmentReference: creditRef },
+        }),
+      })).toBe(1);
       f.remote.set(cashRef, { ...note, version: 'edited' });
       const before = await reconciliationPostingSnapshot(f.tenant);
       const change = { entityType: note.entityType, externalId: note.remoteId, deleted: false, syncToken: 'edited' };

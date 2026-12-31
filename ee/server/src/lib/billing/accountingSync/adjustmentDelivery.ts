@@ -28,7 +28,13 @@ export const adjustmentStepMappings = {
 } as const;
 const STEP_MAPPING_TYPES: string[] = Object.values(adjustmentStepMappings);
 
-export type AdjustmentOwnershipClaim = { operationId: string; step: AdjustmentAccountingStep; reference: string };
+export type AdjustmentOwnershipClaim = {
+  operationId: string;
+  step: AdjustmentAccountingStep;
+  reference: string;
+  // A mapping claims a local effect even when its reference metadata is stale.
+  effectId?: string;
+};
 
 export type AdjustmentOwnershipDispute = {
   mappedOperationIds: string[];
@@ -564,7 +570,7 @@ export async function filterEchoes(
       if (!step || !owner || !inDestination(owner) || match.metadata?.organisationId !== organisation) return [];
       const reference = match.metadata?.adjustmentReference ??
         (step === 'cash_note_refund' ? `cash-note-refund:${match.alga_entity_id}` : match.alga_entity_id);
-      return [{ owner, claim: { operationId: owner.op_id, step, reference } }];
+      return [{ owner, effectId: match.alga_entity_id, claim: { operationId: owner.op_id, step, reference } }];
     });
     const hasOrphan = matches.some(match => !bindingForEffect(match.alga_entity_id.toLowerCase()));
     // An in-realm mapping can suppress generic import without proving who
@@ -594,12 +600,12 @@ export async function filterEchoes(
       claim.operationId !== durableClaim.operationId || claim.step !== durableClaim.step ||
       claim.reference !== durableClaim.reference) : [];
     if (change.adjustmentReference === undefined && savedOwner && durableClaim && conflictingMappings.length) {
-      for (const { owner, claim } of conflictingMappings) {
+      for (const { owner, effectId, claim } of conflictingMappings) {
         await review(change, {
           organisation, previouslyVerifiedVersion: step?.remote_record.version,
           conflictingOwners: {
             mapped: [savedOwner], reference: owner, mappedClaims: [durableClaim],
-            referenceClaim: claim, source: 'external_mapping',
+            referenceClaim: { ...claim, effectId }, source: 'external_mapping',
           },
           reason: 'inbound_adjustment_identity_conflict',
         });

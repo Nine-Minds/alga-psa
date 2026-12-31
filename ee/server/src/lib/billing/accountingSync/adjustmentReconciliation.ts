@@ -121,6 +121,21 @@ function disputedReference(issue: InboundIssue) {
   return issue.ownershipConflict?.referenceClaim?.reference ?? issue.reference;
 }
 
+function mappingClaimEffect(issue: InboundIssue) {
+  const dispute = issue.ownershipConflict;
+  return dispute?.source === 'external_mapping' ? dispute.referenceClaim?.effectId : undefined;
+}
+
+function matchesDisputedStep(
+  issue: InboundIssue, step: Pick<AdjustmentSyncWork, 'step' | 'reference' | 'effectId'>,
+) {
+  const dispute = issue.ownershipConflict;
+  const claim = dispute?.referenceClaim;
+  if (claim && (claim.operationId !== dispute?.referenceOperationId || claim.step !== step.step)) return false;
+  const effectId = mappingClaimEffect(issue);
+  return effectId ? step.effectId === effectId : step.reference === disputedReference(issue);
+}
+
 function sameProviderChange(a: InboundIssue, b: InboundIssue) {
   return a.id === b.id && a.type === b.type && a.version === b.version && a.deleted === b.deleted &&
     a.reference === b.reference && isDeepStrictEqual(a.destination, b.destination);
@@ -1159,9 +1174,9 @@ async function readOwnershipProof(
     const records = await recordsFor(knex, operation, binding, work, lockMapping);
     if (!records) return;
     const mapped = role === 'mapped' ? records.find(record => record.remoteId === issue.id && record.entityType === issue.type) : undefined;
-    const reference = role === 'mapped' ? mapped?.reference : disputedReference(issue);
-    const stepKind = role === 'mapped' ? mapped?.step : issue.ownershipConflict?.referenceClaim?.step;
-    const step = work.find(item => item.reference === reference && (!stepKind || item.step === stepKind));
+    const step = work.find(item => role === 'mapped'
+      ? mapped && item.reference === mapped.reference && item.step === mapped.step
+      : matchesDisputedStep(issue, item));
     if (!step || (step.state !== 'ready' &&
       (role !== 'reference' || !await waitingAbsencePrerequisite(knex, operation, step)))) return;
     const request = requestFor(operation, binding, step);
@@ -1239,7 +1254,8 @@ async function revalidateOwnershipConflicts(
       const key = JSON.stringify([issue.destination.organisationId, issue.type, issue.id]);
       const groups = records.get(key) ?? new Map<string, Dispute>();
       records.set(key, groups);
-      const groupKey = JSON.stringify([row.op_id, disputedReference(issue)]);
+      const groupKey = JSON.stringify([row.op_id, issue.ownershipConflict.source,
+        issue.ownershipConflict.referenceClaim?.step, mappingClaimEffect(issue) ?? disputedReference(issue)]);
       const group = groups.get(groupKey) ?? { referenceOwner, issues: [] };
       group.issues.push(issue);
       groups.set(groupKey, group);
@@ -1341,7 +1357,7 @@ async function resolveOwnershipDisputes(
   const recoveryStartedAt = recovery ? new Date(recovery.evidence.recoveryLookupStartedAt) : undefined;
   const proofs = await Promise.all(groups.map(async ({ referenceOwner, issues }) => {
     const sameOperation = mappedOwner.op_id === referenceOwner.op_id;
-    const sameClaim = sameOperation && corrected.reference === disputedReference(issues[0]);
+    const sameClaim = sameOperation && matchesDisputedStep(issues[0], corrected);
     const referenceRow = snapshots.get(referenceOwner.op_id)!;
     // A correction may have been polled before its first mapping, so the
     // mapping already contains the correction's token. Use first arrival
@@ -1408,11 +1424,11 @@ async function resolveOwnershipDisputes(
     const reference = sameClaim ? undefined :
       await readOwnershipProof(scope, referenceOwner, candidates[0], localReader, provider, 'reference');
     if (!sameClaim && !reference) return;
-    const claim = reference ? { operationId: referenceOwner.op_id, ...stepKey(reference.step) } : mappedClaim;
+    const provedStep = reference?.step ?? corrected;
     const disproven = candidates.filter(disputed =>
       (isMappingClaim(disputed) || repairedOrphans.has(disputed) || corrected.version !== lastVerifiedVersion || settledObservation(disputed) ||
         (recoveredWithCorrection(disputed) && (!sameOperation || reference?.result.kind === 'absent'))) &&
-      (!disputed.ownershipConflict?.referenceClaim || isDeepStrictEqual(disputed.ownershipConflict.referenceClaim, claim)));
+      matchesDisputedStep(disputed, provedStep));
     if (disproven.length) return { referenceOwner, reference, disproven, sameOperation };
   }));
   const proven = proofs.filter(proof => proof !== undefined);
