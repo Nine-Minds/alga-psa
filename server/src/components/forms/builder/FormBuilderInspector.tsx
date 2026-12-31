@@ -117,13 +117,13 @@ function InspectorGroup({
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-2 border-t border-[rgb(var(--color-border-200))] px-4 py-3 first:border-t-0">
+    <section className="space-y-2 border-t border-[rgb(var(--color-border-200))] px-tile-x py-tile-y first:border-t-0">
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))]">
           {title}
         </h3>
         {description ? (
-          <p className="mt-0.5 text-xs text-[rgb(var(--color-text-600))]">{description}</p>
+          <p className="mt-title text-xs text-[rgb(var(--color-text-600))]">{description}</p>
         ) : null}
       </div>
       {children}
@@ -164,7 +164,7 @@ export function FormBuilderInspector({
 
   if (showFormSettings || !element) {
     return (
-      <div id="service-request-form-builder-inspector-body" className="pb-6">
+      <div id="service-request-form-builder-inspector-body" className="pb-block">
         <InspectorGroup
           title={t('formBuilder.inspector.formSettings.title')}
           description={t('formBuilder.inspector.formSettings.description')}
@@ -226,7 +226,7 @@ export function FormBuilderInspector({
             description={t('formBuilder.inspector.formSettings.appearanceHelp')}
           >
             {appearanceControls.map((key) => (
-              <div key={key} className="flex items-center justify-between gap-2">
+              <div key={key} className="flex items-center justify-between gap-toolbar">
                 <label
                   htmlFor={`service-request-form-settings-appearance-${key}`}
                   className="text-sm text-[rgb(var(--color-text-800))]"
@@ -284,7 +284,7 @@ export function FormBuilderInspector({
           </InspectorGroup>
         ) : null}
         {!element && !showFormSettings ? (
-          <p className="px-4 text-sm text-[rgb(var(--color-text-600))]">
+          <p className="px-tile-x text-sm text-[rgb(var(--color-text-600))]">
             {t('formBuilder.inspector.nothingSelected')}
           </p>
         ) : null}
@@ -347,8 +347,8 @@ export function FormBuilderInspector({
   }));
 
   return (
-    <div id="service-request-form-builder-inspector-body" className="pb-6">
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
+    <div id="service-request-form-builder-inspector-body" className="pb-block">
+      <div className="flex items-center justify-between gap-toolbar px-tile-x py-list-row">
         <span className="truncate text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {typeLabel}
         </span>
@@ -421,7 +421,7 @@ export function FormBuilderInspector({
           />
         ) : null}
         {element.type === 'section' ? (
-          <label className="flex items-center justify-between gap-2 text-sm text-[rgb(var(--color-text-800))]">
+          <label className="flex items-center justify-between gap-toolbar text-sm text-[rgb(var(--color-text-800))]">
             <span>{t('formBuilder.inspector.sectionCollapsible')}</span>
             <Switch
               id="service-request-form-builder-section-collapsible"
@@ -451,7 +451,7 @@ export function FormBuilderInspector({
       </InspectorGroup>
 
       {isUnsupportedFieldType(element.type) ? (
-        <p id="service-request-form-builder-unsupported-type" role="note" className="px-4 py-2 text-sm text-destructive">
+        <p id="service-request-form-builder-unsupported-type" role="note" className="px-tile-x py-list-row text-sm text-destructive">
           {t('formBuilder.inspector.unsupportedType', { type: String(element.type) })}
         </p>
       ) : null}
@@ -550,7 +550,7 @@ export function FormBuilderInspector({
 
       {!isDisplay ? (
         <InspectorGroup title={t('formBuilder.inspector.asking')}>
-          <label className="flex items-center justify-between gap-2 text-sm text-[rgb(var(--color-text-800))]">
+          <label className="flex items-center justify-between gap-toolbar text-sm text-[rgb(var(--color-text-800))]">
             <span>{t('formBuilder.inspector.required')}</span>
             <Switch
               id="service-request-form-builder-required"
@@ -593,7 +593,7 @@ export function FormBuilderInspector({
           title={t('formBuilder.inspector.choices')}
           description={t('formBuilder.inspector.choicesHelp')}
         >
-          <ul className="space-y-1.5">
+          <ul className="space-y-fact">
             {(element.options ?? []).map((option, index) => (
               <li key={`${option.value}-${index}`} className="flex items-center gap-1.5">
                 <Input

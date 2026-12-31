@@ -8,6 +8,8 @@ export const SERVER_MAINTENANCE_JOBS = {
   opportunityWeeklyDigest: 'opportunity-weekly-digest',
   projectDateReadiness: 'project-date-readiness',
   accountingSyncCycle: 'accounting-sync-cycle',
+  // Runs queued tax provider operations; wakes only tenants with due or abandoned ones.
+  taxProviderOperations: 'tax-provider-operations',
   huduAutoSync: 'hudu-auto-sync',
   cleanupAiSessionKeys: 'cleanup-ai-session-keys',
   recoverFileUploads: 'recover-file-uploads',

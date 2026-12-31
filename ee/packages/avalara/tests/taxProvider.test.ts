@@ -208,6 +208,20 @@ describe('drafts and commits', () => {
     expect(h.sandbox.transactions[0].totalTax).toBe(12);
   });
 
+  it('commits a sales draft that a committed return under the same code would hide', async () => {
+    const code = { documentCode: 'CM-1' };
+    await provider.calculate(document(code));
+    await provider.refund(refund());
+    expect(held()).toEqual([['SalesInvoice', 'Saved'], ['ReturnInvoice', 'Committed']]);
+
+    await provider.commit(code);
+    expect(held()).toEqual([['SalesInvoice', 'Committed'], ['ReturnInvoice', 'Committed']]);
+
+    h.sandbox.requests.length = 0;
+    await provider.commit(code);
+    expect(posts()).toHaveLength(0);
+  });
+
   it('cannot commit what was never calculated', async () => {
     expect(await failure(provider.commit(ref))).toMatchObject({ reason: 'not_found' });
   });

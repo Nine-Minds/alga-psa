@@ -289,7 +289,7 @@ export function DocumentEditor({
 
   if (error) {
     return (
-      <Card className="p-4">
+      <Card className="p-card">
         <div className="text-red-500">
           {t('editor.errorPrefix', { defaultValue: 'Error: {{message}}', message: error })}
         </div>
@@ -298,7 +298,7 @@ export function DocumentEditor({
   }
 
   return (
-    <Card className="p-4">
+    <Card className="p-card">
       {!hideSaveButton && (
         <FormActions
           id="document-editor"
@@ -307,7 +307,7 @@ export function DocumentEditor({
           isSaving={isSaving}
           saveDisabled={isLoading}
           onSave={handleSave}
-          className="mb-4"
+          className="mb-field"
         />
       )}
 

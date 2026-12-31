@@ -56,7 +56,7 @@ export function ListDetailLayout({ id, list, detail, onBack, backTo, className }
 
   return (
     <div id={id} className={cn('@container h-full min-h-0 min-w-0', className)}>
-      <div className="flex h-full min-h-0 gap-4">
+      <div className="flex h-full min-h-0 gap-block">
         <div
           id={`${id}-list`}
           ref={listRef}
@@ -80,7 +80,7 @@ export function ListDetailLayout({ id, list, detail, onBack, backTo, className }
               backTo={backTo}
               className="@[56rem]:hidden"
             />
-            <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto">{detail}</div>
+            <div className="min-h-0 min-w-0 flex-1 space-y-block overflow-y-auto">{detail}</div>
           </div>
         )}
       </div>

@@ -217,7 +217,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
   }
 
   const footer = (
-    <div className="flex gap-4 justify-end">
+    <div className="flex gap-toolbar justify-end">
       <Button
         id="apply-template-cancel"
         type="button"
@@ -249,7 +249,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
       disableFocusTrap
       footer={footer}
     >
-      <form id="apply-template-dialog-form" onSubmit={handleSubmit} className="space-y-6">
+      <form id="apply-template-dialog-form" onSubmit={handleSubmit} className="space-y-field">
           {submitError && (
             <Alert variant="destructive">
               <AlertDescription>
@@ -257,7 +257,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                 {submitError === TEMPLATE_STATUS_MAPPINGS_UNRESOLVED_MESSAGE && (
                   <a
                     href={`/msp/projects/templates/${formData.template_id}`}
-                    className="mt-2 inline-block text-sm font-medium underline"
+                    className="mt-fact inline-block text-sm font-medium underline"
                   >
                     {t('templates.statuses.repair_status_columns')}
                   </a>
@@ -278,7 +278,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
             </Alert>
           )}
           <div>
-            <label className="block text-sm font-medium mb-2">
+            <label className="block text-sm font-medium mb-label">
               {t('templates.apply.templateLabel', 'Template *')}
             </label>
             <CustomSelect
@@ -295,7 +295,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">
+            <label className="block text-sm font-medium mb-label">
               {t('templates.apply.projectNameLabel', 'Project name *')}
             </label>
             <Input
@@ -308,7 +308,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">
+            <label className="block text-sm font-medium mb-label">
               {t('templates.apply.clientLabel', 'Client *')}
             </label>
             <ClientPicker
@@ -326,7 +326,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">
+            <label className="block text-sm font-medium mb-label">
               {t('templates.apply.statusLabel', 'Status *')}
             </label>
             <CustomSelect
@@ -345,7 +345,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">
+            <label className="block text-sm font-medium mb-label">
               {t('templates.apply.startDateLabel', 'Start date (optional)')}
             </label>
             <DatePicker
@@ -358,18 +358,18 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
           </div>
 
           {/* Customization Options Section */}
-          <div className="border-t pt-6">
-            <h3 className="text-lg font-semibold mb-4">
+          <div className="border-t pt-field">
+            <h3 className="text-lg font-semibold mb-head">
               {t('templates.apply.customizationOptions', 'Customization options')}
             </h3>
 
-            <div className="space-y-4">
+            <div className="space-y-field">
               {/* Copy Options */}
               <div>
-                <Label className="block text-sm font-medium mb-3">
+                <Label className="block text-sm font-medium mb-label">
                   {t('templates.apply.elementsToCopy', 'Template elements to copy')}
                 </Label>
-                <div className="space-y-2 ml-2">
+                <div className="space-y-field ml-2">
                   <Checkbox
                     id="copy-phases-checkbox"
                     label={t('templates.apply.copyPhases', 'Copy phases')}
@@ -429,7 +429,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
 
               {/* Assignment Options */}
               <div>
-                <Label className="block text-sm font-medium mb-3">
+                <Label className="block text-sm font-medium mb-label">
                   {t('templates.apply.taskAssignments', 'Task assignments')}
                 </Label>
                 <RadioGroup

@@ -1020,6 +1020,10 @@
     "noAccess": {
       "title": "Você não pode enviar solicitações de serviço",
       "description": "Enviar uma solicitação em nome de um contato do cliente exige permissão para criar tickets e para visualizar clientes e contatos. Peça a um administrador para conceder o acesso."
-    }
+    },
+    "failedTitle": "Solicitação salva, mas o processamento falhou",
+    "failedBody": "A solicitação foi salva, mas o processamento falhou. Consulte os detalhes do envio da solicitação para ver o motivo.",
+    "pendingTitle": "Solicitação salva",
+    "pendingBody": "A solicitação foi salva e ainda está sendo processada."
   }
 }
