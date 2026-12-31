@@ -93,7 +93,10 @@ describe('Cadence-change resync wiring', () => {
     expect(billingHelpers).toContain('export const previewClientCadenceChangeAsync');
     expect(cadenceEditor).toContain('previewClientCadenceChangeAsync');
     // First click reviews, second click (once an impact exists) applies.
-    expect(cadenceEditor).toContain('onClick={cadenceImpact ? saveSchedule : reviewChange}');
+    expect(cadenceEditor).toContain('form="client-billing-schedule-form"');
+    expect(cadenceEditor).toContain(
+      '<Form id="client-billing-schedule-form" onSubmit={() => void (cadenceImpact ? saveSchedule : reviewChange)()}>',
+    );
     expect(cadenceEditor).toContain('client-billing-cadence-impact');
     // Editing the proposed cadence invalidates a stale impact.
     expect(cadenceEditor).toContain('setCadenceImpact(null)');
