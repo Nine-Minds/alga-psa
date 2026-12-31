@@ -458,6 +458,22 @@ describe('S17 ticket conversation destinations', () => {
     expect(link).toHaveAttribute('id', 'ticket-navigator-activity-message-a-file-file-a');
   });
 
+  it('links a main message’s ticket documents to the documents route and shows no empty body', async () => {
+    history.replaceState(null, '', '/msp/tickets/ticket-a?conversation=all');
+    list.mockResolvedValue([sharedRow]);
+    activity.mockResolvedValue([{
+      ...mainActivity, note: JSON.stringify([{ type: 'paragraph', content: [] }]), markdownContent: null,
+      files: [{ fileId: 'file-a', fileName: 'diagnostics.log', size: 2048, source: 'document' as const }],
+    }]);
+    render(view(serving));
+    const feed = await screen.findByRole('region', { name: 'All activity' });
+    const link = await within(feed).findByRole('link', { name: 'diagnostics.log (2 KB)' });
+    expect(link).toHaveAttribute('href', '/api/documents/download/file-a');
+    expect(link).toHaveAttribute('download', 'diagnostics.log');
+    expect(within(feed).getAllByRole('link')).toHaveLength(1);
+    expect(feed.querySelector('.bn-editor, .prose')).toBeNull();
+  });
+
   it.each(['?conversation=arbitrary', '?conversation=', '?conversation=all', '?conversation=a&conversation=b',
     '#comment-unknown', '#comment-%ZZ', '?conversation=arbitrary#comment-unknown',
   ])('uses the same neutral presentation without readable rows for %s', async (suffix) => {

@@ -39,6 +39,7 @@ import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplat
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
 import QuoteLineItemsEditor from './QuoteLineItemsEditor';
 import { QuoteTaxUnresolvedNote } from './QuoteTaxUnresolvedNote';
+import { QuoteTaxAreaNotice } from './QuoteTaxAreaNotice';
 import { useQuoteDraftTax } from './useQuoteDraftTax';
 import { getTaxRegions } from '../../../actions/taxSettingsActions';
 import {
@@ -53,12 +54,13 @@ import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
 import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
-import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, createDraftQuoteItemFromQuoteItem, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
+import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, createDraftQuoteItemFromQuoteItem, draftBaseItemId, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
 import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
 import type { PartialBlock } from '@blocknote/core';
 import { flattenBlockContentToPlainText } from '@alga-psa/formatting/blocknoteUtils';
 import { getQuoteValidityDays } from '../../../constants/billing';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
+import { normalizeCatalogDescription } from '../../../lib/quoteItemCatalogDescription';
 
 // Cadence key -> the `quoteForm.sidebar.cadence.*` leaf. Unknown cadences fall
 // back to the adapter's English `entry.name` so a new cadence never renders a
@@ -223,6 +225,11 @@ const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: strin
   location_id: item.location_id ?? null,
   cost: item.cost ?? null,
   cost_currency: item.cost_currency ?? null,
+  // Explicit product-description write: only for lines the user edited or
+  // refreshed. Leaving the key out always means "no change".
+  ...(item.catalog_description_dirty
+    ? { catalog_description: normalizeCatalogDescription(item.catalog_description) }
+    : {}),
   image_choice: item.image_choice,
 });
 
@@ -817,6 +824,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ...createDraftQuoteItemFromQuoteItem(item),
           local_id: localIdByTemplateItemId.get(item.quote_item_id) ?? buildDraftLocalId(),
           quote_item_id: undefined,
+          // These drafts replace the template's rows on create, so the server
+          // would recapture the live catalog text. A template line the author
+          // edited must keep that wording: send it as an explicit write (the
+          // server re-derives the flag). Unedited lines keep recapturing.
+          catalog_description_dirty: Boolean(item.catalog_description_edited && item.service_id),
           // A new line follows its product, so only the choice to show no picture is passed on.
           image_choice: item.image_hidden ? 'none' as const : undefined,
           // An unmatched target keeps its original id so the discount stays
@@ -921,13 +933,27 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       // Skip client-side item persistence to avoid duplicates.
       const createdFromTemplate = !isEditMode && Boolean(form.source_template_id);
 
+      // The client changed: every saved line not reported as kept is resolved
+      // again, from the location it now has, so its old area must not be written
+      // back. Kept in state too: a retry after a failed line write is no longer a
+      // client change and would otherwise send the old area as the user's own.
+      let draftLines = lineItems;
+      const areaChanges = isEditMode ? (result as IQuote).tax_area_changes : undefined;
+      if (areaChanges) {
+        const kept = new Set(areaChanges.kept.map((line) => line.quote_item_id));
+        draftLines = lineItems.map((item) => item.quote_item_id && !kept.has(item.quote_item_id)
+          ? { ...item, tax_region: null }
+          : item);
+        setLineItems(draftLines);
+      }
+
       let nextLineItems = createdFromTemplate
         ? (result.quote_items || []).map(createDraftQuoteItemFromQuoteItem)
-        : lineItems;
+        : draftLines;
 
       if (!createdFromTemplate) {
         const quoteItemIdMap = new Map<string, string>(
-          lineItems
+          draftLines
             .filter((item) => Boolean(item.quote_item_id))
             .map((item) => [item.local_id, item.quote_item_id as string])
         );
@@ -976,8 +1002,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           quoteItemIdMap.set(item.local_id, createdItem.quote_item_id);
         };
 
-        const nonDiscountItems = lineItems.filter((item) => !item.is_discount);
-        const discountItems = lineItems.filter((item) => item.is_discount);
+        const nonDiscountItems = draftLines.filter((item) => !item.is_discount);
+        const discountItems = draftLines.filter((item) => item.is_discount);
 
         for (const item of nonDiscountItems) {
           await persistItem(item);
@@ -1959,6 +1985,20 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </div>
           )}
       >
+        {!isReadOnly && !isTemplate && usableDraftTax?.tax_area_changes && (
+          <QuoteTaxAreaNotice
+            changes={usableDraftTax.tax_area_changes}
+            clientName={selectedClient?.client_name ?? t('quoteForm.taxAreas.newClient', { defaultValue: 'the new client' })}
+            areaNames={taxRegionNames}
+            disabled={isSaving}
+            onUseClientArea={(quoteItemIds) => {
+              const released = new Set(quoteItemIds);
+              setLineItems((current) => current.map((item) =>
+                released.has(draftBaseItemId(item)) ? { ...item, tax_region: null } : item
+              ));
+            }}
+          />
+        )}
         <QuoteLineItemsEditor
           items={lineItems}
           currencyCode={form.currency_code}

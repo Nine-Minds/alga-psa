@@ -6,6 +6,7 @@
 import type {
   AlgaState, MatchOutcome, RowPlan, RowTarget, StripeCustomerSnapshot,
 } from '@ee/lib/payments/stripeImportClassifier';
+import type { BillingEmailGaps, ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
 import { parseImportCsv, resolveImportTarget } from '@ee/lib/payments/stripeImportRows';
 
 export type ReadState =
@@ -38,6 +39,38 @@ export function rowStatus(plan: RowPlan, read: ReadState | undefined, linked: bo
   if (unread) return 'reading';
   if (plan.action === 'already-imported' && linked) return 'linked';
   return 'ready';
+}
+
+/** `BillingEmailGaps` as sets, with the active profiles of each client. */
+export function indexBillingEmailGaps(gaps: BillingEmailGaps, profiles: AlgaState['profiles']) {
+  const activeProfiles = new Map<string, string[]>();
+  for (const profile of profiles) {
+    if (!profile.isActive) continue;
+    activeProfiles.set(profile.clientId, [...(activeProfiles.get(profile.clientId) ?? []), profile.billingProfileId]);
+  }
+  return { profiles: new Set(gaps.billingProfileIds), clients: new Set(gaps.clientIds), activeProfiles };
+}
+
+/** Whether what the row is set to import to has no billing email. A warning only: it decides nothing else. */
+export function missingBillingEmail(plan: RowPlan, gaps: ReturnType<typeof indexBillingEmailGaps>): boolean {
+  const { target } = plan;
+  switch (target.kind) {
+    case 'profile':
+      // No profile id: a match on a client that has no billing profile yet.
+      return target.billingProfileId ? gaps.profiles.has(target.billingProfileId) : gaps.clients.has(target.clientId);
+    case 'new-profile':
+      return gaps.clients.has(target.clientId);
+    case 'unset': {
+      if (!target.clientId) return false;
+      const active = gaps.activeProfiles.get(target.clientId);
+      return active ? active.every((id) => gaps.profiles.has(id)) : gaps.clients.has(target.clientId);
+    }
+    case 'new-client':
+      // From the plan: rows sharing a new client all use the first row's email.
+      return !!plan.newClient && !plan.newClient.billingEmail && !plan.existingClientId;
+    default:
+      return false;
+  }
 }
 
 /** A row whose read failed counts with the rows that cannot import. */
@@ -101,3 +134,16 @@ export function fillFromFile(text: string, alga: AlgaState): FileFill {
 export const stubCustomer = (id: string): StripeCustomerSnapshot => ({
   id, email: null, name: null, currency: null, defaultPaymentMethodId: null, metadata: {}, paymentMethods: [],
 });
+
+export type ImportOutcome = { kind: 'succeeded' | 'partial' | 'none'; succeeded: number; failed: number };
+
+/** A customer succeeded only if everything asked for it happened, auto-pay included. */
+export function importOutcome(results: ImportRowResult[]): ImportOutcome {
+  const ok = (result: ImportRowResult) => (result.status === 'imported' || result.status === 'unchanged')
+    && result.enrollment !== 'failed' && result.enrollment !== 'not-eligible';
+  const succeeded = results.filter(ok).length;
+  const failed = results.length - succeeded;
+  const kind = failed === 0 ? 'succeeded'
+    : succeeded === 0 && !results.some((result) => result.status === 'imported') ? 'none' : 'partial';
+  return { kind, succeeded, failed };
+}

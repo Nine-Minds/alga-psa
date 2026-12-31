@@ -352,6 +352,8 @@ describe('synthetic usage', () => {
     service_name: 'Managed devices',
     quantity: 1,
     custom_rate: 225,
+    // Billing reads a usage rate from the configuration only.
+    configuration_custom_rate: 225,
     default_rate: 250,
     tax_rate_id: null,
     item_kind: 'service',
