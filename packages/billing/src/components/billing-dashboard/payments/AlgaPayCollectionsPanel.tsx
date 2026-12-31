@@ -26,6 +26,7 @@ import {
   resolveAlgaPayActionError,
 } from './algaPayFormatting';
 import { AlgaPayAdjustmentDialog, type AdjustmentDiscovery } from './AlgaPayAdjustmentDialog';
+import type { AdjustmentAdmission } from './algaPayAdjustmentAdmission';
 import type { AdjustmentReceipts } from './algaPayAdjustmentReceipts';
 import { AlgaPayPaymentRefreshError } from './AlgaPayPaymentRefreshError';
 import { AlgaPayAdjustmentEntry } from './AlgaPayAdjustmentEntry';
@@ -90,7 +91,7 @@ export function AlgaPayCollectionsPanel({
     transactionReference: string;
     paymentReference: string;
     receipts: AdjustmentReceipts;
-    onAdmissionClosed: () => void;
+    admission: AdjustmentAdmission;
   }>();
   const [refundTarget, setRefundTarget] = useState<AlgaPayCollectionItem | null>(null);
   const [withdrawTarget, setWithdrawTarget] = useState<AlgaPayCollectionItem | null>(null);
@@ -438,9 +439,9 @@ export function AlgaPayCollectionsPanel({
                               key={item.paymentReference}
                               enabled={adjustmentsEnabled}
                               eligibilityRefresh={collections}
-                              onOpen={(discovery, receipts, onAdmissionClosed) => {
+                              onOpen={(discovery, receipts, admission) => {
                                 if (item.transactionReference && item.paymentReference) setAdjustment({
-                                  discovery, receipts, onAdmissionClosed, invoiceId: item.invoiceId,
+                                  discovery, receipts, admission, invoiceId: item.invoiceId,
                                   transactionReference: item.transactionReference, paymentReference: item.paymentReference,
                                 });
                               }}
@@ -494,7 +495,7 @@ export function AlgaPayCollectionsPanel({
           transactionReference={adjustmentInScope ? adjustment?.transactionReference : undefined}
           receipts={adjustmentInScope ? adjustment?.receipts : undefined}
           onClose={() => setAdjustment(undefined)}
-          onAdmissionClosed={adjustmentInScope ? adjustment?.onAdmissionClosed : undefined}
+          admission={adjustmentInScope ? adjustment?.admission : undefined}
           locale={locale ?? i18n.language}
           onReserved={() => onActionCompleted?.()}
         />

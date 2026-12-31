@@ -508,6 +508,75 @@ async function capture(page: Page, surface: string, scenario: string) {
   await writeFile(join(directory, scenario + '.aria.txt'), await page.locator('body').ariaSnapshot());
 }
 
+it.each([
+  ['permitted', false], ['denied', false], ['permitted', true],
+] as const)('T031 Collections parent closure hides recovery writes (refund %s, retry in flight %s)', async (permission, retrying) => {
+  const permitted = permission === 'permitted';
+  const fixture = await mount({
+    surface: 'collections', behavior: ['timeout'],
+    legacy: permitted ? undefined : 'denied', modes: permitted ? undefined : ['credit'],
+  });
+  const { page, calls, acceptedSubmissions } = fixture;
+  try {
+    const dialog = await open(page);
+    await fillCustom(page, permitted ? 'refund' : 'credit', 100);
+    await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
+    await dialog.getByRole('button', { name: 'Confirm adjustment', exact: true }).click();
+    await browserExpect(dialog.getByRole('alert')).toContainText('No confirmation');
+    const retry = dialog.getByRole('button', { name: 'Retry same submission', exact: true });
+    const recover = dialog.getByRole('button', { name: 'Re-enter adjustment details', exact: true });
+    await browserExpect(retry).toBeEnabled();
+    await browserExpect(recover).toBeEnabled();
+    const release = retrying ? fixture.holdRead() : undefined;
+    try {
+      if (release) {
+        await retry.click();
+        await expect.poll(() => calls.filter(call => call.action === 'read').length).toBe(2);
+      }
+      fixture.closeAdmission();
+      const closed = page.waitForResponse(response => response.url().endsWith('/action/collections'));
+      await page.evaluate(() => dispatchEvent(new Event('fixture-parent-refresh')));
+      expect(await (await closed).json()).toMatchObject({
+        messageKey: 'msp/billing:payments.adjustments.disabled',
+      });
+      await browserExpect(retry).toHaveCount(0);
+      await browserExpect(recover).toHaveCount(0);
+      await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+
+      release?.();
+      const refresh = dialog.getByRole('button', { name: 'Refresh receipt', exact: true });
+      await browserExpect(refresh).toBeEnabled();
+      const submissions = calls.filter(call => call.action === 'submit');
+      expect(submissions).toHaveLength(1);
+      expect(acceptedSubmissions).toHaveLength(0);
+      const { submissionKey } = submissions[0].input as AdjustmentSubmission;
+      // The original request can still turn up as an authorized receipt.
+      fixture.acceptFirstSubmission();
+      fixture.resolveLegs('succeeded', 'succeeded');
+      await refresh.click();
+      await browserExpect(dialog.getByRole('status')).toContainText('Complete');
+      expect(calls.filter(call => call.action === 'read').at(-1)?.input).toEqual({
+        invoiceId: source.invoiceId, submissionKey, transactionReference: 'txn-500',
+      });
+      await browserExpect(dialog.getByRole('button', { name: 'Start another adjustment', exact: true })).toHaveCount(0);
+
+      const discoveryCount = calls.filter(call => call.action === 'collections').length;
+      await page.keyboard.press('Escape');
+      await browserExpect(dialog).toHaveCount(0);
+      await browserExpect(page.getByRole('button', { name: 'Refund or issue credit', exact: true })).toHaveCount(0);
+      const legacy = page.getByRole('button', { name: 'Refund', exact: true });
+      if (permitted) {
+        await legacy.click();
+        await browserExpect(page.getByRole('dialog', { name: 'Issue AlgaPay refund' })).toContainText('A2B4-C6D8-EC92');
+      } else {
+        await browserExpect(legacy).toHaveCount(0);
+      }
+      expect(calls.filter(call => call.action === 'collections')).toHaveLength(discoveryCount);
+      expect(calls.filter(call => call.action === 'submit')).toEqual(submissions);
+    } finally { release?.(); }
+  } finally { await page.close(); }
+});
+
 describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
   it.each(['permitted', 'denied'] as const)('closes admission at confirmation with refund %s', async permission => {
     const permitted = permission === 'permitted';
