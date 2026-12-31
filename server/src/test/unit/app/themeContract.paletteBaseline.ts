@@ -681,7 +681,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['server/src/app/msp/licenses/purchase/success/page.tsx', 10],
   ['server/src/app/msp/onboarding/page.tsx', 3],
   ['server/src/app/msp/projects/templates/[templateId]/page.tsx', 3],
-  ['server/src/app/msp/search/SearchPageClient.tsx', 19],
+  ['server/src/app/msp/search/SearchPageClient.tsx', 13],
   ['server/src/app/msp/service-requests/ServiceRequestsManagementPage.tsx', 1],
   ['server/src/app/msp/settings/extensions/[id]/page.tsx', 1],
   ['server/src/app/msp/settings/extensions/[id]/settings/page.tsx', 1],
