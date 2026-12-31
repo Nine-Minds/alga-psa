@@ -219,6 +219,10 @@ describe('image scheme hardening (T007)', () => {
     expect(html).toContain('<strong>Hello world</strong>');
     expect(html).toContain('<ul>');
     expect(html).toContain('<ol>');
-    expect(html).toContain('<td>Cell</td>');
+    expect(html).toContain(
+      '<table style="border-collapse:collapse;max-width:100%;"><tbody><tr>' +
+      '<td style="border:1px solid #9ca3af;padding:6px 10px;vertical-align:top;">Cell</td>' +
+      '</tr></tbody></table>',
+    );
   });
 });

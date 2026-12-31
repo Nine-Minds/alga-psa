@@ -5,8 +5,8 @@
  * worker boot both import it. It is Next-free and registers nothing that opens a connection
  * at import time. A missing registration fails closed (`admits`/`serves` are false).
  *
- *   admits(tenant)  = release flag AND a durable entitlement row (the flag lives in the gate;
- *                     eligibility here is flag-independent).
+ *   admits(tenant)  = a durable entitlement row (co-managed shipped with 2.0, so the gate carries
+ *                     no release flag and eligibility alone decides).
  *   serves(tenant)  = participation: a relationship row (as customer or sponsor), an
  *                     entitlement row, or `tenants.product_code = 'co_managed'`.
  *

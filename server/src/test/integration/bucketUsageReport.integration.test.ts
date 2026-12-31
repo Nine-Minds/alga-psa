@@ -33,6 +33,13 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
 import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
+import { setUserClientPortfolio } from '@alga-psa/authorization/portfolios/service';
+import {
   findOrCreateCurrentBucketUsageRecord,
   updateBucketUsageMinutes,
 } from '@alga-psa/shared/billingClients/bucketUsageService';
@@ -94,6 +101,15 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
+// The reports hub's access gate (internal-only, product, tier, permissions) resolves the tenant's
+// product through the admin connection and is covered by its own tests in `packages/reporting`. This
+// suite pins the bucket ledger arithmetic against a real database, so the gate is stubbed open; the
+// action's own `billing:read` check is untouched.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
+
 
 const dateOnly = (d: Date): string => d.toISOString().slice(0, 10);
 
@@ -101,6 +117,9 @@ describe('bucket usage report reads the period-scoped weighted ledger (real DB)'
   let db: Knex;
   let tenantId: string;
   let userId: string;
+  /** An internal user a bundle rule limits to client A's portfolio. */
+  let restrictedUserId: string;
+  let clientIdA: string;
   let getBucketUsageReport: any;
 
   // Fixture A: clean weighted pool — 120-min cap, one 30-min entry at 2x → 60
@@ -275,6 +294,31 @@ describe('bucket usage report reads the period-scoped weighted ledger (real DB)'
       minutes_used: 999, overage_minutes: 500, rolled_over_minutes: 0,
     });
 
+    // A client-restricted viewer: a published bundle narrowing `client:read` by portfolio, assigned to
+    // a second internal user whose portfolio is client A alone. Real bundle service, real kernel — the
+    // narrowing below is the predicate the database actually receives.
+    clientIdA = fixtureA.clientId;
+    restrictedUserId = await createUser(db, tenantId, {
+      user_type: 'internal', first_name: 'Nora', last_name: 'Narrowed',
+    });
+    const bundle = await createAuthorizationBundle(db, {
+      tenant: tenantId, name: `bucket-portfolio-${randomUUID().slice(0, 8)}`, actorUserId: userId,
+    });
+    await upsertBundleRule(db, {
+      tenant: tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+      resourceType: 'client', action: 'read', templateKey: 'client_portfolio', actorUserId: userId,
+    });
+    await publishBundleRevision(db as any, {
+      tenant: tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: userId,
+    });
+    await createBundleAssignment(db, {
+      tenant: tenantId, bundleId: bundle.bundleId, targetType: 'user', targetId: restrictedUserId,
+      actorUserId: userId,
+    });
+    await setUserClientPortfolio(db, {
+      tenant: tenantId, userId: restrictedUserId, clientIds: [clientIdA],
+    });
+
     mockCurrentUser = {
       user_id: userId,
       tenant: tenantId,
@@ -287,6 +331,11 @@ describe('bucket usage report reads the period-scoped weighted ledger (real DB)'
     if (!db) return;
     const scopedDb = tenantDb(db, tenantId);
     for (const table of [
+      'user_client_portfolios',
+      'authorization_bundle_assignments',
+      'authorization_bundle_rules',
+      'authorization_bundle_revisions',
+      'authorization_bundles',
       'bucket_usage',
       'time_entries',
       'contract_line_bucket_services',
@@ -367,5 +416,64 @@ describe('bucket usage report reads the period-scoped weighted ledger (real DB)'
     expect(rowC.remaining_hours).toBe(0);
     expect(rowC.overage_hours).toBe(0.5);
     expect(rowC.utilization_percentage).toBe(125);
+  });
+
+  it('keeps every other pool when one client has recorded periods that conflict with its cadence', async () => {
+    const scopedDb = tenantDb(db, tenantId);
+    const CONTRACT_D = `Report conflicting contract ${randomUUID().slice(0, 8)}`;
+    const { service_id: serviceId } = await scopedDb.table('service_catalog').first('service_id');
+    const conflicted = await seedContract({
+      scopedDb, contractName: CONTRACT_D, clientName: `report-client-d-${randomUUID().slice(0, 8)}`,
+      serviceId, burnMultiplier: 1, poolMinutes: 600,
+    });
+    // A quarterly client with a line still labelled monthly. The recorded rows
+    // sit on both sides of today, inside the line's month, so neither the
+    // quarter nor the month can be opened and the resolver refuses the pool.
+    const offset = (days: number) => dateOnly(new Date(Date.now() + days * 86_400_000));
+    await scopedDb.table('clients').where({ client_id: conflicted.clientId }).update({ billing_cycle: 'quarterly' });
+    await scopedDb.table('client_contracts').where({ client_id: conflicted.clientId }).update({ start_date: offset(-10) });
+    for (const [from, to] of [[-5, -1], [1, 5]]) {
+      await scopedDb.table('bucket_usage').insert({
+        tenant: tenantId, usage_id: randomUUID(), client_id: conflicted.clientId,
+        contract_line_id: conflicted.contractLineId, service_catalog_id: serviceId, bucket_id: conflicted.bucketId,
+        period_start: offset(from), period_end: offset(to),
+        minutes_used: 60, overage_minutes: 0, rolled_over_minutes: 0,
+      });
+    }
+    await expect(db.transaction((trx) => findOrCreateCurrentBucketUsageRecord(
+      trx, conflicted.clientId, serviceId, new Date().toISOString(), conflicted.contractLineId, tenantId,
+    ))).rejects.toMatchObject({ code: 'BUCKET_USAGE_PERIOD_CONFLICT' });
+
+    const report = await getBucketUsageReport();
+
+    const names = report.map((row: any) => row.contract_name);
+    expect(names).toEqual(expect.arrayContaining([CONTRACT_A, CONTRACT_B, CONTRACT_C]));
+    // Configured allowance only: nothing is inferred for the refused period.
+    expect(report.find((row: any) => row.contract_name === CONTRACT_D)).toMatchObject({ total_hours: 10, used_hours: 0 });
+  });
+
+  it('shows a client-restricted viewer their own pooled rows, and only those', async () => {
+    const unrestricted = mockCurrentUser;
+    mockCurrentUser = { user_id: restrictedUserId, tenant: tenantId, user_type: 'internal' };
+    try {
+      const report = await getBucketUsageReport();
+
+      // Every fixture contract leaves `contracts.owner_client_id` NULL and reaches its client through
+      // `client_contracts` — the ordinary shape for a pooled-hours product. Narrowing a `contracts` root
+      // on `owner_client_id` would drop all of them (`IN` excludes NULL) and the viewer's own pools would
+      // vanish; the report is anchored on the assignment instead, so A's two pools are still here.
+      const rowsA = report.filter((row: any) => row.contract_name === CONTRACT_A);
+      expect(rowsA).toHaveLength(2);
+      expect(rowsA.every((row: any) => row.client_name === CLIENT_A)).toBe(true);
+      const activeA = rowsA.find((row: any) => row.total_hours === 2);
+      expect(activeA.used_hours).toBe(1);
+
+      // And nothing from a client outside the portfolio.
+      expect(report.map((row: any) => row.contract_name)).not.toContain(CONTRACT_B);
+      expect(report.map((row: any) => row.contract_name)).not.toContain(CONTRACT_C);
+      expect(report.map((row: any) => row.client_name)).not.toContain(CLIENT_B);
+    } finally {
+      mockCurrentUser = unrestricted;
+    }
   });
 });

@@ -2,10 +2,12 @@
 
 import { Knex } from 'knex';
 import { getTenantTableScope, parseTableExpression, tenantDb } from '@alga-psa/db';
+import { canonicalCadenceSql, lineBillingCycleSql } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { 
   QueryDefinition, 
   ReportParameters, 
   FilterDefinition, 
+  JoinCondition,
   JoinDefinition,
   OrderDefinition,
   ReportExecutionError 
@@ -49,7 +51,8 @@ export class QueryBuilder {
           // Handle aggregation with specific field(s)
           const aggregationField = this.buildAggregationField(
             queryDef.aggregation,
-            queryDef.fields[0]
+            queryDef.fields[0],
+            queryDef.monthlyRecurringFrequency,
           );
           query = query.select(trx.raw(aggregationField));
         } else {
@@ -138,7 +141,7 @@ export class QueryBuilder {
       const [primaryCondition, ...additionalConditions] = nonTenantConditions;
       const operator = primaryCondition.operator || '=';
 
-      if (operator === '=') {
+      if (operator === '=' && typeof primaryCondition.right === 'string') {
         return tenantDb(trx, tenant).tenantJoin(
           query,
           join.table,
@@ -148,7 +151,7 @@ export class QueryBuilder {
             type: join.type,
             on: (builder) => {
               for (const condition of additionalConditions) {
-                builder.on(condition.left, condition.operator || '=', condition.right);
+                this.applyJoinCondition(builder, condition);
               }
             },
           }
@@ -160,12 +163,17 @@ export class QueryBuilder {
     
     return (query as any)[joinMethod](join.table, (builder: any) => {
       for (const condition of join.on) {
-        const operator = condition.operator || '=';
-        builder.on(condition.left, operator, condition.right);
+        this.applyJoinCondition(builder, condition);
       }
     });
   }
   
+  private static applyJoinCondition(builder: Knex.JoinClause, condition: JoinCondition): void {
+    const operator = condition.operator || '=';
+    if (typeof condition.right === 'boolean') builder.onVal(condition.left, operator, condition.right);
+    else builder.on(condition.left, operator, condition.right);
+  }
+
   /**
    * Get the appropriate Knex join method for the join type
    */
@@ -271,11 +279,44 @@ export class QueryBuilder {
   /**
    * Build aggregation field expression
    */
-  private static buildAggregationField(aggregationType: string, field?: string): string {
-    const targetField = field || '*';
+  private static buildAggregationField(aggregationType: string, field?: string, frequency?: QueryDefinition['monthlyRecurringFrequency']): string {
+    let targetField = field || '*';
 
     if (targetField !== '*') {
       this.assertSafeSqlExpression(targetField, 'aggregation field');
+    }
+
+    if (frequency) {
+      // Only identifiers enter the generated CASE; arbitrary conditional SQL
+      // remains forbidden in configured fields. Keep this a structured query
+      // so client-scope narrowing still applies before aggregation.
+      for (const identifier of [frequency.cadenceOwnerField, frequency.billingFrequencyField, frequency.clientBillingCycleField]) {
+        if (!/^[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*$/.test(identifier)) {
+          throw new ReportExecutionError('Monthly frequency fields must be qualified column names');
+        }
+      }
+      const aliases = frequency.billingProfileAliases;
+      if (Object.values(aliases).some((alias) => !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(alias))) {
+        throw new ReportExecutionError('Billing profile aliases must be plain identifiers');
+      }
+      const clientCadenceCycle = lineBillingCycleSql({ ...aliases, clientCycle: frequency.clientBillingCycleField });
+      const effectiveFrequency = `CASE
+        WHEN COALESCE(${frequency.cadenceOwnerField}, 'client') = 'client'
+          THEN COALESCE(${clientCadenceCycle}, ${frequency.billingFrequencyField})
+        ELSE ${frequency.billingFrequencyField} END`;
+      // Same factors and per-line minor-unit rounding as normalizeToMonthlyCents,
+      // over the same spelling fold as canonicalCadenceName. Folding by hand
+      // here (an '_' to '-' replace) missed `annual` and `semiannually`, which
+      // the contract-cadence materializer does admit to its sweep: those lines
+      // invoice once a year / half-year, contractMonthlyValue divides them by
+      // 12 / 6, and this report counted the full rate as one month's revenue.
+      targetField = `ROUND((${targetField}) * CASE ${canonicalCadenceSql(effectiveFrequency)}
+        WHEN 'weekly' THEN 4.33
+        WHEN 'bi-weekly' THEN 26.0 / 12
+        WHEN 'quarterly' THEN 1.0 / 3
+        WHEN 'semi-annually' THEN 1.0 / 6
+        WHEN 'annually' THEN 1.0 / 12
+        ELSE 1 END)`;
     }
 
     switch (aggregationType) {
@@ -486,9 +527,10 @@ export class QueryBuilder {
     );
   }
 
-  private static isTenantEqualityJoinCondition(condition: { left: string; right: string; operator?: string }): boolean {
+  private static isTenantEqualityJoinCondition(condition: JoinCondition): boolean {
     return (condition.operator || '=') === '='
       && this.isTenantColumn(condition.left)
+      && typeof condition.right === 'string'
       && this.isTenantColumn(condition.right);
   }
 

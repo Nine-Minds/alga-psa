@@ -22,7 +22,9 @@ const GHOST_ACTION = 'inline-flex items-center gap-0.5 text-xs font-semibold tex
  * route to License Management instead. Renders nothing while the server reports the purchase surface
  * closed (kill switch, release flag, price id unset, or not a PSA workspace).
  */
-export default function CoManagedPoolEditor({ showTotals = false, className, refreshVersion = 0, onChanged, explainer, clientsHref }: {
+export default function CoManagedPoolEditor({ showTotals = false, className, refreshVersion = 0, onChanged, explainer, clientsHref, trialSeats = 0 }: {
+  /** Seats in use through the free seat trial: shown beside the totals, never counted in them. */
+  trialSeats?: number;
   showTotals?: boolean; className?: string; refreshVersion?: number; onChanged?: () => Promise<void>;
   /** Shown beside the purchase box before the first purchase (what co-managed IT is, how it works). Account Management omits it. */
   explainer?: React.ReactNode;
@@ -63,18 +65,18 @@ export default function CoManagedPoolEditor({ showTotals = false, className, ref
   if (closed) return null;
 
   const owned = (state?.capacity ?? 0) > 0;
-  const quantityValid = Boolean(state) && Number.isInteger(quantity) && quantity >= (state?.purchase.minimumQuantity ?? 1) && quantity <= 100000;
+  const quantityValid = Boolean(state) && quantity !== undefined && quantity >= (state?.purchase.minimumQuantity ?? 1) && quantity <= 100000;
 
   // What the pool offers right now: the quantity control, or the existing state that replaces it.
   // Each of these has a place in both layouts (the purchase box before seats, the change section after).
   const action = !state || state.selfHosted ? null
     : state.purchase.canResume ? <div className="flex flex-wrap items-center gap-3">
-      <p className="text-sm text-muted-foreground">{t('coManaged.pendingCapacity', { defaultValue: 'A purchase of {{count}} seats is pending.', count: state.purchase.pending?.quantity ?? quantity })}</p>
+      <p className="text-sm text-muted-foreground">{t('coManaged.pendingCapacity', { defaultValue: 'A purchase of {{count}} seats is pending.', count: state.purchase.pending?.quantity ?? quantity ?? 0 })}</p>
       <Button id="co-managed-resume-purchase" disabled={busy} onClick={() => void confirmPurchase(state.purchase.pending?.quantity)}>
         {t('coManaged.resumePurchase')}
       </Button>
     </div> : state.purchase.canPurchase ? <CoManagedPoolQuantity purchased={state.capacity} quantity={quantity} onQuantityChange={setQuantity}
-      min={state.purchase.minimumQuantity} max={100000} busy={busy} price={price} onReview={() => void review(quantity)} />
+      min={state.purchase.minimumQuantity} max={100000} busy={busy} price={price} onReview={() => { if (quantity !== undefined) void review(quantity); }} />
       : reason === 'awaiting_verification' && state.purchase.awaitingVerification ? <div id="co-managed-awaiting-verification" role="status" className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-muted-foreground">{t('coManaged.awaitingVerification', { count: state.purchase.awaitingVerification.quantity,
           defaultValue: 'Your purchase of {{count}} seats is awaiting payment verification. The seats appear here once the payment is confirmed.' })}</p>
@@ -102,7 +104,7 @@ export default function CoManagedPoolEditor({ showTotals = false, className, ref
         ) : state?.purchase.canPurchase && owned ? (
           // Same control and destination as the corner action had; only its words changed.
           <button id="co-managed-review-purchase" type="button" disabled={busy || !quantityValid}
-            onClick={() => void review(quantity)} className={`${GHOST_ACTION} disabled:opacity-50`}>
+            onClick={() => { if (quantity !== undefined) void review(quantity); }} className={`${GHOST_ACTION} disabled:opacity-50`}>
             {t('coManaged.manageBilling')}
             <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
           </button>
@@ -122,7 +124,9 @@ export default function CoManagedPoolEditor({ showTotals = false, className, ref
               <Progress value={state.allocated} max={state.capacity} size="md"
                 aria-label={t('coManaged.usage', { allocated: state.allocated, purchased: state.capacity })} />
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-[rgb(var(--color-text-600))]">
-                <p id="co-managed-free-seats">{state.available > 0 ? t('coManaged.freeToAllocate', { count: state.available }) : t('coManaged.noneFree')}</p>
+                <p id="co-managed-free-seats">{state.available > 0 ? t('coManaged.freeToAllocate', { count: state.available }) : t('coManaged.noneFree')}
+                  {trialSeats > 0 && <span id="co-managed-trial-seats" className="text-[rgb(var(--color-text-500))]">
+                    {' '}{t('coManaged.trialSeatsNote', { total: trialSeats, defaultValue: 'Your free-trial seat is extra and not counted here.' })}</span>}</p>
                 {clientsHref && <Link id="co-managed-clients-link" href={clientsHref} className={GHOST_ACTION}>
                   {t('coManaged.goToClients')}
                   <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -130,7 +134,7 @@ export default function CoManagedPoolEditor({ showTotals = false, className, ref
               </div>
             </div>}
             {action && <section id="co-managed-change-seats" className="space-y-3 border-t border-[rgb(var(--color-border-100))] pt-4">
-              <h3 className="text-base font-semibold text-[rgb(var(--color-text-900))]">{t('coManaged.changeTitle')}</h3>
+              <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))]">{t('coManaged.changeTitle')}</h3>
               {action}
             </section>}
           </>}

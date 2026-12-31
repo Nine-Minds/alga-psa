@@ -34,11 +34,13 @@ import {
   hasRenderablePreviewOutput,
   hasValidPreviewSelectionForSource,
 } from './preview/previewStatus';
+import type { PreviewPipelinePhaseStatus } from './preview/previewSessionState';
 import {
   DEFAULT_PREVIEW_SAMPLE_ID,
   getPreviewSampleScenarioById,
   INVOICE_PREVIEW_SAMPLE_SCENARIOS,
 } from './preview/sampleScenarios';
+import { translateSampleScenario } from './preview/sampleScenarioText';
 import { overlayInvoiceSampleTenant } from './preview/tenantBrandingOverlay';
 import type { TenantParty } from '../../lib/adapters/tenantPartyAdapter';
 
@@ -94,7 +96,8 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
   const activeSampleId = previewState.selectedSampleId ?? DEFAULT_PREVIEW_SAMPLE_ID;
   const activeSample = useMemo(() => getPreviewSampleScenarioById(activeSampleId), [activeSampleId]);
   // Sample scenarios ship a synthetic issuer; show the tenant's real branding so the preview matches
-  // the document a client receives. Existing invoices already carry real branding.
+  // the document a client receives. Existing invoices take the same Settings > Branding logo
+  // from the tenant party the invoice view model already carries; that path does not use this state.
   const [tenantBranding, setTenantBranding] = useState<TenantParty | null>(null);
   const [previewZoomMode, setPreviewZoomMode] = useState<PreviewZoomMode>('fit');
   const [previewScale, setPreviewScale] = useState<number | null>(null);
@@ -162,6 +165,12 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
       return null;
     }
   }, [manualRunNonce, previewData, previewWorkspace]);
+  const statusLabels: Record<PreviewPipelinePhaseStatus, string> = {
+    idle: t('designer.workspace.preview.statuses.idle', { defaultValue: 'Waiting' }),
+    running: t('designer.workspace.preview.statuses.running', { defaultValue: 'Running' }),
+    success: t('designer.workspace.preview.statuses.success', { defaultValue: 'Success' }),
+    error: t('designer.workspace.preview.statuses.error', { defaultValue: 'Error' }),
+  };
   const displayStatuses = derivePreviewPipelineDisplayStatuses({
     statuses: {
       shapeStatus: previewState.shapeStatus,
@@ -229,7 +238,9 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         }
         const mapped = mapDbInvoiceToWasmViewModel(invoice);
         if (!mapped) {
-          throw new Error('Could not map invoice details for preview.');
+          throw new Error(t('designer.workspace.preview.errors.mapInvoice', {
+            defaultValue: 'Could not map invoice details for preview.',
+          }));
         }
         dispatch({ type: 'detail-load-success', payload: mapped });
       })
@@ -237,7 +248,9 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         if (requestId !== detailRequestSequence.current) {
           return;
         }
-        const message = error instanceof Error ? error.message : 'Failed to load invoice details.';
+        const message = error instanceof Error ? error.message : t('designer.workspace.preview.errors.loadInvoice', {
+          defaultValue: 'Failed to load invoice details.',
+        });
         dispatch({ type: 'detail-load-error', error: message });
       });
   }, [previewState.selectedInvoiceId, previewState.sourceKind]);
@@ -279,13 +292,17 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         setAuthoritativePreview(result);
 
         if (result.compile.status === 'error') {
-          dispatch({ type: 'pipeline-phase-error', phase: 'shape', error: result.compile.error ?? 'Shape failed.' });
+          dispatch({ type: 'pipeline-phase-error', phase: 'shape', error: result.compile.error ?? t('designer.workspace.preview.errors.shape', {
+            defaultValue: 'Shape failed.',
+          }) });
         } else if (result.compile.status === 'success') {
           dispatch({ type: 'pipeline-phase-success', phase: 'shape' });
         }
 
         if (result.render.status === 'error') {
-          dispatch({ type: 'pipeline-phase-error', phase: 'render', error: result.render.error ?? 'Render failed.' });
+          dispatch({ type: 'pipeline-phase-error', phase: 'render', error: result.render.error ?? t('designer.workspace.preview.errors.render', {
+            defaultValue: 'Render failed.',
+          }) });
         } else if (result.render.status === 'success') {
           dispatch({ type: 'pipeline-phase-success', phase: 'render' });
         }
@@ -294,7 +311,9 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
           dispatch({
             type: 'pipeline-phase-error',
             phase: 'verify',
-            error: result.verification.error ?? 'Verification failed.',
+            error: result.verification.error ?? t('designer.workspace.preview.errors.verification', {
+              defaultValue: 'Verification failed.',
+            }),
           });
         } else if (result.verification.status === 'pass' || result.verification.status === 'issues') {
           dispatch({ type: 'pipeline-phase-success', phase: 'verify' });
@@ -304,7 +323,9 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         if (requestId !== previewRunSequence.current) {
           return;
         }
-        const message = error instanceof Error ? error.message : 'Preview pipeline failed.';
+        const message = error instanceof Error ? error.message : t('designer.workspace.preview.errors.pipeline', {
+          defaultValue: 'Preview pipeline failed.',
+        });
         setAuthoritativePreview(null);
         dispatch({ type: 'pipeline-phase-error', phase: 'shape', error: message });
       });
@@ -379,7 +400,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
           {previewState.sourceKind === 'sample' ? (
             <div className="space-y-1">
               <label htmlFor="preview-sample-select" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {t('designer.workspace.preview.sampleScenario', { defaultValue: 'Sample Scenario' })}
+                {t('designer.workspace.preview.sampleScenario', { defaultValue: 'Sample scenario' })}
               </label>
               <div className="w-fit">
                 <CustomSelect
@@ -387,7 +408,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                   id="invoice-designer-preview-sample-select"
                   options={INVOICE_PREVIEW_SAMPLE_SCENARIOS.map((scenario) => ({
                     value: scenario.id,
-                    label: scenario.label,
+                    label: translateSampleScenario(t, scenario).label,
                   }))}
                   value={activeSample?.id ?? ''}
                   onValueChange={(value: string) => dispatch({ type: 'set-sample', sampleId: value })}
@@ -396,7 +417,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
               </div>
               {activeSample && (
                 <p className="text-xs text-slate-500" data-automation-id="invoice-designer-preview-sample-description">
-                  {activeSample.description}
+                  {translateSampleScenario(t, activeSample).description}
                 </p>
               )}
             </div>
@@ -417,7 +438,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                 searchPlaceholder={t('designer.workspace.preview.searchInvoicesHint', { defaultValue: 'Search by number or client...' })}
                 emptyMessage={t('designer.workspace.preview.noInvoicesFound', { defaultValue: 'No invoices found.' })}
                 dropdownMode="overlay"
-                label={t('designer.workspace.preview.selectInvoice', { defaultValue: 'Select Invoice' })}
+                label={t('designer.workspace.preview.selectInvoice', { defaultValue: 'Select invoice' })}
               />
             </div>
           )}
@@ -461,14 +482,14 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                 className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase"
                 data-automation-id="invoice-designer-preview-shape-status"
               >
-                {displayStatuses.shapeStatus}
+                {statusLabels[displayStatuses.shapeStatus]}
               </span>
               <span className="font-semibold">{t('designer.workspace.preview.render', { defaultValue: 'Render' })}</span>
               <span
                 className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase"
                 data-automation-id="invoice-designer-preview-render-status"
               >
-                {displayStatuses.renderStatus}
+                {statusLabels[displayStatuses.renderStatus]}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -518,7 +539,9 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
               className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive space-y-1"
               data-automation-id="invoice-designer-preview-shape-error"
             >
-              <p>{authoritativePreview.compile.error ?? 'Shaping failed.'}</p>
+              <p>{authoritativePreview.compile.error ?? t('designer.workspace.preview.errors.shaping', {
+                defaultValue: 'Shaping failed.',
+              })}</p>
               {authoritativePreview.compile.details && (
                 <p className="text-[11px] text-destructive">{authoritativePreview.compile.details}</p>
               )}
@@ -536,7 +559,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                   className="rounded border border-warning/30 bg-warning/10 px-2 py-1 text-warning"
                   data-automation-id="invoice-designer-preview-shape-diagnostic-item"
                 >
-                  <span className="font-semibold uppercase">{diagnostic.severity}</span>{' '}
+                  <span className="font-semibold uppercase">{t(`designer.workspace.preview.severities.${diagnostic.severity}`, { defaultValue: diagnostic.severity })}</span>{' '}
                   <span>{diagnostic.message}</span>
                   {diagnostic.code && <span className="text-amber-700"> [{diagnostic.code}]</span>}
                   {diagnostic.path && <span className="text-amber-700"> path: {diagnostic.path}</span>}

@@ -14,6 +14,7 @@ const saveQuoteDocumentTemplateMock = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@monaco-editor/react', () => ({
@@ -74,6 +75,7 @@ const i18nStubs = vi.hoisted(() => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => i18nStubs.formatters,
   useTranslation: () => i18nStubs.translation,
+  useOptionalI18n: () => null,
 }));
 
 import QuoteDocumentTemplateEditor from './QuoteDocumentTemplateEditor';
@@ -112,7 +114,7 @@ describe('quote layout editor header row', () => {
 
     expect(container.textContent).not.toContain('Layout Details');
     expect(container.textContent).not.toContain('Design the quote layout using the visual editor');
-    expect(container.textContent).not.toContain('Last Updated');
+    expect(container.textContent).not.toContain('Last updated');
     expect(container.textContent).not.toContain('Created:');
   });
 
@@ -170,13 +172,13 @@ describe('quote layout editor header row', () => {
   it('titles an existing layout with its name and follows the name as it is typed', async () => {
     const { container } = await renderEditor();
 
-    expect(container.textContent).toContain('Edit Layout: Standard quote');
+    expect(container.textContent).toContain('Edit layout: Standard quote');
 
     const name = byId<HTMLInputElement>('quote-template-name-input');
     await userEvent.clear(name);
     await userEvent.type(name, 'Renamed quote layout');
 
-    expect(container.textContent).toContain('Edit Layout: Renamed quote layout');
+    expect(container.textContent).toContain('Edit layout: Renamed quote layout');
     expect(container.querySelector('h2')!.className).toContain('truncate');
   });
 
@@ -184,7 +186,7 @@ describe('quote layout editor header row', () => {
     const { container } = render(<QuoteDocumentTemplateEditor templateId={null} />);
     await waitFor(() => expect(byId('quote-template-name-input')).not.toBeNull());
 
-    expect(container.textContent).toContain('New Quote Layout');
+    expect(container.textContent).toContain('New quote layout');
   });
 
   it('keeps the name input in the header, filled and enabled once loaded', async () => {
@@ -202,10 +204,11 @@ describe('quote layout editor header row', () => {
     const version = byId<HTMLInputElement>('quote-template-version-input');
     expect(version.value).toBe('3');
 
-    // A number input hands the component whatever was typed; the clamp is what keeps it legal.
-    for (const typed of ['0', '-4', 'abc']) {
+    // The shared number field applies its bounds when it is left, and takes no minus sign here.
+    for (const [typed, kept] of [['0', '1'], ['abc', '1'], ['2.7', '2'], ['-4', '4']]) {
       fireEvent.change(version, { target: { value: typed } });
-      expect(byId<HTMLInputElement>('quote-template-version-input').value).toBe('1');
+      fireEvent.blur(version);
+      expect(version.value).toBe(kept);
     }
   });
 
@@ -280,7 +283,7 @@ describe('quote layout editor header row', () => {
     await waitFor(() => expect(byId('quote-template-editor-error-alert')).not.toBeNull());
     const alert = byId('quote-template-editor-error-alert');
     expect(alert.textContent).toContain('Template is gone');
-    expect(alert.closest('.p-6')!.contains(byId('quote-template-editor-back'))).toBe(true);
+    expect(alert.closest('.p-card-header')!.contains(byId('quote-template-editor-back'))).toBe(true);
   });
 
   it('pre-fills the name from a standard layout code', async () => {

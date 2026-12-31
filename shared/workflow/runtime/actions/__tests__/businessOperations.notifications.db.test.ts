@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 
 import { createTestDbConnection, createTenant, createUser } from './_dbTestUtils';
 
@@ -15,9 +15,10 @@ vi.mock('../businessOperations/shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../businessOperations/shared')>();
   return {
     ...actual,
-    withTenantTransaction: async (_ctx: any, fn: any) => {
-      if (!runtimeState.db) throw new Error('DB unavailable for test runtime state');
-      return runtimeState.db.transaction(async (trx) => {
+    withTenantTransaction: async (ctx: any, fn: any) => {
+      const conn = ctx?.knex ?? runtimeState.db;
+      if (!conn) throw new Error('DB unavailable for test runtime state');
+      return withTransaction(conn, async (trx) => {
         await trx.raw(`select set_config('app.current_tenant', ?, true)`, [runtimeState.tenantId]);
         return fn({ tenantId: runtimeState.tenantId, actorUserId: runtimeState.actorUserId, trx });
       });
@@ -27,12 +28,24 @@ vi.mock('../businessOperations/shared', async (importOriginal) => {
 });
 
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
+import {
+  registerWorkflowInAppNotificationDispatcher,
+  resetWorkflowInAppNotificationDispatcher,
+} from '../../registries/workflowNotificationRegistry';
 import { registerNotificationActions } from '../businessOperations/notifications';
 
-async function sendInApp(recipients: Record<string, unknown>) {
+async function sendInApp(
+  recipients: Record<string, unknown>,
+  options?: { knex?: Knex; link?: string },
+) {
   const action = getActionRegistryV2().get('notifications.send_in_app', 1);
   if (!action) throw new Error('Missing notifications.send_in_app@1');
-  const parsed = action.inputSchema.parse({ recipients, title: 'Hi', body: 'Body' });
+  const parsed = action.inputSchema.parse({
+    recipients,
+    title: 'Hi',
+    body: 'Body',
+    ...(options?.link ? { link: options.link } : {}),
+  });
   return action.handler(parsed, {
     runId: uuidv4(),
     stepPath: 'steps.notify',
@@ -41,6 +54,7 @@ async function sendInApp(recipients: Record<string, unknown>) {
     nowIso: () => new Date().toISOString(),
     env: {},
     tenantId: runtimeState.tenantId,
+    ...(options?.knex ? { knex: options.knex } : {}),
   } as any) as Promise<{ notification_ids: string[]; delivered_count: number }>;
 }
 
@@ -64,8 +78,13 @@ describe('notifications.send_in_app recipients (DB-backed)', () => {
   });
 
   beforeEach(async () => {
+    resetWorkflowInAppNotificationDispatcher();
     runtimeState.tenantId = await createTenant(db, 'Notification Test Tenant');
     runtimeState.actorUserId = await createUser(db, runtimeState.tenantId);
+  });
+
+  afterEach(() => {
+    resetWorkflowInAppNotificationDispatcher();
   });
 
   it('T15: user_ids, role_ids and role_names create the same rows as before, including inactive and client users', async () => {
@@ -103,5 +122,41 @@ describe('notifications.send_in_app recipients (DB-backed)', () => {
       details: { missing_user_ids: [missing] },
     });
     await expect(sendInApp({})).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
+  it('T003: dispatches registered post-commit hook with persisted rows after commit and never on rollback', async () => {
+    const tid = runtimeState.tenantId;
+    const recipient = await createUser(db, tid);
+    const dispatched: Array<{ internal_notification_id: string; priority: string; template_name: string }> = [];
+    registerWorkflowInAppNotificationDispatcher(async (notification) => {
+      dispatched.push({
+        internal_notification_id: notification.internal_notification_id,
+        priority: notification.priority,
+        template_name: notification.template_name,
+      });
+    });
+
+    const committed = await sendInApp({ user_ids: [recipient] });
+    expect(committed.delivered_count).toBe(1);
+    expect(dispatched).toEqual([
+      {
+        internal_notification_id: committed.notification_ids[0],
+        priority: 'normal',
+        template_name: 'workflow-custom',
+      },
+    ]);
+
+    dispatched.length = 0;
+    let rolledBackIds: string[] = [];
+    await expect(
+      withTransaction(db, async (trx) => {
+        const res = await sendInApp({ user_ids: [recipient] }, { knex: trx });
+        rolledBackIds = res.notification_ids;
+        throw new Error('force rollback');
+      }),
+    ).rejects.toThrow('force rollback');
+
+    expect(dispatched).toHaveLength(0);
+    expect(await recipientsOf(db, rolledBackIds)).toEqual([]);
   });
 });

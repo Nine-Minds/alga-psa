@@ -76,7 +76,7 @@ export class ImageDocumentHandler extends BaseDocumentHandler {
         return { 
           success: true, 
           previewImage: base64Image, 
-          content: `Image File (${metadata.original_name || 'image'})` 
+          content: `Image file (${metadata.original_name || 'image'})`
         };
       } catch (imageError) {
         console.error('Image processing error:', imageError);

@@ -3,10 +3,12 @@
 import React, { useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
-import { Plus, Trash2, Edit2, Check, X, GripVertical, Layers, Calculator } from 'lucide-react';
+import { Trash2, Edit2, Check, X, GripVertical, Layers, Calculator } from 'lucide-react';
 import type { TemplatePhase, TemplateWizardData } from '../../../types/templateWizard';
 import { useTranslation } from 'react-i18next';
 
@@ -133,7 +135,7 @@ export function TemplatePhasesStep({
     <div className="space-y-6">
       <div className="space-y-2">
         <h3 className="text-lg font-semibold">
-          {t('templates.wizard.phases.title', 'Project Phases')}
+          {t('templates.wizard.phases.title', 'Project phases')}
         </h3>
         <p className="text-sm text-gray-600">
           {t('templates.wizard.phases.intro', 'Break down your project into phases. Each phase can have its own tasks and timeline.')}
@@ -147,10 +149,7 @@ export function TemplatePhasesStep({
             <p className="text-gray-600 mb-4">
               {t('templates.wizard.phases.empty', 'No phases added yet')}
             </p>
-            <Button id="add-first-phase" onClick={addPhase}>
-              <Plus className="w-4 h-4 mr-2" />
-              {t('templates.wizard.phases.addFirstPhase', 'Add First Phase')}
-            </Button>
+            <CreateButton id="add-first-phase" onClick={addPhase} label={t('projectPhases.addPhase', 'Add phase')} />
           </div>
         ) : (
           <>
@@ -170,7 +169,7 @@ export function TemplatePhasesStep({
                   {editingPhaseId === phase.temp_id ? (
                     <div className="space-y-3">
                       <div>
-                        <Label>{t('templates.wizard.phases.phaseName', 'Phase Name *')}</Label>
+                        <Label>{t('templates.wizard.phases.phaseName', 'Phase name *')}</Label>
                         <Input
                           value={phase.phase_name}
                           onChange={(e) =>
@@ -196,30 +195,21 @@ export function TemplatePhasesStep({
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <Label>{t('templates.wizard.phases.duration', 'Duration (days)')}</Label>
-                          <Input
-                            type="number"
-                            min="0"
-                            value={phase.duration_days || ''}
-                            onChange={(e) =>
-                              updatePhase(phase.temp_id, {
-                                duration_days: e.target.value ? parseInt(e.target.value) : undefined,
-                              })
-                            }
-                            placeholder={t('templates.wizard.phases.optionalPlaceholder', 'Optional')}
+                          <NumericInput
+                            maxDecimals={0}
+                            min={0}
+                            value={phase.duration_days}
+                            onChange={(duration_days) => updatePhase(phase.temp_id, { duration_days })}
                           />
                         </div>
 
                         <div>
-                          <Label>{t('templates.wizard.phases.startOffset', 'Start Offset (days)')}</Label>
-                          <Input
-                            type="number"
-                            min="0"
+                          <Label>{t('templates.wizard.phases.startOffset', 'Start offset (days)')}</Label>
+                          <NumericInput
+                            maxDecimals={0}
+                            min={0}
                             value={phase.start_offset_days}
-                            onChange={(e) =>
-                              updatePhase(phase.temp_id, {
-                                start_offset_days: parseInt(e.target.value) || 0,
-                              })
-                            }
+                            onChange={(value) => updatePhase(phase.temp_id, { start_offset_days: value ?? 0 })}
                           />
                           <p className="text-xs text-gray-500 mt-1">
                             {t('templates.wizard.phases.daysAfterProjectStart', 'Days after project start')}
@@ -339,15 +329,13 @@ export function TemplatePhasesStep({
                 </div>
               ))}
 
-            <Button
+            <CreateButton
               id="add-phase"
               variant="outline"
               onClick={addPhase}
               className="w-full"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {t('projectPhases.addPhase', 'Add Phase')}
-            </Button>
+              label={t('projectPhases.addPhase', 'Add phase')}
+            />
           </>
         )}
       </div>
@@ -391,22 +379,22 @@ export function TemplatePhasesStep({
             className="text-gray-600"
           >
             <Calculator className="w-4 h-4 mr-1" />
-            {t('templates.wizard.phases.recalculateOffsets', 'Recalculate Offsets')}
+            {t('templates.wizard.phases.recalculateOffsets', 'Recalculate offsets')}
           </Button>
         </div>
       )}
 
       <Alert variant="info">
-        <AlertTitle>{t('templates.wizard.phases.aboutTimingTitle', 'About Phase Timing')}</AlertTitle>
+        <AlertTitle>{t('templates.wizard.phases.aboutTimingTitle', 'About phase timing')}</AlertTitle>
         <AlertDescription>
-          <strong>{t('templates.wizard.phases.startOffsetLabel', 'Start Offset')}:</strong>{' '}
+          <strong>{t('templates.wizard.phases.startOffsetLabel', 'Start offset')}:</strong>{' '}
           {t('templates.wizard.phases.aboutTimingStartOffset', 'Days after the project start date when this phase begins. New phases auto-calculate their offset based on preceding phases.')}
           <br />
           <strong>{t('templates.wizard.phases.durationLabel', 'Duration')}:</strong>{' '}
           {t('templates.wizard.phases.aboutTimingDuration', `How long this phase typically takes. Used to calculate the next phase's offset.`)}
           <br />
           <strong>{t('templates.wizard.phases.tipLabel', 'Tip')}:</strong>{' '}
-          {t('templates.wizard.phases.aboutTimingTip', 'After reordering phases, use "Recalculate Offsets" to update timing based on the new order.')}
+          {t('templates.wizard.phases.aboutTimingTip', 'After reordering phases, use "Recalculate offsets" to update timing based on the new order.')}
         </AlertDescription>
       </Alert>
     </div>

@@ -26,7 +26,7 @@ import {
   isRawMarkdownInProsemirror,
   convertRawMarkdownProsemirror,
 } from '../lib/blockContentFormat';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
 import { useRegisterUnsavedChanges } from '@alga-psa/ui/context';
 import {
@@ -300,17 +300,15 @@ export function DocumentEditor({
   return (
     <Card className="p-4">
       {!hideSaveButton && (
-        <div className="mb-4 flex justify-end">
-          <Button
-            id="save-document-button"
-            onClick={handleSave}
-            disabled={isLoading || isSaving}
-          >
-            {isSaving
-              ? t('actions.saving', { defaultValue: 'Saving...' })
-              : t('actions.save', { defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="document-editor"
+          saveId="save-document-button"
+          mode="edit"
+          isSaving={isSaving}
+          saveDisabled={isLoading}
+          onSave={handleSave}
+          className="mb-4"
+        />
       )}
 
       {isLoading ? (

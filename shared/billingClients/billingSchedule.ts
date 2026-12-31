@@ -8,6 +8,7 @@ import {
   getNextBillingBoundaryAfter,
   normalizeAnchorSettingsForCycle,
   validateAnchorSettingsForCycle,
+  withBillingCycle,
   type BillingCycleAnchorSettingsInput,
   type NormalizedBillingCycleAnchorSettings
 } from './billingCycleAnchors';
@@ -16,6 +17,7 @@ import {
   CLIENT_CADENCE_SCHEDULE_CONTEXT,
   type ClientCadenceScheduleContext,
 } from './clientCadenceScheduleContext';
+import { loadLineCycleOverrides } from './billingProfileCadence';
 import { ensureClientBillingSettingsRow } from './billingSettings';
 import { loadBilledClientCadenceRecurringPeriods } from './billedClientCadenceRecurringPeriods';
 import type { HistoricalBillingCycleBoundary } from './clientCadenceServicePeriods';
@@ -85,6 +87,21 @@ export async function getClientBillingCycleAnchor(
   };
 }
 
+/** The schedule one client-cadence line bills on: the client's, on its billing profile's cycle. */
+export async function getLineBillingCycleAnchor(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  contractLineId: string,
+): Promise<ClientBillingCycleAnchorConfig> {
+  const schedule = await getClientBillingCycleAnchor(knexOrTrx, tenant, clientId);
+  const overrides = await loadLineCycleOverrides(knexOrTrx, tenant, {
+    clientIds: [clientId],
+    contractLineIds: [contractLineId],
+  });
+  return withBillingCycle(schedule, overrides.get(contractLineId));
+}
+
 /**
  * The client's billed cycle windows, in the shape they were actually billed.
  * After a cycle change older windows keep their old shape and only windows from
@@ -101,13 +118,21 @@ export async function getClientBillingCycleAnchor(
  * overlapping pair, so ledger precedence is enforced here by dropping
  * overlapping table rows rather than by relying on sort order.
  * Shaped for `generateClientCadenceServicePeriods({ historicalCycles })`.
+ *
+ * Billing profiles can put a client's lines on different cycles, whose windows
+ * overlap. The history is the one of the lines that bill on `billingCycle`, the
+ * client's own cycle by default; the table rows only ever describe that one.
  */
 export async function loadClientBillingCycleHistory(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
-  clientId: string
+  clientId: string,
+  billingCycle?: BillingCycleType
 ): Promise<HistoricalBillingCycleBoundary[]> {
-  const [ledgerRows, tableRows] = await Promise.all([
+  const clientBillingCycle = (await getClientBillingCycleAnchor(knexOrTrx, tenant, clientId)).billingCycle;
+  const cycle = billingCycle ?? clientBillingCycle;
+  const cycleOverrides = await loadLineCycleOverrides(knexOrTrx, tenant, { clientIds: [clientId] });
+  const [billedRows, tableRows] = await Promise.all([
     loadBilledClientCadenceRecurringPeriods(knexOrTrx, { tenant, clientId }),
     tenantDb(knexOrTrx, tenant)
       .table('client_billing_cycles')
@@ -117,6 +142,8 @@ export async function loadClientBillingCycleHistory(
       .select('billing_cycle_id', 'period_start_date', 'period_end_date'),
   ]);
 
+  const ledgerRows = billedRows.filter((row) =>
+    (cycleOverrides.get(row.contract_line_id) ?? clientBillingCycle) === cycle);
   const ledger = new Map<string, HistoricalBillingCycleBoundary>();
   for (const row of ledgerRows) {
     if (row.invoice_window_start == null || row.invoice_window_end == null) {
@@ -136,7 +163,7 @@ export async function loadClientBillingCycleHistory(
       (window) => start.slice(0, 10) < window.end.slice(0, 10) && window.start.slice(0, 10) < end.slice(0, 10)
     );
 
-  const tableWindows: HistoricalBillingCycleBoundary[] = tableRows
+  const tableWindows: HistoricalBillingCycleBoundary[] = (cycle === clientBillingCycle ? tableRows : [])
     .map((row: any) => ({
       start: normalizeDbIsoUtcMidnight(row.period_start_date),
       end: normalizeDbIsoUtcMidnight(row.period_end_date),
@@ -215,10 +242,22 @@ async function updateInTransaction(
     return;
   }
 
+  await retireUninvoicedBillingCycles(trx, tenant, input.clientId);
+}
+
+/** Deactivate the windows after the last invoiced one, so they are recreated on the current cycle. */
+export async function retireUninvoicedBillingCycles(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  billingProfileId?: string,
+): Promise<void> {
+  const db = tenantDb(trx, tenant);
   const lastInvoicedQuery = db.table('client_billing_cycles as cbc');
   db.tenantJoin(lastInvoicedQuery, 'invoices as i', 'i.billing_cycle_id', 'cbc.billing_cycle_id');
+  if (billingProfileId) lastInvoicedQuery.where('cbc.billing_profile_id', billingProfileId);
   const lastInvoiced = await lastInvoicedQuery
-    .andWhere('cbc.client_id', input.clientId)
+    .andWhere('cbc.client_id', clientId)
     .orderBy('cbc.period_end_date', 'desc')
     .first()
     .select({ period_end_date: 'cbc.period_end_date' });
@@ -226,7 +265,7 @@ async function updateInTransaction(
   const cutoverStart: ISO8601String | null = lastInvoiced?.period_end_date ? normalizeDbIsoUtcMidnight(lastInvoiced.period_end_date) : null;
 
   const nonInvoicedCycleQuery = db.table('client_billing_cycles')
-    .where({ client_id: input.clientId, is_active: true })
+    .where({ client_id: clientId, is_active: true, ...(billingProfileId ? { billing_profile_id: billingProfileId } : {}) })
     .whereNotExists(
       db.subquery('invoices')
         .select(trx.raw('1'))

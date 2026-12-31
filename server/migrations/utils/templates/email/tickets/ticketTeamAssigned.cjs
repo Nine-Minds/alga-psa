@@ -6,6 +6,7 @@
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const { htmlBodyCopy } = require('../../_shared/descriptionHtmlOverride.cjs');
 const {
   BADGE_BG,
   BRAND_DARK,
@@ -26,6 +27,7 @@ const SUBJECTS = {
   it: 'Team assegnato al suo ticket • {{ticket.title}}',
   pl: 'Zespół przypisany do Twojego zgłoszenia • {{ticket.title}}',
   pt: 'Equipe atribuída ao seu ticket • {{ticket.title}}',
+  af: 'Span aan u ondersteuningskaartjie toegewys • {{ticket.title}}',
   sv: 'Team tilldelat till ditt ärende • {{ticket.title}}',
 };
 
@@ -215,6 +217,29 @@ const COPY = {
     textDescription: 'Descrição',
     textView: 'Ver ticket',
   },
+  af: {
+    headerLabel: 'Span toegewys',
+    intro: 'Die span <strong>{{ticket.teamName}}</strong> is aan u ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> toegewys. Ons span ondersoek u versoek en sal binnekort antwoord.',
+    badgePrefix: 'Ondersteuningskaartjie #',
+    priority: 'Prioriteit',
+    status: 'Status',
+    team: 'Toegewysde span',
+    assignedBy: 'Toegewys deur',
+    requester: 'Versoeker',
+    board: 'Bord',
+    category: 'Kategorie',
+    location: 'Ligging',
+    descriptionLabel: 'Beskrywing',
+    descriptionVar: '{{{ticket.description}}}',
+    viewButton: 'Bekyk ondersteuningskaartjie',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+    textHeader: 'Span aan u ondersteuningskaartjie toegewys',
+    textTeam: 'Toegewysde span',
+    textAssignedBy: 'Toegewys deur',
+    textRequester: 'Versoeker',
+    textDescription: 'Beskrywing',
+    textView: 'Bekyk ondersteuningskaartjie',
+  },
   sv: {
     headerLabel: 'Team tilldelat',
     intro: 'Teamet <strong>{{ticket.teamName}}</strong> har tilldelats ditt ärende för <strong>{{ticket.clientName}}</strong>. Vårt team granskar din förfrågan och svarar inom kort.',
@@ -324,7 +349,7 @@ function getTemplate() {
         headerLabel: copy.headerLabel,
         headerTitle: '{{ticket.title}}',
         headerMeta: '{{ticket.metaLine}}',
-        bodyHtml: buildBodyHtml(copy),
+        bodyHtml: buildBodyHtml(htmlBodyCopy(copy)),
         footerText: copy.footer,
       }),
       textContent: buildText(copy),

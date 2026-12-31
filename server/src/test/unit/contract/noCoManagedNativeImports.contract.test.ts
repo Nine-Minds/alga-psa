@@ -25,8 +25,10 @@ const OWNERSHIP = [
   String.raw`\{ by: 'parent', chain: ${OWNERSHIP_CHAIN} \}`,
   String.raw`\{ by: 'alternatives', parents: \[${OWNERSHIP_CHAIN}(, ${OWNERSHIP_CHAIN})+\] \}`,
 ].join('|');
+// The table name may carry a domain prefix (`entra_legacy_co_managed_seat_reviews`, S12): it is still
+// a bare literal naming a table, and the rest of the line must still be exactly a registration.
 const TABLE_REGISTRATION = new RegExp(
-  String.raw`^[^:]+:\d+:\s*(\{ table: )?'co_manage(d|ment)_[a-z_]+'(, deletion: 'ordered'(, clientKeyed: (${OWNERSHIP}))? \},?|,)\s*$`);
+  String.raw`^[^:]+:\d+:\s*(\{ table: )?'([a-z]+_)*co_manage(d|ment)_[a-z_]+'(, deletion: 'ordered'(, clientKeyed: (${OWNERSHIP}))? \},?|,)\s*$`);
 const isTableRegistration = (line: string) => TABLE_REGISTRATION.test(line);
 
 // The Temporal worker's provisioning slice is co-managed by definition: it runs the sponsor's
@@ -40,6 +42,20 @@ function workerCarveOuts(): string[] {
     ':!ee/temporal-workflows/src/__tests__/integration/**',
   ];
 }
+
+describe('co-managed table registration lines', () => {
+  it('accepts bare registrations, including domain-prefixed table names', () => {
+    expect(isTableRegistration("packages/db/src/lib/tenantTableManifest.ts:1:  { table: 'co_managed_seat_arrangements', deletion: 'ordered' },")).toBe(true);
+    expect(isTableRegistration("packages/db/src/lib/tenantTableManifest.ts:2:  { table: 'entra_legacy_co_managed_seat_reviews', deletion: 'ordered' },")).toBe(true);
+    expect(isTableRegistration("ee/temporal-workflows/src/activities/tenant-deletion-activities.ts:3:  'entra_legacy_co_managed_seat_reviews',")).toBe(true);
+  });
+
+  it('still rejects product probes and logic that mention co-managed', () => {
+    expect(isTableRegistration("packages/db/src/lib/tenantTableManifest.ts:4:  if (productCode === 'co_managed_seat') return;")).toBe(false);
+    expect(isTableRegistration("ee/temporal-workflows/src/activities/x.ts:5:  await knex('entra_legacy_co_managed_seat_reviews').del();")).toBe(false);
+    expect(isTableRegistration("packages/db/src/lib/tenantTableManifest.ts:6:  { table: 'tickets', deletion: 'ordered' }, // co_managed")).toBe(false);
+  });
+});
 
 describe('native files stay free of co-managed coupling', () => {
   // Test files assert the absence; registry defaults and manifest must not mention it.

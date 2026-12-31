@@ -1,11 +1,13 @@
-export type ServiceRequestExecutionStatus = 'pending' | 'succeeded' | 'failed';
+export type ServiceRequestExecutionStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled';
 
-export type ServiceRequestStatusTone = 'success' | 'error' | 'warning';
+/** Each tone is a Badge variant, so the caller renders it without a second mapping. */
+export type ServiceRequestStatusTone = 'success' | 'error' | 'warning' | 'default-muted';
 
 export interface ServiceRequestStatusLabels {
   pending: string;
   succeeded: string;
   failed: string;
+  cancelled: string;
 }
 
 /**
@@ -14,14 +16,18 @@ export interface ServiceRequestStatusLabels {
  * Unknown values fall back to the pending presentation.
  */
 export function getSubmissionStatusPresentation(
-  status: ServiceRequestExecutionStatus,
+  status: ServiceRequestExecutionStatus | null | undefined,
   labels: ServiceRequestStatusLabels
-): { tone: ServiceRequestStatusTone; label: string } {
+): { tone: ServiceRequestStatusTone; label: string } | null {
+  if (status == null) return null;
   switch (status) {
     case 'succeeded':
       return { tone: 'success', label: labels.succeeded };
     case 'failed':
       return { tone: 'error', label: labels.failed };
+    // A request that was retired, not one that went wrong: neutral, never alarming.
+    case 'cancelled':
+      return { tone: 'default-muted', label: labels.cancelled };
     default:
       return { tone: 'warning', label: labels.pending };
   }

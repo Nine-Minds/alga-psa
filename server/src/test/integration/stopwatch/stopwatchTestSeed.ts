@@ -3,6 +3,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
 import { createClient, createUser } from '../../../../test-utils/testDataFactory';
+import { grantPermissions } from '../../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
+
+export { grantPermissions };
 
 /** Shared seed helpers for the stopwatch integration tests (real DB). */
 
@@ -17,51 +20,6 @@ export async function createStopwatchUser(db: Knex, tenant: string, label: strin
   await grantPermissions(db, tenant, userId, ['create', 'update', 'read'].map((action) => ({ resource: 'time_entry', action })));
   await grantPermissions(db, tenant, userId, [{ resource: 'ticket', action: 'read' }]);
   return userId;
-}
-
-export async function grantPermissions(
-  connection: Knex,
-  tenant: string,
-  userId: string,
-  perms: Array<{ resource: string; action: string }>,
-) {
-  const scopedDb = tenantDb(connection, tenant);
-  const roleId = uuidv4();
-  await scopedDb.table('roles').insert({
-    tenant,
-    role_id: roleId,
-    role_name: `Stopwatch test role ${uuidv4().slice(0, 8)}`,
-    description: 'Test role for stopwatch integration',
-    msp: true,
-    client: false,
-    created_at: connection.fn.now(),
-    updated_at: connection.fn.now(),
-  });
-  for (const perm of perms) {
-    const existing = await scopedDb.table('permissions')
-      .where({ resource: perm.resource, action: perm.action })
-      .first('permission_id');
-    const permissionId = existing?.permission_id ?? uuidv4();
-    if (!existing) {
-      await scopedDb.table('permissions').insert({
-        tenant,
-        permission_id: permissionId,
-        resource: perm.resource,
-        action: perm.action,
-        msp: true,
-        client: false,
-        created_at: connection.fn.now(),
-      });
-    }
-    await scopedDb.table('role_permissions')
-      .insert({ tenant, role_id: roleId, permission_id: permissionId, created_at: connection.fn.now() })
-      .onConflict(['tenant', 'role_id', 'permission_id'])
-      .ignore();
-  }
-  await scopedDb.table('user_roles')
-    .insert({ tenant, user_id: userId, role_id: roleId, created_at: connection.fn.now() })
-    .onConflict(['tenant', 'user_id', 'role_id'])
-    .ignore();
 }
 
 export async function createBoard(db: Knex, tenant: string, enableLiveTicketTimer: boolean | undefined): Promise<string> {

@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput, formatNumericValue, parseNumericValue } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyPicker } from '@alga-psa/ui/components/CurrencyPicker';
@@ -11,7 +12,7 @@ import { changeTaxCapCurrency, type TaxCapDraft, type TaxCapValue } from './taxC
 
 export function TaxCapReadout({ rate, compact = false }: { rate: TaxCapValue & { is_composite?: boolean }; compact?: boolean }) {
   const { t, i18n } = useTranslation('msp/service-catalog');
-  return <div className="space-y-1">
+  return <div className="space-y-help">
     <span>{rate.cap_amount == null ? t('taxRates.cap.noCap') : rate.currency_code
       ? formatExactCurrencyFromMinorUnits(rate.cap_amount, rate.currency_code, i18n.language)
       : t('taxRates.cap.legacy', { amount: String(rate.cap_amount) })}</span>
@@ -30,6 +31,21 @@ export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
   const legacy = draft.original.cap_amount != null && !draft.original.currency_code && !draft.touched;
   const currencyOptions = [{ value: 'all', label: t('taxRates.cap.universal') },
     ...supportedCurrencyCodes().map(value => ({ value, label: value }))];
+  const amount = parseNumericValue(draft.text, i18n.language);
+  const amountField = {
+    id: 'tax-rate-cap-field',
+    value: Number.isNaN(amount) ? undefined : amount,
+    disabled: disabled || legacy,
+    'aria-invalid': Boolean(error),
+    'aria-describedby': 'tax-rate-cap-hint tax-rate-cap-error',
+    // Kept as text in the reader's own notation: saving parses it exactly and refuses extra decimals.
+    onChange: (value: number | undefined) => onChange({
+      ...draft,
+      text: value === undefined ? '' : formatNumericValue(value, i18n.language, 20),
+      touched: true,
+      needsReentry: false,
+    }),
+  };
   return <div className="space-y-3">
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div role="group" aria-describedby="tax-rate-cap-error" aria-invalid={Boolean(error && !draft.currency)}>
@@ -39,9 +55,9 @@ export function TaxCapFields({ draft, onChange, error, composite, disabled }: {
       </div>
       <div>
         <Label htmlFor="tax-rate-cap-field">{draft.currency ? t('taxRates.cap.label', { currencyCode: draft.currency }) : t('taxRates.cap.title')} <span className="font-normal text-muted-foreground">{t('taxRates.cap.optional')}</span></Label>
-        <Input id="tax-rate-cap-field" type="text" inputMode="decimal" value={draft.text} disabled={disabled || legacy}
-          aria-invalid={Boolean(error)} aria-describedby="tax-rate-cap-hint tax-rate-cap-error"
-          onChange={event => onChange({ ...draft, text: event.target.value, touched: true, needsReentry: false })} />
+        {draft.currency
+          ? <CurrencyInput {...amountField} currencyCode={draft.currency} />
+          : <NumericInput {...amountField} maxDecimals={20} />}
       </div>
     </div>
     {draft.currency && <p className="text-sm text-muted-foreground">{t('taxRates.cap.applicability', { currencyCode: draft.currency })}</p>}

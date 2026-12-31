@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { registerAfterCommit, tenantDb, withKnexTransaction } from '@alga-psa/db';
 import { CoManagedAdmissionError } from '@alga-psa/licensing';
 import {
   admitInternalUserSeat,
@@ -7,6 +7,7 @@ import {
   isInternalUserLicenseLimitRejected,
   lockInternalUserSeats,
 } from '@alga-psa/users/lib/internalUserLicenseGuard';
+import { deleteMcpWebhooksForOwner } from 'server/src/lib/webhooks/ownerLifecycle';
 
 import {
   normalizeEmail,
@@ -137,7 +138,7 @@ export class ScimProvisioningService {
   }
 
   async createUser(input: NormalizedScimUser): Promise<Record<string, unknown>> {
-    const result = await this.knex.transaction(async (trx): Promise<ProvisionResult> => {
+    const result = await withKnexTransaction(this.knex, async (trx): Promise<ProvisionResult> => {
       const existing = await this.findLinkByExternalId(trx, input.externalId);
 
       if (existing) {
@@ -234,7 +235,7 @@ export class ScimProvisioningService {
   }
 
   async replaceUser(linkId: string, input: NormalizedScimUser): Promise<Record<string, unknown>> {
-    return this.knex.transaction(async (trx) => {
+    return withKnexTransaction(this.knex, async (trx) => {
       const link = await this.requireLockedLink(trx, linkId);
       if (link.external_id !== input.externalId) {
         throw new ScimError(409, 'externalId is immutable after linking.', 'mutability');
@@ -249,7 +250,7 @@ export class ScimProvisioningService {
     linkId: string,
     operations: ScimPatchOperation[]
   ): Promise<Record<string, unknown>> {
-    return this.knex.transaction(async (trx) => {
+    return withKnexTransaction(this.knex, async (trx) => {
       const link = await this.requireLockedLink(trx, linkId);
       const next = this.applyPatchOperations(link, operations);
       const updated = await this.applyLifecycle(trx, link, next, 'patch');
@@ -258,7 +259,7 @@ export class ScimProvisioningService {
   }
 
   async deleteUser(linkId: string): Promise<void> {
-    await this.knex.transaction(async (trx) => {
+    await withKnexTransaction(this.knex, async (trx) => {
       const link = await this.requireLockedLink(trx, linkId, true);
       if (link.link_state === 'unlinked') {
         throw new ScimError(404, 'The SCIM user resource was not found.');
@@ -452,6 +453,9 @@ export class ScimProvisioningService {
           is_inactive: true,
           updated_at: trx.fn.now(),
         });
+        registerAfterCommit(trx, async () => {
+          await deleteMcpWebhooksForOwner(this.connection.tenant, { ownerUserId: link.user_id });
+        }, `MCP subscription cleanup user=${link.user_id}`);
         lifecycleOperation = link.scim_inactive_at ? operation : 'deactivate';
         scimInactiveAt = scimInactiveAt ?? new Date();
       } else if (!link.scim_inactive_at) {
@@ -471,12 +475,16 @@ export class ScimProvisioningService {
         });
     } else if (link.scim_inactive_at) {
       if (user.is_inactive) {
-        // The one admission primitive, so a directory-provisioned seat technician is admitted
-        // against the arrangement's allocation like every other reactivation.
+        // Use the shared admission primitive so seat technicians are checked against
+        // their arrangement allocation, while ordinary users follow tenant limits.
         const licenseCheck = await admitInternalUserSeat(trx, this.connection.tenant, {
-          email: user.email, kind: 'user', existingUserId: link.user_id,
-        }).catch((error) => {
-          if (error instanceof CoManagedAdmissionError) throw new ScimError(409, error.message);
+          email: user.email ?? user.username,
+          kind: 'user',
+          existingUserId: user.user_id,
+        }).catch((error: unknown) => {
+          if (error instanceof CoManagedAdmissionError) {
+            throw new ScimError(409, error.message);
+          }
           throw error;
         });
         if (isInternalUserLicenseLimitRejected(licenseCheck)) {
@@ -736,7 +744,7 @@ export function scimSchemas(baseUrl: string): Record<string, unknown> {
         attributes: [
           { name: 'userName', type: 'string', multiValued: false, required: true, caseExact: false, mutability: 'readWrite', returned: 'default', uniqueness: 'none' },
           { name: 'externalId', type: 'string', multiValued: false, required: true, caseExact: true, mutability: 'immutable', returned: 'default', uniqueness: 'server' },
-          { name: 'active', type: 'boolean', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },
+          { name: 'active', type: 'boolean', multiValued: false, required: true, mutability: 'readWrite', returned: 'default' },
           { name: 'displayName', type: 'string', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },
           { name: 'title', type: 'string', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },
           { name: 'name', type: 'complex', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },

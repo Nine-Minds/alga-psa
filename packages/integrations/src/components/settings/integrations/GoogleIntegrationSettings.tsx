@@ -6,13 +6,18 @@
 'use client';
 
 import React from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import {
+  SettingsField,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import {
@@ -116,17 +121,58 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
   };
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-2">
-              <CardTitle>{t('integrations.google.settings.title', { defaultValue: 'Google' })}</CardTitle>
-              <CardDescription>
-                {t('integrations.google.settings.description', { defaultValue: "Enter your company's Google OAuth app credentials for staff sign-in, Gmail inbound email, and Google Calendar." })}
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+    <SettingsSections>
+      <SettingsSection
+        title={t('integrations.setup.connection', { defaultValue: 'Connection' })}
+        description={t('integrations.google.settings.description', { defaultValue: "Enter your company's Google OAuth app credentials for staff sign-in, Gmail inbound email, and Google Calendar." })}
+      >
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {loading ? (
+          <div className="text-sm text-muted-foreground">{t('integrations.google.settings.loading', { defaultValue: 'Loading…' })}</div>
+        ) : (
+          <>
+            <SettingsField
+              label={t('integrations.google.settings.fields.projectIdLabel', { defaultValue: 'Google Cloud project ID' })}
+              htmlFor="google-project-id"
+              help={t('integrations.google.settings.fields.projectIdHelp', { defaultValue: 'Required for inbound Gmail notifications. Find it in the project picker at the top of Google Cloud.' })}
+            >
+              <Input
+                id="google-project-id"
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                placeholder={t('integrations.google.settings.fields.projectIdPlaceholder', { defaultValue: 'my-project-id' })}
+              />
+            </SettingsField>
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">
+                {t('integrations.google.settings.oauthValues.title', { defaultValue: 'Google OAuth app values' })}
+              </summary>
+              <div className="mt-3 space-y-2">
+                <div className="text-sm font-medium">{t('integrations.google.settings.redirectUrisLabel', { defaultValue: 'Gmail and Calendar redirect URIs' })}</div>
+                <div className="text-sm text-muted-foreground">
+                  {t('integrations.google.settings.redirectUrisHelp', { defaultValue: 'Staff sign-in uses the OAuth client saved below. Add the listed Gmail and Calendar callback URLs in Google Cloud.' })}
+                </div>
+                <div className="text-sm font-mono break-all">{status?.redirectUris?.gmail}</div>
+                <div className="text-sm font-mono break-all">{status?.redirectUris?.calendar}</div>
+                <div className="mt-2 text-sm font-medium">{t('integrations.google.settings.scopes', { defaultValue: 'Scopes' })}</div>
+                <div className="text-sm text-muted-foreground">
+                  {t('integrations.google.settings.scopesGmail', { defaultValue: 'Gmail: {{scopes}}', scopes: (status?.scopes?.gmail || []).join(', ') })}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {t('integrations.google.settings.scopesCalendar', { defaultValue: 'Calendar: {{scopes}}', scopes: (status?.scopes?.calendar || []).join(', ') })}
+                </div>
+              </div>
+            </details>
+            <SettingsRow>
+              <Button id="google-settings-refresh" type="button" variant="outline" onClick={load} disabled={loading}>
+                <RefreshCw className="h-4 w-4 mr-2" />
+                {t('integrations.google.settings.actions.refresh', { defaultValue: 'Refresh' })}
+              </Button>
               <Button
                 id="google-cloud-console-link"
                 type="button"
@@ -140,193 +186,146 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                 id="google-cloud-docs-link"
                 type="button"
                 variant="outline"
-                onClick={() => window.open('https://nineminds.com/documentation?doc=1014-google-cloud-connector-settings', '_blank')}
+                onClick={() => window.open('https://www.nineminds.com/documentation/google-cloud-connector-settings', '_blank')}
               >
                 <ExternalLink className="mr-2 h-4 w-4" />
                 {t('integrations.google.settings.setupGuide', { defaultValue: 'Setup guide' })}
               </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+            </SettingsRow>
+          </>
+        )}
+      </SettingsSection>
 
-          {loading ? (
-            <div className="text-sm text-muted-foreground">{t('integrations.google.settings.loading', { defaultValue: 'Loading…' })}</div>
-          ) : (
-            <>
-              <details className="rounded-lg border bg-muted/20 p-4">
-                <summary className="cursor-pointer text-sm font-medium">
-                  {t('integrations.google.settings.oauthValues.title', { defaultValue: 'Google OAuth app values' })}
-                </summary>
-                <div className="mt-4 space-y-2">
-                  <div className="text-sm font-medium">{t('integrations.google.settings.redirectUrisLabel', { defaultValue: 'Gmail and Calendar redirect URIs' })}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {t('integrations.google.settings.redirectUrisHelp', { defaultValue: 'Staff sign-in uses the OAuth client saved below. Add the listed Gmail and Calendar callback URLs in Google Cloud.' })}
-                  </div>
-                  <div className="text-sm font-mono break-all">{status?.redirectUris?.gmail}</div>
-                  <div className="text-sm font-mono break-all">{status?.redirectUris?.calendar}</div>
-                  <div className="text-sm font-medium mt-2">{t('integrations.google.settings.scopes', { defaultValue: 'Scopes' })}</div>
-                  <div className="text-sm text-muted-foreground">
-                    {t('integrations.google.settings.scopesGmail', { defaultValue: 'Gmail: {{scopes}}', scopes: (status?.scopes?.gmail || []).join(', ') })}
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    {t('integrations.google.settings.scopesCalendar', { defaultValue: 'Calendar: {{scopes}}', scopes: (status?.scopes?.calendar || []).join(', ') })}
-                  </div>
-                </div>
-              </details>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="google-project-id">{t('integrations.google.settings.fields.projectIdLabel', { defaultValue: 'Google Cloud project ID' })}</Label>
+      {!loading && (
+        <>
+          <SettingsSection
+            title={t('integrations.google.settings.oauth.sectionTitle', { defaultValue: 'OAuth app' })}
+            description={t('integrations.google.settings.oauth.locationHelp', { defaultValue: 'Google Cloud: APIs & Services > Credentials > OAuth 2.0 Client IDs.' })}
+          >
+            <SettingsSwitchField
+              id="google-same-app"
+              checked={useSameForCalendar}
+              onCheckedChange={(checked) => setUseSameForCalendar(Boolean(checked))}
+              label={t('integrations.google.settings.oauth.shareApp', { defaultValue: 'Use the Google OAuth client for Calendar too' })}
+              help={t('integrations.google.settings.oauth.shareAppHelp', { defaultValue: 'Staff sign-in and Gmail always use the OAuth client below. Turn this on to share it with Calendar; turn it off to enter separate Calendar credentials.' })}
+            />
+            <SettingsField
+              label={t('integrations.google.settings.oauth.gmailClientId', { defaultValue: 'Google OAuth client ID for staff sign-in and Gmail' })}
+              htmlFor="google-gmail-client-id"
+            >
+              <Input
+                id="google-gmail-client-id"
+                name="google-oauth-client-id"
+                autoComplete="off"
+                data-1p-ignore
+                data-lpignore="true"
+                value={gmailClientId}
+                onChange={(e) => setGmailClientId(e.target.value)}
+                placeholder="xxxxxxxxx.apps.googleusercontent.com"
+              />
+            </SettingsField>
+            <SettingsField
+              label={t('integrations.google.settings.oauth.gmailClientSecret', { defaultValue: 'Google OAuth client secret for staff sign-in and Gmail' })}
+              htmlFor="google-gmail-client-secret"
+              help={status?.config?.gmailClientSecretMasked
+                ? t('integrations.google.settings.oauth.storedSecret', { defaultValue: 'Stored secret: {{secret}}', secret: status.config.gmailClientSecretMasked })
+                : undefined}
+            >
+              <Input
+                id="google-gmail-client-secret"
+                name="google-oauth-client-secret"
+                autoComplete="new-password"
+                data-1p-ignore
+                data-lpignore="true"
+                type="password"
+                value={gmailClientSecret}
+                onChange={(e) => setGmailClientSecret(e.target.value)}
+                placeholder={t('integrations.google.settings.oauth.enterSecret', { defaultValue: 'Enter client secret' })}
+              />
+            </SettingsField>
+            {!useSameForCalendar && (
+              <>
+                <SettingsField
+                  label={t('integrations.google.settings.oauth.calendarClientId', { defaultValue: 'Calendar OAuth client ID' })}
+                  htmlFor="google-calendar-client-id"
+                >
                   <Input
-                    id="google-project-id"
-                    value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    placeholder={t('integrations.google.settings.fields.projectIdPlaceholder', { defaultValue: 'my-project-id' })}
+                    id="google-calendar-client-id"
+                    name="google-calendar-oauth-client-id"
+                    autoComplete="off"
+                    data-1p-ignore
+                    data-lpignore="true"
+                    value={calendarClientId}
+                    onChange={(e) => setCalendarClientId(e.target.value)}
+                    placeholder="xxxxxxxxx.apps.googleusercontent.com"
                   />
-                  <p className="text-xs text-muted-foreground">{t('integrations.google.settings.fields.projectIdHelp', { defaultValue: 'Required for inbound Gmail notifications. Find it in the project picker at the top of Google Cloud.' })}</p>
-                </div>
-              </div>
-
-              <div className="rounded-lg border p-4 space-y-4">
-                <div className="text-sm font-medium">{t('integrations.google.settings.oauth.sectionTitle', { defaultValue: 'OAuth app' })}</div>
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.google.settings.oauth.locationHelp', { defaultValue: 'Google Cloud: APIs & Services > Credentials > OAuth 2.0 Client IDs.' })}
-                </p>
-
-                <div className="flex items-center justify-between">
-                  <div className="space-y-1">
-                    <div className="text-sm font-medium">{t('integrations.google.settings.oauth.shareApp', { defaultValue: 'Use the Google OAuth client for Calendar too' })}</div>
-                    <div className="text-xs text-muted-foreground">{t('integrations.google.settings.oauth.shareAppHelp', { defaultValue: 'Staff sign-in and Gmail always use the OAuth client below. Turn this on to share it with Calendar; turn it off to enter separate Calendar credentials.' })}</div>
-                  </div>
-                  <Switch
-                    id="google-same-app"
-                    checked={useSameForCalendar}
-                    onCheckedChange={(checked) => setUseSameForCalendar(Boolean(checked))}
+                </SettingsField>
+                <SettingsField
+                  label={t('integrations.google.settings.oauth.calendarClientSecret', { defaultValue: 'Calendar OAuth client secret' })}
+                  htmlFor="google-calendar-client-secret"
+                >
+                  <Input
+                    id="google-calendar-client-secret"
+                    name="google-calendar-oauth-client-secret"
+                    autoComplete="new-password"
+                    data-1p-ignore
+                    data-lpignore="true"
+                    type="password"
+                    value={calendarClientSecret}
+                    onChange={(e) => setCalendarClientSecret(e.target.value)}
+                    placeholder={t('integrations.google.settings.oauth.enterSecret', { defaultValue: 'Enter client secret' })}
                   />
-                </div>
+                </SettingsField>
+              </>
+            )}
+          </SettingsSection>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="google-gmail-client-id">{t('integrations.google.settings.oauth.gmailClientId', { defaultValue: 'Google OAuth Client ID for staff sign-in and Gmail' })}</Label>
-                    <Input
-                      id="google-gmail-client-id"
-                      name="google-oauth-client-id"
-                      autoComplete="off"
-                      data-1p-ignore
-                      data-lpignore="true"
-                      value={gmailClientId}
-                      onChange={(e) => setGmailClientId(e.target.value)}
-                      placeholder="xxxxxxxxx.apps.googleusercontent.com"
-                    />
-                    {status?.config?.gmailClientSecretMasked && (
-                      <p className="text-xs text-muted-foreground">{t('integrations.google.settings.oauth.storedSecret', { defaultValue: 'Stored secret: {{secret}}', secret: status.config.gmailClientSecretMasked })}</p>
-                    )}
-                  </div>
+          <SettingsSection
+            title={t('integrations.google.settings.serviceAccount.title', { defaultValue: 'Gmail notification service account' })}
+            description={(
+              <>
+                <span className="block">{t('integrations.google.settings.serviceAccount.description', { defaultValue: 'Required for inbound Gmail notifications. Not used for staff sign-in.' })}</span>
+                <span className="block">{t('integrations.google.settings.serviceAccount.locationHelp', { defaultValue: 'Google Cloud: IAM & Admin > Service Accounts > Keys > Add key > JSON.' })}</span>
+              </>
+            )}
+          >
+            <SettingsField
+              help={status?.config?.hasServiceAccountKey
+                ? t('integrations.google.settings.serviceAccount.alreadyStored', { defaultValue: 'A service account key is already stored (not shown).' })
+                : undefined}
+            >
+              <TextArea
+                id="google-service-account-json"
+                aria-label={t('integrations.google.settings.serviceAccount.title', { defaultValue: 'Gmail notification service account' })}
+                value={serviceAccountKeyJson}
+                onChange={(e) => setServiceAccountKeyJson(e.target.value)}
+                placeholder='{"type":"service_account","project_id":"...","private_key_id":"...","private_key":"...","client_email":"..."}'
+                rows={8}
+              />
+            </SettingsField>
+          </SettingsSection>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="google-gmail-client-secret">{t('integrations.google.settings.oauth.gmailClientSecret', { defaultValue: 'Google OAuth Client Secret for staff sign-in and Gmail' })}</Label>
-                    <Input
-                      id="google-gmail-client-secret"
-                      name="google-oauth-client-secret"
-                      autoComplete="new-password"
-                      data-1p-ignore
-                      data-lpignore="true"
-                      type="password"
-                      value={gmailClientSecret}
-                      onChange={(e) => setGmailClientSecret(e.target.value)}
-                      placeholder={t('integrations.google.settings.oauth.enterSecret', { defaultValue: 'Enter client secret' })}
-                    />
-                  </div>
+          <Alert variant="info">
+            <AlertDescription>
+              {t('integrations.google.settings.afterSaveNotice', { defaultValue: 'After saving, re-authorize Gmail and Calendar from their integration screens. Existing Google email and calendar connections are not migrated. Staff sign-in uses the saved Google OAuth client and secret.' })}
+            </AlertDescription>
+          </Alert>
 
-                  {!useSameForCalendar && (
-                    <>
-                      <div className="space-y-2">
-                        <Label htmlFor="google-calendar-client-id">{t('integrations.google.settings.oauth.calendarClientId', { defaultValue: 'Calendar OAuth Client ID' })}</Label>
-                        <Input
-                          id="google-calendar-client-id"
-                          name="google-calendar-oauth-client-id"
-                          autoComplete="off"
-                          data-1p-ignore
-                          data-lpignore="true"
-                          value={calendarClientId}
-                          onChange={(e) => setCalendarClientId(e.target.value)}
-                          placeholder="xxxxxxxxx.apps.googleusercontent.com"
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="google-calendar-client-secret">{t('integrations.google.settings.oauth.calendarClientSecret', { defaultValue: 'Calendar OAuth Client Secret' })}</Label>
-                        <Input
-                          id="google-calendar-client-secret"
-                          name="google-calendar-oauth-client-secret"
-                          autoComplete="new-password"
-                          data-1p-ignore
-                          data-lpignore="true"
-                          type="password"
-                          value={calendarClientSecret}
-                          onChange={(e) => setCalendarClientSecret(e.target.value)}
-                          placeholder={t('integrations.google.settings.oauth.enterSecret', { defaultValue: 'Enter client secret' })}
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="rounded-lg border p-4 space-y-2">
-                <div className="text-sm font-medium">{t('integrations.google.settings.serviceAccount.title', { defaultValue: 'Gmail notification service account' })}</div>
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.google.settings.serviceAccount.description', { defaultValue: 'Required for inbound Gmail notifications. Not used for staff sign-in.' })}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.google.settings.serviceAccount.locationHelp', { defaultValue: 'Google Cloud: IAM & Admin > Service Accounts > Keys > Add key > JSON.' })}
-                </p>
-                {status?.config?.hasServiceAccountKey && (
-                  <p className="text-xs text-muted-foreground">{t('integrations.google.settings.serviceAccount.alreadyStored', { defaultValue: 'A service account key is already stored (not shown).' })}</p>
-                )}
-                <TextArea
-                  id="google-service-account-json"
-                  value={serviceAccountKeyJson}
-                  onChange={(e) => setServiceAccountKeyJson(e.target.value)}
-                  placeholder='{"type":"service_account","project_id":"...","private_key_id":"...","private_key":"...","client_email":"..."}'
-                  rows={8}
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <Button id="google-settings-refresh" type="button" variant="outline" onClick={load} disabled={loading}>
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  {t('integrations.google.settings.actions.refresh', { defaultValue: 'Refresh' })}
-                </Button>
-                <div className="flex items-center gap-2">
-                  <Button id="google-settings-reset-providers" type="button" variant="destructive" onClick={() => setResetDialogOpen(true)} disabled={resetting}>
-                    {resetting
-                      ? t('integrations.google.settings.actions.resetting', { defaultValue: 'Resetting…' })
-                      : t('integrations.google.settings.actions.disconnectProviders', { defaultValue: 'Disconnect Google providers' })}
-                  </Button>
-                  <Button id="google-settings-save" type="button" onClick={handleSave} disabled={!canSave || saving}>
-                    {saving
-                      ? t('integrations.google.settings.actions.saving', { defaultValue: 'Saving…' })
-                      : t('integrations.google.settings.actions.save', { defaultValue: 'Save' })}
-                  </Button>
-                </div>
-              </div>
-
-              <Alert variant="info">
-                <AlertDescription>
-                  {t('integrations.google.settings.afterSaveNotice', { defaultValue: 'After saving, re-authorize Gmail and Calendar from their integration screens. Existing Google email and calendar connections are not migrated. Staff sign-in uses the saved Google OAuth client and secret.' })}
-                </AlertDescription>
-              </Alert>
-            </>
-          )}
-        </CardContent>
-      </Card>
+          <FormActions
+            id="google-settings"
+            mode="edit"
+            isSaving={saving}
+            saveDisabled={!canSave}
+            onSave={handleSave}
+          >
+            <Button id="google-settings-reset-providers" type="button" variant="destructive" onClick={() => setResetDialogOpen(true)} disabled={resetting}>
+              {resetting
+                ? t('integrations.google.settings.actions.resetting', { defaultValue: 'Resetting…' })
+                : t('integrations.google.settings.actions.disconnectProviders', { defaultValue: 'Disconnect Google providers' })}
+            </Button>
+          </FormActions>
+        </>
+      )}
       <ConfirmationDialog
         id="google-provider-disconnect-confirmation"
         isOpen={resetDialogOpen}
@@ -344,6 +343,6 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
         cancelLabel={t('integrations.google.settings.disconnectDialog.cancel', { defaultValue: 'Keep providers connected' })}
         isConfirming={resetting}
       />
-    </>
+    </SettingsSections>
   );
 }

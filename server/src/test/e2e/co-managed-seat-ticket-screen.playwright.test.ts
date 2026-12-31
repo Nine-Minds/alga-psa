@@ -5,12 +5,12 @@
  * scheduling affordance and no billing profile picker, and the browser makes no billing-rollup or materials
  * request. The MSP admin opening the same ticket is the control: the affordances are there for them.
  *
- * The reduced set follows the seat principal alone (it fails closed), so no release flag is needed to see the
+ * The reduced set follows the seat principal alone (it fails closed), so nothing has to be unlocked to see the
  * reduction; seeding the seat rows is enough. Run against a running app with PLAYWRIGHT_SKIP_WEB_SERVER=true and
  * BASE_URL/NEXTAUTH_URL/PORT set to that app, so the injected session cookie carries its port-scoped name.
  * The server-side halves are covered by tests that did run:
  *   packages/tickets/src/lib/__tests__/ticketPreloads.test.ts    a gated loader is never called
- *   server/src/lib/tickets/ticketViewerCapabilities.test.ts       native / seat / flag-off resolution
+ *   server/src/lib/tickets/ticketViewerCapabilities.test.ts       native / seat principal resolution
  *   packages/tickets/.../TicketBentoLayout.billingCapability.test.tsx   no billing profile picker
  * The page's server preloads run inside the Next server, so they never appear in the browser's network log;
  * the browser-side check below covers the requests the client itself could make.

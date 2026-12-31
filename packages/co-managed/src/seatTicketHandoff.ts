@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
+import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
+import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { dispatchTicketLifecycle } from '@alga-psa/tickets/lib/ticketLifecycleHooks';
 import {
   advanceSeatTicketWork, liveSeatArrangement, recordTicketAssigneeChange, seatTicketWork, tenantDb, withTransaction,
@@ -149,6 +151,13 @@ interface HandoffContext {
   arrangement: SeatArrangementRow;
 }
 
+/**
+ * The caller's per-ticket write authorization, run inside the handoff transaction under the ticket lock and before
+ * any write. Throws to refuse; the handoff then refuses with `ACTOR_NOT_ALLOWED` and nothing is written. Required:
+ * `direction.admit` decides who may ask, this decides whether the actor may write this record.
+ */
+export type HandoffWriteAdmission = (trx: Knex.Transaction, ticket: { ticketId: string }) => Promise<void>;
+
 /** What differs between the two handoffs: who may ask, and who the ticket is left assigned to. */
 interface HandoffDirection {
   /** Throws unless this actor may hand this ticket this way. */
@@ -174,6 +183,25 @@ const isTechnicianOf = async (sponsor: Sponsor, arrangementId: string, userId: s
 const isMspStaff = async (sponsor: Sponsor, userId: string): Promise<boolean> =>
   await activeInternalUser(sponsor, userId) && !await liveSeat(sponsor, userId);
 
+/** Caller holds the ticket lock and has admitted the handoff/arrangement end. */
+export async function reassignCoManagedSeatTicketPrincipal(
+  trx: Knex.Transaction,
+  tenant: string,
+  ticketId: string,
+  actorUserId: string,
+  ticket: { assigned_to: string | null; assigned_team_id?: string | null },
+  nextAssignedTo: string | null,
+): Promise<string | null> {
+  if (nextAssignedTo === ticket.assigned_to) return nextAssignedTo;
+  const sponsor = tenantDb(trx, tenant);
+  const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, nextAssignedTo);
+  await sponsor.table('tickets').where('ticket_id', ticketId)
+    .update({ assigned_to: nextAssignedTo, updated_by: actorUserId, updated_at: new Date() });
+  await dropTicketTeamOnUnassignment(trx, tenant, actorUserId, ticketId, ticket.assigned_to, nextAssignedTo);
+  await finalizeResources(nextAssignedTo);
+  return nextAssignedTo;
+}
+
 const DIRECTIONS: Record<CoManagedSeatResponsibility, HandoffDirection> = {
   // Hand to MSP: asked by a technician of the ticket's client.
   msp: {
@@ -187,7 +215,7 @@ const DIRECTIONS: Record<CoManagedSeatResponsibility, HandoffDirection> = {
       const kept = ticket.assigned_to && !await liveSeat(sponsor, ticket.assigned_to) ? ticket.assigned_to : null;
       if (kept) return kept;
       // A default that no longer names MSP staff is skipped: the technician cannot repair the
-      // MSP's settings, and the ticket arrives unassigned on its board like any other.
+      // MSP's settings. Without a valid default the ticket becomes unassigned.
       const fallback = coManagedSeatHandoffDefaults(arrangement.handoff_defaults).assigned_to;
       return fallback && await isMspStaff(sponsor, fallback) ? fallback : null;
     },
@@ -254,10 +282,12 @@ function receipt(row: ReceiptRow): CoManagedSeatHandoffReceipt {
  * `HANDOFF_CHANGED`. Refusals are not recorded, so a refused request may be retried under the
  * same operation id.
  */
-async function handOff(db: Knex, to: CoManagedSeatResponsibility, input: CoManagedSeatHandToClientItRequest): Promise<CoManagedSeatHandoffReceipt> {
+async function handOff(
+  db: Knex, to: CoManagedSeatResponsibility, input: CoManagedSeatHandToClientItRequest, admitWrite: HandoffWriteAdmission,
+): Promise<CoManagedSeatHandoffReceipt> {
   const request = snapshotRequest(input);
   // `withTransaction` owns this commit, so after-commit hooks (the SLA timer backend) run once it lands.
-  const outcome = await withTransaction(db, (trx) => recordHandoff(trx, to, DIRECTIONS[to], request));
+  const outcome = await withTransaction(db, (trx) => recordHandoff(trx, to, DIRECTIONS[to], request, admitWrite));
   // After commit and once per handoff: a replay returned the original receipt.
   if (outcome.recorded) await announceCoManagedSeatHandoff(request.sponsorTenant, outcome.receipt);
   return outcome.receipt;
@@ -269,12 +299,13 @@ async function handOff(db: Knex, to: CoManagedSeatResponsibility, input: CoManag
  */
 async function recordHandoff(
   trx: Knex.Transaction, to: CoManagedSeatResponsibility, direction: HandoffDirection, request: CoManagedSeatHandToClientItRequest,
+  admitWrite: HandoffWriteAdmission,
 ): Promise<{ receipt: CoManagedSeatHandoffReceipt; recorded: boolean }> {
   const requestFingerprint = fingerprint(to, request);
   {
     const sponsor = tenantDb(trx, request.sponsorTenant);
     const ticket = await sponsor.table('tickets').where('ticket_id', request.ticketId).forUpdate()
-      .first('client_id', 'board_id', 'assigned_to');
+      .first('client_id', 'board_id', 'assigned_to', 'assigned_team_id');
 
     // Looked up under the ticket lock when the ticket exists, so a concurrent replay waits for the first attempt.
     const prior: ReceiptRow | undefined = await sponsor.table('co_managed_seat_ticket_handoffs')
@@ -296,13 +327,15 @@ async function recordHandoff(
 
     const context: HandoffContext = { sponsor, trx, request, ticket, arrangement };
     await direction.admit(context);
-    const assignedTo = await direction.assignee(context);
-
-    if (assignedTo !== ticket.assigned_to) {
-      // LEVERAGE: friction seat-handoff-assignee — the assignee is set on the ticket row directly; the native assignment writer's side effects (events, workflow triggers) are not reachable from a seat command. Notifications are: the handoff is announced after commit and seatNotifications resolves who is told by the assignment and board rules.
-      await sponsor.table('tickets').where('ticket_id', request.ticketId)
-        .update({ assigned_to: assignedTo, updated_by: request.actorUserId, updated_at: new Date() });
+    // write-admission: the caller's record-level check, under the ticket lock and before every write below. A replay (above) returns the original receipt without it.
+    try {
+      await admitWrite(trx, { ticketId: request.ticketId });
+    } catch {
+      throw new CoManagedSeatHandoffError('ACTOR_NOT_ALLOWED');
     }
+    const assignedTo = await reassignCoManagedSeatTicketPrincipal(
+      trx, request.sponsorTenant, request.ticketId, request.actorUserId, ticket, await direction.assignee(context),
+    );
     const key = { tenant: request.sponsorTenant, ticket_id: request.ticketId };
     const revision = await advanceSeatTicketWork(sponsor, key, arrangement.arrangement_id, to, previous, true);
     // write-admission: exempt — append-only receipt of the handoff, written by its owning command under the ticket lock
@@ -327,10 +360,13 @@ async function recordHandoff(
  * client, and with every reason a handoff refuses for: `INVALID_HANDOFF` (no shared note),
  * `TICKET_NOT_FOUND`, `NO_SEAT_ARRANGEMENT`, `HANDOFF_CHANGED` (stale revision),
  * `ALREADY_RESPONSIBLE` and `OPERATION_CONFLICT` (the operation id reused with other details).
+ * `admitWrite` is the caller's record-level update check; a throw refuses with `ACTOR_NOT_ALLOWED`.
  */
-export function handCoManagedSeatTicketToMsp(db: Knex, input: CoManagedSeatHandoffRequest): Promise<CoManagedSeatHandoffReceipt> {
+export function handCoManagedSeatTicketToMsp(
+  db: Knex, input: CoManagedSeatHandoffRequest, admitWrite: HandoffWriteAdmission,
+): Promise<CoManagedSeatHandoffReceipt> {
   // Naming a technician is not part of this direction; it is dropped, not refused.
-  return handOff(db, 'msp', { ...input, technicianUserId: null });
+  return handOff(db, 'msp', { ...input, technicianUserId: null }, admitWrite);
 }
 
 /**
@@ -341,8 +377,10 @@ export function handCoManagedSeatTicketToMsp(db: Knex, input: CoManagedSeatHando
  * `TECHNICIAN_NOT_AVAILABLE` when the named user is not an active technician of this client, with
  * `ACTOR_NOT_ALLOWED` unless the actor is MSP staff, and with every reason a handoff refuses for.
  */
-export function handCoManagedSeatTicketToClientIt(db: Knex, input: CoManagedSeatHandToClientItRequest): Promise<CoManagedSeatHandoffReceipt> {
-  return handOff(db, 'client_it', input);
+export function handCoManagedSeatTicketToClientIt(
+  db: Knex, input: CoManagedSeatHandToClientItRequest, admitWrite: HandoffWriteAdmission,
+): Promise<CoManagedSeatHandoffReceipt> {
+  return handOff(db, 'client_it', input, admitWrite);
 }
 
 /** What an arrangement ends with: every ticket it holds goes back to the MSP, whoever asked. */
@@ -351,6 +389,12 @@ const ARRANGEMENT_END_DIRECTION: HandoffDirection = {
   async admit() {},
   assignee: (context) => DIRECTIONS.msp.assignee(context),
 };
+
+/**
+ * write-admission: exempt — an explicit no-op. The end command has already authorized sponsor administration for the
+ * whole arrangement; returning its tickets is not a per-ticket write by a user, so there is no record-level check.
+ */
+const ARRANGEMENT_END_WRITE_ADMISSION: HandoffWriteAdmission = async () => {};
 
 export interface CoManagedSeatArrangementReturnRequest {
   sponsorTenant: string;
@@ -391,7 +435,7 @@ export async function returnCoManagedSeatArrangementTicketsToMsp(
       operationId: arrangementReturnOperationId(input.arrangementId, work.ticket_id),
       expectedRevision: Number(work.revision), note: input.note, technicianUserId: null,
     });
-    const outcome = await recordHandoff(trx, 'msp', ARRANGEMENT_END_DIRECTION, request);
+    const outcome = await recordHandoff(trx, 'msp', ARRANGEMENT_END_DIRECTION, request, ARRANGEMENT_END_WRITE_ADMISSION);
     if (outcome.recorded) receipts.push(outcome.receipt);
   }
   return receipts;

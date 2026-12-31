@@ -6,9 +6,15 @@
  * series by one day.)
  */
 
-import type { IRecurrencePattern } from '@alga-psa/types';
+import { parseCalendarDateTime, toCalendarDateString } from '@alga-psa/core';
+import {
+  effectiveScheduleRecurrenceBound,
+  scheduleRecurrenceEndInstant,
+  scheduleRecurrenceExceptionStarts,
+} from '@alga-psa/shared/utils/recurrenceUtils';
+import type { IRecurrencePattern, ScheduleOccurrenceException } from '@alga-psa/types';
 
-const DAY_NAMES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
+export const DAY_NAMES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
 const WEEKDAY_INDEXES = [0, 1, 2, 3, 4];
 const SUPPORTED_FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly'] as const;
 const SUPPORTED_ORDINALS = [1, 2, 3, 4, -1];
@@ -31,7 +37,11 @@ export function isUnsupportedRecurrence(
   return conversion?.unsupported === true;
 }
 
-export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern): string | null {
+export function convertRecurrencePatternToRRULE(
+  pattern: IRecurrencePattern,
+  isAllDay = false,
+  scheduledStart?: Date,
+): string | null {
   if (!pattern || !pattern.frequency) {
     return null;
   }
@@ -42,6 +52,9 @@ export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern): st
 
   if (pattern.interval && pattern.interval > 1) {
     parts.push(`INTERVAL=${pattern.interval}`);
+  }
+  if (pattern.frequency === 'weekly' && pattern.weekStartsOn !== undefined && DAY_NAMES[pattern.weekStartsOn]) {
+    parts.push(`WKST=${DAY_NAMES[pattern.weekStartsOn]}`);
   }
 
   if (pattern.daysOfWeek && pattern.daysOfWeek.length > 0) {
@@ -64,48 +77,63 @@ export function convertRecurrencePatternToRRULE(pattern: IRecurrencePattern): st
     parts.push(`BYMONTH=${pattern.monthOfYear}`);
   }
 
-  if (pattern.count) {
-    parts.push(`COUNT=${pattern.count}`);
+  const entry = { scheduled_start: scheduledStart ?? pattern.startDate, is_all_day: isAllDay, recurrence_pattern: pattern };
+  const { count, endDate } = effectiveScheduleRecurrenceBound(entry);
+  if (count) {
+    parts.push(`COUNT=${count}`);
   }
 
-  if (pattern.endDate) {
-    const untilDate = new Date(pattern.endDate);
-    untilDate.setUTCHours(23, 59, 59, 999);
-    parts.push(`UNTIL=${formatRRULEDate(untilDate)}`);
+  if (endDate) {
+    if (isAllDay) {
+      // All-day starts are UTC midnight. The UTC date of an inclusive cutoff
+      // is the last day included, even when truncation stores 23:59:59.999.
+      parts.push(`UNTIL=${formatRRULEDate(new Date(endDate)).slice(0, 8)}`);
+    } else {
+      const untilDate = scheduleRecurrenceEndInstant(entry);
+      if (untilDate) parts.push(`UNTIL=${formatRRULEDate(untilDate)}`);
+    }
   }
 
   if (pattern.workdaysOnly && (pattern.frequency === 'daily' || pattern.frequency === 'weekly')) {
-    if (pattern.frequency === 'daily') {
+    const existingBydayIndex = parts.findIndex((part) => part.startsWith('BYDAY='));
+    if (existingBydayIndex !== -1) {
+      const days = parts[existingBydayIndex].replace('BYDAY=', '').split(',');
+      const weekdays = days.filter((day) => ['MO', 'TU', 'WE', 'TH', 'FR'].includes(day));
+      parts[existingBydayIndex] = `BYDAY=${weekdays.length > 0 ? weekdays.join(',') : 'MO,TU,WE,TH,FR'}`;
+    } else {
       parts.push('BYDAY=MO,TU,WE,TH,FR');
+    }
+    if (pattern.frequency === 'daily') {
       const freqIndex = parts.findIndex((part) => part.startsWith('FREQ='));
       if (freqIndex !== -1) {
         parts[freqIndex] = 'FREQ=WEEKLY';
       }
-    } else if (pattern.frequency === 'weekly') {
-      const existingByday = parts.find((part) => part.startsWith('BYDAY='));
-      if (existingByday) {
-        const days = existingByday.replace('BYDAY=', '').split(',');
-        const weekdays = days.filter((day) => ['MO', 'TU', 'WE', 'TH', 'FR'].includes(day));
-        if (weekdays.length > 0) {
-          const index = parts.indexOf(existingByday);
-          parts[index] = `BYDAY=${weekdays.join(',')}`;
-        } else {
-          parts.push('BYDAY=MO,TU,WE,TH,FR');
-        }
-      } else {
-        parts.push('BYDAY=MO,TU,WE,TH,FR');
-      }
     }
   }
 
-  if (pattern.exceptions && pattern.exceptions.length > 0) {
-    const exdates = pattern.exceptions
-      .map((date) => formatRRULEDate(new Date(date)))
-      .join(',');
-    parts.push(`EXDATE=${exdates}`);
-  }
-
   return parts.join(';');
+}
+
+export function convertRecurrencePatternToLines(
+  pattern: IRecurrencePattern,
+  isAllDay = false,
+  scheduledStart?: Date,
+): string[] | undefined {
+  const rule = convertRecurrencePatternToRRULE(pattern, isAllDay, scheduledStart);
+  if (!rule) return undefined;
+  const lines = [`RRULE:${rule}`];
+  if (isAllDay) {
+    const days = new Set([
+      ...(pattern.exceptions ?? []),
+      ...(pattern.occurrenceExceptions ?? []).map(({ value }) => value),
+    ].map((value) => formatRRULEDate(new Date(value)).slice(0, 8)));
+    return [...lines, ...Array.from(days, (day) => `EXDATE;VALUE=DATE:${day}`)];
+  }
+  const starts = scheduleRecurrenceExceptionStarts({
+    scheduled_start: scheduledStart ?? pattern.startDate, is_all_day: false, recurrence_pattern: pattern,
+  });
+  for (const start of starts) lines.push(`EXDATE:${formatRRULEDate(start)}`);
+  return lines;
 }
 
 /**
@@ -127,30 +155,32 @@ export function convertRecurrenceLinesToPattern(
   }
 
   const rruleBodies: string[] = [];
-  const exceptions: Date[] = [];
+  const exceptionLines: Array<{ values: string; timeZone?: string }> = [];
 
   for (const rawLine of rawLines) {
     const line = rawLine.trim();
     // "RRULE:FREQ=…", "EXDATE;TZID=America/New_York:20261203T101500", or a bare
     // RRULE body (the shape Alga itself emits).
-    const named = /^([A-Za-z][A-Za-z0-9-]*)(?:;[^:]*)?:(.*)$/.exec(line);
+    const named = /^([A-Za-z][A-Za-z0-9-]*)(;[^:]*)?:(.*)$/.exec(line);
     const name = named
       ? named[1].toUpperCase()
       : line.toUpperCase().includes('FREQ=')
         ? 'RRULE'
         : '';
-    const value = named ? named[2] : line;
+    const value = named ? named[3] : line;
 
     switch (name) {
       case 'RRULE':
         rruleBodies.push(value);
         break;
-      case 'EXDATE':
-        for (const part of value.split(',')) {
-          const parsed = parseRRULEDate(part.trim());
-          if (parsed) exceptions.push(parsed);
-        }
+      case 'EXDATE': {
+        const zone = /;TZID=(?:"([^"]+)"|([^;]+))/i.exec(named?.[2] ?? '');
+        exceptionLines.push({
+          values: value,
+          timeZone: zone?.[1] ?? zone?.[2] ?? timeZone,
+        });
         break;
+      }
       case 'RDATE':
         return { unsupported: true, reason: 'RDATE lines are not supported' };
       case 'DTSTART':
@@ -170,15 +200,25 @@ export function convertRecurrenceLinesToPattern(
     return { unsupported: true, reason: 'Multiple RRULE lines are not supported' };
   }
 
-  return parseRRULEBody(rruleBodies[0], startDate, exceptions, timeZone);
+  const conversion = parseRRULEBody(rruleBodies[0], startDate, timeZone);
+  if (isUnsupportedRecurrence(conversion)) return conversion;
+  const exceptions: ScheduleOccurrenceException[] = [];
+  for (const line of exceptionLines) {
+    for (const part of line.values.split(',')) {
+      const exception = parseRecurrenceDate(part.trim(), line.timeZone);
+      if (!exception) return { unsupported: true, reason: `Invalid EXDATE value "${part.trim()}"` };
+      exceptions.push(exception);
+    }
+  }
+  if (exceptions.length) conversion.pattern.occurrenceExceptions = exceptions;
+  return conversion;
 }
 
 function parseRRULEBody(
   body: string,
   startDate: Date,
-  extraExceptions: Date[],
   timeZone?: string
-): RecurrenceConversion {
+): RecurrencePatternResult | UnsupportedRecurrenceResult {
   const rruleMap: Record<string, string> = {};
   for (const component of body.split(';')) {
     const index = component.indexOf('=');
@@ -208,6 +248,11 @@ function parseRRULEBody(
 
   if (rruleMap['INTERVAL']) {
     pattern.interval = parseInt(rruleMap['INTERVAL'], 10) || 1;
+  }
+  if (freq === 'weekly' && rruleMap['WKST']) {
+    const weekStart = DAY_NAMES.findIndex((day) => day === rruleMap['WKST'].toUpperCase());
+    if (weekStart < 0) return { unsupported: true, reason: `Invalid WKST value "${rruleMap['WKST']}"` };
+    pattern.weekStartsOn = weekStart;
   }
 
   let bydayOrdinal: number | undefined;
@@ -297,11 +342,12 @@ function parseRRULEBody(
     }
   }
 
-  if (rruleMap['UNTIL']) {
-    const untilDate = parseRRULEDate(rruleMap['UNTIL']);
-    if (untilDate) {
-      pattern.endDate = untilDate;
-    }
+  const until = rruleMap['UNTIL'];
+  if (until) {
+    const bound = parseRecurrenceDate(until, timeZone);
+    if (!bound) return { unsupported: true, reason: `Invalid UNTIL value "${until}"` };
+    pattern.endDate = new Date(bound.value);
+    pattern.endDateKind = bound.kind;
   }
 
   if (
@@ -320,9 +366,8 @@ function parseRRULEBody(
         .filter((date): date is Date => date !== null)
     : [];
 
-  const allExceptions = [...extraExceptions, ...inlineExceptions];
-  if (allExceptions.length > 0) {
-    pattern.exceptions = allExceptions;
+  if (inlineExceptions.length > 0) {
+    pattern.exceptions = inlineExceptions;
   }
 
   if (timeZone) {
@@ -330,6 +375,21 @@ function parseRRULEBody(
   }
 
   return { pattern };
+}
+
+function parseRecurrenceDate(value: string, timeZone?: string): ScheduleOccurrenceException | null {
+  const iso = value
+    .replace(/^(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')
+    .replace(/T(\d{2})(\d{2})(\d{2})/, 'T$1:$2:$3');
+  try {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      const date = toCalendarDateString(iso);
+      return date ? { kind: 'date', value: date } : null;
+    }
+    return { kind: 'instant', value: parseCalendarDateTime(iso, timeZone ?? 'UTC').toISOString() };
+  } catch {
+    return null;
+  }
 }
 
 /**

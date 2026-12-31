@@ -23,6 +23,9 @@ vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({
   getInvoiceEmailRecipientAction: mocks.getInvoiceEmailRecipientAction,
   sendInvoiceEmailAction: mocks.sendInvoiceEmailAction,
 }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, children, footer }: any) =>
     isOpen ? (
@@ -54,6 +57,8 @@ const recipient = (overrides: Record<string, unknown> = {}) => ({
   recipientEmail: 'natallia+12345@nineminds.com',
   recipientName: 'Northstar Dental Group',
   recipientSource: 'profile_billing_email',
+  copies: [],
+  copiesSource: 'client',
   totalAmount: '$25,000.00',
   currencyCode: 'USD',
   dueDate: null,

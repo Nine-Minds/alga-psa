@@ -21,6 +21,10 @@ const hoisted = vi.hoisted(() => ({
   openContactEdit: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: vi.fn(), replaceDrawer: vi.fn(), closeDrawer: vi.fn() }),
 }));
@@ -28,7 +32,12 @@ vi.mock('@alga-psa/ui', () => ({
 // `t` must be referentially stable: the component lists it as an effect dependency.
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }) };
+  return {
+    useTranslation: () => ({ t }),
+    useFormatters: () => ({
+      formatDate: (value: string | Date) => new Date(value).toISOString().slice(0, 10),
+    }),
+  };
 });
 
 vi.mock('@alga-psa/clients/actions', () => ({
@@ -36,6 +45,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
   getContactByContactNameId: hoisted.getContactByContactNameId,
   getAllClients: hoisted.getAllClients,
   searchContactListIds: hoisted.searchContactListIds,
+  getPortalInvitationStatesForClient: async () => [],
 }));
 
 vi.mock('@alga-psa/auth/actions', () => ({
@@ -86,6 +96,10 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   ),
 }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
+  Group: ({ children }: any) => <>{children}</>,
+  Portal: ({ children }: any) => <>{children}</>,
+  Sub: ({ children }: any) => <>{children}</>,
+  RadioGroup: ({ children }: any) => <>{children}</>,
   Root: ({ children }: any) => <div>{children}</div>,
   Trigger: ({ children }: any) => <>{children}</>,
   Content: ({ children }: any) => <div>{children}</div>,
@@ -122,6 +136,9 @@ const findNameLink = async () => {
   await screen.findByTestId('row-contact-dorothy');
   return screen.getByRole('link', { name: 'Dorothy Gale' });
 };
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ClientContactsList contact name link', () => {
   beforeEach(() => {

@@ -2,6 +2,7 @@
 
 import { withAuth, withOptionalAuth } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { loadAllUserPreferences } from '../lib/renderUserPreferences';
 
 type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -21,14 +22,9 @@ export const getThemePreferenceAction = withOptionalAuth(async (
     return null;
   }
 
-  const { knex } = await createTenantKnex();
-
-  const userPref = await userPreferences(knex, ctx.tenant)
-    .where({
-      user_id: user.user_id,
-      setting_name: 'theme',
-    })
-    .first();
+  // Shares the request's one preference read with the directory shell and page bootstrap.
+  const userPref = (await loadAllUserPreferences(ctx.tenant, user.user_id))
+    .find((pref) => pref.setting_name === 'theme');
 
   if (userPref?.setting_value) {
     const theme = typeof userPref.setting_value === 'string'

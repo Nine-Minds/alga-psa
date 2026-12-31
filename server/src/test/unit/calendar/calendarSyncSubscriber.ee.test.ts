@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const shared = vi.hoisted(() => ({
   providers: [] as any[],
   providerErrors: [] as Error[],
+  storedEntryId: null as string | null,
   syncCalls: [] as Array<{ entryId: string; providerId: string }>,
-  deleteCalls: [] as Array<{ entryId: string; providerId: string; scope: string }>,
+  removedCopies: [] as Array<{ entryId: string; providerId: string }>,
 }));
 
 const eventHandlers = vi.hoisted(() => new Map<string, Set<(event: any) => Promise<void>>>());
@@ -25,6 +26,13 @@ vi.mock('@alga-psa/db', () => ({
     tenant: 'tenant-1',
   }),
   runWithTenant: async (_tenant: string, callback: () => Promise<any>) => callback(),
+  tenantDb: () => ({
+    table: () => ({
+      where: (_column: string, entryId: string) => ({
+        first: async () => entryId === shared.storedEntryId ? { entry_id: entryId } : undefined,
+      }),
+    }),
+  }),
 }));
 
 vi.mock('@alga-psa/email', () => ({
@@ -51,9 +59,8 @@ vi.mock('@alga-psa/ee-calendar/lib/services/calendar/CalendarSyncService', () =>
       return { success: true, externalEventId: `ext-${entryId}` };
     }
 
-    async deleteScheduleEntry(entryId: string, providerId: string, scope: string) {
-      shared.deleteCalls.push({ entryId, providerId, scope });
-      return { success: true };
+    async removeProviderCopy(entryId: string, providerId: string) {
+      shared.removedCopies.push({ entryId, providerId });
     }
   },
 }));
@@ -78,7 +85,8 @@ describe('enterprise calendarSyncSubscriber', () => {
   beforeEach(() => {
     eventHandlers.clear();
     shared.syncCalls.length = 0;
-    shared.deleteCalls.length = 0;
+    shared.removedCopies.length = 0;
+    shared.storedEntryId = null;
     shared.providerErrors.length = 0;
     shared.providers = [
       {
@@ -143,12 +151,26 @@ describe('enterprise calendarSyncSubscriber', () => {
       },
     });
 
-    expect(shared.deleteCalls).toEqual([
+    expect(shared.removedCopies).toEqual([
       {
         entryId: 'entry-2',
         providerId: 'provider-1',
-        scope: 'all',
       },
     ]);
+  });
+
+  it('syncs the persisted master for a legacy occurrence deletion event', async () => {
+    const subscriberModule = await import('@alga-psa/ee-calendar/event-bus');
+    const masterId = '25e36019-eec5-4727-844f-8f6d580646ef';
+    shared.storedEntryId = masterId;
+    await subscriberModule.registerCalendarSyncSubscriber();
+    await publish('SCHEDULE_ENTRY_DELETED', {
+      entryId: `${masterId}_1804982400000`,
+      tenantId: 'tenant-1',
+      changes: { before: { assignedUserIds: ['user-1'] }, deleteType: 'single' },
+    });
+
+    expect(shared.syncCalls).toEqual([{ entryId: masterId, providerId: 'provider-1' }]);
+    expect(shared.removedCopies).toEqual([]);
   });
 });

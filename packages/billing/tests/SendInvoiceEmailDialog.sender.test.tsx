@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/email/senderActions', () => ({ listSelectableSenders: mocks.senders }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({
   getInvoiceEmailRecipientAction: mocks.recipients,
   scheduleInvoiceEmailAction: mocks.schedule,
@@ -37,7 +40,7 @@ import { SendInvoiceEmailDialog } from '../src/components/billing-dashboard/invo
 
 describe('SendInvoiceEmailDialog sender selection', () => {
   beforeEach(() => {
-    mocks.recipients.mockResolvedValue({ recipients: [{ invoiceId: 'invoice-1', invoiceNumber: 'INV-1', clientName: 'Example', recipientEmail: 'billing@example.test', recipientName: 'Billing', recipientSource: 'billing_contact', totalAmount: '10.00', currencyCode: 'USD', dueDate: null, invoiceDate: null, companyName: 'Example', fromEmail: 'default@example.test' }], errors: [] });
+    mocks.recipients.mockResolvedValue({ recipients: [{ invoiceId: 'invoice-1', invoiceNumber: 'INV-1', clientName: 'Example', recipientEmail: 'billing@example.test', recipientName: 'Billing', recipientSource: 'billing_contact', copies: [], copiesSource: 'client', totalAmount: '10.00', currencyCode: 'USD', dueDate: null, invoiceDate: null, companyName: 'Example', fromEmail: 'default@example.test' }], errors: [] });
     mocks.senders.mockResolvedValue({ senders: [{ sender_id: 'billing', email_address: 'billing@example.test', display_name: 'Billing' }, { sender_id: 'accounts', email_address: 'accounts@example.test', display_name: 'Accounts' }], effectiveSenderId: 'billing', effectiveSenderAddress: 'billing@example.test' });
     mocks.send.mockResolvedValue({ successCount: 1, failureCount: 0 });
     mocks.schedule.mockResolvedValue({ jobId: 'scheduled-job-1' });

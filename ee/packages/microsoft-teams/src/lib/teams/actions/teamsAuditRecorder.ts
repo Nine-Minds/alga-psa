@@ -11,7 +11,8 @@ export type TeamsAuditActionId =
   | 'log_time'
   | 'approval_response'
   | 'create_ticket_from_message'
-  | 'update_from_message';
+  | 'update_from_message'
+  | 'change_status';
 
 export interface TeamsAuditEventRow {
   tenant: string;

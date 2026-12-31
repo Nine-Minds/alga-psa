@@ -12,6 +12,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: harness.tenantDb,
   getTenantTableScope: () => ({ scope: 'tenant' }),
   retryOnReadOnly: (operation: () => Promise<unknown>) => operation(),
+  runAsTenantTeardown: (_tenant: string, fn: () => Promise<unknown>) => fn(),
 }));
 vi.mock('@alga-psa/shared/models/tagModel.js', () => ({ TagModel: {} }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecret: vi.fn() }));
@@ -58,6 +59,7 @@ describe('tenant deletion with external links and IMAP OAuth states', () => {
       unscoped: (table: string) => query(table),
     }));
     harness.getAdminConnection.mockResolvedValue({
+      schema: { hasColumn: async () => false },
       raw: async (_sql: string, [table]: string[]) => ({
         rows: rows.has(table) ? [{ column_name: 'tenant' }] : [],
       }),

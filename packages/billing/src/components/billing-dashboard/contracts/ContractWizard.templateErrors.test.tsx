@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 const mocks = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, fallback?: string | ({ defaultValue?: string } & Record<string, unknown>)) => {
     if (!fallback) return key;
     if (typeof fallback === 'string') return fallback;
-    const base = typeof fallback.defaultValue === 'string' ? fallback.defaultValue : key;
+    const base = fallback.defaultValue ?? key;
     return base.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(fallback[name] ?? ''));
   };
   return {
@@ -34,7 +34,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
 vi.mock('@alga-psa/billing/actions/contractWizardActions', () => ({
   createClientContractFromWizard: mocks.createClientContractFromWizard,
   saveClientContractDraft: vi.fn(),
-  listContractTemplatesForWizard: vi.fn().mockResolvedValue([]),
+  listContractTemplatesForWizard: vi.fn().mockResolvedValue([
+    { contract_id: 't1', contract_name: 'Template contract', currency_code: 'EUR' },
+  ]),
   getContractTemplateLinesForClientWizard: mocks.getView,
 }));
 vi.mock('@alga-psa/billing/actions/contractWizardActionErrors', () => ({
@@ -44,18 +46,36 @@ vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
   getDefaultBillingSettings: vi.fn().mockResolvedValue({}),
 }));
 vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
-  getClientByIdForBilling: vi.fn().mockResolvedValue(null),
+  getClientByIdForBilling: vi.fn().mockResolvedValue({ billing_cycle: 'monthly' }),
+}));
+vi.mock('@alga-psa/billing/actions/billingProfileActions', () => ({
+  getClientBillingProfilesForBilling: vi.fn().mockResolvedValue([]),
+}));
+vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ id, value, onValueChange, options, placeholder, disabled }: {
+    id: string;
+    value?: string;
+    onValueChange: (value: string) => void;
+    options: { value: string; label: string }[];
+    placeholder?: string;
+    disabled?: boolean;
+  }) => (
+    <select id={id} value={value ?? ''} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}>
+      {placeholder && <option value="">{placeholder}</option>}
+      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
 }));
 
-vi.mock('./wizard-steps/ContractBasicsStep', () => ({ ContractBasicsStep: () => <div>basics</div> }));
 vi.mock('./wizard-steps/FixedFeeServicesStep', () => ({ FixedFeeServicesStep: () => null }));
 vi.mock('./wizard-steps/ProductsStep', () => ({ ProductsStep: () => null }));
 vi.mock('./wizard-steps/HourlyServicesStep', () => ({ HourlyServicesStep: () => null }));
 vi.mock('./wizard-steps/UsageBasedServicesStep', () => ({ UsageBasedServicesStep: () => null }));
 vi.mock('./wizard-steps/ReviewContractStep', () => ({ ReviewContractStep: () => null }));
 vi.mock('./wizard-steps/ContractCreatedConfirmation', () => ({ ContractCreatedConfirmation: () => null }));
-vi.mock('./wizard-steps/TemplateLinesStep', () => ({
-  TemplateLinesReview: () => null,
+vi.mock('./wizard-steps/TemplateLinesStep', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./wizard-steps/TemplateLinesStep')>()),
   TemplateLinesStep: ({ view, edits, onChange }: any) => {
     const lineId = view?.lines[0]?.template_line_id;
     return (
@@ -131,9 +151,73 @@ describe('ContractWizard template mode', () => {
   async function openAtTemplateLines() {
     render(<ContractWizard open onOpenChange={() => {}} editingContract={editing} />);
     await waitFor(() => expect(mocks.getView).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByText('fill-rate');
   }
+
+  it.each([
+    { initial: 'arrears', selected: 'advance' },
+    { initial: 'advance', selected: 'arrears' },
+  ] as const)('explains template timing and preserves the $selected Basics selection across template mode', async ({
+    initial, selected,
+  }) => {
+    const fixedLine = {
+      ...view.lines[0],
+      line_type: 'Fixed',
+      cadence_owner: 'contract',
+      services: [],
+      base_rate: { ...view.lines[0].base_rate, amount: 10000 },
+    };
+    mocks.getView.mockResolvedValue({
+      ...view,
+      lines: [
+        { ...fixedLine, template_line_id: 'advance', line_name: 'Advance line', billing_timing: 'advance' },
+        // The stored value for a line created with the schema default.
+        { ...fixedLine, template_line_id: 'arrears', line_name: 'Default line', billing_timing: 'arrears' },
+      ],
+    });
+    render(
+      <ContractWizard
+        open
+        onOpenChange={() => {}}
+        editingContract={{ ...editing, template_id: undefined, billing_timing: initial }}
+      />,
+    );
+
+    const timingSelect = () => screen.getByRole('combobox', { name: 'Billing timing' });
+    const templateSelect = () => screen.getByRole('combobox', { name: 'Start from template' });
+    expect(timingSelect()).toHaveValue(initial);
+    expect(screen.getByText(/Default for fixed lines, which can bill in advance/)).toBeInTheDocument();
+    fireEvent.change(timingSelect(), { target: { value: selected } });
+    expect(timingSelect()).toHaveValue(selected);
+
+    await waitFor(() => expect(templateSelect()).toBeEnabled());
+    fireEvent.change(templateSelect(), { target: { value: 't1' } });
+    const explanation = 'Each line keeps the billing timing set in the template. You can review it in Template lines and Review & create.';
+    expect(screen.getByText(explanation)).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Billing timing' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Default for fixed lines, which can bill in advance/)).not.toBeInTheDocument();
+
+    await waitFor(() => expect(templateSelect()).toBeEnabled());
+    fireEvent.change(templateSelect(), { target: { value: '' } });
+    expect(timingSelect()).toHaveValue(selected);
+    expect(screen.queryByText(explanation)).not.toBeInTheDocument();
+
+    fireEvent.change(templateSelect(), { target: { value: 't1' } });
+    const next = () => screen.getByRole('button', { name: 'Next' });
+    await waitFor(() => expect(next()).toBeEnabled());
+    fireEvent.click(next());
+    await screen.findByText('fill-rate');
+    await waitFor(() => expect(next()).toBeEnabled());
+    fireEvent.click(next());
+
+    await screen.findByRole('heading', { name: 'Lines created from the template' });
+    const advanceLine = screen.getByText('Advance line').closest('li')!;
+    const defaultLine = screen.getByText('Default line').closest('li')!;
+    expect(within(advanceLine).getByText(/In advance/)).toBeInTheDocument();
+    expect(within(defaultLine).getByText(/In arrears/)).toBeInTheDocument();
+  });
 
   it('disables Skip on Template Lines while an amount is missing and re-enables it once filled', async () => {
     await openAtTemplateLines();
@@ -146,13 +230,14 @@ describe('ContractWizard template mode', () => {
   it('shows the keyed error on the visible step and does not create when Finish is hit with a missing amount', async () => {
     await openAtTemplateLines();
     fireEvent.click(screen.getByText('fill-rate'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('button', { name: 'Finish Setup' });
+    await screen.findByRole('button', { name: 'Finish setup' });
 
     // A later view refresh no longer matches the entered edit, so the amount is missing again.
     view.lines[0].template_line_id = 'l2';
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish Setup' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish setup' }));
     expect(await screen.findByText(MISSING)).toBeInTheDocument();
     expect(mocks.createClientContractFromWizard).not.toHaveBeenCalled();
   });

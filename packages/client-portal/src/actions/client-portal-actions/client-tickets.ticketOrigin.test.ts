@@ -106,7 +106,7 @@ function makeChainable(result: any = []) {
   const builder: any = {};
   for (const method of [
     'select', 'distinct', 'where', 'whereRaw', 'whereNotNull', 'whereIn',
-    'orWhereIn', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
+    'orWhereIn', 'whereNotExists', 'join', 'leftJoin', 'innerJoin', 'orderBy', 'as', 'first',
   ]) {
     builder[method] = vi.fn(() => builder);
   }
@@ -131,14 +131,25 @@ function buildTrx(params: { ticket: Record<string, unknown> | undefined }) {
         };
       }
 
+      // No client was merged.
+      if (table === 'clients') return makeChainable();
+
       if (table === 'boards') {
         return { select: vi.fn().mockResolvedValue([]) };
+      }
+
+      // The contact is in no contact group.
+      if (table === 'client_portal_visibility_group_contacts as cvgc') {
+        const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+        return query;
       }
 
       if (table === 'contacts') {
         return {
           where: vi.fn().mockReturnValue({
             first: vi.fn().mockResolvedValue({ contact_name_id: 'contact-1', client_id: 'client-1' }),
+            // Nobody reports to the contact.
+            whereNotNull: () => ({ select: async () => [] }),
           }),
         };
       }

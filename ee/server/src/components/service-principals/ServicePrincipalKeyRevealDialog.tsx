@@ -54,7 +54,7 @@ export function ServicePrincipalKeyRevealDialog({ keyValue, rotated, onClose }: 
       id="service-principal-key-reveal"
       isOpen={Boolean(keyValue)}
       onClose={onClose}
-      title={t('servicePrincipals.keyReveal.title', { defaultValue: 'API Key Generated' })}
+      title={t('servicePrincipals.keyReveal.title', { defaultValue: 'API key generated' })}
     >
       <DialogContent>
         <div className="space-y-4">
@@ -75,7 +75,7 @@ export function ServicePrincipalKeyRevealDialog({ keyValue, rotated, onClose }: 
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
             <Button id="service-principal-key-copy" onClick={handleCopy} className="w-full">
-              {t('servicePrincipals.keyReveal.copy', { defaultValue: 'Copy to Clipboard' })}
+              {t('servicePrincipals.keyReveal.copy', { defaultValue: 'Copy to clipboard' })}
             </Button>
             <Button id="service-principal-key-download" variant="outline" onClick={handleDownload} className="w-full">
               {t('servicePrincipals.keyReveal.download', { defaultValue: 'Download as .txt' })}

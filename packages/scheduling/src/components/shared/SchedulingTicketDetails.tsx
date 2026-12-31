@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Flex, Heading, Text } from '@radix-ui/themes';
 import type { SchedulingTicketDetailsRecord } from '../../actions/ticketLookupActions';
 
 interface SchedulingTicketDetailsProps {
@@ -25,69 +24,69 @@ export function SchedulingTicketDetails({
   }
 
   return (
-    <div className="h-full bg-white p-6 rounded-lg shadow-sm">
-      <Flex direction="column" gap="4">
-        <Heading size="6">
+    <div className="h-full bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+      <div className="flex flex-col gap-4">
+        <h2 className="text-2xl font-semibold">
           {ticket.ticket_number ? t('ticketDetails.numberedTitle', { number: ticket.ticket_number }) : t('ticketDetails.title')}
-        </Heading>
+        </h2>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.title.label')}</Text>
-          <Text size="2" className="block mt-1">{ticket.title || t('ticketDetails.untitled')}</Text>
+          <span className="text-sm font-bold">{t('ticketDetails.fields.title.label')}</span>
+          <span className="text-sm block mt-1">{ticket.title || t('ticketDetails.untitled')}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.description.label')}</Text>
-          <Text size="2" className="block mt-1 whitespace-pre-wrap">
+          <span className="text-sm font-bold">{t('ticketDetails.fields.description.label')}</span>
+          <span className="text-sm block mt-1 whitespace-pre-wrap">
             {ticket.description || t('ticketDetails.noDescription')}
-          </Text>
+          </span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.status.label')}</Text>
-          <Text size="2" className="block mt-1">{ticket.status || t('ticketDetails.notAvailable')}</Text>
+          <span className="text-sm font-bold">{t('ticketDetails.fields.status.label')}</span>
+          <span className="text-sm block mt-1">{ticket.status || t('ticketDetails.notAvailable')}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.priority.label')}</Text>
-          <Text size="2" className="block mt-1">{ticket.priority || t('ticketDetails.notAvailable')}</Text>
+          <span className="text-sm font-bold">{t('ticketDetails.fields.priority.label')}</span>
+          <span className="text-sm block mt-1">{ticket.priority || t('ticketDetails.notAvailable')}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.board.label')}</Text>
-          <Text size="2" className="block mt-1">{ticket.board_name || t('ticketDetails.notAvailable')}</Text>
+          <span className="text-sm font-bold">{t('ticketDetails.fields.board.label')}</span>
+          <span className="text-sm block mt-1">{ticket.board_name || t('ticketDetails.notAvailable')}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.client.label')}</Text>
-          <Text size="2" className="block mt-1">{ticket.client_name || t('ticketDetails.notAvailable')}</Text>
+          <span className="text-sm font-bold">{t('ticketDetails.fields.client.label')}</span>
+          <span className="text-sm block mt-1">{ticket.client_name || t('ticketDetails.notAvailable')}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.contact.label')}</Text>
-          <Text size="2" className="block mt-1">{ticket.contact_name || t('ticketDetails.notAvailable')}</Text>
+          <span className="text-sm font-bold">{t('ticketDetails.fields.contact.label')}</span>
+          <span className="text-sm block mt-1">{ticket.contact_name || t('ticketDetails.notAvailable')}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.assignedUser.label')}</Text>
-          <Text size="2" className="block mt-1">{ticket.assigned_user_name || t('ticketDetails.unassigned')}</Text>
+          <span className="text-sm font-bold">{t('ticketDetails.fields.assignedUser.label')}</span>
+          <span className="text-sm block mt-1">{ticket.assigned_user_name || t('ticketDetails.unassigned')}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.entered.label')}</Text>
-          <Text size="2" className="block mt-1">{formatDateTime(ticket.entered_at)}</Text>
+          <span className="text-sm font-bold">{t('ticketDetails.fields.entered.label')}</span>
+          <span className="text-sm block mt-1">{formatDateTime(ticket.entered_at)}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.updated.label')}</Text>
-          <Text size="2" className="block mt-1">{formatDateTime(ticket.updated_at)}</Text>
+          <span className="text-sm font-bold">{t('ticketDetails.fields.updated.label')}</span>
+          <span className="text-sm block mt-1">{formatDateTime(ticket.updated_at)}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('ticketDetails.fields.closed.label')}</Text>
-          <Text size="2" className="block mt-1">{formatDateTime(ticket.closed_at)}</Text>
+          <span className="text-sm font-bold">{t('ticketDetails.fields.closed.label')}</span>
+          <span className="text-sm block mt-1">{formatDateTime(ticket.closed_at)}</span>
         </div>
-      </Flex>
+      </div>
     </div>
   );
 }

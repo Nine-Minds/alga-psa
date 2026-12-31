@@ -33,8 +33,8 @@ describe('Contracts i18n wiring contract', () => {
 
     const tabKeyExpectations: Array<[string, string]> = [
       ['contractDetail.tabs.overview', 'Overview'],
-      ['contractDetail.tabs.lines', 'Contract Lines'],
-      ['contractDetail.tabs.pricing', 'Pricing Schedules'],
+      ['contractDetail.tabs.lines', 'Contract lines'],
+      ['contractDetail.tabs.pricing', 'Pricing schedules'],
       ['contractDetail.tabs.documents', 'Documents'],
       ['contractDetail.tabs.invoices', 'Invoices'],
     ];
@@ -59,7 +59,7 @@ describe('Contracts i18n wiring contract', () => {
     );
 
     expect(getLeaf(en, 'contractDetail.alerts.unsavedChanges')).toBe(
-      'You have unsaved changes. Click "Save Changes" to apply them.'
+      'You have unsaved changes. Click "Save changes" to apply them.'
     );
     expect(getLeaf(en, 'contractDetail.alerts.saveSuccess')).toBe('Contract saved successfully!');
   });
@@ -185,10 +185,10 @@ describe('Contracts i18n wiring contract', () => {
       'contractDetail.dialogs.delete.confirm',
       'contractDetail.dialogs.delete.deleting',
       'common.actions.cancel',
-      'common.actions.saveChanges',
-      'common.actions.saveChangesDirty',
-      'common.actions.saving',
     ];
+
+    expect(source).toContain("t('common:actions.saveChanges')");
+    expect(source).toContain("t('common:actions.saving')");
 
     for (const key of keyChecks) {
       expect(source).toContain(`t('${key}'`);
@@ -231,7 +231,7 @@ describe('Contracts i18n wiring contract', () => {
     );
 
     const keys = Array.from(
-      new Set(Array.from(source.matchAll(/(?:^|[^\w])t\('([^']+)'/g), (match) => match[1]))
+      new Set(Array.from(source.matchAll(/(?:^|[^\w])t\('([^':]+)'/g), (match) => match[1]))
     );
 
     expect(keys.length).toBeGreaterThan(120);

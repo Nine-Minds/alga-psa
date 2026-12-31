@@ -47,6 +47,12 @@ export const assetAuditListFiltersSchema = z.object({
   started_to: z.string().datetime({ offset: true }).optional(),
 });
 
+/** Share a completed run with the client's portal, or take it back. */
+export const setAssetAuditPortalSharedSchema = z.object({
+  audit_id: z.string().guid(),
+  shared: z.boolean(),
+});
+
 export const markAssetAuditItemSchema = z.object({
   asset_id: z.string().guid(),
   /** The web has no camera, so a mark from a laptop is always manual. */
@@ -57,3 +63,4 @@ export type StartAssetAuditInput = z.infer<typeof startAssetAuditSchema>;
 export type AssetAuditScopeInput = z.infer<typeof assetAuditScopeSchema>;
 export type AssetAuditListFiltersInput = z.infer<typeof assetAuditListFiltersSchema>;
 export type MarkAssetAuditItemInput = z.infer<typeof markAssetAuditItemSchema>;
+export type SetAssetAuditPortalSharedInput = z.infer<typeof setAssetAuditPortalSharedSchema>;

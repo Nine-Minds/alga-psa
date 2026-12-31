@@ -31,6 +31,27 @@ describe('manual invoice error translation', () => {
     })).toBe('Two entries still require approval');
   });
 
+  it('localizes a changed invoice source with refresh guidance', () => {
+    const t = vi.fn((_key: string) => 'Localized refresh guidance');
+
+    expect(translateManualInvoiceFailure(t, {
+      code: 'SOURCE_CHANGED', message: 'A source changed.',
+    })).toBe('Localized refresh guidance');
+    expect(t).toHaveBeenCalledWith('manualInvoices.errors.SOURCE_CHANGED', {
+      defaultValue: 'A source changed.',
+    });
+  });
+
+  it('keeps the region in a tax coverage gap when the server names one', () => {
+    const t = vi.fn((key: string) => key);
+    const failure = { code: 'TAX_RATE_COVERAGE_GAP' as const, message: 'server fallback' };
+
+    expect(translateManualInvoiceFailure(t, { ...failure, params: { region: 'US-NY' } }))
+      .toBe('manualInvoices.errors.TAX_RATE_COVERAGE_GAP_REGION');
+    expect(translateManualInvoiceFailure(t, { ...failure, params: { region: '' } }))
+      .toBe('manualInvoices.errors.TAX_RATE_COVERAGE_GAP');
+  });
+
   it('renders the support reference for unexpected failures', () => {
     const t = vi.fn((_key: string, options?: Record<string, unknown>) => (
       `Something went wrong generating the invoice. Quote reference ${options?.ref} when contacting support.`

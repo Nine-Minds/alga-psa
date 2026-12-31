@@ -13,7 +13,7 @@ describe('project hours report tenant-scoped query contract', () => {
   it('gates on report read permission and scopes every query through tenantDb', () => {
     const section = projectHoursSection();
 
-    expect(section).toContain('await assertCanReadReports(user, knex)');
+    expect(section).toContain("await assertReportAccess(user, tenant, 'project-hours', knex)");
     // The handle is tenantDb narrowed to the subject's clients (a no-op for a subject nothing narrows).
     expect(section).toContain('const scopedDb = await clientScopedTenantDb(knex, tenant, user, {');
     expect(section).toContain("reportId: 'project.hours'");

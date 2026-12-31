@@ -4,10 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CustomTabs, { type TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { TabCrumb } from '@alga-psa/ui/components/RecordCrumb';
+import { SettingsField, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { toMinorUnits, currencyFractionDigits } from '@alga-psa/core';
@@ -86,29 +89,9 @@ const resolveSection = (section: string | null | undefined): string => {
   return SECTION_ALIASES[requested] ?? requested;
 };
 
-/**
- * The surface every other settings tab uses: one card per subject, heading and
- * help text inside it rather than floating on the shell ground.
- */
-function SettingsCard({
-  id,
-  title,
-  description,
-  children,
-}: {
-  id: string;
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section id={id} className="rounded-lg bg-[rgb(var(--color-card))] p-6 card-elevated">
-      <h3 className="mb-2 text-lg font-semibold text-[rgb(var(--color-text-900))]">{title}</h3>
-      <p className="mb-4 text-sm text-[rgb(var(--color-text-500))]">{description}</p>
-      {children}
-    </section>
-  );
-}
+type NumberKey = 'nudge_days' | 'interrupt_days' | 'renewal_lead_days' | 'asset_age_years';
+/** The settings while they are edited: an emptied number is undefined. */
+type SettingsDraft = Omit<IOpportunitySettings, NumberKey> & Partial<Pick<IOpportunitySettings, NumberKey>>;
 
 /**
  * Opportunity settings, one tab per subject so the page reads the same way the
@@ -118,7 +101,7 @@ export default function OpportunitiesSettingsBody() {
   const { t } = useTranslation('msp/opportunities');
   const searchParams = useSearchParams();
   const sectionParam = searchParams?.get('section');
-  const [settings, setSettings] = useState<IOpportunitySettings | null>(null);
+  const [settings, setSettings] = useState<SettingsDraft | null>(null);
   const [currencyCode, setCurrencyCode] = useState<string>('USD');
   const [saving, setSaving] = useState(false);
   const [voice, setVoice] = useState<IOpportunityVoiceProfile | null>(null);
@@ -164,22 +147,18 @@ export default function OpportunitiesSettingsBody() {
     return <Skeleton className="h-64 w-full rounded-lg" />;
   }
 
-  const patch = (partial: Partial<IOpportunitySettings>) => setSettings({ ...settings, ...partial });
-  const numberField = (value: number, apply: (n: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const n = Number(e.target.value);
-    if (Number.isFinite(n) && n >= 0) apply(Math.floor(n));
-  };
+  const patch = (partial: Partial<SettingsDraft>) => setSettings({ ...settings, ...partial });
 
   const save = async () => {
     setSaving(true);
     try {
       const updated = await writeOpportunitySettings({
-        nudge_days: settings.nudge_days,
-        interrupt_days: settings.interrupt_days,
+        nudge_days: settings.nudge_days ?? 0,
+        interrupt_days: settings.interrupt_days ?? 0,
         escalation_mode: settings.escalation_mode,
-        renewal_lead_days: settings.renewal_lead_days,
+        renewal_lead_days: settings.renewal_lead_days ?? 0,
         tm_threshold_cents: settings.tm_threshold_cents,
-        asset_age_years: settings.asset_age_years,
+        asset_age_years: settings.asset_age_years ?? 0,
       });
       setSettings(updated);
       toast.success(t('opportunities.settings.saved', 'Settings saved'));
@@ -208,20 +187,21 @@ export default function OpportunitiesSettingsBody() {
   };
 
   const saveRow = (
-    <div className="flex justify-end">
-      <Button id="opportunities-settings-save" size="sm" onClick={save} disabled={saving}>
-        {t('common.saveChanges', 'Save changes')}
-      </Button>
-    </div>
+    <FormActions
+      id="opportunities-settings"
+      mode="edit"
+      isSaving={saving}
+      onSave={save}
+    />
   );
 
   const tabs: TabContent[] = [
     {
       id: 'stages-and-steps',
-      label: t('opportunities.settings.tabs.stagesAndSteps', 'Stages and Steps'),
+      label: t('opportunities.settings.tabs.stagesAndSteps', 'Stages and steps'),
       content: (
-        <div className="space-y-6">
-          <SettingsCard
+        <SettingsSections>
+          <SettingsSection
             id="opportunities-settings-step-templates-card"
             title={t('opportunities.settings.stepTemplates', 'Stages and steps')}
             description={t(
@@ -230,8 +210,8 @@ export default function OpportunitiesSettingsBody() {
             )}
           >
             <OpportunityStepTemplatesSettings />
-          </SettingsCard>
-          <SettingsCard
+          </SettingsSection>
+          <SettingsSection
             id="opportunities-settings-discipline-card"
             title={t('opportunities.settings.discipline', 'Follow-up reminders')}
             description={t(
@@ -239,25 +219,27 @@ export default function OpportunitiesSettingsBody() {
               'How long an opportunity can go without contact before the owner is reminded, and what happens if it stays quiet.'
             )}
           >
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Input
+            <div className="grid grid-cols-1 gap-x-block gap-y-field sm:grid-cols-2">
+              <NumericInput
                 id="opportunities-settings-nudge-days"
-                type="number"
                 label={t('opportunities.settings.nudgeDays', 'Remind the owner after (days)')}
-                value={String(settings.nudge_days)}
-                onChange={numberField(settings.nudge_days, (n) => patch({ nudge_days: n }))}
+                maxDecimals={0}
+                min={1}
+                value={settings.nudge_days}
+                onChange={(nudge_days) => patch({ nudge_days })}
               />
-              <Input
+              <NumericInput
                 id="opportunities-settings-interrupt-days"
-                type="number"
                 label={t('opportunities.settings.interruptDays', 'Escalate after (days)')}
-                value={String(settings.interrupt_days)}
-                onChange={numberField(settings.interrupt_days, (n) => patch({ interrupt_days: n }))}
+                maxDecimals={0}
+                min={1}
+                value={settings.interrupt_days}
+                onChange={(interrupt_days) => patch({ interrupt_days })}
               />
-              <div>
-                <label className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                  {t('opportunities.settings.escalation', 'Escalation method')}
-                </label>
+              <SettingsField
+                label={t('opportunities.settings.escalation', 'Escalation method')}
+                htmlFor="opportunities-settings-escalation"
+              >
                 <CustomSelect
                   id="opportunities-settings-escalation"
                   options={[
@@ -267,19 +249,19 @@ export default function OpportunitiesSettingsBody() {
                   value={settings.escalation_mode}
                   onValueChange={(v: string) => patch({ escalation_mode: v as OpportunityEscalationMode })}
                 />
-              </div>
+              </SettingsField>
             </div>
-            <div className="mt-6">{saveRow}</div>
-          </SettingsCard>
-        </div>
+            {saveRow}
+          </SettingsSection>
+        </SettingsSections>
       ),
     },
     {
       id: 'suggestions',
       label: t('opportunities.settings.tabs.suggestions', 'Suggestions'),
       content: (
-        <div className="space-y-6">
-          <SettingsCard
+        <SettingsSections>
+          <SettingsSection
             id="opportunities-settings-generators-card"
             title={t('opportunities.settings.generators', 'Suggestion sources')}
             description={t(
@@ -287,13 +269,14 @@ export default function OpportunitiesSettingsBody() {
               'Suggested opportunities are drawn from your contracts, billing history, and assets, with the supporting numbers attached. These thresholds decide what qualifies.'
             )}
           >
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Input
+            <div className="grid grid-cols-1 items-end gap-x-block gap-y-field sm:grid-cols-3">
+              <NumericInput
                 id="opportunities-settings-renewal-lead"
-                type="number"
                 label={t('opportunities.settings.renewalLead', 'Renewal lead time (days)')}
-                value={String(settings.renewal_lead_days)}
-                onChange={numberField(settings.renewal_lead_days, (n) => patch({ renewal_lead_days: n }))}
+                maxDecimals={0}
+                min={1}
+                value={settings.renewal_lead_days}
+                onChange={(renewal_lead_days) => patch({ renewal_lead_days })}
               />
               <CurrencyInput
                 id="opportunities-settings-tm-threshold"
@@ -304,24 +287,25 @@ export default function OpportunitiesSettingsBody() {
                   patch({ tm_threshold_cents: value == null ? 0 : toMinorUnits(value, undefined, currencyCode) })
                 }
               />
-              <Input
+              <NumericInput
                 id="opportunities-settings-asset-age"
-                type="number"
                 label={t('opportunities.settings.assetAge', 'Asset refresh age (years)')}
-                value={String(settings.asset_age_years)}
-                onChange={numberField(settings.asset_age_years, (n) => patch({ asset_age_years: n }))}
+                maxDecimals={0}
+                min={1}
+                value={settings.asset_age_years}
+                onChange={(asset_age_years) => patch({ asset_age_years })}
               />
             </div>
-            <div className="mt-6 divide-y divide-[rgb(var(--color-border-100))] rounded-lg border border-[rgb(var(--color-border-200))] px-4">
+            <div className="divide-y divide-border rounded-md border border-border">
               {GENERATORS.map((generator) => {
                 const summary = generatorSummaries[generator.key];
                 const running = runningGenerator === generator.key;
                 return (
                   <div
                     key={generator.key}
-                    className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-wrap items-center justify-between gap-toolbar px-tile-x py-tile-y"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-[1_1_16rem]">
                       <div className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
                         {t(generator.labelKey, generator.labelFallback)}
                       </div>
@@ -347,7 +331,6 @@ export default function OpportunitiesSettingsBody() {
                     </div>
                     <Button
                       id={`opportunities-settings-generator-${generator.key}-run`}
-                      size="xs"
                       variant="outline"
                       disabled={runningGenerator !== null}
                       onClick={() => void runGenerator(generator.key)}
@@ -360,14 +343,14 @@ export default function OpportunitiesSettingsBody() {
                 );
               })}
             </div>
-            <div className="mt-6">{saveRow}</div>
-          </SettingsCard>
-        </div>
+            {saveRow}
+          </SettingsSection>
+        </SettingsSections>
       ),
     },
     {
       id: 'opportunity-numbering',
-      label: t('opportunities.settings.tabs.numbering', 'Opportunity Numbering'),
+      label: t('opportunities.settings.tabs.numbering', 'Opportunity numbering'),
       content: <NumberingSettings entityType="OPPORTUNITY" />,
     },
   ];
@@ -375,10 +358,10 @@ export default function OpportunitiesSettingsBody() {
   if (voiceAvailable && voice) {
     tabs.push({
       id: 'email-drafting',
-      label: t('opportunities.settings.tabs.drafting', 'Email Drafting'),
+      label: t('opportunities.settings.tabs.drafting', 'Email drafting'),
       content: (
-        <div className="space-y-6">
-          <SettingsCard
+        <SettingsSections>
+          <SettingsSection
             id="opportunities-settings-voice-card"
             title={t('opportunities.settings.voice', 'Email drafting')}
             description={t(
@@ -386,58 +369,54 @@ export default function OpportunitiesSettingsBody() {
               'Follow-up drafts are written in your team’s style. Paste a few real emails and describe the tone you want.'
             )}
           >
-            <div className="space-y-4">
-              <TextArea
-                id="opportunities-settings-voice-samples"
-                label={t('opportunities.settings.voiceSamples', 'Sample emails (one per block, separated by a blank line)')}
-                rows={7}
-                value={voice.sample_emails.join('\n\n')}
-                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                  setVoice({
-                    ...voice,
-                    sample_emails: e.target.value
-                      .split(/\n\s*\n/)
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  })
+            <TextArea
+              id="opportunities-settings-voice-samples"
+              label={t('opportunities.settings.voiceSamples', 'Sample emails (one per block, separated by a blank line)')}
+              rows={7}
+              wrapperClassName="mb-0 px-0"
+              value={voice.sample_emails.join('\n\n')}
+              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                setVoice({
+                  ...voice,
+                  sample_emails: e.target.value
+                    .split(/\n\s*\n/)
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
+            <TextArea
+              id="opportunities-settings-voice-steering"
+              label={t('opportunities.settings.voiceSteering', 'Tone and style')}
+              placeholder={t(
+                'opportunities.settings.voiceSteeringPlaceholder',
+                'e.g. Plain and short. No exclamation points. One recommendation, not a menu.'
+              )}
+              rows={3}
+              wrapperClassName="mb-0 px-0"
+              value={voice.steering_instructions}
+              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                setVoice({ ...voice, steering_instructions: e.target.value })
+              }
+            />
+            <FormActions
+              id="opportunities-settings-voice"
+              mode="edit"
+              isSaving={savingVoice}
+              onSave={async () => {
+                setSavingVoice(true);
+                try {
+                  await saveOpportunityVoiceProfile(voice);
+                  toast.success(t('opportunities.settings.voiceSaved', 'Drafting style saved'));
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : String(err));
+                } finally {
+                  setSavingVoice(false);
                 }
-              />
-              <TextArea
-                id="opportunities-settings-voice-steering"
-                label={t('opportunities.settings.voiceSteering', 'Tone and style')}
-                placeholder={t(
-                  'opportunities.settings.voiceSteeringPlaceholder',
-                  'e.g. Plain and short. No exclamation points. One recommendation, not a menu.'
-                )}
-                rows={3}
-                value={voice.steering_instructions}
-                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                  setVoice({ ...voice, steering_instructions: e.target.value })
-                }
-              />
-              <div className="flex justify-end">
-                <Button
-                  id="opportunities-settings-voice-save"
-                  size="sm"
-                  disabled={savingVoice}
-                  onClick={async () => {
-                    setSavingVoice(true);
-                    try {
-                      await saveOpportunityVoiceProfile(voice);
-                      toast.success(t('opportunities.settings.voiceSaved', 'Drafting style saved'));
-                    } catch (err) {
-                      toast.error(err instanceof Error ? err.message : String(err));
-                    } finally {
-                      setSavingVoice(false);
-                    }
-                  }}
-                >
-                  {t('common.saveChanges', 'Save changes')}
-                </Button>
-              </div>
-            </div>
-          </SettingsCard>
-        </div>
+              }}
+            />
+          </SettingsSection>
+        </SettingsSections>
       ),
     });
   }
@@ -458,6 +437,7 @@ export default function OpportunitiesSettingsBody() {
 
   return (
     <div id="opportunities-settings">
+      <TabCrumb label={tabs.find((tab) => tab.id === resolvedTab)?.label} />
       <CustomTabs
         tabs={tabs}
         defaultTab={resolvedTab}

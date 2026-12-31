@@ -26,8 +26,13 @@ describe('validateMobileRedirectUri', () => {
   it('accepts the app schemes on the expected landing path only', () => {
     expect(validateMobileRedirectUri('alga://auth/signed-out', 'signed-out')?.href).toBe('alga://auth/signed-out');
     expect(validateMobileRedirectUri('exp://192.168.1.20:8081/--/auth/signed-out', 'signed-out')).not.toBeNull();
-    expect(validateMobileRedirectUri('https://algapsa.com/auth/signed-out', 'signed-out')).not.toBeNull();
     expect(validateMobileRedirectUri('alga://auth/callback', 'callback')).not.toBeNull();
+  });
+
+  it('accepts no web landing page after sign-out', () => {
+    // The app always asks to return to its own scheme; no https host is registered.
+    expect(validateMobileRedirectUri('https://algapsa.com/auth/signed-out', 'signed-out')).toBeNull();
+    expect(validateMobileRedirectUri('https://unregistered.test/auth/signed-out', 'signed-out')).toBeNull();
   });
 
   it('rejects other schemes, other paths and the wrong landing for the kind', () => {
@@ -65,13 +70,17 @@ describe('GET /auth/mobile/signout', () => {
     expect(sessionCookieNamesToClear([])).toEqual(['authjs-port-3000.session-token']);
   });
 
-  it('falls back to the sign-in page for a missing or foreign redirect', async () => {
-    const missing = await GET(request('http://localhost:3000/auth/mobile/signout'));
-    expect(missing.headers.get('location')).toBe('http://localhost:3000/auth/signin');
+  it('falls back to the sign-in page for a missing or foreign redirect, relative to the public host', async () => {
+    // localhost:3000 stands in for the internal upstream origin a hosted request carries.
+    const missing = await GET(request('http://localhost:3000/auth/mobile/signout', 'authjs-port-3000.session-token=abc'));
+    expect(missing.status).toBe(302);
+    expect(missing.headers.get('location')).toBe('/auth/signin');
+    expect(missing.headers.get('cache-control')).toBe('no-store');
+    expect(clearedCookies(missing).has('authjs-port-3000.session-token')).toBe(true);
 
     const foreign = await GET(
       request('http://localhost:3000/auth/mobile/signout?redirect=https%3A%2F%2Fevil.example%2Fauth%2Fcallback'),
     );
-    expect(foreign.headers.get('location')).toBe('http://localhost:3000/auth/signin');
+    expect(foreign.headers.get('location')).toBe('/auth/signin');
   });
 });

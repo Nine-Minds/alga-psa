@@ -81,7 +81,7 @@ describe('ReviewContractStep i18n wiring contract', () => {
       'wizardReview.sections.usageBasedServices',
       'wizardReview.fixed.badgeCount.one',
       'wizardReview.fixed.badgeCount.other',
-      'wizardReview.fixed.monthlyBaseRate',
+      'wizardReview.fixed.baseRate',
       'wizardReview.fixed.partialPeriodAdjustment',
       'wizardReview.products.badgeCount.one',
       'wizardReview.products.badgeCount.other',
