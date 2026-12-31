@@ -725,6 +725,8 @@ describe('live inbound calendar sync authorization (T016, T017, T018, T019)', ()
       const edited = await service.syncExternalEventToSchedule(externalId, providerId, true);
       expect(edited.skipped).toBe(true);
       expect(await stored(entryId)).toEqual(before);
+      // The refusal must not answer with the entry's own title and notes.
+      expect(fixture.providerWrites).toEqual([]);
 
       fixture.events.delete(externalId);
       const deleted = await service.handleInboundExternalDelete(externalId, providerId);
@@ -734,6 +736,43 @@ describe('live inbound calendar sync authorization (T016, T017, T018, T019)', ()
       expect(await stored(entryId)).toEqual(before);
       expect(before.title).toBe('Stored Title');
       expect(before.work_item_id).toBe(ticketId);
+    });
+
+    it('exports only entries the provider owner can view', async () => {
+      const clientInScope = await createClient(fixture.trx! as any, tenant, 'Export In Scope');
+      const clientOutOfScope = await createClient(fixture.trx! as any, tenant, 'Export Out Of Scope');
+      const createTicket = async (clientId: string) => {
+        const ticketId = uuidv4();
+        await scoped('tickets').insert({
+          tenant,
+          ticket_id: ticketId,
+          ticket_number: `T-${ticketId.slice(0, 8)}`,
+          title: 'Export ticket',
+          client_id: clientId,
+        });
+        return ticketId;
+      };
+      const masked = await seedMappedEntry({ work_item_type: 'ticket', work_item_id: await createTicket(clientOutOfScope) });
+      const readable = await seedMappedEntry({ work_item_type: 'ticket', work_item_id: await createTicket(clientInScope) });
+      const own = await seedMappedEntry({ work_item_type: 'ad_hoc' });
+      await scoped('calendar_event_mappings').where({ calendar_provider_id: providerId }).del();
+      await assignBundle('open', {
+        resourceType: 'ticket',
+        templateKey: 'selected_clients',
+        config: { selectedClientIds: [clientInScope] },
+      });
+
+      const maskedResult = await service.syncScheduleEntryToExternal(masked.entryId, providerId, true);
+      expect(maskedResult).toMatchObject({ success: true, skipped: true });
+      expect(fixture.providerWrites).toEqual([]);
+      expect(await scoped('calendar_event_mappings').where({ schedule_entry_id: masked.entryId }).first()).toBeUndefined();
+
+      for (const { entryId } of [readable, own]) {
+        const result = await service.syncScheduleEntryToExternal(entryId, providerId, true);
+        expect(result.success).toBe(true);
+        expect(result.skipped).not.toBe(true);
+      }
+      expect(fixture.providerWrites).toHaveLength(2);
     });
   });
 

@@ -9,6 +9,7 @@ work item pickers and time sheets.
 - On a time sheet, an entry you can't view shows as **Restricted work** with its hours. It
   counts in the totals and can't be opened or edited.
 - Submitting a time sheet submits every entry on it, including restricted ones.
+- Syncing with Google or Outlook includes only the entries you can view.
 
 If someone sees busy blocks or restricted rows they shouldn't, check the authorization
 bundles assigned to them.

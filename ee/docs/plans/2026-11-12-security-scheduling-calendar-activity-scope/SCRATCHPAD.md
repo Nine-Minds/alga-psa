@@ -100,4 +100,4 @@ Legend: PRESENT = the described defect is still in the code; PARTIAL = partly mi
 - Schema fact: `schedule_entries.work_item_type` is NOT NULL and its check constraint has no `non_billable_category`, so stored leave and meetings are `ad_hoc`.
 - Knex: a `.select` inside a `.where` callback repeats on every compile; select subquery columns once, outside.
 - Behaviour change to confirm: client-restricted readers now see anonymous hour rows where main dropped the entry (`interactionTimeEntryClientScope.integration.test.ts`).
-
+- Calendar export: `syncScheduleEntryToExternal` applies the provider owner's schedule read decision (`canReadScheduleEntry`) after calendar visibility, and skips what the owner cannot view, as it already did for busy-only access. Copies already in Google or Outlook are left as they are.

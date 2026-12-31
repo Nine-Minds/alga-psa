@@ -43,6 +43,7 @@ import {
   type CalendarAccess,
 } from '@alga-psa/scheduling/lib/calendarAccess';
 import { authorizeScheduleEntryMutation } from '@alga-psa/scheduling/lib/scheduleMutationAuthorization';
+import { canReadScheduleEntry } from '@alga-psa/scheduling/lib/scheduleEntryReadMask';
 
 const ALLOWED_CONFLICT_MERGE_FIELDS: ReadonlySet<string> = new Set([
   'title',
@@ -416,11 +417,11 @@ export class CalendarSyncService {
         // Provider credentials define the visibility principal for every export.
         // Re-resolve inside the write transaction so a mapping (or the user who
         // initiated Sync Now) can never stand in for current provider-owner access.
-        const providerAccess = await this.resolveProviderUserAccess(trx, tenant, provider.user_id);
-        if (!providerAccess) {
+        const providerOwner = await this.resolveProviderOwner(trx, tenant, provider.user_id);
+        if (!providerOwner) {
           return { success: false, skipped: true, error: 'Provider owner access could not be resolved' };
         }
-        const accessDecision = evaluateEntryAccess(entry, providerAccess);
+        const accessDecision = evaluateEntryAccess(entry, providerOwner.access);
         if (accessDecision.access !== 'full') {
           return {
             success: true,
@@ -429,6 +430,10 @@ export class CalendarSyncService {
               ? 'Provider owner has busy-only access; no safe outbound representation exists'
               : 'Provider owner cannot view this schedule entry',
           };
+        }
+        // An entry the app shows its owner as Busy has no safe outbound copy either.
+        if (!(await canReadScheduleEntry(trx, tenant, providerOwner.viewer, entry.entry_id))) {
+          return { success: true, skipped: true, reason: 'Provider owner cannot view this schedule entry' };
         }
 
         const groupCalendar = entry.calendar_id
@@ -2191,15 +2196,6 @@ export class CalendarSyncService {
     const canViewAll = await hasPermission(viewer, 'user_schedule', 'update', knex);
     const access = await resolveCalendarAccess(knex, tenant, viewer, canViewAll);
     return { viewer, access, canViewAll };
-  }
-
-  private async resolveProviderUserAccess(
-    knex: any,
-    tenant: string,
-    providerUserId?: string | null
-  ) {
-    const owner = await this.resolveProviderOwner(knex, tenant, providerUserId);
-    return owner?.access ?? null;
   }
 
   /**
