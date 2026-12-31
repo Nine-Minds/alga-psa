@@ -67,6 +67,7 @@
       "notHelpful": "Inte användbar"
     },
     "actions": {
+      "open": "Öppna",
       "edit": "Redigera",
       "submitForReview": "Skicka in för granskning",
       "publish": "Publicera",
@@ -202,6 +203,11 @@
     "tags": {
       "title": "Taggar"
     }
+  },
+  "reader": {
+    "details": "Detaljer",
+    "reviewCycleDays": "{{days}} dagar",
+    "noTags": "Inga taggar"
   },
   "filters": {
     "title": "Filter",

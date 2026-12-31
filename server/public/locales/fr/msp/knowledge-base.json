@@ -67,6 +67,7 @@
       "notHelpful": "Pas utile"
     },
     "actions": {
+      "open": "Ouvrir",
       "edit": "Modifier",
       "submitForReview": "Soumettre pour examen",
       "publish": "Publier",
@@ -202,6 +203,11 @@
         "title": "Archiver l'article"
       }
     }
+  },
+  "reader": {
+    "details": "Détails",
+    "reviewCycleDays": "{{days}} jours",
+    "noTags": "Aucune balise"
   },
   "filters": {
     "title": "Filtres",

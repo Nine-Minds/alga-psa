@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { toast } from 'react-hot-toast';
 import KBArticleEditor from './KBArticleEditor';
+import { UnsavedChangesProvider } from '@alga-psa/ui/context';
 import type { IKBArticleWithDocument } from '../../actions/kbArticleActions';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
@@ -71,13 +72,12 @@ const mockArticle: IKBArticleWithDocument = vi.hoisted(() => ({
   published_at: null,
   published_by: null,
   document_name: 'Test Article',
+  permissions: { canEdit: true, canChangeStatus: true, canDelete: true },
 }));
 
 vi.mock('../../actions/kbArticleActions', () => ({
   getArticle: vi.fn().mockResolvedValue(mockArticle),
   updateArticle: vi.fn().mockResolvedValue(mockArticle),
-  publishArticle: vi.fn().mockResolvedValue(mockArticle),
-  deleteArticle: vi.fn().mockResolvedValue({ success: true }),
 }));
 
 vi.mock('@alga-psa/tags', () => ({
@@ -366,22 +366,114 @@ describe('KBArticleEditor', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  // A refused write comes back as a value, not a throw. A co-managed seat technician may read a client
-  // article but not change it: the editor must say so instead of announcing a status change that did not happen.
-  it('reports a refused status change as an error, not a success', async () => {
-    const { updateArticle } = await import('../../actions/kbArticleActions');
-    vi.mocked(updateArticle).mockResolvedValueOnce({ permissionError: 'Permission denied' } as any);
-    vi.mocked(toast.success).mockClear();
-    vi.mocked(toast.error).mockClear();
+  describe('leaving edit mode', () => {
+    const collabProps = { articleId: 'article-1', userId: 'user-1', userName: 'User', tenantId: 'tenant-1' };
+    const done = () => fireEvent.click(document.getElementById('kb-editor-done')!);
 
-    render(<KBArticleEditor articleId="article-1" userId="user-1" />);
-    const submit = await screen.findByText('Submit for review');
-    fireEvent.click(submit);
-
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Failed to change article status');
+    it('offers no status or delete action while editing', async () => {
+      render(<KBArticleEditor {...collabProps} onDone={vi.fn()} />);
+      await screen.findByTestId('collab-editor');
+      for (const name of ['Publish', 'Submit for review', 'Archive', 'Delete permanently']) {
+        expect(screen.queryByRole('button', { name })).toBeNull();
+      }
     });
-    expect(toast.success).not.toHaveBeenCalled();
+
+    it('mounts no editor for someone who may not edit, and hands over instead', async () => {
+      const { getArticle } = await import('../../actions/kbArticleActions');
+      vi.mocked(getArticle).mockResolvedValueOnce({
+        ...mockArticle,
+        permissions: { canEdit: false, canChangeStatus: false, canDelete: false },
+      } as any);
+      const onEditDenied = vi.fn();
+      const onEditStarted = vi.fn();
+      render(<KBArticleEditor {...collabProps} onEditDenied={onEditDenied} onEditStarted={onEditStarted} />);
+
+      await waitFor(() => expect(onEditDenied).toHaveBeenCalledTimes(1));
+      expect(onEditStarted).not.toHaveBeenCalled();
+      expect(editorMocks.mounts).toBe(0);
+      expect(document.getElementById('kb-editor-save')).toBeNull();
+    });
+
+    it('ignores an answer that arrives after the editor was left', async () => {
+      const { getArticle } = await import('../../actions/kbArticleActions');
+      let answer!: (value: unknown) => void;
+      vi.mocked(getArticle).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as any);
+      const onEditDenied = vi.fn();
+      const { unmount } = render(<KBArticleEditor {...collabProps} onEditDenied={onEditDenied} />);
+      unmount();
+      await act(async () => answer({ ...mockArticle, permissions: { canEdit: false, canChangeStatus: false, canDelete: false } }));
+      expect(onEditDenied).not.toHaveBeenCalled();
+    });
+
+    it('Done stores the text and the changed details, then leaves', async () => {
+      const { updateArticle } = await import('../../actions/kbArticleActions');
+      const { syncCollabSnapshot } = await import('../../actions/collaborativeEditingActions');
+      const onDone = vi.fn();
+      render(<KBArticleEditor {...collabProps} onDone={onDone} />);
+      await screen.findByTestId('collab-editor');
+      fireEvent.change(screen.getByDisplayValue('Test Article'), { target: { value: 'New title' } });
+      done();
+
+      await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+      expect(syncCollabSnapshot).toHaveBeenCalledWith('doc-1');
+      expect(updateArticle).toHaveBeenCalledWith('article-1', { title: 'New title' });
+    });
+
+    it('Done stays in edit mode when the text cannot be stored', async () => {
+      const { syncCollabSnapshot } = await import('../../actions/collaborativeEditingActions');
+      vi.mocked(syncCollabSnapshot).mockRejectedValue(new Error('boom'));
+      const onDone = vi.fn();
+      render(<KBArticleEditor {...collabProps} onDone={onDone} />);
+      await screen.findByTestId('collab-editor');
+      done();
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to save article content'));
+      expect(onDone).not.toHaveBeenCalled();
+      expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
+    });
+
+    it('Done stays in edit mode when the details are refused', async () => {
+      const { updateArticle } = await import('../../actions/kbArticleActions');
+      vi.mocked(updateArticle).mockResolvedValueOnce({ permissionError: 'Permission denied' } as any);
+      const onDone = vi.fn();
+      render(<KBArticleEditor {...collabProps} onDone={onDone} />);
+      await screen.findByTestId('collab-editor');
+      done();
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to save article'));
+      expect(onDone).not.toHaveBeenCalled();
+    });
+
+    it('Done stays in edit mode when a detail was changed while the save was in flight', async () => {
+      const { updateArticle } = await import('../../actions/kbArticleActions');
+      let finish!: (value: unknown) => void;
+      vi.mocked(updateArticle).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }) as any);
+      const onDone = vi.fn();
+      render(<KBArticleEditor {...collabProps} onDone={onDone} />);
+      await screen.findByTestId('collab-editor');
+      done();
+      await waitFor(() => expect(updateArticle).toHaveBeenCalled());
+      fireEvent.change(screen.getByDisplayValue('Test Article'), { target: { value: 'Typed late' } });
+      await act(async () => finish(mockArticle));
+
+      expect(onDone).not.toHaveBeenCalled();
+      expect(screen.getByDisplayValue('Typed late')).toBeInTheDocument();
+    });
+
+    it('asks before the back arrow drops changed details', async () => {
+      const onBack = vi.fn();
+      render(
+        <UnsavedChangesProvider>
+          <KBArticleEditor {...collabProps} onBack={onBack} />
+        </UnsavedChangesProvider>
+      );
+      await screen.findByTestId('collab-editor');
+      fireEvent.change(screen.getByDisplayValue('Test Article'), { target: { value: 'New title' } });
+      fireEvent.click(screen.getByRole('button', { name: 'backTo.knowledgeBase' }));
+      expect(onBack).not.toHaveBeenCalled();
+      fireEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+      expect(onBack).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('combined Save', () => {
@@ -394,7 +486,6 @@ describe('KBArticleEditor', () => {
       const blocks = await import('../../actions/documentBlockContentActions');
       vi.mocked(actions.getArticle).mockClear();
       vi.mocked(actions.updateArticle).mockClear();
-      vi.mocked(actions.publishArticle).mockClear();
       vi.mocked(collab.syncCollabSnapshot).mockReset().mockResolvedValue({ success: true } as any);
       vi.mocked(blocks.updateBlockContent).mockReset().mockResolvedValue({ success: true } as any);
       vi.mocked(actions.updateArticle).mockResolvedValue(mockArticle as any);
@@ -988,26 +1079,6 @@ describe('KBArticleEditor', () => {
         await waitFor(() => expect(updateArticle).toHaveBeenCalledTimes(1));
         await waitFor(() => expect((document.getElementById(id) as HTMLButtonElement).disabled).toBe(false));
       }
-    });
-
-    it('publish keeps the editor mounted, never shows the spinner, and does not re-seed unsaved metadata', async () => {
-      const { getArticle, publishArticle } = await import('../../actions/kbArticleActions');
-      vi.mocked(publishArticle).mockResolvedValue({ ...mockArticle, status: 'published' } as any);
-
-      render(<KBArticleEditor {...fallbackProps} />);
-      const editorEl = await screen.findByTestId('document-editor');
-      fireEvent.change(screen.getByDisplayValue('Test Article'), { target: { value: 'Unsaved title' } });
-      vi.mocked(getArticle).mockClear();
-      vi.mocked(getArticle).mockResolvedValue({ ...mockArticle, status: 'published' } as any);
-
-      fireEvent.click(screen.getByText('Publish'));
-      await waitFor(() => expect(getArticle).toHaveBeenCalledTimes(1));
-      await waitFor(() => expect(screen.getByText('Published', { selector: 'span' })).toBeInTheDocument());
-
-      expect(screen.getByTestId('document-editor')).toBe(editorEl);
-      expect(editorMocks.mounts).toBe(1);
-      expect(screen.getByDisplayValue('Unsaved title')).toBeInTheDocument();
-      vi.mocked(getArticle).mockResolvedValue(mockArticle as any);
     });
   });
 

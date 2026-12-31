@@ -67,6 +67,7 @@
       "notHelpful": "〖Ƞȯŧ ħḗŀƥƒŭŀ ·····〗"
     },
     "actions": {
+      "open": "〖Ȯƥḗƞ ··〗",
       "edit": "〖Ḗḓīŧ ··〗",
       "submitForReview": "〖Şŭƀḿīŧ ƒȯř řḗṽīḗẇ ·······〗",
       "publish": "〖Ƥŭƀŀīşħ ···〗",
@@ -202,6 +203,11 @@
     "tags": {
       "title": "〖Ŧȧɠş ··〗"
     }
+  },
+  "reader": {
+    "details": "〖Ḓḗŧȧīŀş ···〗",
+    "reviewCycleDays": "〖{{days}} ḓȧẏş ······〗",
+    "noTags": "〖Ƞȯ ŧȧɠş ···〗"
   },
   "filters": {
     "title": "〖Ƒīŀŧḗřş ···〗",

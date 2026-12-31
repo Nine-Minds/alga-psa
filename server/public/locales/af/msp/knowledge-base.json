@@ -67,6 +67,7 @@
       "notHelpful": "Nie nuttig nie"
     },
     "actions": {
+      "open": "Maak oop",
       "edit": "Wysig",
       "submitForReview": "Dien vir hersiening in",
       "publish": "Publiseer",
@@ -202,6 +203,11 @@
     "tags": {
       "title": "Etikette"
     }
+  },
+  "reader": {
+    "details": "Besonderhede",
+    "reviewCycleDays": "{{days}} dae",
+    "noTags": "Geen etikette nie"
   },
   "filters": {
     "title": "Filters",

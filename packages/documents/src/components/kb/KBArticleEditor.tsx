@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useCallback, useContext, useEffect, useRef } from 'react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -10,7 +9,6 @@ import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 import { toast } from 'react-hot-toast';
 import {
@@ -21,6 +19,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { UnsavedChangesContext, useRegisterUnsavedChanges } from '@alga-psa/ui/context';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   Save,
@@ -30,10 +29,7 @@ import {
   AlertCircle,
   Calendar,
   Tags,
-  Send,
-  CheckCircle,
-  Archive,
-  Trash2,
+  Check,
 } from 'lucide-react';
 import { CollaborativeEditor } from '../CollaborativeEditor';
 import type { CollaborativeEditorHandle } from '../CollaborativeEditor';
@@ -44,8 +40,6 @@ import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import {
   getArticle,
   updateArticle,
-  publishArticle,
-  deleteArticle,
   IKBArticleWithDocument,
   IUpdateArticleInput,
   IKBArticleCategory,
@@ -110,6 +104,12 @@ interface KBArticleEditorProps {
   tenantId?: string;
   aiAssistantEnabled?: boolean;
   onBack?: () => void;
+  /** Leaves edit mode; runs only after everything was saved. */
+  onDone?: () => void;
+  /** The user may not edit this article. No editor is mounted. */
+  onEditDenied?: () => void;
+  /** Editing has started; the document's live room is about to be used. */
+  onEditStarted?: (documentId: string) => void;
   categories?: IKBArticleCategory[];
 }
 
@@ -120,22 +120,25 @@ export default function KBArticleEditor({
   tenantId,
   aiAssistantEnabled = false,
   onBack,
+  onDone,
+  onEditDenied,
+  onEditStarted,
   categories = [],
 }: KBArticleEditorProps) {
   const { t } = useTranslation('msp/knowledge-base');
   const { formatDate } = useFormatters();
-  const router = useRouter();
   const tRef = useRef(t);
   tRef.current = t;
+  const onEditDeniedRef = useRef(onEditDenied);
+  onEditDeniedRef.current = onEditDenied;
+  const onEditStartedRef = useRef(onEditStarted);
+  onEditStartedRef.current = onEditStarted;
 
   const [article, setArticle] = useState<IKBArticleWithDocument | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [articleTags, setArticleTags] = useState<ITag[]>([]);
   const [isFallbackMode, setIsFallbackMode] = useState(!userName || !tenantId);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   // Explicit "save now" for collaborative content. Live edits autosave
   // server-side (Hocuspocus persistence extension); this forces an immediate
@@ -155,10 +158,12 @@ export default function KBArticleEditor({
   const fallbackBaselineRef = useRef<FallbackBaseline>(null);
   const collabStatusRef = useRef<string>('connecting');
   const enteringFallbackRef = useRef(false);
-  // True while the metadata form has unsaved edits. A ref (not state) so
-  // loadArticle('refresh') can read it without becoming a dependency, which
-  // would re-trigger the initial-load effect.
-  const hasUnsavedMetadataRef = useRef(false);
+  // Details typed but not saved. The revision tells a save whether anything
+  // changed while it was in flight.
+  const [hasUnsavedDetails, setHasUnsavedDetails] = useState(false);
+  const detailsRevisionRef = useRef(0);
+  useRegisterUnsavedChanges(`kb-article-details-${articleId}`, hasUnsavedDetails);
+  const unsavedChanges = useContext(UnsavedChangesContext);
 
   // Auto-fallback if CollaborativeEditor can't connect within 2 seconds of
   // mounting. The clock starts once the article has loaded and the editor is
@@ -217,12 +222,15 @@ export default function KBArticleEditor({
     cat.id === categoryId || cat.aliasIds?.includes(categoryId)
   )?.id ?? categoryId;
 
-  // 'initial' shows the page spinner. 'refresh' updates the article in place and
-  // must never unmount the editor (that would discard unsaved content).
-  const loadArticle = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
-    if (mode === 'initial') setIsLoading(true);
+  // False once the editor is gone: a late answer must not navigate anywhere.
+  const isActiveRef = useRef(false);
+
+  const loadArticle = useCallback(async () => {
+    setIsLoading(true);
+    let leaving = false;
     try {
       const result = await getArticle(articleId);
+      if (!isActiveRef.current) return;
       if (isDocumentActionError(result)) {
         toast.error(tRef.current('editor.feedback.permissionDenied', { defaultValue: 'Permission denied' }));
         return;
@@ -232,18 +240,22 @@ export default function KBArticleEditor({
         toast.error(tRef.current('editor.feedback.notFound', { defaultValue: 'Article not found' }));
         return;
       }
-      setArticle(articleData);
-      // A refresh must not clobber metadata edits the user has not saved yet.
-      if (mode === 'initial' || !hasUnsavedMetadataRef.current) {
-        setTitle(articleData.document_name || '');
-        setSlug(articleData.slug || '');
-        setArticleType(articleData.article_type);
-        setAudience(articleData.audience);
-        setCategoryId(articleData.category_id || '');
-        setReviewCycleDays(articleData.review_cycle_days?.toString() || '');
-        setClientScope(articleData.client_scope === 'restricted' ? 'restricted' : 'all');
-        setRestrictedClientIds(articleData.client_ids ?? []);
+      if (!articleData.permissions?.canEdit) {
+        // Keep the spinner until the reading view takes over; no editor mounts.
+        leaving = Boolean(onEditDeniedRef.current);
+        onEditDeniedRef.current?.();
+        return;
       }
+      onEditStartedRef.current?.(articleData.document_id);
+      setArticle(articleData);
+      setTitle(articleData.document_name || '');
+      setSlug(articleData.slug || '');
+      setArticleType(articleData.article_type);
+      setAudience(articleData.audience);
+      setCategoryId(articleData.category_id || '');
+      setReviewCycleDays(articleData.review_cycle_days?.toString() || '');
+      setClientScope(articleData.client_scope === 'restricted' ? 'restricted' : 'all');
+      setRestrictedClientIds(articleData.client_ids ?? []);
 
       // Load tags for the article
       try {
@@ -259,16 +271,21 @@ export default function KBArticleEditor({
     } catch (error) {
       handleError(error, tRef.current('editor.feedback.loadError', { defaultValue: 'Failed to load article' }));
     } finally {
-      if (mode === 'initial') setIsLoading(false);
+      if (!leaving) setIsLoading(false);
     }
   }, [articleId]);
 
   useEffect(() => {
-    loadArticle('initial');
+    isActiveRef.current = true;
+    void loadArticle();
+    return () => {
+      isActiveRef.current = false;
+    };
   }, [loadArticle]);
 
   const handleMetadataChange = () => {
-    hasUnsavedMetadataRef.current = true;
+    detailsRevisionRef.current += 1;
+    setHasUnsavedDetails(true);
   };
 
   const documentId = article?.document_id;
@@ -403,10 +420,13 @@ export default function KBArticleEditor({
   };
 
   // Single Save: content first, then metadata. Never reloads the article, so the
-  // editor stays mounted and unsaved content cannot be lost.
-  const saveArticle = async () => {
-    if (!article || !documentId || isSavingContentRef.current) return;
+  // editor stays mounted and unsaved content cannot be lost. Resolves true when
+  // everything on screen is stored, false when the save failed or something was
+  // typed while it was in flight.
+  const saveArticle = async (): Promise<boolean> => {
+    if (!article || !documentId || isSavingContentRef.current) return false;
     isSavingContentRef.current = true;
+    const detailsRevision = detailsRevisionRef.current;
     setIsSaving(true);
     try {
       try {
@@ -430,7 +450,7 @@ export default function KBArticleEditor({
             t('editor.feedback.contentSaveError', { defaultValue: 'Failed to save article content' })
           );
         }
-        return;
+        return false;
       }
 
       const updates: IUpdateArticleInput = {};
@@ -457,7 +477,7 @@ export default function KBArticleEditor({
       const result = await updateArticle(article.article_id, updates);
       if (isDocumentActionError(result)) {
         toast.error(t('editor.feedback.saveError', { defaultValue: 'Failed to save article' }));
-        return;
+        return false;
       }
       // updateArticle returns the bare kb_articles row (no document join), so
       // keep the joined fields (block_data, document_name, ...) from state.
@@ -475,80 +495,28 @@ export default function KBArticleEditor({
             }
           : prev
       );
-      hasUnsavedMetadataRef.current = false;
+      const detailsStored = detailsRevisionRef.current === detailsRevision;
+      if (detailsStored) setHasUnsavedDetails(false);
       toast.success(t('editor.feedback.saveSuccess', { defaultValue: 'Article saved' }));
+      return detailsStored && !fallbackEditorControllerRef.current?.hasUnsavedChanges();
     } catch (error) {
       handleError(error, t('editor.feedback.saveError', { defaultValue: 'Failed to save article' }));
+      return false;
     } finally {
       isSavingContentRef.current = false;
       setIsSaving(false);
     }
   };
 
-  const handleStatusChange = async (newStatus: 'review' | 'published' | 'archived') => {
-    if (!article) return;
-
-    setIsSaving(true);
-    try {
-      if (newStatus === 'published') {
-        const result = await publishArticle(article.article_id);
-        if (isDocumentActionError(result)) {
-          toast.error(t('editor.feedback.publishError', { defaultValue: 'Failed to publish article' }));
-          return;
-        }
-        toast.success(t('editor.feedback.publishSuccess', { defaultValue: 'Article published' }));
-      } else {
-        const result = await updateArticle(article.article_id, { status: newStatus });
-        if (isDocumentActionError(result)) {
-          toast.error(t('editor.feedback.statusChangeError', { defaultValue: 'Failed to change article status' }));
-          return;
-        }
-        toast.success(
-          newStatus === 'review'
-            ? t('editor.feedback.submitForReviewSuccess', { defaultValue: 'Article submitted for review' })
-            : t('editor.feedback.archiveSuccess', { defaultValue: 'Article archived' })
-        );
-      }
-      await loadArticle('refresh');
-    } catch (error) {
-      handleError(error, t('editor.feedback.statusChangeError', { defaultValue: 'Failed to change article status' }));
-    } finally {
-      setIsSaving(false);
-    }
+  // Done is a Save that then leaves: a failed save keeps the editor open.
+  const handleDone = async () => {
+    if ((await saveArticle()) && isActiveRef.current) onDone?.();
   };
 
-  const handleArchive = async () => {
-    setArchiveDialogOpen(false);
-    await handleStatusChange('archived');
-  };
-
-  const handleDelete = async () => {
-    if (!article) return;
-    setIsDeleting(true);
-    try {
-      const result = await deleteArticle(article.article_id);
-      if (isDocumentActionError(result)) {
-        toast.error(t('editor.feedback.deleteError', { defaultValue: 'Failed to delete article' }));
-        setIsDeleting(false);
-        return;
-      }
-      toast.success(t('editor.feedback.deleteSuccess', { defaultValue: 'Article deleted permanently' }));
-      // Close the dialog before navigating so Radix focus-trap doesn't swallow the route change.
-      setDeleteDialogOpen(false);
-      setArticle(null);
-      setTimeout(() => {
-        if (onBack) {
-          onBack();
-          return;
-        }
-        router.push('/msp/knowledge-base');
-        router.refresh();
-      }, 0);
-    } catch (error) {
-      handleError(error, t('editor.feedback.deleteError', { defaultValue: 'Failed to delete article' }));
-      setIsDeleting(false);
-    }
-  };
+  const handleBack = onBack && (() => {
+    if (unsavedChanges) unsavedChanges.confirmNavigation(onBack);
+    else onBack();
+  });
 
   const isStale = article?.next_review_due && new Date(article.next_review_due) < new Date();
 
@@ -563,8 +531,8 @@ export default function KBArticleEditor({
   if (!article) {
     return (
       <div className="flex items-start gap-toolbar">
-        {onBack && (
-          <BackNav id="kb-editor-back" onBack={onBack} backTo="knowledgeBase" />
+        {handleBack && (
+          <BackNav id="kb-editor-back" onBack={handleBack} backTo="knowledgeBase" />
         )}
         <div className="flex-1 text-center py-empty">
           <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
@@ -575,10 +543,32 @@ export default function KBArticleEditor({
 
   const articleName = title || t('editor.header.untitled', { defaultValue: 'Untitled article' });
 
+  const saveActions = (idSuffix = '') => (
+    <>
+      <Button
+        id={`kb-editor-save${idSuffix}`}
+        variant="outline"
+        onClick={() => void saveArticle()}
+        disabled={isSaving}
+      >
+        <Save className="w-4 h-4 mr-toolbar" />
+        {isSaving
+          ? t('common:actions.saving', { defaultValue: 'Saving…' })
+          : t('common:actions.save', { defaultValue: 'Save' })}
+      </Button>
+      {onDone && (
+        <Button id={`kb-editor-done${idSuffix}`} onClick={() => void handleDone()} disabled={isSaving}>
+          <Check className="w-4 h-4 mr-toolbar" />
+          {t('common:actions.done', { defaultValue: 'Done' })}
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <RecordPage>
       <RecordHeading
-        back={onBack && <BackNav id="kb-editor-back-nav" onBack={onBack} backTo="knowledgeBase" />}
+        back={handleBack && <BackNav id="kb-editor-back-nav" onBack={handleBack} backTo="knowledgeBase" />}
         title={articleName}
         crumb={articleName}
         badges={
@@ -594,74 +584,7 @@ export default function KBArticleEditor({
             )}
           </>
         }
-        actions={
-          <>
-            {(article.status === 'draft' || article.status === 'archived') && (
-              <Button
-                id="kb-editor-delete"
-                variant="destructive"
-                onClick={() => setDeleteDialogOpen(true)}
-                disabled={isSaving || isDeleting}
-              >
-                <Trash2 className="w-4 h-4 mr-toolbar" />
-                {t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
-              </Button>
-            )}
-            <Button
-              id="kb-editor-save"
-              variant="outline"
-              onClick={() => void saveArticle()}
-              disabled={isSaving}
-            >
-              <Save className="w-4 h-4 mr-toolbar" />
-              {isSaving
-                ? t('common:actions.saving', { defaultValue: 'Saving…' })
-                : t('common:actions.save', { defaultValue: 'Save' })}
-            </Button>
-            {article.status === 'draft' && (
-              <>
-                <Button
-                  id="kb-editor-submit-review"
-                  variant="outline"
-                  onClick={() => handleStatusChange('review')}
-                  disabled={isSaving}
-                >
-                  <Send className="w-4 h-4 mr-toolbar" />
-                  {t('editor.actions.submitForReview', { defaultValue: 'Submit for review' })}
-                </Button>
-                <Button
-                  id="kb-editor-publish"
-                  onClick={() => handleStatusChange('published')}
-                  disabled={isSaving}
-                >
-                  <CheckCircle className="w-4 h-4 mr-toolbar" />
-                  {t('editor.actions.publish', { defaultValue: 'Publish' })}
-                </Button>
-              </>
-            )}
-            {article.status === 'review' && (
-              <Button
-                id="kb-editor-publish"
-                onClick={() => handleStatusChange('published')}
-                disabled={isSaving}
-              >
-                <CheckCircle className="w-4 h-4 mr-toolbar" />
-                {t('editor.actions.publish', { defaultValue: 'Publish' })}
-              </Button>
-            )}
-            {article.status === 'published' && (
-              <Button
-                id="kb-editor-archive"
-                variant="outline"
-                onClick={() => setArchiveDialogOpen(true)}
-                disabled={isSaving}
-              >
-                <Archive className="w-4 h-4 mr-toolbar" />
-                {t('editor.actions.archive', { defaultValue: 'Archive' })}
-              </Button>
-            )}
-          </>
-        }
+        actions={saveActions()}
       />
 
       <div className="flex flex-col gap-block lg:flex-row">
@@ -703,18 +626,7 @@ export default function KBArticleEditor({
             />
           )}
 
-          <div className="flex justify-end mt-block">
-            <Button
-              id="kb-editor-save-bottom"
-              onClick={() => void saveArticle()}
-              disabled={isSaving}
-            >
-              <Save className="w-4 h-4 mr-toolbar" />
-              {isSaving
-                ? t('common:actions.saving', { defaultValue: 'Saving…' })
-                : t('common:actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <div className="mt-block flex justify-end gap-toolbar">{saveActions('-bottom')}</div>
         </div>
 
         {/* Metadata Sidebar */}
@@ -938,38 +850,6 @@ export default function KBArticleEditor({
           </Card>
         </div>
       </div>
-
-      {/* Archive Confirmation Dialog */}
-      <ConfirmationDialog
-        id="kb-editor-archive-dialog"
-        isOpen={archiveDialogOpen}
-        onClose={() => setArchiveDialogOpen(false)}
-        onConfirm={handleArchive}
-        title={t('editor.dialogs.archive.title', { defaultValue: 'Archive article' })}
-        message={t('editor.dialogs.archive.message', {
-          defaultValue:
-            'Are you sure you want to archive "{{title}}"? Archived articles are hidden from the client portal and can be deleted permanently later.',
-          title: article.document_name || article.slug,
-        })}
-        confirmLabel={t('editor.actions.archive', { defaultValue: 'Archive' })}
-        isConfirming={isSaving}
-      />
-
-      {/* Delete Confirmation Dialog */}
-      <ConfirmationDialog
-        id="kb-editor-delete-dialog"
-        isOpen={deleteDialogOpen}
-        onClose={() => setDeleteDialogOpen(false)}
-        onConfirm={handleDelete}
-        title={t('editor.dialogs.delete.title', { defaultValue: 'Delete article' })}
-        message={t('editor.dialogs.delete.message', {
-          defaultValue:
-            'Are you sure you want to permanently delete "{{title}}"? This will remove the article and its content, and cannot be undone.',
-          title: article.document_name || article.slug,
-        })}
-        confirmLabel={t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
-        isConfirming={isDeleting}
-      />
     </RecordPage>
   );
 }

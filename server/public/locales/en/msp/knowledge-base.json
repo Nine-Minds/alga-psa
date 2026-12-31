@@ -67,6 +67,7 @@
       "notHelpful": "Not helpful"
     },
     "actions": {
+      "open": "Open",
       "edit": "Edit",
       "submitForReview": "Submit for review",
       "publish": "Publish",
@@ -202,6 +203,11 @@
     "tags": {
       "title": "Tags"
     }
+  },
+  "reader": {
+    "details": "Details",
+    "reviewCycleDays": "{{days}} days",
+    "noTags": "No tags"
   },
   "filters": {
     "title": "Filters",

@@ -67,6 +67,7 @@
       "notHelpful": "Niet nuttig"
     },
     "actions": {
+      "open": "Openen",
       "edit": "Bewerken",
       "submitForReview": "Ter beoordeling indienen",
       "publish": "Publiceren",
@@ -202,6 +203,11 @@
         "title": "Artikel archiveren"
       }
     }
+  },
+  "reader": {
+    "details": "Details",
+    "reviewCycleDays": "{{days}} dagen",
+    "noTags": "Geen labels"
   },
   "filters": {
     "title": "Filters",
