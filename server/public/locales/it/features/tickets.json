@@ -1,4 +1,33 @@
 {
+  "sharing": {
+    "action": "Condividi",
+    "title": "Condividi messaggio",
+    "destination": "Destinazione",
+    "chooseDestination": "Scegli una destinazione",
+    "loadingFiles": "Verifica dei file disponibili…",
+    "files": "File da includere",
+    "filesFailed": "Impossibile verificare i file di questo messaggio. Chiudi la finestra e riprova.",
+    "prepare": "Prepara bozza",
+    "prepareFailed": "Impossibile preparare la bozza. Controlla la destinazione e riprova.",
+    "draftChanged": "Il messaggio o la bozza è cambiato. Controlla di nuovo la scelta prima di continuare.",
+    "replaceSaved": "Sostituisci la bozza salvata",
+    "replaceSavedMessage": "Hai già una bozza salvata in questa destinazione. Vuoi sostituirla con il messaggio condiviso?",
+    "insert": "Inserisci la bozza preparata",
+    "replaceEditorTitle": "Sostituire il testo non salvato nell’editor?",
+    "replaceEditorMessage": "La bozza preparata sostituirà il testo in questo editor.",
+    "replaceEditor": "Sostituisci il testo dell’editor",
+    "insertedFiles_one": "{{count}} file selezionato sarà disponibile nella cronologia del ticket dopo la pubblicazione.",
+    "insertedFiles_other": "{{count}} file selezionati saranno disponibili nella cronologia del ticket dopo la pubblicazione.",
+    "scheduledFiles": "Verrà programmata solo la pubblicazione del testo. La bozza preparata e i file selezionati resteranno privati.",
+    "originTicket": "Condiviso dalla cronologia del ticket",
+    "originNamed": "Condiviso da una conversazione",
+    "consumeFailed": "Il testo è stato pubblicato. Non è stato possibile confermare che la bozza preparata sia stata svuotata.",
+    "consumeFailedFiles": "Il testo è stato pubblicato. Non è stato possibile confermare la pubblicazione dei file selezionati.",
+    "consumeConflict": "Il testo è stato pubblicato. La bozza salvata è cambiata ed è stata conservata.",
+    "consumeConflictFiles": "Il testo è stato pubblicato. I file selezionati non sono stati pubblicati e la bozza modificata è stata conservata.",
+    "retryConsumption": "Riprova a svuotare la bozza",
+    "retryFilePublication": "Riprova a pubblicare i file"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} priorità",
     "unmatchedPriorities_other": "{{count}} priorità",
@@ -743,13 +772,6 @@
       "selectAllMatching_few": "Seleziona tutti i {{count}} ticket corrispondenti ai filtri",
       "selectAllMatching_many": "Seleziona tutti i {{count}} ticket corrispondenti ai filtri"
     },
-    "spacing": {
-      "compact": "Compatto",
-      "spacious": "Ampio",
-      "decrease": "Riduci spaziatura elenco ticket",
-      "increase": "Aumenta spaziatura elenco ticket",
-      "reset": "Reimposta spaziatura elenco ticket"
-    },
     "print": {
       "action": "Stampa",
       "selectedAction_one": "Stampa selezionato ({{count}})",
@@ -811,16 +833,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Visualizzazione",
-      "columns": "Colonne",
-      "density": "Densità",
-      "saveBoardDefault": "Salva come visualizzazione predefinita di questa bacheca",
-      "saveTenantDefault": "Salva come visualizzazione predefinita per tutti",
-      "resetToTenant": "Reimposta al valore predefinito del tenant",
-      "unsavedChanges": "Questa visualizzazione differisce dal valore predefinito salvato",
       "saved": "Visualizzazione predefinita salvata",
       "saveFailed": "Impossibile salvare la visualizzazione predefinita",
-      "reset": "Reimposta al valore predefinito del tenant",
+      "reset": "Questa bacheca ora usa la vista predefinita per tutti",
       "resetFailed": "Impossibile reimpostare la visualizzazione"
     },
     "allMatchingSelected_few": "Tutti i {{count}} ticket corrispondenti ai filtri sono selezionati.",
@@ -2626,6 +2641,7 @@
       "invalidEntityType": "Tipo di entità non valido",
       "originExists": "Questa entità ha già un collegamento di origine",
       "duplicateExternalLink": "Quel record esterno è già collegato",
+      "ambiguousExternalLink": "Quel record esterno esiste su più siti; specificare l'ambito",
       "systemInUse": "Questo sistema esterno è utilizzato da collegamenti esistenti",
       "systemInUseCount": "Questo sistema esterno è utilizzato da {{count}} collegamento/i",
       "invalidSystemKey": "Le chiavi dei sistemi personalizzati devono corrispondere a custom:<slug> usando lettere minuscole, cifre o trattini bassi",
@@ -3753,6 +3769,25 @@
     "readFailed": "Questa conversazione non è disponibile.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Chiedi all’IA",
+      "audience": "La domanda e la risposta saranno visibili a {{audience}}.",
+      "sources": "Conversazioni di origine",
+      "sourceCreated": "Creata il {{date}}",
+      "sourceOccurrence": "Fonte {{number}}",
+      "noSources": "Nessuna conversazione disponibile come fonte.",
+      "question": "Domanda",
+      "tooLong": "Abbrevia la domanda.",
+      "pending": "Generazione della risposta…",
+      "running": "La risposta è ancora in fase di generazione.",
+      "unconfirmed": "Non è stato possibile confermare la richiesta. Controlla lo stato della risposta.",
+      "refused": "Non è stato possibile rispondere alla domanda con le conversazioni selezionate.",
+      "conflict": "Questa richiesta è in conflitto con una richiesta precedente. Riprova.",
+      "failed": "L’IA non ha potuto generare una risposta. Riprova.",
+      "discarded": "Non è stato possibile pubblicare la risposta. Riprova con le conversazioni attuali.",
+      "succeeded": "La domanda e la risposta sono state pubblicate.",
+      "check": "Controlla lo stato della risposta"
+    },
     "composer": {
       "loading": "Caricamento della bozza…",
       "loadFailed": "Impossibile caricare la bozza. Il testo salvato non è cambiato.",
@@ -3796,8 +3831,12 @@
       "general": "L'operazione non è riuscita. Il testo è stato conservato; riprova."
     },
     "messages": {
+      "aiAuthor": "IA",
       "unknownAuthor": "Utente sconosciuto",
       "reply": "Rispondi",
+      "replyingTo": "Risposta a {{name}}",
+      "replyParentUnavailable": "Risposta a un messaggio non più disponibile.",
+      "replyAttachmentOnly": "Allegato",
       "edit": "Modifica",
       "delete": "Elimina",
       "editFailed": "Impossibile salvare la modifica. Se hai menzionato qualcuno, verifica che possa leggere questa conversazione.",

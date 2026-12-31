@@ -102,3 +102,33 @@ export const MAPPING_SYNC_STATUS = {
   externalVoided: 'external_voided',
   voided: 'voided'
 } as const;
+
+export interface AdjustmentSyncScope {
+  knex: import('knex').Knex;
+  tenantId: string;
+  adapterType: string;
+  targetRealm: string;
+}
+
+export interface AdjustmentSyncWork {
+  operationId: string;
+  effectId: string;
+  step: 'correction' | 'cash_note_refund' | 'credit_application' | 'credit_restoration';
+  /** Stable identity within the step, retained from the financial ledger. */
+  reference: string;
+  state: 'waiting' | 'blocked' | 'ready';
+  reason?: string;
+  remoteIds?: Record<string, string>;
+  allocationId?: string;
+  targetInvoiceId?: string;
+  amountMinor?: number;
+  currency?: string;
+}
+
+export interface AdjustmentSyncPlan {
+  work: AdjustmentSyncWork[];
+  /** Original exports held until their eligibility and destination are verified. */
+  heldInvoices: Set<string>;
+  heldPayments: Set<string>;
+  allowedOriginals: Set<string>;
+}

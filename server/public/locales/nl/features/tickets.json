@@ -1,4 +1,33 @@
 {
+  "sharing": {
+    "action": "Delen",
+    "title": "Bericht delen",
+    "destination": "Bestemming",
+    "chooseDestination": "Kies een bestemming",
+    "loadingFiles": "Beschikbare bestanden worden gecontroleerd…",
+    "files": "Toe te voegen bestanden",
+    "filesFailed": "De bestanden bij dit bericht konden niet worden gecontroleerd. Sluit het venster en probeer het opnieuw.",
+    "prepare": "Concept voorbereiden",
+    "prepareFailed": "Het concept kon niet worden voorbereid. Controleer de bestemming en probeer het opnieuw.",
+    "draftChanged": "Het bericht of concept is gewijzigd. Controleer uw keuze opnieuw voordat u doorgaat.",
+    "replaceSaved": "Opgeslagen concept vervangen",
+    "replaceSavedMessage": "U hebt al een opgeslagen concept op deze bestemming. Wilt u het vervangen door het gedeelde bericht?",
+    "insert": "Voorbereid concept invoegen",
+    "replaceEditorTitle": "Niet-opgeslagen tekst in de editor vervangen?",
+    "replaceEditorMessage": "Het voorbereide concept vervangt de tekst in deze editor.",
+    "replaceEditor": "Tekst in editor vervangen",
+    "insertedFiles_one": "{{count}} geselecteerd bestand is na publicatie beschikbaar in de ticketgeschiedenis.",
+    "insertedFiles_other": "{{count}} geselecteerde bestanden zijn na publicatie beschikbaar in de ticketgeschiedenis.",
+    "scheduledFiles": "Alleen de publicatie van de tekst wordt gepland. Het voorbereide concept en de geselecteerde bestanden blijven privé.",
+    "originTicket": "Gedeeld vanuit de ticketgeschiedenis",
+    "originNamed": "Gedeeld vanuit een gesprek",
+    "consumeFailed": "De tekst is geplaatst. Het kon niet worden bevestigd dat het voorbereide concept is leeggemaakt.",
+    "consumeFailedFiles": "De tekst is geplaatst. Het kon niet worden bevestigd dat de geselecteerde bestanden zijn gepubliceerd.",
+    "consumeConflict": "De tekst is geplaatst. Het opgeslagen concept is gewijzigd en behouden.",
+    "consumeConflictFiles": "De tekst is geplaatst. De geselecteerde bestanden zijn niet gepubliceerd en het gewijzigde concept is behouden.",
+    "retryConsumption": "Opnieuw proberen het concept leeg te maken",
+    "retryFilePublication": "Opnieuw proberen de bestanden te publiceren"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} prioriteit",
     "unmatchedPriorities_other": "{{count}} prioriteiten",
@@ -743,13 +772,6 @@
       "selectAllMatching_few": "Selecteer alle {{count}} tickets die aan uw filters voldoen",
       "selectAllMatching_many": "Selecteer alle {{count}} tickets die aan uw filters voldoen"
     },
-    "spacing": {
-      "compact": "Compact",
-      "spacious": "Ruim",
-      "decrease": "Afstand ticketlijst verkleinen",
-      "increase": "Afstand ticketlijst vergroten",
-      "reset": "Afstand ticketlijst herstellen"
-    },
     "print": {
       "action": "Afdrukken",
       "selectedAction_one": "Geselecteerde afdrukken ({{count}})",
@@ -811,16 +833,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Weergave",
-      "columns": "Kolommen",
-      "density": "Dichtheid",
-      "saveBoardDefault": "Opslaan als standaardweergave van dit bord",
-      "saveTenantDefault": "Opslaan als standaardweergave voor iedereen",
-      "resetToTenant": "Terugzetten naar de tenantstandaard",
-      "unsavedChanges": "Deze weergave wijkt af van de opgeslagen standaard",
       "saved": "Standaardweergave opgeslagen",
       "saveFailed": "Opslaan van de standaardweergave is mislukt",
-      "reset": "Terugzetten naar de tenantstandaard",
+      "reset": "Dit bord gebruikt nu de standaard voor iedereen",
       "resetFailed": "Terugzetten van de weergave is mislukt"
     },
     "allMatchingSelected_few": "Alle {{count}} tickets die aan uw filters voldoen zijn geselecteerd.",
@@ -2626,6 +2641,7 @@
       "invalidEntityType": "Ongeldig entiteitstype",
       "originExists": "Deze entiteit heeft al een oorsprongskoppeling",
       "duplicateExternalLink": "Dat externe record is al gekoppeld",
+      "ambiguousExternalLink": "Dat externe record bestaat op meer dan één site; geef het domein op",
       "systemInUse": "Dit externe systeem wordt gebruikt door bestaande koppelingen",
       "systemInUseCount": "Dit externe systeem wordt gebruikt door {{count}} koppeling(en)",
       "invalidSystemKey": "Aangepaste systeemsleutels moeten overeenkomen met custom:<slug>",
@@ -3751,6 +3767,25 @@
     "readFailed": "Dit gesprek is niet beschikbaar.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Vraag het AI",
+      "audience": "De vraag en het antwoord zijn zichtbaar voor {{audience}}.",
+      "sources": "Brongesprekken",
+      "sourceCreated": "Aangemaakt op {{date}}",
+      "sourceOccurrence": "Bron {{number}}",
+      "noSources": "Er zijn geen gesprekken beschikbaar als bron.",
+      "question": "Vraag",
+      "tooLong": "Maak de vraag korter.",
+      "pending": "Antwoord wordt gegenereerd…",
+      "running": "Het antwoord wordt nog gegenereerd.",
+      "unconfirmed": "Het verzoek kon niet worden bevestigd. Controleer de status van het antwoord.",
+      "refused": "Deze vraag kon niet worden beantwoord met de geselecteerde gesprekken.",
+      "conflict": "Dit verzoek is in strijd met een eerder verzoek. Probeer het opnieuw.",
+      "failed": "AI kon geen antwoord genereren. Probeer het opnieuw.",
+      "discarded": "Het antwoord kon niet worden geplaatst. Probeer het opnieuw met de huidige gesprekken.",
+      "succeeded": "De vraag en het antwoord zijn geplaatst.",
+      "check": "Status van het antwoord controleren"
+    },
     "composer": {
       "loading": "Uw concept wordt geladen…",
       "loadFailed": "Uw concept kon niet worden geladen. De opgeslagen tekst is niet gewijzigd.",
@@ -3794,8 +3829,12 @@
       "general": "Dat is niet gelukt. Uw tekst is bewaard; probeer het opnieuw."
     },
     "messages": {
+      "aiAuthor": "AI",
       "unknownAuthor": "Onbekende gebruiker",
       "reply": "Beantwoorden",
+      "replyingTo": "Antwoord aan {{name}}",
+      "replyParentUnavailable": "Antwoord op een bericht dat niet meer beschikbaar is.",
+      "replyAttachmentOnly": "Bijlage",
       "edit": "Bewerken",
       "delete": "Verwijderen",
       "editFailed": "De wijziging kon niet worden opgeslagen. Als u iemand hebt genoemd, controleer dan of die persoon dit gesprek kan lezen.",

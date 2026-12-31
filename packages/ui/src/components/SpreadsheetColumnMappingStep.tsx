@@ -87,15 +87,15 @@ export function SpreadsheetColumnMappingStep({
   };
 
   const columns: ColumnDefinition<MappingRow>[] = [
-    { title: labels.sourceColumn, dataIndex: 'header', sortable: false },
-    { title: labels.sampleValues, dataIndex: 'samples', keep: 1, sortable: false },
+    { title: labels.sourceColumn, dataIndex: 'header', kind: 'name', sortable: false },
+    { title: labels.sampleValues, dataIndex: 'samples', kind: 'longText', keep: 1, sortable: false },
     {
       title: labels.mapsTo,
       dataIndex: 'header',
+      kind: 'control',
       keep: 'always',
       id: 'maps-to',
       sortable: false,
-      width: '16rem',
       render: (_value: string, record: MappingRow) => (
         <CustomSelect
           id={`${id}-select-${record.index}`}

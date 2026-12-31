@@ -155,7 +155,6 @@
       "pdf": "⟦ƤḒƑ⟧",
       "duplicate": "⟦Ḓŭƥŀīƈȧŧḗ⟧",
       "back": "⟦Ɓȧƈķ⟧",
-      "moreActions": "⟦Ḿȯřḗ ȧƈŧīȯƞş⟧",
       "cancel": "⟦Ƈȧƞƈḗŀ⟧",
       "previewPdf": "⟦Ƥřḗṽīḗẇ ƤḒƑ⟧",
       "convertToSalesOrder": "⟦Ƈȯƞṽḗřŧ ŧȯ şȧŀḗş ȯřḓḗř⟧",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "⟦Ḗḓīŧ ʠŭȯŧḗ⟧",
-      "editTemplate": "⟦Ḗḓīŧ ʠŭȯŧḗ ŧḗḿƥŀȧŧḗ⟧",
       "newQuote": "⟦Ƞḗẇ ʠŭȯŧḗ⟧",
       "newTemplate": "⟦Ƞḗẇ ʠŭȯŧḗ ŧḗḿƥŀȧŧḗ⟧",
       "quote": "⟦Ɋŭȯŧḗ⟧",
@@ -278,16 +276,13 @@
       "newTemplate": "⟦Ƞḗẇ ʠŭȯŧḗ ŧḗḿƥŀȧŧḗ⟧",
       "editQuote": "⟦Ḗḓīŧ ʠŭȯŧḗ⟧",
       "newQuote": "⟦Ƞḗẇ ʠŭȯŧḗ⟧",
-      "version": "⟦ṽ{{version}}⟧",
-      "quoteTotalLabel": "⟦Ɋŭȯŧḗ ŧȯŧȧŀ⟧",
-      "totalsError": "⟦Ŧȧẋ ȧƞḓ ŧȯŧȧŀ ȧřḗ ƞȯŧ ƈŭřřḗƞŧ — ŧřẏ ḗḓīŧīƞɠ ŧħḗ ŀīƞḗ īŧḗḿş ȧɠȧīƞ ȯř řḗŀȯȧḓ.⟧"
+      "version": "⟦ṽ{{version}}⟧"
     },
     "breadcrumb": {
       "newQuote": "⟦Ƞḗẇ ʠŭȯŧḗ⟧",
       "newQuoteTemplate": "⟦Ƞḗẇ ʠŭȯŧḗ ŧḗḿƥŀȧŧḗ⟧"
     },
     "subtitle": {
-      "template": "⟦Ŧḗḿƥŀȧŧḗ · {{description}}⟧",
       "forClient": "⟦Ƒȯř {{clientName}}⟧",
       "expires": "⟦Ḗẋƥīřḗş {{date}}⟧"
     },

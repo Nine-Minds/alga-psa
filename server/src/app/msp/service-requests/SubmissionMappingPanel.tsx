@@ -203,23 +203,27 @@ export function SubmissionMappingPanel({
     {
       title: t('editor.submissions.mapping.columns.question'),
       dataIndex: 'questionKey',
+      kind: 'name',
       render: (value: string | null) => questionLabel(value),
     },
     {
       title: t('editor.submissions.mapping.columns.destination'),
       dataIndex: 'destinationKind',
+      kind: 'text',
       keep: 6,
       render: (value: string, record) => `${destinationLabel(value)} · ${fieldLabel(value, record.targetFieldKey)}`,
     },
     {
       title: t('editor.submissions.mapping.columns.target'),
       dataIndex: 'resolvedTargetDisplay',
+      kind: 'text',
       keep: 1,
       render: (value: string | null) => value ?? t('editor.submissions.mapping.unresolvedTarget'),
     },
     {
       title: t('editor.submissions.mapping.columns.before'),
       dataIndex: 'beforeValue',
+      kind: 'text',
       keep: 5,
       sortable: false,
       render: (value: unknown) => formatValue(value, empty),
@@ -227,6 +231,7 @@ export function SubmissionMappingPanel({
     {
       title: t('editor.submissions.mapping.columns.after'),
       dataIndex: 'afterValue',
+      kind: 'text',
       keep: 3,
       sortable: false,
       render: (value: unknown) => formatValue(value, empty),
@@ -234,12 +239,14 @@ export function SubmissionMappingPanel({
     {
       title: t('editor.submissions.mapping.columns.status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
       render: (value: string) => t(`editor.submissions.mapping.status.${value}`, { defaultValue: value }),
     },
     {
       title: t('editor.submissions.mapping.columns.detail'),
       dataIndex: 'errorDetail',
+      kind: 'longText',
       keep: 4,
       sortable: false,
       render: (value: string | null) => value ?? empty,

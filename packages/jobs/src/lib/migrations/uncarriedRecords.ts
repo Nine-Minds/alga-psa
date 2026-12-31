@@ -92,6 +92,9 @@ export const ACCEPTABLE_AREAS = {
     'tenant_extension_install', 'tenant_extension_schedule', 'extension_storage', 'ext_storage_records', 'storage_records'] },
   monitoring_alerts: { label: 'Monitoring alerts and alert rules', tables: ['rmm_alerts', 'rmm_alert_rules', 'rmm_maintenance_windows'] },
   webhooks: { label: 'Webhooks', tables: ['webhooks', 'inbound_webhooks'] },
+  // What an invoice's provider holds of it. The invoice and the provider settings travel.
+  tax_provider_records: { label: 'Records of the external tax calculation service', tables: [
+    'tax_provider_documents', 'tax_provider_operations', 'tax_provider_line_results'] },
 } as const satisfies Record<string, UncarriedArea>;
 
 /** Areas that stay at the source for good, and why. Any other one is not carried yet. */
@@ -101,6 +104,7 @@ export const STAY_BEHIND_REASONS = {
   monitoring_alerts: 'Alerts and their rules belong to a monitoring connection, which is made again in each workspace. Maintenance windows only silence these alerts.',
   email_senders: 'An address is verified for one workspace, and the routing depends on the verified addresses.',
   report_runs: 'It only records past runs.',
+  tax_provider_records: 'They describe documents in the source account with the service, and repeating them elsewhere could commit or void those documents.',
 } as const satisfies Partial<Record<keyof typeof ACCEPTABLE_AREAS, string>>;
 
 /** Areas an older export declares and this build carries. Such an export still says what it left out, by area or by table. */
@@ -175,6 +179,7 @@ const BILLING_DETAIL_LABELS = {
   billing_layout: 'chosen layout',
   contract_template: 'source contract template',
   refund_origin: 'link to the online refund',
+  tax_provider: 'details of the external tax calculation service',
   prepaid_origin: 'link to the prepaid hours purchase',
   pricing_snapshot: 'stored price calculation',
   adjustment_source: 'link to the adjusted charge',

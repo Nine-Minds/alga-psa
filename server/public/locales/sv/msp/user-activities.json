@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Prioritet",
       "dueDate": "Måldatum",
+      "client": "Kund",
+      "assignee": "Ansvarig",
+      "boardOrProject": "Tavla / projekt",
+      "created": "Skapad",
       "actions": "Åtgärder"
     },
     "values": {

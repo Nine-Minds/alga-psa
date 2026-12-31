@@ -1506,7 +1506,8 @@
       "baseCurrency": "(bas)",
       "changeBaseCurrency": "Ändra basvaluta",
       "changeBaseConfirm": "Ändra basvalutan till {{currency}}? Befintliga belopp räknas INTE om: de behåller sitt numeriska värde och läses som {{currency}}.",
-      "noSlots": "Den här mallen har inga belopp att prissätta ännu."
+      "noSlots": "Den här mallen har inga belopp att prissätta ännu.",
+      "unitRateZero": "Ange ett pris över noll för ”{{service}}”, eller lämna fältet tomt och ange priset när du skapar avtalet."
     },
     "discounts": {
       "title": "Standardrabatter för avtal",
@@ -2642,7 +2643,7 @@
       "title": "Simuleringsanteckningar",
       "scheduleWithoutFixedFee": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Ett prisschema ersätter en fast avgift, och den här raden har ingen – dess tjänster faktureras per enhet eller är produkter med individuellt pris.",
       "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan.",
-      "missingPrice": "{{serviceName}} saknar pris i {{currencyCode}} för perioden {{period}} och utelämnas därför där. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingPrice": "{{serviceName}} saknar pris i {{currencyCode}} för perioden {{period}} och utelämnas därför där, så totalen är ofullständig. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "unnamedLine": "Avtalsrad"
     },
     "explanation": {

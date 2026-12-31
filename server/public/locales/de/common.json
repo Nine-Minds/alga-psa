@@ -2149,13 +2149,31 @@
     "removeFilter": "Filter entfernen: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Spalten",
-      "moveUp": "{{column}} nach oben verschieben",
-      "moveDown": "{{column}} nach unten verschieben"
+      "hidden": "Ausgeblendet",
+      "someHidden": "Einige Spalten sind ausgeblendet",
+      "alwaysShown": "Immer sichtbar",
+      "move": "{{column}} verschieben: ziehen oder die Pfeiltasten nach oben und unten verwenden",
+      "moved": "{{column}}, Position {{position}} von {{total}}"
+    },
+    "density": "Dichte",
+    "display": {
+      "title": "Anzeige"
     },
     "defaultView": "Standardansicht",
-    "unsavedChanges": "Diese Ansicht hat ungespeicherte Änderungen",
+    "view": "Ansicht",
+    "changed": {
+      "view": "Seit dem Speichern dieser Ansicht geändert",
+      "default": "Weicht von der Standardansicht ab"
+    },
+    "defaults": {
+      "board": "Standard dieses Boards",
+      "everyone": "Standard für alle",
+      "saveBoard": "Als Standard dieses Boards speichern",
+      "saveEveryone": "Als Standard für alle speichern",
+      "resetBoard": "Dieses Board auf den Standard für alle zurücksetzen"
+    },
     "searchPlaceholder": "Ansichten durchsuchen",
     "noMatches": "Keine passenden Ansichten",
     "sections": {
@@ -2165,7 +2183,7 @@
       "sharedEmpty": "Noch keine geteilten Ansichten"
     },
     "labels": {
-      "myDefault": "Mein Standard",
+      "startView": "Meine Startansicht",
       "sharedByYou": "Von Ihnen geteilt"
     },
     "visibility": {
@@ -2175,8 +2193,8 @@
     "actions": {
       "delete": "Löschen",
       "manage": "Verwalten",
-      "setDefault": "Als meinen Standard festlegen",
-      "clearDefault": "Meinen Standard entfernen",
+      "setStartView": "Als meine Startansicht festlegen",
+      "clearStartView": "Nicht mehr als meine Startansicht verwenden",
       "copyLink": "Link kopieren",
       "saveChangesTo": "Änderungen in „{{name}}“ speichern",
       "saveAsNew": "Als neue Ansicht speichern…",
@@ -2211,8 +2229,8 @@
       "saved": "„{{name}}“ gespeichert",
       "updated": "„{{name}}“ aktualisiert",
       "deleted": "Ansicht gelöscht",
-      "defaultSet": "Standardansicht festgelegt",
-      "defaultCleared": "Standardansicht entfernt",
+      "startViewSet": "Startansicht festgelegt",
+      "startViewCleared": "Startansicht entfernt",
       "linkCopied": "Link kopiert",
       "droppedReferences": "Einige Elemente in „{{name}}“ existieren nicht mehr und wurden übersprungen: {{fields}}"
     },
@@ -2228,7 +2246,7 @@
       "cannotReadList": "Sie haben keine Berechtigung, diese Liste anzuzeigen.",
       "saveFailed": "Die Ansicht konnte nicht gespeichert werden.",
       "deleteFailed": "Die Ansicht konnte nicht gelöscht werden.",
-      "defaultFailed": "Ihre Standardansicht konnte nicht geändert werden.",
+      "startViewFailed": "Ihre Startansicht konnte nicht geändert werden.",
       "copyFailed": "Der Link konnte nicht kopiert werden."
     },
     "searchNotSavedNote": "Ansichten speichern Ihren Suchtext nicht."

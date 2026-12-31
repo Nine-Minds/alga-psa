@@ -1,4 +1,33 @@
 {
+  "sharing": {
+    "action": "Teilen",
+    "title": "Nachricht teilen",
+    "destination": "Ziel",
+    "chooseDestination": "Ziel auswählen",
+    "loadingFiles": "Verfügbare Dateien werden geprüft …",
+    "files": "Dateien zum Anhängen",
+    "filesFailed": "Die Dateien dieser Nachricht konnten nicht geprüft werden. Schließen Sie den Dialog und versuchen Sie es erneut.",
+    "prepare": "Entwurf vorbereiten",
+    "prepareFailed": "Der Entwurf konnte nicht vorbereitet werden. Prüfen Sie das Ziel und versuchen Sie es erneut.",
+    "draftChanged": "Die Nachricht oder der Entwurf wurde geändert. Prüfen Sie Ihre Auswahl erneut, bevor Sie fortfahren.",
+    "replaceSaved": "Gespeicherten Entwurf ersetzen",
+    "replaceSavedMessage": "Für dieses Ziel gibt es bereits einen gespeicherten Entwurf. Soll er durch die geteilte Nachricht ersetzt werden?",
+    "insert": "Vorbereiteten Entwurf einfügen",
+    "replaceEditorTitle": "Ungespeicherten Text im Editor ersetzen?",
+    "replaceEditorMessage": "Der vorbereitete Entwurf ersetzt den Text in diesem Editor.",
+    "replaceEditor": "Text im Editor ersetzen",
+    "insertedFiles_one": "{{count}} ausgewählte Datei ist nach dem Veröffentlichen im Ticketverlauf verfügbar.",
+    "insertedFiles_other": "{{count}} ausgewählte Dateien sind nach dem Veröffentlichen im Ticketverlauf verfügbar.",
+    "scheduledFiles": "Nur die Veröffentlichung des Texts wird geplant. Der vorbereitete Entwurf und die ausgewählten Dateien bleiben privat.",
+    "originTicket": "Aus dem Ticketverlauf geteilt",
+    "originNamed": "Aus einer Unterhaltung geteilt",
+    "consumeFailed": "Der Text wurde veröffentlicht. Es konnte nicht bestätigt werden, dass der vorbereitete Entwurf geleert wurde.",
+    "consumeFailedFiles": "Der Text wurde veröffentlicht. Die Veröffentlichung der ausgewählten Dateien konnte nicht bestätigt werden.",
+    "consumeConflict": "Der Text wurde veröffentlicht. Der gespeicherte Entwurf wurde geändert und blieb erhalten.",
+    "consumeConflictFiles": "Der Text wurde veröffentlicht. Die ausgewählten Dateien wurden nicht veröffentlicht. Der geänderte Entwurf blieb erhalten.",
+    "retryConsumption": "Entwurf erneut leeren",
+    "retryFilePublication": "Dateien erneut veröffentlichen"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} Priorität",
     "unmatchedPriorities_other": "{{count}} Prioritäten",
@@ -703,13 +732,6 @@
       "selectAllMatching_one": "Alle {{count}} Tickets entsprechend Ihrer Filter auswählen",
       "selectAllMatching_other": "Alle {{count}} Tickets entsprechend Ihrer Filter auswählen"
     },
-    "spacing": {
-      "compact": "Kompakt",
-      "spacious": "Geräumig",
-      "decrease": "Abstand in der Ticketliste verringern",
-      "increase": "Abstand in der Ticketliste vergrößern",
-      "reset": "Abstand in der Ticketliste zurücksetzen"
-    },
     "print": {
       "action": "Drucken",
       "selectedAction_one": "Auswahl drucken ({{count}})",
@@ -765,16 +787,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Ansicht",
-      "columns": "Spalten",
-      "density": "Dichte",
-      "saveBoardDefault": "Als Standardansicht dieses Boards speichern",
-      "saveTenantDefault": "Als Standardansicht für alle speichern",
-      "resetToTenant": "Auf Mandantenstandard zurücksetzen",
-      "unsavedChanges": "Diese Ansicht weicht vom gespeicherten Standard ab",
       "saved": "Standardansicht gespeichert",
       "saveFailed": "Standardansicht konnte nicht gespeichert werden",
-      "reset": "Auf Mandantenstandard zurücksetzen",
+      "reset": "Dieses Board verwendet jetzt den Standard für alle",
       "resetFailed": "Ansicht konnte nicht zurückgesetzt werden"
     },
     "responsibility": {
@@ -2488,6 +2503,7 @@
       "invalidEntityType": "Ungültiger Entitätstyp",
       "originExists": "Diese Entität hat bereits einen Ursprungs-Link",
       "duplicateExternalLink": "Dieser externe Datensatz ist bereits verlinkt",
+      "ambiguousExternalLink": "Dieser externe Datensatz existiert auf mehreren Websites; geben Sie den Bereich an",
       "systemInUse": "Dieses externe System wird von bestehenden Links verwendet",
       "systemInUseCount": "Dieses externe System wird von {{count}} Link(s) verwendet",
       "invalidSystemKey": "Benutzerdefinierte Systemschlüssel müssen custom:<slug> entsprechen",
@@ -3613,6 +3629,25 @@
     "readFailed": "Diese Unterhaltung ist nicht verfügbar.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "KI fragen",
+      "audience": "Frage und Antwort sind für {{audience}} sichtbar.",
+      "sources": "Quellkonversationen",
+      "sourceCreated": "Erstellt am {{date}}",
+      "sourceOccurrence": "Quelle {{number}}",
+      "noSources": "Es sind keine Konversationen als Quellen verfügbar.",
+      "question": "Frage",
+      "tooLong": "Kürzen Sie die Frage.",
+      "pending": "Antwort wird erstellt…",
+      "running": "Die Antwort wird noch erstellt.",
+      "unconfirmed": "Die Anfrage konnte nicht bestätigt werden. Prüfen Sie den Status der Antwort.",
+      "refused": "Diese Frage konnte anhand der ausgewählten Konversationen nicht beantwortet werden.",
+      "conflict": "Diese Anfrage steht im Konflikt mit einer früheren Anfrage. Versuchen Sie es erneut.",
+      "failed": "Die KI konnte keine Antwort erstellen. Versuchen Sie es erneut.",
+      "discarded": "Die Antwort konnte nicht veröffentlicht werden. Versuchen Sie es erneut mit den aktuellen Konversationen.",
+      "succeeded": "Frage und Antwort wurden veröffentlicht.",
+      "check": "Antwortstatus prüfen"
+    },
     "composer": {
       "loading": "Ihr Entwurf wird geladen…",
       "loadFailed": "Ihr Entwurf konnte nicht geladen werden. Der gespeicherte Text ist unverändert.",
@@ -3656,8 +3691,12 @@
       "general": "Das hat nicht geklappt. Ihr Text bleibt erhalten. Versuchen Sie es erneut."
     },
     "messages": {
+      "aiAuthor": "KI",
       "unknownAuthor": "Unbekannter Benutzer",
       "reply": "Antworten",
+      "replyingTo": "Antwort an {{name}}",
+      "replyParentUnavailable": "Antwort auf eine Nachricht, die nicht mehr verfügbar ist.",
+      "replyAttachmentOnly": "Anhang",
       "edit": "Bearbeiten",
       "delete": "Löschen",
       "editFailed": "Die Änderung konnte nicht gespeichert werden. Wenn Sie jemanden erwähnt haben, prüfen Sie, ob diese Person die Unterhaltung lesen kann.",

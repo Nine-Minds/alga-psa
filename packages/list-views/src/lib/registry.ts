@@ -12,6 +12,7 @@ import { projectListViewFiltersSchema } from './definitions/projects';
 import { clientListViewFiltersSchema } from './definitions/clients';
 import { contactListViewFiltersSchema } from './definitions/contacts';
 import { assetListViewFiltersSchema } from './definitions/assets';
+import { userActivityListViewFiltersSchema } from './definitions/userActivities';
 
 /**
  * The server half of a list's participation in named views: who may read it,
@@ -86,6 +87,8 @@ const LIST_VIEW_DEFINITIONS: Record<ListViewKey, ListViewDefinition> = {
   clients: define('clients', { resource: 'client', action: 'read' }, clientListViewFiltersSchema),
   contacts: define('contacts', { resource: 'contact', action: 'read' }, contactListViewFiltersSchema),
   assets: define('assets', { resource: 'asset', action: 'read' }, assetListViewFiltersSchema),
+  // The page itself asks for no permission; whoever lacks this one keeps the page without saved views.
+  user_activities: define('user_activities', { resource: 'user_schedule', action: 'read' }, userActivityListViewFiltersSchema),
 };
 
 export function isListViewKey(value: unknown): value is ListViewKey {

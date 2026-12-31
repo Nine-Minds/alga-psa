@@ -10,9 +10,14 @@ const DAY_MS = 86_400_000;
 /** 2^attempts minutes, capped at one hour. */
 export const conversationFileBackoffMs = (attempts: number): number => Math.min(3600, 2 ** Math.min(attempts, 10) * 60) * 1000;
 
-/** Trusted tenant maintenance. Ships UNSCHEDULED (the co-managed job is capability-gated to
- * co-managed tenants); the ticket-conversations card registers it. Spared: files a retention hook
- * claims (selected editor files) and every copy whose receipt is `published` (accepted copies).
+/** Trusted tenant maintenance, scheduled as the `conversation-file-cleanup` job. Spared: files a
+ * retention hook claims (files selected in saved drafts), every copy whose receipt is `published`
+ * (accepted copies), and all the copies of a `prepared` receipt while a saved draft selects one of
+ * them, or names that share operation in its provenance and selects any file. Uploads are taken in
+ * `cleanup_next_attempt_at` order (creation time until first examined); a claimed one moves to the
+ * back, so held files cannot occupy every batch. Its `last_activity_at` stays, so it is removable as
+ * soon as the claim ends.
+ * A draft save holds the rows it selects until it commits: they are skipped, never waited for.
  * Timestamps are bound, never `now()` inside UPDATE (Citus). */
 export async function cleanupConversationFiles(db: Knex, tenantInput: string, remove: (path: string) => Promise<void>, limit = 100, now: Date = new Date()) {
   if ((db as Knex.Transaction).isTransaction || !isConversationFileUuid(tenantInput) || !Number.isInteger(limit) || limit < 1 || limit > CONVERSATION_FILE_CLEANUP_MAX_BATCH) throw new Error('Invalid conversation file cleanup request');
@@ -22,25 +27,40 @@ export async function cleanupConversationFiles(db: Knex, tenantInput: string, re
 
   await db.transaction(async trx => {
     const owner = tenantDb(trx, tenant);
-    const stale = await owner.table(PUBLICATIONS).where('status', 'prepared').where('last_activity_at', '<=', cutoff)
+    const unclaimedReceipts = () => owner.table(PUBLICATIONS).where('status', 'prepared').where('last_activity_at', '<=', cutoff)
       .whereNotExists(owner.table('conversation_drafts as draft').select(trx.raw('1'))
         .whereNotNull('draft.content')
         .whereRaw("draft.provenance->>'kind' = 'conversation-share-v1'")
         .whereRaw("draft.provenance->>'fileOperationId' = conversation_file_publications.operation_id::text")
         .whereRaw("draft.selected_files <> '[]'::jsonb"))
+      // A discard clears the provenance for good, so a draft can select a copy without it.
+      .whereNotExists(owner.table(`${FILES} as copy`).select(trx.raw('1'))
+        .whereRaw('copy.publication_operation_id = conversation_file_publications.operation_id')
+        .whereExists(owner.table('conversation_drafts as draft').select(trx.raw('1'))
+          .crossJoin(trx.raw('jsonb_array_elements_text(draft.selected_files) as selected(id)'))
+          // Drafts store selected ids as the client sent them.
+          .whereRaw('lower(selected.id) = copy.file_id::text')));
+    const stale = await unclaimedReceipts()
       .orderBy('last_activity_at').orderBy('operation_id').limit(limit).forUpdate().skipLocked();
     for (const receipt of stale) {
+      // Waiting could deadlock with a share, which saves its copies and then locks the receipt.
+      const copies = () => owner.table(FILES).where('publication_operation_id', receipt.operation_id).select('file_id');
+      const locked = await copies().forUpdate().skipLocked();
+      if (locked.length !== (await copies()).length) continue;
+      // A save may have selected a copy again since the receipts were read.
+      if (!await unclaimedReceipts().where('operation_id', receipt.operation_id).first('operation_id')) continue;
       await owner.table(PUBLICATIONS).where('operation_id', receipt.operation_id).update({ status: 'abandoned', abandoned_at: now, last_activity_at: now });
       await owner.table(FILES).where('publication_operation_id', receipt.operation_id).whereNull('discarded_at').update({ discarded_at: now, cleanup_next_attempt_at: now });
       result.abandonedReceipts++;
     }
     const uploads = await owner.table(FILES).whereNull('publication_operation_id').whereNull('discarded_at').where('last_activity_at', '<=', cutoff)
-      .orderBy('last_activity_at').orderBy('file_id').limit(limit).forUpdate().skipLocked();
+      .orderBy('cleanup_next_attempt_at').orderBy('file_id').limit(limit).forUpdate().skipLocked();
     const claimed = await claimedConversationFileIds(trx, tenant, uploads.map((row: any) => row.file_id));
     for (const row of uploads) {
-      if (claimed.has(row.file_id)) continue;
-      await owner.table(FILES).where('file_id', row.file_id).update({ discarded_at: now, cleanup_next_attempt_at: now });
-      result.discardedFiles++;
+      const held = claimed.has(row.file_id);
+      await owner.table(FILES).where('file_id', row.file_id)
+        .update(held ? { cleanup_next_attempt_at: now } : { discarded_at: now, cleanup_next_attempt_at: now });
+      if (!held) result.discardedFiles++;
     }
   });
 
@@ -82,6 +102,6 @@ export async function cleanupConversationFiles(db: Knex, tenantInput: string, re
   return result;
 }
 
-/** Adapter factory for the job runner that L1 mounts: binds the storage delete once. */
+/** Adapter factory for the job runner: binds the storage delete once. */
 export const createConversationFileCleanupAdapter = (remove: (path: string) => Promise<void>) =>
   (db: Knex, tenant: string, limit?: number) => cleanupConversationFiles(db, tenant, remove, limit);

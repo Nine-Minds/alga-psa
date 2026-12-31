@@ -1,4 +1,33 @@
 {
+  "sharing": {
+    "action": "Share",
+    "title": "Share message",
+    "destination": "Destination",
+    "chooseDestination": "Choose a destination",
+    "loadingFiles": "Checking available files…",
+    "files": "Files to include",
+    "filesFailed": "Could not check the files for this message. Close the dialog and try again.",
+    "prepare": "Prepare draft",
+    "prepareFailed": "Could not prepare the draft. Check the destination and try again.",
+    "draftChanged": "The message or draft changed. Review this choice again before continuing.",
+    "replaceSaved": "Replace saved draft",
+    "replaceSavedMessage": "You already have a saved draft at this destination. Replace it with this share?",
+    "insert": "Insert prepared draft",
+    "replaceEditorTitle": "Replace unsent editor text?",
+    "replaceEditorMessage": "Inserting the prepared draft will replace the text in this editor.",
+    "replaceEditor": "Replace editor text",
+    "insertedFiles_one": "{{count}} selected file will be available in the ticket stream after publication.",
+    "insertedFiles_other": "{{count}} selected files will be available in the ticket stream after publication.",
+    "scheduledFiles": "Only the text will be scheduled. The prepared draft and its selected files will stay private.",
+    "originTicket": "Shared from the ticket stream",
+    "originNamed": "Shared from a conversation",
+    "consumeFailed": "The text was posted. Clearing the prepared draft could not be confirmed.",
+    "consumeFailedFiles": "The text was posted. Publication of the selected files could not be confirmed.",
+    "consumeConflict": "The text was posted. The saved draft changed and was kept.",
+    "consumeConflictFiles": "The text was posted. The selected files were not published, and the changed draft was kept.",
+    "retryConsumption": "Retry clearing draft",
+    "retryFilePublication": "Retry publishing files"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} priority",
     "unmatchedPriorities_other": "{{count}} priorities",
@@ -743,13 +772,6 @@
       "selectAllMatching_few": "Select all {{count}} tickets matching your filters",
       "selectAllMatching_many": "Select all {{count}} tickets matching your filters"
     },
-    "spacing": {
-      "compact": "Compact",
-      "spacious": "Spacious",
-      "decrease": "Decrease ticket list spacing",
-      "increase": "Increase ticket list spacing",
-      "reset": "Reset ticket list spacing"
-    },
     "print": {
       "action": "Print",
       "selectedAction_one": "Print selected ({{count}})",
@@ -811,16 +833,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "View",
-      "columns": "Columns",
-      "density": "Density",
-      "saveBoardDefault": "Save as this board's default view",
-      "saveTenantDefault": "Save as the default view for everyone",
-      "resetToTenant": "Reset to tenant default",
-      "unsavedChanges": "This view differs from the saved default",
       "saved": "Default view saved",
       "saveFailed": "Failed to save the default view",
-      "reset": "Reset to tenant default",
+      "reset": "This board now uses the default for everyone",
       "resetFailed": "Failed to reset the view"
     },
     "allMatchingSelected_few": "All {{count}} tickets matching your filters are selected.",
@@ -2626,6 +2641,7 @@
       "invalidEntityType": "Invalid entity type",
       "originExists": "This entity already has an origin link",
       "duplicateExternalLink": "That external record is already linked",
+      "ambiguousExternalLink": "That external record exists on more than one site; specify the realm",
       "systemInUse": "This external system is used by existing links",
       "systemInUseCount": "This external system is used by {{count}} link(s)",
       "invalidSystemKey": "Custom system keys must match custom:<slug> with lowercase letters, digits, or underscores",
@@ -3751,6 +3767,25 @@
     "readFailed": "This conversation is unavailable.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Ask AI",
+      "audience": "The question and answer will be visible to {{audience}}.",
+      "sources": "Source conversations",
+      "sourceCreated": "Created {{date}}",
+      "sourceOccurrence": "Source {{number}}",
+      "noSources": "No conversations are available as sources.",
+      "question": "Question",
+      "tooLong": "Shorten your question.",
+      "pending": "Generating an answer…",
+      "running": "The answer is still being generated.",
+      "unconfirmed": "The request could not be confirmed. Check the answer status.",
+      "refused": "This question could not be answered with the selected conversations.",
+      "conflict": "This request conflicts with an earlier request. Try again.",
+      "failed": "AI could not generate an answer. Try again.",
+      "discarded": "The answer could not be published. Try again with the current conversations.",
+      "succeeded": "The question and answer were posted.",
+      "check": "Check answer status"
+    },
     "composer": {
       "loading": "Loading your draft…",
       "loadFailed": "Could not load your draft. Your saved text is unchanged.",
@@ -3794,8 +3829,12 @@
       "general": "That did not work. Your text has been kept; try again."
     },
     "messages": {
+      "aiAuthor": "AI",
       "unknownAuthor": "Unknown user",
       "reply": "Reply",
+      "replyingTo": "Replying to {{name}}",
+      "replyParentUnavailable": "Replying to a message that is no longer available.",
+      "replyAttachmentOnly": "Attachment",
       "edit": "Edit",
       "delete": "Delete",
       "editFailed": "Could not save the change. If you mentioned someone, check that they can read this conversation.",

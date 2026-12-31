@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Priority",
       "dueDate": "Due date",
+      "client": "Client",
+      "assignee": "Assignee",
+      "boardOrProject": "Board / project",
+      "created": "Created",
       "actions": "Actions"
     },
     "values": {

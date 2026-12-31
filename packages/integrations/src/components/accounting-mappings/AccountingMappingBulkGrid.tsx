@@ -329,9 +329,8 @@ export function AccountingMappingBulkGrid({
       {
         title: t('integrations.accounting.bulk.columns.select', { defaultValue: 'Save' }),
         dataIndex: 'selected',
+        kind: 'selection',
         keep: 'always',
-        width: '72px',
-        minWidth: '72px',
         sortable: false,
         render: (_value, row) => (
           <Checkbox
@@ -349,8 +348,8 @@ export function AccountingMappingBulkGrid({
       {
         title: module.labels.algaColumn,
         dataIndex: 'name',
+        kind: 'name',
         keep: 'always',
-        minWidth: '120px',
         sortable: false,
         render: (_value, row) => <span>{row.name}</span>
       }
@@ -360,8 +359,8 @@ export function AccountingMappingBulkGrid({
       cols.push({
         title: targetConfig.label,
         dataIndex: 'kindId',
+        kind: 'control',
         keep: 2,
-        minWidth: '140px',
         sortable: false,
         render: (_value, row) =>
           row.mappedTo !== null ? null : (
@@ -385,8 +384,8 @@ export function AccountingMappingBulkGrid({
       {
         title: module.labels.externalColumn,
         dataIndex: 'externalId',
+        kind: 'control',
         keep: 1,
-        minWidth: '200px',
         sortable: false,
         render: (_value, row) => {
           if (row.mappedTo !== null) return <span>{row.mappedTo}</span>;
@@ -453,8 +452,8 @@ export function AccountingMappingBulkGrid({
       ...metadataFields.map((field): ColumnDefinition<GridRow> => ({
         title: field.columnLabel ?? field.label,
         dataIndex: `field:${field.key}`,
+        kind: 'control',
         keep: 3,
-        minWidth: '160px',
         id: `field-${field.key}`,
         sortable: false,
         render: (_value, row) => {
@@ -488,9 +487,8 @@ export function AccountingMappingBulkGrid({
       {
         title: t('integrations.accounting.bulk.columns.ignore', { defaultValue: 'Ignore' }),
         dataIndex: 'ignored',
+        kind: 'selection',
         keep: 'always',
-        width: '72px',
-        minWidth: '72px',
         sortable: false,
         render: (_value, row) => (
           <Checkbox
@@ -508,9 +506,9 @@ export function AccountingMappingBulkGrid({
       {
         title: t('integrations.accounting.bulk.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'id',
+        kind: 'status',
         // The only place that shows why a row wasn't saved.
         keep: 'always',
-        minWidth: '110px',
         sortable: false,
         render: (_value, row) => {
           const error = rowErrors[row.id];

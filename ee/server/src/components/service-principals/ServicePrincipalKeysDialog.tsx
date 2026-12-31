@@ -100,11 +100,13 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
       {
         title: t('servicePrincipals.keys.columns.description', { defaultValue: 'Description' }),
         dataIndex: 'description',
+        kind: 'name',
         render: (value: string | null) => value || t('servicePrincipals.keys.noDescription', { defaultValue: 'No description' }),
       },
       {
         title: t('servicePrincipals.keys.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'active',
+        kind: 'status',
         keep: 1,
         render: (value: boolean) => (
           <Badge variant={value ? 'success' : 'default-muted'}>
@@ -117,6 +119,7 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
       {
         title: t('servicePrincipals.keys.columns.lastUsed', { defaultValue: 'Last used' }),
         dataIndex: 'last_used_at',
+        kind: 'date',
         keep: 3,
         render: (value: string | Date | null) =>
           value ? formatDate(new Date(value)) : t('servicePrincipals.keys.never', { defaultValue: 'Never' }),
@@ -124,6 +127,7 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
       {
         title: t('servicePrincipals.keys.columns.expires', { defaultValue: 'Expires' }),
         dataIndex: 'expires_at',
+        kind: 'date',
         keep: 2,
         render: (value: string | Date | null) =>
           value ? formatDate(new Date(value)) : t('servicePrincipals.keys.noExpiry', { defaultValue: 'No expiry' }),
@@ -131,7 +135,10 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
       {
         title: t('servicePrincipals.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'api_key_id',
+        kind: 'actions',
         keep: 'always',
+        // Row buttons cannot end in "…": wide enough for them in every language.
+        minWidth: '250px',
         sortable: false,
         render: (_: string, record: ServicePrincipalKeyListItem) =>
           record.active ? (

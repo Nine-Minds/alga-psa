@@ -1,4 +1,33 @@
 {
+  "sharing": {
+    "action": "Partager",
+    "title": "Partager le message",
+    "destination": "Destination",
+    "chooseDestination": "Choisir une destination",
+    "loadingFiles": "Vérification des fichiers disponibles…",
+    "files": "Fichiers à inclure",
+    "filesFailed": "Impossible de vérifier les fichiers de ce message. Fermez la boîte de dialogue et réessayez.",
+    "prepare": "Préparer le brouillon",
+    "prepareFailed": "Impossible de préparer le brouillon. Vérifiez la destination et réessayez.",
+    "draftChanged": "Le message ou le brouillon a changé. Vérifiez votre choix avant de poursuivre.",
+    "replaceSaved": "Remplacer le brouillon enregistré",
+    "replaceSavedMessage": "Vous avez déjà un brouillon enregistré à cette destination. Voulez-vous le remplacer par le message partagé ?",
+    "insert": "Insérer le brouillon préparé",
+    "replaceEditorTitle": "Remplacer le texte non enregistré dans l’éditeur ?",
+    "replaceEditorMessage": "Le brouillon préparé remplacera le texte de cet éditeur.",
+    "replaceEditor": "Remplacer le texte de l’éditeur",
+    "insertedFiles_one": "{{count}} fichier sélectionné sera disponible dans le fil du ticket après publication.",
+    "insertedFiles_other": "{{count}} fichiers sélectionnés seront disponibles dans le fil du ticket après publication.",
+    "scheduledFiles": "Seule la publication du texte sera programmée. Le brouillon préparé et ses fichiers sélectionnés resteront privés.",
+    "originTicket": "Partagé depuis le fil du ticket",
+    "originNamed": "Partagé depuis une conversation",
+    "consumeFailed": "Le texte a été publié. Il a été impossible de confirmer que le brouillon préparé a été vidé.",
+    "consumeFailedFiles": "Le texte a été publié. La publication des fichiers sélectionnés n’a pas pu être confirmée.",
+    "consumeConflict": "Le texte a été publié. Le brouillon enregistré a changé et a été conservé.",
+    "consumeConflictFiles": "Le texte a été publié. Les fichiers sélectionnés n’ont pas été publiés et le brouillon modifié a été conservé.",
+    "retryConsumption": "Réessayer de vider le brouillon",
+    "retryFilePublication": "Réessayer de publier les fichiers"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} priorité",
     "unmatchedPriorities_other": "{{count}} priorités",
@@ -743,13 +772,6 @@
       "selectAllMatching_few": "Sélectionnez tous les {{count}} tickets correspondant à vos filtres",
       "selectAllMatching_many": "Sélectionnez tous les {{count}} tickets correspondant à vos filtres"
     },
-    "spacing": {
-      "compact": "Compacte",
-      "spacious": "Spacieux",
-      "decrease": "Réduire l’espacement des listes de tickets",
-      "increase": "Augmenter l'espacement des listes de tickets",
-      "reset": "Réinitialiser l'espacement de la liste de tickets"
-    },
     "print": {
       "action": "Imprimer",
       "selectedAction_one": "Imprimer la sélection ({{count}})",
@@ -811,16 +833,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Affichage",
-      "columns": "Colonnes",
-      "density": "Densité",
-      "saveBoardDefault": "Enregistrer comme vue par défaut de ce tableau",
-      "saveTenantDefault": "Enregistrer comme vue par défaut pour tout le monde",
-      "resetToTenant": "Réinitialiser à la valeur par défaut du locataire",
-      "unsavedChanges": "Cette vue diffère de la valeur par défaut enregistrée",
       "saved": "Vue par défaut enregistrée",
       "saveFailed": "Échec de l'enregistrement de la vue par défaut",
-      "reset": "Réinitialiser à la valeur par défaut du locataire",
+      "reset": "Ce tableau utilise désormais la vue par défaut pour tout le monde",
       "resetFailed": "Échec de la réinitialisation de la vue"
     },
     "allMatchingSelected_few": "Tous les {{count}} tickets correspondant à vos filtres sont sélectionnés.",
@@ -2626,6 +2641,7 @@
       "invalidEntityType": "Type d'entité non valide",
       "originExists": "Cette entité possède déjà un lien d'origine",
       "duplicateExternalLink": "Cet enregistrement externe est déjà lié",
+      "ambiguousExternalLink": "Cet enregistrement externe existe sur plusieurs sites ; précisez le domaine",
       "systemInUse": "Ce système externe est utilisé par des liens existants",
       "systemInUseCount": "Ce système externe est utilisé par {{count}} lien(s)",
       "invalidSystemKey": "Les clés des systèmes personnalisés doivent correspondre à custom:<slug> avec des lettres minuscules, des chiffres ou des traits de soulignement",
@@ -3753,6 +3769,25 @@
     "readFailed": "Cette conversation est indisponible.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Interroger l’IA",
+      "audience": "La question et la réponse seront visibles pour {{audience}}.",
+      "sources": "Conversations sources",
+      "sourceCreated": "Créée le {{date}}",
+      "sourceOccurrence": "Source n° {{number}}",
+      "noSources": "Aucune conversation ne peut servir de source.",
+      "question": "Question",
+      "tooLong": "Raccourcissez la question.",
+      "pending": "Génération de la réponse…",
+      "running": "La réponse est toujours en cours de génération.",
+      "unconfirmed": "La demande n’a pas pu être confirmée. Vérifiez l’état de la réponse.",
+      "refused": "Les conversations sélectionnées ne permettent pas de répondre à cette question.",
+      "conflict": "Cette demande est en conflit avec une demande précédente. Réessayez.",
+      "failed": "L’IA n’a pas pu générer de réponse. Réessayez.",
+      "discarded": "La réponse n’a pas pu être publiée. Réessayez avec les conversations actuelles.",
+      "succeeded": "La question et la réponse ont été publiées.",
+      "check": "Vérifier l’état de la réponse"
+    },
     "composer": {
       "loading": "Chargement de votre brouillon…",
       "loadFailed": "Impossible de charger votre brouillon. Le texte enregistré est inchangé.",
@@ -3796,8 +3831,12 @@
       "general": "L'opération a échoué. Votre texte a été conservé ; réessayez."
     },
     "messages": {
+      "aiAuthor": "IA",
       "unknownAuthor": "Utilisateur inconnu",
       "reply": "Répondre",
+      "replyingTo": "Réponse à {{name}}",
+      "replyParentUnavailable": "Réponse à un message qui n'est plus disponible.",
+      "replyAttachmentOnly": "Pièce jointe",
       "edit": "Modifier",
       "delete": "Supprimer",
       "editFailed": "Impossible d'enregistrer la modification. Si vous avez mentionné quelqu'un, vérifiez que cette personne peut lire la conversation.",

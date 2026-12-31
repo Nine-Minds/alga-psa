@@ -7,6 +7,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import {
@@ -287,6 +288,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.product', 'Product'),
         dataIndex: 'service_name',
+        kind: 'name',
         render: (_: unknown, rec: ClientStockPoolItem) => (
           <div className="min-w-0">
             <div className="font-medium text-[rgb(var(--color-text-900))]">
@@ -313,6 +315,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.location', 'Location'),
         dataIndex: 'location_name',
+        kind: 'text',
         keep: 2,
         render: (value: string) => (
           <span className="text-sm text-[rgb(var(--color-text-700))]">{value}</span>
@@ -321,6 +324,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.onHand', 'On hand'),
         dataIndex: 'quantity_on_hand',
+        kind: 'number',
         keep: 1,
         headerClassName: 'text-right',
         cellClassName: 'text-right tabular-nums',
@@ -340,6 +344,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.checkedOut', 'Checked out'),
         dataIndex: 'checked_out',
+        kind: 'number',
         keep: 3,
         headerClassName: 'text-right',
         cellClassName: 'text-right tabular-nums',
@@ -356,6 +361,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       cols.push({
         title: t('common.actions', 'Actions'),
         dataIndex: 'service_id',
+        kind: 'actions',
         keep: 'always',
         headerClassName: 'text-right',
         render: (_: unknown, rec: ClientStockPoolItem) => (
@@ -378,9 +384,9 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
   };
 
   return (
-    <div
+    <ListCard
       id="client-stock-pools-section"
-      className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] overflow-hidden"
+      className="overflow-hidden border border-[rgb(var(--color-border-200))] shadow-none"
     >
       <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[rgb(var(--color-border-200))]">
         <div>
@@ -554,6 +560,6 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
           onConfirm={handleConfirm}
         />
       ) : null}
-    </div>
+    </ListCard>
   );
 }

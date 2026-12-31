@@ -120,15 +120,15 @@ function Results({ idPrefix, status, name, detail }: {
     {
       title: t('recordsImport.table.row', { defaultValue: 'Row' }),
       dataIndex: 'rowNumber',
+      kind: 'number',
       keep: 4,
-      width: '8%',
       sortable: false,
     },
     {
       title: t('recordsImport.table.status', { defaultValue: 'Status' }),
       dataIndex: 'outcome',
+      kind: 'status',
       keep: 1,
-      width: '10%',
       sortable: false,
       render: (outcome: RecordsImportRowView['outcome']) => {
         const saved = outcome === 'created' || outcome === 'updated';
@@ -147,6 +147,7 @@ function Results({ idPrefix, status, name, detail }: {
     {
       title: name.label,
       dataIndex: 'name',
+      kind: 'name',
       keep: 'always',
       sortable: false,
       render: (value: string | null, row: RecordsImportRowView) => text(value, row, name.field),
@@ -154,6 +155,7 @@ function Results({ idPrefix, status, name, detail }: {
     ...(detail ? [{
       title: detail.label,
       dataIndex: 'detail',
+      kind: 'text',
       keep: 3,
       sortable: false,
       render: (value: string | null, row: RecordsImportRowView) => text(value, row, detail.field),
@@ -161,8 +163,8 @@ function Results({ idPrefix, status, name, detail }: {
     {
       title: t('recordsImport.table.message', { defaultValue: 'Message' }),
       dataIndex: 'message',
+      kind: 'longText',
       keep: 2,
-      width: '45%',
       sortable: false,
       render: (value: string, row: RecordsImportRowView) => (
         <div className="whitespace-normal break-words text-sm min-w-0">

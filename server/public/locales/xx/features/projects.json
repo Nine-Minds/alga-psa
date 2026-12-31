@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "⟦Şḗȧřƈħ ŧȧşķş...⟧",
     "caseSensitive": "⟦Ƈȧşḗ şḗƞşīŧīṽḗ⟧",
     "wholeWord": "⟦Ẇħȯŀḗ ẇȯřḓ⟧",
-    "spacing": {
-      "compact": "⟦Ƈȯḿƥȧƈŧ⟧",
-      "spacious": "⟦Şƥȧƈīȯŭş⟧",
-      "decrease": "⟦Ḓḗƈřḗȧşḗ ŀīşŧ şƥȧƈīƞɠ⟧",
-      "increase": "⟦Īƞƈřḗȧşḗ ŀīşŧ şƥȧƈīƞɠ⟧",
-      "reset": "⟦Řḗşḗŧ ŀīşŧ şƥȧƈīƞɠ⟧"
-    },
     "selectPhaseToViewKanban": "⟦Ƥŀḗȧşḗ şḗŀḗƈŧ ȯř ƈřḗȧŧḗ ȧ ƥħȧşḗ ŧȯ ṽīḗẇ ŧħḗ Ķȧƞƀȧƞ ƀȯȧřḓ.⟧",
     "selectPhaseToAddCard": "⟦Ƥŀḗȧşḗ şḗŀḗƈŧ ȧ ƥħȧşḗ ƀḗƒȯřḗ ȧḓḓīƞɠ ȧ ƈȧřḓ.⟧",
     "selectPhaseToAddTask": "⟦Ƥŀḗȧşḗ şḗŀḗƈŧ ȧ ƥħȧşḗ ƀḗƒȯřḗ ȧḓḓīƞɠ ȧ ŧȧşķ.⟧",
@@ -250,13 +243,7 @@
     "completionSummary": "⟦{{completed}} / {{total}} ḓȯƞḗ⟧",
     "selectedPhaseCompletionHelp": "⟦Şħȯẇş ŧħḗ ƥḗřƈḗƞŧȧɠḗ ȯƒ ƈȯḿƥŀḗŧḗḓ ŧȧşķş ƒȯř ŧħḗ şḗŀḗƈŧḗḓ ƥħȧşḗ \"{{phaseName}}\" ȯƞŀẏ⟧",
     "showStickyStatusNames": "⟦Şħȯẇ şŧīƈķẏ şŧȧŧŭş ƞȧḿḗş⟧",
-    "hideStickyStatusNames": "⟦Ħīḓḗ şŧīƈķẏ şŧȧŧŭş ƞȧḿḗş⟧",
     "pinHeader": "⟦Ƥīƞ ħḗȧḓḗř ŧȯ ŧȯƥ⟧",
-    "unpinHeader": "⟦Ŭƞƥīƞ ħḗȧḓḗř⟧",
-    "showHideColumns": "⟦Şħȯẇ/ħīḓḗ ƈȯŀŭḿƞş⟧",
-    "columns": "⟦Ƈȯŀŭḿƞş⟧",
-    "showAll": "⟦Şħȯẇ ȧŀŀ⟧",
-    "noColumns": "⟦Ƞȯ ƈȯŀŭḿƞş ȧṽȧīŀȧƀŀḗ⟧",
     "allColumnsHidden": "⟦Ȧŀŀ ƈȯŀŭḿƞş ȧřḗ ħīḓḓḗƞ⟧",
     "allColumnsHiddenHint": "⟦Şħȯẇ ȯƞḗ ȯř ḿȯřḗ ƈȯŀŭḿƞş ŧȯ şḗḗ ẏȯŭř ŧȧşķş.⟧",
     "showAllColumns": "⟦Şħȯẇ ȧŀŀ ƈȯŀŭḿƞş⟧",
@@ -2010,7 +1997,6 @@
     "zoomMonth": "⟦Ḿȯƞŧħ⟧",
     "today": "⟦Ŧȯḓȧẏ⟧",
     "dragHint": "⟦Ḓřȧɠ ȧ ƀȧř ŧȯ řḗşƈħḗḓŭŀḗ, ȯř īŧş ḗḓɠḗş ŧȯ ƈħȧƞɠḗ ŧħḗ ḓŭřȧŧīȯƞ.⟧",
-    "displayOptions": "⟦Ḓīşƥŀȧẏ ȯƥŧīȯƞş⟧",
     "showBlocking": "⟦Ɓŀȯƈķīƞɠ ŀīƞķş⟧",
     "showBlockingHint": "⟦Ȧřřȯẇş ƀḗŧẇḗḗƞ ŧȧşķş ŧħȧŧ ḿŭşŧ ƒīƞīşħ īƞ ȯřḓḗř⟧",
     "showRelated": "⟦Řḗŀȧŧḗḓ ŀīƞķş⟧",
@@ -2112,6 +2098,7 @@
     "cancel": "⟦Ƈȧƞƈḗŀ⟧"
   },
   "kanbanZoom": {
+    "label": "⟦Ƈȯŀŭḿƞ ẇīḓŧħ⟧",
     "compact": {
       "label": "⟦Ƈȯḿƥȧƈŧ⟧"
     },

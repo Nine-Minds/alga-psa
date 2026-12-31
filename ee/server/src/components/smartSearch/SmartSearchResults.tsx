@@ -156,7 +156,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
       title: t('smartSearch.relevanceColumn', 'Match'),
       dataIndex: 'smart_search_score',
       keep: 'always',
-      width: '72px',
+      kind: 'number',
       sortable: false,
       render: (value: unknown, record: RowWithScore<TRow>) => {
         const bucket = record.smart_search_bucket;

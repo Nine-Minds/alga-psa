@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Sök uppgifter…",
     "caseSensitive": "Skiftlägeskänslig",
     "wholeWord": "Helt ord",
-    "spacing": {
-      "compact": "Kompakt",
-      "spacious": "Luftig",
-      "decrease": "Minska radavståndet i listan",
-      "increase": "Öka radavståndet i listan",
-      "reset": "Återställ radavståndet i listan"
-    },
     "selectPhaseToViewKanban": "Välj eller skapa en fas för att visa kanbantavlan.",
     "selectPhaseToAddCard": "Välj en fas innan du lägger till ett kort.",
     "selectPhaseToAddTask": "Välj en fas innan du lägger till en uppgift.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} klara",
     "selectedPhaseCompletionHelp": "Visar andelen slutförda uppgifter enbart för den valda fasen ”{{phaseName}}”",
     "showStickyStatusNames": "Visa fästa statusnamn",
-    "hideStickyStatusNames": "Dölj fästa statusnamn",
     "pinHeader": "Fäst rubrikraden högst upp",
-    "unpinHeader": "Lossa rubrikraden",
-    "showHideColumns": "Visa/dölj kolumner",
-    "columns": "Kolumner",
-    "showAll": "Visa alla",
-    "noColumns": "Inga kolumner tillgängliga",
     "allColumnsHidden": "Alla kolumner är dolda",
     "allColumnsHiddenHint": "Visa en eller flera kolumner för att se dina uppgifter.",
     "showAllColumns": "Visa alla kolumner",
@@ -2010,7 +1997,6 @@
     "zoomMonth": "Månad",
     "today": "Idag",
     "dragHint": "Dra en stapel för att planera om, eller dess kanter för att ändra varaktigheten.",
-    "displayOptions": "Visningsalternativ",
     "showBlocking": "Blockerande länkar",
     "showBlockingHint": "Pilar mellan uppgifter som måste slutföras i ordning",
     "showRelated": "Relaterade länkar",
@@ -2112,6 +2098,7 @@
     "cancel": "Avbryt"
   },
   "kanbanZoom": {
+    "label": "Kolumnbredd",
     "compact": {
       "label": "Kompakt"
     },

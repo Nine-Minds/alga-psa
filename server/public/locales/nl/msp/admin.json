@@ -353,6 +353,7 @@
     },
     "help": {
       "title": "Hoe het werkt",
+      "description": "Wanneer deze standaardwaarden voor een ticket gelden.",
       "items": {
         "providerReference": "• Elke e-mailprovider kan verwijzen naar één configuratie met standaardwaarden voor tickets",
         "requiredValues": "• Wanneer een e-mail een ticket aanmaakt, leveren deze standaardwaarden de vereiste veldwaarden",

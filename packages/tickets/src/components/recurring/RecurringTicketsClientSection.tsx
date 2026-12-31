@@ -99,6 +99,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.name', 'Name'),
         dataIndex: 'name',
+        kind: 'name',
         render: (value, row) => (
           <Link
             id={`recurring-client-tab-open-${row.definition_id}`}
@@ -112,6 +113,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.schedule', 'Schedule'),
         dataIndex: 'recurrence',
+        kind: 'text',
         keep: 2,
         sortable: false,
         render: (_value, row) => describeRule(row.recurrence, describeT),
@@ -119,6 +121,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.clients.columns.overrides', 'Overrides'),
         dataIndex: 'overrides',
+        kind: 'text',
         keep: 5,
         sortable: false,
         render: (_value, row) => {
@@ -131,12 +134,14 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.list.columns.nextDue', 'Next due'),
         dataIndex: 'next_due_at',
+        kind: 'date',
         keep: 1,
         render: (value, row) => (row.is_client_active ? formatInstant(value, i18n.language, row.time_zone) || '—' : '—'),
       },
       {
         title: t('recurring.list.columns.status', 'Status'),
         dataIndex: 'status',
+        kind: 'status',
         keep: 3,
         render: (_value, row) => (
           row.is_client_active
@@ -147,6 +152,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {
         title: t('recurring.clients.columns.active', 'Active'),
         dataIndex: 'is_client_active',
+        kind: 'selection',
         keep: 4,
         sortable: false,
         render: (_value, row) => (
@@ -163,7 +169,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
         dataIndex: 'definition_client_id',
         keep: 'always',
         sortable: false,
-        width: '56px',
+        kind: 'actions',
         render: (_value, row) => (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

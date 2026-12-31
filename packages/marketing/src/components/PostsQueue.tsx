@@ -132,33 +132,40 @@ export function PostsQueue({
     {
       title: t('marketing.posts.columns.content', 'Content'),
       dataIndex: 'content_title',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       ),
     },
-    { title: t('marketing.posts.columns.channel', 'Channel'), dataIndex: 'channel_name', keep: 3 },
+    { title: t('marketing.posts.columns.channel', 'Channel'), dataIndex: 'channel_name', kind: 'text', keep: 3 },
     {
       title: t('marketing.posts.columns.campaign', 'Campaign'),
       dataIndex: 'campaign_name',
+      kind: 'text',
       keep: 4,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('marketing.posts.columns.scheduled', 'Scheduled'),
       dataIndex: 'scheduled_at',
+      kind: 'date',
       keep: 2,
       render: (value: string | null) => formatDateTime(value),
     },
     {
       title: t('marketing.posts.columns.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
       render: (value: SocialPostTargetStatus) => <PostTargetStatusBadge status={value} />,
     },
     {
       title: t('marketing.posts.columns.actions', 'Actions'),
       dataIndex: 'target_id',
+      kind: 'actions',
       keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '520px',
       sortable: false,
       render: (_value: string, record: ISocialPostQueueItem) => (
         <div className="flex flex-wrap items-center gap-1.5">

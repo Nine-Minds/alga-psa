@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Dupliseer",
       "back": "Terug",
-      "moreActions": "Meer aksies",
       "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
       "convertToSalesOrder": "Skakel om na verkoopsbestelling",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Wysig kwotasie",
-      "editTemplate": "Wysig kwotasiesjabloon",
       "newQuote": "Nuwe kwotasie",
       "newTemplate": "Nuwe kwotasiesjabloon",
       "quote": "Kwotasie",
@@ -278,16 +276,13 @@
       "newTemplate": "Nuwe kwotasiesjabloon",
       "editQuote": "Wysig kwotasie",
       "newQuote": "Nuwe kwotasie",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Kwotasietotaal",
-      "totalsError": "Belasting en totaal is nie op datum nie: wysig die reëls weer of herlaai die bladsy."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nuwe kwotasie",
       "newQuoteTemplate": "Nuwe kwotasiesjabloon"
     },
     "subtitle": {
-      "template": "Sjabloon · {{description}}",
       "forClient": "Vir {{clientName}}",
       "expires": "Verval op {{date}}"
     },

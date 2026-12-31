@@ -12,7 +12,7 @@ import { changeTaxCapCurrency, type TaxCapDraft, type TaxCapValue } from './taxC
 
 export function TaxCapReadout({ rate, compact = false }: { rate: TaxCapValue & { is_composite?: boolean }; compact?: boolean }) {
   const { t, i18n } = useTranslation('msp/service-catalog');
-  return <div className="space-y-1">
+  return <div className="space-y-help">
     <span>{rate.cap_amount == null ? t('taxRates.cap.noCap') : rate.currency_code
       ? formatExactCurrencyFromMinorUnits(rate.cap_amount, rate.currency_code, i18n.language)
       : t('taxRates.cap.legacy', { amount: String(rate.cap_amount) })}</span>

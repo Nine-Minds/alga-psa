@@ -5,7 +5,7 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsList, SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -750,7 +750,7 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.name'),
       dataIndex: 'name',
-      minWidth: '220px',
+      kind: 'name',
       render: (_value, webhook) => (
         <div>
           <div className="font-medium text-gray-900">{webhook.name}</div>
@@ -764,8 +764,8 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.handler'),
       dataIndex: 'handlerType',
+      kind: 'text',
       keep: 2,
-      minWidth: '150px',
       render: (_value, webhook) => (
         <div>
           <div className="text-sm text-gray-900">{formatInboundHandlerLabel(webhook, t)}</div>
@@ -778,8 +778,8 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.lastDelivery'),
       dataIndex: 'updatedAt',
+      kind: 'date',
       keep: 3,
-      minWidth: '120px',
       render: (_value, webhook) => formatDateTime(
         (lastDeliveries[webhook.inboundWebhookId]?.receivedAt as string | undefined) ?? null,
         locale,
@@ -789,8 +789,8 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.active'),
       dataIndex: 'isActive',
+      kind: 'status',
       keep: 1,
-      minWidth: '90px',
       render: (_value, webhook) => (
         <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
           webhook.isActive
@@ -807,9 +807,8 @@ function InboundWebhooksListView() {
       title: t('security.webhooks.inbound.list.columns.actions'),
       dataIndex: 'inboundWebhookId',
       keep: 'always',
+      kind: 'actions',
       sortable: false,
-      width: '64px',
-      minWidth: '64px',
       render: (_value, webhook) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -962,14 +961,14 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.received'),
       dataIndex: 'receivedAt',
-      minWidth: '130px',
+      kind: 'date',
       render: (value) => formatDateTime(value as string | null, locale, neverLabel),
     },
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.status'),
       dataIndex: 'dispatchStatus',
+      kind: 'status',
       keep: 1,
-      minWidth: '110px',
       render: (value) => (
         <Badge
           variant={getInboundDeliveryStatusBadgeVariant(value as InboundWebhookDispatchStatus)}
@@ -982,15 +981,15 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.response'),
       dataIndex: 'responseStatus',
+      kind: 'number',
       keep: 2,
-      minWidth: '100px',
       render: (value) => value ?? t('security.webhooks.deliveries.noResponseCode'),
     },
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.duration'),
       dataIndex: 'durationMs',
+      kind: 'number',
       keep: 3,
-      minWidth: '90px',
       render: (value) => value == null
         ? t('security.webhooks.deliveries.noResponseCode')
         : t('security.webhooks.inbound.deliveryLog.durationMs', { duration: value as number }),
@@ -998,10 +997,9 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.actions'),
       dataIndex: 'deliveryId',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
-      width: '80px',
-      minWidth: '80px',
       render: (_value, delivery) => (
         <Button
           id={`inbound-webhook-delivery-view-${delivery.deliveryId}`}
@@ -1885,40 +1883,42 @@ function InboundWebhooksListView() {
             )}
             {identityForm.inboundWebhookId ? (
               <div className="border-t border-gray-200 pt-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-gray-900">
-                      {t('security.webhooks.inbound.deliveryLog.title')}
-                    </h3>
-                    <p className="mt-1 text-sm text-gray-500">
-                      {t('security.webhooks.inbound.deliveryLog.help')}
-                    </p>
+                <SettingsList>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-semibold text-gray-900">
+                        {t('security.webhooks.inbound.deliveryLog.title')}
+                      </h3>
+                      <p className="mt-1 text-sm text-gray-500">
+                        {t('security.webhooks.inbound.deliveryLog.help')}
+                      </p>
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {inboundDeliveryPage
+                        ? t('security.webhooks.inbound.deliveryLog.pageSummary', {
+                          page: inboundDeliveryPage.page,
+                          total: Math.max(1, Math.ceil(inboundDeliveryPage.total / inboundDeliveryPage.limit)),
+                        })
+                        : null}
+                    </div>
                   </div>
-                  <div className="text-xs text-gray-500">
-                    {inboundDeliveryPage
-                      ? t('security.webhooks.inbound.deliveryLog.pageSummary', {
-                        page: inboundDeliveryPage.page,
-                        total: Math.max(1, Math.ceil(inboundDeliveryPage.total / inboundDeliveryPage.limit)),
-                      })
-                      : null}
-                  </div>
-                </div>
-                <ListFilterToolbar controller={deliveryList} className="mb-3" />
-                {inboundDeliveryPage && inboundDeliveryPage.data.length > 0 ? (
-                  <DataTable<InboundWebhookDelivery>
-                    id="inbound-webhook-deliveries-table"
-                    data={inboundDeliveryPage.data}
-                    columns={inboundDeliveryColumns}
-                    pagination
-                    currentPage={inboundDeliveryPageNumber}
-                    onPageChange={deliveryList.setPage}
-                    pageSize={inboundDeliveryPage.limit}
-                  />
-                ) : (
-                  <div className="rounded-lg border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-500">
-                    {t('security.webhooks.inbound.deliveryLog.empty')}
-                  </div>
-                )}
+                  <ListFilterToolbar controller={deliveryList} />
+                  {inboundDeliveryPage && inboundDeliveryPage.data.length > 0 ? (
+                    <DataTable<InboundWebhookDelivery>
+                      id="inbound-webhook-deliveries-table"
+                      data={inboundDeliveryPage.data}
+                      columns={inboundDeliveryColumns}
+                      pagination
+                      currentPage={inboundDeliveryPageNumber}
+                      onPageChange={deliveryList.setPage}
+                      pageSize={inboundDeliveryPage.limit}
+                    />
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-500">
+                      {t('security.webhooks.inbound.deliveryLog.empty')}
+                    </div>
+                  )}
+                </SettingsList>
               </div>
             ) : null}
           </div>
@@ -2523,7 +2523,7 @@ function OutboundWebhooksSetup() {
     {
       title: t('security.webhooks.list.columns.name'),
       dataIndex: 'name',
-      minWidth: '170px',
+      kind: 'name',
       render: (_value, webhook) => (
         <div>
           <div className="font-medium text-gray-900">{webhook.name}</div>
@@ -2539,8 +2539,8 @@ function OutboundWebhooksSetup() {
     {
       title: t('security.webhooks.list.columns.status'),
       dataIndex: 'healthStatus',
+      kind: 'status',
       keep: 1,
-      minWidth: '90px',
       render: (_value, webhook) => (
         <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getHealthBadgeClasses(webhook.healthStatus)}`}>
           {t(`security.webhooks.health.${webhook.healthStatus}`, { defaultValue: webhook.healthStatus })}
@@ -2550,24 +2550,23 @@ function OutboundWebhooksSetup() {
     {
       title: t('security.webhooks.list.columns.lastDelivery'),
       dataIndex: 'lastDeliveryAt',
+      kind: 'date',
       keep: 3,
-      minWidth: '100px',
       render: (value) => formatDateTime(value as string | null, locale, neverLabel),
     },
     {
       title: t('security.webhooks.list.columns.success'),
       dataIndex: 'successRate',
+      kind: 'number',
       keep: 2,
-      minWidth: '90px',
       render: (value) => formatPercent(value as number),
     },
     {
       title: t('security.webhooks.list.columns.actions'),
       dataIndex: 'webhookId',
       keep: 'always',
+      kind: 'actions',
       sortable: false,
-      width: '64px',
-      minWidth: '64px',
       render: (_value, webhook) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -2613,22 +2612,22 @@ function OutboundWebhooksSetup() {
       {
         title: t('security.webhooks.mcp.columns.owner'),
         dataIndex: 'ownerName',
+        kind: 'person',
         keep: 4,
-        minWidth: '120px',
         render: (_value, webhook) => <McpSubscriptionOwner subscription={webhook} />,
       },
       {
         title: t('security.webhooks.mcp.columns.connection'),
         dataIndex: 'connectionName',
+        kind: 'text',
         keep: 6,
-        minWidth: '100px',
         render: (value) => (value as string | null) ?? '—',
       },
       {
         title: t('security.webhooks.mcp.columns.expires'),
         dataIndex: 'expiresAt',
+        kind: 'date',
         keep: 5,
-        minWidth: '110px',
         render: (value) => <McpSubscriptionExpiry expiresAt={value as string | null} />,
       },
       ...otherColumns.filter((column) => column.dataIndex !== 'successRate'),

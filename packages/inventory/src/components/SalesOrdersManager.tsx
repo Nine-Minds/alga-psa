@@ -603,6 +603,7 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.soNumber', 'SO number'),
       dataIndex: 'so_number',
+      kind: 'identifier',
       render: (_: any, rec: ISalesOrder) => (
         <button
           id={`view-so-${rec.so_id}`}
@@ -617,12 +618,14 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.client', 'Client'),
       dataIndex: 'client_name',
+      kind: 'text',
       keep: 1,
       render: (_: any, rec: ISalesOrder) => rec.client_name?.trim() || rec.client_id,
     },
     {
       title: t('salesOrders.columns.amount', 'Amount'),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 3,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-medium text-gray-900`,
@@ -631,6 +634,7 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.fulfillment', 'Fulfillment'),
       dataIndex: 'quantity_fulfilled_total',
+      kind: 'status',
       keep: 4,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
@@ -653,6 +657,7 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.invoiceable', 'Invoiceable'),
       dataIndex: 'invoiceable_amount',
+      kind: 'status',
       keep: 5,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
@@ -672,6 +677,7 @@ export function SalesOrdersManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
       render: (value: any) => {
         const variant = STATUS_VARIANTS[value] ?? ('secondary' as BadgeVariant);
@@ -682,13 +688,15 @@ export function SalesOrdersManager({
         );
       },
     },
-    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode', keep: 6 },
-    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code', keep: 7 },
+    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode', kind: 'text', keep: 6 },
+    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code', kind: 'identifier', keep: 7 },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'so_id',
+      kind: 'actions',
       keep: 'always',
-      width: '300px',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '370px',
       render: (_: any, rec: ISalesOrder) => (
         <div className="flex gap-2">
           <Button

@@ -2140,13 +2140,31 @@
     "removeFilter": "Ta bort filter: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Kolumner",
-      "moveUp": "Flytta upp {{column}}",
-      "moveDown": "Flytta ned {{column}}"
+      "hidden": "Dolda",
+      "someHidden": "Vissa kolumner är dolda",
+      "alwaysShown": "Visas alltid",
+      "move": "Flytta {{column}}: dra eller använd uppåt- och nedåtpilen",
+      "moved": "{{column}}, plats {{position}} av {{total}}"
+    },
+    "density": "Täthet",
+    "display": {
+      "title": "Visning"
     },
     "defaultView": "Standardvy",
-    "unsavedChanges": "Den här vyn har osparade ändringar",
+    "view": "Vy",
+    "changed": {
+      "view": "Ändrad sedan den här vyn sparades",
+      "default": "Skiljer sig från standardvyn"
+    },
+    "defaults": {
+      "board": "Standard för den här tavlan",
+      "everyone": "Standard för alla",
+      "saveBoard": "Spara som standard för den här tavlan",
+      "saveEveryone": "Spara som standard för alla",
+      "resetBoard": "Återställ den här tavlan till standard för alla"
+    },
     "searchPlaceholder": "Sök vyer",
     "noMatches": "Inga matchande vyer",
     "sections": {
@@ -2156,7 +2174,7 @@
       "sharedEmpty": "Inga delade vyer ännu"
     },
     "labels": {
-      "myDefault": "Min standardvy",
+      "startView": "Min startvy",
       "sharedByYou": "Delad av dig"
     },
     "visibility": {
@@ -2166,8 +2184,8 @@
     "actions": {
       "delete": "Radera",
       "manage": "Hantera",
-      "setDefault": "Ange som min standardvy",
-      "clearDefault": "Rensa min standardvy",
+      "setStartView": "Ange som min startvy",
+      "clearStartView": "Sluta använda som min startvy",
       "copyLink": "Kopiera länk",
       "saveChangesTo": "Spara ändringar i ”{{name}}”",
       "saveAsNew": "Spara som ny vy…",
@@ -2202,8 +2220,8 @@
       "saved": "”{{name}}” har sparats",
       "updated": "”{{name}}” har uppdaterats",
       "deleted": "Vyn har raderats",
-      "defaultSet": "Standardvyn har angetts",
-      "defaultCleared": "Standardvyn har rensats",
+      "startViewSet": "Startvyn har angetts",
+      "startViewCleared": "Startvyn har rensats",
       "linkCopied": "Länken har kopierats",
       "droppedReferences": "Vissa poster i ”{{name}}” finns inte längre och hoppades över: {{fields}}"
     },
@@ -2219,7 +2237,7 @@
       "cannotReadList": "Du har inte behörighet att visa den här listan.",
       "saveFailed": "Det gick inte att spara vyn.",
       "deleteFailed": "Det gick inte att radera vyn.",
-      "defaultFailed": "Det gick inte att ändra din standardvy.",
+      "startViewFailed": "Det gick inte att ändra din startvy.",
       "copyFailed": "Det gick inte att kopiera länken."
     },
     "searchNotSavedNote": "Vyer behåller inte din söktext."

@@ -332,10 +332,12 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.contractName', { defaultValue: 'Contract name' }),
       dataIndex: 'contract_name',
+      kind: 'name',
     },
     {
       title: t('contractsList.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'contract_description',
+      kind: 'longText',
       keep: 2,
       render: (value: string | null) =>
         typeof value === 'string' && value.trim().length > 0
@@ -345,12 +347,14 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'assignment_status',
+      kind: 'status',
       keep: 1,
       render: (value: string | null, record) => renderStatusBadge(value ?? record.status),
     },
     {
       title: t('contractsList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_id',
+      kind: 'actions',
       keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
@@ -406,11 +410,13 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
       title: t('contractsList.columns.sourceTemplate', { defaultValue: 'Source template' }),
       dataIndex: 'template_contract_name',
+      kind: 'text',
       keep: 5,
       render: (value: string | null) =>
         value && value.trim().length > 0 ? value : t('contractsList.empty.dash', { defaultValue: '—' }),
@@ -418,6 +424,7 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.contractName', { defaultValue: 'Contract name' }),
       dataIndex: 'contract_name',
+      kind: 'name',
       keep: 1,
       render: (value: string | null) =>
         typeof value === 'string' && value.trim().length > 0
@@ -427,6 +434,7 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
+      kind: 'date',
       keep: 4,
       render: (value: any) =>
         formatCalendarDate(value) ?? t('contractsList.empty.dash', { defaultValue: '—' }),
@@ -434,6 +442,7 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      kind: 'date',
       keep: 3,
       render: (value: any) =>
         formatCalendarDate(value) ?? t('contractsList.empty.dash', { defaultValue: '—' }),
@@ -441,12 +450,14 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
       render: renderStatusBadge,
     },
     {
       title: t('contractsList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_id',
+      kind: 'actions',
       keep: 'always',
       render: (value, record) => {
         const liveStatus = record.assignment_status ?? record.status;
@@ -727,6 +738,7 @@ const Contracts: React.FC = () => {
             {
               title: t('contractsList.columns.contractName', { defaultValue: 'Contract name' }),
               dataIndex: 'contract_name',
+              kind: 'name',
               render: (value: string | null) =>
                 typeof value === 'string' && value.trim().length > 0
                   ? value
@@ -735,12 +747,14 @@ const Contracts: React.FC = () => {
             {
               title: t('contractsList.columns.client', { defaultValue: 'Client' }),
               dataIndex: 'client_name',
+              kind: 'person',
               keep: 1,
               render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
             },
             {
               title: t('contractsList.columns.created', { defaultValue: 'Created' }),
               dataIndex: 'created_at',
+              kind: 'date',
               keep: 3,
               render: (value: any) => {
                 if (!value) return t('contractsList.empty.dash', { defaultValue: '—' });
@@ -755,6 +769,7 @@ const Contracts: React.FC = () => {
             {
               title: t('contractsList.columns.lastModified', { defaultValue: 'Last modified' }),
               dataIndex: 'updated_at',
+              kind: 'date',
               keep: 2,
               render: (value: any) => {
                 if (!value) return t('contractsList.empty.dash', { defaultValue: '—' });
@@ -769,6 +784,7 @@ const Contracts: React.FC = () => {
             {
               title: t('contractsList.columns.actions', { defaultValue: 'Actions' }),
               dataIndex: 'contract_id',
+              kind: 'actions',
               keep: 'always',
               render: (value, record) => (
                 <DropdownMenu>
