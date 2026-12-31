@@ -164,10 +164,7 @@ export class PgBossJobRunner implements IJobRunner {
   private async registerWorker<T extends BaseJobData>(config: JobHandlerConfig<T>): Promise<void> {
     // Register with PG Boss
     // Note: expireInSeconds is set per job when sending, not in work options
-    await this.boss.work<T>(
-      config.name,
-      {},
-      async (jobs: Job<T>[]) => {
+    const work = async (jobs: Job<T>[]) => {
       for (const job of jobs) {
         const startTime = Date.now();
         const jobData = job.data;
@@ -247,8 +244,11 @@ export class PgBossJobRunner implements IJobRunner {
           throw error;
         }
       }
+    };
+    // One pg-boss worker runs one job at a time.
+    for (let worker = 0; worker < (config.concurrency ?? 1); worker += 1) {
+      await this.boss.work<T>(config.name, {}, work);
     }
-    );
   }
 
   /**

@@ -2722,7 +2722,8 @@
           "amp": "AMP ist ein geprüftes Archiv aus Datensätzen und Dateien. Ein Administrator kann ein AMP-{{version}}-Paket mit Dateien in einen neuen Arbeitsbereich importieren. Der Export nennt, was zurückbleiben würde.",
           "csv": "Ein CSV-Paket ist ein ZIP mit einer Tabelle pro Datensatzart, um dieselben Daten außerhalb von Alga zu lesen.",
           "docsLink": "AMP-Paketreferenz lesen"
-        }
+        },
+        "progressRows": "{{rows}} Zeilen"
       },
       "columns": {
         "started": "Gestartet",
@@ -2746,7 +2747,9 @@
       },
       "formats": {
         "amp": "AMP-Paket",
-        "csv": "CSV-Paket"
+        "csv": "CSV-Paket",
+        "recordsCsv": "CSV-Datei",
+        "recordsJson": "JSON-Datei"
       },
       "actions": {
         "new": "Neuer Export",
@@ -3002,7 +3005,12 @@
         "runnerLost": "Der Worker, der diesen Export ausgeführt hat, hat einen Fehler gemeldet. Es wurde nichts gespeichert; führen Sie den Export erneut aus.",
         "noProgress": "Dieser Export hat länger als {{minutes}} Minuten keinen Fortschritt gemeldet und wurde als fehlgeschlagen markiert. Führen Sie ihn erneut aus.",
         "tenantImportActive": "Ein vollständiger Import in diesen Arbeitsbereich ist nicht abgeschlossen, daher kann kein Export ausgeführt werden. Setzen Sie den Import unter Einstellungen > Import/Export > Importe fort oder bestätigen Sie ihn, und starten Sie dann den Export erneut.",
-        "unknown": "Der Export ist fehlgeschlagen, bevor er geschrieben werden konnte. Versuchen Sie es erneut; wenn es weiterhin fehlschlägt, wenden Sie sich an den Support."
+        "unknown": "Der Export ist fehlgeschlagen, bevor er geschrieben werden konnte. Versuchen Sie es erneut; wenn es weiterhin fehlschlägt, wenden Sie sich an den Support.",
+        "listLimit": "Diese Liste hat mehr als die {{value}} Zeilen, die ein Export enthalten darf. Grenzen Sie die Filter ein und exportieren Sie erneut.",
+        "listTooLarge": "Die Datei ist {{size}} groß, mehr als die {{limit}}, die diese Installation in einer Datei speichert. Grenzen Sie die Filter ein und exportieren Sie erneut.",
+        "requesterUnavailable": "Die Person, die diesen Export gestartet hat, ist nicht mehr aktiv.",
+        "permissionDenied": "Die Person, die diesen Export gestartet hat, darf diese Datensätze nicht mehr lesen.",
+        "sessionEnded": "Die Person, die diesen Export gestartet hat, hat sich abgemeldet, bevor er fertig war."
       },
       "errors": {
         "load": "Die Exporte konnten nicht geladen werden.",
@@ -3031,6 +3039,13 @@
         "full": "Kann wiederhergestellt werden",
         "partial": "Kann teilweise wiederhergestellt werden",
         "none": "Kann nicht wiederhergestellt werden"
+      },
+      "lists": {
+        "clients": "Kundenliste",
+        "contacts": "Kontaktliste",
+        "tickets": "Ticketliste",
+        "project_tasks": "Projektaufgaben",
+        "co_managed_tickets": "Gemeinsam verwaltete Tickets"
       }
     },
     "templates": {

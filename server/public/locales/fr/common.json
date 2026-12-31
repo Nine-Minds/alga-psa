@@ -2719,5 +2719,39 @@
   "treeSelect": {
     "includeCategory": "Inclure la catégorie",
     "excludeCategory": "Exclure la catégorie"
+  },
+  "recordsExport": {
+    "started": "Export démarré",
+    "startFailed": "L'export n'a pas pu être démarré. Veuillez réessayer.",
+    "stopFailed": "L'export n'a pas pu être arrêté. Veuillez réessayer.",
+    "downloadFailed": "Le fichier n'a pas pu être téléchargé. Veuillez réessayer.",
+    "queued": "L'export est en attente de démarrage.",
+    "running": "Export en cours : {{rows}} lignes jusqu'à présent.",
+    "stopping": "Arrêt de l'export...",
+    "completed": "{{file}} est prêt : {{rows}} lignes.",
+    "cancelled": "L'export a été arrêté. Aucun fichier n'a été conservé.",
+    "expired": "Le fichier exporté a expiré. Relancez l'export.",
+    "failed": "L'export n'a pas pu se terminer.",
+    "backgroundHint": "Vous pouvez quitter cette page. Le fichier sera ici à votre retour.",
+    "expires": "Vous pouvez le télécharger jusqu'au {{date}}.",
+    "download": "Télécharger",
+    "stop": "Arrêter l'export",
+    "dismiss": "Fermer ce message",
+    "failure": {
+      "limit": "Il contient plus de {{value}} lignes. Affinez les filtres et relancez l'export.",
+      "too_large": "Le fichier dépasse les {{value}} Mo que cette installation peut stocker. Affinez les filtres et relancez l'export.",
+      "requester_unavailable": "L'utilisateur qui l'a démarré n'est plus actif.",
+      "permission_denied": "Vous n'avez plus l'autorisation de lire ces enregistrements.",
+      "session_ended": "Vous vous êtes déconnecté avant la fin. Relancez l'export et restez connecté jusqu'à ce qu'il soit prêt.",
+      "interrupted": "Il a été interrompu. Relancez l'export.",
+      "unknown": "Relancez l'export. Si l'échec persiste, contactez le support."
+    },
+    "errors": {
+      "permission": "Vous n'avez pas l'autorisation d'exporter ces enregistrements.",
+      "not_found": "Cet export n'existe plus.",
+      "already_running": "Vous avez déjà un export de cette liste en cours. Attendez qu'il se termine ou arrêtez-le.",
+      "tenant_import_active": "Un import complet dans cet espace de travail n'est pas terminé : rien ne peut encore être exporté.",
+      "invalid": "Ces enregistrements ne peuvent pas être exportés ainsi. Modifiez la sélection ou les filtres et réessayez."
+    }
   }
 }

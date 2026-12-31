@@ -2719,5 +2719,39 @@
   "treeSelect": {
     "includeCategory": "Incluir categoría",
     "excludeCategory": "Excluir categoría"
+  },
+  "recordsExport": {
+    "started": "Exportación iniciada",
+    "startFailed": "No se pudo iniciar la exportación. Inténtelo de nuevo.",
+    "stopFailed": "No se pudo detener la exportación. Inténtelo de nuevo.",
+    "downloadFailed": "No se pudo descargar el archivo. Inténtelo de nuevo.",
+    "queued": "La exportación está a la espera de comenzar.",
+    "running": "Exportando: {{rows}} filas hasta ahora.",
+    "stopping": "Deteniendo la exportación...",
+    "completed": "{{file}} está listo: {{rows}} filas.",
+    "cancelled": "La exportación se detuvo. No se conservó ningún archivo.",
+    "expired": "El archivo exportado ha caducado. Inicie la exportación de nuevo.",
+    "failed": "No se pudo completar la exportación.",
+    "backgroundHint": "Puede salir de esta página. El archivo estará aquí cuando regrese.",
+    "expires": "Puede descargarlo hasta el {{date}}.",
+    "download": "Descargar",
+    "stop": "Detener exportación",
+    "dismiss": "Cerrar este mensaje",
+    "failure": {
+      "limit": "Contiene más de {{value}} filas. Restrinja los filtros y exporte de nuevo.",
+      "too_large": "El archivo supera los {{value}} MB que esta instalación puede almacenar. Restrinja los filtros y exporte de nuevo.",
+      "requester_unavailable": "El usuario que la inició ya no está activo.",
+      "permission_denied": "Ya no tiene permiso para leer estos registros.",
+      "session_ended": "Cerró la sesión antes de que terminara. Inicie la exportación de nuevo y mantenga la sesión abierta hasta que esté lista.",
+      "interrupted": "Se interrumpió. Inicie la exportación de nuevo.",
+      "unknown": "Inicie la exportación de nuevo. Si sigue fallando, contacte con soporte."
+    },
+    "errors": {
+      "permission": "No tiene permiso para exportar estos registros.",
+      "not_found": "Esta exportación ya no existe.",
+      "already_running": "Ya tiene una exportación de esta lista en curso. Espere a que termine o deténgala.",
+      "tenant_import_active": "Una importación completa en este espacio de trabajo no ha terminado, por lo que aún no se puede exportar nada.",
+      "invalid": "Estos registros no se pueden exportar así. Cambie la selección o los filtros e inténtelo de nuevo."
+    }
   }
 }

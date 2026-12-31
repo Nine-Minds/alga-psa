@@ -3,6 +3,7 @@ import type { MigrationRecordType } from '@alga-psa/migration-connectors/recordT
 import type { MigrationFailureCode } from './migrationFailure';
 import { type MigrationSourceType } from './sourceTypes';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
+import type { RecordsExportFormat, RecordsExportOrigin } from '@alga-psa/shared/lib/recordsExport/definition';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 
 export const EXCLUSION_REPORT_PREFIX = 'inspection:exclusions:';
@@ -1182,7 +1183,8 @@ export interface TenantExportInvoicePdfsJobData {
 }
 
 export type TenantExportState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'expired';
-export type TenantExportFormat = 'amp' | 'csv';
+/** The last two hold one list or REST collection instead of the whole tenant. */
+export type TenantExportFormat = 'amp' | 'csv' | 'records_csv' | 'records_json';
 export type TenantExportProfileName = 'tenant_owner';
 
 /** A stored artifact: the file-store id of the bytes, with the digest the download is checked against. */
@@ -1232,7 +1234,12 @@ export interface TenantExportExclusion {
  * `LIMIT` carries an AMP limit overage, so the failure reads with the same
  * localized copy the dialog uses before the export starts.
  */
-export type TenantExportFailureCode = 'LIMIT' | 'TOO_LARGE' | 'ARTIFACT_TOO_LARGE' | 'RUNNER_LOST' | 'NO_PROGRESS' | 'TENANT_IMPORT_ACTIVE' | 'UNKNOWN';
+export const TENANT_EXPORT_FAILURE_CODES = [
+  'LIMIT', 'TOO_LARGE', 'ARTIFACT_TOO_LARGE', 'RUNNER_LOST', 'NO_PROGRESS', 'TENANT_IMPORT_ACTIVE', 'UNKNOWN',
+  // Records exports only: they run in the name of the person who started them.
+  'REQUESTER_UNAVAILABLE', 'PERMISSION_DENIED', 'SESSION_ENDED', 'UNSUPPORTED',
+] as const;
+export type TenantExportFailureCode = typeof TENANT_EXPORT_FAILURE_CODES[number];
 
 export interface TenantExportFailure {
   /** The English sentence kept on the row for logs and support. */
@@ -1241,8 +1248,22 @@ export interface TenantExportFailure {
   values?: Record<string, string | number>;
 }
 
+/** What a records export was asked for. Written once, by the server, when the export is created. */
+export interface RecordsExportRequest {
+  params: Record<string, unknown>;
+  format: RecordsExportFormat;
+  origin: RecordsExportOrigin;
+  /** The key a REST export was started with; the export runs and is downloaded with its access only. */
+  apiKeyId?: string;
+  sessionId?: string;
+}
+
 export interface TenantExportJobRecord {
   exportJobId: string;
+  /** Which list or REST collection this holds; null for an export of the whole tenant. */
+  exportKind: string | null;
+  request: RecordsExportRequest | null;
+  dismissedAt: string | null;
   requestedBy: string;
   state: TenantExportState;
   formats: TenantExportFormat[];
@@ -1268,9 +1289,11 @@ export interface TenantExportJobRecord {
   updatedAt: string;
 }
 
-/** An export as the browser sees it: no file-store or runner identity. */
-export type TenantExportJobView = Omit<TenantExportJobRecord, 'artifacts' | 'jobId' | 'attempt'> & {
+/** An export as the browser sees it: no file-store, runner, session or key identity. */
+export type TenantExportJobView = Omit<TenantExportJobRecord, 'artifacts' | 'jobId' | 'attempt' | 'request' | 'dismissedAt'> & {
   artifacts: Array<Omit<TenantExportArtifact, 'fileId'>>;
+  /** Where a records export was started. One started over the API is downloaded over the API. */
+  origin: RecordsExportOrigin | null;
 };
 
 /**
@@ -1410,11 +1433,13 @@ export interface TenantExportDownload {
 
 export interface TenantExportList {
   exports: TenantExportJobView[];
-  /** The queued or running export, if any: while one exists no second may start. */
+  /** The queued or running export of the whole tenant, if any: while one exists no second may start. */
   active: TenantExportJobView | null;
   /** Display names of the users who started or downloaded these exports, by id. */
   userNames: Record<string, string>;
   canManage: boolean;
+  /** Who is looking: a list or REST export is offered only to the person who started it. */
+  viewerId: string;
 }
 
 export interface TenantExportDetails {
@@ -1422,4 +1447,5 @@ export interface TenantExportDetails {
   downloads: TenantExportDownload[];
   userNames: Record<string, string>;
   canManage: boolean;
+  viewerId: string;
 }

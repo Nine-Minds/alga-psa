@@ -40,6 +40,7 @@ import {
   type DataTablePageSizes,
 } from '@alga-psa/ui/components/DataTablePreferences';
 import { TicketNotificationDefaultsProvider } from '@alga-psa/tickets/lib/notificationSuppressionDefaults';
+import { RecordsExportProvider } from '@/components/recordsExport/RecordsExportProvider';
 import { RecordsImportProvider } from '@/components/recordsImport/RecordsImportProvider';
 
 import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
@@ -376,7 +377,9 @@ export function MspLayoutClient({
       <CurrencyFormatProvider currencyCode={currencyCode || 'USD'}>
         <DateFormatProvider dateFormat={dateFormat}>
           <TicketNotificationDefaultsProvider dontNotifyCustomer={dontNotifyCustomerDefault}>
-            <RecordsImportProvider>{content}</RecordsImportProvider>
+            <RecordsImportProvider>
+              <RecordsExportProvider>{content}</RecordsExportProvider>
+            </RecordsImportProvider>
           </TicketNotificationDefaultsProvider>
         </DateFormatProvider>
       </CurrencyFormatProvider>

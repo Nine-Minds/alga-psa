@@ -2716,5 +2716,39 @@
   "treeSelect": {
     "includeCategory": "Kategorie einschließen",
     "excludeCategory": "Kategorie ausschließen"
+  },
+  "recordsExport": {
+    "started": "Export gestartet",
+    "startFailed": "Der Export konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
+    "stopFailed": "Der Export konnte nicht angehalten werden. Bitte versuchen Sie es erneut.",
+    "downloadFailed": "Die Datei konnte nicht heruntergeladen werden. Bitte versuchen Sie es erneut.",
+    "queued": "Der Export wartet auf den Start.",
+    "running": "Export läuft: bisher {{rows}} Zeilen.",
+    "stopping": "Export wird angehalten...",
+    "completed": "{{file}} ist fertig: {{rows}} Zeilen.",
+    "cancelled": "Der Export wurde angehalten. Es wurde keine Datei gespeichert.",
+    "expired": "Die exportierte Datei ist abgelaufen. Starten Sie den Export erneut.",
+    "failed": "Der Export konnte nicht abgeschlossen werden.",
+    "backgroundHint": "Sie können diese Seite verlassen. Die Datei ist hier, wenn Sie zurückkommen.",
+    "expires": "Sie können sie bis {{date}} herunterladen.",
+    "download": "Herunterladen",
+    "stop": "Export anhalten",
+    "dismiss": "Diese Meldung schließen",
+    "failure": {
+      "limit": "Er enthält mehr als {{value}} Zeilen. Grenzen Sie die Filter ein und exportieren Sie erneut.",
+      "too_large": "Die Datei ist größer als die {{value}} MB, die diese Installation speichern kann. Grenzen Sie die Filter ein und exportieren Sie erneut.",
+      "requester_unavailable": "Der Benutzer, der ihn gestartet hat, ist nicht mehr aktiv.",
+      "permission_denied": "Sie haben keine Berechtigung mehr, diese Datensätze zu lesen.",
+      "session_ended": "Sie haben sich abgemeldet, bevor er fertig war. Starten Sie den Export erneut und bleiben Sie angemeldet, bis er fertig ist.",
+      "interrupted": "Er wurde unterbrochen. Starten Sie den Export erneut.",
+      "unknown": "Starten Sie den Export erneut. Wenn er weiterhin fehlschlägt, wenden Sie sich an den Support."
+    },
+    "errors": {
+      "permission": "Sie haben keine Berechtigung, diese Datensätze zu exportieren.",
+      "not_found": "Dieser Export ist nicht mehr vorhanden.",
+      "already_running": "Für diese Liste läuft bereits ein Export von Ihnen. Warten Sie, bis er fertig ist, oder halten Sie ihn an.",
+      "tenant_import_active": "Ein vollständiger Import in diesen Workspace ist nicht abgeschlossen, daher kann noch nichts exportiert werden.",
+      "invalid": "Diese Datensätze können so nicht exportiert werden. Ändern Sie die Auswahl oder die Filter und versuchen Sie es erneut."
+    }
   }
 }

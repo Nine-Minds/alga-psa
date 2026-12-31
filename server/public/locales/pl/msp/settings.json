@@ -2728,7 +2728,8 @@
           "amp": "AMP to zweryfikowane archiwum rekordów i plików. Administrator może zaimportować pakiet AMP {{version}} z plikami do nowego obszaru roboczego. Eksport informuje, co zostałoby pominięte.",
           "csv": "Pakiet CSV to archiwum ZIP z jednym arkuszem kalkulacyjnym na typ rekordu, do czytania tych samych danych poza Algą.",
           "docsLink": "Przeczytaj dokumentację pakietu AMP"
-        }
+        },
+        "progressRows": "Wiersze: {{rows}}"
       },
       "columns": {
         "started": "Rozpoczęto",
@@ -2752,7 +2753,9 @@
       },
       "formats": {
         "amp": "Pakiet AMP",
-        "csv": "Pakiet CSV"
+        "csv": "Pakiet CSV",
+        "recordsCsv": "Plik CSV",
+        "recordsJson": "Plik JSON"
       },
       "actions": {
         "new": "Nowy eksport",
@@ -3008,7 +3011,12 @@
         "runnerLost": "Worker wykonujący ten eksport zgłosił błąd. Nic nie zostało zapisane; uruchom eksport ponownie.",
         "noProgress": "Ten eksport nie zgłaszał postępu przez ponad {{minutes}} minut i został oznaczony jako nieudany. Uruchom go ponownie.",
         "tenantImportActive": "Pełny import do tego obszaru roboczego nie został zakończony, dlatego nie można uruchomić eksportu. Wznów lub potwierdź ten import w sekcji Ustawienia > Import/eksport > Importy, a potem ponownie rozpocznij eksport.",
-        "unknown": "Eksport nie udał się, zanim mógł zostać zapisany. Spróbuj ponownie; jeśli błąd się powtarza, skontaktuj się ze wsparciem."
+        "unknown": "Eksport nie udał się, zanim mógł zostać zapisany. Spróbuj ponownie; jeśli błąd się powtarza, skontaktuj się ze wsparciem.",
+        "listLimit": "Ta lista ma więcej niż {{value}} wierszy, które może zawierać jeden eksport. Zawęź filtry i wyeksportuj ponownie.",
+        "listTooLarge": "Plik ma {{size}}, więcej niż {{limit}}, które ta instalacja zapisuje w jednym pliku. Zawęź filtry i wyeksportuj ponownie.",
+        "requesterUnavailable": "Osoba, która rozpoczęła ten eksport, nie jest już aktywna.",
+        "permissionDenied": "Osoba, która rozpoczęła ten eksport, nie ma już uprawnień do odczytu tych rekordów.",
+        "sessionEnded": "Osoba, która rozpoczęła ten eksport, wylogowała się przed jego zakończeniem."
       },
       "errors": {
         "load": "Nie udało się wczytać eksportów.",
@@ -3037,6 +3045,13 @@
         "full": "Można przywrócić",
         "partial": "Można przywrócić częściowo",
         "none": "Nie można przywrócić"
+      },
+      "lists": {
+        "clients": "Lista klientów",
+        "contacts": "Lista kontaktów",
+        "tickets": "Lista zgłoszeń",
+        "project_tasks": "Zadania projektu",
+        "co_managed_tickets": "Zgłoszenia współzarządzane"
       }
     },
     "templates": {

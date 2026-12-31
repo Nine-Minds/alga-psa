@@ -2719,5 +2719,39 @@
   "treeSelect": {
     "includeCategory": "Includi categoria",
     "excludeCategory": "Escludi categoria"
+  },
+  "recordsExport": {
+    "started": "Esportazione avviata",
+    "startFailed": "Impossibile avviare l'esportazione. Riprova.",
+    "stopFailed": "Impossibile interrompere l'esportazione. Riprova.",
+    "downloadFailed": "Impossibile scaricare il file. Riprova.",
+    "queued": "L'esportazione è in attesa di avvio.",
+    "running": "Esportazione in corso: {{rows}} righe finora.",
+    "stopping": "Interruzione dell'esportazione...",
+    "completed": "{{file}} è pronto: {{rows}} righe.",
+    "cancelled": "L'esportazione è stata interrotta. Nessun file è stato conservato.",
+    "expired": "Il file esportato è scaduto. Avvia di nuovo l'esportazione.",
+    "failed": "L'esportazione non è stata completata.",
+    "backgroundHint": "Puoi lasciare questa pagina. Troverai il file qui al tuo ritorno.",
+    "expires": "Puoi scaricarlo fino al {{date}}.",
+    "download": "Scarica",
+    "stop": "Interrompi esportazione",
+    "dismiss": "Chiudi questo messaggio",
+    "failure": {
+      "limit": "Contiene più di {{value}} righe. Restringi i filtri ed esporta di nuovo.",
+      "too_large": "Il file supera i {{value}} MB che questa installazione può archiviare. Restringi i filtri ed esporta di nuovo.",
+      "requester_unavailable": "L'utente che l'ha avviata non è più attivo.",
+      "permission_denied": "Non hai più l'autorizzazione per leggere questi record.",
+      "session_ended": "Hai effettuato la disconnessione prima della fine. Avvia di nuovo l'esportazione e resta connesso finché non è pronta.",
+      "interrupted": "È stata interrotta. Avvia di nuovo l'esportazione.",
+      "unknown": "Avvia di nuovo l'esportazione. Se continua a non riuscire, contatta l'assistenza."
+    },
+    "errors": {
+      "permission": "Non hai l'autorizzazione per esportare questi record.",
+      "not_found": "Questa esportazione non esiste più.",
+      "already_running": "Hai già un'esportazione di questo elenco in corso. Attendi che finisca o interrompila.",
+      "tenant_import_active": "Un'importazione completa in questo spazio di lavoro non è terminata, quindi non è ancora possibile esportare nulla.",
+      "invalid": "Questi record non possono essere esportati così. Modifica la selezione o i filtri e riprova."
+    }
   }
 }

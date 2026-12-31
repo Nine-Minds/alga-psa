@@ -2718,5 +2718,39 @@
   "treeSelect": {
     "includeCategory": "Include category",
     "excludeCategory": "Exclude category"
+  },
+  "recordsExport": {
+    "started": "Export started",
+    "startFailed": "The export could not be started. Please try again.",
+    "stopFailed": "The export could not be stopped. Please try again.",
+    "downloadFailed": "The file could not be downloaded. Please try again.",
+    "queued": "The export is waiting to start.",
+    "running": "Exporting: {{rows}} rows so far.",
+    "stopping": "Stopping the export...",
+    "completed": "{{file}} is ready: {{rows}} rows.",
+    "cancelled": "The export was stopped. No file was kept.",
+    "expired": "The exported file has expired. Start the export again.",
+    "failed": "The export could not finish.",
+    "backgroundHint": "You can leave this page. The file will be here when you come back.",
+    "expires": "You can download it until {{date}}.",
+    "download": "Download",
+    "stop": "Stop export",
+    "dismiss": "Close this message",
+    "failure": {
+      "limit": "It holds more than {{value}} rows. Narrow the filters and export again.",
+      "too_large": "The file is larger than the {{value}} MB this installation can store. Narrow the filters and export again.",
+      "requester_unavailable": "The user who started it is no longer active.",
+      "permission_denied": "You no longer have permission to read these records.",
+      "session_ended": "You signed out before it was finished. Start the export again and stay signed in until it is ready.",
+      "interrupted": "It was interrupted. Start the export again.",
+      "unknown": "Start the export again. If it keeps failing, contact support."
+    },
+    "errors": {
+      "permission": "You do not have permission to export these records.",
+      "not_found": "This export no longer exists.",
+      "already_running": "You already have an export of this list running. Wait until it has finished, or stop it.",
+      "tenant_import_active": "A full import into this workspace is not finished, so nothing can be exported yet.",
+      "invalid": "These records cannot be exported like this. Change the selection or the filters and try again."
+    }
   }
 }

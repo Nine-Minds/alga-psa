@@ -19,11 +19,11 @@ const SCHEMA = `CREATE TABLE tenant_export_jobs (
   formats text, include_files integer, profile text, job_id text, attempt integer DEFAULT 0, package_id text, progress text,
   row_counts text, exclusions text, artifacts text, error text, error_code text, error_values text,
   queued_at text, started_at text,
-  cancel_requested_at text, completed_at text, expires_at text,
+  cancel_requested_at text, completed_at text, expires_at text, export_kind text, request text, dismissed_at text,
   created_at text DEFAULT CURRENT_TIMESTAMP, updated_at text DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (tenant, export_job_id));
-CREATE UNIQUE INDEX tenant_export_jobs_active_uk ON tenant_export_jobs (tenant)
-  WHERE state IN ('queued', 'running');
+CREATE UNIQUE INDEX tenant_export_jobs_tenant_active_uk ON tenant_export_jobs (tenant)
+  WHERE state IN ('queued', 'running') AND export_kind IS NULL;
 CREATE TABLE jobs (tenant text, job_id text, status text);
 CREATE TABLE external_files (tenant text, file_id text, metadata text, is_deleted boolean DEFAULT false);`;
 

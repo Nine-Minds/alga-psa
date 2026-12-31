@@ -665,6 +665,7 @@ export async function registerAllJobHandlers(
       retry: { maxAttempts: 1 },
       timeoutMs: 2 * 60 * 60 * 1000, // a whole book of business with files
       workflowExecutionTimeoutMs: 7 * 60 * 60 * 1000, // three two-hour activities plus retry backoff
+      concurrency: 3, // a list export must not wait for a whole workspace to be written
     },
     registerOpts
   );

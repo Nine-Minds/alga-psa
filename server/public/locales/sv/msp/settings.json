@@ -2722,7 +2722,8 @@
           "amp": "AMP är ett validerat arkiv med poster och filer. En administratör kan importera ett AMP {{version}}-paket med filer till en ny arbetsyta. Exporten anger vad som skulle bli kvar.",
           "csv": "Ett CSV-paket är en ZIP med ett kalkylblad per posttyp, för att läsa samma data utanför Alga.",
           "docsLink": "Läs referensen för AMP-paketet"
-        }
+        },
+        "progressRows": "{{rows}} rader"
       },
       "columns": {
         "started": "Startad",
@@ -2746,7 +2747,9 @@
       },
       "formats": {
         "amp": "AMP-paket",
-        "csv": "CSV-paket"
+        "csv": "CSV-paket",
+        "recordsCsv": "CSV-fil",
+        "recordsJson": "JSON-fil"
       },
       "actions": {
         "new": "Ny export",
@@ -3002,7 +3005,12 @@
         "runnerLost": "Workern som körde exporten rapporterade ett fel. Inget sparades; kör exporten igen.",
         "noProgress": "Den här exporten rapporterade ingen förloppsinformation på mer än {{minutes}} minuter och markerades som misslyckad. Kör den igen.",
         "tenantImportActive": "En fullständig import till den här arbetsytan är inte klar, så ingen export kan köras. Återuppta eller bekräfta importen under Inställningar > Import/export > Importer och starta sedan exporten igen.",
-        "unknown": "Exporten misslyckades innan den kunde skrivas. Försök igen; om den fortsätter att misslyckas, kontakta supporten."
+        "unknown": "Exporten misslyckades innan den kunde skrivas. Försök igen; om den fortsätter att misslyckas, kontakta supporten.",
+        "listLimit": "Listan har fler än de {{value}} rader som en export får innehålla. Begränsa filtren och exportera igen.",
+        "listTooLarge": "Filen blev {{size}}, mer än de {{limit}} som installationen lagrar i en fil. Begränsa filtren och exportera igen.",
+        "requesterUnavailable": "Personen som startade exporten är inte längre aktiv.",
+        "permissionDenied": "Personen som startade exporten har inte längre behörighet att läsa de här posterna.",
+        "sessionEnded": "Personen som startade exporten loggade ut innan den var klar."
       },
       "errors": {
         "load": "Exporterna kunde inte hämtas.",
@@ -3031,6 +3039,13 @@
         "full": "Kan återställas",
         "partial": "Kan återställas delvis",
         "none": "Kan inte återställas"
+      },
+      "lists": {
+        "clients": "Kundlista",
+        "contacts": "Kontaktlista",
+        "tickets": "Ärendelista",
+        "project_tasks": "Projektuppgifter",
+        "co_managed_tickets": "Samförvaltade ärenden"
       }
     },
     "templates": {

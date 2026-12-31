@@ -2722,7 +2722,8 @@
           "amp": "AMP é um arquivo validado de registros e arquivos. Um administrador pode importar um pacote AMP {{version}} com arquivos em um novo espaço de trabalho. A exportação informa o que ficaria para trás.",
           "csv": "Um pacote CSV é um ZIP com uma planilha por tipo de registro, para ler os mesmos dados fora do Alga.",
           "docsLink": "Leia a referência do pacote AMP"
-        }
+        },
+        "progressRows": "{{rows}} linhas"
       },
       "columns": {
         "started": "Iniciado",
@@ -2746,7 +2747,9 @@
       },
       "formats": {
         "amp": "Pacote AMP",
-        "csv": "Pacote CSV"
+        "csv": "Pacote CSV",
+        "recordsCsv": "Arquivo CSV",
+        "recordsJson": "Arquivo JSON"
       },
       "actions": {
         "new": "Nova exportação",
@@ -3002,7 +3005,12 @@
         "runnerLost": "O worker que executava esta exportação informou um erro. Nada foi guardado; execute a exportação novamente.",
         "noProgress": "Esta exportação parou de informar progresso por mais de {{minutes}} minutos e foi marcada como falha. Execute-a novamente.",
         "tenantImportActive": "Uma importação completa neste espaço de trabalho não foi concluída, portanto nenhuma exportação pode ser executada. Retome ou confirme essa importação em Configurações > Importar/exportar > Importações e, depois, inicie a exportação novamente.",
-        "unknown": "A exportação falhou antes de poder ser gravada. Tente novamente; se continuar falhando, entre em contato com o suporte."
+        "unknown": "A exportação falhou antes de poder ser gravada. Tente novamente; se continuar falhando, entre em contato com o suporte.",
+        "listLimit": "Esta lista tem mais do que as {{value}} linhas que uma exportação pode conter. Restrinja os filtros e exporte novamente.",
+        "listTooLarge": "O arquivo chegou a {{size}}, mais do que os {{limit}} que esta instalação armazena em um arquivo. Restrinja os filtros e exporte novamente.",
+        "requesterUnavailable": "A pessoa que iniciou esta exportação não está mais ativa.",
+        "permissionDenied": "A pessoa que iniciou esta exportação não tem mais permissão para ler estes registros.",
+        "sessionEnded": "A pessoa que iniciou esta exportação saiu antes que ela terminasse."
       },
       "errors": {
         "load": "Não foi possível carregar as exportações.",
@@ -3031,6 +3039,13 @@
         "full": "Pode ser restaurada",
         "partial": "Pode ser restaurada em parte",
         "none": "Não pode ser restaurada"
+      },
+      "lists": {
+        "clients": "Lista de clientes",
+        "contacts": "Lista de contatos",
+        "tickets": "Lista de tickets",
+        "project_tasks": "Tarefas do projeto",
+        "co_managed_tickets": "Tickets cogerenciados"
       }
     },
     "templates": {

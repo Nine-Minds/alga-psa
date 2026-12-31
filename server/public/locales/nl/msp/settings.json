@@ -2722,7 +2722,8 @@
           "amp": "AMP is een gevalideerd archief van records en bestanden. Een beheerder kan een AMP {{version}}-pakket met bestanden in een nieuwe werkruimte importeren. De export vermeldt wat zou achterblijven.",
           "csv": "Een CSV-pakket is een ZIP met één spreadsheet per recordtype, om dezelfde gegevens buiten Alga te lezen.",
           "docsLink": "Lees de AMP-pakketreferentie"
-        }
+        },
+        "progressRows": "{{rows}} rijen"
       },
       "columns": {
         "started": "Gestart",
@@ -2746,7 +2747,9 @@
       },
       "formats": {
         "amp": "AMP-pakket",
-        "csv": "CSV-pakket"
+        "csv": "CSV-pakket",
+        "recordsCsv": "CSV-bestand",
+        "recordsJson": "JSON-bestand"
       },
       "actions": {
         "new": "Nieuwe export",
@@ -3002,7 +3005,12 @@
         "runnerLost": "De worker die deze export uitvoerde meldde een fout. Er is niets opgeslagen; voer de export opnieuw uit.",
         "noProgress": "Deze export meldde langer dan {{minutes}} minuten geen voortgang en is als mislukt gemarkeerd. Voer hem opnieuw uit.",
         "tenantImportActive": "Een volledige import in deze werkruimte is nog niet klaar, dus er kan geen export worden uitgevoerd. Hervat of bevestig die import onder Instellingen > Importeren/exporteren > Imports en start daarna de export opnieuw.",
-        "unknown": "De export is mislukt voordat hij kon worden geschreven. Probeer het opnieuw; als het blijft mislukken, neem dan contact op met support."
+        "unknown": "De export is mislukt voordat hij kon worden geschreven. Probeer het opnieuw; als het blijft mislukken, neem dan contact op met support.",
+        "listLimit": "Deze lijst heeft meer dan de {{value}} rijen die een export mag bevatten. Beperk de filters en exporteer opnieuw.",
+        "listTooLarge": "Het bestand is {{size}}, meer dan de {{limit}} die deze installatie in één bestand opslaat. Beperk de filters en exporteer opnieuw.",
+        "requesterUnavailable": "De persoon die deze export heeft gestart, is niet meer actief.",
+        "permissionDenied": "De persoon die deze export heeft gestart, mag deze records niet meer lezen.",
+        "sessionEnded": "De persoon die deze export heeft gestart, heeft zich afgemeld voordat deze klaar was."
       },
       "errors": {
         "load": "De exports konden niet worden geladen.",
@@ -3031,6 +3039,13 @@
         "full": "Kan worden hersteld",
         "partial": "Kan gedeeltelijk worden hersteld",
         "none": "Kan niet worden hersteld"
+      },
+      "lists": {
+        "clients": "Klantenlijst",
+        "contacts": "Contactenlijst",
+        "tickets": "Ticketlijst",
+        "project_tasks": "Projecttaken",
+        "co_managed_tickets": "Gezamenlijk beheerde tickets"
       }
     },
     "templates": {

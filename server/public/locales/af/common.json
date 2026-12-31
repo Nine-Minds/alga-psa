@@ -2718,5 +2718,39 @@
   "treeSelect": {
     "includeCategory": "Sluit kategorie in",
     "excludeCategory": "Sluit kategorie uit"
+  },
+  "recordsExport": {
+    "started": "Uitvoer begin",
+    "startFailed": "Die uitvoer kon nie begin word nie. Probeer asseblief weer.",
+    "stopFailed": "Die uitvoer kon nie gestop word nie. Probeer asseblief weer.",
+    "downloadFailed": "Die lêer kon nie afgelaai word nie. Probeer asseblief weer.",
+    "queued": "Die uitvoer wag om te begin.",
+    "running": "Voer uit: {{rows}} rye tot dusver.",
+    "stopping": "Stop die uitvoer...",
+    "completed": "{{file}} is gereed: {{rows}} rye.",
+    "cancelled": "Die uitvoer is gestop. Geen lêer is behou nie.",
+    "expired": "Die uitgevoerde lêer het verval. Begin die uitvoer weer.",
+    "failed": "Die uitvoer kon nie voltooi word nie.",
+    "backgroundHint": "U kan hierdie bladsy verlaat. Die lêer sal hier wees wanneer u terugkom.",
+    "expires": "U kan dit tot {{date}} aflaai.",
+    "download": "Laai af",
+    "stop": "Stop uitvoer",
+    "dismiss": "Maak hierdie boodskap toe",
+    "failure": {
+      "limit": "Dit bevat meer as {{value}} rye. Vernou die filters en voer weer uit.",
+      "too_large": "Die lêer is groter as die {{value}} MB wat hierdie installasie kan stoor. Vernou die filters en voer weer uit.",
+      "requester_unavailable": "Die gebruiker wat dit begin het, is nie meer aktief nie.",
+      "permission_denied": "U het nie meer toestemming om hierdie rekords te lees nie.",
+      "session_ended": "U het afgemeld voordat dit klaar was. Begin die uitvoer weer en bly aangemeld totdat dit gereed is.",
+      "interrupted": "Dit is onderbreek. Begin die uitvoer weer.",
+      "unknown": "Begin die uitvoer weer. As dit aanhou misluk, kontak ondersteuning."
+    },
+    "errors": {
+      "permission": "U het nie toestemming om hierdie rekords uit te voer nie.",
+      "not_found": "Hierdie uitvoer bestaan nie meer nie.",
+      "already_running": "U het reeds ’n uitvoer van hierdie lys aan die gang. Wag totdat dit klaar is, of stop dit.",
+      "tenant_import_active": "’n Volledige invoer in hierdie werkruimte is nie klaar nie, dus kan nog niks uitgevoer word nie.",
+      "invalid": "Hierdie rekords kan nie so uitgevoer word nie. Verander die keuse of die filters en probeer weer."
+    }
   }
 }

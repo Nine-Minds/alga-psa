@@ -2,7 +2,9 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import {
+  TENANT_EXPORT_FAILURE_CODES,
   TENANT_EXPORT_JOB_NAME,
+  type RecordsExportRequest,
   type TenantExportArtifact,
   type TenantExportExclusion,
   type TenantExportFailure,
@@ -18,7 +20,10 @@ import {
 
 export { TENANT_EXPORT_JOB_NAME };
 
-/** The per-tenant running slot is already taken; `tenant_export_jobs_active_uk` refused the insert. */
+/**
+ * The running slot is already taken, and the unique index refused the insert: `tenant_export_jobs_tenant_active_uk`
+ * holds one whole-tenant export per tenant, `tenant_export_jobs_records_active_uk` one records export per person and kind.
+ */
 export class TenantExportSlotTakenError extends Error {
   constructor() {
     super('An export is already queued or running for this tenant.');
@@ -49,10 +54,13 @@ function timestamp(value: unknown): string | null {
 }
 
 export function toTenantExportRecord(row: Record<string, unknown>): TenantExportJobRecord {
-  const knownFailure = ['LIMIT', 'TOO_LARGE', 'ARTIFACT_TOO_LARGE', 'RUNNER_LOST', 'NO_PROGRESS'].includes(String(row.error_code));
+  const knownFailure = row.error_code !== 'UNKNOWN' && (TENANT_EXPORT_FAILURE_CODES as readonly string[]).includes(String(row.error_code));
   const safeFailure = !knownFailure && (row.error || row.error_code) ? UNKNOWN_EXPORT_FAILURE : null;
   return {
     exportJobId: String(row.export_job_id),
+    exportKind: (row.export_kind as string | null) ?? null,
+    request: parseJson<RecordsExportRequest | null>(row.request, null),
+    dismissedAt: timestamp(row.dismissed_at),
     requestedBy: String(row.requested_by),
     state: row.state as TenantExportState,
     formats: parseJson<TenantExportFormat[]>(row.formats, []),
@@ -80,8 +88,8 @@ export function toTenantExportRecord(row: Record<string, unknown>): TenantExport
 
 /** What the Exports screen receives. File-store ids stay on the server: the download route takes the export and a format. */
 export function toTenantExportView(record: TenantExportJobRecord): TenantExportJobView {
-  const { artifacts, jobId: _jobId, attempt: _attempt, ...rest } = record;
-  return { ...rest, artifacts: artifacts.map(({ fileId: _fileId, ...artifact }) => artifact) };
+  const { artifacts, jobId: _jobId, attempt: _attempt, request, dismissedAt: _dismissedAt, ...rest } = record;
+  return { ...rest, origin: request?.origin ?? null, artifacts: artifacts.map(({ fileId: _fileId, ...artifact }) => artifact) };
 }
 
 /** Whether the attempt asking still owns a live export. */
@@ -113,12 +121,13 @@ export class TenantExportJobRepository {
     return this.attempt === undefined ? query : query.where({ attempt: this.attempt });
   }
 
-  /** Claim the per-tenant slot by inserting the queued row; the partial unique index is the lock. */
+  /** Claim the running slot by inserting the queued row; the partial unique index is the lock. */
   async create(input: {
     requestedBy: string;
     formats: readonly TenantExportFormat[];
     includeFiles: boolean;
     profile?: TenantExportProfileName;
+    records?: { exportKind: string; request: RecordsExportRequest };
   }): Promise<TenantExportJobRecord> {
     const queuedAt = new Date();
     try {
@@ -132,6 +141,9 @@ export class TenantExportJobRepository {
           include_files: input.includeFiles,
           profile: input.profile ?? 'tenant_owner',
           queued_at: queuedAt,
+          ...(input.records
+            ? { export_kind: input.records.exportKind, request: JSON.stringify(input.records.request) }
+            : {}),
         })
         .returning('*');
       return toTenantExportRecord(row);
@@ -323,18 +335,40 @@ export class TenantExportJobRepository {
     return row ? toTenantExportRecord(row) : null;
   }
 
+  /** The newest exports of each sort, so that many small list exports do not push a workspace export out of the history. */
   async list(limit = 50): Promise<TenantExportJobRecord[]> {
-    const rows = await this.db.table('tenant_export_jobs').orderBy('created_at', 'desc').limit(limit);
+    const newest = (where: (query: Knex.QueryBuilder) => Knex.QueryBuilder) =>
+      where(this.db.table('tenant_export_jobs')).orderBy('created_at', 'desc').limit(limit);
+    const rows = [
+      ...await newest(query => query.whereNull('export_kind')),
+      ...await newest(query => query.whereNotNull('export_kind')),
+    ].sort((left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime());
     return rows.map(toTenantExportRecord);
   }
 
+  /** The running export of the whole tenant. */
   async active(): Promise<TenantExportJobRecord | null> {
     const row = await this.db
       .table('tenant_export_jobs')
       .whereIn('state', ['queued', 'running'])
+      .whereNull('export_kind')
       .orderBy('created_at', 'desc')
       .first();
     return row ? toTenantExportRecord(row) : null;
+  }
+
+  /** This person's newest export of one kind, running or ended. */
+  async latestRecordsExport(requestedBy: string, exportKind: string): Promise<TenantExportJobRecord | null> {
+    const row = await this.db.table('tenant_export_jobs')
+      .where({ requested_by: requestedBy, export_kind: exportKind })
+      .orderBy('created_at', 'desc')
+      .first();
+    return row ? toTenantExportRecord(row) : null;
+  }
+
+  async dismiss(exportJobId: string): Promise<void> {
+    await this.row(exportJobId).whereNotIn('state', ['queued', 'running']).whereNull('dismissed_at')
+      .update({ dismissed_at: this.knex.fn.now() });
   }
 
   /** Cheap re-read used at entity and file boundaries by the runner. */

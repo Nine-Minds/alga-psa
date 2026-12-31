@@ -123,7 +123,7 @@ export class StorageService {
    * state/expiry. Bind the file to that job and format as well as the tenant
    * context; generic file APIs must never opt into this access path.
    */
-  async getTenantExportArtifactReadStream(fileId: string, exportJobId: string, kind: 'amp' | 'csv'): Promise<Readable> {
+  async getTenantExportArtifactReadStream(fileId: string, exportJobId: string, kind: 'amp' | 'csv' | 'records_csv' | 'records_json'): Promise<Readable> {
     const { knex } = await createTenantKnex();
     const file = await FileStoreModel.findById(knex, fileId);
     if (!file || file.metadata?.alga_artifact !== 'tenant-export'

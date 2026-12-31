@@ -2722,7 +2722,8 @@
           "amp": "AMP est une archive validée d’enregistrements et de fichiers. Un administrateur peut importer un paquet AMP {{version}} avec fichiers dans un nouvel espace de travail. L’export indique ce qui resterait derrière.",
           "csv": "Un paquet CSV est un ZIP contenant un tableur par type d’enregistrement, pour lire les mêmes données hors d’Alga.",
           "docsLink": "Lire la référence du paquet AMP"
-        }
+        },
+        "progressRows": "{{rows}} lignes"
       },
       "columns": {
         "started": "Démarré",
@@ -2746,7 +2747,9 @@
       },
       "formats": {
         "amp": "Paquet AMP",
-        "csv": "Paquet CSV"
+        "csv": "Paquet CSV",
+        "recordsCsv": "Fichier CSV",
+        "recordsJson": "Fichier JSON"
       },
       "actions": {
         "new": "Nouvelle exportation",
@@ -3002,7 +3005,12 @@
         "runnerLost": "Le worker qui exécutait cet export a signalé une erreur. Rien n’a été conservé ; relancez l’export.",
         "noProgress": "Cet export n’a plus signalé de progression pendant plus de {{minutes}} minutes et a été marqué comme échoué. Relancez-le.",
         "tenantImportActive": "Une importation complète dans cet espace de travail n’est pas terminée ; aucune exportation ne peut donc être exécutée. Reprenez ou confirmez cette importation sous Paramètres > Importation/exportation > Importations, puis relancez l’exportation.",
-        "unknown": "L’export a échoué avant d’avoir pu être écrit. Réessayez ; si l’échec persiste, contactez le support."
+        "unknown": "L’export a échoué avant d’avoir pu être écrit. Réessayez ; si l’échec persiste, contactez le support.",
+        "listLimit": "Cette liste dépasse les {{value}} lignes qu'un export peut contenir. Affinez les filtres et relancez l'export.",
+        "listTooLarge": "Le fichier atteint {{size}}, plus que les {{limit}} que cette installation stocke dans un fichier. Affinez les filtres et relancez l'export.",
+        "requesterUnavailable": "La personne qui a démarré cet export n'est plus active.",
+        "permissionDenied": "La personne qui a démarré cet export n'a plus l'autorisation de lire ces enregistrements.",
+        "sessionEnded": "La personne qui a démarré cet export s'est déconnectée avant la fin."
       },
       "errors": {
         "load": "Échec du chargement des exportations.",
@@ -3031,6 +3039,13 @@
         "full": "Peut être restauré",
         "partial": "Peut être restauré en partie",
         "none": "Ne peut pas être restauré"
+      },
+      "lists": {
+        "clients": "Liste des clients",
+        "contacts": "Liste des contacts",
+        "tickets": "Liste des tickets",
+        "project_tasks": "Tâches du projet",
+        "co_managed_tickets": "Tickets cogérés"
       }
     },
     "templates": {

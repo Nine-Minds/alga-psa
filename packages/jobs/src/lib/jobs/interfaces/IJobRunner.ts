@@ -30,6 +30,8 @@ export interface JobHandlerConfig<T extends Record<string, unknown> = Record<str
   timeoutMs?: number;
   /** Temporal workflow budget across activity attempts; does not change pg-boss expiry. */
   workflowExecutionTimeoutMs?: number;
+  /** pg-boss only: jobs of this name one process runs at the same time (default 1). */
+  concurrency?: number;
 }
 
 /**

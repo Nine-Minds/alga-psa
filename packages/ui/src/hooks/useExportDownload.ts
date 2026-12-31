@@ -1,11 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
-import type { TenantExportFormat } from '@/lib/migrations/types';
-import { EXPORT_DOWNLOAD_MESSAGE, EXPORT_DOWNLOAD_REQUEST } from '@/lib/migrations/exportDownloadProtocol';
+import { EXPORT_DOWNLOAD_MESSAGE, EXPORT_DOWNLOAD_REQUEST } from '../lib/exportDownloadProtocol';
 
 /** Let the browser stream the attachment to disk. Only failures send a small
- * message back to Settings; fetching a Blob would buffer the entire package.
+ * message back to the page; fetching a Blob would buffer the entire package.
  * A sandboxed response has an opaque origin, so authenticate its WindowProxy
  * and unpredictable request ID rather than accepting messages by origin alone.
  */
@@ -32,7 +31,7 @@ export function useExportDownload(onError: (code: string) => void) {
     };
   }, []);
 
-  return useCallback((exportJobId: string, artifact: TenantExportFormat) => {
+  return useCallback((exportJobId: string, artifact: string) => {
     const requestId = crypto.randomUUID();
     const frame = document.createElement('iframe');
     frame.hidden = true;

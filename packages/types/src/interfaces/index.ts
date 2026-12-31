@@ -89,6 +89,7 @@ export * from './timeEntry.interfaces';
 export * from './hourBlock.interfaces';
 export * from './prepaidBlock.interfaces';
 export * from './recordsImport.interfaces';
+export * from './recordsExport.interfaces';
 export * from './usage.interfaces';
 export * from './usagePeriod.interfaces';
 export * from './validation.interfaces';

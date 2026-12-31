@@ -2746,5 +2746,39 @@
   "treeSelect": {
     "includeCategory": "Uwzględnij kategorię",
     "excludeCategory": "Wyklucz kategorię"
+  },
+  "recordsExport": {
+    "started": "Eksport rozpoczęty",
+    "startFailed": "Nie udało się rozpocząć eksportu. Spróbuj ponownie.",
+    "stopFailed": "Nie udało się zatrzymać eksportu. Spróbuj ponownie.",
+    "downloadFailed": "Nie udało się pobrać pliku. Spróbuj ponownie.",
+    "queued": "Eksport czeka na rozpoczęcie.",
+    "running": "Eksportowanie: dotychczas {{rows}} wierszy.",
+    "stopping": "Zatrzymywanie eksportu...",
+    "completed": "Plik {{file}} jest gotowy: {{rows}} wierszy.",
+    "cancelled": "Eksport został zatrzymany. Nie zachowano żadnego pliku.",
+    "expired": "Wyeksportowany plik wygasł. Rozpocznij eksport ponownie.",
+    "failed": "Nie udało się ukończyć eksportu.",
+    "backgroundHint": "Możesz opuścić tę stronę. Plik będzie tutaj, gdy wrócisz.",
+    "expires": "Możesz go pobrać do {{date}}.",
+    "download": "Pobierz",
+    "stop": "Zatrzymaj eksport",
+    "dismiss": "Zamknij tę wiadomość",
+    "failure": {
+      "limit": "Zawiera więcej niż {{value}} wierszy. Zawęź filtry i wyeksportuj ponownie.",
+      "too_large": "Plik jest większy niż {{value}} MB, które ta instalacja może przechować. Zawęź filtry i wyeksportuj ponownie.",
+      "requester_unavailable": "Użytkownik, który go rozpoczął, nie jest już aktywny.",
+      "permission_denied": "Nie masz już uprawnień do odczytu tych rekordów.",
+      "session_ended": "Wylogowano Cię przed zakończeniem. Rozpocznij eksport ponownie i pozostań zalogowany, aż będzie gotowy.",
+      "interrupted": "Został przerwany. Rozpocznij eksport ponownie.",
+      "unknown": "Rozpocznij eksport ponownie. Jeśli nadal się nie powiedzie, skontaktuj się z pomocą techniczną."
+    },
+    "errors": {
+      "permission": "Nie masz uprawnień do eksportu tych rekordów.",
+      "not_found": "Ten eksport już nie istnieje.",
+      "already_running": "Masz już uruchomiony eksport tej listy. Poczekaj na jego zakończenie albo go zatrzymaj.",
+      "tenant_import_active": "Pełny import do tego obszaru roboczego nie został ukończony, więc nie można jeszcze niczego eksportować.",
+      "invalid": "Tych rekordów nie można wyeksportować w ten sposób. Zmień zaznaczenie lub filtry i spróbuj ponownie."
+    }
   }
 }

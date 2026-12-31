@@ -2718,5 +2718,39 @@
   "treeSelect": {
     "includeCategory": "Inkludera kategori",
     "excludeCategory": "Uteslut kategori"
+  },
+  "recordsExport": {
+    "started": "Exporten har startat",
+    "startFailed": "Exporten kunde inte startas. Försök igen.",
+    "stopFailed": "Exporten kunde inte stoppas. Försök igen.",
+    "downloadFailed": "Filen kunde inte laddas ned. Försök igen.",
+    "queued": "Exporten väntar på att starta.",
+    "running": "Exporterar: {{rows}} rader hittills.",
+    "stopping": "Stoppar exporten...",
+    "completed": "{{file}} är klar: {{rows}} rader.",
+    "cancelled": "Exporten stoppades. Ingen fil sparades.",
+    "expired": "Den exporterade filen har gått ut. Starta exporten igen.",
+    "failed": "Exporten kunde inte slutföras.",
+    "backgroundHint": "Du kan lämna sidan. Filen finns här när du kommer tillbaka.",
+    "expires": "Du kan ladda ned den till och med {{date}}.",
+    "download": "Ladda ned",
+    "stop": "Stoppa exporten",
+    "dismiss": "Stäng meddelandet",
+    "failure": {
+      "limit": "Den innehåller mer än {{value}} rader. Begränsa filtren och exportera igen.",
+      "too_large": "Filen är större än de {{value}} MB som den här installationen kan lagra. Begränsa filtren och exportera igen.",
+      "requester_unavailable": "Användaren som startade den är inte längre aktiv.",
+      "permission_denied": "Du har inte längre behörighet att läsa de här posterna.",
+      "session_ended": "Du loggade ut innan den var klar. Starta exporten igen och förbli inloggad tills den är klar.",
+      "interrupted": "Den avbröts. Starta exporten igen.",
+      "unknown": "Starta exporten igen. Kontakta supporten om den fortsätter att misslyckas."
+    },
+    "errors": {
+      "permission": "Du har inte behörighet att exportera de här posterna.",
+      "not_found": "Den här exporten finns inte längre.",
+      "already_running": "Du har redan en export av den här listan igång. Vänta tills den är klar eller stoppa den.",
+      "tenant_import_active": "En fullständig import till den här arbetsytan är inte klar, så inget kan exporteras ännu.",
+      "invalid": "De här posterna kan inte exporteras så här. Ändra urvalet eller filtren och försök igen."
+    }
   }
 }

@@ -1953,7 +1953,23 @@ export function exportDownloadError(code: string): MigrationDisplayError {
 export function exportArtifactLabel(kind: string, translate: MigrationTranslate): string {
   if (kind === 'amp') return translate('importExport.export.formats.amp', { defaultValue: 'AMP package' });
   if (kind === 'csv') return translate('importExport.export.formats.csv', { defaultValue: 'CSV bundle' });
+  if (kind === 'records_csv') return translate('importExport.export.formats.recordsCsv', { defaultValue: 'CSV file' });
+  if (kind === 'records_json') return translate('importExport.export.formats.recordsJson', { defaultValue: 'JSON file' });
   return kind;
+}
+
+/** What a list or REST export holds, by its `exportKind`. */
+const RECORDS_EXPORT_LABELS: Record<string, string> = {
+  clients: 'Clients list',
+  contacts: 'Contacts list',
+  tickets: 'Tickets list',
+  project_tasks: 'Project tasks',
+  co_managed_tickets: 'Co-managed tickets',
+};
+
+export function recordsExportLabel(kind: string, translate: MigrationTranslate): string {
+  const defaultValue = Object.hasOwn(RECORDS_EXPORT_LABELS, kind) ? RECORDS_EXPORT_LABELS[kind] : undefined;
+  return defaultValue ? translate(`importExport.export.lists.${kind}`, { defaultValue }) : kind;
 }
 
 /** Why something was left out, in the tenant's words rather than the spec's code. */
@@ -2197,13 +2213,19 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
 }
 
 /** What a running export is doing right now, for the list and for its own page. */
-export function exportProgressMessage(progress: TenantExportProgress | null, translate: MigrationTranslate, locale: string): string | null {
+export function exportProgressMessage(progress: TenantExportProgress | null, translate: MigrationTranslate, locale: string, records = false): string | null {
   if (!progress?.entity) return null;
   if (progress.pdfs && progress.pdfs.done < progress.pdfs.total) {
     return translate('importExport.export.home.progressPdfs', {
       defaultValue: 'Making invoice PDFs: {{done}} of {{total}}',
       done: formatMigrationCount(progress.pdfs.done, locale),
       total: formatMigrationCount(progress.pdfs.total, locale),
+    });
+  }
+  // A list export counts rows only: it has one kind of record and no files.
+  if (records) {
+    return translate('importExport.export.home.progressRows', {
+      defaultValue: '{{rows}} rows', rows: formatMigrationCount(progress.rows, locale),
     });
   }
   return translate('importExport.export.home.progress', {
@@ -2255,6 +2277,11 @@ export const EXPORT_FAILURE_COPY = {
   noProgress: 'This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.',
   tenantImportActive: 'A full import into this workspace is not finished, so no export can run. Resume or confirm that import under Settings > Import/export > Imports, then start the export again.',
   unknown: 'The export failed before it could be written. Try again; if it keeps failing, contact support.',
+  listLimit: 'This list has more than the {{value}} rows one export may hold. Narrow the filters and export again.',
+  listTooLarge: 'The file came to {{size}}, more than the {{limit}} this installation stores in one file. Narrow the filters and export again.',
+  requesterUnavailable: 'The person who started this export is no longer active.',
+  permissionDenied: 'The person who started this export no longer has permission to read these records.',
+  sessionEnded: 'The person who started this export signed out before it was finished.',
 };
 
 /** Which failure sentence each AMP limit reads as; byte limits are shown as sizes. */
@@ -2274,6 +2301,7 @@ export interface ExportFailureCopy {
 
 export function exportFailureMessage(
   record: {
+    exportKind?: string | null;
     error: string | null;
     errorCode?: TenantExportFailureCode | null;
     errorValues?: Record<string, string | number> | null;
@@ -2286,6 +2314,19 @@ export function exportFailureMessage(
   const copy = (key: keyof typeof EXPORT_FAILURE_COPY, parameters: Record<string, unknown>) =>
     translate(`importExport.export.failures.${key}`, { defaultValue: EXPORT_FAILURE_COPY[key], ...parameters });
 
+  if (record.exportKind && record.errorCode === 'LIMIT' && values.value != null) {
+    return { message: copy('listLimit', { value: formatMigrationCount(Number(values.value), locale) }) };
+  }
+  if (record.exportKind && record.errorCode === 'ARTIFACT_TOO_LARGE' && values.size != null && values.limit != null) {
+    return {
+      message: copy('listTooLarge', {
+        size: formatMigrationBytes(Number(values.size), locale), limit: formatMigrationBytes(Number(values.limit), locale),
+      }),
+    };
+  }
+  if (record.errorCode === 'REQUESTER_UNAVAILABLE') return { message: copy('requesterUnavailable', {}) };
+  if (record.errorCode === 'PERMISSION_DENIED') return { message: copy('permissionDenied', {}) };
+  if (record.errorCode === 'SESSION_ENDED') return { message: copy('sessionEnded', {}) };
   if (record.errorCode === 'LIMIT' && values.value != null) {
     const limit = String(values.limit) as TenantExportLimitOverage['limit'];
     if (Object.hasOwn(EXPORT_LIMIT_FAILURE_KEYS, limit)) {

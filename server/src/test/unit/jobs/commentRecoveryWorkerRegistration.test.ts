@@ -24,10 +24,12 @@ import { PgBossJobRunner } from '@/lib/jobs/runners/PgBossJobRunner';
 
 function expectOneWorkerPerHandler() {
   const names = [...JobHandlerRegistry.getAll().keys()];
+  // One per handler, or as many as its configuration asks for.
+  const workers = (name: string) => JobHandlerRegistry.get(name)?.config.concurrency ?? 1;
   expect(names).toContain('recover-comment-publications');
   expect(names).toContain('publish-scheduled-comment');
-  for (const name of names) expect(mocks.work.mock.calls.filter(([queue]) => queue === name), name).toHaveLength(1);
-  expect(mocks.work).toHaveBeenCalledTimes(names.length);
+  for (const name of names) expect(mocks.work.mock.calls.filter(([queue]) => queue === name), name).toHaveLength(workers(name));
+  expect(mocks.work).toHaveBeenCalledTimes(names.reduce((total, name) => total + workers(name), 0));
 }
 
 describe('comment discovery worker initialization', () => {
@@ -168,7 +170,8 @@ describe('comment discovery worker initialization', () => {
     expect(PgBossJobRunner.getInstance().hasHandler(failed)).toBe(false);
     await Promise.all([discovery.tick(), initializeJobRunner()]); await discovery.tick();
     for (const name of JobHandlerRegistry.getAll().keys()) {
-      expect(mocks.work.mock.calls.filter(([queue]) => queue === name), name).toHaveLength(name === failed ? 2 : 1);
+      expect(mocks.work.mock.calls.filter(([queue]) => queue === name), name)
+        .toHaveLength((JobHandlerRegistry.get(name)?.config.concurrency ?? 1) + (name === failed ? 1 : 0));
     }
     expect(mocks.discover).toHaveBeenCalledTimes(2);
   });

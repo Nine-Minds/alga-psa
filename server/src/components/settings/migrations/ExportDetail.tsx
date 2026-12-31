@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { cancelTenantExport, getTenantExportDetails } from '@/lib/migrations/tenantExportActions';
-import { useExportDownload } from './useExportDownload';
+import { useExportDownload } from '@alga-psa/ui/hooks/useExportDownload';
 import { useExportExpiry } from './useExportExpiry';
 import { INVOICE_PDF_COUNTS, UNFINISHED_CLOCKS, exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import type { TenantExportDetails } from '@/lib/migrations/types';
@@ -31,6 +31,7 @@ import {
   formatMigrationTimestamp,
   migrationDisplayErrorMessage,
   migrationEntityLabel,
+  recordsExportLabel,
   type MigrationDisplayError,
 } from './migrationUi';
 
@@ -84,6 +85,9 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
   const record = details?.export ?? null;
   const displayState = record ? exportDisplayState(record, now) : null;
   const active = record ? ['queued', 'running'].includes(record.state) : false;
+  // A list or REST export is stopped and repeated where it was started, and downloaded by the person who started it.
+  const wholeTenant = !record?.exportKind;
+  const mayDownload = wholeTenant ? details?.canManage : record?.origin === 'list' && record.requestedBy === details?.viewerId;
   const canRunAgain = displayState ? ['failed', 'cancelled', 'expired'].includes(displayState) : false;
 
   useEffect(() => {
@@ -135,7 +139,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
         ? t('importExport.export.detail.title', { defaultValue: 'Export of {{started}}', started: formatMigrationTimestamp(record.queuedAt ?? record.createdAt, i18n.language) })
         : t('importExport.heading', { defaultValue: 'Import and export settings' })}
       badges={badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
-      actions={details?.canManage && (active || canRunAgain) && (
+      actions={details?.canManage && wholeTenant && (active || canRunAgain) && (
         <>
           {active && (
             <Button id="tenant-export-detail-cancel-button" variant="outline" size="sm" onClick={() => void handleCancel()}>
@@ -173,9 +177,11 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                     formats: record.formats.map(format => exportArtifactLabel(format, t)).join(', '),
                   })}
                   {' · '}
-                  {record.includeFiles
-                    ? t('importExport.export.detail.withFiles', { defaultValue: 'with files' })
-                    : t('importExport.export.detail.recordsOnly', { defaultValue: 'records only' })}
+                  {record.exportKind
+                    ? recordsExportLabel(record.exportKind, t)
+                    : record.includeFiles
+                      ? t('importExport.export.detail.withFiles', { defaultValue: 'with files' })
+                      : t('importExport.export.detail.recordsOnly', { defaultValue: 'records only' })}
                 </p>
                 {displayState === 'completed' && record.expiresAt && (
                   <p>
@@ -200,13 +206,13 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                 )}
                 {active && record.progress?.entity && (
                   <p className="text-muted-foreground">
-                    {exportProgressMessage(record.progress, t, i18n.language)}
+                    {exportProgressMessage(record.progress, t, i18n.language, !wholeTenant)}
                   </p>
                 )}
               </div>
             </SettingsSection>
 
-            {record.state === 'completed' && <RestoreVerdict record={record} />}
+            {record.state === 'completed' && wholeTenant && <RestoreVerdict record={record} />}
 
             {exportArtifactsAreContent(record) && (
               <SettingsSection
@@ -230,7 +236,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                           <TableCell>{formatMigrationBytes(artifact.size, i18n.language)}</TableCell>
                           <TableCell className="font-identifier text-xs break-all">{artifact.sha256}</TableCell>
                           <TableCell className="text-right">
-                            {details?.canManage && displayState === 'completed' && (
+                            {mayDownload && displayState === 'completed' && (
                               <Button
                                 id={`tenant-export-detail-download-${artifact.kind}-button`}
                                 variant="outline"
@@ -261,7 +267,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                 <ul className="grid grid-cols-1 gap-x-block gap-y-fact text-sm sm:grid-cols-2">
                   {counts.map(([entity, count]) => (
                     <li key={entity} className="flex justify-between gap-toolbar">
-                      <span className="text-muted-foreground">{migrationEntityLabel(entity, t)}</span>
+                      <span className="text-muted-foreground">{wholeTenant ? migrationEntityLabel(entity, t) : recordsExportLabel(entity, t)}</span>
                       <span className="font-medium text-foreground">{formatMigrationCount(count, i18n.language)}</span>
                     </li>
                   ))}

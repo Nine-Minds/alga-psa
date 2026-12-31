@@ -11,10 +11,12 @@ import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { cancelTenantExport, listTenantExports } from '@/lib/migrations/tenantExportActions';
+import { cancelRecordsExportAction } from '@/lib/recordsExport/recordsExportActions';
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { TenantExportJobView, TenantExportList } from '@/lib/migrations/types';
 import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import NewExportDialog from './NewExportDialog';
-import { useExportDownload } from './useExportDownload';
+import { useExportDownload } from '@alga-psa/ui/hooks/useExportDownload';
 import { useExportExpiry } from './useExportExpiry';
 import {
   AMP_DOCS_URL,
@@ -30,6 +32,7 @@ import {
   formatMigrationBytes,
   formatMigrationTimestamp,
   migrationDisplayErrorMessage,
+  recordsExportLabel,
   type MigrationDisplayError,
 } from './migrationUi';
 
@@ -90,20 +93,26 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
     if (list.canManage && !list.active) setNewExportOpen(true);
   }, [startNewExport, list, onNewExportHandled]);
 
+  const anyRunning = Boolean(list?.exports.some(record => record.state === 'queued' || record.state === 'running'));
   // A running export reports its progress on its row, so the view polls while
   // one is active and stops as soon as it ends.
   useEffect(() => {
-    if (!list?.active) return undefined;
+    if (!anyRunning) return undefined;
     const timer = setInterval(() => void load(false), ACTIVE_REFRESH_MS);
     return () => clearInterval(timer);
-  }, [list?.active, load]);
+  }, [anyRunning, load]);
 
   const handleCancel = useCallback(
-    async (exportJobId: string) => {
+    async ({ exportJobId, exportKind }: TenantExportJobView) => {
       setBusyExportId(exportJobId);
       setActionError(null);
       try {
-        await cancelTenantExport(exportJobId);
+        if (exportKind) {
+          const cancelled = await cancelRecordsExportAction(exportJobId);
+          if (isActionMessageError(cancelled) || isActionPermissionError(cancelled)) throw new Error(getErrorMessage(cancelled));
+        } else {
+          await cancelTenantExport(exportJobId);
+        }
         await load(false);
       } catch (error) {
         setActionError({ error, key: 'importExport.export.errors.cancel', defaultValue: 'The export could not be cancelled.' });
@@ -161,6 +170,8 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                   const displayState = exportDisplayState(record, now);
                   const badge = exportStateBadge(displayState, t);
                   const running = record.state === 'running' || record.state === 'queued';
+                  // A list or REST export belongs to the person who started it, whatever the viewer may manage.
+                  const mayUse = record.exportKind ? record.origin === 'list' && record.requestedBy === list?.viewerId : canManage;
                   const failure = record.state === 'failed' ? exportFailureMessage(record, t, i18n.language) : null;
                   return (
                     <TableRow
@@ -172,18 +183,23 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                         {formatMigrationTimestamp(record.queuedAt ?? record.createdAt, i18n.language)}
                       </TableCell>
                       <TableCell>{list?.userNames[record.requestedBy] ?? '—'}</TableCell>
-                      <TableCell>{record.formats.map(format => exportArtifactLabel(format, t)).join(', ')}</TableCell>
+                      <TableCell>
+                        {[
+                          ...(record.exportKind ? [recordsExportLabel(record.exportKind, t)] : []),
+                          ...record.formats.map(format => exportArtifactLabel(format, t)),
+                        ].join(', ')}
+                      </TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-fact">
                           <Badge variant={badge.variant}>{badge.label}</Badge>
-                          {displayState === 'completed' && (
+                          {displayState === 'completed' && !record.exportKind && (
                             <Badge variant={exportRestoreBadge(exportRestoreVerdict(record).verdict, t).variant} size="sm">
                               {exportRestoreBadge(exportRestoreVerdict(record).verdict, t).label}
                             </Badge>
                           )}
                           {running && record.progress?.entity && (
                             <span className="text-xs text-muted-foreground">
-                              {exportProgressMessage(record.progress, t, i18n.language)}
+                              {exportProgressMessage(record.progress, t, i18n.language, Boolean(record.exportKind))}
                             </span>
                           )}
                         </div>
@@ -196,7 +212,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                       </TableCell>
                       <TableCell className="text-right" onClick={event => event.stopPropagation()}>
                         <div className="flex flex-wrap justify-end gap-toolbar">
-                          {canManage && displayState === 'completed' &&
+                          {mayUse && displayState === 'completed' &&
                             record.artifacts.map(artifact => (
                               <Button
                                 key={artifact.kind}
@@ -215,18 +231,18 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                                 })}
                               </Button>
                             ))}
-                          {canManage && running && (
+                          {mayUse && running && (
                             <Button
                               id="tenant-export-cancel-button"
                               variant="outline"
                               size="sm"
                               disabled={busyExportId === record.exportJobId}
-                              onClick={() => void handleCancel(record.exportJobId)}
+                              onClick={() => void handleCancel(record)}
                             >
                               {t('common:actions.cancel', { defaultValue: 'Cancel' })}
                             </Button>
                           )}
-                          {canManage && (displayState === 'failed' || displayState === 'cancelled' || displayState === 'expired') && (
+                          {canManage && !record.exportKind && (displayState === 'failed' || displayState === 'cancelled' || displayState === 'expired') && (
                             <Button
                               id="tenant-export-run-again-button"
                               variant="outline"

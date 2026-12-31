@@ -2718,5 +2718,39 @@
   "treeSelect": {
     "includeCategory": "Categorie opnemen",
     "excludeCategory": "Categorie uitsluiten"
+  },
+  "recordsExport": {
+    "started": "Export gestart",
+    "startFailed": "De export kon niet worden gestart. Probeer het opnieuw.",
+    "stopFailed": "De export kon niet worden gestopt. Probeer het opnieuw.",
+    "downloadFailed": "Het bestand kon niet worden gedownload. Probeer het opnieuw.",
+    "queued": "De export wacht om te starten.",
+    "running": "Bezig met exporteren: {{rows}} rijen tot nu toe.",
+    "stopping": "De export wordt gestopt...",
+    "completed": "{{file}} is klaar: {{rows}} rijen.",
+    "cancelled": "De export is gestopt. Er is geen bestand bewaard.",
+    "expired": "Het geëxporteerde bestand is verlopen. Start de export opnieuw.",
+    "failed": "De export kon niet worden voltooid.",
+    "backgroundHint": "U kunt deze pagina verlaten. Het bestand staat hier wanneer u terugkomt.",
+    "expires": "U kunt het downloaden tot {{date}}.",
+    "download": "Downloaden",
+    "stop": "Export stoppen",
+    "dismiss": "Dit bericht sluiten",
+    "failure": {
+      "limit": "De export bevat meer dan {{value}} rijen. Beperk de filters en exporteer opnieuw.",
+      "too_large": "Het bestand is groter dan de {{value}} MB die deze installatie kan opslaan. Beperk de filters en exporteer opnieuw.",
+      "requester_unavailable": "De gebruiker die de export heeft gestart, is niet meer actief.",
+      "permission_denied": "U hebt geen rechten meer om deze records te lezen.",
+      "session_ended": "U hebt zich afgemeld voordat de export klaar was. Start de export opnieuw en blijf aangemeld totdat deze klaar is.",
+      "interrupted": "De export is onderbroken. Start de export opnieuw.",
+      "unknown": "Start de export opnieuw. Neem contact op met support als het blijft mislukken."
+    },
+    "errors": {
+      "permission": "U hebt geen rechten om deze records te exporteren.",
+      "not_found": "Deze export bestaat niet meer.",
+      "already_running": "Er loopt al een export van deze lijst van u. Wacht tot deze klaar is of stop de export.",
+      "tenant_import_active": "Een volledige import in deze werkruimte is niet voltooid, dus er kan nog niets worden geëxporteerd.",
+      "invalid": "Deze records kunnen zo niet worden geëxporteerd. Wijzig de selectie of de filters en probeer het opnieuw."
+    }
   }
 }

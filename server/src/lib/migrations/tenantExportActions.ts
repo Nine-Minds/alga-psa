@@ -197,7 +197,7 @@ export async function startTenantExport(input: {
 }
 
 export async function listTenantExports(): Promise<TenantExportList> {
-  const { tenant } = await requirePermission('read');
+  const { tenant, userId } = await requirePermission('read');
   const currentUser = await getCurrentUser();
   const { knex } = await createTenantKnex(tenant);
   const repository = new TenantExportJobRepository(knex, tenant);
@@ -213,9 +213,10 @@ export async function listTenantExports(): Promise<TenantExportList> {
     .map(record => ({ ...record, exclusions: record.exclusions.map(({ names: _names, ...exclusion }) => exclusion) }));
   return {
     exports,
-    active: exports.find(record => ['queued', 'running'].includes(record.state)) ?? null,
+    active: exports.find(record => !record.exportKind && ['queued', 'running'].includes(record.state)) ?? null,
     userNames: await resolveUserNames(knex, tenant, exports.map(record => record.requestedBy)),
     canManage: currentUser ? await hasPermission(currentUser, 'import_export', 'manage') : false,
+    viewerId: userId,
   };
 }
 
@@ -240,7 +241,7 @@ async function resolveUserNames(
 }
 
 export async function getTenantExportDetails(exportJobId: string): Promise<TenantExportDetails> {
-  const { tenant } = await requirePermission('read');
+  const { tenant, userId } = await requirePermission('read');
   const currentUser = await getCurrentUser();
   const { knex } = await createTenantKnex(tenant);
   const repository = new TenantExportJobRepository(knex, tenant);
@@ -256,6 +257,7 @@ export async function getTenantExportDetails(exportJobId: string): Promise<Tenan
     downloads,
     userNames: await resolveUserNames(knex, tenant, [record.requestedBy, ...downloads.map(download => download.userId)]),
     canManage: currentUser ? await hasPermission(currentUser, 'import_export', 'manage') : false,
+    viewerId: userId,
   };
 }
 
@@ -265,7 +267,8 @@ export async function cancelTenantExport(exportJobId: string): Promise<void> {
   const repository = new TenantExportJobRepository(knex, tenant);
 
   const record = await repository.get(exportJobId);
-  if (!record) {
+  // A list or REST export is cancelled by the person who started it, where they started it.
+  if (!record || record.exportKind) {
     throw new Error('Export not found');
   }
   if (!['queued', 'running'].includes(record.state)) {

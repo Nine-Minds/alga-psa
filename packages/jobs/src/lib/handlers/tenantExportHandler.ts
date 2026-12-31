@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import type { Job } from 'pg-boss';
 import type { Knex } from 'knex';
+import { recordsExportRefusal } from '@alga-psa/shared/lib/recordsExport/definition';
 import { getConnection, runWithTenant } from '@alga-psa/db';
 import { packageFormatVersion } from '@alga-psa/migration-spec';
 import { StorageService } from '@alga-psa/storage/StorageService';
@@ -14,6 +15,7 @@ import { AmpExportService, snapshotRowCounts } from '../migrations/AmpExportServ
 import { INVOICE_PDF_COUNTS, UNFINISHED_CLOCKS, UNREADABLE_FILE_DETAIL, exclusionCode, hasUnfinishedClock } from '../migrations/transferBlockers';
 import { isMigrationConnectionInterruption } from '../migrations/apply/interruption';
 import { writeCsvBundle } from '../migrations/csvBundle';
+import { RecordsExportStoppedError, runRecordsExport } from '../migrations/recordsExport/run';
 import { WorkspaceExportTooLargeError, estimateExportMemory, reserveExportMemory } from '../migrations/exportMemory';
 import {
   TENANT_EXPORT_HEARTBEAT_MS,
@@ -66,6 +68,8 @@ const PROGRESS_INTERVAL_MS = 2_000;
 const ARTIFACT_MEDIA_TYPES: Record<TenantExportFormat, string> = {
   amp: 'application/vnd.alga.amp+zip',
   csv: 'application/zip',
+  records_csv: 'text/csv',
+  records_json: 'application/json',
 };
 
 /**
@@ -146,6 +150,10 @@ class TenantExportSupersededError extends Error {
  * the Temporal worker in Enterprise and pg-boss, inside the server process, in
  * Community.
  *
+ * A row with an `export_kind` holds one list or REST collection instead of the
+ * whole tenant: `recordsExport/run.ts` writes it, and everything around the
+ * writing is the same.
+ *
  * Order of operations: claim the row for this attempt, take one repeatable-read
  * snapshot, write every requested format from it, store each artifact under the
  * tenant's storage prefix, then record the terminal state. Cancellation is
@@ -197,7 +205,8 @@ export async function handleTenantExportJob(
     };
     try {
       if (record.attempt > 1) await discardEarlierAttempt(knex, tenantId, record);
-      const result = await runTenantExport({ knex, tenant: tenantId, userId, record, repository, stored, signal, assertActive });
+      const run = { knex, tenant: tenantId, userId, record, repository, stored, signal, assertActive };
+      const result = await (record.exportKind ? exportRecords(run) : runTenantExport(run));
       const completed = await repository.complete(exportJobId, {
         packageId: result.packageId,
         rowCounts: result.rowCounts,
@@ -269,6 +278,9 @@ export function tenantExportFailureReason(error: unknown): TenantExportFailure {
       values: { kind: error.kind, size: error.size, limit: error.limit },
     };
   }
+  if (error instanceof RecordsExportStoppedError) return { message: error.message, code: error.code };
+  const refusal = recordsExportRefusal(error);
+  if (refusal) return { message: (error as Error).message, code: refusal === 'INVALID' ? 'UNSUPPORTED' : refusal };
   return UNKNOWN_EXPORT_FAILURE;
 }
 
@@ -287,6 +299,18 @@ interface TenantExportOutcome {
   packageId: string | null;
   rowCounts: Record<string, number>;
   exclusions: TenantExportExclusion[];
+}
+
+async function exportRecords(run: TenantExportRun): Promise<TenantExportOutcome> {
+  const { knex, tenant, userId, record, repository, stored, signal, assertActive } = run;
+  const { rows } = await runRecordsExport({
+    knex, tenant, record, assertActive,
+    saveProgress: progress => repository.saveProgress(record.exportJobId, progress),
+    store: async file => {
+      stored.push(await storeTenantExportArtifact({ knex, tenant, userId, record, signal, ...file }));
+    },
+  });
+  return { packageId: null, rowCounts: { [record.exportKind!]: rows }, exclusions: [] };
 }
 
 async function runTenantExport(run: TenantExportRun): Promise<TenantExportOutcome> {

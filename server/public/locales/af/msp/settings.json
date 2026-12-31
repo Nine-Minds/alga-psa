@@ -2722,7 +2722,8 @@
           "amp": "AMP is ’n gevalideerde argief van rekords en lêers. ’n Administrateur kan ’n AMP {{version}}-pakket met lêers in ’n nuwe werkruimte invoer. Die uitvoer sê wat sou agterbly.",
           "csv": "’n CSV-bundel is ’n ZIP met een sigblad per rekordsoort, om dieselfde data buite Alga te lees.",
           "docsLink": "Lees die AMP-pakketverwysing"
-        }
+        },
+        "progressRows": "{{rows}} rye"
       },
       "columns": {
         "started": "Begin",
@@ -2746,7 +2747,9 @@
       },
       "formats": {
         "amp": "AMP-pakket",
-        "csv": "CSV-bundel"
+        "csv": "CSV-bundel",
+        "recordsCsv": "CSV-lêer",
+        "recordsJson": "JSON-lêer"
       },
       "actions": {
         "new": "Nuwe uitvoer",
@@ -3002,7 +3005,12 @@
         "runnerLost": "Die werker wat hierdie uitvoer laat loop het, het ’n mislukking gerapporteer. Niks is geberg nie; laat die uitvoer weer loop.",
         "noProgress": "Hierdie uitvoer het langer as {{minutes}} minute geen vordering gerapporteer nie en is as misluk gemerk. Laat dit weer loop.",
         "tenantImportActive": "’n Volledige invoer in hierdie werkruimte is nie klaar nie, so geen uitvoer kan loop nie. Hervat of bevestig daardie invoer onder Instellings > Invoer/uitvoer > Invoere, en begin dan weer die uitvoer.",
-        "unknown": "Die uitvoer het misluk voordat dit geskryf kon word. Probeer weer; as dit bly misluk, kontak ondersteuning."
+        "unknown": "Die uitvoer het misluk voordat dit geskryf kon word. Probeer weer; as dit bly misluk, kontak ondersteuning.",
+        "listLimit": "Hierdie lys het meer as die {{value}} rye wat een uitvoer mag bevat. Vernou die filters en voer weer uit.",
+        "listTooLarge": "Die lêer was {{size}}, meer as die {{limit}} wat hierdie installasie in een lêer stoor. Vernou die filters en voer weer uit.",
+        "requesterUnavailable": "Die persoon wat hierdie uitvoer begin het, is nie meer aktief nie.",
+        "permissionDenied": "Die persoon wat hierdie uitvoer begin het, het nie meer toestemming om hierdie rekords te lees nie.",
+        "sessionEnded": "Die persoon wat hierdie uitvoer begin het, het afgemeld voordat dit klaar was."
       },
       "errors": {
         "load": "Kon nie die uitvoere laai nie.",
@@ -3031,6 +3039,13 @@
         "full": "Kan herstel word",
         "partial": "Kan gedeeltelik herstel word",
         "none": "Kan nie herstel word nie"
+      },
+      "lists": {
+        "clients": "Kliëntelys",
+        "contacts": "Kontaklys",
+        "tickets": "Kaartjielys",
+        "project_tasks": "Projektake",
+        "co_managed_tickets": "Medebestuurde kaartjies"
       }
     },
     "templates": {

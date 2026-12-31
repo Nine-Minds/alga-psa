@@ -2722,7 +2722,8 @@
           "amp": "AMP is a validated archive of records and files. An administrator can import an AMP {{version}} package with files into a new workspace. The export says what would stay behind.",
           "csv": "A CSV bundle is a ZIP with one spreadsheet per record type, for reading the same data outside Alga.",
           "docsLink": "Read the AMP package reference"
-        }
+        },
+        "progressRows": "{{rows}} rows"
       },
       "columns": {
         "started": "Started",
@@ -2746,7 +2747,9 @@
       },
       "formats": {
         "amp": "AMP package",
-        "csv": "CSV bundle"
+        "csv": "CSV bundle",
+        "recordsCsv": "CSV file",
+        "recordsJson": "JSON file"
       },
       "actions": {
         "new": "New export",
@@ -3002,7 +3005,12 @@
         "runnerLost": "The worker running this export reported a failure. Nothing was stored; run the export again.",
         "noProgress": "This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.",
         "tenantImportActive": "A full import into this workspace is not finished, so no export can run. Resume or confirm that import under Settings > Import/export > Imports, then start the export again.",
-        "unknown": "The export failed before it could be written. Try again; if it keeps failing, contact support."
+        "unknown": "The export failed before it could be written. Try again; if it keeps failing, contact support.",
+        "listLimit": "This list has more than the {{value}} rows one export may hold. Narrow the filters and export again.",
+        "listTooLarge": "The file came to {{size}}, more than the {{limit}} this installation stores in one file. Narrow the filters and export again.",
+        "requesterUnavailable": "The person who started this export is no longer active.",
+        "permissionDenied": "The person who started this export no longer has permission to read these records.",
+        "sessionEnded": "The person who started this export signed out before it was finished."
       },
       "errors": {
         "load": "Failed to load exports.",
@@ -3031,6 +3039,13 @@
         "full": "Can be restored",
         "partial": "Can be restored in part",
         "none": "Cannot be restored"
+      },
+      "lists": {
+        "clients": "Clients list",
+        "contacts": "Contacts list",
+        "tickets": "Tickets list",
+        "project_tasks": "Project tasks",
+        "co_managed_tickets": "Co-managed tickets"
       }
     },
     "templates": {

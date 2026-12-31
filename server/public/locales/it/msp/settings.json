@@ -2722,7 +2722,8 @@
           "amp": "AMP è un archivio convalidato di record e file. Un amministratore può importare un pacchetto AMP {{version}} con file in un nuovo spazio di lavoro. L’esportazione indica che cosa resterebbe indietro.",
           "csv": "Un pacchetto CSV è uno ZIP con un foglio di calcolo per tipo di record, per leggere gli stessi dati fuori da Alga.",
           "docsLink": "Leggi il riferimento del pacchetto AMP"
-        }
+        },
+        "progressRows": "{{rows}} righe"
       },
       "columns": {
         "started": "Avviato",
@@ -2746,7 +2747,9 @@
       },
       "formats": {
         "amp": "Pacchetto AMP",
-        "csv": "Pacchetto CSV"
+        "csv": "Pacchetto CSV",
+        "recordsCsv": "File CSV",
+        "recordsJson": "File JSON"
       },
       "actions": {
         "new": "Nuova esportazione",
@@ -3002,7 +3005,12 @@
         "runnerLost": "Il worker che eseguiva questa esportazione ha segnalato un errore. Non è stato salvato nulla; esegui di nuovo l’esportazione.",
         "noProgress": "Questa esportazione non ha segnalato progressi per più di {{minutes}} minuti ed è stata contrassegnata come non riuscita. Eseguila di nuovo.",
         "tenantImportActive": "Un’importazione completa in questo spazio di lavoro non è terminata, quindi non è possibile eseguire esportazioni. Riprenda o confermi l’importazione in Impostazioni > Importa/esporta > Importazioni, poi avvii di nuovo l’esportazione.",
-        "unknown": "L’esportazione non è riuscita prima di poter essere scritta. Riprova; se continua a non riuscire, contatta l’assistenza."
+        "unknown": "L’esportazione non è riuscita prima di poter essere scritta. Riprova; se continua a non riuscire, contatta l’assistenza.",
+        "listLimit": "Questo elenco supera le {{value}} righe che un'esportazione può contenere. Restringi i filtri ed esporta di nuovo.",
+        "listTooLarge": "Il file ha raggiunto {{size}}, più dei {{limit}} che questa installazione archivia in un file. Restringi i filtri ed esporta di nuovo.",
+        "requesterUnavailable": "La persona che ha avviato questa esportazione non è più attiva.",
+        "permissionDenied": "La persona che ha avviato questa esportazione non ha più l'autorizzazione per leggere questi record.",
+        "sessionEnded": "La persona che ha avviato questa esportazione si è disconnessa prima della fine."
       },
       "errors": {
         "load": "Non è stato possibile caricare le esportazioni.",
@@ -3031,6 +3039,13 @@
         "full": "Può essere ripristinata",
         "partial": "Può essere ripristinata in parte",
         "none": "Non può essere ripristinata"
+      },
+      "lists": {
+        "clients": "Elenco clienti",
+        "contacts": "Elenco contatti",
+        "tickets": "Elenco ticket",
+        "project_tasks": "Attività del progetto",
+        "co_managed_tickets": "Ticket cogestiti"
       }
     },
     "templates": {
