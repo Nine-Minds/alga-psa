@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { getDocumentPreview } from '../actions/documentActions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { CodeBlock } from '@alga-psa/ui/components/Code';
+import { TextPreview } from '@alga-psa/ui/components/Code';
 
 interface DocumentPreviewProps {
     document: IDocument;
@@ -165,9 +165,9 @@ const DocumentPreview = ({ document, className }: DocumentPreviewProps): React.J
     if ((mime.startsWith('text/') || mime === 'application/json') && preview?.content) {
         return (
             <div className={`h-48 p-tile bg-[rgb(var(--color-border-100))] rounded-md overflow-auto ${className}`}>
-                <CodeBlock boxed={false} className="text-sm">
+                <TextPreview mimeType={mime} className="text-sm">
                     {preview.content}
-                </CodeBlock>
+                </TextPreview>
             </div>
         );
     }

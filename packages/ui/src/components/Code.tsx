@@ -31,6 +31,23 @@ export function CodeBlock({ boxed = true, className, ...props }: React.Component
   );
 }
 
+const structuredTextTypes = new Set([
+  'application/json', 'text/json', 'text/csv', 'text/tab-separated-values',
+  'text/xml', 'text/html', 'text/css', 'text/javascript', 'text/typescript',
+]);
+
+/** Preserve line breaks in saved prose and uploads. Only known structured formats need fixed widths. */
+export function TextPreview({ mimeType, className, children }: {
+  mimeType?: string | null;
+  className?: string;
+  children: string;
+}) {
+  if (mimeType && structuredTextTypes.has(mimeType.split(';')[0].trim().toLowerCase())) {
+    return <CodeBlock boxed={false} className={className}>{children}</CodeBlock>;
+  }
+  return <div className={cn('whitespace-pre-wrap break-words', className)}>{children}</div>;
+}
+
 /** A key to press. `Kbd` from keyboard-shortcuts writes a whole binding with it. */
 export function KeyCap({ className, ...props }: React.ComponentPropsWithoutRef<'kbd'>) {
   return (

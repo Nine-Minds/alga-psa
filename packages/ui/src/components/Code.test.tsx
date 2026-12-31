@@ -5,9 +5,24 @@ import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { cn } from '../lib/utils';
-import { Code, CodeBlock, KeyCap } from './Code';
+import { Code, CodeBlock, KeyCap, TextPreview } from './Code';
 
 afterEach(() => cleanup());
+
+describe('TextPreview', () => {
+  it.each([undefined, 'text/plain', 'text/markdown'])('preserves lines without assuming %s is code', (mimeType) => {
+    const text = 'First line\nSecond line';
+    const { container } = render(<TextPreview mimeType={mimeType}>{text}</TextPreview>);
+    expect(container.firstChild).toHaveClass('whitespace-pre-wrap', 'break-words');
+    expect(container.firstChild?.textContent).toBe(text);
+    expect(container.querySelector('pre, .font-code')).toBeNull();
+  });
+
+  it.each(['application/json', 'Text/CSV; charset=utf-8'])('marks %s as structured data', (mimeType) => {
+    const { container } = render(<TextPreview mimeType={mimeType} className="text-sm">42</TextPreview>);
+    expect(container.querySelector('pre')).toHaveClass('font-code', 'text-sm');
+  });
+});
 
 describe('monospace markers', () => {
   it('stay next to a weight and a size', () => {

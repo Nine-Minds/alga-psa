@@ -325,8 +325,10 @@ a `CodeBlock` that fills a dialog or has a frame already.
 
 - Mark the identifier, not the words around it: `SN <span className="font-identifier">…</span>`.
 - When a value can be missing and a sentence takes its place, the sentence has no marker.
+- Field placeholders and tooltip labels stay in Inter, even beside a code value.
 - Text that must keep its line breaks, such as a call transcript, is a `<div>` with
-  `whitespace-pre-wrap`.
+  `whitespace-pre-wrap`. For document previews, `TextPreview` from the same module uses
+  the file's MIME type to distinguish structured data such as JSON or CSV from prose.
 
 ## Composition patterns
 
