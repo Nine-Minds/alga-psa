@@ -33,7 +33,7 @@ export interface DocumentsCrossFeatureCallbacks {
     useFileSystemAPI?: boolean
   ) => Promise<unknown>;
   getDocumentDownloadUrl: (documentId: string, fileName?: string) => Promise<string>;
-  getDocumentsByEntity: (entityId: string, entityType: any) => Promise<any>;
+  getDocumentsByEntity: (entityId: string, entityType: any, filters?: any, page?: number, limit?: number) => Promise<any>;
   /**
    * One document by id, through the authorised action: the document, null when it does not
    * exist, or a `{ permissionError }` result when the caller may not read it.
@@ -64,7 +64,7 @@ export interface DocumentsCrossFeatureCallbacks {
     user_id: string;
     block_data: any;
     entityId?: string;
-    entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+    entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'product';
     folder_path?: string | null;
   }) => Promise<{ document_id: string; content_id: string } | { permissionError: string } | { actionError: string }>;
   ensureEntityFolders: (entityId: string, entityType: string) => Promise<any>;

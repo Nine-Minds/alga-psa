@@ -3,7 +3,7 @@ import { loadFixedLineRateInputs } from './loadFixedLineRateInputs';
 import { selectActivePricingSchedule } from './resolveFixedLineRate';
 
 const { table } = vi.hoisted(() => ({ table: vi.fn() }));
-vi.mock('@alga-psa/db', () => ({ tenantDb: () => ({ table, tenantJoin: vi.fn() }) }));
+vi.mock('@alga-psa/db', () => ({ tenantDb: () => ({ table, tenantJoin: vi.fn((query: unknown) => query) }) }));
 
 const originalTz = process.env.TZ;
 afterEach(() => {
@@ -30,8 +30,10 @@ describe('fixed line preview schedule dates', () => {
     };
     table.mockImplementation((name: string) => {
       const query: any = {
+        where: vi.fn().mockReturnThis(),
         whereIn: vi.fn().mockReturnThis(), whereNotNull: vi.fn().mockReturnThis(),
         whereNot: vi.fn().mockReturnThis(), modify: vi.fn().mockReturnThis(),
+        distinct: vi.fn().mockReturnThis(),
         select: vi.fn().mockReturnThis(), first: vi.fn(async () => undefined),
         then: (resolve: (value: unknown) => unknown) => Promise.resolve(rows[name] ?? []).then(resolve),
       };

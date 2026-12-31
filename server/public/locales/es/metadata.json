@@ -33,8 +33,14 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Préstamos"
+    },
     "devices": {
       "title": "Mis dispositivos"
+    },
+    "equipment": {
+      "title": "Mi equipo"
     },
     "documents": {
       "title": "Documentos"
@@ -99,6 +105,20 @@
     "layout": {
       "titleTemplate": "%s | Portal del cliente",
       "defaultTitle": "Panel | Portal del cliente"
+    },
+    "reports": {
+      "title": "Informes",
+      "description": "Informes que su proveedor puso a su disposición",
+      "warranty": {
+        "title": "Vencimiento de la garantía"
+      },
+      "audits": {
+        "title": "Auditorías de sitios",
+        "detailTitle": "Auditoría de sitio"
+      },
+      "serviceSummary": {
+        "title": "Resumen de servicio"
+      }
     }
   },
   "msp": {
@@ -188,6 +208,9 @@
       },
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valor del inventario"
       }
     },
     "jobs": {
@@ -263,7 +286,10 @@
       "settings": {
         "title": "Configuración de encuestas"
       },
-      "title": "Encuestas"
+      "title": "Encuestas",
+      "formBuilder": {
+        "title": "Formulario de respuesta de la encuesta"
+      }
     },
     "technicianDispatch": {
       "title": "Despacho de técnicos"
@@ -384,6 +410,13 @@
       "audits": {
         "title": "Auditorías de sitios",
         "detailTitle": "Auditoría de sitio"
+      },
+      "licenses": {
+        "title": "Licencias",
+        "detailTitle": "Licencia"
+      },
+      "checkouts": {
+        "title": "Entregas"
       }
     },
     "chat": {

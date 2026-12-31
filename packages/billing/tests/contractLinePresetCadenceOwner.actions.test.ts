@@ -8,6 +8,7 @@ const createTenantKnex = vi.fn();
 let currentTrx: any;
 let ownerCycle: string | undefined;
 const permits = vi.fn();
+const lockBilling = vi.fn();
 
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({ permits }),
@@ -37,6 +38,7 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 }));
 
 const analyticsCapture = vi.fn();
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: (...args: unknown[]) => lockBilling(...args) }));
 vi.mock('../src/lib/authHelpers', () => ({
   getAnalyticsAsync: vi.fn(async () => ({
     analytics: { capture: analyticsCapture },
@@ -126,6 +128,7 @@ const makeTrx = () => {
     if (table === 'contracts' || table === 'client_contracts') {
       return {
         where: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockReturnThis(),
         first: vi.fn(async () => ({ owner_client_id: 'owner-client' })),
         select: vi.fn(async () => [{ client_id: 'assigned-client' }]),
       };
@@ -140,12 +143,15 @@ const makeTrx = () => {
       };
     }
 
-    // Owning-client billing cycle lookup: unowned here, so the client-cadence
+    // Billing cycle lookup: no cycle by default, so the client-cadence
     // frequency rule has nothing to normalize against.
-    if (table === 'contracts as ct') {
+    if (table === 'client_billing_profiles') {
+      return { where: vi.fn().mockReturnThis(), select: vi.fn(async () => []) };
+    }
+    if (table === 'clients') {
       const builder: any = {};
       builder.where = vi.fn(() => builder);
-      builder.first = vi.fn(async () => ownerCycle ? { contract_id: 'contract-1', billing_cycle: ownerCycle } : undefined);
+      builder.first = vi.fn(async () => ownerCycle ? { billing_cycle: ownerCycle } : undefined);
       return builder;
     }
 
@@ -222,7 +228,8 @@ describe('contract line cadence_owner action persistence', () => {
       messageKey: 'msp/contracts:errors.contract.lineClientScopeDenied',
     });
     expect(permits).toHaveBeenCalledWith('client', deniedClient);
-    expect(currentTrx.mock.calls.flat()).not.toContain('contracts as ct');
+    expect(lockBilling.mock.invocationCallOrder[0]).toBeLessThan(permits.mock.invocationCallOrder[0]);
+    expect(currentTrx.mock.calls.flat()).not.toContain('clients');
     expect(contractLineCreate).not.toHaveBeenCalled();
     expect(fixedConfigUpsert).not.toHaveBeenCalled();
     expect(syncRecurringServicePeriods).not.toHaveBeenCalled();

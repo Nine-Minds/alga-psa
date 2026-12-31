@@ -129,6 +129,8 @@ export const externalLinkLookupQuerySchema = z.object({
   system: z.string().trim().min(1, 'system is required'),
   external_id: z.string().trim().min(1, 'external_id is required'),
   external_parent_id: z.string().optional(),
+  // Empty selects links without a site; omitted means any site.
+  realm: z.string().trim().optional(),
 });
 
 /** Ticket-level links accepted inline on ticket create. */
@@ -148,6 +150,8 @@ export const createTicketFieldsSchema = z.object({
   /** Omitted asks the contact where the ticket belongs; null is "explicitly none" and is kept. */
   location_id: uuidSchema.nullish(),
   contact_name_id: uuidSchema.optional(),
+  /** A contact group of the ticket's client. Omitted takes the client's default group; null is "explicitly none" and is kept. */
+  contact_group_id: uuidSchema.nullish(),
   status_id: uuidSchema,
   category_id: uuidSchema.optional(),
   subcategory_id: uuidSchema.optional(),
@@ -172,6 +176,15 @@ export const createTicketFieldsSchema = z.object({
   // also lends its billing profile (the from-asset rule, which the web create
   // applies the same way).
   asset_ids: z.array(uuidSchema).max(50).optional(),
+  // The project task this ticket is work on. Linked in the ticket's own
+  // transaction, so an unknown or unauthorized task leaves no orphan ticket —
+  // the same rule the asset links above follow. A new ticket has no time
+  // entries yet, so the link re-attributes nothing; it decides where the time
+  // logged from here on bills (alga-2026-0002622).
+  project_task: z.object({
+    task_id: uuidSchema,
+    bill_under_project: z.boolean().optional().default(true),
+  }).optional(),
   // Create silently: no customer-facing ticket-created email (which otherwise
   // falls back to the client email when the ticket has no contact) and no
   // portal/in-app notifications. Audit, workflows and webhooks are unaffected.
@@ -222,6 +235,8 @@ export const updateTicketSchema = createUpdateSchema(
     closed_by: true,
     // Create-only: later links go through POST /tickets/{id}/assets.
     asset_ids: true,
+    // Create-only: later links go through POST /tickets/{id}/project-links.
+    project_task: true,
   })
 ).extend({
   contact_name_id: uuidSchema.nullable().optional(),
@@ -319,6 +334,8 @@ export const ticketMaterialResponseSchema = z.object({
   quantity_locked: z.boolean().optional(),
   created_at: z.string().nullable().optional(),
   updated_at: z.string().nullable().optional(),
+  warnings: z.array(z.string()).optional()
+    .describe('Present on POST only, when a delivered serialized unit could not be linked to an asset (cross-client or ambiguous serial, already linked, checkout refused or failed). The material was still added.'),
 });
 
 // Ticket filter schema
@@ -329,6 +346,7 @@ export const ticketFilterSchema = baseFilterSchema.extend({
   client_id: uuidSchema.optional(),
   location_id: uuidSchema.optional(),
   contact_name_id: uuidSchema.optional(),
+  contact_group_id: uuidSchema.optional(),
   status_id: uuidSchema.optional(),
   status_ids: arrayTransform(uuidSchema).optional(),
   category_id: uuidSchema.optional(),
@@ -353,6 +371,7 @@ export const ticketFilterSchema = baseFilterSchema.extend({
   board_name: z.string().optional(),
   external_system: z.string().optional(),
   external_id: z.string().optional(),
+  external_realm: z.string().optional(),
   // 'bundled' collapses bundle children under their master (the web list's
   // default); 'individual' lists every ticket. Omitted = individual, which
   // keeps existing API consumers' result sets unchanged.
@@ -379,6 +398,8 @@ export const ticketResponseSchema = z.object({
   client_id: uuidSchema,
   location_id: uuidSchema.nullable(),
   contact_name_id: uuidSchema.nullable(),
+  /** MSP callers only, like contact_group_name; absent for client portal callers. */
+  contact_group_id: uuidSchema.nullable().optional(),
   status_id: uuidSchema,
   category_id: uuidSchema.nullable(),
   subcategory_id: uuidSchema.nullable(),
@@ -400,6 +421,7 @@ export const ticketWithDetailsResponseSchema = ticketResponseSchema.extend({
   // Joined fields
   client_name: z.string().optional(),
   contact_name: z.string().optional(),
+  contact_group_name: z.string().nullable().optional(),
   status_name: z.string().optional(),
   priority_name: z.string().optional(),
   category_name: z.string().optional(),

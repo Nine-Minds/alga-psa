@@ -1,5 +1,6 @@
 import {
   actionError,
+  CodedError,
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
@@ -26,7 +27,9 @@ export function clientPortalActionErrorFrom(error: unknown): ClientPortalActionE
       message.startsWith('Insufficient permissions') ||
       message.startsWith('Permission denied:')
     ) {
-      return permissionError(message);
+      return error instanceof CodedError
+        ? permissionError(message, error.messageKey, error.messageParams)
+        : permissionError(message);
     }
 
     if (

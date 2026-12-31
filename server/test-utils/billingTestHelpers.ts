@@ -744,7 +744,8 @@ export async function createFixedPlanAssignment(
         status: contractHeaderStatus,
         is_template: contractData.is_template,
         currency_code: contractData.currency_code,
-        updated_at: context.db.fn.now(),
+        // From the inserted row: Citus refuses a function in DO UPDATE SET.
+        updated_at: context.db.raw('excluded.updated_at'),
         ...(contractData.owner_client_id ? { owner_client_id: contractData.owner_client_id } : {})
       });
   }
@@ -779,7 +780,7 @@ export async function createFixedPlanAssignment(
         po_amount: assignmentPoAmount,
         po_required: assignmentPoRequired,
         template_contract_id: null,
-        updated_at: context.db.fn.now()
+        updated_at: context.db.raw('excluded.updated_at')
       });
   }
 
@@ -1379,7 +1380,7 @@ export async function assignContractLineToClient(
     await tenantTable(context, 'contracts')
       .insert(contractData)
       .onConflict(['tenant', 'contract_id'])
-      .merge({ contract_name: contractName, updated_at: context.db.fn.now() });
+      .merge({ contract_name: contractName, updated_at: context.db.raw('excluded.updated_at') });
   }
 
   if (await context.db.schema.hasTable('client_contracts')) {
@@ -1403,7 +1404,7 @@ export async function assignContractLineToClient(
         updated_at: context.db.fn.now()
       })
       .onConflict(['tenant', 'client_contract_id'])
-      .merge({ is_active: isActive, start_date: startDate, end_date: endDate, updated_at: context.db.fn.now() });
+      .merge({ is_active: isActive, start_date: startDate, end_date: endDate, updated_at: context.db.raw('excluded.updated_at') });
   }
 
   const contractLineColumns = await context.db('contract_lines').columnInfo();
@@ -1588,8 +1589,8 @@ export async function ensureDefaultBillingSettings(
         suppress_zero_dollar_invoices: suppressZeroDollarInvoices,
         enable_credit_expiration: enableCreditExpiration,
         credit_expiration_days: creditExpirationDays,
-        credit_expiration_notification_days: context.db.raw(notificationArraySql, creditExpirationNotificationDays),
-        updated_at: context.db.fn.now()
+        credit_expiration_notification_days: context.db.raw('excluded.credit_expiration_notification_days'),
+        updated_at: context.db.raw('excluded.updated_at')
       });
   }
 
@@ -1613,8 +1614,8 @@ export async function ensureDefaultBillingSettings(
         suppress_zero_dollar_invoices: suppressZeroDollarInvoices,
         enable_credit_expiration: enableCreditExpiration,
         credit_expiration_days: creditExpirationDays,
-        credit_expiration_notification_days: context.db.raw(notificationArraySql, creditExpirationNotificationDays),
-        updated_at: context.db.fn.now()
+        credit_expiration_notification_days: context.db.raw('excluded.credit_expiration_notification_days'),
+        updated_at: context.db.raw('excluded.updated_at')
       });
   }
 }

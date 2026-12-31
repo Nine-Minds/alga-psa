@@ -2,8 +2,9 @@
  * Payment Confirmation Subscriber
  *
  * Sends the localized `payment-received` email to the client's billing
- * recipient when PAYMENT_RECORDED fires and the tenant has
- * an enabled payment provider config with `sendPaymentConfirmations` on.
+ * recipient, with a copy to the client's invoice copy recipients, when
+ * PAYMENT_RECORDED fires and the tenant has an enabled payment provider
+ * config with `sendPaymentConfirmations` on.
  *
  * Safety properties:
  *  - Provenance is default-deny: only the PAYMENT_CONFIRMATION_SOURCES
@@ -23,6 +24,7 @@ import { EventSchemas } from '@alga-psa/event-schemas';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import { DEFAULT_PAYMENT_SETTINGS } from '@alga-psa/types';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services';
+import { buildInvoiceCc, resolveInvoiceCopyRecipients } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import { buildPortalInvoiceUrl } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
 import { formatCurrencyFromMinorUnits, formatDate } from '@alga-psa/core/formatters';
 import { getUserInfoForEmail, resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -165,11 +167,20 @@ export async function handlePaymentRecordedEvent(event: unknown): Promise<void> 
       const currency = (invoice.currency_code || validated.payload.currency || 'USD').toUpperCase();
       // Null when no absolute public base exists: the template then omits the link.
       const portalUrl = await buildPortalInvoiceUrl(tenantId, invoice.invoice_id);
+      const { copies } = await resolveInvoiceCopyRecipients({
+        knexOrTrx: knex,
+        tenantId,
+        clientId: invoice.client_id,
+        billingProfileId: invoice.billing_profile_id ?? null,
+        toEmail: recipient.recipientEmail,
+      });
+      const cc = buildInvoiceCc(copies, undefined, recipient.recipientEmail);
 
       await sendEventEmail({
         mailClass: 'billing',
         tenantId,
         to: recipient.recipientEmail,
+        ...(cc.length ? { cc } : {}),
         subject: 'Payment received',
         template: PAYMENT_RECEIVED_TEMPLATE,
         locale,

@@ -177,6 +177,7 @@ describe('billing PDFGenerationService print settings', () => {
       setRequestInterception: vi.fn().mockResolvedValue(undefined),
       on: vi.fn(),
       setContent: vi.fn().mockResolvedValue(undefined),
+      evaluate: vi.fn().mockResolvedValue([]),
       pdf: vi.fn().mockResolvedValue(Buffer.from('package-pdf')),
       close: vi.fn().mockResolvedValue(undefined),
     };
@@ -225,6 +226,7 @@ describe('billing PDFGenerationService print settings', () => {
       setRequestInterception: vi.fn().mockResolvedValue(undefined),
       on: vi.fn(),
       setContent: vi.fn().mockResolvedValue(undefined),
+      evaluate: vi.fn().mockResolvedValue([]),
       pdf: vi.fn().mockResolvedValue(Buffer.from('package-pdf')),
       close: vi.fn().mockResolvedValue(undefined),
     };
@@ -275,6 +277,7 @@ describe('billing PDFGenerationService print settings', () => {
       setRequestInterception: vi.fn().mockResolvedValue(undefined),
       on: vi.fn(),
       setContent: vi.fn().mockResolvedValue(undefined),
+      evaluate: vi.fn().mockResolvedValue([]),
       pdf: vi.fn().mockResolvedValue(Buffer.from('package-pdf')),
       close: vi.fn().mockResolvedValue(undefined),
     };

@@ -86,7 +86,7 @@ describe('GmailProviderForm', () => {
     });
 
     // Check that the input has error styling
-    expect(emailInput).toHaveClass('border-red-500');
+    expect(emailInput).toHaveClass('border-destructive');
 
     // The form should not submit with invalid email
     expect(emailProviderActions.createEmailProvider).not.toHaveBeenCalled();

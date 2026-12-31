@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Toevoegen",
-      "cancel": "Annuleren",
       "configure": "Configureer",
       "delete": "Verwijderen",
       "edit": "Bewerking",
       "openMenu": "Menu openen",
       "remove": "Verwijderen",
-      "reset": "Opnieuw instellen",
-      "save": "Redden",
-      "saveChanges": "Wijzigingen opslaan",
-      "saveChangesDirty": "Wijzigingen opslaan *",
-      "saving": "Opslaan..."
+      "reset": "Opnieuw instellen"
     },
     "errors": {
       "errorWithMessage": "Fout: {{message}}"
@@ -44,7 +39,7 @@
         "billingTimingPlaceholder": "Selecteer het factureringstijdstip",
         "cadenceOwner": {
           "description": "Kies welk schema de serviceperioden van deze terugkerende lijn definieert.",
-          "label": "Cadans Eigenaar",
+          "label": "Cadans eigenaar",
           "options": {
             "client": {
               "description": "Gebruik de factureringskalender van de klant, zodat deze terugkerende regel op één lijn blijft met de normale factuurfrequentie van de klant.",
@@ -205,7 +200,7 @@
         "minimumUsageNonNegative": "Minimumverbruik kan niet negatief zijn.",
         "onlyLastTierUnlimited": "Alleen het laatste niveau kan een onbeperkte bovengrens hebben.",
         "tierGap": "Er is een opening gedetecteerd tussen niveau {{tier1}} en niveau {{tier2}}.",
-        "tierOverlap": "Niveau {{tier1}} overlapt met Niveau {{tier2}}.",
+        "tierOverlap": "Niveau {{tier1}} overlapt met niveau {{tier2}}.",
         "tierRatesNonNegative": "Tierrentes kunnen niet negatief zijn.",
         "tiersRequiredWhenTieredOn": "Er is ten minste één niveau vereist wanneer gelaagde prijzen zijn ingeschakeld.",
         "tierUpperBound": "Niveau {{tier}}: Bovengrens moet >= ondergrens zijn.",
@@ -217,7 +212,6 @@
     "actions": {
       "cancel": "Annuleren",
       "createPreset": "Contractregelvoorinstelling maken",
-      "saving": "Opslaan...",
       "updatePreset": "Contractregelvoorinstelling bijwerken"
     },
     "basics": {
@@ -259,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Hoeveelheid"
     },
     "errors": {
@@ -278,7 +271,7 @@
       "heading": "Diensten met een vast tarief",
       "itemLabel": "Artikel {{index}}",
       "selectItemPlaceholder": "Selecteer een artikel",
-      "servicesAndProducts": "Diensten & Producten",
+      "servicesAndProducts": "Diensten & producten",
       "recurringQuantity": "Terugkerende hoeveelheid",
       "unitRateOptional": "Optioneel. Laat het eenheidstarief leeg om de catalogusprijs van de dienst in de valuta van de klant te gebruiken wanneer een regel uit deze preset wordt gemaakt.",
       "alertUnits": "Om een dienst in plaats daarvan per gebruiker of eenheid te factureren, kiest u hiervoor prijsstelling op basis van terugkerende hoeveelheid: er wordt elke periode hoeveelheid × eenheidstarief gefactureerd en het maakt geen deel uit van het basistarief."
@@ -287,7 +280,7 @@
       "addHourlyService": "Uurservice toevoegen",
       "alertBody": "Deze diensten worden gefactureerd op basis van de daadwerkelijk bijgehouden tijd. Om het factuurbedrag te berekenen, wordt elke keerinvoer vermenigvuldigd met het uurtarief.",
       "alertTitle": "Wat zijn uurdiensten?",
-      "description": "Configureer services die worden gefactureerd op basis van de bijgehouden tijd. Perfect voor T&M-werk (Time & Materials).",
+      "description": "Configureer services die worden gefactureerd op basis van de bijgehouden tijd. Perfect voor T&M-werk (time & materials).",
       "emptyState": "Er zijn nog geen uurdiensten toegevoegd. Klik hierboven op 'Uurservice toevoegen' om aan de slag te gaan.",
       "enterHourlyRate": "Uurtarief invoeren",
       "heading": "Diensten per uur",
@@ -295,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/uur",
       "minimumBillableTimeHelp": "bijvoorbeeld 15 minuten: elke tijd die korter is dan dit tijdstip wordt naar boven afgerond",
       "minimumBillableTimeLabel": "Minimale factureerbare tijd (minuten)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Beveel uren aan",
       "roundUpToNearestHelp": "bijvoorbeeld 15 minuten - de tijdinvoer wordt naar boven afgerond op het dichtstbijzijnde interval",
       "roundUpToNearestLabel": "Naar boven afronden naar dichtstbijzijnde (minuten)",
@@ -308,7 +300,7 @@
       "edit": "Contractregelvoorinstelling bewerken"
     },
     "usage": {
-      "addUsageService": "Voeg een op gebruik gebaseerde service toe",
+      "addUsageService": "Op gebruik gebaseerde service toevoegen",
       "alertBody": "Deze services worden gefactureerd op basis van het werkelijke verbruik of de gebruiksstatistieken. Elke verbruikte eenheid wordt vermenigvuldigd met het eenheidstarief om het factuurbedrag te berekenen.",
       "alertTitle": "Wat zijn op gebruik gebaseerde services?",
       "defaultUnit": "eenheid",
@@ -349,10 +341,6 @@
         "overageRatePerUnit": "Overschrijdingspercentage per {{unit}}",
         "totalInBucket": "Totaal aantal {{units}} in de urenbundel"
       },
-      "placeholders": {
-        "overageRate": "Voer het overschrijdingstarief in",
-        "totalHours": "Voer het totaal aantal uren in"
-      },
       "tooltips": {
         "allowRollover": "Indien aangevinkt, kan de ongebruikte {{units}} uit de ene periode in de volgende worden gebruikt.",
         "overageRatePerUnit": "Het tarief dat in rekening wordt gebracht voor elke gebruikte {{unit}} boven het inbegrepen bedrag. (bijvoorbeeld $)",
@@ -389,7 +377,6 @@
         "roundUpToNearest": "Tijdinvoer wordt naar boven afgerond op het dichtstbijzijnde gespecificeerde minuutinterval (bijvoorbeeld 15 minuten). Stel in op 1 of 0 om afronding uit te schakelen."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Nieuw tarief toevoegen",
         "heading": "Gebruikerstypespecifieke tarieven",
         "options": {
           "administrator": "Beheerder",
@@ -424,10 +411,10 @@
         "addTier": "Niveau toevoegen"
       },
       "aria": {
-        "fromAmount": "Niveau {{tier}} Vanaf bedrag",
+        "fromAmount": "Niveau {{tier}} vanaf bedrag",
         "rate": "Niveau {{tier}}-tarief",
         "removeTier": "Niveau {{tier}} verwijderen",
-        "toAmount": "Niveau {{tier}} Naar bedrag"
+        "toAmount": "Niveau {{tier}} naar bedrag"
       },
       "cardTitle": "Prijsniveaus",
       "columns": {
@@ -451,7 +438,6 @@
         "unitOfMeasure": "Maateenheid"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Selecteer eenheid"
       },
       "requiredFieldHint": "Geeft een verplicht veld aan.",
@@ -461,11 +447,18 @@
         "unitOfMeasure": "bijvoorbeeld GB, Gebruiker, Apparaat."
       },
       "catalogUnitPrecedence": "De catalogus-eenheid heeft voorrang op de eenheid in deze gebruiksconfiguratie."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Voer een hoeveelheid van nul of hoger in.",
+      "blankUnitRate": "Laat het stuktarief leeg om de catalogusprijs in de valuta van de klant te gebruiken.",
+      "priceRemovalTitle": "Prijzen in andere valuta verwijderen?",
+      "priceRemovalMessage": "Als u wijzigt hoe deze dienst wordt geprijsd, worden de opgeslagen prijzen in deze valuta verwijderd: {{currencies}}.",
+      "priceRemovalConfirm": "Prijzen verwijderen en opslaan"
     }
   },
   "list": {
     "actions": {
-      "addContractLine": "Contractregel toevoegen"
+      "addContractLine": "Nieuwe contractregel"
     },
     "columns": {
       "actions": "Acties",
@@ -510,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Contractregelvoorinstelling toevoegen"
+      "addContractLinePreset": "Nieuwe contractregelvoorinstelling"
     },
     "columns": {
       "actions": "Acties",
@@ -525,11 +518,9 @@
     "filters": {
       "searchPlaceholder": "Voorinstellingen voor contractregels zoeken",
       "type": {
-        "allTypes": "Alle soorten",
-        "selectTypePlaceholder": "Selecteer type"
+        "allTypes": "Alle soorten"
       }
     },
-    "heading": "Voorinstellingen voor contractregels",
     "loading": "Voorinstellingen voor contractregels laden",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Contractregelvoorinstelling is succesvol verwijderd"
@@ -596,7 +587,6 @@
         "heading": "Basisprincipes van voorinstellingen voor contractregels",
         "minimumBillableTimeHelp": "bijvoorbeeld 15 minuten: elke tijd die korter is dan dit tijdstip wordt naar boven afgerond",
         "minimumBillableTimeLabel": "Minimale factureerbare tijd (minuten)",
-        "minutesPlaceholder": "bijvoorbeeld 15",
         "nameLabel": "Vooraf ingestelde naam contractregel *",
         "namePlaceholder": "bijv. Ondersteuning van tijd en materialen",
         "roundUpToNearestHelp": "bijvoorbeeld 15 minuten - de tijdinvoer wordt naar boven afgerond op het dichtstbijzijnde interval",
@@ -670,7 +660,7 @@
         "minimumUsageNonNegative": "Minimumverbruik kan niet negatief zijn.",
         "onlyLastTierUnlimited": "Alleen het laatste niveau kan een onbeperkte bovengrens hebben.",
         "tierGap": "Er is een opening gedetecteerd tussen niveau {{tier1}} en niveau {{tier2}}.",
-        "tierOverlap": "Niveau {{tier1}} overlapt met Niveau {{tier2}}.",
+        "tierOverlap": "Niveau {{tier1}} overlapt met niveau {{tier2}}.",
         "tierRatesNonNegative": "Tierrentes kunnen niet negatief zijn.",
         "tiersRequiredWhenTieredOn": "Er is ten minste één niveau vereist wanneer gelaagde prijzen zijn ingeschakeld.",
         "tierUpperBound": "Niveau {{tier}}: Bovengrens moet >= ondergrens zijn.",
@@ -702,7 +692,10 @@
         "defaultConfigType": "Standaard",
         "standard": "Standaard",
         "custom": "Aangepast",
-        "unreviewed": "Niet beoordeeld"
+        "unreviewed": "Niet beoordeeld",
+        "fixed": "Vast",
+        "hourly": "Per uur",
+        "usage": "Op basis van gebruik"
       },
       "billingMethod": {
         "fixed": "Vaste prijs",
@@ -729,7 +722,6 @@
       },
       "loadingServices": "Diensten laden...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Voer tarief in",
         "metadata": "Servicetype: {{type}} | Methode: {{method}}",
         "noCurrencyPrice": "Geen {{currency}}-prijs",
         "rateDetail": "Tarief: {{symbol}}{{amount}}",
@@ -823,9 +815,10 @@
       "missingField": "Er ontbreekt een verplicht veld van de contractregel.",
       "missingFieldNamed": "Er ontbreekt een verplicht veld van de contractregel: {{field}}.",
       "advanceTimingNotAllowed": "Vooraf factureren is alleen beschikbaar voor vaste contractregels. Uren- en verbruiksregels worden altijd achteraf gefactureerd, nadat het werk is uitgevoerd.",
-      "clientCadenceFrequencyNotAllowed": "Deze regel wordt gefactureerd volgens het factuurschema van de klant ({{cycle}}). Het tarief wordt daarom één keer per {{cycle}}-periode berekend en een frequentie van {{frequency}} zou worden genegeerd. Bepaal het tarief van de regel per {{cycle}}-periode of zet de regel over naar het eigen schema van het contract om {{frequency}} te factureren.",
-      "quoteCadenceFrequencyUnsupported": "{{item}}: Een frequentie van {{frequency}} kan hier niet worden gefactureerd: het factuurschema van de klant is {{cycle}} en het eigen schema van het contract ondersteunt alleen de factuurfrequenties maandelijks, per kwartaal, halfjaarlijks en jaarlijks. Bepaal het tarief van de regel per {{cycle}}-periode of wijzig het factuurschema van de klant.",
-      "clientCadenceFrequencyUnsupported": "Een frequentie van {{frequency}} kan hier niet worden gefactureerd: het factuurschema van de klant is {{cycle}} en het eigen schema van het contract ondersteunt alleen de factuurfrequenties maandelijks, per kwartaal, halfjaarlijks en jaarlijks. Bepaal het tarief van de regel per {{cycle}}-periode of wijzig het factuurschema van de klant.",
+      "bundledServiceRateNotAllowed": "\"{{service}}\" maakt deel uit van een bundel met vast tarief en kan daarom geen eigen aangepast tarief hebben. De prijs van een bundel wordt op de contractregel ingesteld. Voer deze bij een bestaande regel in het veld \"Tarief per eenheid\" van de dienst in.",
+      "clientCadenceFrequencyNotAllowed": "De facturatiecyclus van deze regel is {{cycle}}. Het tarief wordt daarom één keer per {{cycle}}-periode berekend en een frequentie van {{frequency}} zou worden genegeerd. Bepaal het tarief van de regel per {{cycle}}-periode of zet de regel over naar het eigen schema van het contract om {{frequency}} te factureren.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: Een frequentie van {{frequency}} kan hier niet worden gefactureerd: de facturatiecyclus van deze regel is {{cycle}} en het eigen schema van het contract ondersteunt alleen de factuurfrequenties maandelijks, per kwartaal, halfjaarlijks en jaarlijks. Bepaal het tarief van de regel per {{cycle}}-periode of wijzig die facturatiecyclus.",
+      "clientCadenceFrequencyUnsupported": "Een frequentie van {{frequency}} kan hier niet worden gefactureerd: de facturatiecyclus van deze regel is {{cycle}} en het eigen schema van het contract ondersteunt alleen de factuurfrequenties maandelijks, per kwartaal, halfjaarlijks en jaarlijks. Bepaal het tarief van de regel per {{cycle}}-periode of wijzig die facturatiecyclus.",
       "versionConflict": "Deze contractregel is door iemand anders gewijzigd sinds u begon met bewerken. Laad de regel opnieuw en pas uw wijziging opnieuw toe."
     },
     "templateLine": {
@@ -850,7 +843,12 @@
       "notAllowed": "Een van de servicewaarden is niet toegestaan. Controleer het formulier en probeer het opnieuw.",
       "addedOnce": "Een service kan maar één keer worden toegevoegd bij het bewerken van een contractregel.",
       "removedOnce": "Een service kan maar één keer worden verwijderd bij het bewerken van een contractregel.",
-      "addedAndRemoved": "Dezelfde service kan niet in één bewerking van een contractregel worden toegevoegd en verwijderd."
+      "addedAndRemoved": "Dezelfde service kan niet in één bewerking van een contractregel worden toegevoegd en verwijderd.",
+      "unitQuantityInvalid": "De hoeveelheid voor \"{{service}}\" moet nul of hoger zijn.",
+      "unitQuantityNotWhole": "De terugkerende hoeveelheid voor \"{{service}}\" moet een geheel getal zijn.",
+      "unitRateInvalid": "Voer een geldig stuktarief in voor \"{{service}}\".",
+      "pricingBasisInvalid": "Kies bundelprijs of terugkerende prijs per eenheid.",
+      "unitRateZero": "Voer voor \"{{service}}\" een prijs hoger dan nul in, of laat het veld leeg om de catalogusprijs te gebruiken."
     },
     "configuration": {
       "unavailable": "De geselecteerde serviceconfiguratie is niet meer beschikbaar. Vernieuw de pagina en probeer het opnieuw.",

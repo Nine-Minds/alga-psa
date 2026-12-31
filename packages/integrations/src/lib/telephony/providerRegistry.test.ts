@@ -39,8 +39,29 @@ describe('telephony provider registry', () => {
     expect(source).not.toContain('loadEe');
   });
 
+  it('T011: Zoom Phone requires PBX telephony and loads its EE adapter', async () => {
+    expect(getTelephonyProviderRegistryEntry('zoom-phone')?.requiresTierFeature).toBe(TIER_FEATURES.PBX_TELEPHONY);
+    const adapter = await loadTelephonyProviderEe('zoom-phone');
+    for (const method of ['getProviderState', 'activateProvider', 'deactivateProvider', 'setAutoCreateTickets']) {
+      expect(adapter).toHaveProperty(method, expect.any(Function));
+    }
+  });
+
   it('T028: the 3cx EE loader resolves to an adapter over the EE module', async () => {
     const adapter = await loadTelephonyProviderEe('3cx');
+    expect(typeof adapter.activateProvider).toBe('function');
+    expect(typeof adapter.deactivateProvider).toBe('function');
+    expect(typeof adapter.getProviderState).toBe('function');
+    expect(typeof adapter.setAutoCreateTickets).toBe('function');
+  });
+
+  it('T011: the yeastar entry carries the PBX_TELEPHONY tier feature', () => {
+    const yeastar = getTelephonyProviderRegistryEntry('yeastar');
+    expect(yeastar?.requiresTierFeature).toBe(TIER_FEATURES.PBX_TELEPHONY);
+  });
+
+  it('T011: the yeastar EE loader resolves to an adapter over the EE module', async () => {
+    const adapter = await loadTelephonyProviderEe('yeastar');
     expect(typeof adapter.activateProvider).toBe('function');
     expect(typeof adapter.deactivateProvider).toBe('function');
     expect(typeof adapter.getProviderState).toBe('function');

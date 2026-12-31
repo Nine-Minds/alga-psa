@@ -76,6 +76,50 @@ const REQUIRED_MEETINGS_KEYS = [
   'exposeRecordingsInPortal.description',
 ] as const;
 
+const REQUIRED_CHANNEL_SETTINGS_AND_DIAGNOSTICS_KEYS = [
+  'notifications.newTicket.label',
+  'notifications.newTicket.description',
+  'actions.changeStatus.label',
+  'actions.changeStatus.description',
+  'capabilities.channelBot.description',
+  'deliveryLog.category.new_ticket',
+  'wizard.validate.channelDiscoveryTitle',
+  'diagnostics.channelReadiness.title',
+  'diagnostics.channelReadiness.description',
+  'diagnostics.channelReadiness.check',
+  'diagnostics.channelReadiness.checking',
+  'diagnostics.channelReadiness.error',
+  'diagnostics.channelReadiness.channelBotEnabled',
+  'diagnostics.channelReadiness.channelBotDisabled',
+  'diagnostics.channelReadiness.installedChannels',
+  'diagnostics.channelReadiness.noInstalledChannels',
+  'diagnostics.channelReadiness.permissionsTitle',
+  'diagnostics.channelReadiness.remediationTitle',
+  'diagnostics.channelTest.loadChannels',
+  'diagnostics.channelTest.refreshChannels',
+  'diagnostics.channelTest.loadingChannels',
+  'diagnostics.channelTest.channelLabel',
+  'diagnostics.channelTest.channelPlaceholder',
+  'diagnostics.channelTest.unnamedChannel',
+  'diagnostics.channelTest.sendButton',
+  'diagnostics.channelTest.sending',
+  'diagnostics.channelTest.botInstalledBadge',
+  'diagnostics.channelTest.notInstalledBadge',
+  'diagnostics.channelTest.notInstalledHint',
+  'diagnostics.channelTest.empty',
+  'diagnostics.channelTest.errors.loadChannels',
+  'diagnostics.channelTest.errors.sendCard',
+  'diagnostics.channelTest.result.sent',
+  'diagnostics.channelTest.result.sentToChannel',
+  'diagnostics.channelTest.result.failed',
+  'diagnostics.channelTest.result.integrationInactive',
+  'diagnostics.channelTest.result.capabilityDisabled',
+  'diagnostics.channelTest.result.missingChannelId',
+  'diagnostics.channelTest.result.duplicateDelivery',
+  'diagnostics.channelTest.result.eeUnavailable',
+  'diagnostics.channelTest.result.skipped',
+] as const;
+
 function readJson(filePath: string): unknown {
   return JSON.parse(fs.readFileSync(filePath, 'utf8')) as unknown;
 }
@@ -135,6 +179,22 @@ describe('TeamsIntegrationSettings diagnostics i18n coverage', () => {
         const value = getPathValue(locale, `integrations.teams.settings.meetings.${key}`);
         expect(value, `${filePath} is missing meetings.${key}`).toEqual(expect.any(String));
         expect(value).not.toBe(`integrations.teams.settings.meetings.${key}`);
+      }
+    }
+  });
+
+  it('defines all channel settings, channel readiness, and test ticket card keys in every integrations locale file', () => {
+    const localeFiles = listIntegrationLocaleFiles();
+    expect(localeFiles.length).toBeGreaterThanOrEqual(11);
+
+    for (const filePath of localeFiles) {
+      const locale = readJson(filePath);
+
+      for (const key of REQUIRED_CHANNEL_SETTINGS_AND_DIAGNOSTICS_KEYS) {
+        const value = getPathValue(locale, `integrations.teams.settings.${key}`);
+        expect(value, `${filePath} is missing settings.${key}`).toEqual(expect.any(String));
+        expect((value as string).length, `${filePath} has empty settings.${key}`).toBeGreaterThan(0);
+        expect(value).not.toBe(`integrations.teams.settings.${key}`);
       }
     }
   });

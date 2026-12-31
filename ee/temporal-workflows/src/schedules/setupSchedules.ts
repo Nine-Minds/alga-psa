@@ -1,10 +1,12 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { Client, Connection, ScheduleOverlapPolicy } from '@temporalio/client';
 import { createLogger, format, transports } from 'winston';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin.js';
 import {
-  LEGACY_PER_TENANT_SCHEDULE_PREFIXES,
   listMaintenanceFanoutSchedules,
+  registerMaintenanceSchedule,
+  SCHEDULE_REMINDER_SCAN_SCHEDULE,
   TIER_FEATURES,
   tierHasFeature,
 } from '@alga-psa/types';
@@ -12,7 +14,6 @@ import { resolveTenantTier } from '@alga-psa/licensing';
 import { seedNinjaOneProactiveRefreshFromStoredCredentials } from '@ee/lib/integrations/ninjaone/proactiveRefresh';
 import {
   applianceCheckInWorkflow,
-  calendarWebhookMaintenanceWorkflow,
   emailWebhookMaintenanceWorkflow,
   emailPollingReconcileWorkflow,
   entraAllTenantsSyncWorkflow,
@@ -26,6 +27,11 @@ import {
   type MarketingJobName,
 } from '@alga-psa/marketing/lib/marketingJobContract';
 import * as dotenv from 'dotenv';
+import {
+  processLegacyMaintenanceScheduleDeletions,
+  LEGACY_TRACKER_RETIREMENT_ENABLED,
+  reconcileLegacyMaintenanceTrackers,
+} from './retireLegacyMaintenanceTrackers.js';
 
 dotenv.config();
 
@@ -343,15 +349,74 @@ async function loadEntraScheduleConfigs(): Promise<EntraScheduleConfigRow[]> {
   return configs.filter((config): config is EntraScheduleConfigRow => config !== null);
 }
 
-export async function setupSchedules() {
+const LEGACY_RETIREMENT_INTERVAL_MS = 60 * 60 * 1000;
+
+function warnLegacyRetirement(scheduleId: string, error: unknown): void {
+  logger.warn('Legacy maintenance schedule retirement deferred', { scheduleId, error });
+}
+
+async function retireLegacyMaintenanceSchedules(client: Client, historicalCleanup: boolean, signal?: AbortSignal): Promise<void> {
+  const passSignal = signal ?? new AbortController().signal;
+  const warn = (scheduleId: string, error: unknown) => {
+    if (!passSignal.aborted) warnLegacyRetirement(scheduleId, error);
+  };
+
+  while (!passSignal.aborted) {
+    try {
+      await client.withAbortSignal(passSignal, async () => {
+        const knex = await getAdminConnection();
+        const { counts, failedDeletions } = await processLegacyMaintenanceScheduleDeletions(knex, client, { signal: passSignal, warn });
+        logger.info('Verified legacy maintenance tracker reconciliation completed', counts);
+        if (historicalCleanup) {
+          const historicalCounts = await reconcileLegacyMaintenanceTrackers(knex, client, {
+            apply: true,
+            failedDeletions,
+            signal: passSignal,
+            warn,
+          });
+          logger.info('Legacy maintenance tracker reconciliation completed', historicalCounts);
+        }
+      });
+    } catch (error) {
+      if (!passSignal.aborted) logger.warn('Legacy maintenance schedule retirement pass failed', { error });
+    }
+
+    if (!signal || signal.aborted) return;
+    // Revisit deferred work and schedules that become absent after a clean pass.
+    await delay(LEGACY_RETIREMENT_INTERVAL_MS, undefined, { signal, ref: false });
+  }
+}
+
+// The worker supplies its lifetime signal. A call without one runs a single pass.
+export async function setupSchedules(signal?: AbortSignal): Promise<void> {
+  const historicalCleanup = process.env[LEGACY_TRACKER_RETIREMENT_ENABLED] === 'true';
+  try {
+    while (!signal?.aborted) {
+      try {
+        await configureSchedules(historicalCleanup, signal);
+        return;
+      } catch (error) {
+        if (signal?.aborted) return;
+        logger.error('Failed to set up Temporal schedules', error);
+        if (!signal) return;
+      }
+      await delay(LEGACY_RETIREMENT_INTERVAL_MS, undefined, { signal, ref: false });
+    }
+  } catch (error) {
+    if (!signal?.aborted) throw error;
+  }
+}
+
+async function configureSchedules(historicalCleanup: boolean, signal?: AbortSignal): Promise<void> {
   const temporalAddress = process.env.TEMPORAL_ADDRESS || 'temporal-frontend.temporal.svc.cluster.local:7233';
   const temporalNamespace = process.env.TEMPORAL_NAMESPACE || 'default';
 
   logger.info('Initializing Temporal Schedules...', { temporalAddress, temporalNamespace });
 
+  let connection: Connection | undefined;
   try {
     // LEVERAGE: pattern temporal-client-connect
-    const connection = await Connection.connect({ address: temporalAddress });
+    connection = await Connection.connect({ address: temporalAddress });
     const client = new Client({ connection, namespace: temporalNamespace });
 
     const scheduleId = 'email-webhook-maintenance-schedule';
@@ -391,25 +456,6 @@ export async function setupSchedules() {
       },
     });
 
-    // Calendar webhook maintenance schedule (runs every 30 minutes, checks 3 hours ahead)
-    const calendarScheduleId = 'calendar-webhook-maintenance-schedule';
-    await upsertSchedule(client, calendarScheduleId, {
-      spec: {
-        intervals: [{ every: '30m' }],
-      },
-      action: {
-        type: 'startWorkflow',
-        workflowType: calendarWebhookMaintenanceWorkflow,
-        args: [{ lookAheadMinutes: 180 }],
-        taskQueue: EMAIL_WORKFLOW_TASK_QUEUE,
-        workflowExecutionTimeout: '10m',
-      },
-      policies: {
-        overlap: ScheduleOverlapPolicy.SKIP,
-        catchupWindow: '1m',
-      },
-    });
-
     await upsertSchedule(client, 'autopay-reconcile', {
       spec: { cronExpressions: ['0 * * * *'] },
       action: {
@@ -424,6 +470,11 @@ export async function setupSchedules() {
 
     // Remove the retired Premium-trial maintenance schedule from existing namespaces.
     await deleteScheduleIfExists(client, 'premium-trial-expiry-schedule');
+
+    // Microsoft calendar subscription renewal runs as the maintenance-fanout:renew-microsoft-calendar-webhooks
+    // schedule below. The Temporal workflow that used to own it called a stub activity and never renewed
+    // anything; remove its schedule from existing namespaces.
+    await deleteScheduleIfExists(client, 'calendar-webhook-maintenance-schedule');
 
     // Appliance connected-license check-in (runs daily). Renews this install's
     // connected license token before its ~31-day exp by calling the
@@ -495,6 +546,11 @@ export async function setupSchedules() {
     // global Temporal Schedule each, fanning out across tenants server-side.
     // overlap=SKIP + a short catchup window prevent run pile-up and
     // post-downtime replay storms; crons keep their original (UTC) cadence.
+    // The server registers the executable descriptor in its own process.
+    // The worker only needs the shared schedule data.
+    if (!listMaintenanceFanoutSchedules().some(({ jobName }) => jobName === SCHEDULE_REMINDER_SCAN_SCHEDULE.jobName)) {
+      registerMaintenanceSchedule(SCHEDULE_REMINDER_SCAN_SCHEDULE);
+    }
     for (const { jobName, cron } of listMaintenanceFanoutSchedules()) {
       await upsertSchedule(client, `maintenance-fanout:${jobName}`, {
         spec: {
@@ -539,9 +595,9 @@ export async function setupSchedules() {
     // legacy prefixes cannot match the new marketing-fanout:* or
     // maintenance-fanout:* IDs.
     await deleteSchedulesWithPrefixes(client, 'Legacy marketing', LEGACY_MARKETING_SCHEDULE_PREFIXES);
-    await deleteSchedulesWithPrefixes(client, 'Legacy per-tenant maintenance', LEGACY_PER_TENANT_SCHEDULE_PREFIXES);
+    await retireLegacyMaintenanceSchedules(client, historicalCleanup, signal);
 
-  } catch (error) {
-    logger.error('Failed to connect to Temporal for schedule setup', error);
+  } finally {
+    await connection?.close();
   }
 }

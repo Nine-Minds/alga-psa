@@ -1,11 +1,12 @@
 /**
  * Detects when an inbound message is actually one of THIS tenant's own
- * outbound ticket notifications being redelivered into a different connected
- * inbound mailbox — not genuine correspondence — so the caller can suppress
- * it before any ticket/comment/watch-list mutation.
+ * outbound ticket notifications being redelivered into a connected inbound
+ * mailbox — directly, or through a group, alias or forwarding rule — and not
+ * genuine correspondence, so the caller can suppress it before any
+ * ticket/comment/watch-list mutation.
  *
  * Production incident this addresses: tenant with two connected inbound
- * mailboxes A (`hello@...`) and B (`jamie@...`). B was also the assignee /
+ * mailboxes A (`hello@...`) and B (`tech@...`). B was also the assignee /
  * watcher on tickets, so Alga's own "Ticket Updated" / "Ticket Assigned" /
  * "New Ticket" / "New Comment" notifications sent FROM A TO B were delivered
  * into B's own connected inbox and re-ingested as new inbound mail, each one
@@ -13,6 +14,11 @@
  * guard in `processInboundEmailInApp.ts` only compares the sender against the
  * *receiving* provider's own mailbox, so an A -> B loop within the same
  * tenant slips through it entirely.
+ *
+ * The same happens when a notification is addressed to a group, alias or
+ * forwarding address that delivers into a connected mailbox. The logged
+ * recipient is then the group, not the mailbox, and each redelivered copy
+ * became a (usually empty) client comment or a new ticket.
  *
  * Design (see docs referenced in the work order for full constraints):
  *
@@ -29,8 +35,10 @@
  *   `BaseEmailService.logEmailSendResult` to populate
  *   `email_sending_logs.reply_token_hash`) and look up a tenant-scoped row by
  *   that hash. A match alone is NOT sufficient — a genuine reply quoting the
- *   original notification also carries the same token. Two more conditions on
- *   the matched row narrow this to real loops:
+ *   original notification also carries the same token. The matched row must
+ *   also satisfy one of two rules. Both require (a).
+ *
+ *   Rule 1, addressed to this mailbox:
  *     (a) the matched send's `from_address` equals *this* inbound message's
  *         sender, and
  *     (b) the matched send's recipient list contains the mailbox that is now
@@ -39,7 +47,7 @@
  *
  *   (a) and (b) together are NOT sufficient either: when the tenant's
  *   outbound "from" address is itself a real staffed mailbox (the incident
- *   tenant's exact shape — `hello@jayscomputers.com.au` is both Alga's
+ *   tenant's exact shape — `hello@msp.test` is both Alga's
  *   outbound From and a mailbox a human reads and replies from), a genuine
  *   human reply sent FROM that shared mailbox TO another connected mailbox,
  *   still quoting the original token, satisfies (a) and (b) too. What
@@ -54,14 +62,30 @@
  *     (d) the inbound subject matches the matched send's subject exactly — a
  *         redelivered notification is byte-identical to what we sent, while a
  *         human reply's mail client prepends `Re:` (or similar).
- *   We suppress only when (a) AND (b) AND (c OR d) all hold.
+ *   Rule 1 holds only when (a) AND (b) AND (c OR d).
  *
- *   Residual gap: a provider that strips the automated-message headers AND a
+ *   Rule 2, any logged recipient: covers groups, aliases and forwarding rules,
+ *   where (b) cannot hold. Without (b) the other signals must be stricter, so
+ *   it requires (a) AND (d) AND
+ *     (e) one of the headers we stamp on our own notifications
+ *         (`detectOwnNotificationStamp`): `Auto-Submitted`, or
+ *         `X-Auto-Response-Suppress`.
+ *   (c) is too broad here: a group adds `Precedence: list` / `List-*` to human
+ *   mail as well, which also counts as an automated signal.
+ *   `X-Auto-Response-Suppress` is accepted because notifications sent through
+ *   Microsoft 365 arrive without `Auto-Submitted` and with only that header.
+ *   Third-party mail carries it too, so it counts only together with the token
+ *   hash, (a) and (d).
+ *
+ *   Residual gap, rule 1: a provider that strips the automated-message headers AND a
  *   sender who replies without their mail client altering the subject (rare,
  *   but some clients preserve the exact subject on reply) would still satisfy
  *   (a)+(b)+(d) and be misclassified as a loop. This is a deliberately narrow
  *   remaining exposure — narrower than the pre-fix bare (a)+(b) predicate —
  *   documented here rather than silently accepted.
+ *   Residual gap, rule 2: a person who replies from the exact outbound From
+ *   address, keeps the subject unchanged, and whose message gets one of the (e)
+ *   headers in transit.
  *
  * Tier 2 — automated-header + ledger fallback (used only when no token could
  *   be extracted from the body at all). Requires a genuine RFC 3834
@@ -99,7 +123,12 @@
 import { createHash } from 'node:crypto';
 import type { EmailMessageDetails } from '../../interfaces/inbound-email.interfaces';
 import { normalizeEmailAddress } from '../../lib/email/addressUtils';
-import { detectAutomatedInboundMessage, type AutomatedMessageSignal } from '../../lib/email/automatedMessage';
+import {
+  detectAutomatedInboundMessage,
+  detectOwnNotificationStamp,
+  type AutomatedMessageSignal,
+  type OwnNotificationStampHeader,
+} from '../../lib/email/automatedMessage';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
 
 export type NotificationLoopTier =
@@ -117,6 +146,10 @@ export interface NotificationLoopEvidence {
   senderMatchesLoggedFromAddress: boolean;
   subjectMatchedLoggedSend: boolean;
   automated: AutomatedMessageSignal;
+  /** Which of our own outbound notification headers the message carries, if any. */
+  notificationStamp: OwnNotificationStampHeader | null;
+  /** True when Tier 1 rule 2 decided: the logged recipient was not this mailbox. */
+  recipientIndependentMatch: boolean;
 }
 
 export interface NotificationLoopDetectionResult {
@@ -275,6 +308,8 @@ export async function detectOutboundNotificationLoop(params: {
     senderMatchesLoggedFromAddress: false,
     subjectMatchedLoggedSend: false,
     automated,
+    notificationStamp: detectOwnNotificationStamp(params.emailData).header,
+    recipientIndependentMatch: false,
   };
 
   const notLoop = (): NotificationLoopDetectionResult => ({
@@ -322,10 +357,19 @@ export async function detectOutboundNotificationLoop(params: {
       // or the subject being byte-identical rather than "Re:"-prefixed -- is
       // required alongside them. See the module doc for the residual gap this
       // leaves (header-stripping provider + subject-preserving reply client).
-      if (
-        evidence.senderMatchesLoggedFromAddress &&
+      const addressedToThisMailbox =
         evidence.recipientMatchedLoggedSend &&
-        (automated.isAutomated || evidence.subjectMatchedLoggedSend)
+        (automated.isAutomated || evidence.subjectMatchedLoggedSend);
+      // Sent to a group/alias/forwarding address: the logged recipient cannot
+      // match, so require the exact subject AND our own notification header.
+      evidence.recipientIndependentMatch =
+        evidence.senderMatchesLoggedFromAddress &&
+        !evidence.recipientMatchedLoggedSend &&
+        evidence.subjectMatchedLoggedSend &&
+        evidence.notificationStamp !== null;
+      if (
+        (evidence.senderMatchesLoggedFromAddress && addressedToThisMailbox) ||
+        evidence.recipientIndependentMatch
       ) {
         return {
           isLoop: true,
@@ -418,6 +462,8 @@ export async function detectThreadHeaderSelfAutomatedLoop(params: {
     senderMatchesLoggedFromAddress: false,
     subjectMatchedLoggedSend: false,
     automated,
+    notificationStamp: detectOwnNotificationStamp(params.emailData).header,
+    recipientIndependentMatch: false,
   };
   const notLoop = (): NotificationLoopDetectionResult => ({
     isLoop: false,

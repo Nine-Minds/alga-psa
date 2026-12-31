@@ -4,16 +4,17 @@
       "fields": {
         "assignee": "Assignee",
         "description": "Description",
-        "dueDate": "Due Date",
-        "estimatedHours": "Estimated Hours",
+        "dueDate": "Due date",
+        "estimatedHours": "Estimated hours",
         "phase": "Phase",
         "status": "Status",
-        "wbsCode": "WBS Code"
+        "wbsCode": "WBS code"
       }
     }
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Permission denied: You cannot use these task description images.",
       "createProject": "Permission denied: Cannot create project",
       "readProject": "Permission denied: Cannot read project",
       "updateProject": "Permission denied: Cannot update project",

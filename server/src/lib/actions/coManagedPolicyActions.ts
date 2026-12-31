@@ -33,7 +33,7 @@ type Held = 'admits' | 'serves';
  */
 function withCoManagedHeld<A extends unknown[], R>(work: (user: IUserWithRoles, ctx: { tenant: string; held: Held }, ...args: A) => Promise<R>) {
   return withAuth(async (user, { tenant }, ...args: A) => {
-    // `admits` first and short-circuiting: a forced-off or flag-off non-participating tenant is refused before any co-managed table is read.
+    // `admits` first and short-circuiting: a forced-off or non-participating tenant is refused before any co-managed table is read.
     const held: Held = await requireCapabilityEitherMode('co-managed', tenant);
     return work(user, { tenant, held }, ...args);
   });

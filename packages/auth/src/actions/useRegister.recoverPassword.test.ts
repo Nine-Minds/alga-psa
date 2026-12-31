@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const resolveSubjectsMock = vi.fn();
 const limitMock = vi.fn();
-const createTokenMock = vi.fn();
+const issueTokenMock = vi.fn();
 const sendMock = vi.fn();
 const permittedMock = vi.fn();
 const ownDomainMock = vi.fn();
@@ -20,7 +20,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 vi.mock('@alga-psa/validation', () => ({ isValidEmail: (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) }));
 vi.mock('../lib/tokenizer', () => ({
   getInfoFromToken: vi.fn(),
-  createToken: (...a: unknown[]) => createTokenMock(...a),
+  createToken: vi.fn(),
 }));
 vi.mock('../lib/emailRegistry', () => ({
   getAuthEmailRegistry: () => ({ sendPasswordResetEmail: (...a: unknown[]) => sendMock(...a) }),
@@ -37,6 +37,10 @@ vi.mock('../lib/passwordLoginGate', () => ({
 vi.mock('../lib/passwordReset', () => ({
   resolveResetSubjects: (...a: unknown[]) => resolveSubjectsMock(...a),
   resolveResetSubjectFromToken: vi.fn(),
+  redeemResetToken: vi.fn(),
+}));
+vi.mock('../services/PasswordResetService', () => ({
+  PasswordResetService: { issueToken: (...a: unknown[]) => issueTokenMock(...a) },
 }));
 
 import { recoverPassword } from './useRegister';
@@ -57,7 +61,7 @@ describe('recoverPassword (thin caller of the subject module)', () => {
     process.env.NEXT_PUBLIC_BASE_URL = 'http://localhost:3614';
     limitMock.mockResolvedValue({ success: true });
     permittedMock.mockResolvedValue(true);
-    createTokenMock.mockImplementation(async (claims: { user_id: string }) => `token-${claims.user_id}`);
+    issueTokenMock.mockImplementation(async (subject: { user_id: string }) => `token-${subject.user_id}`);
     sendMock.mockResolvedValue(undefined);
     ownDomainMock.mockResolvedValue(null);
     resolveSubjectsMock.mockResolvedValue([]);
@@ -96,7 +100,7 @@ describe('recoverPassword (thin caller of the subject module)', () => {
     expect(await recoverPassword('x@example.com', 'client')).toEqual({ status: 'rate_limited', retryAfterMinutes: 15 });
     expect(resolveSubjectsMock).not.toHaveBeenCalled();
     expect(sendMock).not.toHaveBeenCalled();
-    expect(createTokenMock).not.toHaveBeenCalled();
+    expect(issueTokenMock).not.toHaveBeenCalled();
   });
 
   it('enumeration check: with the budget spent, a known and an unknown address get an identical limited result', async () => {
@@ -125,7 +129,7 @@ describe('recoverPassword (thin caller of the subject module)', () => {
     expect(limitMock).toHaveBeenCalledWith('dual@example.com');
     expect(order).toEqual(['limit']);
     expect(sendMock).not.toHaveBeenCalled();
-    expect(createTokenMock).not.toHaveBeenCalled();
+    expect(issueTokenMock).not.toHaveBeenCalled();
   });
 
   it('a fan-out request consumes the limit once', async () => {
@@ -139,8 +143,8 @@ describe('recoverPassword (thin caller of the subject module)', () => {
     resolveSubjectsMock.mockResolvedValue([resolved(TENANT_A, 'u-a'), resolved(TENANT_B, 'u-b')]);
     ownDomainMock.mockImplementation(async (tenant: string) => (tenant === TENANT_A ? 'a.example.test' : 'b.example.test'));
     await recoverPassword('dual@example.com', 'client');
-    expect(createTokenMock).toHaveBeenCalledWith(expect.objectContaining({ tenant: TENANT_A, user_id: 'u-a', user_type: 'client', email: 'dual@example.com' }));
-    expect(createTokenMock).toHaveBeenCalledWith(expect.objectContaining({ tenant: TENANT_B, user_id: 'u-b' }));
+    expect(issueTokenMock).toHaveBeenCalledWith({ tenant: TENANT_A, user_id: 'u-a', user_type: 'client', email: 'dual@example.com' });
+    expect(issueTokenMock).toHaveBeenCalledWith(expect.objectContaining({ tenant: TENANT_B, user_id: 'u-b' }));
     const byTenant = Object.fromEntries(sendMock.mock.calls.map(([p]) => [p.tenant, p.resetLink as string]));
     expect(byTenant[TENANT_A]).toContain('token=token-u-a');
     expect(byTenant[TENANT_A]).toContain('portalDomain=a.example.test');

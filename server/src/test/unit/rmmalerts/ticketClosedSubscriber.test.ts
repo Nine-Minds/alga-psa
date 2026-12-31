@@ -6,13 +6,14 @@ let knexMock: any;
 type DbState = {
   rmm_alerts: Array<any>;
   rmm_alert_rules: Array<any>;
+  tenants: Array<any>;
 };
 
 function createFakeKnex(state: DbState) {
   // The subscriber's alert query joins rmm_integrations; the fake resolves it
   // by letting rows carry a `provider` field directly.
   const knex = ((tableExpr: string) => {
-    const table = tableExpr.startsWith('rmm_alerts') ? 'rmm_alerts' : 'rmm_alert_rules';
+    const table = tableExpr.startsWith('rmm_alerts') ? 'rmm_alerts' : tableExpr === 'tenants' ? 'tenants' : 'rmm_alert_rules';
     const wheres: Array<[string, any]> = [];
     const whereIns: Array<[string, any[]]> = [];
     const qb: any = {
@@ -104,6 +105,7 @@ describe('rmmAlertTicketClosedSubscriber', () => {
           metadata: {},
         },
       ],
+      tenants: [{ tenant: 'tenant_1', suspended_at: null }],
       rmm_alert_rules: [
         {
           tenant: 'tenant_1',
@@ -130,6 +132,13 @@ describe('rmmAlertTicketClosedSubscriber', () => {
       externalAlertId: 'ext-1',
     });
     expect(state.rmm_alerts[0].status).toBe('resolved');
+  });
+
+  it('calls no RMM while the tenant is suspended, and leaves the alert open', async () => {
+    state.tenants[0].suspended_at = new Date();
+    await dispatch();
+    expect(resetAlert).not.toHaveBeenCalled();
+    expect(state.rmm_alerts[0].status).toBe('active');
   });
 
   it('honors a rule that opted out of resetAlertOnTicketClose', async () => {

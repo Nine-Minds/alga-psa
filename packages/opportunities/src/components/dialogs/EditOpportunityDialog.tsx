@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -121,14 +121,17 @@ export function EditOpportunityDialog({
             clearable
           />
         </div>
-        <div className="flex justify-end gap-2 pt-1">
-          <Button id="opportunity-edit-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button id="opportunity-edit-submit" size="sm" onClick={submit} disabled={!valid || saving}>
-            {t('common.saveChanges', 'Save changes')}
-          </Button>
-        </div>
+        <FormActions
+          id="opportunity-edit"
+          saveId="opportunity-edit-submit"
+          mode="edit"
+          isSaving={saving}
+          saveDisabled={!valid}
+          onCancel={onClose}
+          onSave={submit}
+          size="sm"
+          className="pt-1"
+        />
       </div>
     </Dialog>
   );

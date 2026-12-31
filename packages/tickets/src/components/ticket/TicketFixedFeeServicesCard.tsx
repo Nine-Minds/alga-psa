@@ -6,6 +6,7 @@ import type { ITicketFixedFeeService } from '@alga-psa/types';
 import { ContentCard } from '@alga-psa/ui/components';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import AsyncSearchableSelect from '@alga-psa/ui/components/AsyncSearchableSelect';
@@ -39,7 +40,7 @@ export default function TicketFixedFeeServicesCard({
   const [categoryId, setCategoryId] = useState('');
   const [prices, setPrices] = useState<TicketFixedFeeServicePrice[]>([]);
   const [currency, setCurrency] = useState('');
-  const [quantity, setQuantity] = useState('1');
+  const [quantity, setQuantity] = useState<number | undefined>(1);
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [deleteEntry, setDeleteEntry] = useState<ITicketFixedFeeService | null>(null);
@@ -48,7 +49,7 @@ export default function TicketFixedFeeServicesCard({
   const activeTicket = useRef(ticketId);
   activeTicket.current = ticketId;
   const price = prices.find((row) => row.currency_code === currency);
-  const validQuantity = Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Number(quantity) <= 2147483647;
+  const validQuantity = quantity !== undefined && quantity >= 1 && quantity <= 2147483647;
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -76,7 +77,7 @@ export default function TicketFixedFeeServicesCard({
     setCategoryId('');
     setPrices([]);
     setCurrency('');
-    setQuantity('1');
+    setQuantity(1);
     setDescription('');
     setSaving(false);
     setError(null);
@@ -141,7 +142,7 @@ export default function TicketFixedFeeServicesCard({
     setServiceLabel('');
     setPrices([]);
     setCurrency('');
-    setQuantity('1');
+    setQuantity(1);
     setDescription('');
     setError(null);
   };
@@ -152,7 +153,7 @@ export default function TicketFixedFeeServicesCard({
     setError(null);
     try {
       const result = await fixedFees.addTicketFixedFeeService({
-        ticket_id: ticketId, service_id: serviceId, quantity: Number(quantity),
+        ticket_id: ticketId, service_id: serviceId, quantity,
         currency_code: currency, description,
       });
       if (activeTicket.current !== ticketId) return;
@@ -214,18 +215,18 @@ export default function TicketFixedFeeServicesCard({
           <div className="space-y-2">
             <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
             <div className="flex items-center gap-2">
-              <Button id={`${id}-decrease-button`} variant="outline" className="h-8 w-8 shrink-0 p-0" aria-label={t('fixedFeeServices.decreaseQuantity')}
-                disabled={saving || !validQuantity || Number(quantity) <= 1} onClick={() => setQuantity(String(Number(quantity) - 1))}><Minus className="h-4 w-4" /></Button>
-              <Input id={`${id}-quantity-input`} className="min-w-0" type="number" min={1} max={2147483647} step={1} value={quantity}
-                disabled={saving} onChange={(event) => setQuantity(event.target.value)} />
-              <Button id={`${id}-increase-button`} variant="outline" className="h-8 w-8 shrink-0 p-0" aria-label={t('fixedFeeServices.increaseQuantity')}
-                disabled={saving || !validQuantity || Number(quantity) >= 2147483647} onClick={() => setQuantity(String(Number(quantity) + 1))}><Plus className="h-4 w-4" /></Button>
+              <Button id={`${id}-decrease-button`} variant="outline" className="h-control w-control shrink-0 p-0" aria-label={t('fixedFeeServices.decreaseQuantity')}
+                disabled={saving || !validQuantity || quantity <= 1} onClick={() => setQuantity((quantity ?? 1) - 1)}><Minus className="h-4 w-4" /></Button>
+              <NumericInput id={`${id}-quantity-input`} className="min-w-0" maxDecimals={0} min={1} max={2147483647} value={quantity}
+                disabled={saving} onChange={setQuantity} />
+              <Button id={`${id}-increase-button`} variant="outline" className="h-control w-control shrink-0 p-0" aria-label={t('fixedFeeServices.increaseQuantity')}
+                disabled={saving || !validQuantity || quantity >= 2147483647} onClick={() => setQuantity((quantity ?? 0) + 1)}><Plus className="h-4 w-4" /></Button>
             </div>
           </div>
           <div className="space-y-2">
             <Label>{t('fixedFeeServices.total')}</Label>
-            <div className="flex h-10 items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
-              {price && validQuantity ? money(Number(price.rate) * Number(quantity), currency) : '-'}
+            <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
+              {price && validQuantity ? money(Number(price.rate) * quantity, currency) : '-'}
             </div>
           </div>
           <div className="space-y-2">

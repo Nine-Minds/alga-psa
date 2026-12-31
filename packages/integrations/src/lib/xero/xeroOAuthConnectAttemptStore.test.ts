@@ -110,8 +110,113 @@ describe('Xero connect attempt store', () => {
 
       await storeXeroConnectAttempt('nonce-redis', makeAttempt());
 
+      expect(mocks.createClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          socket: expect.objectContaining({
+            connectTimeout: expect.any(Number),
+            reconnectStrategy: expect.any(Function),
+          }),
+        })
+      );
+      const { reconnectStrategy } = mocks.createClient.mock.calls[0][0].socket;
+      expect(typeof reconnectStrategy(0)).toBe('number');
+      expect(reconnectStrategy(1)).toBe(false);
+
       expect(await consumeXeroConnectAttempt('nonce-redis')).toMatchObject({ tenantId: 'tenant-1' });
       expect(await consumeXeroConnectAttempt('nonce-redis')).toBeNull();
+    });
+
+    it('falls back cleanly when Redis connect stalls past the deadline and recovers on later calls', async () => {
+      vi.useFakeTimers();
+      try {
+        const disconnect = vi.fn(async () => {});
+        const stalledClient = {
+          connect: vi.fn(() => new Promise<void>(() => {})),
+          disconnect,
+          on: vi.fn(),
+        };
+        const redisData = new Map<string, string>();
+        const healthyClient = {
+          connect: vi.fn(async () => {}),
+          on: vi.fn(),
+          set: vi.fn(async (key: string, value: string) => {
+            redisData.set(key, value);
+            return 'OK';
+          }),
+          getDel: vi.fn(async (key: string) => {
+            const value = redisData.get(key);
+            redisData.delete(key);
+            return value ?? null;
+          }),
+        };
+
+        mocks.createClient
+          .mockReturnValueOnce(stalledClient as any)
+          .mockReturnValueOnce(healthyClient as any);
+
+        const storePromise = storeXeroConnectAttempt('nonce-stalled', makeAttempt());
+        await vi.advanceTimersByTimeAsync(4000);
+        await storePromise;
+
+        expect(disconnect).toHaveBeenCalledTimes(1);
+        expect(_peekXeroConnectAttemptForTests('nonce-stalled')).toMatchObject({
+          tenantId: 'tenant-1',
+        });
+
+        // Subsequent consume retries Redis (now healthy), checks GETDEL (miss), and
+        // consumes the attempt preserved in the in-memory fallback store.
+        expect(await consumeXeroConnectAttempt('nonce-stalled')).toMatchObject({
+          tenantId: 'tenant-1',
+        });
+        expect(healthyClient.connect).toHaveBeenCalledTimes(1);
+        expect(healthyClient.getDel).toHaveBeenCalledTimes(1);
+        expect(await consumeXeroConnectAttempt('nonce-stalled')).toBeNull();
+
+        // A later store uses the recovered Redis client directly.
+        await storeXeroConnectAttempt('nonce-recovered', makeAttempt({ userId: 'user-2' }));
+        expect(healthyClient.set).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('recreates the Redis client after the active connection ends', async () => {
+      const listeners = new Map<string, () => void>();
+      const firstClient = {
+        connect: vi.fn(async () => {}),
+        on: vi.fn((event: string, cb: () => void) => {
+          listeners.set(event, cb);
+        }),
+        set: vi.fn(async () => 'OK'),
+        getDel: vi.fn(async () => null),
+      };
+      const redisData = new Map<string, string>();
+      const secondClient = {
+        connect: vi.fn(async () => {}),
+        on: vi.fn(),
+        set: vi.fn(async (key: string, value: string) => {
+          redisData.set(key, value);
+          return 'OK';
+        }),
+        getDel: vi.fn(async (key: string) => {
+          const value = redisData.get(key);
+          redisData.delete(key);
+          return value ?? null;
+        }),
+      };
+
+      mocks.createClient
+        .mockReturnValueOnce(firstClient as any)
+        .mockReturnValueOnce(secondClient as any);
+
+      await storeXeroConnectAttempt('nonce-1', makeAttempt());
+      expect(firstClient.set).toHaveBeenCalledTimes(1);
+
+      listeners.get('end')?.();
+
+      await storeXeroConnectAttempt('nonce-2', makeAttempt({ userId: 'user-2' }));
+      expect(secondClient.connect).toHaveBeenCalledTimes(1);
+      expect(await consumeXeroConnectAttempt('nonce-2')).toMatchObject({ userId: 'user-2' });
     });
   });
 });

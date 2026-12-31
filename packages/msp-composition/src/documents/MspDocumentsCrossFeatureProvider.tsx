@@ -2,6 +2,14 @@
 
 import React, { useCallback, useMemo, type ReactNode } from 'react';
 import {
+  LazyDocuments as Documents,
+  LazyDocumentUpload as DocumentUpload,
+  LazyDocumentSelector as DocumentSelector,
+  LazyFolderSelectorModal as FolderSelectorModal,
+  LazyDocumentStorageCard as DocumentStorageCard,
+  LazyDocumentViewer as DocumentViewer,
+} from '../lazy';
+import {
   DocumentsCrossFeatureProvider,
   type DocumentsCrossFeatureCallbacks,
 } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
@@ -21,12 +29,6 @@ import {
 } from '@alga-psa/documents/actions/documentActions';
 import { createBlockDocument, getBlockContent, updateBlockContent } from '@alga-psa/documents/actions/documentBlockContentActions';
 import { downloadDocumentInBrowser } from '@alga-psa/documents/actions/document-download';
-import DocumentSelector from '@alga-psa/documents/components/DocumentSelector';
-import Documents from '@alga-psa/documents/components/Documents';
-import DocumentUpload from '@alga-psa/documents/components/DocumentUpload';
-import FolderSelectorModal from '@alga-psa/documents/components/FolderSelectorModal';
-import DocumentStorageCard from '@alga-psa/documents/components/DocumentStorageCard';
-import { DocumentViewer } from '@alga-psa/documents/components/DocumentViewer';
 import { downloadDocument, getDocumentDownloadUrl } from '@alga-psa/documents/lib/documentUtils';
 
 export function MspDocumentsCrossFeatureProvider({ children }: { children: ReactNode }) {

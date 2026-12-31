@@ -39,10 +39,6 @@ export function formatStatusReport(status) {
         'Blocker detail: Unable to collect appliance status yet.',
         'Next action: Verify site selection and cluster connectivity, then refresh status.',
       ],
-      host: [
-        'Status: unknown',
-        'Detail: Talos status not collected',
-      ],
       cluster: [
         'API reachable: false',
         'Status: unavailable',
@@ -65,7 +61,6 @@ export function formatStatusReport(status) {
       paths: [
         'Config dir: unknown',
         'kubeconfig: unknown',
-        'talosconfig: unknown',
       ],
     };
   }
@@ -80,10 +75,6 @@ export function formatStatusReport(status) {
       `Top blocker: ${status.topBlocker.layer}`,
       `Blocker detail: ${status.topBlocker.reason}`,
       `Next action: ${status.topBlocker.nextAction}`,
-    ],
-    host: [
-      `Status: ${status.host.status}`,
-      `Detail: ${status.host.details || 'n/a'}`,
     ],
     cluster: [
       `API reachable: ${status.cluster.apiReachable}`,
@@ -128,7 +119,6 @@ export function formatStatusReport(status) {
     paths: [
       `Config dir: ${status.configPaths.configDir}`,
       `kubeconfig: ${status.configPaths.kubeconfig}`,
-      `talosconfig: ${status.configPaths.talosconfig}`,
     ],
   };
 }

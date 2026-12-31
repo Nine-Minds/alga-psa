@@ -16,7 +16,7 @@ const { isEnterpriseRef, getHuduClientContextMock } = vi.hoisted(() => ({
   getHuduClientContextMock: vi.fn(),
 }));
 
-vi.mock('@alga-psa/core', () => ({
+vi.mock('@alga-psa/core/features', () => ({
   get isEnterprise() {
     return isEnterpriseRef.value;
   },

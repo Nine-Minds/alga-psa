@@ -1,0 +1,104 @@
+[
+  {
+    "id": "T001",
+    "description": "Address resolver: each setting is used in order, NEXTAUTH_URL alone is enough (a Community install), and production without a setting throws",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F002"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "A repo-wide check fails when runtime code adds an algapsa.com comparison or fallback",
+    "implemented": true,
+    "featureIds": [
+      "F003"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Extension domain: accepts the configured root and its subdomains, rejects lookalikes and an empty root",
+    "implemented": true,
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Microsoft mail and calendar callbacks finish with the redirect address from the sign-in state",
+    "implemented": true,
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Mail is read and custom portal links are built with no address setting",
+    "implemented": true,
+    "featureIds": [
+      "F006"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "PostHog: defaults equal today's US project, another region moves host, key and app together, and a host without a key gives none",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F010"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "The flag client is created with the configured project",
+    "implemented": true,
+    "featureIds": [
+      "F011"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "The root layout passes the project to the browser client, which starts on it, or stays off without one",
+    "implemented": true,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Vault: over HTTP, a token replaced in the file is sent on the next secret read and write by the same provider",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F015"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Vault: a missing or empty file fails even when VAULT_TOKEN is set",
+    "implemented": true,
+    "featureIds": [
+      "F014",
+      "F016"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Stored passwords: a renewed token is used, and a missing file fails without touching the AES key",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F016"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Extension secrets: with a missing token file, saving fails and nothing is written",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F016"
+    ]
+  }
+]

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import type { Editor } from '@tiptap/react';
 import type { IDocument, DocumentFilters } from '@alga-psa/types';
-import DocumentStorageCard from './DocumentStorageCard';
+import DocumentStorageCard, { type ProductImageCardState } from './DocumentStorageCard';
 import DocumentUpload from './DocumentUpload';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import DocumentSelector from './DocumentSelector';
@@ -13,6 +13,8 @@ import DocumentsPagination from './DocumentsPagination';
 import { DocumentsGridSkeleton } from './DocumentsPageSkeleton';
 import { DocumentCredentialsSection } from './DocumentCredentialsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import Drawer from '@alga-psa/ui/components/Drawer';
@@ -25,7 +27,7 @@ import DocumentListView from './DocumentListView';
 import ShareLinkDialog from './ShareLinkDialog';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import FolderSelectorModal from './FolderSelectorModal';
-import { Plus, Link, FileText, Edit3, Download, Grid, List as ListIcon, FolderPlus, X, FolderInput, Trash2, Printer } from 'lucide-react';
+import { Plus, Link, FileText, Edit3, Download, Grid, List as ListIcon, X, FolderInput, Trash2, Printer } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { downloadDocument, getDocumentDownloadUrl } from '@alga-psa/documents/lib/documentUtils';
 import { isAwaitingPreview } from '../lib/documentPreviewPending';
@@ -62,9 +64,13 @@ import {
   updateBlockContent,
   createBlockDocument
 } from '../actions/documentBlockContentActions';
+import { getProductImage, setProductImage, type ProductImageState } from '../actions/productImageActions';
 import { syncCollabSnapshot } from '../actions/collaborativeEditingActions';
 import { DocumentEditor } from './DocumentEditor';
 import { DocumentViewer } from './DocumentViewer';
+
+// Stored as the document's name when the field is left blank, so it is not translated.
+const UNTITLED_DOCUMENT_NAME = 'Untitled Document';
 
 const DEFAULT_BLOCKS: PartialBlock[] = [{
   type: "paragraph",
@@ -107,7 +113,7 @@ interface DocumentsProps {
   userId: string;
   searchTermFromParent?: string;
   entityId?: string;
-  entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+  entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'product';
   isLoading?: boolean;
   onDocumentCreated?: () => Promise<void>;
   isInDrawer?: boolean;
@@ -147,10 +153,10 @@ const Documents = ({
   namespace = 'common',
   getFoldersFn,
   forceUploadToRoot = false,
-  allowDocumentSharing = true,
+  allowDocumentSharing: allowDocumentSharingProp = true,
   allowLinkExistingDocuments = true,
   allowBlockDocuments = true,
-  readOnly = false,
+  readOnly: readOnlyProp = false,
 }: DocumentsProps): React.JSX.Element => {
   const { t } = useTranslation(namespace);
   const documentKeyPrefix = namespace === 'common' ? 'documents.' : '';
@@ -200,6 +206,13 @@ const Documents = ({
   const [isClientUserContext, setIsClientUserContext] = useState(false);
   const [aiAssistantEnabled, setAiAssistantEnabled] = useState(false);
   const [shareDialogDocument, setShareDialogDocument] = useState<IDocument | null>(null);
+
+  // Product files are internal: no client visibility switch and no share links, whatever the caller passes.
+  // Until the server says the viewer may change the product, its files are read-only.
+  const isProduct = entityType === 'product';
+  const [productImage, setProductImageState] = useState<ProductImageState | null>(null);
+  const allowDocumentSharing = allowDocumentSharingProp && !isProduct;
+  const readOnly = readOnlyProp || (isProduct && !productImage?.canUpdate);
 
   // Determine if we're in folder mode (no entity specified) early
   // This affects whether we need user preferences
@@ -483,7 +496,10 @@ const Documents = ({
       // Entity mode: directly fetch updated documents
       if (entityId && entityType) {
         try {
-          const response = await getDocumentsByEntity(entityId, entityType, filters, currentPage, pageSize);
+          // A product shows all its files at once, like the list its screen passes in.
+          const response = isProduct
+            ? await getDocumentsByEntity(entityId, entityType, filters, 1, 1000)
+            : await getDocumentsByEntity(entityId, entityType, filters, currentPage, pageSize);
           if (isDocumentActionError(response)) {
             handleError(response, getErrorMessage(response));
             return false;
@@ -510,7 +526,7 @@ const Documents = ({
       }
       return true;
     }
-  }, [inFolderMode, entityId, entityType, filters, currentFolder, currentPage, pageSize, onDocumentCreated, tDoc]);
+  }, [inFolderMode, entityId, entityType, isProduct, filters, currentFolder, currentPage, pageSize, onDocumentCreated, tDoc]);
 
   // Previews are generated by a background job after upload, so a freshly uploaded image/PDF/video
   // arrives without thumbnail_file_id (the placeholder icon renders). Re-run the same
@@ -538,6 +554,45 @@ const Documents = ({
       if (timer) clearTimeout(timer);
     };
   }, [pendingPreviewKey]);
+
+  const loadProductImage = useCallback(async () => {
+    if (!isProduct || !entityId) return;
+    try {
+      const result = await getProductImage(entityId);
+      setProductImageState(isDocumentActionError(result) ? null : result);
+    } catch (err) {
+      console.error('Error loading the product image:', err);
+      setProductImageState(null);
+    }
+  }, [isProduct, entityId]);
+  // The default image changes when files come and go, and when a thumbnail is finished.
+  const productFilesKey = isProduct
+    ? documentsToDisplay.map((doc) => `${doc.document_id}:${doc.thumbnail_file_id ?? ''}`).join(',')
+    : '';
+  useEffect(() => {
+    void loadProductImage();
+  }, [loadProductImage, productFilesKey]);
+
+  const handleUseAsProductImage = useCallback(async (document: IDocument) => {
+    if (!entityId) return;
+    try {
+      const result = await setProductImage(entityId, document.document_id);
+      if (isDocumentActionError(result)) {
+        handleError(result, getErrorMessage(result));
+        return;
+      }
+      await loadProductImage();
+    } catch (err) {
+      handleError(err, t(`${documentKeyPrefix}productImage.setFailed`, { defaultValue: 'Failed to set the product image' }) as string);
+    }
+  }, [entityId, loadProductImage, t, documentKeyPrefix]);
+
+  // Only an image with a thumbnail can be the picture; HEIC never gets one.
+  const productImageStateOf = (document: IDocument): ProductImageCardState | undefined => {
+    if (!isProduct || !document.thumbnail_file_id || !document.mime_type?.startsWith('image/')) return undefined;
+    if (productImage?.documentId !== document.document_id) return 'available';
+    return productImage.isMarked ? 'chosen' : 'default';
+  };
 
   // Shared post-save step for every drawer change (collab save, fallback save,
   // edit/rename, orphan delete on cancel). The change itself already succeeded,
@@ -574,10 +629,10 @@ const Documents = ({
   // Page size options for grid view (list view uses DataTable defaults)
   const gridPageSizeOptions = useMemo(
     () => [
-      { value: '9', label: tDoc('pagination.perPage', { count: 9, defaultValue: '9 per page' }) },
-      { value: '18', label: tDoc('pagination.perPage', { count: 18, defaultValue: '18 per page' }) },
-      { value: '27', label: tDoc('pagination.perPage', { count: 27, defaultValue: '27 per page' }) },
-      { value: '36', label: tDoc('pagination.perPage', { count: 36, defaultValue: '36 per page' }) }
+      { value: '9', label: tDoc('pagination.perPage', { count: 9, defaultValue: '{{count}} per page' }) },
+      { value: '18', label: tDoc('pagination.perPage', { count: 18, defaultValue: '{{count}} per page' }) },
+      { value: '27', label: tDoc('pagination.perPage', { count: 27, defaultValue: '{{count}} per page' }) },
+      { value: '36', label: tDoc('pagination.perPage', { count: 36, defaultValue: '{{count}} per page' }) }
     ],
     [t]
   );
@@ -734,7 +789,7 @@ const Documents = ({
     setDocumentFolderPath(folderPath);
     setShowDocumentFolderModal(false);
 
-    const initialName = newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document');
+    const initialName = newDocumentName.trim() || UNTITLED_DOCUMENT_NAME;
     const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
 
     try {
@@ -1017,7 +1072,7 @@ const Documents = ({
 
       // For new documents or when the name changed, update the document name
       const finalName = wasCreatingNew
-        ? (newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document'))
+        ? (newDocumentName.trim() || UNTITLED_DOCUMENT_NAME)
         : documentName;
 
       const result = await syncCollabSnapshot(selectedDocument.document_id);
@@ -1084,7 +1139,7 @@ const Documents = ({
       const wasCreatingNew = isCreatingNew;
 
       const finalName = wasCreatingNew
-        ? (newDocumentName.trim() || tDoc('untitledDocument', 'Untitled Document'))
+        ? (newDocumentName.trim() || UNTITLED_DOCUMENT_NAME)
         : documentName;
 
       const content = fallbackEditorRef.current?.getJSON()
@@ -1178,7 +1233,7 @@ const Documents = ({
   const gridColumnsClass = gridColumns === 4
     ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
     : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
-  const showVisibilityControls = !isClientUserContext;
+  const showVisibilityControls = !isClientUserContext && !isProduct;
 
   // Use refs to store click handlers to avoid recreating them
   const clickHandlersRef = useRef<Map<string, () => void>>(new Map());
@@ -1260,7 +1315,7 @@ const Documents = ({
         await handleDocumentClickRef.current(result as IDocument);
       } catch (err) {
         if (!cancelled) {
-          handleError(err, 'Failed to open document');
+          handleError(err, tDoc('messages.openFailed', 'Failed to open document'));
         }
       } finally {
         if (!cancelled) {
@@ -1389,6 +1444,8 @@ const Documents = ({
             onToggleVisibility={handleToggleDocumentVisibility}
             isVisibilityUpdating={visibilityUpdatingIds.has(document.document_id)}
             onShare={allowDocumentSharing && !readOnly ? handleShareDocument : undefined}
+            productImage={productImageStateOf(document)}
+            onUseAsProductImage={isProduct && !readOnly ? handleUseAsProductImage : undefined}
             forceRefresh={editedDocumentId === document.document_id ? refreshTimestamp : undefined}
             onClick={getOrCreateClickHandler(document)}
             isContentDocument={!document.file_id}
@@ -1420,7 +1477,7 @@ const Documents = ({
     <div className="flex flex-col h-full">
       <div className="flex justify-between items-center mb-4 pb-4">
         <h2 className="text-lg font-semibold">
-          {isCreatingNew ? tDoc('newDocument', 'Add document') : (isEditModeInDrawer ? tDoc('editDocument', 'Edit Document') : tDoc('viewDocument', 'View Document'))}
+          {isCreatingNew ? tDoc('newDocument', 'Add document') : (isEditModeInDrawer ? tDoc('editDocument', 'Edit document') : tDoc('viewDocument', 'View document'))}
         </h2>
         <div className="flex items-center space-x-2">
           {selectedDocument &&
@@ -1531,7 +1588,7 @@ const Documents = ({
           <Input
             id={`${id}-document-name`}
             type="text"
-            placeholder={tDoc('untitledDocument', 'Untitled Document')}
+            placeholder={tDoc('untitledDocument', 'Untitled document')}
             value={isCreatingNew ? newDocumentName : documentName}
             onChange={(e) => {
               if (isCreatingNew || isEditModeInDrawer) {
@@ -1605,26 +1662,24 @@ const Documents = ({
           </div>
         </div>
 
-        <div className="flex justify-end space-x-2">
-          <Button
-            id={`${id}-cancel-btn`}
-            onClick={handleDrawerClose}
-            variant="outline"
-          >
-            {tDoc('actions.cancel', 'Cancel')}
-          </Button>
-          {(isCreatingNew || isEditModeInDrawer) && (
-            <Button
-              id={`${id}-save-btn`}
-              onClick={getSaveHandler()}
-              disabled={isSaveDisabled}
-              variant="default"
-              className={isCreatingNew && !newDocumentName.trim() ? 'opacity-50' : ''}
-            >
-              {isSaving ? tDoc('actions.saving', 'Saving...') : tDoc('actions.save', 'Save')}
+        {isCreatingNew || isEditModeInDrawer ? (
+          <FormActions
+            id={id}
+            cancelId={`${id}-cancel-btn`}
+            saveId={`${id}-save-btn`}
+            mode={isCreatingNew ? 'create' : 'edit'}
+            isSaving={isSaving}
+            saveDisabled={isSaveDisabled}
+            onCancel={handleDrawerClose}
+            onSave={getSaveHandler()}
+          />
+        ) : (
+          <div className="flex justify-end">
+            <Button id={`${id}-cancel-btn`} onClick={handleDrawerClose} variant="outline">
+              {tDoc('actions.cancel', 'Cancel')}
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1689,7 +1744,7 @@ const Documents = ({
           isOpen={showUnsavedChangesDialog}
           onClose={() => setShowUnsavedChangesDialog(false)}
           onConfirm={executeDrawerClose}
-          title={tDoc('unsavedChanges.title', 'Unsaved Changes')}
+          title={tDoc('unsavedChanges.title', 'Unsaved changes')}
           message={tDoc('unsavedChanges.message', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
           confirmLabel={tDoc('unsavedChanges.confirm', 'Discard changes')}
           cancelLabel={tDoc('unsavedChanges.cancel', 'Continue editing')}
@@ -1704,19 +1759,16 @@ const Documents = ({
       <ReflectionContainer id={id} label={tDoc('title', 'Documents')}>
         <div className="flex flex-col h-[calc(100vh-200px)]">
           {/* Header with Actions */}
-          <div className="border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] p-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] p-4 flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
 
               {/* New Document Button */}
               {allowBlockDocuments && (
-              <Button
+              <CreateButton
                 id={`${id}-new-document-btn`}
-                variant="default"
                 onClick={handleCreateDocument}
-              >
-                <FileText className="w-4 h-4 mr-2" />
-                {tDoc('newDocument', 'Add document')}
-              </Button>
+                label={tDoc('newDocument', 'Add document')}
+              />
               )}
 
               {/* Upload Button */}
@@ -1730,14 +1782,12 @@ const Documents = ({
               </Button>
 
               {/* Create Folder Button */}
-              <Button
+              <CreateButton
                 id={`${id}-new-folder-btn`}
                 variant="outline"
                 onClick={() => setShowFolderManager(true)}
-              >
-                <FolderPlus className="w-4 h-4 mr-2" />
-                {tDoc('folderSelector.newFolderButton', 'New Folder')}
-              </Button>
+                label={tDoc('folderSelector.newFolderButton', 'New folder')}
+              />
             </div>
 
             {/* View Mode Switcher */}
@@ -1841,21 +1891,21 @@ const Documents = ({
                         ...(!entityId && !entityType
                           ? [{
                               id: 'move',
-                              label: tDoc('bulkActions.moveToFolder', 'Move to Folder'),
+                              label: tDoc('bulkActions.moveToFolder', 'Move to folder'),
                               icon: <FolderInput className="w-4 h-4" />,
                               onClick: () => setShowBulkMoveFolderModal(true),
                             }]
                           : []),
                         {
                           id: 'delete',
-                          label: tDoc('bulkActions.deleteSelected', 'Delete Selected'),
+                          label: tDoc('bulkActions.deleteSelected', 'Delete selected'),
                           icon: <Trash2 className="w-4 h-4" />,
                           onClick: () => { void handleBulkDelete(); },
                           destructive: true,
                         },
                       ]}
                       onClear={() => setSelectedDocumentsForMove(new Set())}
-                      clearLabel={tDoc('bulkActions.clearSelection', 'Clear Selection')}
+                      clearLabel={tDoc('bulkActions.clearSelection', 'Clear selection')}
                     />
                   )}
 
@@ -1916,7 +1966,7 @@ const Documents = ({
             isOpen={showDocumentFolderModal}
             onClose={() => setShowDocumentFolderModal(false)}
             onSelectFolder={handleDocumentFolderSelected}
-            title={tDoc('folderSelector.newDocumentTitle', 'Select Folder for New Document')}
+            title={tDoc('folderSelector.newDocumentTitle', 'Select folder for new document')}
             description={tDoc('folderSelector.newDocumentDescription', 'Choose where to save this new document')}
             namespace={namespace}
             entityId={entityId}
@@ -1932,7 +1982,7 @@ const Documents = ({
               setDocumentToMove(null);
             }}
             onSelectFolder={handleMoveFolderSelected}
-            title={tDoc('folderSelector.moveTitle', 'Move Document')}
+            title={tDoc('folderSelector.moveTitle', 'Move document')}
             description={
               documentToMove
                 ? tDoc('folderSelector.moveDescriptionWithName', {
@@ -1954,7 +2004,7 @@ const Documents = ({
               setShowBulkMoveFolderModal(false);
             }}
             onSelectFolder={handleMoveDocuments}
-            title={tDoc('folderSelector.bulkMoveTitle', 'Move Selected Documents')}
+            title={tDoc('folderSelector.bulkMoveTitle', 'Move selected documents')}
             description={tDoc('folderSelector.bulkMoveDescription', {
               count: selectedDocumentsForMove.size,
               defaultValue: `Select destination folder for ${selectedDocumentsForMove.size} document${selectedDocumentsForMove.size !== 1 ? 's' : ''}`
@@ -1988,7 +2038,7 @@ const Documents = ({
           isOpen={showUnsavedChangesDialog}
           onClose={() => setShowUnsavedChangesDialog(false)}
           onConfirm={executeDrawerClose}
-          title={tDoc('unsavedChanges.title', 'Unsaved Changes')}
+          title={tDoc('unsavedChanges.title', 'Unsaved changes')}
           message={tDoc('unsavedChanges.message', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
           confirmLabel={tDoc('unsavedChanges.confirm', 'Discard changes')}
           cancelLabel={tDoc('unsavedChanges.cancel', 'Continue editing')}
@@ -2019,14 +2069,11 @@ const Documents = ({
         {!readOnly && <div className="flex justify-between items-center mb-4">
           <div className="flex space-x-2">
             {allowBlockDocuments && (
-            <Button
+            <CreateButton
               id={`${id}-new-document-btn`}
               onClick={handleCreateDocument}
-              variant="default"
-            >
-              <FileText className="w-4 h-4 mr-2" />
-              {tDoc('newDocument', 'Add document')}
-            </Button>
+              label={tDoc('newDocument', 'Add document')}
+            />
             )}
             <Button
               id={`${id}-upload-btn`}
@@ -2157,7 +2204,7 @@ const Documents = ({
           isOpen={showDocumentFolderModal}
           onClose={() => setShowDocumentFolderModal(false)}
           onSelectFolder={handleDocumentFolderSelected}
-          title={tDoc('folderSelector.newDocumentTitle', 'Select Folder for New Document')}
+          title={tDoc('folderSelector.newDocumentTitle', 'Select folder for new document')}
           description={tDoc('folderSelector.newDocumentDescription', 'Choose where to save this new document')}
           namespace={namespace}
           entityId={entityId}
@@ -2171,7 +2218,7 @@ const Documents = ({
           isOpen={showUnsavedChangesDialog}
           onClose={() => setShowUnsavedChangesDialog(false)}
           onConfirm={executeDrawerClose}
-          title={tDoc('unsavedChanges.title', 'Unsaved Changes')}
+          title={tDoc('unsavedChanges.title', 'Unsaved changes')}
           message={tDoc('unsavedChanges.message', 'Are you sure you want to cancel? Any unsaved changes will be lost.')}
           confirmLabel={tDoc('unsavedChanges.confirm', 'Discard changes')}
           cancelLabel={tDoc('unsavedChanges.cancel', 'Continue editing')}

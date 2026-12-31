@@ -2,15 +2,17 @@
 
 import React, { useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import type { FieldValidationIssue } from '@alga-psa/ui/form-fields';
-import { getFieldElementKind, getFieldType } from '@alga-psa/ui/form-fields';
+import type { FieldLookupOption, FieldValidationIssue } from '@alga-psa/ui/form-fields';
+import { getFieldElementKind, getFieldType, isUnsupportedFieldType } from '@alga-psa/ui/form-fields';
 import {
   computeVisibleFieldKeys,
   type VisibilityContext,
   type VisibilityRule,
 } from '../../lib/service-requests/formVisibility';
 import { collectFormFieldIssues } from '../../lib/service-requests/formValidation';
+import { formAccentButtonStyle } from '@alga-psa/forms';
 import type { BasicFormField, BasicFormSettings } from '../../lib/service-requests/formSchema';
+import type { RequestableEquipmentItem } from '../../lib/service-requests/equipmentField';
 import { ServiceRequestFormRenderer } from './ServiceRequestFormRenderer';
 import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from './clientSubmissionKey';
 
@@ -22,8 +24,19 @@ export interface RequestServiceFormLabels {
   submit: string;
   /** Shown under a visible required field that is still empty when the client submits. */
   requiredField: string;
+  /** Shown instead of an input for a question whose type this build does not support. */
+  unsupportedField?: string;
   /** Wording per validation rule; the key is the rule name. */
   validation?: Partial<Record<FieldValidationIssue['rule'], string>>;
+  /** Wording for an Equipment field's items (S41). Only needed when the form has one. */
+  equipment?: {
+    /** Shown when the client has nothing requestable. */
+    none: string;
+    available: string;
+    unavailable: string;
+    /** Product stock, with `{{count}}`. */
+    availableCount: string;
+  };
 }
 
 interface RequestServiceFormVisibility {
@@ -37,6 +50,11 @@ interface RequestServiceFormProps {
   fields: RequestServiceFormField[];
   settings?: BasicFormSettings;
   initialValues: Record<string, unknown>;
+  /**
+   * Choices for lookup fields keyed by field key, resolved server-side for this requester. The
+   * form never asks for a list of people itself, and the server re-checks every posted id on submit.
+   */
+  lookupOptions?: Record<string, FieldLookupOption[]>;
   /** Live conditional-visibility rules; when absent or disabled every field renders. */
   visibility?: RequestServiceFormVisibility;
   labels: RequestServiceFormLabels;
@@ -46,6 +64,11 @@ interface RequestServiceFormProps {
    * server resolves duplicates to the original submission.
    */
   clientSubmissionKey: string;
+  /**
+   * The requester's client's requestable equipment, computed by the server from the session.
+   * Offered as the options of every Equipment field (S41).
+   */
+  equipmentItems?: RequestableEquipmentItem[];
 }
 
 /** Interpolates `{{min}}`-style placeholders in a localized validation message. */
@@ -61,9 +84,11 @@ export function RequestServiceForm({
   fields,
   settings,
   initialValues,
+  lookupOptions,
   visibility,
   labels,
   clientSubmissionKey,
+  equipmentItems,
 }: RequestServiceFormProps) {
   // One value map for every input. Seeded to mirror what the server sees in the submitted
   // payload (text/select/date => string, checkbox => boolean, multi-select => string[]), so
@@ -71,7 +96,7 @@ export function RequestServiceForm({
   const [values, setValues] = useState<Record<string, unknown>>(() => {
     const initial: Record<string, unknown> = { ...initialValues };
     for (const field of fields) {
-      if (getFieldElementKind(field.type) === 'display') {
+      if (getFieldElementKind(field.type) === 'display' || isUnsupportedFieldType(field.type)) {
         continue;
       }
       const value = initialValues[field.key];
@@ -140,6 +165,17 @@ export function RequestServiceForm({
       visibleFieldKeys,
       fieldKeysWithFiles,
     });
+    // An item the list already shows as unavailable cannot be requested. The server checks again
+    // at submit; this only saves the requester the round trip.
+    const unavailableRefs = new Set(
+      (equipmentItems ?? []).filter((item) => !item.available).map((item) => item.ref)
+    );
+    for (const field of fields) {
+      if (field.type !== 'equipment' || (visibleFieldKeys && !visibleFieldKeys.has(field.key))) continue;
+      if (unavailableRefs.has(String(values[field.key] ?? '')) && !issues.some((entry) => entry.fieldKey === field.key)) {
+        issues.push({ fieldKey: field.key, label: field.label, issue: { rule: 'equipment' } });
+      }
+    }
     setFieldErrors(
       Object.fromEntries(issues.map((entry) => [entry.fieldKey, describeIssue(entry.issue)]))
     );
@@ -149,9 +185,30 @@ export function RequestServiceForm({
     }
   };
 
-  const visibleFields = fields.filter(
-    (field) => !visibleFieldKeys || visibleFieldKeys.has(field.key)
-  );
+  // An Equipment field offers the requester's client's items, each named with its availability.
+  const equipmentLabels = labels.equipment;
+  const equipmentOptions = (equipmentItems ?? []).map((item) => {
+    const name = item.code ? `${item.name} (${item.code})` : item.name;
+    const availability =
+      item.kind === 'product' && item.available
+        ? applyIssueParams(equipmentLabels?.availableCount ?? '{{quantity}}', { quantity: item.availableQuantity ?? 0 })
+        : item.available
+          ? equipmentLabels?.available
+          : equipmentLabels?.unavailable;
+    return { value: item.ref, label: availability ? `${name} - ${availability}` : name };
+  });
+  const visibleFields = fields
+    .filter((field) => !visibleFieldKeys || visibleFieldKeys.has(field.key))
+    .map((field) =>
+      field.type === 'equipment'
+        ? {
+            ...field,
+            options: equipmentOptions,
+            placeholder:
+              field.placeholder ?? (equipmentOptions.length === 0 ? equipmentLabels?.none : undefined),
+          }
+        : field
+    );
   // A display block is not a value; it never reaches the payload.
   const submitLabel = settings?.submitLabel?.trim() || labels.submit;
 
@@ -177,11 +234,20 @@ export function RequestServiceForm({
         labels={{
           selectPlaceholder: labels.selectPlaceholder,
           datePlaceholder: labels.datePlaceholder,
+          unsupportedField: labels.unsupportedField,
         }}
+        lookupOptions={lookupOptions}
         postFieldNames
         idPrefix="request-service-field"
       >
-        <Button id="request-service-submit" type="submit">
+        {/* The author's accent, where they can actually see it land: the one
+            button a client presses. No accent set leaves the portal's own
+            button styling alone. */}
+        <Button
+          id="request-service-submit"
+          type="submit"
+          style={formAccentButtonStyle(settings?.appearance)}
+        >
           {submitLabel}
         </Button>
       </ServiceRequestFormRenderer>

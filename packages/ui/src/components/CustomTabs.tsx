@@ -4,6 +4,7 @@ import React from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { AutomationProps } from '../ui-reflection/types';
 import { type LucideIcon, ChevronDown } from 'lucide-react';
+import { useCardOfTab } from './useTableCard';
 
 // LEVERAGE: pattern duplicate-tabs-components — Radix-based twin of Tabs.tsx (hand-rolled) with the same default underline look but a data-driven API; ~32 vs ~21 consumers split along package-extraction lines. Consolidate to a single tabs layer.
 
@@ -112,6 +113,8 @@ export const CustomTabs = ({
   // Use controlled value if provided, otherwise use internal state
   const value = isControlled ? controlledValue : internalValue;
   const setValue = isControlled ? undefined : setInternalValue;
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  useCardOfTab(rootRef, value);
   const generatedId = React.useId();
   const prefix = React.useMemo(() => idPrefix || `tabs-${generatedId}`, [idPrefix, generatedId]);
 
@@ -172,11 +175,11 @@ export const CustomTabs = ({
 
   const defaultListClass = orientation === 'vertical'
     ? 'flex flex-col border-r border-border/60 space-y-1 pr-4'
-    : 'flex items-center border-b border-[rgb(var(--color-border-200))] mb-4';
+    : 'flex flex-wrap items-center border-b border-[rgb(var(--color-border-200))] mb-head';
 
   const defaultTriggerClass = orientation === 'vertical'
     ? 'w-full justify-start px-3 py-2 text-left text-sm text-muted-foreground hover:text-foreground border-l-2 border-transparent data-[state=active]:border-primary-500 data-[state=active]:text-primary-600'
-    : 'px-4 py-2 focus:outline-none transition-colors text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] border-b-2 border-transparent';
+    : 'px-4 py-tab-y focus:outline-none transition-colors text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] border-b-2 border-transparent';
 
   const defaultActiveTriggerClass = orientation === 'vertical'
     ? ''
@@ -192,6 +195,7 @@ export const CustomTabs = ({
 
   return (
     <Tabs.Root 
+      ref={rootRef}
       className={`${defaultRootClass} ${tabStyles?.root || ''}`} 
       value={value}
       orientation={orientation}

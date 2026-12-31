@@ -43,6 +43,7 @@ const stableT = vi.hoisted(() => ({ t: (key: string, options?: { defaultValue?: 
   return String(options?.defaultValue ?? shared).replace(/\{\{(\w+)\}\}/g, (_m, n) => String(options?.[n] ?? ''));
 } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => stableT,
   useFormatters: () => ({ formatDate: (d: Date) => d.toISOString().slice(0, 10) }),
 }));
@@ -144,7 +145,7 @@ describe('T030 service principals tab', () => {
     fireEvent.change(name, { target: { value: 'Reporting bot' } });
     fireEvent.click(screen.getByLabelText('Dispatcher'));
     fireEvent.click(document.getElementById('service-principal-allow-act-as') as HTMLElement);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
     await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
     expect(m.create).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'api', name: 'Reporting bot', roleIds: ['role-2'], allowActAs: true }),
@@ -160,7 +161,7 @@ describe('T036 below Pro', () => {
     render(<ServicePrincipalsSettingsTab />);
     expect(await screen.findByText(/requires Pro/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'New service principal' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'View Plans' }).getAttribute('href')).toBe('/msp/account');
+    expect(screen.getByRole('link', { name: 'View plans' }).getAttribute('href')).toBe('/msp/account');
   });
 
   it('keeps blocked principals visible with only deactivate and delete actions', async () => {
@@ -168,7 +169,7 @@ describe('T036 below Pro', () => {
     await screen.findByText('Billing sync');
     expect(screen.getByTestId('service-principal-blocked-notice').textContent).toMatch(/access.*blocked immediately below Pro/i);
     expect(screen.getByText('Service principals requires Pro')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'View Plans' }).getAttribute('href')).toBe('/msp/account');
+    expect(screen.getByRole('link', { name: 'View plans' }).getAttribute('href')).toBe('/msp/account');
     expect(screen.queryByRole('button', { name: 'New service principal' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Keys' })).toBeNull();
@@ -191,7 +192,7 @@ describe('T036 below Pro', () => {
     );
     expect(await screen.findByText('Existing agent list')).toBeTruthy();
     expect(await screen.findByText('Service principals requires Pro')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'View Plans' }).getAttribute('href')).toBe('/msp/account');
+    expect(screen.getByRole('link', { name: 'View plans' }).getAttribute('href')).toBe('/msp/account');
     expect(screen.queryByRole('button', { name: 'Add agent' })).toBeNull();
     const sharedUsage = await screen.findByTestId('mcp-shared-limit');
     expect(sharedUsage.textContent).toContain('2 of 5');
@@ -294,7 +295,7 @@ describe('T036 tier changes', () => {
     m.hasFeature.mockReturnValue(true);
     rerender(<ServicePrincipalsSettingsTab />);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'actions.save' })).toBeNull();
     expect(m.update).not.toHaveBeenCalled();
     expect(m.setRoles).not.toHaveBeenCalled();
   });

@@ -282,6 +282,8 @@ describeDb('auth-failure recovery path (DB-backed)', () => {
   }, 30_000);
 
   beforeEach(() => {
+    // Registration needs a public address; setup.ts restores this after each test.
+    process.env.PUBLIC_WEBHOOK_BASE_URL = 'https://psa.example.com';
     reconcileMock.reconcileProviderMessages.mockReset().mockResolvedValue({ queuedMessages: 4 });
     graphAdapterMock.testConnection.mockReset().mockResolvedValue({ success: true });
     gmailAdapterMock.testConnection.mockReset().mockResolvedValue({ success: true });

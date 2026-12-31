@@ -2,10 +2,12 @@
 
 import { assignableAgentsOf } from '../../../lib/assignableAgents';
 import type { ComposerAudience } from '../CommentAudienceControl';
+import type { FocusCommentRequest } from '../useFocusComment';
 import React, { Suspense, useRef } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { User, Clock, Users, Pencil, ClipboardList } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -27,6 +29,7 @@ import type {
   IUser,
   IUserWithRoles,
   ITeam,
+  TicketCommentTimeEntryInput,
 } from '@alga-psa/types';
 import type { CommentUserAuthor, CommentContactAuthor } from '../../../lib/commentAuthorResolution';
 import type { PartyDisplayTags } from '../../../lib/partyDisplayTags';
@@ -50,13 +53,16 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyScope, BentoTileSkeleton, BentoCollapseEmptyTiles } from '@alga-psa/ui/components/bento/BentoTile';
 import { BentoBoard, type BentoBoardTile } from '@alga-psa/ui/components/bento/BentoBoard';
 import { BentoHero } from './BentoHero';
-import { BentoTimelineTile } from './BentoTimelineTile';
+import { BentoTimelineTile, type AggregatedChildClientComment } from './BentoTimelineTile';
+import type { OnPreparedDraftPublished } from '../useAddTicketComment';
+import { TicketConversationNavigator } from '../TicketConversationNavigator';
 import { SlaClocksTile } from './SlaClocksTile';
 import { ScheduledWorkTile, AppointmentRequestsTile, CallsEmailsTile, BillingSummary } from './dataTiles';
 import { TimeLoggedSummary } from './TimeLoggedSummary';
 import { useTeamAvatarUrl } from './useTeamAvatarUrl';
-import { resolveTicketCallPhone } from './ticketCallPhone';
+import { resolveTicketCallPhoneWithSource } from './ticketCallPhone';
 import { formatTicketLocationDisplay } from '../../../lib/formatTicketLocation';
+import { TicketContactGroupField } from '../TicketContactGroupField';
 import type { TicketSlaFields } from './slaClocks';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
 import type { TicketNotificationSuppressionValue } from '../TicketNotificationSuppressionControl';
@@ -65,8 +71,6 @@ import { useContactCreatePermission } from '../../../hooks/useContactCreatePermi
 
 export interface TicketBentoLayoutProps {
   id: string;
-  /** Observed by TicketDetails' sticky header to float the title on scroll. */
-  titleRef?: React.Ref<HTMLHeadingElement>;
   ticket: ITicket &
     TicketSlaFields & {
       tenant?: string;
@@ -145,6 +149,7 @@ export interface TicketBentoLayoutProps {
   scheduleRefreshKey?: number;
   // Timeline
   conversations: IComment[];
+  externalComments?: AggregatedChildClientComment[];
   userMap: Record<string, CommentUserAuthor>;
   contactMap: Record<string, CommentContactAuthor>;
   timelineRefreshKey: number | string;
@@ -160,9 +165,20 @@ export interface TicketBentoLayoutProps {
     schedule?: { publishAt: string; timeZone: string } | null,
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
+    timeEntry?: TicketCommentTimeEntryInput,
+    onPreparedDraftPublished?: OnPreparedDraftPublished,
   ) => Promise<boolean>;
   /** Every status of the ticket's board (open and closed), minus the current one. Backs the composer's "status after posting" picker. */
   statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
+  /** The viewer may log time with a comment. */
+  canLogTimeWithComment?: boolean;
+  /** Minutes this ticket has been on screen, suggested when the author logs time. */
+  getSuggestedMinutes?: () => number;
+  /** Opens a time entry logged with one of the viewer's own comments. */
+  onOpenTimeEntry?: (entryId: string) => void;
+  /** Brings a comment into view; set by the time list's "From comment" link. */
+  focusComment?: FocusCommentRequest | null;
+  onOpenSourceComment?: (commentId: string) => void;
   // Comment affordances on timeline nodes (reactions, edit, delete).
   currentUser?: { id: string; name: string; email?: string } | null;
   isEditing: boolean;
@@ -213,6 +229,8 @@ export interface TicketBentoLayoutProps {
   onChangeClient?: (clientId: string) => void;
   /** Saves the ticket's location. Enables the inline location picker on the tile. */
   onChangeLocation?: (locationId: string | null) => void;
+  /** Saves the ticket's contact group. The field renders itself away while the client has none. */
+  onChangeContactGroup?: (contactGroupId: string | null) => void;
   /**
    * Saves the ticket's billing profile. The picker renders itself away while
    * the client holds a single profile (decision D6), so wiring this is safe on
@@ -299,7 +317,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   // Screen-declared frozen fields only: live-collaboration conflicts reach BentoHero (liveFrozenFields), never these gates.
   const frozenFieldSet = React.useMemo(() => new Set(resolveTicketFrozenFields(dataSource.screen)), [dataSource.screen]);
   const { getUserAvatarUrlsBatchAction, getTeamAvatarUrlsBatchAction } = dataSource.avatars;
-  const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
+  const { getClientBillingProfiles, listTicketContactGroupOptions, searchClientsForPicker } = dataSource.people;
   const loadClientBillingProfiles = (clientId: string) => getClientBillingProfiles(clientId);
   const ticketId = ticket.ticket_id ?? '';
   // Guards against re-entrant add/remove churn on rapid multi-select changes.
@@ -319,7 +337,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     [props.locations],
   );
   const ticketLocation = React.useMemo(() => {
-    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed Location');
+    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed location');
     if (selectedLocation) {
       return formatTicketLocationDisplay(selectedLocation, unnamedLocationLabel);
     }
@@ -333,7 +351,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
   const [locationPickerOpen, setLocationPickerOpen] = React.useState(false);
   const [selectedLocationId, setSelectedLocationId] = React.useState<string | null>(null);
   const locationOptions = React.useMemo(() => {
-    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed Location');
+    const unnamedLocationLabel = t('quickAdd.unnamedLocation', 'Unnamed location');
     const defaultSuffix = t('properties.defaultSuffix', '(Default)');
     return [
       { value: NO_LOCATION_VALUE, label: t('properties.noSpecificLocation', 'No specific location') },
@@ -346,11 +364,12 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     ];
   }, [props.locations, t]);
 
-  const contactPhone = resolveTicketCallPhone({
+  const resolvedCallPhone = resolveTicketCallPhoneWithSource({
     contact: props.contactInfo,
     locationPhone: selectedLocation?.phone,
     clientPhone: props.client?.phone_no,
   });
+  const contactPhone = resolvedCallPhone?.phone ?? null;
 
   // Inline contact editing: the tile picks from the same client-scoped contacts
   // the all-fields drawer uses, and quick-add attaches a brand-new one. Editing
@@ -473,6 +492,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             refreshKey={props.timeEntriesRefreshKey}
             onEditEntry={props.onEditTimeEntry}
             onDeleteEntry={props.onDeleteTimeEntry}
+            onOpenSourceComment={props.onOpenSourceComment}
             initialSummary={props.bentoStreams?.timeEntries}
           />
         </Suspense>
@@ -480,8 +500,8 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       </>) : null}
 
       {showBilling ? (
-        <div className="mt-3 pt-3 border-t border-[rgb(var(--color-border-100))]">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1.5">
+        <div className={showTime ? 'mt-line pt-line border-t border-[rgb(var(--color-border-100))]' : ''}>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-fact">
             {t('bento.tiles.billing', 'Billing')}
           </h4>
           <Suspense fallback={<div id={`${id}-billing-loading`} className="animate-pulse bg-[rgb(var(--color-border-100))] h-8 rounded-md" />}>
@@ -514,7 +534,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       title={t('bento.tiles.team', 'Team')}
       icon={<Users className="h-4 w-4" />}
     >
-      <div className="space-y-2 mb-3">
+      <div className="space-y-2">
         {ticket.assigned_team_id && props.team ? (
           <div className="flex items-center gap-2 text-sm" {...withDataAutomationId({ id: `${id}-team-assigned` })}>
             <TeamAvatar
@@ -669,13 +689,13 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                     setContactEditOpen(false);
                   }}
                 >
-                  {t('bento.tiles.save', 'Save')}
+                  {t('common:actions.save')}
                 </Button>
               </div>
             </div>
           </div>
         ) : props.contactInfo || props.client ? (
-          <div className="space-y-1.5 text-sm">
+          <div className="space-y-fact text-sm">
             {props.contactInfo ? (
               <div className="flex items-center gap-2 min-w-0 font-medium">
                 <EntityChip
@@ -690,14 +710,12 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 />
               </div>
             ) : canEditContact ? (
-              <button
+              <CreateButton
                 id={`${id}-contact-add`}
-                type="button"
-                className="font-medium text-[rgb(var(--color-primary-600))] hover:underline text-left"
+                variant="link"
                 onClick={openContactEditor}
-              >
-                {t('bento.tiles.addContact', 'Add contact')}
-              </button>
+                label={t('bento.tiles.addContact', 'Add contact')}
+              />
             ) : (
               <BentoTileEmptyScope><BentoTileEmpty id={`${id}-contact-none`}>{t('bento.tiles.noContactOnTicket', 'No contact on this ticket')}</BentoTileEmpty></BentoTileEmptyScope>
             )}
@@ -723,6 +741,13 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             ) : null}
             {contactPhone ? (
               <div className="text-[rgb(var(--color-text-600))] truncate">
+                {/* Whose number it is, because the contact's direct line and the
+                    client's switchboard are not interchangeable. */}
+                <span id={`${id}-contact-phone-label`} className="mr-1 text-xs text-[rgb(var(--color-text-400))]">
+                  {resolvedCallPhone?.source === 'contact'
+                    ? t('bento.tiles.contactPhone', 'Contact phone')
+                    : t('bento.tiles.clientPhone', 'Client phone')}
+                </span>
                 <CallLink
                   id={`${id}-contact-phone-call`}
                   phoneNumber={contactPhone}
@@ -730,11 +755,23 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 />
               </div>
             ) : null}
+            {props.onChangeContactGroup ? (
+              <TicketContactGroupField
+                id={`${id}-contact-group`}
+                clientId={ticket.client_id}
+                boardId={ticket.board_id}
+                value={ticket.contact_group_id}
+                valueName={ticket.contact_group_name}
+                onChange={props.onChangeContactGroup}
+                loadOptions={listTicketContactGroupOptions}
+                disabled={screenReadOnly || frozenFieldSet.has('contact_group_id')}
+              />
+            ) : null}
             {props.client ? (
-              <div className="pt-1 border-t border-[rgb(var(--color-border-100))]">
+              <div className="!mt-line pt-line border-t border-[rgb(var(--color-border-100))]">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-[rgb(var(--color-text-400))]">{t('bento.tiles.client', 'Client')}</span>{' '}
-                  <span className="min-w-0 font-medium">
+                  <span className="flex min-w-0 font-medium">
                     <EntityChip
                       kind="client"
                       id={props.client.client_id}
@@ -801,7 +838,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                           setClientPickerOpen(false);
                         }}
                       >
-                        {t('bento.tiles.save', 'Save')}
+                        {t('common:actions.save')}
                       </Button>
                     </div>
                   </div>
@@ -812,7 +849,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 layout has always shown, and both decide where the work is done
                 and who is charged for it, so the grid layout shows them too. */}
             {props.client ? (
-              <div className="pt-1 border-t border-[rgb(var(--color-border-100))] space-y-1.5">
+              <div className="!mt-line pt-line border-t border-[rgb(var(--color-border-100))] space-y-fact">
                 <div className="flex items-start gap-2">
                   <span className="text-xs text-[rgb(var(--color-text-400))] shrink-0">
                     {t('properties.location', 'Location')}
@@ -872,7 +909,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                           setLocationPickerOpen(false);
                         }}
                       >
-                        {t('bento.tiles.save', 'Save')}
+                        {t('common:actions.save')}
                       </Button>
                     </div>
                   </div>
@@ -1073,10 +1110,9 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     // match the compact bento tiles.
     <ContentCardVariantProvider variant="bento">
     <div id={id} className="min-w-0">
-      <div className="mb-4">
+      <div className="mb-block">
         <BentoHero
           id={`${id}-hero`}
-          titleRef={props.titleRef}
           ticket={ticket}
           statusOptions={props.statusOptions}
           priorityOptions={props.priorityOptions}
@@ -1142,7 +1178,6 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           { key: 'who', label: t('bento.groups.who', 'People') },
           { key: 'linked', label: t('bento.groups.linked', 'Linked items') },
         ]}
-        breakpoints={{ medium: 760, wide: 1440 }}
         emptyShelfLabel={t('bento.groups.empty', 'Nothing here yet')}
         narrowTabs={{ main: t('bento.board.conversation', 'Conversation'), side: t('bento.board.details', 'Details') }}
         main={
@@ -1155,10 +1190,12 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
               />
             }
           >
+          <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticketId} readOnly={screenReadOnly}>
           <BentoTimelineTile
             id={`${id}-timeline-tile`}
             ticketId={ticketId}
             conversations={props.conversations}
+            externalComments={props.externalComments}
             userMap={props.userMap}
             contactMap={props.contactMap}
             contactFirstName={props.contactInfo?.full_name?.split(' ')[0] ?? null}
@@ -1171,6 +1208,10 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             onNewCommentContentChange={props.onNewCommentContentChange}
             onAddNewComment={props.onAddNewComment}
             statusAfterPostingOptions={props.statusAfterPostingOptions}
+            canLogTimeWithComment={props.canLogTimeWithComment}
+            getSuggestedMinutes={props.getSuggestedMinutes}
+            onOpenTimeEntry={props.onOpenTimeEntry}
+            focusComment={props.focusComment}
             onAddReplyComment={props.onAddReplyComment}
             currentUser={props.currentUser}
             isEditing={props.isEditing}
@@ -1191,6 +1232,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             allowEmailRecipients
             clientId={ticket.client_id ?? null}
           />
+          </TicketConversationNavigator>
           </Suspense>
         }
       />

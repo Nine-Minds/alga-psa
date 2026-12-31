@@ -13,11 +13,12 @@ import {
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
+import { lockProductForDocuments } from '@alga-psa/shared/lib/productDocuments';
 import type { IDocument } from 'server/src/interfaces/document.interface';
 import { ATTACHABLE_ENTITY_TYPES } from '../../schemas/documentAttach';
 import { hasPermission } from '../../../auth/rbac';
 import { hasApiContextPermission } from '../../middleware/apiContextPermission';
-import { projectApiResourceRead } from '../../controllers/authorizationKernel';
+import { projectApiResourceRead, type AuthorizedProjection } from '../../controllers/authorizationKernel';
 import { assertAssetRecordAccess } from '../../controllers/assetReadGuard';
 import { AssetService } from '../AssetService';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
@@ -241,6 +242,37 @@ const ticketAdapter: EntityAdapter = {
   },
 };
 
+/**
+ * The task is readable iff its parent project is (same rule as the project controller).
+ * Denied or suppressed => 404 for the task. Returns the project decision so the task's documents
+ * can be projected under it.
+ */
+export async function authorizeProjectTaskRead(
+  apiRequest: AuthenticatedApiRequest,
+  taskId: string,
+  knex: Knex,
+): Promise<AuthorizedProjection<Record<string, any>>> {
+  const db = tenantDb(knex, apiRequest.context.tenant);
+  const taskQuery = db.table('project_tasks as pt').where({ 'pt.task_id': taskId });
+  db.tenantJoin(taskQuery, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
+  db.tenantJoin(taskQuery, 'projects as p', 'pp.project_id', 'p.project_id');
+  const row = await taskQuery.first<Record<string, any>>('p.*');
+  const projection = row
+    ? await projectApiResourceRead({
+        knex,
+        tenant: apiRequest.context.tenant,
+        user: apiRequest.context.user,
+        apiKeyId: apiRequest.context.apiKeyId,
+        kind: 'project',
+        record: row,
+      })
+    : null;
+  if (!projection) {
+    throw new NotFoundError('Task not found');
+  }
+  return projection;
+}
+
 const projectTaskAdapter: EntityAdapter = {
   entityType: 'project_task',
   rbacResource: 'project',
@@ -249,27 +281,7 @@ const projectTaskAdapter: EntityAdapter = {
   documentOverrides: visibilityOverrides,
   async assertCanAttach(apiRequest, taskId, knex) {
     await assertRbacUpdate(apiRequest, 'project', knex);
-    const db = tenantDb(knex, apiRequest.context.tenant);
-    const taskQuery = db.table('project_tasks as pt').where({ 'pt.task_id': taskId });
-    db.tenantJoin(taskQuery, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
-    db.tenantJoin(taskQuery, 'projects as p', 'pp.project_id', 'p.project_id');
-    const row = await taskQuery.first<Record<string, any>>('p.*');
-    if (!row) {
-      throw new NotFoundError('Task not found');
-    }
-    // The task is readable iff its parent project is (same rule as the project controller).
-    // Gate only (the parent project is not serialized). Denied or suppressed => 404 for the task.
-    const projection = await projectApiResourceRead({
-      knex,
-      tenant: apiRequest.context.tenant,
-      user: apiRequest.context.user,
-      apiKeyId: apiRequest.context.apiKeyId,
-      kind: 'project',
-      record: row,
-    });
-    if (projection === null) {
-      throw new NotFoundError('Task not found');
-    }
+    await authorizeProjectTaskRead(apiRequest, taskId, knex);
   },
   resolveFolder: (knex, tenant, taskId) => firstEntityFolder(knex, tenant, 'project_task', taskId),
 };
@@ -288,11 +300,31 @@ const assetAdapter: EntityAdapter = {
   resolveFolder: (knex, tenant, assetId) => firstEntityFolder(knex, tenant, 'asset', assetId),
 };
 
+/** Products are `service_catalog` rows under the `service` permission. No portal page shows their documents. */
+const productAdapter: EntityAdapter = {
+  entityType: 'product',
+  rbacResource: 'service',
+  productApiPath: '/api/v1/products',
+  async assertCanAttach(apiRequest, productId, knex) {
+    await assertRbacUpdate(apiRequest, 'service', knex);
+    const product = await tenantDb(knex, apiRequest.context.tenant).table('service_catalog')
+      .where({ service_id: productId, item_kind: 'product' })
+      .first('service_id');
+    if (!product) throw new NotFoundError('Product not found');
+  },
+  resolveFolder: (knex, tenant, productId) => firstEntityFolder(knex, tenant, 'product', productId),
+  async inTransaction({ trx, tenant, entityId }) {
+    // The association has no foreign key: refuse it if the product was deleted during the upload.
+    if (!await lockProductForDocuments(trx, tenant, entityId)) throw new NotFoundError('Product not found');
+  },
+};
+
 export const ENTITY_ADAPTERS: Record<AttachableEntityType, EntityAdapter> = {
   ticket: ticketAdapter,
   project_task: projectTaskAdapter,
   client: simpleAdapter('client', 'client', '/api/v1/clients', 'clients', 'client_id', 'Client', 'client', true),
   contact: simpleAdapter('contact', 'contact', '/api/v1/contacts', 'contacts', 'contact_name_id', 'Contact', 'contact'),
   asset: assetAdapter,
+  product: productAdapter,
 };
 

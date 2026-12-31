@@ -26,6 +26,7 @@ async function seedInvoice(opts: {
   status: string;
   taxSource?: string;
   finalized?: boolean;
+  creditApplied?: number;
 }): Promise<string> {
   const invoiceId = uuidv4();
   await db('invoices').insert({
@@ -40,7 +41,7 @@ async function seedInvoice(opts: {
     subtotal: 242374,
     tax: 18784,
     total_amount: 261158,
-    credit_applied: 0,
+    credit_applied: opts.creditApplied ?? 0,
     is_manual: true,
     finalized_at: opts.finalized === false ? null : '2026-10-26T00:00:00Z',
     created_at: db.fn.now(),
@@ -96,6 +97,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!db) return;
+  await db('algapay_attempt_reservations').where({ tenant }).del();
+  await db('algapay_command_outbox').where({ tenant }).del();
+  await db('algapay_invoice_delegations').where({ tenant }).del();
+  await db('algapay_merchant_mappings').where({ tenant }).del();
+  await db('algapay_connections').where({ tenant }).del();
+  await db('invoice_payments').where({ tenant }).del();
   await db('tenant_external_entity_mappings').where({ tenant }).del();
   await db('invoice_charges').where({ tenant }).del();
   await db('invoices').where({ tenant }).del();
@@ -170,5 +177,203 @@ describe('changeInvoiceTaxSourceInternal on finalized invoices', () => {
 
   it('reports a missing invoice', async () => {
     expect(await change(uuidv4(), 'pending_external')).toEqual({ success: false, error: 'Invoice not found' });
+  });
+
+  describe('AlgaPay-delegated finalized invoices', () => {
+    let connectionId: string;
+    let mappingId: string;
+
+    async function ensureDelegationConnection(): Promise<{ connectionId: string; mappingId: string }> {
+      if (!connectionId) {
+        connectionId = uuidv4();
+        mappingId = uuidv4();
+        await db('algapay_connections').insert({
+          tenant,
+          connection_id: connectionId,
+          installation_ref: `inst-${connectionId.slice(0, 8)}`,
+          tenant_ref: `ten-${tenant.slice(0, 8)}`,
+          status: 'ready',
+          health: 'healthy',
+          grants: JSON.stringify({ granted: ['payment_requests:write'] }),
+          capabilities: JSON.stringify({}),
+          created_at: db.fn.now(),
+          updated_at: db.fn.now(),
+        });
+        await db('algapay_merchant_mappings').insert({
+          tenant,
+          connection_id: connectionId,
+          mapping_id: mappingId,
+          merchant_ref: `merch-${mappingId.slice(0, 8)}`,
+          provider: 'algapay',
+          is_default: true,
+          writer_generation: 1,
+          status: 'active',
+          created_at: db.fn.now(),
+          updated_at: db.fn.now(),
+        });
+      }
+      return { connectionId, mappingId };
+    }
+
+    async function seedDelegation(
+      invoiceId: string,
+      opts: {
+        state?: string;
+        effectiveAmountMinor?: number;
+        pendingAmountMinor?: number | null;
+        authorityExpiresAt?: Date;
+      } = {},
+    ): Promise<string> {
+      const conn = await ensureDelegationConnection();
+      const delegationId = uuidv4();
+      await db('algapay_invoice_delegations').insert({
+        tenant,
+        connection_id: conn.connectionId,
+        delegation_id: delegationId,
+        invoice_id: invoiceId,
+        mapping_id: conn.mappingId,
+        merchant_ref: `merch-${conn.mappingId.slice(0, 8)}`,
+        provider: 'algapay',
+        revision: 1,
+        state: opts.state ?? 'open',
+        remote_request_id: `pr_${delegationId.slice(0, 12)}`,
+        authority_expires_at: opts.authorityExpiresAt ?? new Date(Date.now() + 12 * 60 * 60 * 1000),
+        writer_generation: 1,
+        effective_amount_minor: opts.effectiveAmountMinor ?? 261158,
+        pending_amount_minor: opts.pendingAmountMinor ?? null,
+        coordination_state: JSON.stringify({}),
+        created_at: db.fn.now(),
+        updated_at: db.fn.now(),
+      });
+      return delegationId;
+    }
+
+    it('switches internal -> pending_external without enqueuing amend or overwriting pending_amount_minor when credit and partial payment exist', async () => {
+      const invoiceId = await seedInvoice({ status: 'sent', creditApplied: 50000 });
+      await db('invoice_payments').insert({
+        tenant,
+        payment_id: uuidv4(),
+        invoice_id: invoiceId,
+        amount: 30000,
+        payment_method: 'check',
+        payment_date: '2026-10-27',
+        created_at: db.fn.now(),
+      });
+      // Remaining balance is 261158 - 50000 - 30000 = 181158.
+      const delegationId = await seedDelegation(invoiceId, {
+        state: 'open',
+        effectiveAmountMinor: 181158,
+        pendingAmountMinor: null,
+      });
+
+      expect(await change(invoiceId, 'pending_external')).toEqual({ success: true });
+
+      const inv = await invoiceRow(invoiceId);
+      expect(inv.tax_source).toBe('pending_external');
+
+      const outbox = await db('algapay_command_outbox').where({ tenant, delegation_id: delegationId });
+      expect(outbox).toHaveLength(0);
+
+      const delegation = await db('algapay_invoice_delegations')
+        .where({ tenant, delegation_id: delegationId })
+        .first();
+      expect(delegation.pending_amount_minor).toBeNull();
+      expect(Number(delegation.effective_amount_minor)).toBe(181158);
+      expect(delegation.coordination_state?.pending_action ?? null).toBeNull();
+    });
+
+    it('does not mark authority_update_pending when authority is expired on internal -> pending_external switch', async () => {
+      const invoiceId = await seedInvoice({ status: 'sent', creditApplied: 50000 });
+      const delegationId = await seedDelegation(invoiceId, {
+        state: 'expired',
+        effectiveAmountMinor: 211158,
+        pendingAmountMinor: null,
+        authorityExpiresAt: new Date(Date.now() - 60 * 60 * 1000),
+      });
+
+      expect(await change(invoiceId, 'pending_external')).toEqual({ success: true });
+
+      const inv = await invoiceRow(invoiceId);
+      expect(inv.tax_source).toBe('pending_external');
+
+      const outbox = await db('algapay_command_outbox').where({ tenant, delegation_id: delegationId });
+      expect(outbox).toHaveLength(0);
+
+      const delegation = await db('algapay_invoice_delegations')
+        .where({ tenant, delegation_id: delegationId })
+        .first();
+      expect(delegation.pending_amount_minor).toBeNull();
+      expect(delegation.coordination_state?.pending_action ?? null).toBeNull();
+      expect(delegation.coordination_state?.reconciliation_required ?? false).toBe(false);
+    });
+
+    it('blocks internal -> pending_external when delegation has an active attempt reservation or is remotely paid', async () => {
+      const reservedInvoiceId = await seedInvoice({ status: 'sent' });
+      const reservedDelegationId = await seedDelegation(reservedInvoiceId, {
+        state: 'open',
+        effectiveAmountMinor: 261158,
+      });
+      await db('algapay_attempt_reservations').insert({
+        tenant,
+        connection_id: connectionId,
+        reservation_id: uuidv4(),
+        delegation_id: reservedDelegationId,
+        attempt_ref: `att_${reservedDelegationId.slice(0, 8)}`,
+        revision: 1,
+        amount_minor: 261158,
+        currency_code: 'USD',
+        status: 'reserved',
+        expires_at: new Date(Date.now() + 60 * 60 * 1000),
+        created_at: db.fn.now(),
+        updated_at: db.fn.now(),
+      });
+
+      const reservedRes = await change(reservedInvoiceId, 'pending_external');
+      expect(reservedRes).toMatchObject({
+        success: false,
+        error: expect.stringMatching(/active AlgaPay collection attempt/i),
+      });
+      expect((await invoiceRow(reservedInvoiceId)).tax_source).toBe('internal');
+
+      const confirmedInvoiceId = await seedInvoice({ status: 'sent' });
+      const confirmedDelegationId = await seedDelegation(confirmedInvoiceId, {
+        state: 'open',
+        effectiveAmountMinor: 261158,
+      });
+      await db('algapay_attempt_reservations').insert({
+        tenant,
+        connection_id: connectionId,
+        reservation_id: uuidv4(),
+        delegation_id: confirmedDelegationId,
+        attempt_ref: `att_${confirmedDelegationId.slice(0, 8)}`,
+        revision: 1,
+        amount_minor: 261158,
+        currency_code: 'USD',
+        status: 'confirmed',
+        expires_at: new Date(Date.now() + 60 * 60 * 1000),
+        created_at: db.fn.now(),
+        updated_at: db.fn.now(),
+      });
+
+      const confirmedRes = await change(confirmedInvoiceId, 'pending_external');
+      expect(confirmedRes).toMatchObject({
+        success: false,
+        error: expect.stringMatching(/active AlgaPay collection attempt/i),
+      });
+      expect((await invoiceRow(confirmedInvoiceId)).tax_source).toBe('internal');
+
+      const paidInvoiceId = await seedInvoice({ status: 'sent' });
+      await seedDelegation(paidInvoiceId, {
+        state: 'paid',
+        effectiveAmountMinor: 261158,
+      });
+
+      const paidRes = await change(paidInvoiceId, 'pending_external');
+      expect(paidRes).toMatchObject({
+        success: false,
+        error: expect.stringMatching(/already been settled in AlgaPay/i),
+      });
+      expect((await invoiceRow(paidInvoiceId)).tax_source).toBe('internal');
+    });
   });
 });

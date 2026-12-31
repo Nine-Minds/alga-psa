@@ -10,8 +10,8 @@
  *  2. Client-portal recovery works with the global flag unset; the message
  *     carries the set-new-password link, portal=client, and the encoded
  *     portalDomain.
- *  3. The delivered links contain a JWT accepted by the deployed completion
- *     tokenizer (getInfoFromToken) with the normalized email + portal type.
+ *  3. The delivered links carry a PasswordResetService token: stored only as a
+ *     hash, bound to the recipient's tenant and user_id, unused, 1h expiry.
  *  4. Each happy path creates exactly one tenant-scoped email_sending_logs row
  *     with status='sent' for the emulator-backed tenant SMTP provider.
  *  5. Enumeration guards: invalid/unknown/inactive/portal-mismatched requests
@@ -34,11 +34,17 @@
  *     request fans out one email per tenant; MSP slug hints behave the same.
  *     Over the per-email rate limit nothing is sent.
  *
+ *  9. Token lifecycle: a token redeems once; a newer request, a password change
+ *     by any path, or a policy refusal (which leaves it unspent) govern it; a
+ *     token row can only act on a user inside its own tenant; any legacy JWT (ambiguous or not, any signing key) is refused.
+ *
  * The only mocked seams are the application logger (to inspect diagnostics)
  * and the @alga-psa/auth barrel that setup.ts globally replaces; the action is
  * imported through the real @alga-psa/auth/actions source.
  */
 
+import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
@@ -52,8 +58,9 @@ import { recoverPassword } from '@alga-psa/auth/actions';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 
-import { getInfoFromToken } from '../../../../../packages/auth/src/lib/tokenizer';
+import { createToken } from '../../../../../packages/auth/src/lib/tokenizer';
 import { setNewPassword, getAccountInfoFromToken } from '../../../../../packages/auth/src/actions/useRegister';
+import { completePasswordReset } from '../../../../../packages/auth/src/actions/auth-actions/passwordResetActions';
 import { invalidateTenantAuthPolicyCache } from '../../../../../packages/auth/src/lib/authPolicyStore';
 import { buildTenantPortalSlug } from '../../../../../packages/db/src/lib/tenantSlug';
 import {
@@ -101,8 +108,24 @@ function normalizeAddressList(row: any): string[] {
   return [];
 }
 
+function tokenOf(email: CapturedEmail): string {
+  const match = (email.text || email.html || '').match(/token=([^&\s"]+)/);
+  if (!match) throw new Error('No token parameter found in delivered message');
+  return decodeURIComponent(match[1]);
+}
+
 describe('password recovery email provider path (real DB + real SMTP)', () => {
   let db: Knex;
+
+  /** The stored row for a delivered token; the token itself is never stored. */
+  async function tokenRow(token: string) {
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    expect(await db('password_reset_tokens').where({ token_hash: token }).first()).toBeUndefined();
+    const hash = crypto.createHash('sha256').update(token).digest('hex');
+    const row = await db('password_reset_tokens').where({ token_hash: hash }).first();
+    expect(row, 'delivered token has a stored row').toBeTruthy();
+    return row as { tenant: string; user_id: string; email: string; user_type: string; used_at: Date | null; expires_at: Date; created_at: Date };
+  }
   let host: EmulatorHost;
   let controlUrl: string;
   let smtpPort: number;
@@ -334,7 +357,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
     expect(normalizeAddressList(rows[0])).toContain(clientEmail);
   });
 
-  it('mints links whose JWT is accepted by the deployed tokenizer for both portal types', async () => {
+  it('mints hashed, unused, one-hour tokens bound to the recipient for both portal types', async () => {
     process.env.EMAIL_ENABLE = 'false';
 
     await recoverPassword(internalEmail, 'msp');
@@ -343,21 +366,19 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
     const emails = await capturedEmails();
     expect(emails).toHaveLength(2);
 
-    const tokenOf = (email: CapturedEmail): string => {
-      const match = (email.text || email.html || '').match(/token=([^&\s"]+)/);
-      if (!match) throw new Error('No token parameter found in delivered message');
-      return decodeURIComponent(match[1]);
-    };
+    const users = await tenantDb(db, tenantId).table('users').whereIn('email', [internalEmail, clientEmail]);
+    const idOf = (email: string) => users.find((u: { email: string }) => u.email === email).user_id;
 
-    const mspInfo = await getInfoFromToken(tokenOf(emails[0]));
-    expect(mspInfo.errorType).toBeNull();
-    expect(mspInfo.userInfo?.email).toBe(internalEmail);
-    expect(mspInfo.userInfo?.user_type).toBe('internal');
-
-    const clientInfo = await getInfoFromToken(tokenOf(emails[1]));
-    expect(clientInfo.errorType).toBeNull();
-    expect(clientInfo.userInfo?.email).toBe(clientEmail);
-    expect(clientInfo.userInfo?.user_type).toBe('client');
+    for (const [email, address, userType] of [[emails[0], internalEmail, 'internal'], [emails[1], clientEmail, 'client']] as const) {
+      const row = await tokenRow(tokenOf(email));
+      expect(row.tenant).toBe(tenantId);
+      expect(row.user_id).toBe(idOf(address));
+      expect(row.email).toBe(address);
+      expect(row.user_type).toBe(userType);
+      expect(row.used_at).toBeNull();
+      const lifetimeMs = new Date(row.expires_at).getTime() - new Date(row.created_at).getTime();
+      expect(Math.abs(lifetimeMs - 60 * 60 * 1000)).toBeLessThan(60 * 1000);
+    }
   });
 
   it('refuses to send and returns the same success value when no trusted origin is configured', async () => {
@@ -485,12 +506,6 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
       password: string;
     }
 
-    function tokenOf(email: CapturedEmail): string {
-      const match = (email.text || email.html || '').match(/token=([^&\s"]+)/);
-      if (!match) throw new Error('No token parameter found in delivered message');
-      return decodeURIComponent(match[1]);
-    }
-
     async function provisionTenant(name: string, from: string): Promise<string> {
       const tenant = await createTenant(db, name);
       const clientId = uuidv4();
@@ -540,6 +555,37 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
     async function sentTenants(): Promise<string[]> {
       const rows = await db('email_sending_logs').whereIn('tenant', [orgA.tenant, orgB.tenant]).where({ status: 'sent' });
       return rows.map((r: { tenant: string }) => r.tenant);
+    }
+
+    /** Runs `fn` with tenant login policy requiring SSO for internal users. */
+    async function withSsoRequired(tenant: string, fn: () => Promise<void>): Promise<void> {
+      const existing = await tenantDb(db, tenant).table('tenant_settings').where({ tenant }).first();
+      const next = { ...(typeof existing?.settings === 'object' ? existing.settings : {}), sso: { requireSsoForInternalUsers: true } };
+      if (existing) {
+        await tenantDb(db, tenant).table('tenant_settings').where({ tenant }).update({ settings: JSON.stringify(next) });
+      } else {
+        await tenantDb(db, tenant).table('tenant_settings').insert({ tenant, settings: JSON.stringify(next) });
+      }
+      invalidateTenantAuthPolicyCache(tenant);
+      try {
+        await fn();
+      } finally {
+        if (existing) {
+          await tenantDb(db, tenant).table('tenant_settings').where({ tenant }).update({ settings: JSON.stringify(existing.settings) });
+        } else {
+          await tenantDb(db, tenant).table('tenant_settings').where({ tenant }).del();
+        }
+        invalidateTenantAuthPolicyCache(tenant);
+      }
+    }
+
+    /** Requests a reset for `org` through its own portal and returns the delivered token. */
+    async function tokenFor(org: Org): Promise<string> {
+      await host.reset('smtp-sink');
+      expect(await recoverPassword(sharedEmail, 'client', { portalDomain: org.portalDomain })).toEqual(ACCEPTED);
+      const emails = await capturedEmails();
+      expect(emails).toHaveLength(1);
+      return tokenOf(emails[0]);
     }
 
     let orgA: Org;
@@ -592,11 +638,10 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
       expect(emails[0].to).toContain(sharedEmail);
       expect(emails[0].from).toContain(`reset-${org === orgA ? 'a' : 'b'}-`);
       expect(await sentTenants()).toEqual([org.tenant]);
-      const info = await getInfoFromToken(tokenOf(emails[0]));
-      expect(info.errorType).toBeNull();
-      expect(info.userInfo?.tenant).toBe(org.tenant);
-      expect(info.userInfo?.user_id).toBe(org.userId);
-      expect(info.userInfo?.tenant).not.toBe(other.tenant);
+      const row = await tokenRow(tokenOf(emails[0]));
+      expect(row.tenant).toBe(org.tenant);
+      expect(row.user_id).toBe(org.userId);
+      expect(row.tenant).not.toBe(other.tenant);
       expect(emails[0].text).toContain(`portalDomain=${org.portalDomain}`);
       return emails[0];
     }
@@ -656,9 +701,9 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
         for (const org of [orgA, orgB]) {
           const mine = emails.filter((e) => e.text.includes(`portalDomain=${org.portalDomain}`));
           expect(mine).toHaveLength(1);
-          const info = await getInfoFromToken(tokenOf(mine[0]));
-          expect(info.userInfo?.tenant).toBe(org.tenant);
-          expect(info.userInfo?.user_id).toBe(org.userId);
+          const row = await tokenRow(tokenOf(mine[0]));
+          expect(row.tenant).toBe(org.tenant);
+          expect(row.user_id).toBe(org.userId);
         }
       });
 
@@ -669,7 +714,7 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
           const emails = await capturedEmails();
           expect(emails).toHaveLength(1);
           expect(await sentTenants()).toEqual([orgB.tenant]);
-          expect((await getInfoFromToken(tokenOf(emails[0]))).userInfo?.user_id).toBe(orgB.userId);
+          expect((await tokenRow(tokenOf(emails[0]))).user_id).toBe(orgB.userId);
 
           // A hint at the inactive tenant sends nothing: it never falls through to B.
           await host.reset('smtp-sink');
@@ -682,30 +727,13 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
       });
 
       it('an SSO-required internal subject is skipped without suppressing the other tenant', async () => {
-        const settings = tenantDb(db, orgA.tenant).table('tenant_settings');
-        const existing = await settings.where({ tenant: orgA.tenant }).first();
-        const next = { ...(typeof existing?.settings === 'object' ? existing.settings : {}), sso: { requireSsoForInternalUsers: true } };
-        if (existing) {
-          await tenantDb(db, orgA.tenant).table('tenant_settings').where({ tenant: orgA.tenant }).update({ settings: JSON.stringify(next) });
-        } else {
-          await tenantDb(db, orgA.tenant).table('tenant_settings').insert({ tenant: orgA.tenant, settings: JSON.stringify(next) });
-        }
-        invalidateTenantAuthPolicyCache(orgA.tenant);
-        try {
+        await withSsoRequired(orgA.tenant, async () => {
           expect(await recoverPassword(sharedInternalEmail, 'msp')).toEqual(ACCEPTED);
           const emails = await capturedEmails();
           expect(emails).toHaveLength(1);
           expect(await sentTenants()).toEqual([orgB.tenant]);
-          const info = await getInfoFromToken(tokenOf(emails[0]));
-          expect(info.userInfo?.tenant).toBe(orgB.tenant);
-        } finally {
-          if (existing) {
-            await tenantDb(db, orgA.tenant).table('tenant_settings').where({ tenant: orgA.tenant }).update({ settings: JSON.stringify(existing.settings) });
-          } else {
-            await tenantDb(db, orgA.tenant).table('tenant_settings').where({ tenant: orgA.tenant }).del();
-          }
-          invalidateTenantAuthPolicyCache(orgA.tenant);
-        }
+          expect((await tokenRow(tokenOf(emails[0]))).tenant).toBe(orgB.tenant);
+        });
       });
 
       // T006
@@ -728,15 +756,161 @@ describe('password recovery email provider path (real DB + real SMTP)', () => {
         let emails = await capturedEmails();
         expect(emails).toHaveLength(1);
         expect(await sentTenants()).toEqual([orgB.tenant]);
-        const info = await getInfoFromToken(tokenOf(emails[0]));
-        expect(info.userInfo?.tenant).toBe(orgB.tenant);
-        expect(info.userInfo?.user_type).toBe('internal');
+        const row = await tokenRow(tokenOf(emails[0]));
+        expect(row.tenant).toBe(orgB.tenant);
+        expect(row.user_type).toBe('internal');
 
         await host.reset('smtp-sink');
         await db('email_sending_logs').whereIn('tenant', [orgA.tenant, orgB.tenant]).del();
         expect(await recoverPassword(sharedInternalEmail, 'msp', { tenantSlug: 'not-a-slug' })).toEqual(ACCEPTED);
         emails = await capturedEmails();
         expect(emails).toHaveLength(2);
+      });
+
+      // T009
+      it('a token redeems exactly once, through either completion surface', async () => {
+        const token = await tokenFor(orgA);
+        expect(await setNewPassword('First-new-Passw0rd!', token)).toBe(true);
+        const afterFirst = await hashOf(orgA);
+        expect((await tokenRow(token)).used_at).not.toBeNull();
+
+        expect(await setNewPassword('Second-new-Passw0rd!', token)).toBe(false);
+        expect((await completePasswordReset(token, 'Third-new-Passw0rd!')).success).toBe(false);
+        expect(await getAccountInfoFromToken(token, 'client')).toBeNull();
+        expect(await hashOf(orgA)).toBe(afterFirst);
+
+        // completePasswordReset shares the redemption: it also spends a token once.
+        const second = await tokenFor(orgA);
+        expect((await completePasswordReset(second, 'Fourth-new-Passw0rd!')).success).toBe(true);
+        expect(await setNewPassword('Fifth-new-Passw0rd!', second)).toBe(false);
+      });
+
+      // T010
+      it("a token row can only act on a user inside its own tenant", async () => {
+        const token = await tokenFor(orgB);
+        const hash = crypto.createHash('sha256').update(token).digest('hex');
+        // The (tenant, user_id) foreign key makes a row naming another tenant's user unrepresentable.
+        await expect(
+          tenantDb(db, orgB.tenant).table('password_reset_tokens').where({ token_hash: hash }).update({ user_id: orgA.userId })
+        ).rejects.toThrow(/password_reset_tokens_tenant_user_id_foreign/);
+
+        const aBefore = await hashOf(orgA);
+        const bBefore = await hashOf(orgB);
+        expect(await setNewPassword('Only-B-Passw0rd!', token)).toBe(true);
+        expect(await hashOf(orgB)).not.toBe(bBefore);
+        expect(await hashOf(orgA)).toBe(aBefore);
+      });
+
+      // T011
+      it('a newer request, or a password change by any path, kills an outstanding token', async () => {
+        const older = await tokenFor(orgA);
+        const newer = await tokenFor(orgA);
+        expect(await setNewPassword('Older-Passw0rd!', older)).toBe(false);
+
+        // Changed outside the reset flow (profile, admin, invitation...).
+        await tenantDb(db, orgA.tenant).table('users').where({ user_id: orgA.userId }).update({ hashed_password: `changed-${uuidv4()}` });
+        const changed = await hashOf(orgA);
+        expect(await getAccountInfoFromToken(newer, 'client')).toBeNull();
+        expect(await setNewPassword('Newer-Passw0rd!', newer)).toBe(false);
+        expect(await hashOf(orgA)).toBe(changed);
+
+        // Redeeming one token spends the user's other outstanding tokens.
+        await host.reset('smtp-sink');
+        await recoverPassword(sharedEmail, 'client');
+        const [mineA] = (await capturedEmails()).filter((e) => e.text.includes(`portalDomain=${orgA.portalDomain}`));
+        const fresh = tokenOf(mineA);
+        expect(await setNewPassword('Fresh-Passw0rd!', fresh)).toBe(true);
+        const rows = await tenantDb(db, orgA.tenant).table('password_reset_tokens').where({ user_id: orgA.userId, used_at: null });
+        expect(rows).toHaveLength(0);
+      });
+
+      // T012
+      it('a redemption refused by login policy leaves the token unspent', async () => {
+        await host.reset('smtp-sink');
+        expect(await recoverPassword(sharedInternalEmail, 'msp', { tenantSlug: orgA.slug })).toEqual(ACCEPTED);
+        const [email] = await capturedEmails();
+        const token = tokenOf(email);
+
+        await withSsoRequired(orgA.tenant, async () => {
+          expect(await setNewPassword('Blocked-Passw0rd!', token)).toBe(false);
+        });
+        expect((await tokenRow(token)).used_at).toBeNull();
+        expect(await setNewPassword('Allowed-Passw0rd!', token)).toBe(true);
+        expect((await tokenRow(token)).used_at).not.toBeNull();
+      });
+
+      // T013
+      it('a legacy JWT link naming an email held in two tenants is refused', async () => {
+        const legacy = await createToken({ username: '', email: sharedEmail, password: '', clientName: '', user_type: 'client' });
+        const aBefore = await hashOf(orgA);
+        const bBefore = await hashOf(orgB);
+        expect(await getAccountInfoFromToken(legacy, 'client')).toBeNull();
+        expect(await setNewPassword('Legacy-Passw0rd!', legacy)).toBe(false);
+        expect(await hashOf(orgA)).toBe(aBefore);
+        expect(await hashOf(orgB)).toBe(bBefore);
+      });
+
+      // T014
+      it('refuses every JWT, ambiguous or not, and any second redemption of a service token', async () => {
+        // A user held by exactly one tenant: the old unambiguous legacy path.
+        const suffix = uuidv4().slice(0, 8);
+        const soloEmail = `solo-${suffix}@example.com`;
+        const soloTenant = await provisionTenant(`Reset Solo ${suffix}`, `reset-solo-${suffix}@example.com`);
+        const soloHash = `original-hash-solo-${suffix}`;
+        const soloUserId = await createUser(db, soloTenant, {
+          email: soloEmail,
+          username: `client-solo-${suffix}`,
+          first_name: 'Solo',
+          last_name: 'Client',
+          user_type: 'client',
+          hashed_password: soloHash,
+        });
+        const solo: Org = { tenant: soloTenant, userId: soloUserId, firstName: 'Solo', portalDomain: '', slug: '', password: soloHash };
+        const users = [solo, orgA, orgB];
+        const snapshot = async () => Promise.all(users.map(hashOf));
+        const claims = { username: '', email: soloEmail, password: '', clientName: '', user_type: 'client' as const };
+
+        const jwts: Record<string, string> = {
+          'unbound, configured secret': await createToken(claims),
+          'bound, configured secret': await createToken({ ...claims, tenant: soloTenant, user_id: soloUserId }),
+          'unbound, default key': jwt.sign(claims, 'default', { expiresIn: '1h' }),
+          'bound, default key': jwt.sign({ ...claims, tenant: soloTenant, user_id: soloUserId }, 'default', { expiresIn: '1h' }),
+        };
+        const savedKey = process.env.SECRET_KEY;
+        delete process.env.SECRET_KEY;
+        try {
+          jwts['createToken with SECRET_KEY unset'] = await createToken({ ...claims, tenant: soloTenant, user_id: soloUserId });
+        } finally {
+          if (savedKey !== undefined) process.env.SECRET_KEY = savedKey;
+        }
+
+        // (a) + (b)
+        for (const [label, token] of Object.entries(jwts)) {
+          const before = await snapshot();
+          expect(await setNewPassword('Forged-Passw0rd!', token), `setNewPassword: ${label}`).toBe(false);
+          expect((await completePasswordReset(token, 'Forged-Passw0rd!')).success, `completePasswordReset: ${label}`).toBe(false);
+          expect(await getAccountInfoFromToken(token, 'client'), `getAccountInfoFromToken: ${label}`).toBeNull();
+          expect(await snapshot(), `hashes: ${label}`).toEqual(before);
+        }
+
+        // (c) redeem once on each completion surface, then refuse the second redemption
+        const redeemTwice = async (
+          first: (token: string) => Promise<boolean>,
+          newPassword: string
+        ) => {
+          const token = await tokenFor(orgA);
+          expect(await first(token)).toBe(true);
+          const afterFirst = await hashOf(orgA);
+          const othersBefore = [await hashOf(orgB), await hashOf(solo)];
+          expect(await setNewPassword('Replay-One-Passw0rd!', token)).toBe(false);
+          expect((await completePasswordReset(token, 'Replay-Two-Passw0rd!')).success).toBe(false);
+          expect(await getAccountInfoFromToken(token, 'client')).toBeNull();
+          expect(await hashOf(orgA)).toBe(afterFirst);
+          expect([await hashOf(orgB), await hashOf(solo)]).toEqual(othersBefore);
+          return newPassword;
+        };
+        await redeemTwice((t) => setNewPassword('First-Via-Set-Passw0rd!', t), 'set');
+        await redeemTwice(async (t) => (await completePasswordReset(t, 'First-Via-Complete-Passw0rd!')).success, 'complete');
       });
     });
   });

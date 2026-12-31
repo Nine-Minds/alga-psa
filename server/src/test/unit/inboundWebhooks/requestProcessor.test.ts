@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const getConnection = vi.fn();
+const isTenantSuspended = vi.fn();
 const runWithTenant = vi.fn();
 const resolveInboundWebhookTenantSlug = vi.fn();
 const lookupInboundWebhookBySlug = vi.fn();
@@ -56,6 +57,11 @@ class TestInboundWebhookActionError extends Error {
     };
   }
 }
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  isTenantSuspended: (...args: unknown[]) => isTenantSuspended(...args),
+}));
 
 vi.mock('@/lib/db/db', () => ({
   getConnection: (...args: unknown[]) => getConnection(...args),
@@ -195,12 +201,34 @@ describe('inbound webhook request processor', () => {
     lookupInboundWebhookBySlug.mockResolvedValue(activeHmacWebhook());
     getTenantSecret.mockResolvedValue('top-secret');
     checkInboundWebhookRateLimit.mockResolvedValue({ allowed: true });
+    isTenantSuspended.mockResolvedValue(false);
     extractInboundWebhookIdempotencyKey.mockResolvedValue(null);
     findDuplicateInboundDelivery.mockResolvedValue(null);
     createInboundDelivery.mockResolvedValue({ deliveryId: 'delivery-1' });
     updateInboundDeliveryOutcome.mockResolvedValue(undefined);
     captureInboundWebhookSampleIfRequested.mockResolvedValue(undefined);
     dispatchInboundWebhookHandler.mockResolvedValue({ success: true, ticket_id: 'ticket-1' });
+  });
+
+  it('asks the sender to try again later while the tenant is suspended, and keeps and runs nothing', async () => {
+    isTenantSuspended.mockResolvedValue(true);
+    const body = JSON.stringify({ alert: { message: 'Disk full' } });
+    const { processInboundWebhookRequest } = await import('@/lib/inboundWebhooks/requestProcessor');
+    const response = await processInboundWebhookRequest({
+      request: new NextRequest('http://localhost/api/inbound/tenant-slug/rmm-alerts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-signature': `sha256=${hmacSignature('top-secret', body)}` },
+        body,
+      }),
+      tenantSlug: 'tenant-slug',
+      webhookSlug: 'rmm-alerts',
+    });
+
+    expect(isTenantSuspended).toHaveBeenCalledWith(expect.anything(), 'tenant-a');
+    expect(response.status).toBe(503);
+    expect(response.headers.get('retry-after')).toBe('3600');
+    expect(createInboundDelivery).not.toHaveBeenCalled();
+    expect(dispatchInboundWebhookHandler).not.toHaveBeenCalled();
   });
 
   it('T030: accepts a valid HMAC request and returns 200 with delivery_id', async () => {

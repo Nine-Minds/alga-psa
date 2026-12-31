@@ -13,7 +13,7 @@ describe('ticket watch list i18n wiring contract', () => {
     const source = read('./TicketWatchListCard.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
-    expect(source).toContain("t('watchList.title', 'Watch List')");
+    expect(source).toContain("t('watchList.title', 'Watch list')");
     expect(source).toContain("t('watchList.tabs.contact', 'Contact')");
     expect(source).toContain("t('watchList.tabs.internal', 'Internal')");
     expect(source).toContain("t('watchList.tabs.email', 'Email')");
@@ -22,9 +22,9 @@ describe('ticket watch list i18n wiring contract', () => {
     expect(source).toContain("t('watchList.placeholders.selectUserOrTeam', 'Select user or team')");
     expect(source).toContain("t('watchList.placeholders.selectContact', 'Select contact')");
     expect(source).toContain("t('watchList.placeholders.email', 'name@example.com')");
-    expect(source).toContain("t('watchList.addEmail', 'Add Email')");
-    expect(source).toContain("t('watchList.addUser', 'Add User')");
-    expect(source).toContain("t('watchList.addContact', 'Add Contact')");
+    expect(source).toContain("t('watchList.addEmail', 'Add email')");
+    expect(source).toContain("t('watchList.addUser', 'Add user')");
+    expect(source).toContain("t('watchList.addContact', 'Add contact')");
     expect(source).toContain("t('watchList.empty', 'No watchers added.')");
     expect(source).toContain("t('watchList.removeWatcher', 'Remove watcher')");
   });

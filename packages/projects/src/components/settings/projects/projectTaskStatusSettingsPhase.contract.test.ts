@@ -106,7 +106,7 @@ describe('phase-aware project status settings contracts', () => {
     expect(actionsSource).toContain(
       "scoped.tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });"
     );
-    expect(actionsSource).toContain('return bucketProjectStatusRenameImpact(rows, statusId, status.name);');
+    expect(actionsSource).toContain('return bucketProjectStatusRenameImpact(visibleRows, statusId, status.name);');
     // The dead standard_status_id lookup on `statuses` (no such column) is gone.
     expect(actionsSource).not.toContain('status.standard_status_id');
 

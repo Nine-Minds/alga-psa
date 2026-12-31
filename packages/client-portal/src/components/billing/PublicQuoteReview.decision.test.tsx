@@ -46,6 +46,9 @@ function fill() {
   fireEvent.click(document.getElementById('quote-link-agree')!);
 }
 
+// The title row and status badge share the header block above the card body.
+const headerText = () => document.querySelector('h1')!.closest('.border-b')!.textContent;
+
 describe('PublicQuoteReview decision panel', () => {
   it('drives the accept button and download link from the primary color token', () => {
     render(<PublicQuoteReview {...props} />);
@@ -80,7 +83,7 @@ describe('PublicQuoteReview decision panel', () => {
   it('already_decided shows the decision date; changed and invalid show their own states', async () => {
     for (const [resp, id, text] of [
       [{ status: 'already_decided', decision: 'accepted', decidedAt: '2026-10-30' }, 'quote-link-decided', 'This quote was accepted on D(2026-10-30).'],
-      [{ status: 'changed' }, 'quote-link-changed', 'This quote has changed since you opened it. Please contact us.'],
+      [{ status: 'changed' }, 'quote-link-changed', 'This quote has changed since you opened it. Please reload the page to see the updated total.'],
       [{ status: 'invalid_link' }, 'quote-link-invalid', "This link isn't available"],
     ] as const) {
       cleanup();
@@ -130,8 +133,8 @@ describe('PublicQuoteReview decision panel', () => {
     fill();
     fireEvent.click(document.getElementById('quote-link-accept')!);
     await waitFor(() => expect(document.getElementById('quote-link-decided')).toBeTruthy());
-    expect(document.querySelector('h1')!.parentElement!.parentElement!.textContent).toContain('rejected');
-    expect(document.querySelector('h1')!.parentElement!.parentElement!.textContent).not.toContain('sent');
+    expect(headerText()).toContain('rejected');
+    expect(headerText()).not.toContain('sent');
   });
 
   it('badge becomes accepted after a decided accept; a changed result leaves it as sent', async () => {
@@ -140,7 +143,7 @@ describe('PublicQuoteReview decision panel', () => {
     fill();
     fireEvent.click(document.getElementById('quote-link-accept')!);
     await waitFor(() => expect(document.getElementById('quote-link-decided')).toBeTruthy());
-    expect(document.querySelector('h1')!.parentElement!.parentElement!.textContent).toContain('accepted');
+    expect(headerText()).toContain('accepted');
 
     cleanup();
     fetchMock.mockResolvedValue({ json: async () => ({ status: 'changed' }) });
@@ -148,7 +151,7 @@ describe('PublicQuoteReview decision panel', () => {
     fill();
     fireEvent.click(document.getElementById('quote-link-accept')!);
     await waitFor(() => expect(document.getElementById('quote-link-changed')).toBeTruthy());
-    expect(document.querySelector('h1')!.parentElement!.parentElement!.textContent).toContain('sent');
+    expect(headerText()).toContain('sent');
   });
 
   describe('totals after a settled decision', () => {

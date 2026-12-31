@@ -10,7 +10,7 @@
 import { Knex } from 'knex';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { QueryBuilder } from 'server/src/lib/reports/builders/QueryBuilder';
+import { QueryBuilder } from '@alga-psa/reporting/lib/reports/builders/QueryBuilder';
 import {
   ReportDefinition,
   ReportResult,
@@ -21,7 +21,7 @@ import {
   ReportPermissionError,
   FormattingOptions,
   FormattedMetricValue,
-} from 'server/src/lib/reports/core/types';
+} from '@alga-psa/reporting/lib/reports/core/types';
 import {
   BLOCKED_TABLES,
   isTableAllowed,

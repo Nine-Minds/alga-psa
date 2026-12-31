@@ -52,7 +52,7 @@ describe('ClientPortalSettingsPage', () => {
     permsMock.mockResolvedValue({ ...base, hasBillingAccess: true, hasClientReadAccess: true, hasUserManagementAccess: true, hasVisibilityGroupAccess: true });
     render(<ClientPortalSettingsPage />);
     await waitFor(() => screen.getByTestId('tabs'));
-    expect(tabIds()).toEqual(['account', 'client-details', 'user-management', 'visibility-groups']);
+    expect(tabIds()).toEqual(['account', 'client-details', 'user-management', 'contact-groups']);
     expect(screen.getByTestId('tabs').getAttribute('data-active')).toBe('account');
     expect(screen.getByTestId('account').getAttribute('data-plan')).toBe('true');
   });
@@ -65,6 +65,15 @@ describe('ClientPortalSettingsPage', () => {
     expect(tabIds()).toEqual(['client-details']);
     expect(screen.getByTestId('tabs').getAttribute('data-active')).toBe('client-details');
     expect(screen.queryByTestId('account')).toBeNull();
+  });
+
+  it('opens the contact groups tab for its former ?tab=visibility-groups link', async () => {
+    searchMock.tab = 'visibility-groups';
+    permsMock.mockResolvedValue({ ...base, hasClientReadAccess: true, hasVisibilityGroupAccess: true });
+    render(<ClientPortalSettingsPage />);
+    await waitFor(() => screen.getByTestId('tabs'));
+    expect(screen.getByTestId('tabs').getAttribute('data-active')).toBe('contact-groups');
+    expect(screen.getByText('vis-body')).toBeTruthy();
   });
 
   it('non-admin with ?tab=user-management is coerced', async () => {

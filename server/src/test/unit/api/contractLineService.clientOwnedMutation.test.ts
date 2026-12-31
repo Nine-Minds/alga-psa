@@ -54,9 +54,16 @@ vi.mock('@alga-psa/billing/models/contractLineFixedConfig', () => ({
   default: class ContractLineFixedConfig {},
 }));
 
-vi.mock('@alga-psa/billing/services', () => ({
-  ContractLineServiceConfigurationService: class ContractLineServiceConfigurationService {},
-}));
+vi.mock('@alga-psa/billing/services', async () => {
+  const { ContractTemplateLineNotFoundError, ContractTemplateLineValidationError } = await import(
+    '@alga-psa/billing/repositories/contractTemplateLineRepository'
+  );
+  return {
+    ContractLineServiceConfigurationService: class ContractLineServiceConfigurationService {},
+    ContractTemplateLineNotFoundError,
+    ContractTemplateLineValidationError,
+  };
+});
 
 vi.mock('server/src/lib/eventBus/publishers', () => ({
   publishEvent: vi.fn(),
@@ -90,7 +97,7 @@ vi.mock('server/src/lib/repositories/contractLineRepository', () => ({
 }));
 
 function attachmentTransaction(liveContractLineId?: string) {
-  return (table: string) => ({
+  return Object.assign((table: string) => ({
     where: (column: string, id: string) => ({
       select: async () => [],
       async first() {
@@ -103,12 +110,67 @@ function attachmentTransaction(liveContractLineId?: string) {
         return undefined;
       },
     }),
-  });
+  }), { raw: vi.fn() });
+}
+
+/** Adds the billing lock and an unrestricted client scope check to an assignment's table fake. */
+function assignmentTransaction(tables: (table: string) => any) {
+  return Object.assign((table: string) => {
+    if (table === 'contracts') return { where: () => ({ first: async () => undefined }) };
+    const builder = tables(table);
+    return table === 'client_contracts' ? Object.assign(builder, { select: async () => [] }) : builder;
+  }, { raw: vi.fn() });
 }
 
 describe('ContractLineService client-owned mutation paths', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('waits for the tenant billing lock before adding a service through REST', async () => {
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    const trx = Object.assign(vi.fn(() => ({
+      where: vi.fn().mockReturnThis(),
+      first: vi.fn().mockResolvedValue({ contract_id: null }),
+    })), { raw: vi.fn().mockRejectedValue(new Error('billing lock timeout')) });
+    withTransaction.mockImplementation(async (_db, callback) => callback(trx));
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
+
+    await expect(service.addServiceToPlan('line-1', { service_id: 'svc-1' } as any, {
+      tenant: 'tenant-1', userId: 'user-1',
+    })).rejects.toThrow('billing lock timeout');
+    expect(trx.raw).toHaveBeenCalledWith(expect.stringContaining('pg_advisory_xact_lock'), ['tenant-1']);
+    expect(trx).not.toHaveBeenCalled();
+  });
+
+  it.each(['update', 'updatePlan', 'upsertFixedPlanConfig', 'setPlanActivation'] as const)(
+    'waits for the billing lock before %s reads or writes a live line',
+    async method => {
+      const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+      const service = new ContractLineService();
+      const trx = Object.assign(vi.fn(), { raw: vi.fn().mockRejectedValue(new Error('billing lock timeout')) });
+      withTransaction.mockImplementation(async (_db, callback) => callback(trx));
+      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
+
+      await expect(service[method]('line-1', {} as any, { tenant: 'tenant-1', userId: 'user-1' } as any))
+        .rejects.toThrow('billing lock timeout');
+      expect(trx.raw).toHaveBeenCalledWith(expect.stringContaining('pg_advisory_xact_lock'), ['tenant-1']);
+      expect(trx).not.toHaveBeenCalled();
+    },
+  );
+
+  it('waits for the billing lock before attaching or detaching a line', async () => {
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    const context = { tenant: 'tenant-1', userId: 'user-1' } as any;
+    const trx = Object.assign(vi.fn(), { raw: vi.fn().mockRejectedValue(new Error('billing lock timeout')) });
+    withTransaction.mockImplementation(async (_db, callback) => callback(trx));
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
+
+    await expect(service.addContractLine('contract-1', 'line-1', undefined, context)).rejects.toThrow('billing lock timeout');
+    await expect(service.removeContractLine('contract-1', 'line-1', context)).rejects.toThrow('billing lock timeout');
+    expect(trx).not.toHaveBeenCalled();
   });
 
   it('T044: attaches a template-only line to a client-owned contract and returns the cloned line', async () => {
@@ -150,9 +212,11 @@ describe('ContractLineService client-owned mutation paths', () => {
       'template-line-1',
       149.5,
       // No divergent-frequency resolution: this copy does not need one.
+      undefined,
+      // No billing profile named: the line keeps following its contract.
       undefined
     );
-    expect(result).toEqual(mapping);
+    expect(result).toEqual({ ...mapping, billing_profile_id: null });
     expect(syncLinePeriods).toHaveBeenCalledExactlyOnceWith(trx, {
       tenant: 'tenant-1', contractLineId: mapping.contract_line_id, sourceRunPrefix: 'api_contract_line_attach',
     });
@@ -216,10 +280,23 @@ describe('ContractLineService client-owned mutation paths', () => {
             return builder;
           },
           async first() {
-            return { client_id: 'client-1' };
+            return { contract_id: 'contract-1', is_active: true, owner_client_id: 'client-1' };
           },
         };
 
+        return builder;
+      }
+
+      // The removal rule: assignments of the contract, then invoiced periods and bucket usage of the line.
+      // After it, the line's unbilled periods and scheduled prepaid block are retired.
+      if ([
+        'client_contracts', 'contract_line_service_configuration', 'invoice_charge_details', 'bucket_usage as bu',
+        'recurring_service_periods', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
+      ].includes(table)) {
+        const builder: any = { first: async () => undefined, pluck: async () => [], update: async () => 0 };
+        for (const method of ['join', 'where', 'whereNot', 'whereIn', 'whereNotIn', 'whereNotNull', 'orderBy', 'count', 'forUpdate', 'clone']) {
+          builder[method] = () => builder;
+        }
         return builder;
       }
 
@@ -227,6 +304,10 @@ describe('ContractLineService client-owned mutation paths', () => {
         const builder = {
           where() {
             return builder;
+          },
+          // The client-scope check: a line without a contract has no client to authorize.
+          async first() {
+            return undefined;
           },
           async update(payload: Record<string, unknown>) {
             updatePayload = payload;
@@ -240,6 +321,7 @@ describe('ContractLineService client-owned mutation paths', () => {
       throw new Error(`Unexpected table ${table}`);
     }) as any;
 
+    trx.raw = vi.fn().mockResolvedValue(undefined);
     withTransaction.mockImplementation(async (receivedKnex, callback) => {
       expect(receivedKnex).toBe(knex);
       return callback(trx);
@@ -250,13 +332,13 @@ describe('ContractLineService client-owned mutation paths', () => {
     const context = { tenant: 'tenant-1', userId: 'user-1' } as any;
 
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
-    const validateSafeUnassignment = vi
-      .spyOn(service as any, 'validateSafeUnassignment')
-      .mockResolvedValue(undefined);
 
     await service.unassignPlanFromClient('live-line-1', context);
 
-    expect(validateSafeUnassignment).toHaveBeenCalledWith('live-line-1', 'client-1', context, trx);
+    expect(observedTables).toEqual(expect.arrayContaining([
+      'invoice_charge_details', 'bucket_usage as bu', 'recurring_service_periods', 'contract_line_block_issuances',
+    ]));
+    expect(observedTables).not.toContain('invoices');
     expect(updatePayload).toMatchObject({ is_active: false });
     expect(observedTables).not.toContain('client_contract_lines');
   });
@@ -416,7 +498,7 @@ describe('ContractLineService client-owned mutation paths', () => {
 
     withTransaction.mockImplementation(async (receivedKnex, callback) => {
       expect(receivedKnex).toBe(knex);
-      return callback(trx);
+      return callback(assignmentTransaction(trx));
     });
 
     const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
@@ -501,24 +583,14 @@ describe('ContractLineService client-owned mutation paths', () => {
       // The copy reads the owning client's billing cycle: a client-cadence line
       // bills once per client period, so the template frequency has to agree
       // with it (monthly here, as the template line states).
-      if (table === 'contracts as ct') {
-        const builder = {
-          where() {
-            return builder;
-          },
-          async first() {
-            return { billing_cycle: 'monthly' };
-          },
-        };
-        return builder;
-      }
 
       throw new Error(`Unexpected table ${table}`);
     }) as any;
 
+    const assignmentTrx = assignmentTransaction(trx);
     withTransaction.mockImplementation(async (receivedKnex, callback) => {
       expect(receivedKnex).toBe(knex);
-      return callback(trx);
+      return callback(assignmentTrx);
     });
 
     const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
@@ -562,7 +634,7 @@ describe('ContractLineService client-owned mutation paths', () => {
 
     expect(response.client_contract_line_id).toBe('new-line-1');
     expect(cloneTemplateContractLine).toHaveBeenCalledWith(
-      trx,
+      assignmentTrx,
       expect.objectContaining({
         templateContractId: 'template-contract-1',
         templateContractLineId: 'template-line-1',
@@ -607,24 +679,13 @@ describe('ContractLineService client-owned mutation paths', () => {
 
       // The cadence policy reads the destination cycle before copying the
       // hourly terms, just as it does in the fixed-line case above.
-      if (table === 'contracts as ct') {
-        const builder = {
-          where() {
-            return builder;
-          },
-          async first() {
-            return { billing_cycle: 'monthly' };
-          },
-        };
-        return builder;
-      }
 
       throw new Error(`Unexpected table ${table}`);
     }) as any;
 
     withTransaction.mockImplementation(async (receivedKnex, callback) => {
       expect(receivedKnex).toBe(knex);
-      return callback(trx);
+      return callback(assignmentTransaction(trx));
     });
 
     const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
@@ -673,5 +734,120 @@ describe('ContractLineService client-owned mutation paths', () => {
 
     expect(inserted).toHaveLength(1);
     expect(inserted[0]).toMatchObject({ minimum_billable_time: 0, round_up_to_nearest: 0 });
+  });
+
+  it('T011c: assignPlanToClient resolves template lines without triggering assertNotContractTemplateLine while getById still blocks them', async () => {
+    const knex = ((table: string) => {
+      if (table === 'contract_template_lines') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return {
+              template_id: 'template-contract-1',
+              template_line_id: 'template-line-1',
+            };
+          },
+        };
+        return builder;
+      }
+
+      throw new Error(`Unexpected root knex table ${table}`);
+    }) as any;
+
+    const trx = ((table: string) => {
+      if (table === 'contract_template_lines') {
+        throw new Error('assignPlanToClient must not invoke assertNotContractTemplateLine');
+      }
+
+      if (table === 'client_contracts') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return {
+              template_contract_id: 'template-contract-1',
+              contract_id: 'live-contract-1',
+            };
+          },
+        };
+        return builder;
+      }
+
+      if (table === 'contract_lines') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return {
+              contract_line_id: 'template-line-1',
+              contract_line_name: 'Template Line',
+              description: 'Template description',
+              billing_frequency: 'monthly',
+              contract_line_type: 'Fixed',
+              service_category: 'managed-services',
+              billing_timing: 'arrears',
+              cadence_owner: 'client',
+              custom_rate: 175,
+              display_order: 0,
+              enable_proration: false,
+              enable_overtime: false,
+              overtime_rate: null,
+              overtime_threshold: null,
+              enable_after_hours_rate: false,
+              after_hours_multiplier: null,
+            };
+          },
+          insert() {
+            return builder;
+          },
+          async returning() {
+            return [{ contract_line_id: 'new-line-1', contract_id: 'live-contract-1' }];
+          },
+        };
+        return builder;
+      }
+
+
+      throw new Error(`Unexpected table ${table}`);
+    }) as any;
+
+    withTransaction.mockImplementation(async (receivedKnex, callback) => {
+      expect(receivedKnex).toBe(knex);
+      return callback(assignmentTransaction(trx));
+    });
+
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    const context = { tenant: 'tenant-1', userId: 'user-1' } as any;
+
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
+    vi.spyOn(service as any, 'validateClientExists').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'validateNoOverlappingAssignments').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'generateClientPlanLinks').mockReturnValue([]);
+
+    const response = await service.assignPlanToClient(
+      {
+        client_contract_id: 'client-contract-1',
+        client_id: 'client-1',
+        contract_line_id: 'template-line-1',
+        start_date: '2026-03-20',
+        end_date: null,
+        custom_rate: null,
+      } as any,
+      context,
+    );
+
+    expect(response.client_contract_line_id).toBe('new-line-1');
+
+    await expect(service.getById('template-line-1', context)).rejects.toMatchObject({
+      statusCode: 409,
+      details: {
+        code: 'CONTRACT_TEMPLATE_LINE_USE_TEMPLATE_ENDPOINT',
+      },
+    });
   });
 });

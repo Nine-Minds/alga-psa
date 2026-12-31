@@ -13,11 +13,11 @@ describe('tenant table manifest scope', () => {
     }
   });
 
-  it('lists the metadata-less entries explicitly (17)', () => {
+  it('lists the 15 entries that declare scope only in the manifest', () => {
     const declared = TENANT_TABLE_MANIFEST
       .filter(e => e.deletion !== 'excluded' && !tenantTableMetadata[e.table])
       .map(e => e.table);
-    expect(declared).toHaveLength(17);
+    expect(declared).toHaveLength(15);
     for (const table of declared) {
       expect(TENANT_TABLE_MANIFEST.find(e => e.table === table)?.scope).toEqual({ scope: 'tenant' });
     }

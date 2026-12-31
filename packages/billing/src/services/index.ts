@@ -33,6 +33,7 @@ export {
   PDFGenerationService,
   createPDFGenerationService,
   publishGeneratedDocumentsToClient,
+  publishGeneratedDocumentsToClientWithDb,
   type StoredPdfResult,
 } from './pdfGenerationService';
 export {
@@ -45,6 +46,17 @@ export {
   finalizeLinkAcceptedQuote,
   type FinalizeLinkAcceptedQuoteResult,
 } from './quoteAcceptanceFinalizationService';
+export {
+  notifyMspOfQuoteDecision,
+  QUOTE_DECISION_NOTIFICATION_LEDGER,
+  type QuoteDecisionNotificationInput,
+} from './quoteDecisionNotificationService';
+export {
+  enqueueQuoteDecisionMspNotification,
+  QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+  type QuoteDecisionMspNotificationJobData,
+} from './quoteDecisionNotificationJob';
+export { generatePendingQuoteImagePreviews, loadQuoteLineThumbnails } from './quoteLineImageService';
 export { loadQuoteAcceptance, type QuoteAcceptanceDetails } from '../lib/quoteAcceptance';
 export {
   buildQuoteConversionPreview,
@@ -57,7 +69,14 @@ export {
   type QuoteToInvoiceConversionResult,
   type QuoteToSalesOrderConversionResult,
 } from './quoteConversionService';
-export { ContractLineServiceConfigurationService } from './contractLineServiceConfigurationService';
+export {
+  ContractLineServiceConfigurationService,
+  MidPeriodTrueUpError,
+  RecurringUnitRevisionError,
+  isRecurringUnitRevisionError,
+  type MidPeriodTrueUpRequest,
+  type UpdateConfigurationResult,
+} from './contractLineServiceConfigurationService';
 export { ClientContractServiceConfigurationService } from './clientContractServiceConfigurationService';
 export {
   computeEntryAmounts,
@@ -172,6 +191,8 @@ export {
 export {
   computePublicQuoteFingerprint,
   fingerprintPublicQuoteView,
+  loadPublicQuoteContent,
+  loadPublicQuoteImages,
   loadPublicQuoteView,
   projectPublicQuote,
   projectPublicQuoteItems,
@@ -180,6 +201,7 @@ export {
   PUBLIC_QUOTE_FIELDS,
   PUBLIC_QUOTE_ITEM_FIELDS,
   type PublicQuote,
+  type PublicQuoteContent,
   type PublicQuoteItem,
   type PublicQuoteLocation,
   type PublicQuoteView,
@@ -215,3 +237,29 @@ export {
   type CommittedQuoteLinkDecision,
   type QuoteLinkDecisionHooks,
 } from './quoteLinkDecisionService';
+
+export {
+  ContractTemplateLineNotFoundError,
+  ContractTemplateLineValidationError,
+  fetchContractTemplates,
+  fetchContractTemplateById,
+  fetchContractTemplateLines,
+  fetchContractTemplateLineById,
+  updateContractTemplateLineInTransaction,
+  type ContractTemplateRecord,
+  type ContractTemplateWithLines,
+  type CanonicalContractTemplateLine,
+  type ListContractTemplatesOptions,
+  type UpdateContractTemplateLineInput,
+  type UpdateContractTemplateLineResult,
+} from '../repositories/contractTemplateLineRepository';
+
+// Stamped receipt for an accepted asset checkout (S33 F036; S39 reuses it for portal acceptance).
+export {
+  storeCheckoutAcceptanceReceipt,
+  buildCheckoutAcceptanceReceiptHtml,
+  type StoreReceiptResult,
+} from './checkoutAcceptanceReceiptService';
+
+// Quotes already ordered in an outside quoting tool: accept, convert, win the opportunity.
+export * from './orderedQuoteImport';

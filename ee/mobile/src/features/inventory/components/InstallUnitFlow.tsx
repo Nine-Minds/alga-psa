@@ -108,8 +108,9 @@ export function InstallUnitFlow({
       const product = result.data.data.find((item) => item.service_id === unit.service_id);
       if (!product) return;
       const price = product.prices?.[0];
-      const rate = price?.rate ?? product.default_rate ?? 0;
-      setRateInput(((rate || 0) / 100).toFixed(2));
+      const rate = price?.rate ?? product.default_rate;
+      // No catalog price: leave the rate empty, so the technician has to enter one.
+      setRateInput(rate == null ? "" : (rate / 100).toFixed(2));
       if (price?.currency_code) setCurrency(price.currency_code);
     })();
     return () => {

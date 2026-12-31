@@ -3,7 +3,8 @@ import {
   QuoteAccessLinks,
   fingerprintPublicQuoteView,
   getCurrentQuoteAgreement,
-  loadPublicQuoteView,
+  loadPublicQuoteContent,
+  loadPublicQuoteImages,
   recordQuoteViewedViaEmailLink,
   resolveQuoteRecipientLocale,
 } from '@alga-psa/billing/services';
@@ -43,14 +44,12 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
   // Allow-listed projection: nothing MSP-only can reach the client bundle.
   // Branding is sanitized and edition-scoped by the action; it is fetched here
   // so every tenant-resolved branch can paint the portal tokens.
-  const [view, branding] = await Promise.all([
-    loadPublicQuoteView(knex, tenant, resolved.quote.quote_id),
+  const [content, branding] = await Promise.all([
+    loadPublicQuoteContent(knex, tenant, resolved.quote.quote_id),
     getTenantBrandingByTenantId(tenant).catch(() => null),
   ]);
 
-  // Mirrors server/src/lib/auth/portalBranding.tsx. Inlined rather than
-  // importing that module because it pulls in the @alga-psa/tenancy/actions
-  // barrel this route otherwise avoids.
+  // Mirrors server/src/lib/auth/portalBranding.tsx.
   const brandingStyles = branding?.computedStyles || generateBrandingStyles(branding);
   const brandingStyle = brandingStyles ? (
     <style
@@ -59,7 +58,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
     />
   ) : null;
 
-  if (!view) {
+  if (!content) {
     return (
       <>
         {brandingStyle}
@@ -67,6 +66,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
       </>
     );
   }
+  const { view } = content;
 
   // View telemetry: ok only, debounced per (link, minute). Never blocks the page.
   try {
@@ -80,7 +80,10 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
   }
 
   const { locale } = reader;
-  const resources = await loadPublicQuoteResources(locale);
+  const [resources, images] = await Promise.all([
+    loadPublicQuoteResources(locale),
+    loadPublicQuoteImages(knex, tenant, content),
+  ]);
 
   const status = view.quote.status;
   const decidedNotice = readOnly
@@ -98,6 +101,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
         quote={view.quote}
         items={view.items}
         locations={view.locations}
+        images={images}
         locale={locale}
         resources={resources}
         branding={{
@@ -107,7 +111,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
         pdfHref={`/api/quote/${token}/pdf`}
         decidedNotice={decidedNotice}
         token={token}
-        quoteFingerprint={fingerprintPublicQuoteView(view)}
+        quoteFingerprint={fingerprintPublicQuoteView(view, content.imageFiles)}
         agreement={getCurrentQuoteAgreement()}
       />
     </>

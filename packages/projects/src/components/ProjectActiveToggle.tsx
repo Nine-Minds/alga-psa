@@ -34,7 +34,7 @@ export default function ProjectActiveToggle({ projectId, initialIsInactive }: Pr
       }
       setIsInactive(updatedProject.is_inactive);
     } catch (error) {
-      handleError(error, t('projectEdit.updateError', 'Failed to update project status'));
+      handleError(error, t('projectEdit.updateError', 'Failed to update project'));
     }
   };
 

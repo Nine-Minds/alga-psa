@@ -71,6 +71,12 @@ describe('co-managed quote failures', () => {
     await expect(previewCoManagedSeatsAction(1)).resolves.toEqual({ kind: 'blocked', reason: 'customer_unverified' });
   });
 
+  it('refuses a purchase for an unverified billing customer as data, without ownership details', async () => {
+    mocks.purchase.mockRejectedValue(new StripeOwnershipError('no_candidates', 'tenant', ['cus_private'], 'internal detail'));
+    await expect(purchaseCoManagedSeatsAction({ quantity: 1, operationId: 'operation' }))
+      .resolves.toEqual({ kind: 'blocked', reason: 'customer_unverified', publishableKey: null });
+  });
+
   it('reports a missing current Pro subscription', async () => {
     mocks.preview.mockRejectedValue(new CoManagedPurchaseBlockedError('no_current_pro'));
     await expect(previewCoManagedSeatsAction(1)).resolves.toEqual({ kind: 'blocked', reason: 'no_current_pro' });

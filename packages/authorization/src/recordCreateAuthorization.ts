@@ -57,7 +57,7 @@ export interface ClientOwnedReference {
   id: string | null | undefined;
 }
 
-const ALLOWED: AuthorizationMutationDecision = Object.freeze({ allowed: true, reasons: [] });
+const ALLOWED: AuthorizationMutationDecision = Object.freeze({ allowed: true, redactedFields: [], reasons: [] });
 
 export async function authorizeRecordCreate(
   conn: Knex | Knex.Transaction,

@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import type { IDocument, UpdateDocumentContentInput } from '@alga-psa/types';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Text } from '@radix-ui/themes';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -24,7 +25,7 @@ interface DocumentFormProps {
 
 const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
     const { t } = useTranslation('features/documents');
-    const { register, handleSubmit, formState: { errors } } = useForm<DocumentFormData>();
+    const { register, control, handleSubmit, formState: { errors } } = useForm<DocumentFormData>();
     const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
 
     // Same messages feed both the inline field errors and the summary alert.
@@ -74,57 +75,57 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                 </Alert>
             )}
             <div>
-                <Text as="label" size="2" weight="medium" className="block mb-2">
-                    {t('form.fields.documentName', { defaultValue: 'Document Name *' })}
-                </Text>
+                <label className="text-sm font-medium block mb-2">
+                    {t('form.fields.documentName', { defaultValue: 'Document name *' })}
+                </label>
                 <Input
                     id="document-name-input"
                     {...register('document_name', { required: requiredMessages.documentName })}
                     className={hasAttemptedSubmit && errors.document_name ? 'border-red-500' : ''}
                 />
                 {errors.document_name && (
-                    <Text as="p" size="1" color="red" className="mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
                         {errors.document_name.message}
-                    </Text>
+                    </p>
                 )}
             </div>
 
             <div>
-                <Text as="label" size="2" weight="medium" className="block mb-2">
-                    {t('form.fields.documentType', { defaultValue: 'Document Type *' })}
-                </Text>
+                <label className="text-sm font-medium block mb-2">
+                    {t('form.fields.documentType', { defaultValue: 'Document type *' })}
+                </label>
                 <Input
                     id="document-type-input"
                     {...register('type_id', { required: requiredMessages.documentType })}
                     className={hasAttemptedSubmit && errors.type_id ? 'border-red-500' : ''}
                 />
                 {errors.type_id && (
-                    <Text as="p" size="1" color="red" className="mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
                         {errors.type_id.message}
-                    </Text>
+                    </p>
                 )}
             </div>
 
             <div>
-                <Text as="label" size="2" weight="medium" className="block mb-2">
+                <label className="text-sm font-medium block mb-2">
                     {t('form.fields.userId', { defaultValue: 'User ID *' })}
-                </Text>
+                </label>
                 <Input
                     id="user-id-input"
                     {...register('user_id', { required: requiredMessages.userId })}
                     className={hasAttemptedSubmit && errors.user_id ? 'border-red-500' : ''}
                 />
                 {errors.user_id && (
-                    <Text as="p" size="1" color="red" className="mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
                         {errors.user_id.message}
-                    </Text>
+                    </p>
                 )}
             </div>
 
             <div>
-                <Text as="label" size="2" weight="medium" className="block mb-2">
-                    {t('form.fields.contactNameId', { defaultValue: 'Contact Name ID' })}
-                </Text>
+                <label className="text-sm font-medium block mb-2">
+                    {t('form.fields.contactNameId', { defaultValue: 'Contact name ID' })}
+                </label>
                 <Input
                     id="contact-name-id-input"
                     {...register('contact_name_id')}
@@ -132,9 +133,9 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
             </div>
 
             <div>
-                <Text as="label" size="2" weight="medium" className="block mb-2">
+                <label className="text-sm font-medium block mb-2">
                     {t('form.fields.clientId', { defaultValue: 'Client ID' })}
-                </Text>
+                </label>
                 <Input
                     id="client-id-input"
                     {...register('client_id')}
@@ -142,9 +143,9 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
             </div>
 
             <div>
-                <Text as="label" size="2" weight="medium" className="block mb-2">
+                <label className="text-sm font-medium block mb-2">
                     {t('form.fields.ticketId', { defaultValue: 'Ticket ID' })}
-                </Text>
+                </label>
                 <Input
                     id="ticket-id-input"
                     {...register('ticket_id')}
@@ -152,26 +153,35 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
             </div>
 
             <div>
-                <Text as="label" size="2" weight="medium" className="block mb-2">
-                    {t('form.fields.orderNumber', { defaultValue: 'Order Number *' })}
-                </Text>
-                <Input
-                    id="order-number-input"
-                    type="number"
-                    {...register('order_number', { required: requiredMessages.orderNumber })}
-                    className={hasAttemptedSubmit && errors.order_number ? 'border-red-500' : ''}
+                <label className="text-sm font-medium block mb-2">
+                    {t('form.fields.orderNumber', { defaultValue: 'Order number *' })}
+                </label>
+                <Controller
+                    control={control}
+                    name="order_number"
+                    rules={{ required: requiredMessages.orderNumber }}
+                    render={({ field }) => (
+                        <NumericInput
+                            id="order-number-input"
+                            maxDecimals={0}
+                            {...field}
+                            value={textToNumber(String(field.value ?? ''))}
+                            onChange={(value) => field.onChange(numberToText(value))}
+                            className={hasAttemptedSubmit && errors.order_number ? 'border-red-500' : ''}
+                        />
+                    )}
                 />
                 {errors.order_number && (
-                    <Text as="p" size="1" color="red" className="mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
                         {errors.order_number.message}
-                    </Text>
+                    </p>
                 )}
             </div>
 
             <div>
-                <Text as="label" size="2" weight="medium" className="block mb-2">
+                <label className="text-sm font-medium block mb-2">
                     {t('form.fields.content', { defaultValue: 'Content *' })}
-                </Text>
+                </label>
                 <TextArea
                     id="content-textarea"
                     {...register('content', { required: requiredMessages.content })}
@@ -179,9 +189,9 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     className={hasAttemptedSubmit && errors.content ? 'border-red-500' : ''}
                 />
                 {errors.content && (
-                    <Text as="p" size="1" color="red" className="mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
                         {errors.content.message}
-                    </Text>
+                    </p>
                 )}
             </div>
 
@@ -191,7 +201,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     type="submit" 
                     className={`w-full ${errors.document_name || errors.type_id || errors.user_id || errors.order_number || errors.content ? 'opacity-50' : ''}`}
                 >
-                    {t('form.submit', { defaultValue: 'Create Document' })}
+                    {t('form.submit', { defaultValue: 'Create document' })}
                 </Button>
             </div>
         </form>

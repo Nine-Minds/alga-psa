@@ -5,8 +5,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-MIGRATIONS_TARGET="/tmp/alga-migrations"
-SEEDS_TARGET="/tmp/alga-seeds"
+MIGRATIONS_TARGET="${MIGRATIONS_TARGET:-/tmp/alga-migrations}"
+SEEDS_TARGET="${SEEDS_TARGET:-/tmp/alga-seeds}"
 
 echo "Merging CE and EE migrations and seeds..."
 
@@ -23,6 +23,14 @@ fi
 if [ -d "$REPO_ROOT/ee/server/migrations" ]; then
     echo "Overlaying EE migrations..."
     cp -r "$REPO_ROOT/ee/server/migrations/"* "$MIGRATIONS_TARGET/" 2>/dev/null || true
+fi
+
+# The target is outside the checkout, so the catalog loader finds the Enterprise
+# permission entries only in ./contributions.
+if [ -d "$REPO_ROOT/ee/server/permission-catalog" ] && [ -d "$MIGRATIONS_TARGET/utils/permissions" ]; then
+    echo "Adding Enterprise permission catalog..."
+    mkdir -p "$MIGRATIONS_TARGET/utils/permissions/contributions"
+    cp "$REPO_ROOT/ee/server/permission-catalog/"*.cjs "$MIGRATIONS_TARGET/utils/permissions/contributions/"
 fi
 
 # Merge seeds: CE first, then EE overwrites

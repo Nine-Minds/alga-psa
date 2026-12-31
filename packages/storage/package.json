@@ -15,6 +15,10 @@
       "import": "./dist/fileUploadTransaction.mjs",
       "types": "./src/fileUploadTransaction.ts"
     },
+    "./productArtifacts": {
+      "import": "./dist/productArtifacts.mjs",
+      "types": "./src/productArtifacts.ts"
+    },
     "./StorageService": {
       "import": "./dist/StorageService.mjs",
       "types": "./src/StorageService.ts"

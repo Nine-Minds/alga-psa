@@ -31,6 +31,7 @@ export async function getInvoicePreviewAction(
     remainingAmount: number;
   };
   error?: string;
+  errorCode?: string;
 }> {
   logger.warn('[CE] getInvoicePreviewAction called but Stripe integration is EE-only');
   return {
@@ -82,6 +83,7 @@ export async function getAddLicensesPreviewAction(
     trialEnd: string | null;
   };
   error?: string;
+  errorCode?: string;
 }> {
   logger.warn('[CE] getAddLicensesPreviewAction called but Stripe integration is EE-only');
   return {
@@ -188,29 +190,6 @@ export async function createCustomerPortalSessionAction(): Promise<{
  */
 export async function cancelSubscriptionAction(): Promise<ICancelSubscriptionResponse> {
   logger.warn('[CE] cancelSubscriptionAction called but Stripe integration is EE-only');
-  return {
-    success: false,
-    error: 'This feature is only available in Enterprise Edition',
-  };
-}
-
-/**
- * CE Stub - Not available in Community Edition
- */
-export async function reduceLicenseCount(
-  _tenantId: string,
-  _newQuantity: number,
-): Promise<{
-  success: boolean;
-  data?: {
-    scheduledChange: boolean;
-    effectiveDate: string;
-    currentQuantity: number;
-    newQuantity: number;
-  };
-  error?: string;
-}> {
-  logger.warn('[CE] reduceLicenseCount called but Stripe integration is EE-only');
   return {
     success: false,
     error: 'This feature is only available in Enterprise Edition',

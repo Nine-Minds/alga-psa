@@ -27,6 +27,8 @@ export const QUOTE_ACTIVITY_TYPES = {
   signerConfirmationFailed: 'signer_confirmation_failed',
   /** The draft invoice a quote was converted to was deleted; the link was released. */
   convertedInvoiceDeleted: 'converted_invoice_deleted',
+  /** Written by shared/lib/quotes when a quote is sent or accepted before a picture was ready. */
+  imagesLeftOut: 'images_left_out',
 } as const;
 
 export type QuoteActivityType = (typeof QUOTE_ACTIVITY_TYPES)[keyof typeof QUOTE_ACTIVITY_TYPES];

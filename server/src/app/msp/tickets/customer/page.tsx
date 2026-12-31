@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import {
-  parseTicketListPresentation,
   parseTicketListScope,
   isQualifiedTicketListScope,
 } from '@alga-psa/tickets/lib';
@@ -11,7 +10,7 @@ import CustomerTicketsUnavailable from '@/components/co-managed/CustomerTicketsU
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.coManagement.customerTickets.title', { defaultValue: 'Customer Tickets' }) };
+  return { title: t('msp.coManagement.customerTickets.title', { defaultValue: 'Customer tickets' }) };
 }
 
 type CustomerTicketsPageProps = {
@@ -34,20 +33,12 @@ export default async function CustomerTicketsPage({ searchParams }: CustomerTick
     }),
   ).toString();
   const parsed = parseTicketListScope(search);
-  const scope = isQualifiedTicketListScope(parsed)
-    ? parsed
-    : { kind: 'qualified' as const, view: 'working' as const, workspace: 'all' as const };
-  const presentation = parseTicketListPresentation(search);
+  const view = isQualifiedTicketListScope(parsed) ? parsed.view : 'working';
 
   return (
     <div id="customer-tickets-page-container" className="bg-[rgb(var(--color-app-ground))]">
       <CoManagedFeatureBoundary mode="serves" fallback={<CustomerTicketsUnavailable />}>
-        <QualifiedTicketList
-          key={search}
-          scope={scope}
-          presentation={presentation}
-          idPrefix="customer-tickets"
-        />
+        <QualifiedTicketList view={view} idPrefix="customer-tickets" />
       </CoManagedFeatureBoundary>
     </div>
   );
