@@ -2909,6 +2909,7 @@
         "saved_views": "Relatórios personalizados e visualizações salvas",
         "report_schedules": "Relatórios agendados",
         "report_runs": "Registro de execuções passadas de relatórios",
+        "tax_provider_records": "Registros do serviço externo de cálculo de impostos",
         "email_setup": "Modelos de e-mail e regras de e-mail recebido",
         "email_senders": "Endereços de remetente de e-mail e seu roteamento",
         "notification_settings": "Configurações de notificação",
@@ -2929,7 +2930,8 @@
         "extensions": "Uma extensão é instalada separadamente em cada espaço de trabalho, e seus dados pertencem a essa instalação.",
         "monitoring_alerts": "Os alertas e suas regras pertencem a uma conexão de monitoramento, que é criada novamente em cada espaço de trabalho. As janelas de manutenção apenas silenciam esses alertas.",
         "email_senders": "Um endereço é verificado para um único espaço de trabalho, e o roteamento depende dos endereços verificados.",
-        "report_runs": "Ele registra apenas execuções passadas."
+        "report_runs": "Ele registra apenas execuções passadas.",
+        "tax_provider_records": "Eles descrevem documentos da conta de origem no serviço, e repeti-los em outro lugar poderia confirmar ou anular esses documentos."
       },
       "uncarriedDetails": {
         "notes": "notas",

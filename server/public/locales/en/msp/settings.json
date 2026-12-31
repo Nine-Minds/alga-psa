@@ -2909,6 +2909,7 @@
         "saved_views": "Custom reports and saved views",
         "report_schedules": "Scheduled reports",
         "report_runs": "Log of past report runs",
+        "tax_provider_records": "Records of the external tax calculation service",
         "email_setup": "Email templates and inbound email rules",
         "email_senders": "Email sender addresses and their routing",
         "notification_settings": "Notification settings",
@@ -2929,7 +2930,8 @@
         "extensions": "An extension is installed in each workspace separately, and its data belongs to that installation.",
         "monitoring_alerts": "Alerts and their rules belong to a monitoring connection, which is made again in each workspace. Maintenance windows only silence these alerts.",
         "email_senders": "An address is verified for one workspace, and the routing depends on the verified addresses.",
-        "report_runs": "It only records past runs."
+        "report_runs": "It only records past runs.",
+        "tax_provider_records": "They describe documents in the source account with the service, and repeating them elsewhere could commit or void those documents."
       },
       "uncarriedDetails": {
         "notes": "notes",

@@ -2915,6 +2915,7 @@
         "saved_views": "Raporty niestandardowe i zapisane widoki",
         "report_schedules": "Zaplanowane raporty",
         "report_runs": "Dziennik wcześniejszych uruchomień raportów",
+        "tax_provider_records": "Rekordy zewnętrznej usługi obliczania podatków",
         "email_setup": "Szablony wiadomości e-mail i reguły poczty przychodzącej",
         "email_senders": "Adresy nadawców e-mail i ich routing",
         "notification_settings": "Ustawienia powiadomień",
@@ -2935,7 +2936,8 @@
         "extensions": "Rozszerzenie instaluje się osobno w każdym obszarze roboczym, a jego dane należą do tej instalacji.",
         "monitoring_alerts": "Alerty i ich reguły należą do połączenia monitorującego, które w każdym obszarze roboczym tworzy się od nowa. Okna serwisowe jedynie wyciszają te alerty.",
         "email_senders": "Adres jest weryfikowany dla jednego obszaru roboczego, a routing zależy od zweryfikowanych adresów.",
-        "report_runs": "Zapisuje tylko wcześniejsze uruchomienia."
+        "report_runs": "Zapisuje tylko wcześniejsze uruchomienia.",
+        "tax_provider_records": "Opisują dokumenty na koncie źródłowym w tej usłudze, a powtórzenie ich w innym miejscu mogłoby zatwierdzić lub unieważnić te dokumenty."
       },
       "uncarriedDetails": {
         "notes": "notatki",
