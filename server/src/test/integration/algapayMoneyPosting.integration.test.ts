@@ -1075,6 +1075,109 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     30_000,
   );
 
+  it.each(['both acknowledged', 'one lost', 'one lost with exact transaction'] as const)(
+    'T019 overlapping financial candidates require both outcomes (%s)',
+    async path => {
+      const f = await adjustmentFixture(50000, 10000, 'refund', true);
+      const other = await f.submitAdjustment();
+      const second = () => f.cashCommands().where({ command_id: other.command.command_id });
+      const first = await f.commandQuery().first();
+      const later = new Date('2099-01-01');
+      await second().update({ next_attempt_at: later });
+      const lost = path !== 'both acknowledged';
+      if (lost) await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
+      expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId))
+        .toMatchObject(lost ? { retried: 1 } : { succeeded: 1 });
+      await f.commandQuery().update({ next_attempt_at: later });
+      await second().update({ next_attempt_at: host.clock.now() });
+      expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+      const refund = await f.providerRefund();
+      const { payload } = await second().first();
+      const otherRefund = {
+        ...refund, refund_id: payload.remote_refund_id, transaction_id: payload.remote_transaction_id,
+        allocation_id: payload.remote_allocation_id,
+      };
+      const observation = lost ? {
+        ...refund, request_id: 'wrong_request',
+        transaction_id: path === 'one lost' ? 'wrong_transaction' : refund.transaction_id,
+      } : { ...refund, allocation_id: otherRefund.allocation_id };
+      expect(await f.deliver(observation)).toMatchObject({ status: 'quarantined' });
+      const reviews = refundIdentityReviews(f);
+      const [before] = await reviews();
+      expect(before).toMatchObject({ status: 'open', history: [{ metadata: {
+        refund_scope_commands: expect.arrayContaining([first.command_id, other.command.command_id]),
+        acknowledgment_replay_commands: lost ? [first.command_id] : [],
+      } }] });
+      expect(before.history[0].metadata.refund_scope_commands).toHaveLength(2);
+      const inspect = () => db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId));
+      await expect(inspect()).rejects.toThrow('Reconcile the conflicting AlgaPay refund identity');
+      expect(await f.payments()).toEqual([f.source]);
+      await recordRecoveryEvidence(f, `overlapping financial candidates ${path}`, 'quarantined');
+      if (lost) {
+        const posts = refundRequests.length;
+        await f.commandQuery().update({ next_attempt_at: host.clock.now() });
+        expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+        expect(refundRequests.slice(posts)).toEqual([refundRequests[0]]);
+        expect(await reviews()).toEqual([before]);
+        expect(await f.payments()).toEqual([f.source]);
+      }
+
+      const ordered = path === 'one lost' ? [otherRefund, refund] : [refund, otherRefund];
+      const confirm = async (confirmed: Refund) => {
+        host.clock.advance(10);
+        expect(await f.deliver(confirmed)).toMatchObject({ status: 'applied' });
+      };
+      await confirm(ordered[0]);
+      const partial = await reviews();
+      expect(partial).toMatchObject([{ discrepancy_id: before.discrepancy_id, status: 'open', history: [
+        ...before.history, { action: 'refund_observation_verified', metadata: {
+          command_id: path === 'one lost' ? other.command.command_id : first.command_id,
+          detection_indexes: [], candidate_detection_indexes: [0],
+        } },
+      ] }]);
+      expect(await f.payments()).toHaveLength(2);
+      await expect(inspect()).rejects.toThrow('Reconcile the conflicting AlgaPay refund identity');
+      await confirm(ordered[0]);
+      expect(await reviews()).toEqual(partial);
+      await recordRecoveryEvidence(f, `overlapping financial candidates ${path}`, 'only one candidate verified');
+
+      await confirm(ordered[1]);
+      const complete = await reviews();
+      expect(complete).toMatchObject([{ discrepancy_id: before.discrepancy_id, status: 'resolved', history: [
+        ...partial[0].history, { action: 'refund_identity_verified' },
+      ] }]);
+      host.clock.advance(10);
+      const { snapshot, apply } = failedRefundSnapshot(f, refund);
+      const reversals = ordered.map(confirmed => ({
+        ...failedRefundSnapshot(f, confirmed).snapshot.reversals[0], status: 'succeeded', reversal_id: confirmed.refund_id,
+      }));
+      await apply({ ...snapshot, reversals });
+      for (const confirmed of ordered) await confirm(confirmed);
+      expect(await reviews()).toEqual(complete);
+      for (const attempt of [f.attempt, other.attempt]) {
+        const effects = await f.ledger.effects().findMany({ attempt_id: attempt.attempt_id });
+        expect(effects.map(effect => [effect.effect_kind, Number(effect.amount_minor)]).sort()).toEqual([
+          ['cash_reversal', 10000], ['consumed_adjustment', 10000],
+        ]);
+      }
+      expect((await f.payments()).map(row => Number(row.amount)).sort((a, b) => a - b)).toEqual([-10000, -10000, 50000]);
+      await expectBalances(f, 30000, 20000, 0);
+      const quote = await db.transaction(trx => quoteAlgaPayAdjustmentForInput(trx, f.tenant, {
+        source: { invoiceId: f.invoiceId, connectionId: f.connectionId, paymentId: f.source.payment_id,
+          allocationId: f.sourceAllocation.allocation_id },
+        mode: 'refund', gross: 30000, cash: 30000, futureCredit: 0, reason: 'Synthetic requote',
+        selection: { kind: 'lines', lines: [{ lineId: f.itemId, kind: 'gross', gross: 30000 }] },
+      }, refund.currency));
+      expect(quote).toMatchObject({ kind: 'quoted', quote: {
+        capacity: { maximumGross: 30000, invoice: { reversed: 20000, reserved: 0 } },
+        current: { amountDue: 0, availableFutureCredit: 0 },
+      } });
+      expect(refundRequests).toHaveLength(lost ? 4 : 3);
+      await recordRecoveryEvidence(f, `overlapping financial candidates ${path}`, 'both verified and quote restored');
+    },
+    30_000,
+  );
+
   it('T019 repair replays a lost acknowledgment after one conflicting success', async () => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const independent = await adjustmentFixture(50000, 10000, 'refund', true, f);

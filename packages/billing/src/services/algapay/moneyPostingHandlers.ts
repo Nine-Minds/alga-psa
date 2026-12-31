@@ -59,7 +59,7 @@ import { ALGAPAY_PROVIDER } from './types';
 import {
   CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_ENTITLEMENT_ALREADY_PAID,
   REFUND_IDENTITY_PREFIX, REFUND_IDENTITY_VERIFIED, REFUND_OBSERVATION_VERIFIED, activeRefundIdentityDetections,
-  refundAcknowledgmentReplayCandidates, refundIdentityDedupeKey, refundIdentityDiscrepancies, refundScopeDedupeKey,
+  refundIdentityDedupeKey, refundIdentityDiscrepancies, refundScopeDedupeKey,
 } from './adjustmentRefundConflict';
 import { correlateAdjustmentRefund, findConflictingRefundScopes, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
@@ -554,6 +554,19 @@ async function resolveVerifiedRefundIdentity(
     }
   }
 
+  // An exact reversal can exclude definitively failed predecessors of the
+  // same entitlement. It cannot exclude another leg that may have paid.
+  const predecessors = match.attempt.attempt_number > 1 && sourceReviews.some(row => row.dedupe_key === refundKey)
+    ? await algapayAdjustmentTables(ctx.trx, ctx.tenant).attempts().findMany({
+      adjustment_id: match.attempt.adjustment_id, leg_id: match.attempt.leg_id,
+    })
+    : [];
+  const failedPredecessorCommands = new Set(predecessors.filter(attempt =>
+    attempt.attempt_number < match.attempt.attempt_number && attempt.state === 'failed' &&
+    attempt.failure_code === 'refund_failed' && attempt.resolved_at &&
+    attempt.outcome_evidence?.status === 'failed' && !attempt.outcome_evidence.contradictory_success,
+  ).map(attempt => attempt.command_id));
+
   for (const discrepancy of sourceReviews) {
     if (snapshot?.conflictingRefunds.has(discrepancy.dedupe_key)) continue;
     await verify(discrepancy, metadata => {
@@ -564,8 +577,6 @@ async function resolveVerifiedRefundIdentity(
           (!metadata.refund_bound_command || metadata.refund_bound_command === commandId);
       }
       if (!commandIds.includes(commandId)) return false;
-      const replay = refundAcknowledgmentReplayCandidates(metadata);
-      const exact = discrepancy.dedupe_key === refundKey && replay.length === 1 && replay[0] === commandId;
       const observed = metadata.refund_financial_anchors;
       const matchesObservedAnchor = Array.isArray(observed) ? observed.some(anchor => anchors.includes(anchor)) :
         [[metadata.observed_transaction_id, evidence.transactionId], [metadata.observed_allocation_id, evidence.allocationId],
@@ -573,20 +584,21 @@ async function resolveVerifiedRefundIdentity(
           observedId === verifiedId && observedId !== '[REDACTED]');
       const accountedElsewhere = typeof metadata.refund_observation_id === 'string' &&
         previouslyAccounted.has(metadata.refund_observation_id);
-      if (replay.length > 1) {
-        return { candidates: commandIds, accountsObservation: matchesObservedAnchor || accountedElsewhere };
-      }
-      if (evidence.status === 'succeeded') {
-        // If another settlement already accounted for the observation, proof
-        // of this candidate's outcome establishes that no uncertainty remains here.
-        return exact || (commandIds.length === 1 && (accountedElsewhere || matchesObservedAnchor)) ||
-          // Paired pre-ack reviews from before observation anchors were stored.
-          (discrepancy.dedupe_key === refundKey && !Array.isArray(observed));
-      }
-      return (exact ? [commandId] : commandIds).every(candidateId => {
+      const exact = discrepancy.dedupe_key === refundKey &&
+        (discrepancy.transaction_id === evidence.transactionId ||
+          (discrepancy.transaction_id === null && matchesObservedAnchor));
+      const candidates = exact ? commandIds.filter(id => !failedPredecessorCommands.has(id)) : commandIds;
+      const accountsObservation = exact || matchesObservedAnchor || accountedElsewhere;
+      if (evidence.status === 'failed' && candidates.every(candidateId => {
         const key = snapshot!.matchedFailures.get(candidateId);
         return key !== undefined && !snapshot!.conflictingRefunds.has(key);
-      });
+      })) return true;
+      if (candidates.length > 1) {
+        return { candidates, accountsObservation };
+      }
+      if (evidence.status === 'failed') return false;
+      // Older paired reviews did not store the observed financial anchors.
+      return accountsObservation || (discrepancy.dedupe_key === refundKey && !Array.isArray(observed));
     }, true);
   }
 
