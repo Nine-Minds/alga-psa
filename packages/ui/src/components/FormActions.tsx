@@ -27,7 +27,9 @@ export interface FormActionsProps extends AutomationProps {
   /** Id of a form elsewhere on the page, for a button outside it. */
   form?: string;
   size?: 'default' | 'sm';
-  /** Extra buttons, placed before Cancel: "Save as draft", "Delete". */
+  /** Other ways to finish the form, at the far left: "Save as draft", "Save and open", "Delete". */
+  extra?: React.ReactNode;
+  /** The old place of extra buttons, right before Cancel. New screens use `extra`. */
   children?: React.ReactNode;
   /** Spacing and placement only; the look belongs to the control. */
   className?: string;
@@ -46,6 +48,7 @@ export function FormActions({
   onSave,
   form,
   size = 'default',
+  extra,
   children,
   className,
 }: FormActionsProps) {
@@ -53,6 +56,7 @@ export function FormActions({
 
   return (
     <div className={cn('flex flex-wrap justify-end gap-2', className)} data-form-actions>
+      {extra ? <div className="mr-auto flex flex-wrap gap-2">{extra}</div> : null}
       {children}
       {onCancel ? (
         <Button id={cancelId} variant="outline" size={size} disabled={isSaving} onClick={onCancel}>

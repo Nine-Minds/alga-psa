@@ -9,6 +9,7 @@ import { ChevronDown, Search } from 'lucide-react';
 import { AutomationProps, ButtonComponent, ContainerComponent } from '../ui-reflection/types';
 import { Input } from './Input';
 import { Button } from './Button';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
 import { CommonActions } from '../ui-reflection/actionBuilders';
@@ -92,7 +93,7 @@ const UserPicker = ({
   'data-automation-type': dataAutomationType = 'user-picker'
 }: UserPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
-  const resolvedUnassignedLabel = unassignedLabel ?? t('pickers.notAssigned');
+  const resolvedUnassignedLabel = unassignedLabel ?? t('pickers.notAssigned', 'Not assigned');
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [dropdownPosition, setDropdownPosition] = useState<'bottom' | 'top'>('bottom');
@@ -140,7 +141,7 @@ const UserPicker = ({
   // Calculate selected user name for display
   const selectedUserName = currentUser
     ? `${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim() || t('pickers.unnamedUser')
-    : placeholder ?? t('pickers.notAssigned');
+    : placeholder ?? t('pickers.notAssigned', 'Not assigned');
 
   // Register the main container first, then the trigger button
   // Try to register as a child of client-details if we're in that context
@@ -157,6 +158,8 @@ const UserPicker = ({
     label: `${label} - ${selectedUserName}`,
     disabled
   }, [CommonActions.click()]);
+  const triggerId = id || pickerProps['data-automation-id'] || 'user-picker-button';
+  const field = useFormFieldButton(triggerId);
 
   // Update metadata when picker state changes
   useEffect(() => {
@@ -452,7 +455,7 @@ const UserPicker = ({
       className={cn('relative inline-block align-top max-w-full', buttonWidth === 'full' ? 'w-full min-w-0' : size !== 'xs' && 'min-w-[150px]', className)}
       ref={containerRef}
     >
-      {label && labelStyle !== 'none' && (
+      {label && labelStyle !== 'none' && !field.inField && (
         <h5 className={`mb-1 ${
           labelStyle === 'bold' ? 'font-bold' :
           labelStyle === 'medium' ? 'font-medium' :
@@ -464,7 +467,8 @@ const UserPicker = ({
       <Button
         {...pickerProps}
         ref={buttonRef}
-        id={id || pickerProps['data-automation-id'] || 'user-picker-button'}
+        id={triggerId}
+        {...field.aria}
         type="button"
         onClick={toggleDropdown}
         disabled={disabled}
@@ -495,9 +499,8 @@ const UserPicker = ({
       </Button>
 
       {/* Dropdown - Using portal to escape overflow:hidden containers */}
-      {isOpen && typeof document !== 'undefined' && createPortal(
-        dropdownContent,
-        document.body
+      {isOpen && typeof document !== 'undefined' && (
+        <FormFieldBoundary>{createPortal(dropdownContent, document.body)}</FormFieldBoundary>
       )}
     </div>
   );

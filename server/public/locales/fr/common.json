@@ -1573,7 +1573,11 @@
     "showingOfTotal": "Affichage de {{shown}} sur {{total}} — saisissez pour affiner",
     "selected": "Sélectionné",
     "selectedOption": "{{label}} sélectionné",
-    "useCustomValue": "Utiliser \"{{value}}\""
+    "useCustomValue": "Utiliser \"{{value}}\"",
+    "attention_one": "{{count}} champ à corriger",
+    "attention_many": "{{count}} champs à corriger",
+    "attention_other": "{{count}} champs à corriger",
+    "helpFor": "Aide pour {{label}}"
   },
   "pickers": {
     "addNewClient": "Nouveau client",
