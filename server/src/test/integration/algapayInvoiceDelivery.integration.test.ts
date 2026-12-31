@@ -1239,6 +1239,89 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     expect(testRuntime.sentEmails).toHaveLength(owner === 'psa' ? 1 : 0);
   }, 60_000);
 
+  it.each([
+    ['create', 'single'], ['processing', 'single'], ['create', 'mixed'], ['processing', 'mixed'],
+  ] as const)('keeps an acknowledged scheduled retry Sent after a PDF %s write fails in a %s job', async (write, batch) => {
+    const tenant = await createTenant(db, `Scheduled acknowledgement ${write} ${batch}`);
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    const { connectionId } = await connectTenant(tenant);
+    const invoice = await seedDraftInvoice(tenant, { billingEmail: 'acknowledged@example.test' });
+    const delegation = await finalizeAndPublish(tenant, connectionId, invoice.invoiceId);
+    await expect(sendInvoiceEmailAction([invoice.invoiceId])).resolves.toMatchObject({ successCount: 1 });
+    expect(await db('algapay_delivery_records').where({ tenant, delegation_id: delegation.delegation_id }).first())
+      .toMatchObject({ owner: 'psa', status: 'sent', acknowledged_at: expect.any(Date) });
+
+    const otherInvoices = [];
+    if (batch === 'mixed') {
+      const next = await seedDraftInvoice(tenant, { billingEmail: 'next@example.test' });
+      await finalizeAndPublish(tenant, connectionId, next.invoiceId);
+      const voided = await seedDraftInvoice(tenant);
+      await db('invoices').where({ tenant, invoice_id: voided.invoiceId }).update({ status: 'cancelled' });
+      otherInvoices.push({ ...next, status: 'sent' }, { ...voided, status: 'failed' });
+    }
+
+    const job = buildJobData(tenant, userId, [invoice.invoiceId, ...otherInvoices.map(({ invoiceId }) => invoiceId)]);
+    const jobRow = () => db('jobs').where({ tenant, job_id: job.jobServiceId }).first();
+    await db('jobs').insert({ tenant, job_id: job.jobServiceId, type: 'invoice_email', status: 'pending', user_id: userId });
+    const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
+    const service = new JobService({} as ConstructorParameters<typeof JobService>[0]);
+    const jobModule = await import('server/src/services/job.service');
+    const create = vi.mocked(jobModule.JobService.create);
+
+    const fault = new Error('Injected initial PDF progress write outage');
+    const injectFault = vi.fn(() => { throw fault; });
+    if (write === 'create') {
+      const createDetail = service.createJobDetail.bind(service);
+      vi.spyOn(service, 'createJobDetail').mockImplementation(async (...args) => {
+        if (args[1] === job.steps[0].stepName && injectFault.mock.calls.length === 0) injectFault();
+        return createDetail(...args);
+      });
+    } else {
+      const updateDetail = service.updateJobDetailRecord.bind(service);
+      vi.spyOn(service, 'updateJobDetailRecord').mockImplementation(async (...args) => {
+        const [, status, metadata] = args;
+        if (status === 'processing' && metadata?.invoiceId === invoice.invoiceId &&
+            typeof metadata.details === 'string' && metadata.details.startsWith('Generating PDF for Invoice #') &&
+            injectFault.mock.calls.length === 0) injectFault();
+        return updateDetail(...args);
+      });
+    }
+
+    const sent = { invoiceId: invoice.invoiceId, invoiceNumber: invoice.invoiceNumber, status: 'sent' };
+    const expectedSummary = {
+      successCount: batch === 'mixed' ? 2 : 1,
+      failureCount: batch === 'mixed' ? 1 : 0,
+      pendingCount: 0, uncertainCount: 0, suppressedCount: 0,
+      results: [
+        sent,
+        ...otherInvoices.map(({ invoiceId, invoiceNumber, status }) => ({ invoiceId, invoiceNumber, status })),
+      ],
+    };
+    const expectedDeliveries = [invoice.invoiceId, ...otherInvoices.filter(({ status }) => status === 'sent').map(({ invoiceId }) => invoiceId)];
+    expect(testRuntime.sendEmailBehavior).toHaveBeenCalledTimes(1);
+    for (const recovering of [false, true]) {
+      create.mockResolvedValueOnce(service);
+      const summary = await InvoiceEmailHandler.handle('acknowledged-early-progress', job);
+      expect(injectFault).toHaveBeenCalledTimes(1);
+      const persisted = await jobRow();
+      expect(persisted.status).toBe('completed');
+      for (const result of [summary, persisted.metadata.deliverySummary]) {
+        expect(result).toMatchObject(expectedSummary);
+        // The acknowledged row carries only the Sent result and an optional progress warning.
+        expect(result.results[0]).toEqual(recovering ? sent : { ...sent, progressRecordingFailed: true });
+      }
+      expect(testRuntime.sendEmailBehavior).toHaveBeenCalledTimes(expectedDeliveries.length);
+      expect(testRuntime.sentEmails.map(({ entityId }) => entityId)).toEqual(expectedDeliveries);
+    }
+    expect(await service.getJobDetails(job.jobServiceId, db)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ stepName: job.steps[0].stepName, status: 'completed' }),
+      expect.objectContaining({ stepName: job.steps[1].stepName, status: 'completed', metadata: expect.objectContaining({ deliveryOutcome: 'sent' }) }),
+    ]));
+  }, 60_000);
+
   it('T003 lost remote acknowledgement recovery (zero duplicates), retry vs explicit resend, owner pinning, and inbound bounce/delay events', async () => {
     const tenant = await createTenant(db, `T003 Fault ${randomUUID().slice(0, 6)}`);
     const userId = await seedTenantUser(tenant);

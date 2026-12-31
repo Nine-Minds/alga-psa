@@ -279,7 +279,7 @@ export class InvoiceEmailHandler {
           }
 
           let localDeliveryDeferred = false;
-          let localDeliveryAcknowledged = false;
+          let acknowledgedRetryOutcome: typeof transportOutcome;
           let localDeliveryRecord: AlgapayDeliveryRecordRow | null = null;
           if (
             activeDeliveryPlan &&
@@ -303,13 +303,16 @@ export class InvoiceEmailHandler {
             });
             localDeliveryRecord = prepared.record;
             localDeliveryDeferred = Boolean(prepared.resendDeferred || isQueuedLocalInvoiceDelivery(prepared.record));
-            localDeliveryAcknowledged = isAlreadyAcknowledgedDeliveryRetry(prepared);
+            if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
+              acknowledgedRetryOutcome = { invoiceId, invoiceNumber, ...mapInvoiceDeliveryOutcome({ success: true }) };
+              transportOutcome = acknowledgedRetryOutcome;
+            }
           }
 
           const operationId = localDeliveryRecord
             ? `algapay:${localDeliveryRecord.send_reference}`
             : jobOperationId;
-          if (!localDeliveryAcknowledged && await recordReplay(operationId, localDeliveryDeferred)) continue;
+          if (!acknowledgedRetryOutcome && await recordReplay(operationId, localDeliveryDeferred)) continue;
           if (localDeliveryDeferred) {
             results.push({ invoiceId, invoiceNumber, ...mapInvoiceDeliveryOutcome({ success: false, queued: true }) });
             continue;
@@ -556,8 +559,7 @@ export class InvoiceEmailHandler {
           );
 
           // Idempotent retry of an already-acknowledged local send: skip duplicate email.
-          if (localDeliveryRecord && localDeliveryAcknowledged) {
-            transportOutcome = { invoiceId, invoiceNumber, ...mapInvoiceDeliveryOutcome({ success: true }) };
+          if (localDeliveryRecord && acknowledgedRetryOutcome) {
             await jobService.updateJobDetailRecord(pdfDetailId, 'completed', {
               invoiceId, details: `Using the previously acknowledged PDF for Invoice #${invoiceNumber}`,
             });
@@ -598,7 +600,7 @@ export class InvoiceEmailHandler {
                 ...emailCompleteDetails,
               },
             });
-            results.push(transportOutcome);
+            results.push(acknowledgedRetryOutcome);
             continue;
           }
           {
