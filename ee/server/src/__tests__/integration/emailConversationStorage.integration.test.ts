@@ -58,7 +58,7 @@ vi.mock('@alga-psa/db', async (load) => ({
   getAdminConnection: async () => harness.admin,
 }));
 vi.mock('@alga-psa/storage/StorageProviderFactory', async (load) => ({
-  ...await load<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
+  ...await load() as typeof import('@alga-psa/storage/StorageProviderFactory'),
   StorageProviderFactory: { createProvider: async () => ({
     download: async (key: string) => {
       const body = harness.sources.get(key);
