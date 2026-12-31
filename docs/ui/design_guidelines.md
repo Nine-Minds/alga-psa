@@ -662,7 +662,6 @@ takes the labels from `common:actions.*`.
   id="tax-rate-dialog"
   mode={taxRate ? 'edit' : 'create'}
   isSaving={isSaving}
-  saveDisabled={!name.trim()}
   onCancel={onClose}
 />
 ```
@@ -672,10 +671,11 @@ takes the labels from `common:actions.*`.
 | `mode` | `create` reads "Save", `edit` reads "Save changes". |
 | `id` | Gives the buttons the ids `${id}-cancel` and `${id}-save`. `cancelId` and `saveId` keep an id that tests or automation already use. |
 | `isSaving` | The primary button reads "Saving…" and both buttons are disabled. |
-| `saveDisabled` | Any other reason the entry cannot be saved yet. |
+| `saveDisabled` | Any other reason the entry cannot be saved yet. Not for an empty or wrong field, see [Dialogs and forms](#dialogs-and-forms). |
 | `onCancel` | Without it the row holds only the primary button. |
 | `onSave` | Runs a callback. Without it the primary button submits the surrounding form, or the one whose id is in `form`. |
-| `children` | Extra buttons, placed before Cancel: "Delete", "Save as draft". |
+| `extra` | Extra buttons, at the far left: "Delete", "Save as draft". |
+| `children` | The old place of extra buttons, right before Cancel. |
 | `size`, `className` | `sm` for compact panels, and spacing. The look is not configurable. |
 
 - **In-place editors say "Save".** A field, comment or table row that turns into an
@@ -804,11 +804,11 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-record-spacing` | In a file that renders `<RecordPage>`, `<RecordHeading>` or `<BentoBoard>`: the same classes. Not inside a dialog, drawer or alert | The named steps, see [Record pages](#record-pages) | same file |
 | `custom-rules/ui-settings-spacing` | Inside a `SettingsSection`, its `className` and `actions` included: the same classes. Not inside a dialog, drawer or alert | The named steps, or no class where the group already gives the distance, see [Spacing rules](#spacing-rules) | same file |
 | `custom-rules/ui-create-button` | A button holding a plain plus icon (`Plus`, `PlusCircle`, …) or text that starts with "+ ". Icons like `UserPlus` don't count | `CreateButton`, see [Create buttons](#create-buttons) | same file |
-| `custom-rules/ui-error-text` | A `<p>`, `<span>`, `<div>`, `<small>`, `<ul>` or `<li>` with a red text class that speaks of an error: `role="alert"`, or the word error, invalid or validation in its `id`, in its condition or in its content | `error` on the field, or `Alert`; see [Dialogs and forms](#dialogs-and-forms) | same file |
-| `custom-rules/ui-required-mark` | A `*` typed as text in JSX | `required` on the field or on `Label` | same file |
+| `custom-rules/ui-error-text` | A `<p>`, `<span>`, `<div>`, `<small>`, `<ul>` or `<li>` with a red text class that speaks of an error: `role="alert"`, or the word error, invalid or validation in its `id`, in its condition or in its content | `error` of `FormField`, `error` of `Form` or `Alert`; see [Dialogs and forms](#dialogs-and-forms) | same file |
+| `custom-rules/ui-required-mark` | A `*` typed as text in JSX | `required` of `FormField` | same file |
 | `custom-rules/ui-dialog-footer` | A `DialogFooter`, or the `footer` of a dialog, without `FormActions`; a hand-made row with a Cancel or Close button in a dialog's body | `FormActions` in the dialog's `footer` | same file |
 | `custom-rules/ui-dialog-heading` | `<h1>` to `<h6>`, `CardHeader`, `CardTitle`, `CardDescription` and `DialogTitle` inside a dialog, drawer or alert, on every screen | The dialog's `title`, a section, `AlertTitle` | same file |
-| `custom-rules/ui-raw-label` | `<label>` | The field's `label`, or `Label` | same file |
+| `custom-rules/ui-raw-label` | `<label>` | `label` of `FormField` | same file |
 | `custom-rules/ui-native-date` | `type="date"`, `datetime-local`, `time`, `month` or `week`, also as one side of a condition | `DatePicker`, `DateTimePicker`, `TimePicker` | same file |
 | `custom-rules/ui-editor-look` | Each class that reaches into the editor through `.bn-editor` or `.editor-paper` | The look of `TextEditor` | same file |
 | `custom-rules/ui-table-column-kind` | A column of a `DataTable` (an object with a `title` and a `dataIndex`) without a `kind` of its own | The kind, see [Tables: column widths](#tables-column-widths) | none: every occurrence is an error |
@@ -1086,8 +1086,7 @@ designs built on real screens. The
 [tracking document](../plans/2026-12-19-page-chrome-consolidation.md#dialogs-and-forms) shows
 where to find the pictures, lists the forms still to migrate and names what is still open.
 
-Some of the shared pieces do not exist yet. [Which piece draws what](#form-pieces) says what to
-use today. Do not build the missing ones by hand in a screen.
+[Which piece draws what](#form-pieces) names the shared pieces and shows a form that uses them.
 
 **Sections.** The title and one sentence stand at the left, the fields at the right, with a line
 between two sections, as on [settings pages](#spacing-rules). The sentence says what the
@@ -1098,8 +1097,8 @@ with only a few fields has no sections: it is one column of fields.
 
 | Step | Width | For |
 |---|---|---|
-| Ordinary | 768 px, what `Dialog` has without a `className` | A form without sections, such as Quick add ticket |
-| With sections | 1,024 px | A form with sections, such as Edit contract |
+| Ordinary, `Dialog` without a `width` | 768 px | A form without sections, such as Quick add ticket |
+| With sections, `width="sections"` | 1,024 px | A form with sections, such as Edit contract |
 
 A dialog with sections never keeps a narrower width, because its columns would stack on a
 desktop window. They stack only when the window itself is too narrow.
@@ -1128,13 +1127,16 @@ The box is pinned. It is in view at the moment Save fails, wherever the person h
 - On a page it stays under the page's heading row while the page scrolls.
 - A field that is put right leaves the box. The box goes with the last one.
 
-The shared box has to do all of this itself, so that no screen places it. An error that belongs
-to no field, such as a lost connection, is an `Alert`.
+`Form` draws the box, so no screen places it. An error that belongs to no field, such as a lost
+connection, is an `Alert` in the same place.
+
+**Save can always be pressed**, also while a field is empty or wrong. It is off only while a save
+runs. A greyed button does not say what is missing; the box does.
 
 **Buttons** stand in the dialog's sticky `footer`, drawn by `FormActions`, with Cancel at the
 left of the primary button. It reads "Save" for a new record and "Save changes" for an edit. See
-[Save actions](#page-chrome). Extra buttons, such as "Save as draft", stand at the far left of
-the row, away from Cancel and Save.
+[Save actions](#page-chrome). Extra buttons, such as "Save as draft" or "Save and open", stand at
+the far left of the row, away from Cancel and Save.
 
 **A dialog with nothing to save** has no button row. The X in its corner closes it.
 
@@ -1158,43 +1160,73 @@ inputs around it. The toolbar shows under the text while the person types. The l
 the shared `TextEditor`. A screen never reaches into it with `.bn-editor` or `.editor-paper`.
 
 <a id="forms-that-change"></a>
-**Forms that change while they are filled in: proposed, not decided yet.** Confirm it with the
-operator before you build on it.
-
-- A field that always applies but waits for another choice stays in its place. It is disabled,
-  with a hint inside: "Select a client first".
-- A field that applies only for some choices, such as a contact group or a field that a board
-  adds, appears directly after the field that brings it, in the same section. Nothing above the
-  field the person is working in moves. A field never appears in another section than the one
-  that brings it.
-- The pinned box counts and names only the fields that are on the form at that moment.
+**Forms that change while they are filled in.** A field that depends on another choice appears
+and disappears with it: Quick add ticket shows Contact and Location once a client is chosen. The
+pinned box counts and names only the fields that are on the form at that moment. `Form` does this
+by itself.
 
 <a id="form-pieces"></a>
-**Which piece draws what.** "Card 2" is the next card of the series.
+**Which piece draws what.** All of them are in `@alga-psa/ui/components`, the editor in
+`@alga-psa/ui/editor`.
 
-| Part | Today | Comes with card 2 |
-|---|---|---|
-| Label, required mark, error | `label`, `required`, `error` and `errors` of `Input`; `Label` with `required` for other controls. The star is grey and stands after the label | One frame for every control, with the star before the label and the error on leaving the field |
-| Help | `help` of `SettingsField` and `SettingsSwitchField` writes a sentence under the field. Elsewhere, an icon inside the shared `Tooltip` | The info icon, everywhere |
-| Section | `SettingsSection` from `@alga-psa/ui/components/SettingsSection`, with a `description` | The same layout inside a dialog |
-| Dialog width | `Dialog` without a `className` is the ordinary step | The two steps by name |
-| Pinned box | – | The shared box, as described [above](#needs-attention) |
-| Buttons | `FormActions` in `footer`. Its `children` stand directly left of Cancel | A place at the far left for extra buttons |
-| Dialog without a button row | `Dialog` without `footer`. It draws the X | – |
-| Editor | `TextEditor`. Its text starts 70 px from the edge, that of an `Input` 12 px | Aligned text, and the toolbar under it |
+| Part | Piece |
+|---|---|
+| Label, star, help, error | `FormField` around any shared control. The control finds its label and messages by itself: pass no `htmlFor`, no `aria-*` and no `label` to it |
+| Switch or checkbox | `FormField` with `layout="inline"` |
+| A doubt that does not stop a save | `warnings` of `FormField` |
+| The form, the pinned box, an error that belongs to no field | `Form`. Its `error` takes the last one |
+| Section | `FormSection` with `title` and `description` |
+| Two or three fields beside each other | `FormRow`, for three with `columns={3}` |
+| Dialog width | `Dialog` without a `width`, or with `width="sections"`. No width class |
+| Buttons | `FormActions` in `footer`, linked to the form by `form`. Extra buttons go into `extra` |
+| Dialog without a button row | `Dialog` without `footer`. It draws the X |
+| Editor | `TextEditor`. Inside a `FormField` it takes the look of a field, everywhere else that of a writing surface |
 
 ```tsx
 <Dialog
   isOpen={isOpen}
   onClose={onClose}
   title={location ? t('locations.edit') : t('locations.new')}
-  footer={<FormActions id="location" mode={location ? 'edit' : 'create'} onCancel={onClose} onSave={save} />}
+  footer={
+    <FormActions
+      id="location"
+      form="location-form"
+      mode={location ? 'edit' : 'create'}
+      isSaving={isSaving}
+      onCancel={onClose}
+    />
+  }
 >
-  <div className="space-y-field">
-    <Input id="location-name" label={t('locations.name')} required error={errors.name} … />
-  </div>
+  <Form id="location-form" onSubmit={save} error={saveError}>
+    <FormField
+      label={t('locations.name')}
+      required
+      help={t('locations.nameHelp')}
+      error={name.trim() ? null : t('locations.nameMissing')}
+    >
+      <Input id="location-name" value={name} onChange={(event) => setName(event.target.value)} />
+    </FormField>
+  </Form>
 </Dialog>
 ```
+
+- **Pass an error as long as it is true.** Work it out from the current value; do not keep it in
+  a state. `Form` decides when it shows, and `onSubmit` runs only when no field has one.
+- **A button that saves in another way**, such as "Save as draft", asks the form first:
+  `formRef.current?.check()`. It returns true when every field is right and otherwise shows the box.
+- **An error of a field that only the server finds** opens the box in the same way: put it on the
+  field, inside `flushSync`, then call `check()`. An error that belongs to no field goes into `error`.
+- **A control that is not in `@alga-psa/ui`**, or a group of controls with labels of their own,
+  goes into a `FormFieldBoundary` inside the field. The frame then names it as a group.
+- **A form inside another form** takes `nested`, because HTML allows no form in a form.
+- **The two looks of the editor.** In a field its text starts where the text of an `Input` starts,
+  the toolbar shows under it, and there is no drag handle or plus sign at the left of a line. On a
+  writing surface (a comment, the description on the ticket page, a document) both stay. The
+  editor sees by itself where it stands. A screen has no switch for it.
+
+Older screens still use `label`, `required` and `error` of a control. These draw the same label,
+star and message, but show the error as soon as it is passed and are not named in the box. The
+form at `/msp/test/ui-kit`, "Form with sections", shows every control in the frame.
 
 Seven lint rules and a label check hold the hand-made parts at today's count. The
 [enforcement table](#how-the-rules-are-enforced) names them. They cannot see everything, so check
@@ -1297,7 +1329,7 @@ These keep their capitals:
 | A screen, button or status that a sentence mentions by name: its first word only | "Go to Settings → Time entry", "press Save", "back to Changes requested" |
 
 A new sentence, a separator (`→`, `·`, `—`, ` - `, `+`) and an opening quote start
-again with a capital: `Create + View ticket`, `Click "Add status" to start`.
+again with a capital: `Create + View client`, `Click "Add status" to start`.
 
 Follow each language’s spelling rules. Keep product names, acronyms, keys and
 tenant-entered names intact in every language. For example, use "Guardar cambios"

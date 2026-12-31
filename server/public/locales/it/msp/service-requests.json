@@ -1020,6 +1020,10 @@
     "noAccess": {
       "title": "Non puoi inviare richieste di servizio",
       "description": "Inviare una richiesta per un contatto cliente richiede l'autorizzazione a creare ticket e a visualizzare clienti e contatti. Chiedi a un amministratore di concederti l'accesso."
-    }
+    },
+    "failedTitle": "Richiesta salvata, ma elaborazione non riuscita",
+    "failedBody": "La richiesta è stata salvata, ma la sua elaborazione non è riuscita. Consulta i dettagli di invio della richiesta per il motivo.",
+    "pendingTitle": "Richiesta salvata",
+    "pendingBody": "La richiesta è stata salvata ed è ancora in elaborazione."
   }
 }

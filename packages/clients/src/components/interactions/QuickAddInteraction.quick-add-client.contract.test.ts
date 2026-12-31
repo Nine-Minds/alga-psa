@@ -32,7 +32,7 @@ describe('quick add interaction client creation wiring contract', () => {
     expect(source).toContain('const isStandaloneCreate = !isEditMode && !entityId;');
     expect(source).toContain('if (isEditMode || isStandaloneCreate) {');
     expect(source).toContain('{isStandaloneCreate && (');
-    expect(source).toContain('if (isStandaloneCreate && !selectedClientId) {');
+    expect(source).toContain('const isClientMissing = isStandaloneCreate && !selectedClientId;');
     expect(source).toContain('interactionData.client_id = selectedClientId');
   });
 });
