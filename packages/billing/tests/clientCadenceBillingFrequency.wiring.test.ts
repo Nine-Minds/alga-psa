@@ -368,7 +368,7 @@ describe('client-cadence frequency: the authoring screens', () => {
     // The header is committed before the presets are copied, so the pre-write
     // choice cannot be asked while the client's cycle is still in flight.
     expect(quickAdd).toContain('const isClientCycleUnknown = Boolean(clientId) && (isLoadingSelectedClient || !clientBillingCycle);');
-    expect(quickAdd).toContain('disabled={isSaveBlocked}');
+    expect(quickAdd).toContain('if (!startDate || isClientCycleUnknown) return;');
     const customLine = read('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.tsx');
     expect(customLine).toContain('<ClientCadenceFrequencyNotice');
     expect(customLine).toContain('pointerTarget="cadence-above"');
