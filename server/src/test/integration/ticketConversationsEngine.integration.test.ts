@@ -4504,15 +4504,17 @@ describe('S16: what the named composer reads', () => {
       const { tenant, owner, ticketId, tech, seat, otherSeat } = await composerWorld();
       const author = await createUser(tenant);
       await grant(author, 'document');
-      const names = ['block', 'image', 'link', 'markdown', 'html', 'internal'];
+      const names = ['block', 'byid', 'image', 'link', 'markdown', 'html', 'internal'];
       const files = Object.fromEntries(await Promise.all(names.map(async (name) =>
         [name, await upload(owner, author, `sekrit-${name}.pdf`)] as const)));
       const rich = await mainMessage(owner, author, JSON.stringify([
         paragraph(text('Visible words')),
         fileBlock(files.block),
+        // The URL form workspace transfers write, naming the document instead of its file.
+        { type: 'file', props: { url: `/api/documents/${files.byid.documentId}/download`, name: files.byid.name } },
         { type: 'image', props: { url: files.image.viewUrl, name: files.image.name, caption: 'sekrit-caption' } },
         paragraph({ type: 'link', href: files.link.url, content: [text(files.link.name)] }),
-      ]), { attached: [files.block, files.image, files.link], markdown: `[${files.block.name}](${files.block.url})` });
+      ]), { attached: [files.block, files.byid, files.image, files.link], markdown: `[${files.block.name}](${files.block.url})` });
       const markdown = await mainMessage(owner, author, `Also visible\n\n[${files.markdown.name}](${files.markdown.url})`);
       const html = await mainMessage(owner, author, `<a href="${files.html.url}">${files.html.name}</a>`);
       const internal = await mainMessage(owner, author, JSON.stringify([fileBlock(files.internal)]),
@@ -4523,6 +4525,7 @@ describe('S16: what the named composer reads', () => {
         expect(serialized).not.toContain('sekrit');
         for (const file of Object.values(files)) {
           expect(serialized).not.toContain(file.fileId);
+          expect(serialized).not.toContain(file.documentId);
           expect((await fetchDocument(actor, file.fileId)).status).not.toBe(200);
         }
       };
@@ -4533,6 +4536,12 @@ describe('S16: what the named composer reads', () => {
       expect((await activity(ticketId)).map((row) => row.commentId)).toEqual(expect.arrayContaining([rich, markdown, html, internal]));
       expect((await entry(ticketId, rich)).note).toContain('Visible words');
       expect((await entry(ticketId, markdown)).note).toContain('Also visible');
+
+      // A reader with access gets each file of the message once.
+      signIn(author);
+      const offered = (await entry(ticketId, rich)).files!;
+      expect(offered.filter((file) => file.fileId === files.byid.fileId)).toEqual([listed(files.byid)]);
+      expect((await entry(ticketId, rich)).note).not.toContain(files.byid.documentId);
 
       // A seat technician with document access still reads no internal-only message.
       await grant(seat, 'document');

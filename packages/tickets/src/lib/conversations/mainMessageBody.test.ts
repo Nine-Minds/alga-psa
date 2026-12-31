@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterMessageBody } from './mainMessageBody';
+import { filterMessageBody, messageUploadIds } from './mainMessageBody';
 
 const OPEN = '11111111-1111-4111-8111-111111111111';
 const PICTURE = '22222222-2222-4222-8222-222222222222';
@@ -131,6 +131,57 @@ describe('filterMessageBody', () => {
     ['an id elsewhere in the block', JSON.stringify([{ type: 'paragraph', props: { note: `secret ${CLOSED}` },
       content: [link(download(CLOSED), 'secret')] }])],
   ])('omits a body it cannot take apart: %s', (_label, body) => {
+    expect(filterMessageBody(body, readable).body).toBeNull();
+  });
+
+  describe('URLs that carry a document id', () => {
+    const actions = ['download', 'content', 'preview', 'thumbnail'];
+    const byDocument = (id: string, action = 'download') => `/api/documents/${id}/${action}`;
+
+    it.each(actions)('reads the id of a /%s URL', (action) => {
+      expect(messageUploadIds(`https://psa.example.com${byDocument(CLOSED.toUpperCase(), action)}?v=1`)).toEqual([CLOSED]);
+    });
+
+    it.each(actions)('removes an unreadable /%s block, link and bare URL', (action) => {
+      const url = byDocument(CLOSED, action);
+      for (const type of ['file', 'image']) {
+        expect(filter([media(type, url, 'secret.pdf')]).body).toBeNull();
+      }
+      expect(blocks([paragraph(text('See'), link(url, 'secret.pdf'))])).toEqual([paragraph(text('See'))]);
+      for (const reference of [`[secret.pdf](${url})`, `<https://psa.example.com${url}>`, `https://psa.example.com${url}`]) {
+        expect(filter(`Before\n\n${reference}\n\nAfter`).body).toMatch(/^Before\n+After$/);
+      }
+    });
+
+    it('takes a readable file block out to be listed and keeps a readable image inline', () => {
+      const image = media('image', byDocument(PICTURE, 'content'), 'picture.png');
+      const result = filter([media('file', byDocument(OPEN), 'open.pdf'), image]);
+      expect(JSON.parse(result.body!)).toEqual([image]);
+      expect(result.shown).toEqual(new Set([PICTURE]));
+    });
+  });
+
+  const hidden = download(CLOSED);
+  const items = (...content: unknown[]) => JSON.stringify([paragraph(...content)]);
+
+  it.each([
+    ['extra whitespace in the label', `[secret.pdf][My  Ref]\n\n[my ref]: ${hidden}`],
+    ['a line break in the label', `[secret.pdf][my\nref]\n\n[my ref]: ${hidden}`],
+  ])('removes a reference written with %s', (_label, body) => {
+    expect(filter(`Before\n\n${body}\n\nAfter`).body).toMatch(/^Before\n+After$/);
+  });
+
+  it.each([
+    ['brackets too deep to match', `[a [b [secret.pdf]]][r]\n\n[r]: ${hidden}`],
+    ['a use in another text item', items(text('[secret.pdf][r]'), text(`\n[r]: ${hidden}`))],
+    ['a use in another block', JSON.stringify([paragraph(text('[secret.pdf][r]')), paragraph(text(`[r]: ${hidden}`))])],
+    ['a use split across text items', items(text('[secret.pdf]['), text('r]'), text(`\n[r]: ${hidden}`))],
+    ['a use wrapped inside a quote', `> [secret.pdf][my\n> ref]\n\n[my ref]: ${hidden}`],
+    ['a link around an editor link', items(text('[secret.pdf]('), link(hidden, hidden), text(')'))],
+    ['a definition before an editor link', items(text('[secret.pdf][r]\n[r]: '), link(hidden, hidden))],
+    ['a definition split before its URL', items(text('[secret.pdf][r]'), text('[r]: '), text(hidden))],
+    ['a broken link around an autolink', `[secret.pdf](<https://psa.example.com${hidden}> junk`],
+  ])('omits a body that would keep the name: %s', (_label, body) => {
     expect(filterMessageBody(body, readable).body).toBeNull();
   });
 });
