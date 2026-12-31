@@ -465,8 +465,7 @@ async function resolveVerifiedRefundIdentity(
     return;
   }
   if (snapshot?.conflictingRefunds.has(refundKey)) return;
-  const commandReplay = ctx.replayRefundCommandId === commandId && ctx.replayedRefundObservations;
-  const replay = (evidence.status === 'succeeded' || ctx.verifiedDeferredPair) && commandReplay;
+  const replay = ctx.replayRefundCommandId === commandId && ctx.replayedRefundObservations;
   const proofId = replay ? refundObservationIdentity(ctx, evidence).observationId : undefined;
   const replayed = replay ? replay.observations.map(observation => {
     const context = refundObservationContext(ctx, observation);
@@ -491,7 +490,11 @@ async function resolveVerifiedRefundIdentity(
       if (sequence === undefined || sequence !== metadata.event_sequence) return;
     }
 
-    if (index === proofIndex) return 'covered';
+    // A sibling's acknowledgment may have journaled this very reversal.
+    // Its own matched failure snapshot proves only that exact observation.
+    // Other conflicts still need a newer cut or a verified outcome pair.
+    if (index === proofIndex && (evidence.status === 'succeeded' || ctx.verifiedDeferredPair ||
+      (failureSnapshot && matchesSnapshotReversal(metadata)))) return 'covered';
     if (evidence.status !== 'succeeded') return;
     const other = observation.evidence;
     // A route-less failure from this batch cannot negate the independently
@@ -561,10 +564,10 @@ async function resolveVerifiedRefundIdentity(
       const replayCovered = replayProof === 'covered';
       const coverage = (replayCovered || evidence.status !== 'failed' || failureSnapshot) && covers(metadata, replayCovered);
       if (!coverage) continue;
-      const journaledSnapshot = collectLinks && commandReplay && verifiedSnapshotReversal !== undefined &&
+      const journaledSnapshot = collectLinks && replay && verifiedSnapshotReversal !== undefined &&
         typeof metadata.refund_snapshot_reversal_identity === 'string' &&
         typeof metadata.refund_observation_id === 'string' &&
-        commandReplay.snapshotConflicts.has(metadata.refund_observation_id);
+        replay.snapshotConflicts.has(metadata.refund_observation_id);
       // Journal time can follow the provider cut during local replay. An
       // exact replacement still needs a newer cut. A distinct reversal in
       // the same cut only proves this command's outcome within the scope.

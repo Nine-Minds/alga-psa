@@ -2683,7 +2683,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(refundRequests).toHaveLength(3);
   }, 30_000);
 
-  it.each([false, true])('T019 pre-ack snapshot replay verifies distinct sibling refunds (second first: %s)', async secondFirst => {
+  const siblingOutcomes = (['succeeded', 'failed'] as const).flatMap(first =>
+    (['succeeded', 'failed'] as const).flatMap(second =>
+      [true, false].map(secondFirst => ({ first, second, secondFirst }))));
+
+  it.each(siblingOutcomes)('T019 pre-ack snapshot replay verifies distinct sibling refunds ($first, $second, second first: $secondFirst)', async ({
+    first: firstStatus, second: secondStatus, secondFirst,
+  }) => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const other = await f.submitAdjustment();
     const reserved = await f.submitAdjustment();
@@ -2701,8 +2707,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const secondRefund = await f.providerRefund({ idempotencyKey: other.leg.leg_id, initiatorReference: other.leg.leg_id });
 
     const { snapshot, apply } = failedRefundSnapshot(f, firstRefund);
-    const reversals = [firstRefund, secondRefund].map(refund => ({
-      ...failedRefundSnapshot(f, refund).snapshot.reversals[0], status: 'succeeded', reversal_id: refund.refund_id,
+    const siblings = [
+      { refund: firstRefund, leg: f.leg, status: firstStatus },
+      { refund: secondRefund, leg: other.leg, status: secondStatus },
+    ];
+    const reversals = siblings.map(({ refund, status }) => ({
+      ...failedRefundSnapshot(f, refund).snapshot.reversals[0], status, reversal_id: refund.refund_id,
     }));
     await apply({ ...snapshot, reversals });
     expect(await f.payments()).toEqual([f.source]);
@@ -2713,19 +2723,24 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
     }
 
-    await recordRecoveryEvidence(f, 'distinct sibling refunds before acknowledgment', secondFirst ? 'second first' : 'first first');
+    await recordRecoveryEvidence(f, 'distinct sibling refunds before acknowledgment',
+      `${firstStatus}, ${secondStatus}, second first: ${secondFirst}`);
     expect(await refundIdentityReviews(f)().where({ status: 'open' })).toEqual([]);
-    expect((await f.payments()).map(row => Number(row.amount)).sort((a, b) => a - b)).toEqual([-10000, -10000, 50000]);
-    for (const leg of [f.leg, other.leg]) {
+    const paid = siblings.filter(({ status }) => status === 'succeeded');
+    const reversed = paid.length * 10000;
+    expect((await f.payments()).map(row => Number(row.amount)).sort((a, b) => a - b))
+      .toEqual([...paid.map(() => -10000), 50000]);
+    for (const { leg, status } of siblings) {
+      expect(await f.ledger.legs().findOne({ leg_id: leg.leg_id })).toMatchObject({ state: status });
       const effects = await f.ledger.effects().findMany({ leg_id: leg.leg_id });
-      expect(effects.map(row => [row.effect_kind, Number(row.amount_minor)]).sort()).toEqual([
+      expect(effects.map(row => [row.effect_kind, Number(row.amount_minor)]).sort()).toEqual(status === 'failed' ? [] : [
         ['cash_reversal', 10000], ['consumed_adjustment', 10000],
       ]);
     }
-    await expectBalances(f, 30000, 20000, 0);
+    await expectBalances(f, 50000 - reversed, reversed, 0);
     const [{ state }] = await db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId));
     expect(calculateSettlementCapacity(state, 'credit')).toMatchObject({
-      maximumGross: 20000, invoice: { reversed: 20000, reserved: 10000 },
+      maximumGross: 20000, invoice: { reversed, reserved: 30000 - reversed },
     });
     expect(refundRequests).toEqual([
       firstRequest, firstRequest, secondRequest, secondRequest,
