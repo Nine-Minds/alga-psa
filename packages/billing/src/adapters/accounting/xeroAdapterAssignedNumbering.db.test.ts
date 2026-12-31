@@ -50,7 +50,7 @@ vi.mock('@alga-psa/integrations/lib/xero/xeroClientService', () => ({
   XeroClientService: {
     create: vi.fn(async () => ({
       createInvoices: createInvoicesSpy,
-      findInvoicesByReference: findByReferenceSpy,
+      findInvoicesByProvisionalNumber: findByReferenceSpy,
     })),
   },
 }));
@@ -361,6 +361,37 @@ describe('XeroAdapter Xero-assigned numbering delivery', () => {
     // An adopted create is an update: no Idempotency-Key for it.
     expect(options.idempotencyKey).toBeUndefined();
     expect((await invoiceRow(invoiceId)).invoice_number).toBe('INV-0200');
+  });
+
+  it('looks up by the provisional number alone, and adopts an invoice created before the PO was edited; no second create', async () => {
+    const { invoiceId } = await seedInvoice({ number: 'PROV-000013' });
+    const transform = transformFor(invoiceId, 'PROV-000013');
+    // The retry now carries a different PO than the lost create did.
+    (transform.documents[0].payload as any).invoice.reference = 'PROV-000013 | PO edited';
+    findByReferenceSpy.mockResolvedValue([
+      {
+        invoiceId: 'xero-po-old', invoiceNumber: 'INV-0213', reference: 'PROV-000013 | PO original', status: 'DRAFT',
+        total: 1000, totalTax: 0, subTotal: 1000, lineItems: [{ lineItemId: 'xero-line-13' }],
+        raw: { Contact: { ContactID: CONTACT } },
+      },
+      // A longer number must never be adopted for PROV-000013.
+      {
+        invoiceId: 'xero-lookalike', invoiceNumber: 'INV-0214', reference: 'PROV-0000130 | PO x', status: 'DRAFT',
+        total: 1000, totalTax: 0, subTotal: 1000, lineItems: [],
+        raw: { Contact: { ContactID: CONTACT } },
+      },
+    ]);
+    createInvoicesSpy.mockResolvedValue([created(invoiceId, 'xero-po-old', 'INV-0213')]);
+
+    const result = await adapter.deliver(transform, makeContext(transform.documents[0].lineIds));
+
+    expect(findByReferenceSpy).toHaveBeenCalledWith(['PROV-000013']);
+    expect(result.failedDocuments).toBeUndefined();
+    expect(createInvoicesSpy).toHaveBeenCalledTimes(1);
+    const [payloads, options] = createInvoicesSpy.mock.calls[0];
+    expect(payloads[0].externalInvoiceId).toBe('xero-po-old');
+    expect(options.idempotencyKey).toBeUndefined();
+    expect((await invoiceRow(invoiceId)).invoice_number).toBe('INV-0213');
   });
 
   it('ignores deleted/voided matches and creates normally', async () => {

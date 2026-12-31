@@ -58,6 +58,18 @@ describe('xero emulator: organisation-assigned invoice numbers', () => {
     expect(core.queryInvoices(core.defaultTenantId)).toHaveLength(4);
   });
 
+  it('filters by Reference.StartsWith, the shape the provisional-number lookup sends', () => {
+    const core = newCore();
+    const bare = invoice(core, { Reference: 'INV-1' });
+    const withPo = invoice(core, { Reference: 'INV-1 | PO x' });
+    invoice(core, { Reference: 'INV-10 | PO x' });
+    invoice(core, { Reference: 'INV-10' });
+
+    const where = 'Type=="ACCREC" AND (Reference=="INV-1" OR Reference.StartsWith("INV-1 | PO "))';
+    const found = core.queryInvoices(core.defaultTenantId, where).map((row) => row.InvoiceID);
+    expect(found.sort()).toEqual([bare.InvoiceID, withPo.InvoiceID].sort());
+  });
+
   it('rejects a where clause outside the modelled subset instead of matching everything', () => {
     expect(() => parseWhere('Total > 5')).toThrow(/cannot parse/);
     expect(() => parseWhere('Reference=="unterminated')).toThrow(/unterminated/);

@@ -9,6 +9,7 @@ import {
 } from '../providerDisconnect/lock';
 import { PROVIDER_XERO } from '../providerDisconnect/types';
 import { notifyAccountingConnectionChanged } from '../accountingConnectionChangeProvider';
+import { XERO_REFERENCE_PO_SEPARATOR, referenceCarriesNumber } from './xeroReference';
 import {
   resolveXeroDefaultSelection,
   type XeroDefaultSelection
@@ -755,21 +756,21 @@ export class XeroClientService {
   }
 
   /**
-   * Find sales invoices (ACCREC) whose Reference exactly equals one of `references`.
+   * Find sales invoices (ACCREC) that an earlier export of these provisional
+   * invoice numbers created: Reference is the number itself, or the number
+   * followed by the PO suffix (see `referenceCarriesNumber`). Matching is
+   * anchored, so `INV-1` never finds `INV-10`, and it does not depend on the
+   * PO being what it was when the invoice was first sent.
    *
    * Used to recover a Xero-numbered create whose response or mapping was lost:
    * without an InvoiceNumber there is nothing else for Xero to match a retry on.
    * Clauses are OR'd and split into chunks so the `where` query string stays
    * within URL length limits.
    */
-  async findInvoicesByReference(references: string[]): Promise<XeroInvoiceDetails[]> {
-    const unique = [...new Set(references.filter((ref) => typeof ref === 'string' && ref.length > 0))];
-    if (unique.length === 0) {
-      return [];
-    }
-
+  async findInvoicesByProvisionalNumber(numbers: string[]): Promise<XeroInvoiceDetails[]> {
+    const unique = [...new Set(numbers.filter((number) => typeof number === 'string' && number.length > 0))];
     const found = new Map<string, XeroInvoiceDetails>();
-    for (const where of buildReferenceWhereClauses(unique)) {
+    for (const where of buildProvisionalNumberWhereClauses(unique)) {
       try {
         const response = await this.request<{ Invoices?: Array<Record<string, any>> }>({
           method: 'GET',
@@ -777,7 +778,8 @@ export class XeroClientService {
           params: { where }
         });
         for (const invoice of Array.isArray(response?.Invoices) ? response.Invoices : []) {
-          if (invoice?.InvoiceID) {
+          // The server filter is a prefix; keep only what the anchored rule accepts.
+          if (invoice?.InvoiceID && unique.some((number) => referenceCarriesNumber(invoice.Reference, number))) {
             found.set(invoice.InvoiceID, this.mapInvoiceDetails(invoice));
           }
         }
@@ -1415,7 +1417,7 @@ async function getAppSecrets(tenantId: string, secretProvider?: ISecretProvider)
   };
 }
 
-/** Max OR'd Reference clauses and max `where` length (chars) per request. */
+/** Max provisional numbers (two OR'd Reference clauses each) and max `where` length (chars) per request. */
 export const XERO_REFERENCE_LOOKUP_MAX_CLAUSES = 25;
 export const XERO_REFERENCE_LOOKUP_MAX_WHERE_LENGTH = 1500;
 
@@ -1424,14 +1426,16 @@ export function escapeXeroWhereString(value: string): string {
   return value.replace(/"/g, '\\"');
 }
 
-export function buildReferenceWhereClauses(references: string[]): string[] {
+/** `where` filters (chunked) that select the references `referenceCarriesNumber` accepts. */
+export function buildProvisionalNumberWhereClauses(numbers: string[]): string[] {
   const prefix = 'Type=="ACCREC" AND (';
   const suffix = ')';
   const chunks: string[][] = [];
   let current: string[] = [];
   let length = prefix.length + suffix.length;
-  for (const reference of references) {
-    const clause = `Reference=="${escapeXeroWhereString(reference)}"`;
+  for (const number of numbers) {
+    const escaped = escapeXeroWhereString(number);
+    const clause = `Reference=="${escaped}" OR Reference.StartsWith("${escaped}${XERO_REFERENCE_PO_SEPARATOR}")`;
     const added = clause.length + (current.length > 0 ? ' OR '.length : 0);
     if (
       current.length > 0 &&

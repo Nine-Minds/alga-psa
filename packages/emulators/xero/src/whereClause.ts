@@ -3,7 +3,7 @@ import { XeroWireError } from './core';
 /**
  * The subset of Xero's `where` filter language the emulator models: equality and
  * inequality of a field (dotted paths such as `Contact.ContactID` allowed) against
- * a double-quoted string, combined with AND / OR and parentheses. Inside a string,
+ * a double-quoted string, plus `Field.StartsWith("prefix")`, combined with AND / OR and parentheses. Inside a string,
  * `\"` is a literal quote and `\\` a literal backslash, matching how the Alga
  * client escapes values.
  *
@@ -117,6 +117,24 @@ export function parseWhere(where: string): WherePredicate {
       return inner;
     }
     const field = tokens[pos];
+    // Field.StartsWith("prefix"): a documented Xero where function
+    // (https://developer.xero.com/documentation/best-practices/api-call-efficiencies/filtering).
+    // Case-sensitivity of live StartsWith is not documented; the emulator is case-sensitive..
+    if (
+      field?.kind === 'ident' &&
+      field.value.endsWith('.StartsWith') &&
+      tokens[pos + 1]?.kind === 'lparen' &&
+      tokens[pos + 2]?.kind === 'string' &&
+      tokens[pos + 3]?.kind === 'rparen'
+    ) {
+      const path = field.value.slice(0, -'.StartsWith'.length);
+      const prefix = (tokens[pos + 2] as { kind: 'string'; value: string }).value;
+      pos += 4;
+      return (record) => {
+        const actual = readField(record, path);
+        return typeof actual === 'string' && actual.startsWith(prefix);
+      };
+    }
     const op = tokens[pos + 1];
     const value = tokens[pos + 2];
     if (field?.kind !== 'ident' || op?.kind !== 'op' || value?.kind !== 'string') {

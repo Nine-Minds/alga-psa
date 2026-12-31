@@ -48,14 +48,15 @@ import { KnexInvoiceMappingRepository } from '../../repositories/invoiceMappingR
 import { resolveXeroRealmAliases } from '../../services/accountingSync/xeroRealmIdentity';
 import { AppError, currencyFractionDigits, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { reconcileExportLineQuantity } from './exportLineQuantity';
+import {
+  buildXeroInvoiceReference,
+  referenceCarriesNumber
+} from '@alga-psa/integrations/lib/xero/xeroReference';
 
 const XERO_MAX_QUANTITY_DECIMALS = 4;
 const XERO_MAX_UNIT_PRICE_DECIMALS = 4;
 
-export function buildXeroInvoiceReference(baseReference: string, poNumber?: string | null): string {
-  const reference = poNumber ? `${baseReference} | PO ${poNumber}` : baseReference;
-  return reference.length > 255 ? reference.slice(0, 255) : reference;
-}
+export { buildXeroInvoiceReference };
 
 function resolveXeroLineServicePeriod(
   line: AccountingExportAdapterContext['lines'][number]
@@ -908,7 +909,7 @@ export class XeroAdapter implements AccountingExportAdapter {
       // Xero-numbered creates have no InvoiceNumber for Xero to match a retry on,
       // so look for an earlier attempt by Reference before creating anything.
       // Runs under the invoice locks, so two executions cannot both pass it.
-      const skipped = await this.recoverPendingCreates(client, documents, failedDocuments);
+      const skipped = await this.recoverPendingCreates(trx, tenantId, targetRealm, client, documents, failedDocuments);
       const postDocuments = documents.filter((document) => !skipped.has(document.documentId));
       const payloads: XeroInvoicePayload[] = postDocuments.map(
         (document) => (document.payload as unknown as XeroDocumentPayload).invoice
@@ -1142,16 +1143,35 @@ export class XeroAdapter implements AccountingExportAdapter {
   /**
    * Before creating a Xero-numbered invoice, look for one a previous attempt
    * already created (a lost response, or an Alga rollback after Xero committed).
-   * The Reference carries the provisional Alga number, unique per tenant.
+   * The Reference starts with the provisional Alga number, unique per tenant; the
+   * match is on that number alone (or the number then ` | PO ...`), never on the
+   * whole current Reference, so a PO edited after the lost create still matches.
    *
    * One GET per batch that contains pending creates; none otherwise.
-   * - exactly one live match with the same contact: adopt it (the create becomes
-   *   an update by InvoiceID, carrying the existing line ids);
+   * - exactly one live match with the same contact: adopt it (the create becomes an
+   *   update by InvoiceID, carrying the existing line ids);
    * - none: create as normal;
    * - several (or one under another contact): fail that document and never create
-   *   another. Returns the ids of documents that must not be posted.
+   *   another.
+   *   Returns the ids of documents that must not be posted.
+   *
+   * Xero docs relied on:
+   * - `where` filters on Reference with `==` and `StartsWith()`, combined with
+   *   AND/OR: https://developer.xero.com/documentation/best-practices/api-call-efficiencies/filtering
+   *   (the Invoices page lists only equality as an optimised filter for Reference:
+   *   https://developer.xero.com/documentation/api/accounting/invoices);
+   * - an ACCREC invoice created without InvoiceNumber is numbered by Xero from the
+   *   organisation's settings (same Invoices page). The docs do not say whether a
+   *   DRAFT is numbered at create, so draft-time numbering is not assumed;
+   * - the Idempotency-Key header (max 128 chars, POST/PUT/PATCH) replays the first
+   *   response for a repeated key:
+   *   https://developer.xero.com/documentation/guides/idempotent-requests/idempotency/
+   *   It is only an optimisation here; the Reference lookup covers every retry.
    */
   private async recoverPendingCreates(
+    trx: Knex.Transaction,
+    tenantId: string,
+    targetRealm: string,
     client: XeroClientService,
     documents: AccountingExportDocument[],
     failedDocuments: AccountingExportDeliveryDocumentFailure[]
@@ -1165,14 +1185,16 @@ export class XeroAdapter implements AccountingExportAdapter {
       return skipped;
     }
 
-    const references = pendingCreates
-      .map((document) => (document.payload as unknown as XeroDocumentPayload).invoice.reference)
-      .filter((reference): reference is string => typeof reference === 'string' && reference.length > 0);
+    const provisionalNumberOf = (payload: XeroDocumentPayload): string =>
+      buildXeroInvoiceReference(payload.provisionalInvoiceNumber ?? payload.invoice.invoiceId);
+    const provisionalNumbers = pendingCreates.map((document) =>
+      provisionalNumberOf(document.payload as unknown as XeroDocumentPayload)
+    );
 
     const startedAt = Date.now();
-    const found = await client.findInvoicesByReference(references);
+    const found = await client.findInvoicesByProvisionalNumber(provisionalNumbers);
     logger.info('[XeroAdapter] Xero reference lookup for pending-number creates', {
-      references: references.length,
+      provisionalNumbers: provisionalNumbers.length,
       matches: found.length,
       durationMs: Date.now() - startedAt
     });
@@ -1181,7 +1203,7 @@ export class XeroAdapter implements AccountingExportAdapter {
       const payload = document.payload as unknown as XeroDocumentPayload;
       const matches = found.filter(
         (candidate) =>
-          candidate.reference === payload.invoice.reference &&
+          referenceCarriesNumber(candidate.reference, provisionalNumberOf(payload)) &&
           !['DELETED', 'VOIDED'].includes(String(candidate.status ?? '').toUpperCase())
       );
 
