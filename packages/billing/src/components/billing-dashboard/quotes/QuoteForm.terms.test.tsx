@@ -241,17 +241,19 @@ describe('QuoteForm terms authoring', () => {
   });
 
   it.each([
-    ['a new quote', { quoteId: 'new' }, null, 'New quote', null],
-    ['a new template', { quoteId: 'new', initialIsTemplate: true }, null, 'New quote template', '/msp/billing?tab=quote-business-templates'],
-    ['a saved quote', { quoteId: 'quote-1' }, { quote_number: 'Q-0012' }, 'Q-0012', null],
-    ['a saved template', { quoteId: 'template-1' }, { is_template: true }, 'Rich Terms Template', '/msp/billing?tab=quote-business-templates'],
-  ])('names %s and its list in the top bar', async (_case, props, saved, record, under) => {
+    ['a new quote', { quoteId: 'new' }, null, { record: 'New quote', under: null }],
+    ['a new template', { quoteId: 'new', initialIsTemplate: true }, null, { record: 'New quote template', under: '/msp/billing?tab=quote-business-templates' }],
+    ['a saved quote', { quoteId: 'quote-1' }, { quote_number: 'Q-0012' }, { record: 'Rich Terms Template', number: 'Q-0012', under: null }],
+    ['a saved template', { quoteId: 'template-1' }, { is_template: true }, { record: 'Rich Terms Template', under: '/msp/billing?tab=quote-business-templates' }],
+  ])('names %s and its list in the top bar', async (_case, props, saved, crumb) => {
     if (saved) actionMocks.getQuote.mockResolvedValueOnce({ ...RICH_TEMPLATE, ...saved });
     render(<><TopBar /><QuoteForm {...props} onCancel={vi.fn()} onSaved={vi.fn()} /></>);
-    await waitFor(() => expect(topBar()).toMatchObject({ record, under }));
-    // The trail is the top bar's alone; the card draws none of its own.
+    await waitFor(() => expect(topBar()).toMatchObject(crumb));
+    // The trail is the top bar's alone; the form draws none of its own.
     await waitFor(() => expect(document.getElementById('quote-form-back-to-list')).toBeTruthy());
     expect(screen.queryByRole('navigation')).toBeNull();
+    // The heading is the record's name, as in the trail; no list name or "Edit …" stands in its place.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(crumb.record);
   });
 
   it('keeps the stored validity date when editing a quote', async () => {

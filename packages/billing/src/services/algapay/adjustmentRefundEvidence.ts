@@ -5,7 +5,7 @@ import {
   type AlgapayInvoiceDelegationRow,
 } from '@alga-psa/db';
 import {
-  ALGAPAY_OPERATION_REFUND_CREATE, REFUND_ACK_IDENTITY_CONFLICT, RefundCreateCommandPayloadSchema,
+  adjustmentRefundCommandKey, ALGAPAY_OPERATION_REFUND_CREATE, REFUND_ACK_IDENTITY_CONFLICT, RefundCreateCommandPayloadSchema,
   type RefundCreateCommandPayload,
 } from './refundHandlers';
 
@@ -29,6 +29,7 @@ export interface MatchedRefund {
   adjustment: AlgapayAdjustmentRow;
   attempt: AlgapayAdjustmentAttemptRow;
   refundId: string;
+  superseded: boolean;
 }
 
 type Correlation =
@@ -80,7 +81,7 @@ export async function correlateAdjustmentRefund(
       if (!parsed.success) return { kind: 'conflict' };
       claims.push({ command, attempt, payload: parsed.data });
     } else if (parsed.success && !parsed.data.remote_transaction_id && !parsed.data.remote_refund_id &&
-      command.idempotency_key === attempt.leg_id && parsed.data.initiator_reference === attempt.leg_id &&
+      command.idempotency_key === adjustmentRefundCommandKey(attempt) && parsed.data.initiator_reference === command.idempotency_key &&
       parsed.data.payment_id === evidence.paymentId && parsed.data.amount === evidence.amount &&
       parsed.data.currency === evidence.currency && parsed.data.original_transaction_id === evidence.originalTransactionId &&
       (command.attempt_count > 0 || command.status === 'in_flight' ||
@@ -150,7 +151,7 @@ export async function correlateAdjustmentRefund(
     (payload.remote_allocation_id && payload.remote_allocation_id !== evidence.allocationId) ||
     (evidence.externalReference && payload.remote_external_reference &&
       payload.remote_external_reference !== evidence.externalReference) ||
-    command.idempotency_key !== attempt.leg_id || payload.initiator_reference !== attempt.leg_id ||
+    command.idempotency_key !== adjustmentRefundCommandKey(attempt) || payload.initiator_reference !== command.idempotency_key ||
     payload.payment_id !== evidence.paymentId || payload.original_transaction_id !== evidence.originalTransactionId ||
     evidence.transactionId === evidence.originalTransactionId || !Number.isSafeInteger(evidence.amount) ||
     evidence.amount <= 0 || payload.amount !== evidence.amount || payload.currency !== evidence.currency) {
@@ -220,7 +221,7 @@ export async function correlateAdjustmentRefund(
     settlement.metadata?.payment_id !== evidence.paymentId ||
     settlement.metadata?.alga_payment_id !== adjustment.source_payment_id ||
     settlement.metadata?.status !== 'succeeded' || Number(allocation.amount_minor) > Number(settlement.amount_minor) ||
-    leg?.kind !== 'cash' || leg.connection_id !== connectionId || leg.state === 'replaced' ||
+    leg?.kind !== 'cash' || leg.connection_id !== connectionId ||
     leg.billing_profile_id !== adjustment.billing_profile_id || Number(leg.reserved_minor) !== evidence.amount ||
     !lockedAttempt || (lockedAttempt.remote_ref && lockedAttempt.remote_ref !== payload.remote_refund_id)) {
     return { kind: 'conflict' };
@@ -229,5 +230,18 @@ export async function correlateAdjustmentRefund(
     .where({ connection_id: connectionId, transaction_id: evidence.originalTransactionId }).select('allocation_id');
   if (originalAllocations.length !== 1) return { kind: 'conflict' };
 
-  return { kind: 'matched', match: { adjustment, attempt: lockedAttempt, refundId: payload.remote_refund_id } };
+  // The posting handler can acknowledge a recorded failure on a replaced leg.
+  // Require a definitive failure here so it can only take the replay path.
+  if (leg.state === 'replaced' && (
+    evidence.status !== 'failed' || lockedAttempt.state !== 'failed' || !lockedAttempt.resolved_at ||
+    lockedAttempt.failure_code !== 'refund_failed' || lockedAttempt.remote_ref !== payload.remote_refund_id ||
+    lockedAttempt.outcome_evidence?.status !== 'failed' ||
+    lockedAttempt.outcome_evidence.refund_id !== payload.remote_refund_id
+  )) return { kind: 'conflict' };
+
+  const current = await ledger.attempts().latest(adjustment.adjustment_id, leg.leg_id);
+  return { kind: 'matched', match: {
+    adjustment, attempt: lockedAttempt, refundId: payload.remote_refund_id,
+    superseded: current?.attempt_id !== lockedAttempt.attempt_id,
+  } };
 }

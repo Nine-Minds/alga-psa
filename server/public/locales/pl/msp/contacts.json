@@ -34,13 +34,9 @@
     "description": "Główna strona zarządzania kontaktami z wyszukiwaniem, filtrami, widokiem listy i akcjami zbiorczymi",
     "heading": "Kontakty",
     "sharedMailbox": "Skrzynka współdzielona",
-    "addContact": "+ Dodaj kontakt",
+    "addContact": "Nowy kontakt",
     "actions": "Akcje",
     "searchPlaceholder": "Szukaj kontaktów, notatek i interakcji",
-    "clientFilter": {
-      "placeholder": "Wszyscy klienci"
-    },
-    "resetFilters": "Resetuj",
     "loadFailed": "Nie udało się załadować kontaktów.",
     "unknownClient": "Nieznany klient",
     "noClient": "Brak klienta",
@@ -658,7 +654,6 @@
       "portalInvitation": "Zaproszenie do portalu"
     },
     "filter": {
-      "show": "Pokaż:",
       "active": "Aktywne kontakty",
       "inactive": "Nieaktywne kontakty",
       "all": "Wszystkie kontakty",
@@ -673,7 +668,7 @@
     "actions": {
       "openMenu": "Otwórz menu",
       "quickView": "Szybki podgląd",
-      "addNewContact": "Dodaj nowy kontakt",
+      "addNewContact": "Dodaj kontakt",
       "selectAll": "Zaznacz wszystkie kontakty",
       "selectContact": "Zaznacz {{name}}",
       "inviteSelected": "Zaproś do portalu ({{selected}})",
@@ -800,12 +795,7 @@
       "addTicket": "Dodaj zgłoszenie",
       "empty": "Nie znaleziono zgłoszeń dla tego kontaktu",
       "filters": {
-        "allAssignees": "Wszyscy przypisani",
-        "allPriorities": "Wszystkie priorytety",
-        "categoryPlaceholder": "Filtruj według kategorii",
-        "reset": "Resetuj",
-        "searchPlaceholder": "Szukaj zgłoszeń...",
-        "statusPlaceholder": "Wybierz status"
+        "searchPlaceholder": "Szukaj zgłoszeń..."
       },
       "loadMore": {
         "label": "Załaduj więcej zgłoszeń",
@@ -900,8 +890,7 @@
     },
     "tickets": {
       "title": "Zgłoszenia",
-      "create": "Utwórz zgłoszenie",
-      "createFirst": "Utwórz zgłoszenie",
+      "create": "Dodaj zgłoszenie",
       "empty": "Brak zgłoszeń",
       "fallbackTitle": "Zgłoszenie {{number}}"
     },
@@ -916,7 +905,6 @@
     "documents": {
       "title": "Dokumenty",
       "add": "Dodaj dokument",
-      "addFirst": "Dodaj dokument",
       "empty": "Brak dokumentów",
       "fallbackTitle": "Dokument",
       "dialogTitle": "Dokumenty kontaktu"

@@ -1,4 +1,8 @@
 import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
+import {
   actionError,
   permissionError,
   getActionErrorMessageKey,
@@ -11,6 +15,10 @@ import { isRecurringUnitRevisionError } from '../lib/billing/recurringUnitRevisi
 export type ContractLineServiceConfigActionError = ActionMessageError | ActionPermissionError;
 
 export function contractLineServiceConfigActionErrorFrom(error: unknown): ContractLineServiceConfigActionError | null {
+  if (isBundledServiceRateNotAllowedError(error)) {
+    return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+  }
+
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
     return permissionError(error.message, getActionErrorMessageKey(error));
   }

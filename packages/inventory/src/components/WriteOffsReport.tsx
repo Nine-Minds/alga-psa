@@ -112,21 +112,27 @@ export function WriteOffsReport({
   );
 
   const userColumns: ColumnDefinition<WriteOffByUser>[] = [
-    { title: t('writeOffs.columns.user', 'User'), dataIndex: 'name', render: (v: any, rec) => v || rec.user_id || t('common.unknown', 'Unknown') },
-    { title: t('writeOffs.columns.events', 'Events'), dataIndex: 'events' },
+    { title: t('writeOffs.columns.user', 'User'), dataIndex: 'name', kind: 'name', render: (v: any, rec) => v || rec.user_id || t('common.unknown', 'Unknown') },
+    { title: t('writeOffs.columns.events', 'Events'), dataIndex: 'events', kind: 'number', keep: 4 },
     {
       title: t('writeOffs.columns.writtenOff', 'Written off'),
       dataIndex: 'losses_cents',
+      kind: 'number',
+      keep: 2,
       render: (v: any) => <span className="text-red-700 tabular-nums">{money(Number(v), currencyCode)}</span>,
     },
     {
       title: t('writeOffs.columns.foundAdded', 'Found / added'),
       dataIndex: 'gains_cents',
+      kind: 'number',
+      keep: 3,
       render: (v: any) => <span className="text-green-700 tabular-nums">{money(Number(v), currencyCode)}</span>,
     },
     {
       title: t('writeOffs.columns.net', 'Net'),
       dataIndex: 'net_cents',
+      kind: 'number',
+      keep: 1,
       render: (v: any) => (
         <span className={`tabular-nums ${Number(v) < 0 ? 'text-red-700' : 'text-gray-700'}`}>{money(Number(v), currencyCode)}</span>
       ),
@@ -144,22 +150,27 @@ export function WriteOffsReport({
     {
       title: t('writeOffs.columns.when', 'When'),
       dataIndex: 'created_at',
+      kind: 'date',
       render: (v: any) => new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
     },
     {
       title: t('writeOffs.columns.product', 'Product'),
       dataIndex: 'service_name',
+      kind: 'name',
+      keep: 1,
       render: (v: any, rec) => (
         <div>
           <div>{v || t('common.emptyValue', '—')}</div>
-          {rec.serial_number && <div className="text-xs text-gray-500 font-mono">{rec.serial_number}</div>}
+          {rec.serial_number && <div className="text-xs text-gray-500 font-identifier">{rec.serial_number}</div>}
         </div>
       ),
     },
-    { title: t('writeOffs.columns.location', 'Location'), dataIndex: 'location_name', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('writeOffs.columns.location', 'Location'), dataIndex: 'location_name', kind: 'text', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       title: t('writeOffs.columns.type', 'Type'),
       dataIndex: 'movement_type',
+      kind: 'status',
+      keep: 4,
       render: (v: any, rec) => (
         <Badge
           variant={rec.count_session_id ? 'warning' : v === 'retire' ? 'error' : 'secondary'}
@@ -172,6 +183,8 @@ export function WriteOffsReport({
     {
       title: t('writeOffs.columns.qty', 'Qty'),
       dataIndex: 'quantity_delta',
+      kind: 'number',
+      keep: 2,
       render: (v: any) => (
         <span className={`tabular-nums ${Number(v) < 0 ? 'text-red-700' : 'text-green-700'}`}>
           {Number(v) > 0 ? `+${v}` : String(v)}
@@ -181,12 +194,14 @@ export function WriteOffsReport({
     {
       title: t('writeOffs.columns.value', 'Value'),
       dataIndex: 'value_cents',
+      kind: 'number',
+      keep: 3,
       render: (v: any) => (
         <span className={`tabular-nums ${Number(v) < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(Number(v), currencyCode)}</span>
       ),
     },
-    { title: t('writeOffs.columns.reason', 'Reason'), dataIndex: 'reason', render: (v: any) => <span className="text-xs">{v || t('common.emptyValue', '—')}</span> },
-    { title: t('writeOffs.columns.by', 'By'), dataIndex: 'performed_by_name', render: (v: any, rec) => v || rec.performed_by || t('common.emptyValue', '—') },
+    { title: t('writeOffs.columns.reason', 'Reason'), dataIndex: 'reason', kind: 'longText', keep: 6, render: (v: any) => <span className="text-xs">{v || t('common.emptyValue', '—')}</span> },
+    { title: t('writeOffs.columns.by', 'By'), dataIndex: 'performed_by_name', kind: 'person', keep: 7, render: (v: any, rec) => v || rec.performed_by || t('common.emptyValue', '—') },
   ];
 
   const printUserColumns: PrintableTableColumn<WriteOffByUser>[] = [

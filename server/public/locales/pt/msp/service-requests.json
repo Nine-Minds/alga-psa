@@ -1,9 +1,8 @@
 {
   "management": {
     "title": "Solicitações de serviço",
-    "showArchived": "Mostrar arquivado",
     "showArchivedWithCount": "Mostrar arquivado ({{count}})",
-    "createBlank": "Criar em branco",
+    "createBlank": "Nova solicitação de serviço",
     "startFromExample": "Comece do exemplo",
     "loading": "Carregando solicitações de serviço…",
     "columns": {
@@ -756,7 +755,7 @@
       "choiceLabel": "Opção {{index}}",
       "newChoice": "Opção {{index}}",
       "removeChoice": "Remover esta opção",
-      "addChoice": "Adicionar uma opção",
+      "addChoice": "Adicionar opção",
       "checkTheAnswer": "Verificar a resposta",
       "checkHelp": {
         "default": "Deixe um campo vazio para ignorar essa verificação.",
@@ -796,7 +795,7 @@
         "at-most": "no máximo",
         "at-least": "no mínimo"
       },
-      "addVisibilityRule": "Adicionar uma condição",
+      "addVisibilityRule": "Adicionar condição",
       "formSettings": {
         "title": "Todo o formulário",
         "description": "Como o formulário aparece e o que acontece depois do envio.",
@@ -1021,6 +1020,10 @@
     "noAccess": {
       "title": "Você não pode enviar solicitações de serviço",
       "description": "Enviar uma solicitação em nome de um contato do cliente exige permissão para criar tickets e para visualizar clientes e contatos. Peça a um administrador para conceder o acesso."
-    }
+    },
+    "failedTitle": "Solicitação salva, mas o processamento falhou",
+    "failedBody": "A solicitação foi salva, mas o processamento falhou. Consulte os detalhes do envio da solicitação para ver o motivo.",
+    "pendingTitle": "Solicitação salva",
+    "pendingBody": "A solicitação foi salva e ainda está sendo processada."
   }
 }

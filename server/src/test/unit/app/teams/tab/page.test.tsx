@@ -7,6 +7,7 @@ const redirectMock = vi.fn();
 const resolveTeamsTabAuthStateMock = vi.fn();
 const resolveTeamsTabAccessStateMock = vi.fn();
 const getTeamsAvailabilityMock = vi.fn();
+const getTeamsBrandNameForTenantMock = vi.fn();
 const CardMock = vi.fn((props: { children?: React.ReactNode }) => null);
 const TeamsTabSignInGateMock = vi.fn(() => null);
 
@@ -28,6 +29,10 @@ vi.mock('../../../../../../../ee/packages/microsoft-teams/src/lib/teams/resolveT
 
 vi.mock('../../../../../../../ee/packages/microsoft-teams/src/lib/teams/teamsAvailability', () => ({
   getTeamsAvailability: (...args: unknown[]) => getTeamsAvailabilityMock(...args),
+}));
+
+vi.mock('../../../../../../../ee/packages/microsoft-teams/src/lib/teams/resolveTeamsBrandName', () => ({
+  getTeamsBrandNameForTenant: (...args: unknown[]) => getTeamsBrandNameForTenantMock(...args),
 }));
 
 vi.mock('../../../../../../../ee/packages/microsoft-teams/src/app/teams/tab/TeamsTabSignInGate', () => ({
@@ -111,6 +116,7 @@ describe('TeamsTabPage', () => {
     resolveTeamsTabAccessStateMock.mockReset();
     getTeamsAvailabilityMock.mockReset();
     resolveTeamsTabAccessStateMock.mockResolvedValue({ status: 'ready' });
+    getTeamsBrandNameForTenantMock.mockReset().mockResolvedValue('AlgaPSA');
     getTeamsAvailabilityMock.mockResolvedValue({
       enabled: true,
       reason: 'enabled',
@@ -142,6 +148,30 @@ describe('TeamsTabPage', () => {
     expect((result as any)?.props?.popupSignInUrl).toBe(
       '/auth/msp/signin?callbackUrl=%2Fteams%2Fauth%2Fpopup-complete&teamsReauth=1'
     );
+  });
+
+  it('shows the tenant\'s own app name on the sign-in gate', async () => {
+    resolveTeamsTabAuthStateMock.mockResolvedValue({
+      status: 'unauthenticated',
+      message: 'Sign in with your MSP account to open Contoso IT Desk in Teams.',
+      brandName: 'Contoso IT Desk',
+    });
+
+    const result = await TeamsTabPage({ searchParams: Promise.resolve({ tenantId: 'tenant-1' }) });
+
+    expect(resolveTeamsTabAuthStateMock).toHaveBeenCalledWith(expect.objectContaining({ expectedTenantId: 'tenant-1' }));
+    expect((result as any)?.props?.brandName).toBe('Contoso IT Desk');
+  });
+
+  it('names the embedded page after the tenant\'s own app', async () => {
+    resolveTeamsTabAuthStateMock.mockResolvedValue(readyAuthState);
+    const frameTitle = async () => collectDataProp(await TeamsTabPage({ searchParams: Promise.resolve({}) }), 'title');
+
+    expect(await frameTitle()).toEqual(['My work in AlgaPSA']);
+
+    getTeamsBrandNameForTenantMock.mockResolvedValue('Contoso & Co');
+    expect(await frameTitle()).toEqual(['My work in Contoso & Co']);
+    expect(getTeamsBrandNameForTenantMock).toHaveBeenLastCalledWith('tenant-1');
   });
 
   it('T185/T187: renders the Teams personal tab entry point at the default my-work landing destination', async () => {

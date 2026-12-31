@@ -304,7 +304,7 @@ export function GhostUsageReport({
       <div className="space-y-0.5">
         {badge}
         {rec.ai_reason && (
-          <div className="text-xs text-gray-500 max-w-[16rem] truncate" title={rec.ai_reason}>
+          <div className="text-xs text-gray-500 truncate" title={rec.ai_reason}>
             {rec.ai_reason}
           </div>
         )}
@@ -356,7 +356,7 @@ export function GhostUsageReport({
     const rid = rec.review_id;
     const busy = rid ? busyRows.has(rid) : false;
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <a
           id={`ghost-usage-worklist-open-${rec.ticket_id}`}
           href={`/msp/tickets/${rec.ticket_id}`}
@@ -385,6 +385,7 @@ export function GhostUsageReport({
     {
       title: t('ghostUsage.columns.ticketNumber', 'Ticket #'),
       dataIndex: 'ticket_number',
+      kind: 'identifier',
       render: (_v: any, rec) => (
         <a
           id={`ghost-usage-ticket-${rec.ticket_id}`}
@@ -400,29 +401,33 @@ export function GhostUsageReport({
     {
       title: t('ghostUsage.columns.title', 'Title'),
       dataIndex: 'title',
+      kind: 'name',
+      keep: 1,
       render: (v: any) => (
-        <span className="block max-w-[20rem] truncate" title={v || ''}>
+        <span className="block truncate" title={v || ''}>
           {v || t('common.emptyValue', '—')}
         </span>
       ),
     },
-    { title: t('ghostUsage.columns.board', 'Board'), dataIndex: 'board_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.category', 'Category'), dataIndex: 'category_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.client', 'Client'), dataIndex: 'client_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.closed', 'Closed'), dataIndex: 'closed_at', render: (v: any) => shortDate(v) },
-    { title: t('ghostUsage.columns.closedBy', 'Closed by'), dataIndex: 'closed_by_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.assignedTo', 'Assigned to'), dataIndex: 'assigned_to_name', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.board', 'Board'), dataIndex: 'board_name', kind: 'text', keep: 7, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.category', 'Category'), dataIndex: 'category_name', kind: 'text', keep: 8, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.client', 'Client'), dataIndex: 'client_name', kind: 'text', keep: 2, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.closed', 'Closed'), dataIndex: 'closed_at', kind: 'date', keep: 4, render: (v: any) => shortDate(v) },
+    { title: t('ghostUsage.columns.closedBy', 'Closed by'), dataIndex: 'closed_by_name', kind: 'person', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.assignedTo', 'Assigned to'), dataIndex: 'assigned_to_name', kind: 'person', keep: 6, render: (v: any) => v || t('common.emptyValue', '—') },
   ];
 
   const candidateColumns: ColumnDefinition<GhostUsageCandidateRow>[] = [
     ...baseColumns,
-    { title: t('ghostUsage.columns.aiVerdict', 'AI verdict'), dataIndex: 'ai_classification', render: (_v: any, rec) => verdictCell(rec) },
-    { title: t('common.actions', 'Actions'), dataIndex: 'review_id', render: (_v: any, rec) => candidateActions(rec) },
+    { title: t('ghostUsage.columns.aiVerdict', 'AI verdict'), dataIndex: 'ai_classification', kind: 'status', keep: 3, render: (_v: any, rec) => verdictCell(rec) },
+    // Row buttons cannot end in "…": wide enough for them in every language.
+    { title: t('common.actions', 'Actions'), dataIndex: 'review_id', kind: 'actions', keep: 'always', minWidth: '250px', render: (_v: any, rec) => candidateActions(rec) },
   ];
 
   const worklistColumns: ColumnDefinition<GhostUsageCandidateRow>[] = [
     ...baseColumns,
-    { title: t('common.actions', 'Actions'), dataIndex: 'ticket_id', render: (_v: any, rec) => worklistActions(rec) },
+    // Row buttons cannot end in "…": wide enough for them in every language.
+    { title: t('common.actions', 'Actions'), dataIndex: 'ticket_id', kind: 'actions', keep: 'always', minWidth: '470px', render: (_v: any, rec) => worklistActions(rec) },
   ];
 
   // Print drops the links/badges/action buttons and keeps the evidence columns.

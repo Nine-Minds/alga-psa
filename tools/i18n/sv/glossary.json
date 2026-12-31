@@ -533,6 +533,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Kit: {{kit}}",
       "AlgaPay",
       "Aa",
       "ACME Corp",
@@ -644,7 +645,6 @@
       "Contract.pdf",
       "Minimum",
       "Maximum",
-      "+ Filter",
       "Operator",
       "{{name}} (standard)",
       "{{type}} {{qty}} × {{name}}",
@@ -721,7 +721,7 @@
       "Microsoft Teams", "NinjaOne", "NinjaOne Remote", "Outlook", "QuickBooks", "QuickBooks CSV", "QuickBooks Online", "Stripe",
       "Tactical RMM", "Tanium", "Teams", "Teams Phone", "Temporal", "Windows", "Xero", "Xero CSV", "Yeastar", "Zoom", "Zoom Phone", "iOS", "macOS",
       "AI", "API", "CPU", "CSV", "Cron", "DNS", "GB", "GHz", "GPU", "HMAC-SHA256", "HTML", "HTTP", "HTTPS",
-      "ID", "IIF", "IMAP", "IMEI", "IP", "IT", "ITIL", "JSON", "KB", "LAN", "MAC", "MB", "MHz", "MRR", "MSP",
+      "ID", "IIF", "IMAP", "IMEI", "IP", "IT", "ITIL", "JSON", "KB", "LAN", "MAC", "MB", "MCP", "MHz", "MRR", "MSP",
       "NRR", "NVMe", "OAuth", "OAuth2 (XOAUTH2)", "OK", "OpenID Connect", "PDF", "PSA", "RAM", "RAM (GB)",
       "RMA", "RMM", "SKU", "SLA", "SMS", "SMTP", "SSD", "SSO", "TB", "TCP", "TLS", "TTL", "TTL:", "UDP",
       "URI", "URL", "USB", "UTC", "UUID", "VPN", "WAN", "Wi-Fi", "XML", "ZIP",

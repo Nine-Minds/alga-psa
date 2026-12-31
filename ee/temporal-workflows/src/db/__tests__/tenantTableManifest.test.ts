@@ -166,15 +166,34 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 740 unique ordered names, including tenant exports, contact group memberships, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations', () => {
+  it('deletes outbound routes, operations and channels in dependency order', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(740);
-    expect(new Set(order).size).toBe(740);
+    const operations = order.indexOf('email_conversation_send_operations');
+    const routes = order.indexOf('email_conversation_outbound_routes');
+    const receipts = order.indexOf('email_conversation_inbound_receipts');
+    expect(receipts).toBeGreaterThanOrEqual(0);
+    for (const parent of ['email_conversation_channels', 'email_providers', 'conversation_message_publications']) {
+      expect(receipts).toBeLessThan(order.indexOf(parent));
+    }
+    expect(routes).toBeGreaterThanOrEqual(0);
+    expect(routes).toBeLessThan(operations);
+    expect(operations).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('email_conversation_channels')).toBeGreaterThan(operations);
+  });
+
+  it('has 748 unique ordered names, including tenant exports, contact group memberships, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations and the tax provider tables', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    expect(order).toHaveLength(748);
+    expect(new Set(order).size).toBe(748);
+    expect(order).toContain('conversation_lineage');
+    expect(order.indexOf('conversation_lineage')).toBeLessThan(order.indexOf('tickets'));
     expect(order).toContain('conversation_drafts');
     expect(order.indexOf('conversation_drafts')).toBeLessThan(order.indexOf('conversations'));
     expect(order).toContain('conversation_ai_runs');
     expect(order).toContain('conversation_message_publications');
     expect(order.indexOf('conversation_message_publications')).toBeLessThan(order.indexOf('conversations'));
+    expect(order).toContain('conversation_notification_deliveries');
+    expect(order.indexOf('conversation_notification_deliveries')).toBeLessThan(order.indexOf('conversation_message_events'));
     for (const table of ['conversation_message_events', 'conversation_participants']) {
       expect(order).toContain(table);
       expect(order.indexOf(table)).toBeLessThan(order.indexOf('conversations'));

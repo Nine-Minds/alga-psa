@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplizieren",
       "back": "Zurück",
-      "moreActions": "Weitere Aktionen",
       "cancel": "Abbrechen",
       "previewPdf": "PDF-Vorschau",
       "convertToSalesOrder": "In Kundenauftrag umwandeln",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Angebot bearbeiten",
-      "editTemplate": "Angebotsvorlage bearbeiten",
       "newQuote": "Neues Angebot",
       "newTemplate": "Neue Angebotsvorlage",
       "quote": "Angebot",
@@ -278,15 +276,13 @@
       "newTemplate": "Neue Angebotsvorlage",
       "editQuote": "Angebot bearbeiten",
       "newQuote": "Neues Angebot",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Angebotsgesamtbetrag"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Neues Angebot",
       "newQuoteTemplate": "Neue Angebotsvorlage"
     },
     "subtitle": {
-      "template": "Vorlage · {{description}}",
       "forClient": "Für {{clientName}}",
       "expires": "Läuft ab am {{date}}"
     },
@@ -332,7 +328,7 @@
       "mixBoth": "wiederkehrend und einmalig",
       "mixRecurring": "wiederkehrend",
       "mixOneTime": "einmalig",
-      "addLocation": "+ Standort hinzufügen",
+      "addLocation": "Standort hinzufügen",
       "fromTemplate": "+ Aus Vorlage"
     },
     "locations": {
@@ -393,7 +389,8 @@
       "standardLayout": "Standard",
       "customLayout": "Benutzerdefiniert",
       "tenantDefault": "Mandanten-Standard",
-      "changeLayout": "Ändern"
+      "changeLayout": "Ändern",
+      "totalsError": "Steuer und Summen konnten nicht berechnet werden und werden bis zur nächsten erfolgreichen Aktualisierung ausgeblendet – bearbeiten Sie die Positionen erneut oder laden Sie die Seite neu."
     },
     "sectionTitles": {
       "title": "Abschnittstitel für gruppierte Angebote",
@@ -402,6 +399,14 @@
       "oneTimeLabel": "Titel des einmaligen Abschnitts",
       "monthlyPlaceholder": "Monatlich",
       "oneTimePlaceholder": "Einmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Steuergebiet bei {{count}} Position an {{clientName}} angepasst.",
+      "changed_other": "Steuergebiet bei {{count}} Positionen an {{clientName}} angepasst.",
+      "kept_one": "{{count}} Position behält ihr eigenes Steuergebiet ({{areas}}). Prüfen Sie, ob es für {{clientName}} richtig ist.",
+      "kept_other": "{{count}} Positionen behalten ihr eigenes Steuergebiet ({{areas}}). Prüfen Sie, ob es für {{clientName}} richtig ist.",
+      "useClientArea": "Steuergebiet von {{clientName}} verwenden",
+      "newClient": "den neuen Kunden"
     }
   },
   "quoteDetail": {
@@ -555,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Werbebuchungen",
     "actions": {
       "addDiscount": "Rabatt hinzufügen",
       "collapse": "Zusammenbruch",
@@ -640,10 +644,22 @@
       "quoteWideHint": "Rabatte gelten für das gesamte Angebot und sind daher keinem Standort zugeordnet.",
       "removeGroup": "Standort entfernen",
       "subtotal": "Standort-Zwischensumme",
-      "addLocationButton": "+ Standort hinzufügen",
+      "addLocationButton": "Standort hinzufügen",
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um Multi-Site-Angebote zu aktivieren.",
       "allLocationsInUse": "Jeder aktive Standort dieses Kunden hat auf diesem Angebot bereits eine Gruppe.",
       "emptyGroup": "Noch keine Positionen für diesen Standort."
+    },
+    "productDescription": {
+      "edited": "Für dieses Angebot bearbeitet",
+      "label": "Produktbeschreibung",
+      "matchesProduct": "Entspricht dem Produkt",
+      "productGone": "Produkt nicht mehr im Katalog",
+      "useCurrent": "Aktuelle Produktbeschreibung verwenden"
+    },
+    "taxUnresolved": {
+      "badge": "Kein Steuersatz für {{region}}",
+      "badgeNoRegion": "Standardsteuersatz nicht verfügbar",
+      "totalsNote": "Für einige Positionen konnte die Steuer nicht berechnet werden. Diese Positionen zeigen 0 Steuer."
     },
     "image": {
       "afterSave": "Nach dem Speichern wird das aktuelle Produktbild verwendet.",
@@ -798,7 +814,7 @@
       "description": "Verwenden Sie „Als Vorlage speichern“ aus einem Angebot, um Ihre erste wiederverwendbare Vorlage zu erstellen."
     },
     "actions": {
-      "createQuoteFromTemplate": "Angebot aus Vorlage erstellen",
+      "createQuoteFromTemplate": "Neues Angebot aus Vorlage",
       "delete": "Löschen",
       "editTemplate": "Vorlage bearbeiten",
       "templateActions": "Vorlagenaktionen"

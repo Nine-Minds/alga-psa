@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Benoemde betalingsvoorwaarden",
     "help": "Wijzigingen gelden voor toekomstige facturen. Gearchiveerde voorwaarden blijven gelden waar ze zijn toegewezen. U kunt een gearchiveerde naam opnieuw gebruiken.",
-    "add": "Voorwaarde toevoegen",
+    "add": "Nieuwe betalingsvoorwaarde",
     "name": "Naam",
     "rule": "Vervaldatumregel",
     "days": "Dagen na factuurdatum",
@@ -63,7 +63,6 @@
       "subtotal": "Subtotaal locatie",
       "unassigned": "Items zonder locatie",
       "pickerPlaceholder": "Selecteer een locatie",
-      "addLocationButton": "+ Locatie toevoegen",
       "removeGroup": "Locatie verwijderen",
       "emptyGroup": "Nog geen items voor deze locatie.",
       "needMoreLocations": "Deze klant heeft slechts één actieve locatie. Voeg een tweede locatie toe in de klantinstellingen om facturatie voor meerdere locaties mogelijk te maken.",
@@ -230,7 +229,6 @@
       "notSet": "Geen locatie geselecteerd",
       "groupHeading": "Locatie",
       "pickerPlaceholder": "Selecteer een locatie",
-      "addLocationButton": "+ Locatie toevoegen",
       "removeGroup": "Locatie verwijderen",
       "needMoreLocations": "Deze klant heeft slechts één actieve locatie. Voeg een tweede locatie toe in de klantinstellingen om offertes voor meerdere locaties mogelijk te maken.",
       "emptyGroup": "Nog geen items voor deze locatie.",
@@ -313,7 +311,7 @@
       },
       "changed": {
         "title": "Deze offerte is gewijzigd",
-        "body": "Deze offerte is gewijzigd sinds u hem opende. Neem contact met ons op."
+        "body": "Deze offerte is gewijzigd sinds u hem opende. Laad de pagina opnieuw om het bijgewerkte totaal te zien."
       },
       "optionalItems": "Optionele items",
       "optionalHint": "Kies de optionele items die u wilt. Uw keuze wordt verzonden wanneer u accepteert.",
@@ -521,7 +519,6 @@
       "mixBoth": "terugkerend en eenmalig",
       "mixRecurring": "terugkerend",
       "mixOneTime": "eenmalig",
-      "addLocation": "+ Locatie toevoegen",
       "fromTemplate": "+ Uit sjabloon"
     },
     "clientFacing": {

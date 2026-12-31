@@ -59,12 +59,13 @@ export function WhereIdListFilter({ id, popoverId, label, options, selection, on
   };
 
   return (
-    <div id={id} className="inline-flex items-center">
+    <div id={id} className="w-full">
       <TagFilter
         id={popoverId}
         tags={asTags}
         selectedTags={selectedTexts}
         triggerLabel={label}
+        triggerClassName="w-full justify-start"
         selectedLabel={selectionLabel(selection, `${label}: ${selectedTexts.length}`)}
         onToggleTag={(text: string) =>
           emit(mode, selectedTexts.includes(text) ? selectedTexts.filter((x) => x !== text) : [...selectedTexts, text])

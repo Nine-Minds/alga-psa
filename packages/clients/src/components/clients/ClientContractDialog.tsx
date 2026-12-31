@@ -4,7 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel'; // Import SwitchWithLabel
@@ -195,7 +196,7 @@ export function ClientContractDialog({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="cancel-contract-assignment-btn"
         type="button"
@@ -229,12 +230,12 @@ export function ClientContractDialog({
         footer={footer}
       >
         <DialogContent>
-          <form id="client-contract-dialog-form" onSubmit={handleSubmit} className="space-y-4">
+          <form id="client-contract-dialog-form" onSubmit={handleSubmit} className="space-y-field">
             {/* Display Contract Line Names if provided (likely in edit mode) */}
             {contractLineNames && contractLineNames.length > 0 && (
-              <div className="mb-4 border-b pb-4">
-                <h4 className="font-semibold mb-2 text-sm text-gray-700">{t('clientContractDialog.includedContractLines', { defaultValue: 'Included contract lines:' })}</h4>
-                <ul className="list-disc list-inside space-y-1 text-sm text-gray-600">
+              <div className="mb-block border-b pb-field">
+                <h4 className="font-semibold mb-head text-sm text-gray-700">{t('clientContractDialog.includedContractLines', { defaultValue: 'Included contract lines:' })}</h4>
+                <ul className="list-disc list-inside space-y-fact text-sm text-gray-600">
                   {contractLineNames.map((contractLineName: string, index: number) => (
                     <li key={index}>{contractLineName}</li>
                   ))}
@@ -287,7 +288,7 @@ export function ClientContractDialog({
                   />
                 </div>
 
-                <div className="border rounded-md p-3 space-y-3 bg-[rgb(var(--color-border-50))]">
+                <div className="border rounded-md p-tile space-y-field bg-[rgb(var(--color-border-50))]">
                   <div>
                     <h4 className="text-sm font-semibold">{t('clientContractDialog.renewalSettings', { defaultValue: 'Renewal settings' })}</h4>
                     <p className="text-xs text-[rgb(var(--color-text-500))]">
@@ -323,14 +324,12 @@ export function ClientContractDialog({
                   {!useTenantRenewalDefaults && renewalMode !== 'none' && (
                     <div>
                       <Label htmlFor="client-contract-notice-period-days">{t('clientContractDialog.noticePeriodDays', { defaultValue: 'Notice period (days)' })}</Label>
-                      <Input
+                      <NumericInput
                         id="client-contract-notice-period-days"
-                        type="number"
+                        maxDecimals={0}
                         min={0}
-                        step={1}
-                        value={noticePeriodDays}
-                        onChange={(e) => setNoticePeriodDays(e.target.value)}
-                        placeholder={t('clientContractDialog.noticePeriodPlaceholder', { defaultValue: 'e.g., 30' })}
+                        value={textToNumber(noticePeriodDays)}
+                        onChange={(value) => setNoticePeriodDays(numberToText(value))}
                       />
                     </div>
                   )}
@@ -338,14 +337,12 @@ export function ClientContractDialog({
                   {!useTenantRenewalDefaults && renewalMode === 'auto' && (
                     <div>
                       <Label htmlFor="client-contract-renewal-term-months">{t('clientContractDialog.renewalTermMonths', { defaultValue: 'Renewal term (months)' })}</Label>
-                      <Input
+                      <NumericInput
                         id="client-contract-renewal-term-months"
-                        type="number"
+                        maxDecimals={0}
                         min={1}
-                        step={1}
-                        value={renewalTermMonths}
-                        onChange={(e) => setRenewalTermMonths(e.target.value)}
-                        placeholder={t('clientContractDialog.renewalTermPlaceholder', { defaultValue: 'e.g., 12' })}
+                        value={textToNumber(renewalTermMonths)}
+                        onChange={(value) => setRenewalTermMonths(numberToText(value))}
                       />
                     </div>
                   )}

@@ -860,7 +860,8 @@
             "scheduled": "Agendadas"
           },
           "title": "Histórico de sincronização",
-          "description": "Cada execução de sincronização e o que ela alterou. Filtre a lista e exporte-a como CSV."
+          "description": "Cada execução de sincronização e o que ela alterou. Filtre a lista e exporte-a como CSV.",
+          "previewsHidden": "Prévias ocultas"
         },
         "lastRun": {
           "columns": {
@@ -1510,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Adicionar registro de aplicativo",
+          "addButton": "Novo registro de aplicativo",
           "bindFailed": "Não foi possível salvar o aplicativo Microsoft escolhido para o Entra.",
           "emptyBody": "A conexão direta usa o registro de aplicativo Microsoft da sua própria organização. Registre um aplicativo multilocatário no locatário de parceiro, adicione o URI de redirecionamento do Entra e conceda o consentimento de administrador para ManagedTenants.Read.All e Directory.Read.All.",
           "label": "Registro de aplicativo Microsoft",
@@ -2476,13 +2477,16 @@
         "callbackUri": "URI de retorno da caixa de correio",
         "complete": {
           "consentDone": "Aprovado pelo seu administrador do Microsoft 365. Agora você pode conectar uma caixa de correio.",
+          "consentDoneCalendar": "Aprovado pelo administrador do Microsoft 365. Agora você pode conectar uma caixa de correio ou um calendário.",
           "consentPending": "Um administrador do Microsoft 365 da sua organização precisa aprovar o acesso antes que as caixas de correio possam ser conectadas.",
+          "consentPendingCalendar": "Um administrador do Microsoft 365 da sua organização deve aprovar o acesso antes que as caixas de correio e os calendários possam ser conectados.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "A Microsoft está pronta",
           "waiting": "Aguardando a aprovação do administrador"
         },
         "consent": {
           "confirmedDescription": "O aplicativo da Microsoft está pronto para autorizar a caixa de correio.",
+          "confirmedDescriptionCalendar": "O aplicativo da Microsoft está pronto para a autorização de caixas de correio e calendários.",
           "confirmedTitle": "Consentimento do administrador confirmado",
           "approvalLink": "Link de aprovação",
           "url": "URL de consentimento do administrador",
@@ -2490,6 +2494,7 @@
         },
         "copied": "{{label}} copiado",
         "description": "Escolha como o AlgaPSA se conecta à Microsoft. Você conectará as caixas de correio separadamente.",
+        "descriptionCalendar": "Escolha como o AlgaPSA se conecta ao Microsoft. Você conectará as caixas de correio e os calendários separadamente.",
         "errors": {
           "automated": "Não foi possível iniciar a criação automática do aplicativo da Microsoft.",
           "generic": "A configuração do email da Microsoft não foi concluída.",
@@ -2550,13 +2555,18 @@
           "description": "Conecte o Microsoft 365 com o aplicativo fornecido pelo AlgaPSA. Não é necessário registrar um aplicativo no Entra.",
           "readyDescription": "O aplicativo da Microsoft foi aprovado e está pronto para o login da caixa de correio.",
           "connectAction": "Conectar uma caixa de correio →",
+          "suppliedTitle": "A Microsoft está pronta para conectar",
+          "suppliedReadyDescriptionCalendar": "O aplicativo da Microsoft fornecido pela AlgaPSA foi aprovado. Você pode conectar caixas de correio e calendários do Outlook com ele.",
+          "connectCalendarAction": "Conectar um calendário →",
+          "approveCalendarAction": "Aprovar acesso ao calendário",
+          "approveCalendarHint": "Use \"Aprovar acesso ao calendário\" se o administrador da Microsoft aprovou este aplicativo antes de o calendário ser incluído.",
           "unavailableTitle": "As credenciais da Microsoft gerenciadas pela plataforma não estão disponíveis",
           "unavailableDescription": "Esta implantação requer um aplicativo mantido pela sua organização. Use a configuração avançada abaixo para adicionar um."
         },
         "actions": {
           "disconnectProviders": "Desconectar provedores da Microsoft",
           "entraLink": "Microsoft Entrada",
-          "newProfile": "Novo perfil",
+          "newProfile": "Novo registro de aplicativo",
           "openTeamsSetup": "Configuração de equipes abertas",
           "refresh": "Atualizar",
           "resetProviders": "Redefinir provedores Microsoft",
@@ -4121,7 +4131,7 @@
           "labelPlaceholder": "Por exemplo: fabric Acme",
           "keyField": "Chave de API",
           "addKey": "Adicionar chave",
-          "addAnother": "Adicionar outra chave",
+          "addAnother": "Adicionar chave",
           "cancel": "Cancelar",
           "replaceKey": "Substituir chave",
           "replaceTitle": "Substituir chave: {{label}}",
@@ -4577,7 +4587,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Adicionar",
+          "add": "Adicionar domínio",
           "refresh": "Atualizar",
           "request": "Solicitar",
           "resetChallenge": "Redefinir desafio",
@@ -4886,7 +4896,11 @@
             "botProfileManifest": "Gere novamente o pacote do aplicativo Teams para que o ID do bot corresponda ao perfil da Microsoft selecionado para o Teams.",
             "userLinkage": "Vincule sua conta da Microsoft nas configurações do seu perfil.",
             "conversationReference": "Abra o bot AlgaPSA no Teams e envie qualquer mensagem primeiro e depois tente novamente.",
-            "deliveryFailure": "Revise a falha de entrega mais recente do Teams e tente novamente após corrigir a causa."
+            "deliveryFailure": "Revise a falha de entrega mais recente do Teams e tente novamente após corrigir a causa.",
+            "transcriptAccess": "No centro de administração do Teams, abra Meetings > Meeting settings > Transcript API access e ative \"Microsoft Graph access\".",
+            "speakerAttribution": "No centro de administração do Teams, abra Meetings > Meeting settings > Transcript API access, selecione Configure e ative \"Include speaker attribution\".",
+            "transcriptConsent": "Conceda o consentimento do administrador para OnlineMeetingTranscript.Read.All no Microsoft Entra e verifique a política de acesso a aplicativos do Teams para o organizador da reunião.",
+            "recordingConsent": "Conceda o consentimento do administrador para OnlineMeetingRecording.Read.All no Microsoft Entra e verifique a política de acesso a aplicativos do Teams para o organizador da reunião."
           },
           "channelReadiness": {
             "title": "Prontidão de canais e cartão de chamado de teste",
@@ -4929,6 +4943,13 @@
               "eeUnavailable": "A integração com o Microsoft Teams está disponível apenas na Enterprise Edition.",
               "skipped": "O cartão de chamado de teste do Teams foi ignorado."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "A Microsoft recusa as transcrições de reuniões porque \"Microsoft Graph access\" está desativado no centro de administração do Teams. As gravações continuam sendo salvas.",
+            "speakerAttributionDisabled": "As transcrições de reuniões são salvas sem os nomes dos participantes porque \"Include speaker attribution\" está desativado no centro de administração do Teams.",
+            "transcriptPermissionDenied": "A Microsoft nega ao AlgaPSA o acesso às transcrições de reuniões.",
+            "recordingPermissionDenied": "A Microsoft nega ao AlgaPSA o acesso às gravações de reuniões.",
+            "affected": "Reuniões afetadas nos últimos 7 dias: {{total}}."
           }
         },
         "meetings": {
@@ -5067,8 +5088,7 @@
           "filter": {
             "surfaceLabel": "Superfície",
             "surfaceAll": "Todas as superfícies",
-            "actionLabel": "ID da ação",
-            "actionPlaceholder": "ex.: assign_ticket"
+            "actionLabel": "ID da ação"
           },
           "surface": {
             "bot": "Bot",
@@ -5146,7 +5166,54 @@
           "title": "O pacote do aplicativo do Teams está desatualizado",
           "warning": "Seu pacote do aplicativo do Teams está desatualizado — gere-o novamente e faça o upload de novo.",
           "regenerate": "Gerar pacote novamente",
-          "regenerating": "Gerando novamente..."
+          "regenerating": "Gerando novamente...",
+          "brandingWarning": "A marca do aplicativo mudou depois que o último pacote foi gerado. Gere o pacote novamente e envie-o de novo ao Teams; caso contrário, o Teams continuará mostrando o nome, o ícone e a cor antigos."
+        },
+        "branding": {
+          "title": "Marca do aplicativo",
+          "description": "Mostre o aplicativo do Teams com seu próprio nome, ícone e cor. O editor e os links de privacidade e termos continuam sendo os do AlgaPSA.",
+          "enabled": {
+            "label": "Usar minha marca",
+            "help": "Quando isto está desativado, o Teams mostra AlgaPSA. Seus valores são mantidos.",
+            "notConfigured": "Primeiro salve a configuração do Teams acima."
+          },
+          "name": {
+            "label": "Nome do aplicativo",
+            "help": "{{used}} de {{max}} caracteres. Usado no aplicativo, na guia dele e nos textos do bot."
+          },
+          "color": {
+            "label": "Cor de destaque",
+            "help": "O Teams pode mostrá-la atrás do ícone."
+          },
+          "icon": {
+            "label": "Ícone",
+            "help": "O ideal é uma imagem quadrada de pelo menos 192 x 192 pixels. PNG, JPEG, GIF, WebP ou SVG, de até 5 MB.",
+            "tenantLogo": "Logotipo do locatário",
+            "upload": "Imagem enviada",
+            "default": "Ícone do AlgaPSA",
+            "choose": "Escolher imagem",
+            "unavailable": "Não é possível ler o ícone salvo, por isso o pacote usa o ícone do AlgaPSA. Escolha o ícone novamente.",
+            "outlineFallback": "O Teams também precisa de um pequeno ícone branco em fundo transparente. Não é possível criá-lo a partir desta imagem, por isso um balão de fala simples é usado ali. Um logotipo com fundo transparente evita isso."
+          },
+          "preview": {
+            "label": "Pré-visualização",
+            "icon": "Ícone do aplicativo",
+            "outline": "Ícone pequeno do aplicativo"
+          },
+          "reset": "Redefinir para a marca do locatário",
+          "save": "Salvar marca",
+          "saved": "Marca do Teams salva.",
+          "errors": {
+            "load": "Falha ao carregar a marca do Teams",
+            "save": "Falha ao salvar a marca do Teams",
+            "icon": "Falha ao ler a imagem",
+            "nameRequired": "Insira um nome.",
+            "nameTooLong": "O Teams permite até {{max}} caracteres. Encurte o nome.",
+            "color": "Insira uma cor no formato #RRGGBB.",
+            "iconTooLarge": "A imagem é grande demais. Use uma de até 5 MB.",
+            "iconUnsupported": "Este arquivo não pode ser usado. Escolha uma imagem PNG, JPEG, GIF, WebP ou SVG.",
+            "iconMissing": "A marca do seu locatário não tem mais logotipo. Escolha outro ícone."
+          }
         }
       },
       "unavailable": {
@@ -5413,7 +5480,25 @@
           "targetPending": "Pendente",
           "failedPermanentDescription": "A limpeza do provedor encontrou um erro permanente. Você pode tentar novamente ou finalizar à força para remover as credenciais armazenadas com um registro de auditoria."
         },
-        "credentialsStoredDescription": "O ID e o segredo do cliente são armazenados de forma segura."
+        "credentialsStoredDescription": "O ID e o segredo do cliente são armazenados de forma segura.",
+        "ownApp": {
+          "description": "O AlgaPSA se conecta por meio de um aplicativo Xero que pertence à sua empresa. Configure-o uma vez e clique em “Conecte o Xero”.",
+          "stepsTitle": "Configure seu aplicativo Xero",
+          "stepCreate": "Entre no portal do desenvolvedor da Xero, clique em “New app” e escolha “Web app”.",
+          "openPortal": "Abrir o portal do desenvolvedor da Xero",
+          "stepRedirect": "Informe o site da sua empresa e o URI de redirecionamento exibido abaixo e crie o aplicativo.",
+          "stepCredentials": "Abra a página “Configuration” do aplicativo, copie o ID do cliente e gere um segredo do cliente. O Xero mostra o segredo apenas uma vez.",
+          "stepSave": "Cole os dois valores nos campos abaixo e salve-os.",
+          "redirectUriCopied": "URI de redirecionamento copiado",
+          "redirectUriCopyFailed": "Não foi possível copiar o URI de redirecionamento."
+        },
+        "sharedApp": {
+          "title": "Aplicativo compartilhado do AlgaPSA",
+          "optionDescription": "Você também pode se conectar sem um aplicativo próprio. O Xero limita quantas organizações podem ser vinculadas ao aplicativo compartilhado e, por isso, pode recusar a conexão.",
+          "connect": "Conectar com o aplicativo compartilhado",
+          "connectedTitle": "Usando o aplicativo compartilhado do AlgaPSA",
+          "connectedDescription": "Para mudar para o seu próprio aplicativo Xero, desconecte o Xero primeiro e depois informe suas credenciais aqui. A nova conexão não mantém seus mapeamentos atuais."
+        }
       }
     },
     "stripe": {

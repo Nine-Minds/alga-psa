@@ -3,14 +3,13 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Tabs, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import {
   BookOpen,
   Clock,
-  Plus,
   Download,
 } from 'lucide-react';
 import KBArticleList from './KBArticleList';
@@ -227,7 +226,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
   // Render editor if article is selected
   if (editingArticleId && isEditorOpen) {
     return (
-      <div className="p-6">
+      <div>
         <KBArticleEditor
           articleId={editingArticleId}
           userId={userId}
@@ -258,10 +257,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
               disabled: !userId,
             }]}
             primary={
-              <Button id="kb-new-article" onClick={handleCreateNew} disabled={!userId}>
-                <Plus className="w-4 h-4 mr-2" />
-                {t('page.actions.newArticle', { defaultValue: 'New article' })}
-              </Button>
+              <CreateButton id="kb-new-article" onClick={handleCreateNew} disabled={!userId} label={t('page.actions.newArticle', { defaultValue: 'New article' })} />
             }
           />
         )}
@@ -277,11 +273,11 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList className="mb-head">
           <TabsTrigger value="articles">
-            <BookOpen className="w-4 h-4 mr-2" />
+            <BookOpen className="w-4 h-4 mr-toolbar" />
             {t('page.tabs.articles', { defaultValue: 'Articles' })}
           </TabsTrigger>
           <TabsTrigger value="review">
-            <Clock className="w-4 h-4 mr-2" />
+            <Clock className="w-4 h-4 mr-toolbar" />
             {t('page.tabs.reviewDashboard', { defaultValue: 'Review dashboard' })}
           </TabsTrigger>
         </TabsList>

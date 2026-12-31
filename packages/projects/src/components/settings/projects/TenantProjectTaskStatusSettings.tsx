@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -17,9 +18,9 @@ import {
 import type { ProjectStatusRenameImpact } from '@alga-psa/projects/lib/projectStatusRenameImpact';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
 import type { DeletionValidationResult, IStatus, IStandardStatus } from '@alga-psa/types';
-import { ChevronUp, ChevronDown, Trash2, Edit2, Plus, Palette, Info, AlertTriangle } from 'lucide-react';
+import { ChevronUp, ChevronDown, Trash2, Edit2, Palette, Info, AlertTriangle } from 'lucide-react';
 import { getProjectStatusIconComponent } from '../../../lib/projectStatusIcons';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { StatusImportDialog } from '@alga-psa/ui/components/settings/dialogs/StatusImportDialog';
 import { ConflictResolutionDialog } from '@alga-psa/reference-data/components/dialogs/ConflictResolutionDialog';
@@ -479,10 +480,7 @@ export function TenantProjectTaskStatusSettings() {
       )}
 
       <SettingsRow>
-        <Button onClick={openCreateDialog} id="create-status-button">
-          <Plus className="w-4 h-4 mr-2" />
-          {t('settings.statuses.create_status_title', 'Create status')}
-        </Button>
+        <CreateButton onClick={openCreateDialog} id="create-status-button" label={t('settings.statuses.create_new', 'New status')} />
         <Button onClick={handleImportStatuses} id="import-task-statuses-button" variant="outline">
           {t('settings.statuses.import_from_standard', 'Import from standard')}
         </Button>
@@ -497,7 +495,7 @@ export function TenantProjectTaskStatusSettings() {
             : t('settings.statuses.create_status_title', 'Create status')}
           id="status-form-dialog"
         >
-          <div className="space-y-6 p-6">
+          <div className="space-y-field">
             {/* Status Name */}
             <Input
               id="status-name"
@@ -516,13 +514,13 @@ export function TenantProjectTaskStatusSettings() {
               <div
                 id="status-rename-impact"
                 className={renameImpact.keeping.columns > 0
-                  ? 'flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100'
-                  : 'flex items-start gap-2 rounded-lg border border-[rgb(var(--color-border-200))] bg-gray-50 p-3 text-xs text-gray-600 dark:bg-[rgb(var(--color-border-50))] dark:text-gray-300'}
+                  ? 'flex items-start gap-toolbar rounded-lg border border-amber-300 bg-amber-50 p-tile text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100'
+                  : 'flex items-start gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] bg-gray-50 p-tile text-xs text-gray-600 dark:bg-[rgb(var(--color-border-50))] dark:text-gray-300'}
               >
                 {renameImpact.keeping.columns > 0
                   ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
                   : <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />}
-                <div className="space-y-1">
+                <div className="space-y-fact">
                   <p className="font-medium">
                     {t('settings.statuses.rename_impact_title', 'Where this rename lands')}
                   </p>
@@ -563,11 +561,11 @@ export function TenantProjectTaskStatusSettings() {
 
             {/* Preview */}
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('settings.statuses.preview', 'Preview')}
               </label>
               <div
-                className="p-4 rounded-lg border min-h-[120px]"
+                className="p-tile rounded-lg border min-h-[120px]"
                 style={{
                   backgroundColor: (() => {
                     const hex = formData.color || '#6B7280';
@@ -580,9 +578,9 @@ export function TenantProjectTaskStatusSettings() {
                   borderColor: formData.color || '#6B7280'
                 }}
               >
-                <div className="flex items-center gap-2 mb-3">
+                <div className="flex items-center gap-toolbar mb-head">
                   <div
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg"
+                    className="inline-flex items-center gap-toolbar px-3 py-1.5 rounded-lg"
                     style={{
                       backgroundColor: formData.color || '#6B7280',
                       border: '1px solid rgba(0,0,0,0.1)'
@@ -599,8 +597,8 @@ export function TenantProjectTaskStatusSettings() {
                     </span>
                   </div>
                 </div>
-                <div className="bg-[rgb(var(--color-card))] rounded-lg p-3 shadow-sm">
-                  <div className="text-xs text-[rgb(var(--color-text-500))] mb-1">
+                <div className="bg-[rgb(var(--color-card))] rounded-lg p-tile shadow-sm">
+                  <div className="text-xs text-[rgb(var(--color-text-500))] mb-fact">
                     {t('settings.statuses.sample_task', 'Sample task')}
                   </div>
                   <div className="text-sm text-[rgb(var(--color-text-700))]">
@@ -611,10 +609,10 @@ export function TenantProjectTaskStatusSettings() {
             </div>
 
             {/* Color and Icon Selection */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-field">
               {/* Color Picker */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('settings.statuses.color', 'Color')}
                 </label>
                 <ColorPicker
@@ -630,7 +628,7 @@ export function TenantProjectTaskStatusSettings() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="w-full flex items-center gap-3 px-4 py-2.5 justify-start h-auto"
+                      className="w-full flex items-center gap-toolbar px-4 py-2.5 justify-start h-auto"
                       id="color-picker-trigger"
                     >
                       <div
@@ -651,14 +649,14 @@ export function TenantProjectTaskStatusSettings() {
 
               {/* Icon Selector */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('settings.statuses.icon', 'Icon')}
                 </label>
                 <Button
                   type="button"
                   onClick={() => setShowIconPicker(true)}
                   variant="outline"
-                  className="w-full flex items-center gap-3 px-4 py-2.5 justify-start h-auto"
+                  className="w-full flex items-center gap-toolbar px-4 py-2.5 justify-start h-auto"
                   id="icon-picker-trigger"
                 >
                   {formData.icon && (() => {
@@ -681,68 +679,55 @@ export function TenantProjectTaskStatusSettings() {
                   <ChevronDown className="w-4 h-4 text-gray-400" />
                 </Button>
 
-                {/* Icon Picker Modal */}
-                {showIconPicker && (
-                  <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setShowIconPicker(false)}>
-                    <div className="bg-white rounded-lg shadow-xl max-w-md w-full max-h-[65vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                      <div className="px-3 py-2 border-b border-gray-200 flex items-center justify-between">
-                        <h3 className="text-sm font-semibold">
-                          {t('settings.statuses.choose_icon', 'Choose icon')}
-                        </h3>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setShowIconPicker(false)}
-                          id="close-icon-picker"
-                        >
-                          ✕
-                        </Button>
+                {/* Icon picker */}
+                <Dialog
+                  id="status-icon-picker"
+                  isOpen={showIconPicker}
+                  onClose={() => setShowIconPicker(false)}
+                  title={t('settings.statuses.choose_icon', 'Choose icon')}
+                  className="max-w-md"
+                >
+                  <div className="space-y-block">
+                    {Object.entries(iconCategories).map(([category, icons]) => (
+                      <div key={category}>
+                        <h4 className="text-xs font-semibold text-gray-600 mb-head">{t(`settings.statuses.icon_categories.${category}`, category)}</h4>
+                        <div className="grid grid-cols-9 gap-1">
+                          {icons.map((iconName) => {
+                            const IconComponent = getProjectStatusIconComponent(iconName);
+                            if (!IconComponent) return null;
+                            const isSelected = formData.icon === iconName;
+                            return (
+                              <Button
+                                key={iconName}
+                                type="button"
+                                onClick={() => {
+                                  setFormData({ ...formData, icon: iconName });
+                                  setShowIconPicker(false);
+                                }}
+                                variant="ghost"
+                                size="icon"
+                                className={`
+                                  w-control h-control rounded border
+                                  hover:border-primary-500 hover:bg-primary-50
+                                  ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
+                                `}
+                                title={iconName}
+                                id={`icon-option-${iconName}`}
+                              >
+                                <IconComponent className={`w-4 h-4 ${isSelected ? 'text-primary-600' : 'text-gray-600'}`} />
+                              </Button>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <div className="p-3 overflow-y-auto max-h-[calc(65vh-50px)]">
-                        {Object.entries(iconCategories).map(([category, icons]) => (
-                          <div key={category} className="mb-3">
-                            <h4 className="text-xs font-semibold text-gray-600 mb-1.5">{t(`settings.statuses.icon_categories.${category}`, category)}</h4>
-                            <div className="grid grid-cols-9 gap-1">
-                              {icons.map((iconName) => {
-                                const IconComponent = getProjectStatusIconComponent(iconName);
-                                if (!IconComponent) return null;
-
-                                const isSelected = formData.icon === iconName;
-
-                                return (
-                                  <Button
-                                    key={iconName}
-                                    type="button"
-                                    onClick={() => {
-                                      setFormData({ ...formData, icon: iconName });
-                                      setShowIconPicker(false);
-                                    }}
-                                    variant="ghost"
-                                    size="icon"
-                                    className={`
-                                      w-8 h-8 rounded border
-                                      hover:border-primary-500 hover:bg-primary-50
-                                      ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
-                                    `}
-                                    title={iconName}
-                                    id={`icon-option-${iconName}`}
-                                  >
-                                    <IconComponent className={`w-4 h-4 ${isSelected ? 'text-primary-600' : 'text-gray-600'}`} />
-                                  </Button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                    ))}
                   </div>
-                )}
+                </Dialog>
               </div>
             </div>
 
             {/* Is Closed Checkbox */}
-            <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+            <div className="flex items-start gap-toolbar p-tile bg-gray-50 rounded-lg border border-gray-200">
               <Checkbox
                 id="is-closed"
                 checked={formData.is_closed}
@@ -762,7 +747,7 @@ export function TenantProjectTaskStatusSettings() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex justify-end gap-3 pt-4 border-t">
+            <DialogFooter>
               <Button variant="outline" onClick={() => setShowDialog(false)} id="cancel-button">
                 {t('common:actions.cancel', 'Cancel')}
               </Button>
@@ -778,7 +763,7 @@ export function TenantProjectTaskStatusSettings() {
                     ? t('settings.statuses.update_status', 'Update status')
                     : t('settings.statuses.create_status_title', 'Create status')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </Dialog>
       )}

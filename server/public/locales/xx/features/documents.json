@@ -14,7 +14,8 @@
     "visibleInPortal": "⟦Ṽīşīƀŀḗ īƞ ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
     "hiddenFromPortal": "⟦Ħīḓḓḗƞ ƒřȯḿ ƈŀīḗƞŧ ƥȯřŧȧŀ⟧",
     "folderPathPlaceholder": "⟦{{folder}} ȯř {{nested}}⟧",
-    "unsaved": "⟦ŭƞşȧṽḗḓ⟧"
+    "unsaved": "⟦ŭƞşȧṽḗḓ⟧",
+    "addFolder": "⟦Ȧḓḓ ƒȯŀḓḗř⟧"
   },
   "title": "⟦Ḓȯƈŭḿḗƞŧş⟧",
   "noDocuments": "⟦Ƞȯ ḓȯƈŭḿḗƞŧş ȧŧŧȧƈħḗḓ⟧",
@@ -267,9 +268,9 @@
     "no": "⟦Ƞȯ⟧",
     "feedbackThanks": "⟦Ŧħȧƞķ ẏȯŭ ƒȯř ẏȯŭř ƒḗḗḓƀȧƈķ!⟧",
     "feedbackError": "⟦Ƒȧīŀḗḓ ŧȯ şŭƀḿīŧ ƒḗḗḓƀȧƈķ⟧",
-    "filterByTags": "⟦Ƒīŀŧḗř ƀẏ ŧȧɠş...⟧",
     "showCategories": "⟦Şħȯẇ ƈȧŧḗɠȯřīḗş⟧",
-    "collapseCategories": "⟦Ƈȯŀŀȧƥşḗ ƈȧŧḗɠȯřīḗş⟧"
+    "collapseCategories": "⟦Ƈȯŀŀȧƥşḗ ƈȧŧḗɠȯřīḗş⟧",
+    "tags": "⟦Ŧȧɠş⟧"
   },
   "visibility": {
     "cascadeTitle": "⟦Ŭƥḓȧŧḗ ḓȯƈŭḿḗƞŧ ṽīşīƀīŀīŧẏ⟧",
@@ -439,7 +440,7 @@
     "limitDownloads": "⟦Ŀīḿīŧ ḓȯẇƞŀȯȧḓş⟧",
     "maxDownloadsPlaceholder": "⟦Ḿȧẋ ḓȯẇƞŀȯȧḓş⟧",
     "create": "⟦Ƈřḗȧŧḗ ŀīƞķ⟧",
-    "createNew": "⟦Ƈřḗȧŧḗ ƞḗẇ şħȧřḗ ŀīƞķ⟧"
+    "createNew": "⟦Ȧḓḓ şħȧřḗ ŀīƞķ⟧"
   },
   "offlineManualSave": "⟦Ȯƒƒŀīƞḗ — ḿȧƞŭȧŀ şȧṽḗ ḿȯḓḗ⟧"
 }

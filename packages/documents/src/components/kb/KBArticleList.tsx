@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useRef } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -25,7 +26,6 @@ import {
   useFormatArticleType,
 } from '@alga-psa/ui/hooks/useKnowledgeBaseEnumOptions';
 import {
-  Plus,
   MoreVertical,
   Pencil,
   Send,
@@ -347,14 +347,11 @@ export default function KBArticleList({
       {/* Table */}
       {articles.length === 0 ? (
         <Card>
-          <CardContent className="py-12 text-center">
-            <BookOpen className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-            <p className="text-muted-foreground mb-4">{t('list.empty', { defaultValue: 'No articles found' })}</p>
+          <CardContent className="p-empty text-center">
+            <BookOpen className="w-12 h-12 mx-auto mb-head text-muted-foreground opacity-50" />
+            <p className="text-muted-foreground mb-block">{t('list.empty', { defaultValue: 'No articles found' })}</p>
             {onCreateNew && (
-              <Button id="kb-list-create-empty" onClick={onCreateNew} variant="outline">
-                <Plus className="w-4 h-4 mr-2" />
-                {t('list.createFirst', { defaultValue: 'Create your first article' })}
-              </Button>
+              <CreateButton id="kb-list-create-empty" onClick={onCreateNew} variant="outline" label={t('page.actions.newArticle', { defaultValue: 'New article' })} />
             )}
           </CardContent>
         </Card>
@@ -403,7 +400,7 @@ export default function KBArticleList({
                     />
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <BookOpen className="w-4 h-4 text-gray-400" />
                       <span className="font-medium">{article.document_name || article.slug}</span>
                       {isStale(article) && (
@@ -431,7 +428,7 @@ export default function KBArticleList({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-col items-start gap-1">
+                    <div className="flex flex-col items-start gap-fact">
                       <Badge className={AUDIENCE_COLORS[article.audience]}>
                         {getAudienceLabel(article.audience)}
                       </Badge>
@@ -459,7 +456,7 @@ export default function KBArticleList({
                     />
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-block text-sm text-muted-foreground">
                       <span className="flex items-center gap-1" title={t('list.stats.views', { defaultValue: 'Views' })}>
                         <Eye className="w-3 h-3" />
                         {article.view_count}
@@ -480,26 +477,26 @@ export default function KBArticleList({
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button id={`kb-article-menu-${article.article_id}`} variant="ghost" size="sm" className="h-8 w-8 p-0">
+                        <Button id={`kb-article-menu-${article.article_id}`} variant="ghost" size="sm" className="h-control w-control p-0">
                           <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         {onEdit && (
                           <DropdownMenuItem onClick={() => onEdit(article)}>
-                            <Pencil className="w-4 h-4 mr-2" />
+                            <Pencil className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.edit', { defaultValue: 'Edit' })}
                           </DropdownMenuItem>
                         )}
                         {article.status === 'draft' && onSubmitForReview && (
                           <DropdownMenuItem onClick={() => onSubmitForReview(article)}>
-                            <Send className="w-4 h-4 mr-2" />
+                            <Send className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.submitForReview', { defaultValue: 'Submit for review' })}
                           </DropdownMenuItem>
                         )}
                         {(article.status === 'draft' || article.status === 'review') && onPublish && (
                           <DropdownMenuItem onClick={() => onPublish(article)}>
-                            <CheckCircle className="w-4 h-4 mr-2" />
+                            <CheckCircle className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.publish', { defaultValue: 'Publish' })}
                           </DropdownMenuItem>
                         )}
@@ -508,7 +505,7 @@ export default function KBArticleList({
                             onClick={() => confirmArchive([article])}
                             className="text-destructive focus:text-destructive"
                           >
-                            <Archive className="w-4 h-4 mr-2" />
+                            <Archive className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.archive', { defaultValue: 'Archive' })}
                           </DropdownMenuItem>
                         )}
@@ -518,7 +515,7 @@ export default function KBArticleList({
                             onClick={() => confirmDelete([article])}
                             className="text-destructive focus:text-destructive"
                           >
-                            <Trash2 className="w-4 h-4 mr-2" />
+                            <Trash2 className="w-4 h-4 mr-toolbar" />
                             {t('list.actions.delete', { defaultValue: 'Delete permanently' })}
                           </DropdownMenuItem>
                         )}

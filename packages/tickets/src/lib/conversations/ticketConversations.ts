@@ -1,3 +1,4 @@
+import type { CommentAuthorType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import {
@@ -17,6 +18,7 @@ export interface TicketConversationMessage {
   thread_id: string;
   parent_comment_id: string | null;
   user_id: string | null;
+  author_type?: CommentAuthorType;
   note: string | null;
   markdown_content: string | null;
   created_at: string;
@@ -73,7 +75,7 @@ export async function readTicketConversation(
     .where('message.is_internal', true)
     .whereNull('message.deleted_at')
     .select('message.comment_id', 'message.thread_id', 'parent.comment_id as parent_comment_id',
-      'message.user_id', 'message.note', 'message.markdown_content', 'message.created_at')
+      'message.user_id', 'message.author_type', 'message.note', 'message.markdown_content', 'message.created_at')
     .orderBy('message.created_at')
     .orderBy('message.comment_id');
   return { conversation, messages: messages.map((message) => ({

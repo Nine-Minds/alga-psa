@@ -51,7 +51,6 @@
     "countSummary": "{{count}} article(s)",
     "itemLabel": "articles",
     "empty": "Aucun article trouvé",
-    "createFirst": "Créez votre premier article",
     "table": {
       "title": "Titre",
       "type": "Taper",

@@ -45,3 +45,14 @@ it('does not resolve a model when the Pro capability is unavailable', async () =
   await expect(resolveConversationAiProvider('fixture-tenant')).resolves.toEqual({ status: 'unavailable' });
   expect(resolveChatProvider).not.toHaveBeenCalled();
 });
+
+it('refuses generation when the SDK would log private request or response bodies', async () => {
+  vi.stubEnv('DEBUG', 'true');
+  vi.mocked(resolveChatProvider).mockClear();
+  try {
+    await expect(resolveConversationAiProvider('fixture-tenant')).resolves.toEqual({ status: 'unavailable' });
+    expect(resolveChatProvider).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

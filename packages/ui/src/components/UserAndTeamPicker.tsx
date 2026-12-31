@@ -10,6 +10,7 @@ import TeamAvatar from './TeamAvatar';
 import { AutomationProps, ButtonComponent, ContainerComponent } from '../ui-reflection/types';
 import { Input } from './Input';
 import { Button } from './Button';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
 import { CommonActions } from '../ui-reflection/actionBuilders';
@@ -238,6 +239,8 @@ const UserAndTeamPicker = ({
     label: `${label} - ${selectedLabel}`,
     disabled
   }, [CommonActions.click()]);
+  const triggerId = id || pickerProps['data-automation-id'] || 'user-and-team-picker-button';
+  const field = useFormFieldButton(triggerId);
 
   useEffect(() => {
     if (updateMetadata) {
@@ -605,7 +608,7 @@ const UserAndTeamPicker = ({
       className={`relative inline-block max-w-full ${buttonWidth === 'full' ? 'w-full' : ''} ${className || ''}`}
       ref={containerRef}
     >
-      {label && labelStyle !== 'none' && (
+      {label && labelStyle !== 'none' && !field.inField && (
         <h5 className={`mb-1 ${
           labelStyle === 'bold' ? 'font-bold' :
           labelStyle === 'medium' ? 'font-medium' :
@@ -616,7 +619,8 @@ const UserAndTeamPicker = ({
       <Button
         {...pickerProps}
         ref={buttonRef}
-        id={id || pickerProps['data-automation-id'] || 'user-and-team-picker-button'}
+        id={triggerId}
+        {...field.aria}
         type="button"
         onClick={toggleDropdown}
         disabled={disabled}
@@ -657,9 +661,8 @@ const UserAndTeamPicker = ({
         <ChevronDown className={size === 'xs' ? 'w-3 h-3 text-gray-500' : 'w-4 h-4 text-gray-500'} />
       </Button>
 
-      {isOpen && typeof document !== 'undefined' && createPortal(
-        dropdownContent,
-        document.body
+      {isOpen && typeof document !== 'undefined' && (
+        <FormFieldBoundary>{createPortal(dropdownContent, document.body)}</FormFieldBoundary>
       )}
     </div>
   );

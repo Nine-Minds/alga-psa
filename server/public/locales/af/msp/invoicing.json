@@ -14,7 +14,6 @@
       "selectAllExplanation": "Kies hoofgroepe of individuele rye om te bepaal watter fakture gegenereer word.",
       "filterPlaceholder": "Filtreer volgens kliënt",
       "dateRange": "Faktureringsvenster",
-      "search": "Pas toe",
       "groupedPreviewUnavailable": "U kan ’n voorskou van gegroepeerde keuses sien. “Genereer uit voorskou” werk slegs vir een keuse op ’n slag.",
       "selectionHintCombined": "1 faktuur as die hoofgroep gekies is",
       "selectionHintSeparate": "Kies items afsonderlik",
@@ -322,12 +321,10 @@
       "notYetDue": "Nog nie faktureerbaar nie"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Venster oop",
       "charge": "Heffing",
       "currency": "Geldeenheid",
       "any": "Enige",
-      "clear": "Vee uit",
       "countSummary": "Groepe: {{groups}} · Reëlitems: {{obligations}}"
     },
     "lateTime": {
@@ -827,10 +824,9 @@
     }
   },
   "billingCycles": {
-    "description": "Die kliënt se faktureringskedule bepaal die faktureringsvensters vir herhalende reëls wat volgens dié skedule gefaktureer word. Reëls wat die kontrak se begindatum volg, kan hul eie frekwensie hê en verskyn nie in hierdie voorskou nie.",
+    "description": "Die kliënt se faktureringskedule bepaal die faktureringsvensters vir herhalende reëls wat volgens dié skedule gefaktureer word. ’n Faktureringsprofiel kan sy eie siklus stel; hierdie lys wys die siklus waarvolgens die kliënt se verstekprofiel gefaktureer word. Reëls wat die kontrak se begindatum volg, kan hul eie frekwensie hê en verskyn nie in hierdie voorskou nie.",
     "searchPlaceholder": "Soek kliënte…",
     "dateRange": "Datumreeks van faktureringsiklus",
-    "search": "Soek",
     "loading": "Faktureringsiklusse word gelaai",
     "errors": {
       "loadFailed": "Die data kon nie verkry word nie. Probeer later weer."
@@ -1164,7 +1160,7 @@
       "setDefault": "Stel as verstek in",
       "delete": "Skrap",
       "openMenu": "Maak kieslys oop",
-      "create": "Skep nuwe uitleg"
+      "create": "Nuwe uitleg"
     },
     "loading": "Faktuuruitlegte word gelaai",
     "values": {
@@ -1440,7 +1436,6 @@
       "descriptionOptional": "Beskrywing (opsioneel)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "prepaymentDescription": "Vooruitbetaling vir toekomstige dienste"
     },
     "errors": {
@@ -1966,7 +1961,7 @@
         "defaultLabel": "Aanhegsel",
         "title": "Titel",
         "items": "Items",
-        "add": "Voeg by",
+        "add": "Voeg aanhegsel by",
         "empty": "Geen aanhegsels gedefinieer nie."
       },
       "media": {
@@ -3423,10 +3418,10 @@
       "pipeline": {
         "title": "Transformasiepyplyn",
         "description": "Bewerkings word van bo na onder uitgevoer.",
-        "addFilter": "+ Filtreer",
-        "addSort": "+ Sorteer",
-        "addGroup": "+ Groepeer",
-        "addAggregate": "+ Aggregeer",
+        "addFilter": "Voeg filter by",
+        "addSort": "Voeg sortering by",
+        "addGroup": "Voeg groep by",
+        "addAggregate": "Voeg aggregasie by",
         "empty": "Voeg bewerkings by om die transformasiepyplyn te bou.",
         "moveUp": "Skuif {{operation}} op",
         "moveDown": "Skuif {{operation}} af",
@@ -3445,13 +3440,13 @@
         "sortKey": "Sorteersleutel {{index}}",
         "remove": "Verwyder",
         "direction": "Rigting",
-        "addSortKey": "+ Sorteersleutel",
+        "addSortKey": "Voeg sorteersleutel by",
         "groupField": "Groeperingsveld",
         "groupLabel": "Etiket (opsioneel)",
         "aggregation": "Aggregasie {{index}}",
         "outputId": "Uitvoer-ID",
         "operation": "Bewerking",
-        "addAggregation": "+ Aggregasie"
+        "addAggregation": "Voeg aggregasie by"
       },
       "output": {
         "title": "Uitvoervoorskou",
@@ -3561,7 +3556,7 @@
       },
       "columns": {
         "title": "Tabelkolomme",
-        "add": "+ Kolom",
+        "add": "Voeg kolom by",
         "quickAdd": "Voeg vinnig by:",
         "newColumnHeader": "Nuwe kolom",
         "empty": "Geen kolomme is gedefinieer nie. Voeg minstens een kolom by.",
@@ -3575,13 +3570,13 @@
         "type": "Tipe",
         "width": "Breedte",
         "stackedLines": "Reëls onder mekaar",
-        "addLine": "+ Reël",
+        "addLine": "Voeg reël by",
         "clearLines": "Een reël",
         "stackedLinesHint": "Elke reël met inhoud verskyn in sy eie ry. As al die reëls leeg is, word die kolom se bindingsleutel hierbo vertoon.",
         "removeLine": "Verwyder reël {{index}}",
         "valueLabels": "Bewoording van waardes",
-        "addKnownValues": "+ Bekende waardes",
-        "addValueLabel": "+ Waarde",
+        "addKnownValues": "Voeg bekende waardes by",
+        "addValueLabel": "Voeg waarde by",
         "valueLabelsHint": "Kies die woorde wat vir ’n waarde gedruk word, byvoorbeeld true → Ingesluit. As die etiket leeg is, word niks gedruk nie.",
         "valueLabelKey": "Waarde",
         "valueLabelKeyPlaceholder": "true",

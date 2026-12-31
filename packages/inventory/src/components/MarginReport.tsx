@@ -63,18 +63,19 @@ function MarginReportBody({
     {
       title: t('margin.columns.product', 'Product'),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (v: any, rec) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <span>{v || t('common.emptyValue', '—')}</span>
-          {rec.sku ? <span className="font-mono text-xs text-gray-500">{rec.sku}</span> : null}
+          {rec.sku ? <span className="font-identifier text-xs text-gray-500">{rec.sku}</span> : null}
         </div>
       ),
     },
-    { title: t('margin.columns.qtySold', 'Qty sold'), dataIndex: 'qty_sold', render: (v: any) => <span className="tabular-nums">{Number(v ?? 0)}</span> },
-    { title: t('margin.columns.revenue', 'Revenue'), dataIndex: 'revenue_cents', render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.cogs', 'COGS'), dataIndex: 'cogs_cents', render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.margin', 'Margin'), dataIndex: 'margin_cents', render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.marginPct', 'Margin %'), dataIndex: 'margin_pct', render: (v: any) => <span className="tabular-nums">{pct(t, v)}</span> },
+    { title: t('margin.columns.qtySold', 'Qty sold'), dataIndex: 'qty_sold', kind: 'number', keep: 5, render: (v: any) => <span className="tabular-nums">{Number(v ?? 0)}</span> },
+    { title: t('margin.columns.revenue', 'Revenue'), dataIndex: 'revenue_cents', kind: 'number', keep: 2, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.cogs', 'COGS'), dataIndex: 'cogs_cents', kind: 'number', keep: 4, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.margin', 'Margin'), dataIndex: 'margin_cents', kind: 'number', keep: 1, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.marginPct', 'Margin %'), dataIndex: 'margin_pct', kind: 'number', keep: 3, render: (v: any) => <span className="tabular-nums">{pct(t, v)}</span> },
   ];
 
   const printColumns: PrintableTableColumn<MarginReportRow>[] = [

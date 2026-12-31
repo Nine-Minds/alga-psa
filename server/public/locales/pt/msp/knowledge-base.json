@@ -51,7 +51,6 @@
     "countSummary": "Artigo(s) {{count}}",
     "itemLabel": "artigos",
     "empty": "Nenhum artigo encontrado",
-    "createFirst": "Crie seu primeiro artigo",
     "table": {
       "title": "Título",
       "type": "Tipo",

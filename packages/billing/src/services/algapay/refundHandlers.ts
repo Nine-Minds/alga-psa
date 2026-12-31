@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   algapayAdjustmentTables,
+  type AlgapayAdjustmentAttemptRow,
   type AlgapayCommandOutboxRow,
   type AlgapayTransactionIdentityRow,
 } from '@alga-psa/db';
@@ -55,6 +56,13 @@ export const RefundCreateCommandPayloadSchema = z
   .strict();
 
 export type RefundCreateCommandPayload = z.infer<typeof RefundCreateCommandPayloadSchema>;
+
+/** The first command predates successor attempt keys. */
+export function adjustmentRefundCommandKey(
+  attempt: Pick<AlgapayAdjustmentAttemptRow, 'attempt_number' | 'leg_id' | 'attempt_id'>,
+): string {
+  return attempt.attempt_number === 1 ? attempt.leg_id : attempt.attempt_id;
+}
 
 export interface ReconciledRefundIndex {
   transactionIds: Set<string>;
@@ -171,26 +179,26 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
         });
       }
       const payload = parsed.data;
-      const attempt = payload.initiator_reference === ctx.command.idempotency_key
-        ? await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
-          if (!tx.knexTx) return null;
-          const ledger = algapayAdjustmentTables(tx.knexTx, ctx.tenant);
-          const attempt = await ledger.attempts().findOne({
-            connection_id: ctx.connectionId,
-            command_id: ctx.command.command_id,
-            leg_id: ctx.command.idempotency_key,
-          });
-          if (!attempt) return null;
-          const adjustment = await ledger.adjustments().findOne({
-            connection_id: ctx.connectionId,
-            adjustment_id: attempt.adjustment_id,
-          });
-          return { adjustment };
-        })
-        : null;
+      const attempt = payload.initiator_reference && await ctx.store.connectionTransaction(
+        ctx.tenant, ctx.connectionId, async tx => tx.knexTx
+          ? algapayAdjustmentTables(tx.knexTx, ctx.tenant).attempts().findOne({
+            connection_id: ctx.connectionId, command_id: ctx.command.command_id,
+          })
+          : undefined,
+      );
+      if (attempt && (adjustmentRefundCommandKey(attempt) !== ctx.command.idempotency_key ||
+          payload.initiator_reference !== ctx.command.idempotency_key)) {
+        return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
+      }
       let transactionId = payload.remote_transaction_id;
       if (!attempt || !transactionId || !payload.remote_refund_id) {
-        const adjustment = attempt?.adjustment;
+        const adjustment = attempt
+          ? await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => tx.knexTx
+            ? algapayAdjustmentTables(tx.knexTx, ctx.tenant).adjustments().findOne({
+              connection_id: ctx.connectionId, adjustment_id: attempt.adjustment_id,
+            })
+            : undefined)
+          : undefined;
         if (adjustment?.mode === 'repayment') {
           // Guest checkout uses provider authority. A queued withdrawal or a
           // local hold cannot protect links already issued to the payer.

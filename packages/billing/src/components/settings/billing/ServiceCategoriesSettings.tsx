@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, FolderTree } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, FolderTree } from "lucide-react";
 import { IServiceCategory, IStandardServiceCategory } from '@alga-psa/types';
 import { 
   getServiceCategories, 
@@ -20,6 +21,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -36,6 +38,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 
 const isReturnedActionError = (result: unknown) => (
   isActionMessageError(result) || isActionPermissionError(result)
@@ -238,6 +241,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'category_name',
+      kind: 'name',
       render: (value: string) => (
         <span className="text-[rgb(var(--color-text-700))] font-medium">{value}</span>
       ),
@@ -245,6 +249,8 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      kind: 'longText',
+      keep: 1,
       render: (value: string | null) => (
         <span className="text-muted-foreground">{value || t('common.emptyValue', { defaultValue: '-' })}</span>
       ),
@@ -252,6 +258,8 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
+      kind: 'number',
+      keep: 2,
       render: (value: number) => (
         <span className="text-muted-foreground">{value}</span>
       ),
@@ -259,7 +267,8 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'category_id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string | null, record: IServiceCategory) => {
         if (!value) {
           return null;
@@ -306,10 +315,7 @@ const ServiceCategoriesSettings: React.FC = () => {
               onSelect: openImportDialog,
             }]}
             primary={
-              <Button id="add-service-category" onClick={openAddDialog}>
-                <Plus className="h-4 w-4 mr-2" />
-                {t('serviceCategories.actions.add', { defaultValue: 'Add service category' })}
-              </Button>
+              <CreateButton id="add-service-category" onClick={openAddDialog} label={t('serviceCategories.actions.add', { defaultValue: 'New service category' })} />
             }
           />
         </PageHeaderActions>
@@ -346,10 +352,12 @@ const ServiceCategoriesSettings: React.FC = () => {
                   defaultValue: 'Import standard service categories'
                 })}
               </Button>
-              <Button id="empty-add-service-category" variant="outline" onClick={openAddDialog}>
-                <Plus className="h-4 w-4 mr-2" />
-                {t('serviceCategories.actions.add', { defaultValue: 'Add service category' })}
-              </Button>
+              <CreateButton
+                id="empty-add-service-category"
+                variant="outline"
+                onClick={openAddDialog}
+                label={t('serviceCategories.actions.add', { defaultValue: 'New service category' })}
+              />
             </div>
           }
         />
@@ -391,7 +399,7 @@ const ServiceCategoriesSettings: React.FC = () => {
           ? t('serviceCategories.dialog.editTitle', { defaultValue: 'Edit service category' })
           : t('serviceCategories.dialog.addTitle', { defaultValue: 'Add service category' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-service-category"
               variant="outline"
@@ -413,7 +421,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -449,16 +457,13 @@ const ServiceCategoriesSettings: React.FC = () => {
               <Label htmlFor="display_order">
                 {t('serviceCategories.fields.displayOrder.label', { defaultValue: 'Display order' })}
               </Label>
-              <Input
+              <NumericInput
                 id="display_order"
-                type="number"
+                maxDecimals={0}
                 value={formData.display_order}
-                onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                placeholder={t('serviceCategories.fields.displayOrder.placeholder', {
-                  defaultValue: 'Enter display order'
-                })}
+                onChange={(order) => setFormData({ ...formData, display_order: order ?? 0 })}
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('serviceCategories.fields.displayOrder.help', {
                   defaultValue: 'Controls the order in which service categories appear in dropdown menus throughout the platform. Lower numbers appear first.'
                 })}
@@ -477,7 +482,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         }}
         title={t('serviceCategories.import.title', { defaultValue: 'Import standard service categories' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-import"
               variant="outline"
@@ -499,7 +504,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {!availableReferenceCategories || availableReferenceCategories.length === 0 ? (
               <p className="text-muted-foreground">
                 {t('serviceCategories.import.empty', {
@@ -514,7 +519,7 @@ const ServiceCategoriesSettings: React.FC = () => {
                   })}
                 </p>
                 <div className="border rounded-md">
-                  <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8">
                       <Checkbox
                         id="select-all-categories"
@@ -536,7 +541,7 @@ const ServiceCategoriesSettings: React.FC = () => {
                     {availableReferenceCategories.map((category) => (
                       <div
                         key={category.id}
-                        className="flex items-center space-x-2 p-2 hover:bg-muted/30 border-b"
+                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b"
                       >
                         <div className="w-8">
                           <Checkbox
@@ -577,7 +582,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         }}
         title={t('import.title', { defaultValue: 'Resolve import conflicts' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-conflicts"
               variant="outline"
@@ -595,33 +600,33 @@ const ServiceCategoriesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               {t('serviceCategories.conflicts.description', {
                 defaultValue: 'The following items have conflicts. Choose how to resolve each:'
               })}
             </p>
-            <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            <div className="space-y-block max-h-[400px] overflow-y-auto">
               {importConflicts.map((conflict) => {
                 const referenceItem = conflict.referenceItem as IStandardServiceCategory;
                 const itemId = referenceItem.id;
                 const resolution = conflictResolutions[itemId];
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4 space-y-3">
+                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
                     <div className="font-medium">{referenceItem.category_name}</div>
                     
                     {conflict.conflictType === 'name' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t('serviceCategories.conflicts.nameExists', {
                             defaultValue: 'A category with this name already exists.'
                           })}
                         </p>
-                        <div className="space-y-2">
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="radio"
+                        <div className="space-y-field">
+                          <label className="flex items-center space-x-toolbar">
+                            <Radio
+                              id={`conflict-${itemId}-skip`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'skip'}
                               onChange={() => setConflictResolutions({
@@ -631,9 +636,9 @@ const ServiceCategoriesSettings: React.FC = () => {
                             />
                             <span>{t('import.skipItem', { defaultValue: 'Skip this item' })}</span>
                           </label>
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="radio"
+                          <label className="flex items-center space-x-toolbar">
+                            <Radio
+                              id={`conflict-${itemId}-rename`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'rename'}
                               onChange={() => setConflictResolutions({
@@ -658,16 +663,16 @@ const ServiceCategoriesSettings: React.FC = () => {
                     )}
                     
                     {conflict.conflictType === 'order' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t('serviceCategories.conflicts.orderInUse', {
                             defaultValue: 'Display order {{displayOrder}} is already in use.',
                             displayOrder: referenceItem.display_order
                           })}
                         </p>
-                        <label className="flex items-center space-x-2">
-                          <input
-                            type="radio"
+                        <label className="flex items-center space-x-toolbar">
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution?.action === 'reorder'}
                             onChange={() => setConflictResolutions({

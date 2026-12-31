@@ -8,8 +8,10 @@ import type { IUsagePeriodTotal } from '@alga-psa/types';
 import React, { useState, useEffect, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -17,7 +19,7 @@ import { todayUsageDate, usageDateFromStored, usageDateToStored } from '@alga-ps
 import { buildEligibleContractLineOptions } from '@alga-psa/billing/lib/contractLineOptionLabels';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, AlertTriangle, Info, MoreVertical, Package } from 'lucide-react';
+import { AlertTriangle, Info, MoreVertical, Package } from 'lucide-react';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { IUsageRecord, ICreateUsageRecord, IUsageFilter } from '@alga-psa/types';
 import { IService } from '@alga-psa/types';
@@ -42,7 +44,10 @@ import BucketUsageChart from '@alga-psa/ui/components/charts/BucketUsageChart';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, customFilter, dateRangeFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -52,7 +57,6 @@ import {
   ListCard,
   ListCardBody,
   ListPage,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
@@ -79,13 +83,6 @@ interface UsageTrackingProps {
   initialPeriodEnd?: string | null;
 }
 
-interface UsagePeriodFilter {
-  /** Plain calendar day (`YYYY-MM-DD`) the period starts on, inclusive. */
-  start: string;
-  /** Plain calendar day (`YYYY-MM-DD`) the period ends on, EXCLUSIVE — usage dated on this day belongs to the next period. */
-  end: string;
-}
-
 /**
  * getUsageRecords applies `end_date` inclusively (`usage_date <= end_date`),
  * but a service period is `[start, end)` — usage dated on the period end
@@ -103,6 +100,20 @@ function periodEndFilterBound(periodEnd: string): string {
 function isReturnedActionError(value: unknown): value is { actionError: string } | { permissionError: string } {
   return isActionMessageError(value) || isActionPermissionError(value);
 }
+
+const anyPeriod = dateRangeFilter({ key: 'period', name: '' });
+/**
+ * One service period, from a "Record usage" link. `to` is the first day after it: usage dated on
+ * that day belongs to the next period.
+ */
+const servicePeriodFilter = {
+  ...anyPeriod,
+  parse: (raw: string[]) => {
+    const period = anyPeriod.parse(raw);
+    return period?.from && period.to ? period : undefined;
+  },
+  linkOnly: true,
+};
 
 const UsageTracking: React.FC<UsageTrackingProps> = ({
   initialServices,
@@ -137,17 +148,10 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [usageRecords, setUsageRecords] = useState<IUsageRecord[]>([]);
-  const [selectedClient, setSelectedClient] = useState<string | null>(initialClientId ?? null);
-  const [selectedService, setSelectedService] = useState<string>(initialServiceId ?? '');
   const [editingUsage, setEditingUsage] = useState<IUsageRecord | null>(null);
   const [usageToDelete, setUsageToDelete] = useState<string | null>(null);
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
-  const [periodFilter, setPeriodFilter] = useState<UsagePeriodFilter | null>(
-    initialPeriodStart && initialPeriodEnd
-      ? { start: initialPeriodStart, end: initialPeriodEnd }
-      : null,
-  );
   const [newUsage, setNewUsage] = useState<ICreateUsageRecord>({
     client_id: '',
     service_id: '',
@@ -189,10 +193,6 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
   const [bucketLoadFailed, setBucketLoadFailed] = useState(false);
   const bucketRequest = React.useRef(0);
 
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
   const usageServiceOptions = useMemo(
     () =>
       initialServices
@@ -204,11 +204,41 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     [initialServices],
   );
 
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
+  const { formatDate } = useFormatters();
+  const linkedPeriod = { from: initialPeriodStart ?? '', to: initialPeriodEnd ?? '' };
+  const list = useListController({
+    id: 'usage',
+    filters: [
+      clientFilter({ key: 'clientId', name: t('usage.filters.client', { defaultValue: 'Client' }) }),
+      selectFilter({
+        key: 'serviceId',
+        name: t('usage.filters.service', { defaultValue: 'Service' }),
+        options: [
+          { value: '', label: t('usage.filters.allServices', { defaultValue: 'All services' }) },
+          ...usageServiceOptions,
+        ],
+        all: '',
+      }),
+      customFilter({
+        ...servicePeriodFilter,
+        chipText: ({ from, to }) => t('usage.periodFilter.notice', {
+          defaultValue: 'Showing usage for the service period {{start}} to {{end}}',
+          start: formatDate(dateFromString(from)!, { dateStyle: 'medium' }),
+          end: formatDate(dateFromString(toPlainDate(to).subtract({ days: 1 }).toString())!, { dateStyle: 'medium' }),
+        }),
+      }),
+    ],
+    preset: {
+      values: {
+        clientId: initialClientId ?? '',
+        serviceId: initialServiceId ?? '',
+        period: linkedPeriod.from && linkedPeriod.to ? linkedPeriod : { from: '', to: '' },
+      },
+    },
+    address: { prefix: 'usage.' },
+  });
+  const { setFilter } = list;
+  const { clientId: selectedClient, serviceId: selectedService, period } = list.query.values;
 
   const { automationIdProps: containerProps } = useAutomationIdAndRegister<ContainerComponent>({
     type: 'container',
@@ -220,37 +250,26 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
   // this tab from a server-side query snapshot first and swaps to the live URL
   // params on hydration, and client-side navigation (e.g. following "Billed on
   // recorded usage") re-renders with new props instead of remounting. The
-  // filters must follow those prop changes, not just the initial render.
+  // filters follow a change of those props; what the list opened with stays the
+  // user's to change.
+  const linked = React.useRef({ initialClientId, initialServiceId, initialPeriodStart, initialPeriodEnd });
   useEffect(() => {
-    if (initialClientId) {
-      setSelectedClient(initialClientId);
+    const before = linked.current;
+    linked.current = { initialClientId, initialServiceId, initialPeriodStart, initialPeriodEnd };
+    if (initialClientId && initialClientId !== before.initialClientId) setFilter('clientId', initialClientId);
+    if (initialServiceId && initialServiceId !== before.initialServiceId) setFilter('serviceId', initialServiceId);
+    if (initialPeriodStart && initialPeriodEnd
+      && (initialPeriodStart !== before.initialPeriodStart || initialPeriodEnd !== before.initialPeriodEnd)) {
+      setFilter('period', { from: initialPeriodStart, to: initialPeriodEnd });
     }
-  }, [initialClientId]);
-
-  useEffect(() => {
-    if (initialServiceId) {
-      setSelectedService(initialServiceId);
-    }
-  }, [initialServiceId]);
-
-  useEffect(() => {
-    if (initialPeriodStart && initialPeriodEnd) {
-      // Keep the existing state object when the bounds are unchanged so the
-      // records-load effect (keyed on periodFilter identity) does not refetch.
-      setPeriodFilter(prev =>
-        prev && prev.start === initialPeriodStart && prev.end === initialPeriodEnd
-          ? prev
-          : { start: initialPeriodStart, end: initialPeriodEnd },
-      );
-    }
-  }, [initialPeriodStart, initialPeriodEnd]);
+  }, [initialClientId, initialServiceId, initialPeriodStart, initialPeriodEnd, setFilter]);
 
   useEffect(() => {
     loadUsageRecords();
-  }, [selectedClient, selectedService, periodFilter]);
+  }, [selectedClient, selectedService, period.from, period.to]);
 
   useEffect(() => {
-    if (selectedClient && selectedClient !== 'all_clients') {
+    if (selectedClient) {
       loadBucketUsageForClient(selectedClient);
     } else {
       // No client selected; clear bucket view
@@ -355,11 +374,11 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     try {
       setIsLoading(true);
       const filter: IUsageFilter = {};
-      if (selectedClient !== null && selectedClient !== 'all_clients') filter.client_id = selectedClient;
-      if (selectedService && selectedService !== 'all_services') filter.service_id = selectedService;
-      if (periodFilter) {
-        const startBound = usageDateToStored(periodFilter.start);
-        const endBound = periodEndFilterBound(periodFilter.end);
+      if (selectedClient) filter.client_id = selectedClient;
+      if (selectedService) filter.service_id = selectedService;
+      if (period.from && period.to) {
+        const startBound = usageDateToStored(period.from);
+        const endBound = periodEndFilterBound(period.to);
         if (startBound) filter.start_date = startBound;
         if (endBound) filter.end_date = endBound;
       }
@@ -492,8 +511,8 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
   // that specific period, so start the date inside it (at the period start).
   const defaultUsageDate = (): string => {
     const today = todayUsageDate();
-    if (periodFilter && (today < periodFilter.start || today >= periodFilter.end)) {
-      return periodFilter.start;
+    if (period.from && (today < period.from || today >= period.to)) {
+      return period.from;
     }
     return today;
   };
@@ -515,19 +534,26 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.client_logo_url ?? null} />,
     },
     {
       title: t('usage.table.service', { defaultValue: 'Service' }),
       dataIndex: 'service_name',
+      kind: 'text',
+      keep: 1,
     },
     {
       title: t('usage.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      kind: 'number',
+      keep: 2,
     },
     {
       title: t('usage.table.usageDate', { defaultValue: 'Usage date' }),
       dataIndex: 'usage_date',
+      kind: 'date',
+      keep: 3,
       // Render the plain calendar day from a local-midnight Date so the shown
       // date is the day the operator picked, never a UTC-boundary shift.
       render: (value) => {
@@ -539,6 +565,8 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.contractLine', { defaultValue: 'Contract line' }),
       dataIndex: 'contract_line_id',
+      kind: 'text',
+      keep: 4,
       render: (value, record) => {
         // This would ideally be populated from a join in the backend
         // For now, we'll just show the ID or "Default"
@@ -550,13 +578,14 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'usage_id',
-      width: '5%',
+      kind: 'actions',
+      keep: 'always',
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               id={`usage-actions-menu-${record.usage_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -600,17 +629,15 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     <ReflectionContainer {...containerProps}>
       <ListPage edge="shell">
         <PageHeaderActions>
-          <Button
+          <CreateButton
             id="add-usage-button"
             onClick={() => {
               resetForm();
               setIsAddModalOpen(true);
             }}
             disabled={isSaving}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t('usage.actions.addUsage', { defaultValue: 'Add usage' })}
-          </Button>
+            label={t('usage.actions.newUsage', { defaultValue: 'New usage record' })}
+          />
         </PageHeaderActions>
         {contextError && <p role="alert">{contextError}</p>}
         {entryContext?.measurement_mode === 'period_total' && initialClientId && initialContractLineId && initialServiceId && initialConfigId && initialPeriodStart && initialPeriodEnd && (
@@ -630,7 +657,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
           <Card className="mb-block">
             <CardHeader>
               <div className="flex items-center">
-                <Package className="h-5 w-5 text-blue-600 mr-2" />
+                <Package className="h-5 w-5 text-blue-600 mr-toolbar" />
                 <h3 className="text-lg font-semibold">{t('usage.bucketHoursOverview', { defaultValue: 'Bucket hours overview' })}</h3>
               </div>
             </CardHeader>
@@ -647,7 +674,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                     {t('usage.bucketLoadError', { defaultValue: 'Bucket balances could not be loaded. Retry to see the current balances.' })}
                   </AlertDescription>
                   <Button id="retry-bucket-usage" variant="outline" className="mt-head"
-                    onClick={() => { if (selectedClient && selectedClient !== 'all_clients') void loadBucketUsageForClient(selectedClient); }}>
+                    onClick={() => { if (selectedClient) void loadBucketUsageForClient(selectedClient); }}>
                     {t('usage.retryBucketBalances', { defaultValue: 'Retry bucket balances' })}
                   </Button>
                 </Alert>
@@ -669,83 +696,9 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
 
         <ListCard>
           <ListToolbarSurface>
-            <ListToolbarRow className="items-end">
-              <div className="flex-1">
-                <Label htmlFor="client-filter">{t('usage.filters.client', { defaultValue: 'Client' })}</Label>
-                <div className="flex items-center gap-toolbar">
-                  <div className="flex-1">
-                    <ClientPicker
-                      id="client-filter"
-                      selectedClientId={selectedClient && selectedClient !== 'all_clients' ? selectedClient : null}
-                      onSelect={(id) => setSelectedClient(id || null)}
-                      filterState={filterState}
-                      onFilterStateChange={setFilterState}
-                      clientTypeFilter={clientTypeFilter}
-                      onClientTypeFilterChange={setClientTypeFilter}
-                      placeholder={t('usage.filters.allClients', { defaultValue: 'All clients' })}
-                    />
-                  </div>
-                  {selectedClient && selectedClient !== 'all_clients' && (
-                    <Button
-                      id="clear-client-filter-button"
-                      variant="outline"
-                      onClick={() => setSelectedClient(null)}
-                    >
-                      {t('usage.filters.allClients', { defaultValue: 'All clients' })}
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <div className="flex-1">
-                <Label htmlFor="service-filter">{t('usage.filters.service', { defaultValue: 'Service' })}</Label>
-                <CustomSelect
-                  id="service-filter"
-                  value={selectedService || 'all_services'}
-                  onValueChange={value => setSelectedService(value === 'all_services' ? '' : value)}
-                  placeholder={t('usage.filters.servicePlaceholder', { defaultValue: 'Filter by service' })}
-                  options={[
-                    { value: 'all_services', label: t('usage.filters.allServices', { defaultValue: 'All services' }) },
-                    ...usageServiceOptions,
-                  ]}
-                />
-              </div>
-              <div className="flex items-end">
-                <Button
-                  id="clear-filters-button"
-                  variant="outline"
-                  onClick={() => {
-                    setSelectedService('all_services');
-                    setSelectedClient('all_clients');
-                    setPeriodFilter(null);
-                  }}
-                >
-                  {t('usage.actions.resetFilters', { defaultValue: 'Reset' })}
-                </Button>
-              </div>
-            </ListToolbarRow>
+            <ListFilterToolbar controller={list} />
           </ListToolbarSurface>
           <ListCardBody>
-            {periodFilter && (
-              <div className="flex items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-300))] p-tile text-sm text-[rgb(var(--color-text-700))]">
-                <span className="flex items-center gap-toolbar">
-                  <Info className="h-4 w-4 shrink-0 text-blue-600" />
-                  {t('usage.periodFilter.notice', {
-                    defaultValue: 'Showing usage for the service period {{start}} to {{end}}',
-                    start: dateFromString(periodFilter.start)?.toLocaleDateString() ?? periodFilter.start,
-                    end: dateFromString(toPlainDate(periodFilter.end).subtract({days: 1}).toString())?.toLocaleDateString() ?? periodFilter.end,
-                  })}
-                </span>
-                <Button
-                  id="usage-period-filter-clear-button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPeriodFilter(null)}
-                >
-                  {t('usage.periodFilter.clear', { defaultValue: 'Clear' })}
-                </Button>
-              </div>
-            )}
-
             {isLoading ? (
               <LoadingIndicator
                 layout="stacked"
@@ -759,10 +712,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                 data={usageRecords}
                 columns={columns}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                onItemsPerPageChange={handlePageSizeChange}
+                {...list.paging}
                 onRowClick={(record) => {
                   setEditingUsage(record);
                   setNewUsage({
@@ -792,7 +742,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
             : t('usage.dialog.addTitle', { defaultValue: 'Add usage record' })}
           disableFocusTrap
           footer={(
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-toolbar">
               <Button
                 id="cancel-usage-button"
                 variant="outline"
@@ -814,7 +764,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
           )}
         >
           <DialogContent>
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div>
                 <Label htmlFor="client-select">{t('usage.dialog.fields.client', { defaultValue: 'Client' })}</Label>
                 <ClientPicker
@@ -839,11 +789,11 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
               </div>
               <div>
                 <Label htmlFor="quantity-input">{t('usage.dialog.fields.quantity', { defaultValue: 'Quantity' })}</Label>
-                <Input
+                <NumericInput
                   id="quantity-input"
-                  type="number"
-                  value={newUsage.quantity}
-                  onChange={(e) => setNewUsage({ ...newUsage, quantity: Number(e.target.value) })}
+                  maxDecimals={6}
+                  value={Number(newUsage.quantity) || undefined}
+                  onChange={(quantity) => setNewUsage({ ...newUsage, quantity: quantity ?? 0 })}
                 />
               </div>
               <div>
@@ -923,7 +873,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   />
 
                   {eligibleContractLines.length > 1 && (
-                    <div className="mt-1 text-xs text-muted-foreground">
+                    <div className="mt-help text-xs text-muted-foreground">
                       <span className="flex items-center">
                         <AlertTriangle className="h-3 w-3 text-amber-500 mr-1" />
                         {t('usage.contractLineGuidance.wrongContractLineWarning', { defaultValue: 'Selecting the wrong contract line may result in incorrect billing' })}
@@ -932,11 +882,11 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   )}
 
                   {!newUsage.client_id ? (
-                    <small className="text-muted-foreground mt-1">
+                    <small className="text-muted-foreground mt-fact">
                       {t('usage.contractLineGuidance.noClientNotice', { defaultValue: 'Client information not available. Usage will route to the system-managed default contract.' })}
                     </small>
                   ) : eligibleContractLines.length === 0 ? (
-                    <small className="text-muted-foreground mt-1">
+                    <small className="text-muted-foreground mt-fact">
                       {t('usage.contractLineGuidance.noEligibleNotice', { defaultValue: 'No eligible contract lines found for this service.' })}
                     </small>
                   ) : <></>}

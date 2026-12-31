@@ -46,8 +46,8 @@ export type DesignerPaletteProps<TItem extends DesignerPaletteItem> = {
   /** Rendered above the search box, e.g. the Add / Outline tab strip. */
   header?: React.ReactNode;
   /**
-   * How tall the palette may grow. The default leaves room for the page chrome a floating
-   * palette sits under; a designer that owns the whole viewport passes its own.
+   * How tall the palette may grow, for a palette that stands in a box of a known height. A
+   * floating one gets its height with its measured position, through `style`.
    */
   maxHeightClassName?: string;
   /** Replaces the search box and the item groups, e.g. a second tab's own content. */
@@ -76,7 +76,7 @@ export function DesignerPalette<TItem extends DesignerPaletteItem>({
   expandedWidth = 280,
   collapsedWidth = 32,
   header,
-  maxHeightClassName = 'max-h-[calc(100vh-220px)]',
+  maxHeightClassName = '',
   children,
 }: DesignerPaletteProps<TItem>): React.ReactElement {
   const { t } = useTranslation(i18nNamespace);

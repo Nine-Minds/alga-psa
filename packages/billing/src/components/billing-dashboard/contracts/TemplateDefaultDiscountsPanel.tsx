@@ -4,6 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -18,11 +22,13 @@ export default function TemplateDefaultDiscountsPanel({
   templateId,
   definitions,
   lines,
+  currencyCode,
   onSaved,
 }: {
   templateId: string;
   definitions: Array<Record<string, unknown>>;
   lines: Array<{ contract_line_id?: string; contract_line_name?: string }>;
+  currencyCode: string;
   onSaved: () => void;
 }) {
   const { t } = useTranslation('msp/contracts');
@@ -121,21 +127,39 @@ export default function TemplateDefaultDiscountsPanel({
   };
 
   return (
-    <Card className="mt-4">
+    <Card>
       <CardHeader><CardTitle className="text-base font-semibold text-[rgb(var(--color-text-800))]">{t('templateDetail.discounts.title', { defaultValue: 'Default contract discounts' })}</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         <p className="text-sm text-muted-foreground">{t('templateDetail.discounts.help', { defaultValue: 'Each client contract receives an independent editable copy. Contract-wide discounts apply across its eligible lines.' })}</p>
         {definitions.map((definition, index) => <div key={`${String(definition.discount_name)}-${index}`} className="flex items-center justify-between border-b pb-2 text-sm">
           <span>{String(definition.discount_name)} · {definition.discount_type === 'percentage' ? `${String(definition.value)}%` : String(definition.value)}</span>
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button id={`edit-template-discount-${index}-button`} type="button" variant="ghost" disabled={saving} onClick={() => edit(index)}>{t('common.actions.edit', { defaultValue: 'Edit' })}</Button>
             <Button id={`remove-template-discount-${index}-button`} type="button" variant="ghost" disabled={saving || editingIndex !== null} onClick={() => void save(definitions.filter((_, itemIndex) => itemIndex !== index))}>{t('templateDetail.discounts.remove', { defaultValue: 'Remove' })}</Button>
           </div>
         </div>)}
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-field md:grid-cols-2">
           <Input id="template-default-discount-name" label={t('templateDetail.discounts.name', { defaultValue: 'Discount name' })} value={name} onChange={(event) => setName(event.target.value)} />
           <CustomSelect id="template-default-discount-kind" value={kind} onValueChange={(selected) => setKind(selected as 'percentage' | 'fixed')} options={[{ value: 'percentage', label: t('templateDetail.discounts.percentage', { defaultValue: 'Percentage' }) }, { value: 'fixed', label: t('templateDetail.discounts.fixed', { defaultValue: 'Fixed amount' }) }]} />
-          <Input id="template-default-discount-value" label={t('templateDetail.discounts.value', { defaultValue: 'Value' })} type="number" min="0.01" step="0.01" value={value} onChange={(event) => setValue(event.target.value)} />
+          {kind === 'percentage' ? (
+            <NumericInput
+              id="template-default-discount-value"
+              label={t('templateDetail.discounts.value', { defaultValue: 'Value' })}
+              min={0}
+              max={100}
+              value={textToNumber(value)}
+              onChange={(number) => setValue(numberToText(number))}
+            />
+          ) : (
+            <CurrencyInput
+              id="template-default-discount-value"
+              label={t('templateDetail.discounts.value', { defaultValue: 'Value' })}
+              currencyCode={currencyCode}
+              min={0}
+              value={textToNumber(value)}
+              onChange={(number) => setValue(numberToText(number))}
+            />
+          )}
           <Input id="template-default-discount-start-date" label={t('templateDetail.discounts.startDate', { defaultValue: 'Starts on' })} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
           <Input id="template-default-discount-end-date" label={t('templateDetail.discounts.endDate', { defaultValue: 'Ends on (optional)' })} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
           <CustomSelect id="template-default-discount-scope" value={scope} onValueChange={(selected) => setScope(selected as 'contract' | 'line' | 'service')} options={[{ value: 'contract', label: t('contractDiscounts.scopes.contract', { defaultValue: 'This contract' }) }, { value: 'line', label: t('contractDiscounts.scopes.line', { defaultValue: 'A contract line' }) }, { value: 'service', label: t('contractDiscounts.scopes.service', { defaultValue: 'A service' }) }]} />
@@ -143,9 +167,11 @@ export default function TemplateDefaultDiscountsPanel({
           {scope === 'service' && <CustomSelect id="template-default-discount-service" value={serviceId} onValueChange={setServiceId} options={services.map((service) => ({ value: service.service_id, label: service.service_name ?? service.service_id }))} placeholder={t('templateDetail.discounts.chooseService', { defaultValue: 'Choose a service' })} />}
         </div>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           {editingIndex !== null && <Button id="cancel-template-default-discount-edit-button" type="button" variant="outline" disabled={saving} onClick={resetForm}>{t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}</Button>}
-          <Button id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()}>{editingIndex === null ? t('templateDetail.discounts.add', { defaultValue: 'Add default discount' }) : t('common:actions.saveChanges')}</Button>
+          {editingIndex === null
+            ? <CreateButton id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()} label={t('templateDetail.discounts.add', { defaultValue: 'Add default discount' })} />
+            : <Button id="add-template-default-discount-button" type="button" disabled={saving} onClick={() => void add()}>{t('common:actions.saveChanges')}</Button>}
         </div>
       </CardContent>
     </Card>

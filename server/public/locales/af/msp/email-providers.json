@@ -33,6 +33,7 @@
     },
     "setup": {
       "title": "Opstellingsinstruksies",
+      "description": "Wat u by Microsoft of Google moet voorberei voordat u ’n posbus hier byvoeg.",
       "microsoft": {
         "title": "Opstelling van Microsoft 365",
         "ownApp": "Gebruik u eie Microsoft-toepassing. Registreer dit in Azure AD (Microsoft Entra ID), verleen die nodige e-postoestemmings en koppel dit aan u Microsoft 365-posbus.",
@@ -62,7 +63,8 @@
     },
     "filters": {
       "searchPlaceholder": "Soek verskaffers...",
-      "allProviders": "Alle verskaffers"
+      "allProviders": "Alle verskaffers",
+      "providerType": "Tipe verskaffer"
     },
     "actions": {
       "refresh": "Verfris"
@@ -70,48 +72,26 @@
   },
   "selector": {
     "header": {
-      "title": "Kies u e-posverskaffer",
-      "description": "Kies die e-posdiens wat u vir die verwerking van inkomende e-pos wil gebruik. U kan meer as een e-posverskaffer per rekening opstel."
+      "title": "Kies u e-posverskaffer"
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Integrasie met Google Workspace / Gmail",
-        "features": {
-          "accounts": "✓ Rekeninge by Gmail en Google Workspace",
-          "filtering": "✓ Filtrering van e-pos volgens etikette",
-          "processing": "✓ Intydse e-posverwerking",
-          "authentication": "✓ Outomatiese OAuth-stawing"
-        },
-        "action": "Stel Gmail op"
+        "description": "Integrasie met Google Workspace / Gmail"
       },
       "microsoft": {
         "title": "Microsoft 365",
-        "description": "Integrasie met Microsoft 365 / Outlook",
-        "features": {
-          "accounts": "✓ Rekeninge by Microsoft 365 en Outlook",
-          "filtering": "✓ Filtrering van e-pos volgens vouers",
-          "processing": "✓ Intydse e-posverwerking",
-          "authentication": "✓ OAuth-integrasie met Azure AD"
-        },
-        "action": "Stel Microsoft 365 op"
+        "description": "Integrasie met Microsoft 365 / Outlook"
       },
       "imap": {
         "title": "IMAP",
-        "description": "Integrasie met ’n pasgemaakte IMAP-bediener",
-        "features": {
-          "accounts": "✓ Enige posbus wat IMAP ondersteun",
-          "filtering": "✓ Filtrering van e-pos volgens vouers",
-          "authentication": "✓ Stawing met OAuth2 of ’n wagwoord",
-          "listener": "✓ Intydse IDLE-luisteraar"
-        },
-        "action": "Stel IMAP op"
+        "description": "Integrasie met ’n pasgemaakte IMAP-bediener"
       }
     },
+    "help": "Kies die verskaffer wat u organisasie reeds gebruik. As u Google Workspace gebruik, kies Gmail. As u Microsoft 365 gebruik, kies Microsoft 365. U kan dit later verander deur u e-posverskaffer te verwyder en weer op te stel.",
     "actions": {
-      "cancel": "Kanselleer"
-    },
-    "help": "Kies die verskaffer wat u organisasie reeds gebruik. As u Google Workspace gebruik, kies Gmail. As u Microsoft 365 gebruik, kies Microsoft 365. U kan dit later verander deur u e-posverskaffer te verwyder en weer op te stel."
+      "setUp": "Stel op"
+    }
   },
   "wizard": {
     "title": {
@@ -277,7 +257,8 @@
     },
     "microsoft": {
       "hostedOauth": {
-        "sectionTitle": "Koppel Microsoft 365"
+        "sectionTitle": "Koppel Microsoft 365",
+        "sectionDescription": "Meld met Microsoft aan om AlgaPSA toegang tot hierdie posbus te gee."
       },
       "validation": {
         "providerNameRequired": "’n Opstellingsnaam word vereis.",
@@ -886,6 +867,7 @@
         "saved": "Die posbus vir uitgaande e-pos is bygewerk."
       },
       "diagnosticsButton": "Begin diagnostiek vir uitgaande e-pos",
+      "diagnosticsDescription": "Gaan die gestoorde instellings vir uitgaande e-pos stap vir stap na. U kan ook ’n toetsboodskap stuur.",
       "saveSettings": "Stoor instellings vir uitgaande e-pos",
       "discardChanges": "Verwerp wysigings",
       "unsaved": "Wysigings wat nog nie gestoor is nie",
@@ -981,7 +963,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Voeg reël by",
+      "addRule": "Nuwe reël",
       "aiClassify": "Klassifiseer met AI",
       "aiClassifyUpsell": "Vereis die AI Assistant-byvoeging",
       "extractAssign": "Wys kliënt op grond van onttrekte teks toe",
@@ -1075,7 +1057,8 @@
         "order": "• Die stelsel toets die reëls van bo na onder vir elke nuwe inkomende e-posboodskap. Die eerste reël wat ooreenstem, geld.",
         "replies": "• Antwoorde op bestaande ondersteuningskaartjies word altyd as opmerkings bygevoeg. Die reëls geld nooit vir dié antwoorde nie."
       },
-      "title": "Hoe dit werk"
+      "title": "Hoe dit werk",
+      "description": "Wat die reëls met ’n e-pos doen, en wat hulle onveranderd laat."
     },
     "loading": "Reëls vir inkomende e-pos word gelaai...",
     "menu": {
@@ -1217,8 +1200,7 @@
       "allMailboxes": "Alle posbusse",
       "allReasons": "Alle redes",
       "allStatuses": "Alle statusse",
-      "ticket": "Gefiltreer volgens een ondersteuningskaartjie",
-      "clearTicket": "Wys alle ondersteuningskaartjies"
+      "ticket": "Gefiltreer volgens een ondersteuningskaartjie"
     },
     "status": {
       "open": "Oop",
@@ -1239,6 +1221,9 @@
       "reply_outside_sender_audience": "Die antwoord kom van iemand wat nie onder die ontvangers van die kennisgewing was nie.",
       "reply_to_named_conversation": "Antwoord op 'n benoemde gesprek",
       "conversation_reply_unserved": "Die verwerking van gespreksantwoorde is nie beskikbaar nie",
+      "conversation_reply_evidence_invalid": "Die gespreksantwoord kon nie veilig gepas word nie",
+      "conversation_reply_sender_unauthenticated": "Die afsender van die gespreksantwoord is nie geverifieer nie",
+      "conversation_reply_identity_conflict": "Die gespreksantwoord bots met 'n boodskap wat reeds aanvaar is",
       "co_managed_token_refused": "Gesamentlike bestuur – antwoordskakel geweier",
       "co_managed_token_unserved": "Gesamentlike bestuur – gesprek word nie hier aanvaar nie",
       "co_managed_sender_unauthenticated": "Gesamentlike bestuur – afsender nie geverifieer nie"

@@ -23,16 +23,18 @@ export type CashEligibilityError =
   | 'refund_writer_unavailable'
   | 'invalid_refund_payload';
 
+type CashRoute = Pick<Quote, 'source'> & { amounts: { cash: number } };
+
 /**
  * AlgaPay v1 provides a merchant-wide refunds capability and no method-specific
  * refund capability or refund limits. Use the v1 amount schema and settled
  * payment, allocation and invoice capacity. ACH support needs service confirmation.
  *
  * Refund events and snapshot reversals do not echo initiator_reference. The
- * outbound leg identity survives in the local command and attempt linkage.
+ * outbound attempt identity survives in the local command and ledger linkage.
  * Outcome handling needs authoritative refund/reversal evidence before posting.
  */
-export function cashRefundPayload(quote: Quote, reason: string) {
+export function cashRefundPayload(quote: CashRoute, reason: string) {
   const { source, amounts } = quote;
   return {
     version: 1 as const,
@@ -46,8 +48,8 @@ export function cashRefundPayload(quote: Quote, reason: string) {
 }
 
 /** Check local route evidence. Submission holds the route stable until commit. */
-async function cashEligibilityError(
-  trx: Knex.Transaction, tenant: string, quote: Quote, reason: string, lockRoute: boolean,
+export async function cashEligibilityError(
+  trx: Knex.Transaction, tenant: string, quote: CashRoute, reason: string, lockRoute: boolean,
 ): Promise<CashEligibilityError | null> {
   const { source } = quote;
   const pay = algapayTables(trx, tenant);

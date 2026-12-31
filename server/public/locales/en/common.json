@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro trial active — {{count}} days remaining.",
     "trialDaysRemaining_many": "Pro trial active — {{count}} days remaining.",
     "trialExpiresIn_few": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features.",
-    "trialExpiresIn_many": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features."
+    "trialExpiresIn_many": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features.",
+    "trialWithWrongTenantLicense": "Pro trial active until {{date}}. The stored license was issued for a different appliance and will not take over after that. Activate the correct license to keep Pro."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -177,12 +178,14 @@
     "selected": "Selected",
     "selectedOption": "Selected {{label}}",
     "useCustomValue": "Use \"{{value}}\"",
-    "addNew": "Add new"
+    "attention_one": "{{count}} field needs attention",
+    "attention_other": "{{count}} fields need attention",
+    "helpFor": "Help for {{label}}"
   },
   "pickers": {
-    "addNewClient": "Add new client",
+    "addNewClient": "New client",
     "clientsSelectedCount": "{{count}} clients",
-    "addNewContact": "Add new contact",
+    "addNewContact": "New contact",
     "loadingUsers": "Loading users...",
     "errorLoadingUsers": "Error loading users",
     "searchUsers": "Search users...",
@@ -234,7 +237,7 @@
   "serviceTypeSelect": {
     "placeholder": "Select service type...",
     "newNamePlaceholder": "New service type name...",
-    "addNew": "Add new service type",
+    "addNew": "New service type",
     "deleteTitle": "Delete service type",
     "deleteConfirm": "Are you sure you want to delete this service type? This cannot be undone.",
     "errors": {
@@ -1726,7 +1729,7 @@
     "teamsTab": {
       "signedInAs": "Signed in as {{name}}",
       "openInFullPsa": "Open in full PSA",
-      "iframeTitle": "{{destination}} in AlgaPSA",
+      "iframeTitle": "{{destination}} in {{appName}}",
       "fullPsaHint": "Use \"Open in full PSA\" for richer context than a Teams card can show.",
       "fallback": {
         "label": "Requested record unavailable:",
@@ -1780,7 +1783,7 @@
       "documentTitle": "Authorize {{client}}",
       "consentTitle": "Authorize access",
       "consentRequest": "<strong>{{client}}</strong> is requesting access to AlgaPSA <em>as you</em>.",
-      "consentScope": "It will be able to use the MCP tools with your own permissions in this workspace. You can disconnect it anytime from Settings → MCP.",
+      "consentScope": "It will be able to use the MCP tools with your own permissions in this workspace. You can disconnect it anytime from Profile → API & MCP.",
       "approve": "Approve",
       "deny": "Deny"
     },
@@ -2006,8 +2009,7 @@
     "skip": "Skip this item",
     "rename": "Import with a different name",
     "newNamePlaceholder": "Enter new name",
-    "reorder": "Import with a different order",
-    "newOrderPlaceholder": "Enter new order"
+    "reorder": "Import with a different order"
   },
   "tags": {
     "editTitle": "Edit tag",
@@ -2073,6 +2075,7 @@
     },
     "actions": {
       "removeTag": "Remove tag {{tag}}",
+      "addTag": "Add tag",
       "saving": "..."
     },
     "errors": {
@@ -2147,9 +2150,36 @@
     "mixed": "Partially enabled",
     "empty": "No email notification categories available."
   },
+  "listToolbar": {
+    "filters": "Filters",
+    "removeFilter": "Remove filter: {{label}}"
+  },
   "listViews": {
+    "columns": {
+      "title": "Columns",
+      "hidden": "Hidden",
+      "someHidden": "Some columns are hidden",
+      "alwaysShown": "Always shown",
+      "move": "Move {{column}}: drag, or use the up and down arrow keys",
+      "moved": "{{column}}, position {{position}} of {{total}}"
+    },
+    "density": "Density",
+    "display": {
+      "title": "Display"
+    },
     "defaultView": "Default view",
-    "unsavedChanges": "This view has unsaved changes",
+    "view": "View",
+    "changed": {
+      "view": "Changed since this view was saved",
+      "default": "Changed from the default view"
+    },
+    "defaults": {
+      "board": "This board's default",
+      "everyone": "Default for everyone",
+      "saveBoard": "Save as this board's default",
+      "saveEveryone": "Save as the default for everyone",
+      "resetBoard": "Reset this board to the default for everyone"
+    },
     "searchPlaceholder": "Search views",
     "noMatches": "No matching views",
     "sections": {
@@ -2159,7 +2189,7 @@
       "sharedEmpty": "No shared views yet"
     },
     "labels": {
-      "myDefault": "My default",
+      "startView": "My start view",
       "sharedByYou": "Shared by you"
     },
     "visibility": {
@@ -2169,8 +2199,8 @@
     "actions": {
       "delete": "Delete",
       "manage": "Manage",
-      "setDefault": "Set as my default",
-      "clearDefault": "Clear my default",
+      "setStartView": "Set as my start view",
+      "clearStartView": "Stop using as my start view",
       "copyLink": "Copy link",
       "saveChangesTo": "Save changes to \"{{name}}\"",
       "saveAsNew": "Save as new view…",
@@ -2205,8 +2235,8 @@
       "saved": "Saved \"{{name}}\"",
       "updated": "Updated \"{{name}}\"",
       "deleted": "View deleted",
-      "defaultSet": "Default view set",
-      "defaultCleared": "Default view cleared",
+      "startViewSet": "Start view set",
+      "startViewCleared": "Start view cleared",
       "linkCopied": "Link copied",
       "droppedReferences": "Some items in \"{{name}}\" no longer exist and were skipped: {{fields}}"
     },
@@ -2222,7 +2252,7 @@
       "cannotReadList": "You do not have permission to view this list.",
       "saveFailed": "The view could not be saved.",
       "deleteFailed": "The view could not be deleted.",
-      "defaultFailed": "Your default view could not be changed.",
+      "startViewFailed": "Your start view could not be changed.",
       "copyFailed": "The link could not be copied."
     },
     "searchNotSavedNote": "Views do not keep your search text."
@@ -2613,6 +2643,7 @@
   },
   "backTo": {
     "previous": "Back",
+    "ticket": "Back to ticket",
     "tickets": "Back to tickets",
     "cannedResponses": "Back to canned responses",
     "ticketTemplates": "Back to ticket templates",
@@ -2621,7 +2652,9 @@
     "boards": "Back to boards",
     "clients": "Back to clients",
     "contacts": "Back to contacts",
+    "contact": "Back to contact",
     "assets": "Back to assets",
+    "asset": "Back to asset",
     "siteAudits": "Back to site audits",
     "licenses": "Back to licenses",
     "projects": "Back to projects",
@@ -2647,6 +2680,8 @@
     "taxRates": "Back to tax rates",
     "quickBooksSettings": "Back to QuickBooks settings",
     "serviceRequests": "Back to service requests",
+    "serviceRequest": "Back to service request",
+    "surveyTemplates": "Back to survey templates",
     "myRequests": "Back to my requests",
     "knowledgeBase": "Back to knowledge base",
     "articles": "Back to articles",

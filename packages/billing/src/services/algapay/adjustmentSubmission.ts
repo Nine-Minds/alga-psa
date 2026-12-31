@@ -22,7 +22,7 @@ import { createKnexAlgaPaySyncTx, lockAlgaPayConnectionSync } from './syncStore'
 
 type Quote = Extract<AdjustmentQuoteResult, { kind: 'quoted' }>['quote'];
 type Rejection = 'permission_denied' | 'source_unavailable' | 'submission_conflict' | 'stale_quote'
-  | 'invalid_input' | 'mapping_required' | 'open_dispute' | 'disabled' | CashEligibilityError;
+  | 'invalid_input' | 'mapping_required' | 'open_dispute' | CashEligibilityError;
 
 class SubmissionRejected extends Error {
   constructor(readonly code: Rejection) {
@@ -226,9 +226,6 @@ async function reserveAlgaPayAdjustment(
       }
       const { quote } = result;
       if (quote.version !== input.expectedQuoteRevision) throw new SubmissionRejected('stale_quote');
-      // Accepted adjustments still replay by submission key. New repayments
-      // require a verified provider contract for deliberate recollection.
-      if (input.mode === 'repayment') throw new SubmissionRejected('disabled');
       const receipt = await persistReservation(trx, tenant, user.user_id, input, digest, quote);
 
       // Use a fresh scope and permissions read at the end of the transaction;

@@ -8,7 +8,7 @@ import { AlertTriangle, Pencil, Trash2, GripVertical, CheckCircle2, RotateCcw } 
 import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import {
@@ -325,11 +325,11 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
       onDrop={handleDrop}
     >
       {effectiveIsEditing ? (
-        <div className="flex flex-col w-full gap-3">
-          <div className="flex-1 min-w-0">
+        <div className="flex flex-col w-full gap-field">
+          <div className="flex-1 min-w-0 space-y-field">
             {/* Phase Name Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('phases.phaseName')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('phases.phaseName')}</label>
               <TextArea
                 ref={nameInputRef}
                 value={editingName}
@@ -340,7 +340,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             </div>
             {/* Description Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('phases.phaseDescription')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('phases.phaseDescription')}</label>
               <TextArea
                 value={editingDescription ?? ''}
                 onChange={(e) => onDescriptionChange(e.target.value || null)}
@@ -352,7 +352,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             </div>
             {/* Start Date Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('phases.startDate')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('phases.startDate')}</label>
               <DatePicker
                 value={editingStartDate}
                 onChange={(date: Date | undefined) => onStartDateChange?.(date)}
@@ -363,7 +363,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             </div>
             {/* End Date Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-0.5">{t('phases.endDate')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('phases.endDate')}</label>
               <DatePicker
                 value={editingEndDate}
                 onChange={(date: Date | undefined) => onEndDateChange?.(date)}
@@ -374,7 +374,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             </div>
             {/* Default service for time entries logged against this phase's tasks */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-0.5">{t('phases.serviceLabel')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('phases.serviceLabel')}</label>
               <SearchableSelect
                 id={`phase-service-select-${phase.phase_id}`}
                 value={editingServiceId || ''}
@@ -390,7 +390,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                 className="w-full"
                 dropdownMode="overlay"
               />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('phases.serviceHelp')}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-help">{t('phases.serviceHelp')}</p>
             </div>
             {/* Status columns indicator */}
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
@@ -448,12 +448,17 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
           )}
           {/* Display View */}
           <div className="flex flex-col w-full min-w-0">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-lg font-bold text-gray-900 dark:text-gray-100 min-w-0 break-words">{phase.phase_name}</span>
+            <div className="flex items-start justify-between gap-toolbar">
+              <span
+                className="text-lg font-bold text-gray-900 dark:text-gray-100 min-w-0 break-words line-clamp-3"
+                title={phase.phase_name}
+              >
+                {phase.phase_name}
+              </span>
               <div className="flex shrink-0 items-center gap-1.5">
                 {isBillingView && billingBadge && (
                   <Tooltip content={billingBadge.overdue ? (
-                    <div className="space-y-1">
+                    <div className="space-y-fact">
                       <div>{money(billingBadge.amountCents, billingBadge.currency ?? undefined)}</div>
                       <div>{t(
                         'billing.schedule.phaseOverdue',
@@ -502,9 +507,9 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               </button>
             )}
             {phase.description && (
-              <span className="text-sm text-gray-600 dark:text-gray-400 mt-1">{phase.description}</span>
+              <span className="text-sm text-gray-600 dark:text-gray-400 mt-help">{phase.description}</span>
             )}
-            <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 space-y-1">
+            <div className="mt-fact text-xs text-gray-500 dark:text-gray-400 space-y-fact">
               <div>
                 {t('phases.startLabel')}: {phase.start_date
                   ? formatDate(new Date(phase.start_date), { dateStyle: 'medium' })
@@ -581,7 +586,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             initialPhaseId={phase.phase_id}
             onPendingChangesChange={setStatusChangesPending}
           />
-          <div className="flex justify-end gap-2 pt-3 mt-3 border-t">
+          <DialogFooter>
             {statusChangesPending && (
               <Button
                 id={`cancel-phase-statuses-dialog-${phase.phase_id}`}
@@ -607,7 +612,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                 ? t('common:actions.saveChanges')
                 : t('common:actions.done', { defaultValue: 'Done' })}
             </Button>
-          </div>
+          </DialogFooter>
         </Dialog>
       )}
     </li>

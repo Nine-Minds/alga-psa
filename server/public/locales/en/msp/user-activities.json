@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Priority",
       "dueDate": "Due date",
+      "client": "Client",
+      "assignee": "Assignee",
+      "boardOrProject": "Board / project",
+      "created": "Created",
       "actions": "Actions"
     },
     "values": {
@@ -67,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Add activity",
-      "addButton": "Add",
+      "addButton": "Add activity",
       "markDone": "Mark as done",
       "markNotDone": "Mark as not done",
       "convertToTicket": "Convert to ticket",
@@ -250,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Search tasks...",
-        "filters": "Filters",
         "refresh": "Refresh",
         "sortBy": "Sort by:",
         "sortOptions": {
@@ -290,7 +293,6 @@
       "title": "Notifications",
       "actions": {
         "refresh": "Refresh",
-        "reset": "Reset",
         "viewAll": "View all"
       },
       "ariaLabels": {
@@ -311,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Category",
-          "categoryPlaceholder": "Select category...",
           "allCategories": "All categories",
           "categories": {
             "tickets": "Tickets",
@@ -347,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Types:",
       "tickets": "Tickets:",
       "tasks": "Tasks:",
       "priority": "Priority",
@@ -355,12 +355,8 @@
       "dueDate": "Due date",
       "showClosed": "Show closed",
       "client": "Client",
-      "dueDateShort": "Due",
       "createdShort": "Created",
       "tags": "Tags",
-      "tagsSelected": "{{count}} tags",
-      "tasksCompact": "Tasks",
-      "ticketsCompact": "Tickets",
       "opportunityScope": "Deal work"
     },
     "activityTypeOptions": {
@@ -370,26 +366,10 @@
       "workflowTask": "Workflow tasks"
     },
     "placeholders": {
-      "allBoards": "All boards",
-      "allStatuses": "All statuses",
-      "allProjects": "All projects",
-      "allPriorities": "All priorities",
-      "selectPriority": "Select priority...",
       "search": "Search activities...",
       "searchBoards": "Search boards...",
       "searchStatuses": "Search statuses...",
-      "searchProjects": "Search projects...",
-      "allClients": "All clients",
-      "fromDateShort": "From",
-      "projectTaskTags": "Filter task tags...",
-      "ticketTags": "Filter ticket tags...",
-      "toDateShort": "To"
-    },
-    "actions": {
-      "reset": "Reset",
-      "clearClient": "Clear client filter",
-      "clearDueDate": "Clear due date filter",
-      "clearCreatedDate": "Clear created date filter"
+      "searchProjects": "Search projects..."
     },
     "statusClosedSuffix": " (closed)",
     "summary": {
@@ -414,6 +394,15 @@
       "assigned": "Deal steps assigned",
       "owned": "Deal steps on owned deals",
       "all": "Deal steps assigned or owned"
+    },
+    "names": {
+      "types": "Types",
+      "ticketStatus": "Ticket status",
+      "ticketTags": "Ticket tags",
+      "taskTags": "Task tags",
+      "allTypes": "All types",
+      "board": "Board",
+      "project": "Project"
     }
   },
   "actions": {

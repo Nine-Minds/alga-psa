@@ -400,12 +400,11 @@ function InternalNotificationCategoriesContent({
 
   const flatList = buildFlatList();
 
-  // The minimum widths keep every column on screen in the right half of a settings section.
   const columns: ColumnDefinition<NotificationRow>[] = [
     {
       title: t('notifications.internalCategoriesUi.columns.name', 'Name'),
       dataIndex: 'name',
-      minWidth: '180px',
+      kind: 'name',
       render: (value: string, record: NotificationRow) => {
         if (record.isCategory) {
           const isExpanded = expandedCategories.has(record.originalId);
@@ -446,7 +445,8 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.description', 'Description'),
       dataIndex: 'description',
-      minWidth: '140px',
+      kind: 'longText',
+      keep: 4,
       render: (value: string | null) => (
         <span className="text-gray-600">{value || '-'}</span>
       ),
@@ -454,7 +454,8 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.enabled', 'Enabled'),
       dataIndex: 'is_enabled',
-      minWidth: '84px',
+      kind: 'selection',
+      keep: 1,
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.internal_notification_category_id === record.originalId)!;
@@ -487,7 +488,8 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.defaultForUsers', 'Default for users'),
       dataIndex: 'is_default_enabled',
-      minWidth: '104px',
+      kind: 'status',
+      keep: 3,
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.internal_notification_category_id === record.originalId)!;
@@ -520,8 +522,8 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
-      minWidth: '80px',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.internal_notification_category_id === record.originalId)!;
@@ -613,8 +615,8 @@ function InternalNotificationCategoriesContent({
   const priorityColumn: ColumnDefinition<NotificationRow> = {
     title: t('notifications.internalCategoriesUi.columns.priority', 'Priority'),
     dataIndex: 'id',
-    width: '18%',
-    minWidth: '150px',
+    kind: 'control',
+    keep: 2,
     render: (_value: string, record: NotificationRow) => {
       // Priority is a subtype-level concept; category rows have none.
       if (record.isCategory) {
@@ -706,7 +708,6 @@ function InternalNotificationCategoriesContent({
           mode="edit"
           isSaving={isSaving}
           onSave={handleSave}
-          className="justify-start"
         >
           <Button
             id="discard-internal-notification-changes"

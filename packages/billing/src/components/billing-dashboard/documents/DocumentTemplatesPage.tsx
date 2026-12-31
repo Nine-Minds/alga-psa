@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Tabs, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
@@ -230,8 +231,9 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
     {
       title: t('documentTemplates.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string | null | undefined, record: DocumentTemplateListItem) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {record.source === 'standard' ? (
             <>
               <FileTextIcon className="w-4 h-4 shrink-0" /> {t('documentTemplates.values.nameWithStandardSuffix', {
@@ -251,6 +253,8 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
     {
       title: t('documentTemplates.columns.source', { defaultValue: 'Source' }),
       dataIndex: 'source',
+      kind: 'status',
+      keep: 3,
       render: (value: string | null | undefined, record: DocumentTemplateListItem) =>
         record.source === 'standard'
           ? t('templates.types.standard', { defaultValue: 'Standard' })
@@ -260,6 +264,8 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
       ? [{
           title: t('documentTemplates.columns.labelClass', { defaultValue: 'Class' }),
           dataIndex: 'labelClass',
+          kind: 'text',
+          keep: 1,
           render: (_: string | null | undefined, record: DocumentTemplateListItem) =>
             record.labelClass
               ? t(`documentTemplates.labelClasses.${record.labelClass}`, {
@@ -271,6 +277,8 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
     {
       title: t('templates.columns.default', { defaultValue: 'Default' }),
       dataIndex: 'is_default',
+      kind: 'status',
+      keep: 2,
       headerClassName: 'text-center align-middle',
       cellClassName: 'text-center align-middle max-w-none',
       render: (_: boolean | null | undefined, record: DocumentTemplateListItem) =>
@@ -283,14 +291,15 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
     {
       title: t('templates.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'template_id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (_: string | null | undefined, record: DocumentTemplateListItem) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               id="document-template-actions-menu"
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('templates.actions.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -368,9 +377,12 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
       <ListPageHeading
         title={t('documentTemplates.title', { defaultValue: '{{type}} layouts', type: typeLabel })}
         actions={
-          <Button id="document-templates-new" onClick={openNewTemplate} disabled={!registryEntry}>
-            {t('documentTemplates.actions.newLayout', { defaultValue: 'New layout' })}
-          </Button>
+          <CreateButton
+            id="document-templates-new"
+            onClick={openNewTemplate}
+            disabled={!registryEntry}
+            label={t('documentTemplates.actions.newLayout', { defaultValue: 'New layout' })}
+          />
         }
       />
 

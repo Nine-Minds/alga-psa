@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getTemporalClientMock, getConnectionMock, createServiceMock, resolveOwnerMock, heldMock } = vi.hoisted(() => ({
+const { getTemporalClientMock, getConnectionMock, createServiceMock, reconcileAchMock, resolveOwnerMock, heldMock } = vi.hoisted(() => ({
   getTemporalClientMock: vi.fn(),
   getConnectionMock: vi.fn(),
   createServiceMock: vi.fn(),
+  reconcileAchMock: vi.fn(async () => undefined),
   resolveOwnerMock: vi.fn<() => Promise<{ owner: string; reason?: string }>>(async () => ({ owner: 'direct' })),
   heldMock: vi.fn(async (_knex: unknown, _tenant: string) => false),
 }));
@@ -29,6 +30,7 @@ describe('listAutopayReconcileWork', () => {
     resolveOwnerMock.mockResolvedValue({ owner: 'direct' });
     const candidates = [
       { invoiceId: 'failed', hasOpenAttempt: true },
+      { invoiceId: 'completed', hasOpenAttempt: true },
       { invoiceId: 'running', hasOpenAttempt: true },
       { invoiceId: 'missing', hasOpenAttempt: true },
       { invoiceId: 'cancelled', hasOpenAttempt: true },
@@ -37,12 +39,13 @@ describe('listAutopayReconcileWork', () => {
     ];
     const configQuery: any = {
       whereExists(callback: (this: any) => void) { callback.call({ select() { return this; }, from() { return this; }, whereRaw() { return this; }, where() { return this; } }); return this; },
+      orWhereExists(callback: (this: any) => void) { return this.whereExists(callback); },
       select: async () => [{ tenant: 'tenant-1' }],
     };
     const knex: any = Object.assign(() => configQuery, { raw: vi.fn() });
     getConnectionMock.mockResolvedValue(knex);
-    createServiceMock.mockReturnValue({ listAutopayReconcileWork: async () => candidates });
-    const statuses: Record<string, string> = { failed: 'FAILED', running: 'RUNNING', cancelled: 'CANCELLED', 'timed-out': 'TIMED_OUT' };
+    createServiceMock.mockReturnValue({ reconcileStripeAchWork: reconcileAchMock, listAutopayReconcileWork: async () => candidates });
+    const statuses: Record<string, string> = { failed: 'FAILED', completed: 'COMPLETED', running: 'RUNNING', cancelled: 'CANCELLED', 'timed-out': 'TIMED_OUT' };
     getTemporalClientMock.mockResolvedValue({
       workflow: {
         start: vi.fn(async () => undefined),
@@ -66,6 +69,7 @@ describe('listAutopayReconcileWork', () => {
       { invoiceId: 'lost-start', hasOpenAttempt: false, tenantId: 'tenant-1' },
     ]);
     expect(createServiceMock).toHaveBeenCalledWith('tenant-1');
+    expect(reconcileAchMock).toHaveBeenCalledTimes(1);
   });
 
   it('charges nothing while a full import holds the tenant, and fails so that the reconcile starts it again', async () => {

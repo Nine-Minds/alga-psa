@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Aliquota fiscale predefinita",
-      "tooltip": "Scegli l'aliquota ereditata da nuovi clienti, prodotti e servizi.",
-      "description": "Imposta l'aliquota assegnata a nuovi clienti e voci di catalogo. I record esistenti non cambiano.",
+      "description": "Scegli l'aliquota ereditata da nuovi clienti, prodotti e servizi. I record esistenti non cambiano.",
       "loading": "Caricamento aliquota predefinita...",
       "empty": "Crea un'aliquota attiva prima di scegliere quella predefinita.",
       "invalid": "L'aliquota configurata non è più attiva o valida. Scegline un'altra.",
@@ -239,9 +238,6 @@
         "none": "Nessun valore predefinito del tenant"
       },
       "help": "Se non impostata, le nuove voci restano non imponibili e i clienti usano l'aliquota attiva meno recente, se presente.",
-      "actions": {
-        "save": "Salva predefinita"
-      },
       "toast": {
         "saved": "Aliquota predefinita salvata."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Fonte per il calcolo delle imposte",
-      "tooltip": "Scegli se le tasse vengono calcolate da AlgaPSA o delegate al tuo sistema contabile esterno",
-      "description": "Configura il modo in cui vengono calcolati gli importi delle imposte per le fatture.",
+      "description": "Scegli se le imposte sulle fatture vengono calcolate da AlgaPSA o dal tuo sistema contabile esterno.",
       "fields": {
         "defaultMethod": {
           "label": "Metodo di calcolo delle imposte predefinito"
@@ -308,10 +303,6 @@
         "warning": "Importante: le fatture per i clienti che utilizzano l'imposta esterna non possono essere finalizzate finché la loro imposta non è stata reimportata dal tuo sistema contabile. Ciò richiede un'integrazione contabile collegata (QuickBooks o Xero) e l'esportazione preventiva della fattura in essa. Senza di ciò, queste fatture rimarranno bloccate in stato di Bozza: riporta una singola fattura all'imposta interna per finalizzarla in Alga."
       },
       "loading": "Caricamento impostazioni...",
-      "actions": {
-        "cancel": "Cancellare",
-        "save": "Salva impostazioni"
-      },
       "toast": {
         "saved": "Impostazioni dell'origine fiscale salvate correttamente."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Regioni e aliquote fiscali",
+      "description": "I luoghi in cui applichi le imposte e le aliquote valide in ciascuno di essi.",
       "loading": "Caricamento regioni...",
       "fields": {
         "code": {
@@ -342,7 +334,7 @@
         "editTitle": "Modifica regione fiscale"
       },
       "actions": {
-        "add": "Aggiungi regione fiscale",
+        "add": "Nuova regione fiscale",
         "edit": "Modificare",
         "activate": "Attivare",
         "deactivate": "Disattivare"
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Scaglioni fiscali progressivi",
-      "tooltip": "Definire scaglioni fiscali progressivi in ​​cui si applicano aliquote diverse a parti diverse dell'importo. Ciascuna fascia si applica solo all'importo compreso nel suo intervallo.",
+      "help": "Definire scaglioni fiscali progressivi in ​​cui si applicano aliquote diverse a parti diverse dell'importo. Ciascuna fascia si applica solo all'importo compreso nel suo intervallo.",
       "loading": "Caricamento parentesi...",
       "empty": "Nessuna fascia fiscale definita. Aggiungi parentesi per utilizzare la tassazione progressiva.",
       "noLimit": "Nessun limite",
@@ -437,7 +429,7 @@
       "issueOverlap": "Sovrapposizione tra parentesi in {{at}}",
       "preview": {
         "title": "Anteprima del calcolo",
-        "amount": "Quantità:",
+        "amount": "Importo",
         "taxable": "{{amount}} imponibile = {{tax}}",
         "totalTax": "Imposta totale:",
         "effective": "Efficace: {{rate}}%"
@@ -449,16 +441,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Importo minimo *",
-          "placeholder": "ad esempio, 0"
+          "label": "Importo minimo *"
         },
         "maxAmount": {
-          "label": "Importo massimo (lascia vuoto per nessun limite)",
-          "placeholder": "ad esempio, 10000 o vuoto"
+          "label": "Importo massimo (lascia vuoto per nessun limite)"
         },
         "rate": {
-          "label": "Valutare (%) *",
-          "placeholder": "ad esempio, 10"
+          "label": "Valutare (%) *"
         }
       },
       "actions": {
@@ -492,7 +481,7 @@
     },
     "components": {
       "title": "Componenti fiscali",
-      "tooltip": "I componenti vengono applicati in ordine sequenziale. I componenti composti calcolano l'imposta sull'importo base più le imposte precedenti.",
+      "help": "I componenti vengono applicati in ordine sequenziale. I componenti composti calcolano l'imposta sull'importo base più le imposte precedenti.",
       "loading": "Caricamento componenti...",
       "empty": "Nessuna componente fiscale definita. Aggiungi componenti per creare un'imposta composita.",
       "preview": {
@@ -512,12 +501,10 @@
           "placeholder": "ad esempio, imposta federale, imposta statale"
         },
         "rate": {
-          "label": "Valutare (%) *",
-          "placeholder": "ad esempio, 10"
+          "label": "Valutare (%) *"
         },
         "sequence": {
-          "label": "Sequenza *",
-          "placeholder": "ad esempio, 1"
+          "label": "Sequenza *"
         },
         "compound": {
           "label": "Imposta composta",
@@ -567,7 +554,7 @@
     "holidays": {
       "title": "Esenzioni fiscali",
       "titleWithName": "Esenzioni fiscali per {{name}}",
-      "tooltip": "Le esenzioni fiscali sono periodi temporanei in cui tale imposta non viene applicata. Usali per promozioni, esenzioni stagionali o esenzioni fiscali imposte dal governo.",
+      "help": "Le esenzioni fiscali sono periodi temporanei in cui tale imposta non viene applicata. Usali per promozioni, esenzioni stagionali o esenzioni fiscali imposte dal governo.",
       "loading": "Caricamento vacanze...",
       "empty": "Nessuna esenzione fiscale definita. Add holidays to temporarily exempt this tax during specific periods.",
       "summary": {
@@ -685,12 +672,11 @@
       },
       "displayOrder": {
         "label": "Visualizza ordine",
-        "placeholder": "Inserisci l'ordine di visualizzazione",
         "help": "Controlla l'ordine in cui le categorie di servizi appaiono nei menu a discesa in tutta la piattaforma. I numeri più bassi vengono visualizzati per primi."
       }
     },
     "actions": {
-      "add": "Aggiungi categoria di servizio",
+      "add": "Nuova categoria di servizio",
       "importFromStandard": "Importa da categorie standard",
       "create": "Creare",
       "update": "Aggiornamento"
@@ -753,13 +739,12 @@
       },
       "displayOrder": {
         "label": "Visualizza ordine *",
-        "placeholder": "ad esempio, 1, 2, 3...",
         "help": "Controlla l'ordine in cui i tipi di servizio appaiono nei menu a discesa in tutta la piattaforma. I numeri più bassi vengono visualizzati per primi.",
         "usedOrders": "Ordini utilizzati: {{orders}}"
       }
     },
     "actions": {
-      "add": "Aggiungi tipo personalizzato",
+      "add": "Nuovo tipo di servizio",
       "importFromStandard": "Importa da tipi di servizio standard",
       "close": "Vicino"
     },
@@ -809,9 +794,7 @@
     },
     "filters": {
       "allServiceTypes": "Tutti i tipi di servizio",
-      "serviceTypePlaceholder": "Filtra per tipo di servizio...",
       "allBillingMethods": "Tutti i metodi di fatturazione",
-      "billingMethodPlaceholder": "Filtra per metodo di fatturazione...",
       "searchPlaceholder": "Cerca servizi per nome, SKU o descrizione..."
     },
     "fields": {
@@ -836,8 +819,7 @@
         "primaryRateHelp": "La prima valuta è il tasso primario.",
         "multiCurrencyHelp": "Aggiungi prezzi in più valute. La prima valuta è il tasso primario.",
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         },
         "rateType": {
           "monthly": "Mensile",
@@ -861,12 +843,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Conteggio dell'inventario",
-        "placeholder": "Conteggio dell'inventario"
+        "label": "Conteggio dell'inventario"
       },
       "seatLimit": {
-        "label": "Limite del posto",
-        "placeholder": "Limite del posto"
+        "label": "Limite del posto"
       },
       "licenseTerm": {
         "label": "Durata della licenza",
@@ -876,7 +856,7 @@
     "actions": {
       "edit": "Modificare",
       "delete": "Eliminare",
-      "addCurrency": "+ Aggiungi valuta",
+      "addCurrency": "Aggiungi valuta",
       "remove": "Rimuovere",
       "cancel": "Cancellare"
     },
@@ -946,7 +926,7 @@
     "loading": "Caricamento prodotti",
     "thisProduct": "questo prodotto",
     "actions": {
-      "add": "Aggiungi prodotto",
+      "add": "Nuovo prodotto",
       "search": "Ricerca",
       "edit": "Modificare",
       "restore": "Ripristinare",
@@ -989,7 +969,7 @@
       "inactive": "Inattivo",
       "allCategories": "Tutte le categorie",
       "allTypes": "Tutti i tipi",
-      "loading": "Caricamento..."
+      "status": "Stato"
     },
     "table": {
       "product": "Prodotto",
@@ -1026,8 +1006,8 @@
       "title": "Aggiungi nuovo servizio"
     },
     "actions": {
-      "trigger": "Aggiungi servizio",
-      "addCurrency": "+ Aggiungi valuta",
+      "trigger": "Nuovo servizio",
+      "addCurrency": "Aggiungi valuta",
       "remove": "Rimuovere",
       "cancel": "Cancellare",
       "save": "Salva servizio"
@@ -1053,8 +1033,7 @@
         "label": "Prezzo *",
         "help": "Aggiungi prezzi in più valute. La prima valuta è il tasso primario.",
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         },
         "rateType": {
           "monthly": "Mensile",
@@ -1081,12 +1060,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Conteggio dell'inventario",
-        "placeholder": "Conteggio dell'inventario"
+        "label": "Conteggio dell'inventario"
       },
       "seatLimit": {
-        "label": "Limite del posto",
-        "placeholder": "Limite del posto"
+        "label": "Limite del posto"
       },
       "licenseTerm": {
         "label": "Durata della licenza",
@@ -1117,7 +1094,7 @@
       "editTitle": "Modifica prodotto"
     },
     "actions": {
-      "addCurrency": "+ Aggiungi valuta",
+      "addCurrency": "Aggiungi valuta",
       "remove": "Rimuovere",
       "cancel": "Cancellare",
       "create": "Creare"
@@ -1150,8 +1127,7 @@
         "label": "Produttore"
       },
       "cost": {
-        "label": "Costo",
-        "placeholder": "0,00"
+        "label": "Costo"
       },
       "billingMethod": {
         "label": "Metodo di fatturazione"
@@ -1163,8 +1139,7 @@
           "rate": "Valutare"
         },
         "placeholders": {
-          "currency": "Valuta",
-          "rate": "0,00"
+          "currency": "Valuta"
         }
       },
       "taxRate": {
@@ -1494,8 +1469,7 @@
       },
       "initialValue": {
         "label": "Valore iniziale",
-        "help": "Imposta il numero iniziale della sequenza. Può essere impostato una sola volta.",
-        "placeholder": "Inserisci valore"
+        "help": "Imposta il numero iniziale della sequenza. Può essere impostato una sola volta."
       },
       "lastUsedNumber": {
         "label": "Ultimo numero utilizzato",
@@ -1529,67 +1503,55 @@
   "payment": {
     "import": {
       "title": "Importa i clienti Stripe esistenti",
-      "description": "Importa clienti Stripe e carte salvate da un altro sistema. L'importazione non iscrive mai un cliente al pagamento automatico; lo confermi per ogni riga.",
+      "methodDescription": "Importa clienti Stripe e metodi di pagamento salvati da un altro sistema. Conferma l'attivazione del pagamento automatico per ogni cliente che ha autorizzato pagamenti ricorrenti.",
       "open": "Avvia importazione",
-      "preview": "Anteprima",
       "execute": "Importa",
       "reset": "Ricomincia",
       "default": "predefinita",
       "done": "Importazione completata",
-      "attest": "Il cliente ha autorizzato addebiti ricorrenti su questa carta",
+      "doneWithFailures": "Importazione completata con errori. Riusciti: {{succeeded}}. Non riusciti: {{failed}}.",
+      "noneImported": "Importazione non riuscita. Nessun cliente è stato importato. Non riusciti: {{failed}}.",
+      "methodAttest": "Il cliente ha autorizzato pagamenti ricorrenti con questo metodo di pagamento",
       "alreadyEnrolled": "Già iscritto",
       "scaRisk": "Rischio SCA: nessuna prova che la carta sia stata salvata per l'uso off-session",
-      "cardsImported": "{{count}} carta/e importata/e",
+      "methodsImported_one": "{{count}} metodo di pagamento importato",
+      "methodsImported_many": "{{count}} metodi di pagamento importati",
+      "methodsImported_other": "{{count}} metodi di pagamento importati",
+      "bankAccount": "Conto bancario statunitense",
+      "bankUsdOnly": "Per la selezione predefinita e il pagamento automatico è richiesta la fatturazione in USD.",
       "csv": {
-        "label": "Righe (cliente, profilo di fatturazione, ID cliente Stripe)",
-        "upload": "Carica CSV"
-      },
-      "assisted": {
-        "run": "Abbina per e-mail, poi per nome",
-        "summary": "{{matched}} proposti, {{ambiguous}} ambigui (non proposti){{truncated}}",
-        "truncated": "; elenco troncato",
-        "ambiguousTitle": "Corrispondenze ambigue (non proposte)",
-        "addRow": "Aggiungi come riga",
-        "matchedBy": "Corrispondenza per {{by}}",
-        "by": {
-          "email": "e-mail",
-          "name": "nome"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Corrisponde a più profili di fatturazione",
-          "multiple-customers": "Corrisponde a più clienti Stripe"
-        }
+        "label": "Oppure compila le scelte da un file (cliente, profilo di fatturazione, ID cliente Stripe)",
+        "upload": "Carica CSV",
+        "fill": "Compila dal file"
       },
       "errors": {
-        "preview": "Anteprima non riuscita",
         "noRows": "Aggiungi almeno una riga",
-        "match": "Abbinamento non riuscito",
-        "execute": "Importazione non riuscita"
+        "execute": "Importazione non riuscita",
+        "list": "Impossibile elencare i clienti Stripe",
+        "read": "Impossibile leggere questo cliente da Stripe"
       },
       "table": {
         "customer": "Cliente Stripe",
-        "plan": "Piano",
-        "cards": "Carte",
-        "enroll": "Iscrivi al pagamento automatico",
-        "clientProfile": "Cliente / profilo di fatturazione",
-        "include": "Includi"
+        "methods": "Metodi di pagamento salvati",
+        "enroll": "Pagamento automatico",
+        "importTo": "Importa in",
+        "status": "Stato"
       },
-      "actions": {
-        "adopt": "Adotta",
-        "already-imported": "Già importato",
-        "conflict": "Conflitto",
-        "skip": "Salta"
+      "methodActions": {
+        "import": "verrà importato",
+        "already-imported": "già importato",
+        "conflict": "non verrà importato",
+        "skip": "non verrà importato"
       },
-      "cardActions": {
-        "import": "Importa",
-        "already-imported": "Già importata",
-        "conflict": "Conflitto",
-        "skip": "Salta"
-      },
-      "cardReasons": {
+      "methodReasons": {
         "unsupported-method": "metodo non supportato",
         "expired-card": "carta scaduta",
-        "card-claimed-elsewhere": "la carta appartiene a un altro cliente"
+        "method-claimed-elsewhere": "appartiene a un altro cliente o profilo di fatturazione",
+        "bank-not-attached": "il conto bancario non è collegato a questo cliente Stripe",
+        "bank-verification-pending": "verifica in sospeso. Chiedi al cliente di completare la verifica Stripe",
+        "bank-verification-unproven": "impossibile confermare la verifica. Chiedi al cliente di verificare un conto bancario",
+        "bank-mandate-unusable": "nessuna autorizzazione di addebito ricorrente utilizzabile. Chiedi al cliente di autorizzare un conto bancario",
+        "bank-authorization-update-required": "l'autorizzazione deve essere aggiornata. Chiedi al cliente di autorizzare di nuovo un conto bancario"
       },
       "reasons": {
         "invalid-customer-id": "ID cliente Stripe non valido",
@@ -1603,26 +1565,96 @@
         "duplicate-profile-in-input": "Lo stesso profilo di fatturazione compare con più di un cliente Stripe",
         "customer-claimed-by-other": "Il cliente Stripe è già associato a un altro cliente o profilo di fatturazione",
         "customer-metadata-owned-by-other": "I metadati del cliente Stripe indicano un altro tenant, cliente o profilo di fatturazione",
-        "profile-mapped-to-other-customer": "Questo profilo di fatturazione usa già un cliente Stripe diverso"
+        "profile-mapped-to-other-customer": "Questo profilo di fatturazione usa già un cliente Stripe diverso",
+        "client-not-found": "Cliente non trovato",
+        "client-inactive": "Il cliente non è attivo. Riattivalo o scegline un altro",
+        "duplicate-profile-name-in-input": "Lo stesso nome di nuovo profilo è usato in un’altra riga",
+        "client-name-required": "Inserisci il nome del cliente",
+        "client-name-taken": "Esiste già un cliente con questo nome. Collegalo o cambia il nome",
+        "client-name-inactive": "Un cliente non attivo ha questo nome. Riattivalo o cambia il nome",
+        "profile-name-required": "Inserisci il nome del profilo di fatturazione",
+        "profile-name-taken": "Questo cliente ha già un profilo di fatturazione con quel nome",
+        "invalid-billing-email": "L’e-mail di fatturazione non è un indirizzo valido",
+        "shared-client-email-invalid": "L’e-mail di fatturazione del cliente condiviso non è valido",
+        "permission-create-client": "Non hai l’autorizzazione per creare clienti",
+        "permission-create-profile": "Non hai l’autorizzazione per creare profili di fatturazione"
       },
       "warnings": {
-        "no-cards": "Il cliente non ha metodi di pagamento",
+        "no-payment-methods": "Il cliente non ha metodi di pagamento",
         "customer-currency-mismatch": "La valuta del cliente Stripe è diversa dalla valuta di fatturazione",
-        "no-importable-card": "Nessuna carta può essere importata"
+        "no-importable-method": "Nessun metodo di pagamento è importabile",
+        "no-billing-email": "Nessuna e-mail di fatturazione trovata. I link di pagamento non funzioneranno finché non ne aggiungi una."
       },
       "resultStatus": {
         "imported": "Importato",
         "unchanged": "Niente da fare",
-        "skipped": "Saltato",
-        "conflict": "Conflitto",
-        "failed": "Non riuscito"
+        "skipped": "Non importato",
+        "failed": "Non riuscito",
+        "changed": "Non importato: modificato dopo la revisione"
       },
       "enrollment": {
         "enrolled": "iscritto al pagamento automatico",
         "not-eligible": "non idoneo all'iscrizione",
         "already-enrolled": "già iscritto",
         "failed": "iscrizione non riuscita"
-      }
+      },
+      "listing": "Caricamento dei clienti Stripe…",
+      "retry": "Riprova",
+      "progress": "Lettura di {{done}} clienti su {{total}}",
+      "truncated": "Sono elencati solo i primi {{count}} clienti Stripe. Per importare gli altri, aggiungili con un file.",
+      "fromFile": "Dal tuo file: {{line}}",
+      "alsoOn": "Presente anche su: {{names}}",
+      "fixOn": "Correggila in: {{names}}",
+      "createdClient": "Creato il cliente {{name}}",
+      "createdProfile": "Creato il profilo di fatturazione {{name}}",
+      "disabled": {
+        "importing": "Importazione…",
+        "reading": "I metodi di pagamento sono ancora in lettura da Stripe.",
+        "nothing": "Non c’è nulla da importare.",
+        "needsChoice_one": "Nessuna riga è pronta. {{count}} riga richiede ancora una scelta.",
+        "needsChoice_other": "Nessuna riga è pronta. {{count}} righe richiedono ancora una scelta."
+      },
+      "choice": {
+        "placeholder": "Scegli…",
+        "link": "Collega a un cliente",
+        "create": "Crea un cliente",
+        "skip": "Non importare",
+        "keep": "Lascia il collegamento",
+        "update": "Aggiorna da Stripe",
+        "defaultProfile": "(predefinito)",
+        "profileTaken": "usa un altro cliente Stripe",
+        "profileChosen": "scelto per {{name}}",
+        "suggested": "Suggeriti:",
+        "chooseProfile": "Scegli un profilo di fatturazione",
+        "newProfile": "Nuovo profilo di fatturazione…",
+        "profileName": "Nome del profilo di fatturazione",
+        "clientName": "Nome del cliente",
+        "billingEmail": "E-mail di fatturazione",
+        "sharedEmail": "E-mail di fatturazione del cliente condiviso: {{email}}",
+        "sharedWith": "Un solo nuovo cliente, condiviso con {{names}}",
+        "linkExisting": "Collega a {{name}}"
+      },
+      "status": {
+        "needsChoice": "Richiede una scelta",
+        "ready": "Pronta",
+        "blocked": "Non importabile",
+        "linked": "Già collegato",
+        "notImporting": "Non verrà importato",
+        "reading": "Lettura da Stripe…",
+        "readFailed": "Non importabile",
+        "all": "Tutte"
+      },
+      "candidates": {
+        "multiple-clients": "Corrisponde a più clienti",
+        "multiple-profiles": "Corrisponde a più profili di fatturazione",
+        "multiple-customers": "Più clienti Stripe corrispondono a questo profilo di fatturazione",
+        "profile-taken": "Il profilo di fatturazione corrispondente usa già un altro cliente Stripe",
+        "client-inactive": "Il cliente corrispondente non è attivo",
+        "no-profile": "Il cliente corrispondente non ha ancora un profilo di fatturazione",
+        "none": "Nessun cliente corrispondente"
+      },
+      "readyCount_one": "Verrà importata {{count}} riga",
+      "readyCount_other": "Verranno importate {{count}} righe"
     },
     "messages": {
       "loadConfigFailed": "Impossibile caricare la configurazione di pagamento",
@@ -1669,9 +1701,6 @@
       "paymentLinkExpiration": {
         "label": "Scadenza dei link di pagamento",
         "description": "Per quanto tempo funziona il link di pagamento nelle email delle fatture (da 1 ora a 30 giorni). Ogni clic apre un nuovo pagamento sicuro finché la fattura non è pagata."
-      },
-      "actions": {
-        "save": "Salva impostazioni"
       },
       "autopay": {
         "label": "Consenti il pagamento automatico",
@@ -1773,7 +1802,7 @@
     },
     "actions": {
       "setDefault": "Imposta predefinita",
-      "addRate": "Aggiungi tariffa",
+      "addRate": "Nuova tariffa di costo",
       "addUserRate": "Aggiungi tariffa utente",
       "edit": "Modifica",
       "delete": "Elimina",

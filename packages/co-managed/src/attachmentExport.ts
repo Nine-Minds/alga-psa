@@ -83,4 +83,4 @@ export function attachmentRedactionPolicy(attachment: Pick<ConversationDocumentM
 }
 
 // Every host that runs a workspace export loads this module (server boot, Temporal worker).
-registerConversationFileExportSource({ list: listWorkspaceConversationDocumentsForExport, open: openAttachmentStream });
+registerConversationFileExportSource('co-managed', { list: listWorkspaceConversationDocumentsForExport, open: openAttachmentStream });
