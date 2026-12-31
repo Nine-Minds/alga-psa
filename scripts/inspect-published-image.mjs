@@ -1,30 +1,11 @@
-import { spawnSync } from 'node:child_process';
-import { setTimeout as delay } from 'node:timers/promises';
-
-const MAX_ATTEMPTS = 6;
-const RETRY_DELAY_MS = 2_000;
+import { docker, retryRegistry } from './registry-retry.mjs';
 
 export async function inspectPublishedImage(reference, digest, {
-  inspect = (image) => spawnSync('docker', ['buildx', 'imagetools', 'inspect', image, '--raw'], {
-    encoding: 'utf8',
-  }),
-  sleep = delay,
+  inspect = (image) => docker(['buildx', 'imagetools', 'inspect', image, '--raw']),
+  sleep,
 } = {}) {
   const image = `${reference}@${digest}`;
-  let result;
-
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    result = inspect(image);
-    if (result.status === 0) return result.stdout;
-
-    if (attempt < MAX_ATTEMPTS) {
-      process.stderr.write(`Registry has not made ${image} visible yet (attempt ${attempt}/${MAX_ATTEMPTS}); retrying.\n`);
-      await sleep(RETRY_DELAY_MS);
-    }
-  }
-
-  if (result.error) throw result.error;
-  throw new Error(result.stderr || `Unable to inspect ${image} after ${MAX_ATTEMPTS} attempts`);
+  return retryRegistry(`Inspecting ${image}`, () => inspect(image), { sleep });
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
