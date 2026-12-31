@@ -118,10 +118,7 @@ export function MaintenanceCompletionDialog({
   }).split("\u0000");
 
   const submit = async () => {
-    if (!performedDate) {
-      setError(t("maintenanceCompletionDialog.errors.performedDateRequired", { defaultValue: "A performed date is required." }));
-      return;
-    }
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setError(null);
     try {
@@ -166,8 +163,12 @@ export function MaintenanceCompletionDialog({
       }
     >
       <DialogContent>
-        <Form id="maintenance-completion-dialog-form" onSubmit={() => void (submit)()}>
-          <FormField label={t("maintenanceCompletionDialog.performedDate", { defaultValue: "Performed date" })}>
+        <Form id="maintenance-completion-dialog-form" onSubmit={submit} error={error}>
+          <FormField
+            label={t("maintenanceCompletionDialog.performedDate", { defaultValue: "Performed date" })}
+            required
+            error={!performedDate ? t("maintenanceCompletionDialog.errors.performedDateRequired", { defaultValue: "A performed date is required." }) : null}
+          >
             <DatePicker
               id={`${idPrefix}-maintenance-performed-date`}
               value={dateFromString(performedDate)}
@@ -216,14 +217,6 @@ export function MaintenanceCompletionDialog({
               rows={4}
             />
           </FormField>
-          {error && (
-            <p
-              role="alert"
-              className="text-sm text-[rgb(var(--badge-danger-text))]"
-            >
-              {error}
-            </p>
-          )}
         </Form>
       </DialogContent>
     </Dialog>

@@ -10,7 +10,6 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -193,12 +192,7 @@ const AssetTypesManager: React.FC = () => {
   const handleSave = async () => {
     setSaveError(null);
     const trimmedName = name.trim();
-    if (!trimmedName) {
-      setSaveError(
-        t('settings.assetTypes.errors.invalidName', { defaultValue: 'Enter a name for this asset type.' })
-      );
-      return;
-    }
+    if (isSaving) return;
 
     if (editingType?.is_builtin) {
       const schemaValidation = validateFieldsSchema(toFieldsSchema(editorFields));
@@ -480,14 +474,12 @@ const AssetTypesManager: React.FC = () => {
         }
         footer={dialogFooter}
       >
-        <Form id="asset-types-manager-form" onSubmit={() => void (handleSave)()}>
-          {saveError && (
-            <Alert variant="destructive" id="assets-types-save-error">
-              <AlertDescription>{saveError}</AlertDescription>
-            </Alert>
-          )}
-
-          <FormField label={t('settings.assetTypes.dialog.nameLabel', { defaultValue: 'Name' })}>
+        <Form id="asset-types-manager-form" onSubmit={handleSave} error={saveError}>
+          <FormField
+            label={t('settings.assetTypes.dialog.nameLabel', { defaultValue: 'Name' })}
+            required
+            error={!name.trim() ? t('settings.assetTypes.errors.invalidName', { defaultValue: 'Enter a name for this asset type.' }) : null}
+          >
             <Input
               id="assets-types-name-input"
               value={name}
@@ -512,12 +504,11 @@ const AssetTypesManager: React.FC = () => {
             </FormField>
           )}
 
-          <div className="space-y-label" id="assets-types-icon-picker">
-            <Label className="text-sm font-medium">
-              {t('settings.assetTypes.dialog.iconLabel', { defaultValue: 'Icon' })}
-            </Label>
-            <IconPicker value={icon} onValueChange={setIcon} disabled={isSaving} />
-          </div>
+          <FormField label={t('settings.assetTypes.dialog.iconLabel', { defaultValue: 'Icon' })}>
+            <div id="assets-types-icon-picker">
+              <IconPicker value={icon} onValueChange={setIcon} disabled={isSaving} />
+            </div>
+          </FormField>
 
           {editingType?.is_builtin ? (
             <div className="space-y-2" id="assets-types-builtin-schema-note">
