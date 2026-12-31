@@ -1573,7 +1573,11 @@
     "showingOfTotal": "Mostrando {{shown}} de {{total}} — escriba para acotar",
     "selected": "Seleccionado",
     "selectedOption": "{{label}} seleccionado",
-    "useCustomValue": "Usar \"{{value}}\""
+    "useCustomValue": "Usar \"{{value}}\"",
+    "attention_one": "{{count}} campo requiere atención",
+    "attention_many": "{{count}} campos requieren atención",
+    "attention_other": "{{count}} campos requieren atención",
+    "helpFor": "Ayuda para {{label}}"
   },
   "pickers": {
     "addNewClient": "Nuevo cliente",

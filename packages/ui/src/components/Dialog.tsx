@@ -14,6 +14,8 @@ import { DialogComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '../lib/i18n/client';
+import { cn } from '../lib/utils';
+import { OverlayFormScope } from './FormContext';
 import {
   OVERLAY_BODY,
   OVERLAY_CLOSE,
@@ -25,6 +27,9 @@ import {
   OVERLAY_TITLE,
   OVERLAY_TITLE_BOX,
 } from './overlayFrame';
+
+/** `sections` is as wide as it takes for `FormSection` to stand in two columns. */
+const DIALOG_WIDTH = { ordinary: 'max-w-3xl', sections: 'max-w-5xl' } as const;
 
 function containsDialogDescription(node: ReactNode): boolean {
   if (node === null || node === undefined || typeof node === 'boolean') return false;
@@ -72,7 +77,7 @@ function findFirstFocusable(root: HTMLElement | null): HTMLElement | null {
   );
 
   return Array.from(candidates).find((element) => {
-    if (element.closest('[data-dialog-close-button="true"]')) return false;
+    if (element.closest('[data-dialog-close-button="true"], [data-field-help]')) return false;
     if (element instanceof HTMLInputElement && element.type === 'hidden') return false;
     return true;
   }) ?? null;
@@ -82,6 +87,8 @@ interface DialogProps {
   isOpen: boolean;
   onClose: () => void;
   children: ReactNode;
+  /** An ordinary form, the default, or one with several `FormSection`s. No other width is allowed. */
+  width?: keyof typeof DIALOG_WIDTH;
   className?: string;
   contentClassName?: string;
   title?: string;
@@ -122,6 +129,7 @@ export function Dialog({
   isOpen,
   onClose,
   children,
+  width,
   className,
   contentClassName,
   title = '',
@@ -156,6 +164,7 @@ export function Dialog({
   });
 
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [pinnedSlot, setPinnedSlot] = useState<HTMLDivElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const preventCloseRef = useRef(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -458,6 +467,11 @@ export function Dialog({
 
   const closeButtonClass = `${OVERLAY_CLOSE} ${title ? OVERLAY_CLOSE_BESIDE_TITLE : OVERLAY_CLOSE_ALONE}`;
 
+  const widthClass = cn((width || !className) && DIALOG_WIDTH[width ?? 'ordinary'], className);
+
+  // Stays in view while the body scrolls. A `Form` in the body puts its error box here.
+  const pinned = <div ref={setPinnedSlot} className="max-h-[30vh] flex-shrink-0 overflow-y-auto" />;
+
   const dialogStyle: React.CSSProperties = {
     transform: `translate(calc(-50% + ${position.x}px), calc(-50% + ${position.y}px))`,
     cursor: isDragging ? 'move' : 'auto',
@@ -501,7 +515,7 @@ export function Dialog({
           aria-modal="true"
           aria-label={title || t('dialogs.defaultTitle', { defaultValue: 'Dialog' })}
           tabIndex={-1}
-          className={`relative bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-primary-200))] w-full ${className || 'max-w-3xl'} max-h-[90%] flex flex-col focus:outline-none`}
+          className={`relative bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-primary-200))] w-full ${widthClass} max-h-[90%] flex flex-col focus:outline-none`}
         >
           {/* Title bar */}
           {title ? (
@@ -511,6 +525,7 @@ export function Dialog({
           ) : draggable ? (
             <div className="p-2 rounded-t-lg" />
           ) : null}
+          {pinned}
           {/* Scrollable body */}
           <div
             className={`${OVERLAY_BODY} ${allowOverflow ? 'overflow-visible' : 'overflow-y-auto'} ${contentClassName || ''}`}
@@ -519,7 +534,7 @@ export function Dialog({
               <ReflectionParentContext.Provider value={updateDialog.id}>
                 <InsideDialogContext.Provider value={true}>
                   <ModalityContext.Provider value={{ modal: false }}>
-                    {children}
+                    <OverlayFormScope pinnedSlot={pinnedSlot}>{children}</OverlayFormScope>
                   </ModalityContext.Provider>
                 </InsideDialogContext.Provider>
               </ReflectionParentContext.Provider>
@@ -577,7 +592,7 @@ export function Dialog({
           ref={dialogRef}
           {...withDataAutomationId(updateDialog)}
           {...(!hasDescription ? { 'aria-describedby': undefined } : {})}
-          className={`fixed top-1/2 left-1/2 bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-primary-200))] w-full ${className || 'max-w-3xl'} z-50 max-h-[90vh] flex flex-col`}
+          className={`fixed top-1/2 left-1/2 bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-primary-200))] w-full ${widthClass} z-50 max-h-[90vh] flex flex-col`}
           style={dialogStyle}
           onKeyDownCapture={(e) => {
             if (e.key === 'Escape') {
@@ -665,6 +680,7 @@ export function Dialog({
               <RadixDialog.Title>{t('dialogs.defaultTitle', { defaultValue: 'Dialog' })}</RadixDialog.Title>
             </VisuallyHidden.Root>
           )}
+          {pinned}
           <div
             className={`${OVERLAY_BODY} ${allowOverflow ? 'overflow-visible' : 'overflow-y-auto'} ${contentClassName || ''}`}
           >
@@ -672,7 +688,7 @@ export function Dialog({
               <ReflectionParentContext.Provider value={updateDialog.id}>
                 <InsideDialogContext.Provider value={true}>
                   <ModalityContext.Provider value={{ modal: !disableFocusTrap }}>
-                    {children}
+                    <OverlayFormScope pinnedSlot={pinnedSlot}>{children}</OverlayFormScope>
                   </ModalityContext.Provider>
                 </InsideDialogContext.Provider>
               </ReflectionParentContext.Provider>

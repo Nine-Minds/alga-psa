@@ -176,7 +176,10 @@
     "showingOfTotal": "Visar {{shown}} av {{total}} – skriv för att begränsa urvalet",
     "selected": "Vald",
     "selectedOption": "{{label}} har valts",
-    "useCustomValue": "Använd ”{{value}}”"
+    "useCustomValue": "Använd ”{{value}}”",
+    "attention_one": "{{count}} fält behöver åtgärdas",
+    "attention_other": "{{count}} fält behöver åtgärdas",
+    "helpFor": "Hjälp för {{label}}"
   },
   "pickers": {
     "addNewClient": "Ny kund",

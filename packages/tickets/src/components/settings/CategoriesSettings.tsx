@@ -668,7 +668,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                 </Alert>
               )}
               <div>
-                <Label htmlFor="category_name">{t('settings.categories.categoryName', 'Category name *')}</Label>
+                <Label htmlFor="category_name" required>{t('settings.categories.categoryName', 'Category name')}</Label>
                 <Input
                   id="category_name"
                   value={formData.category_name}

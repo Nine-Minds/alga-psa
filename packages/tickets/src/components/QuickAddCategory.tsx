@@ -2,11 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { getAllBoards } from '../actions/board-actions/boardActions';
 import { createCategory } from '../actions/ticketCategoryActions';
@@ -157,23 +157,13 @@ export default function QuickAddCategory({
     onClose();
   };
 
+  const trimmedName = formData.category_name.trim();
+  const parentCategory = formData.parent_category
+    ? categories.find((category) => category.category_id === formData.parent_category)
+    : undefined;
+  const boardId = preselectedBoardId || parentCategory?.board_id || formData.board_id;
+
   const handleSubmit = async () => {
-    const trimmedName = formData.category_name.trim();
-    if (!trimmedName) {
-      setError(t('validation.category.nameRequired', 'Category name is required'));
-      return;
-    }
-
-    const parentCategory = formData.parent_category
-      ? categories.find((category) => category.category_id === formData.parent_category)
-      : undefined;
-    const boardId = preselectedBoardId || parentCategory?.board_id || formData.board_id;
-
-    if (!boardId) {
-      setError(t('validation.category.boardRequiredForTopLevel', 'Board is required for top-level categories'));
-      return;
-    }
-
     try {
       setIsSubmitting(true);
       setError(null);
@@ -201,111 +191,100 @@ export default function QuickAddCategory({
 
   const shouldShowBoardSelector = !preselectedBoardId && !formData.parent_category;
 
-  const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button id="quick-add-category-cancel" type="button" variant="outline" onClick={handleClose} disabled={isSubmitting}>
-        {t('actions.cancel', 'Cancel')}
-      </Button>
-      <Button id="quick-add-category-submit" type="button" onClick={() => void handleSubmit()} disabled={isSubmitting}>
-        {isSubmitting
-          ? t('settings.categories.creating', 'Creating...')
-          : t('actions.create', 'Create')}
-      </Button>
-    </div>
-  );
-
   return (
-    <Dialog isOpen={isOpen} onClose={handleClose} title={t('settings.categories.addCategory', 'Add category')} footer={footer}>
-      <DialogContent>
-        <div className="space-y-field">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+    <Dialog
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={t('settings.categories.newCategory', 'New category')}
+      footer={
+        <FormActions
+          id="quick-add-category"
+          saveId="quick-add-category-submit"
+          form="quick-add-category-form"
+          mode="create"
+          isSaving={isSubmitting}
+          onCancel={handleClose}
+        />
+      }
+    >
+      <Form id="quick-add-category-form" onSubmit={() => void handleSubmit()} error={error}>
+        <FormField
+          label={t('settings.categories.categoryName', 'Category name')}
+          required
+          error={trimmedName ? null : t('validation.category.nameRequired', 'Enter a category name.')}
+        >
+          <Input
+            id="quick-add-category-name"
+            value={formData.category_name}
+            onChange={(event) => {
+              setFormData((currentFormData) => ({
+                ...currentFormData,
+                category_name: event.target.value,
+              }));
+            }}
+            placeholder={t('settings.categories.enterCategoryName', 'Enter category name')}
+          />
+        </FormField>
 
-          <div>
-            <Label htmlFor="quick-add-category-name">
-              {t('settings.categories.categoryName', 'Category name *')}
-            </Label>
-            <Input
-              id="quick-add-category-name"
-              value={formData.category_name}
-              onChange={(event) => {
-                setFormData((currentFormData) => ({
-                  ...currentFormData,
-                  category_name: event.target.value,
-                }));
-              }}
-              placeholder={t('settings.categories.enterCategoryName', 'Enter category name')}
-            />
-          </div>
-
-          {shouldShowBoardSelector && (
-            <div>
-              <Label htmlFor="quick-add-category-board">{t('fields.board', 'Board')} *</Label>
-              <CustomSelect
-                value={formData.board_id}
-                onValueChange={(value) => {
-                  setFormData((currentFormData) => ({
-                    ...currentFormData,
-                    board_id: value,
-                    parent_category: currentFormData.parent_category
-                      ? (categories.find((category) => category.category_id === currentFormData.parent_category)?.board_id === value
-                        ? currentFormData.parent_category
-                        : '')
-                      : '',
-                  }));
-                }}
-                options={availableBoards.map((board) => ({
-                  value: board.board_id || '',
-                  label: board.board_name || '',
-                }))}
-                placeholder={isLoadingBoards
-                  ? t('settings.categories.loadingBoards', 'Loading boards…')
-                  : t('settings.categories.selectBoard', 'Select a board')}
-                className="w-full"
-              />
-              <p className="text-xs text-muted-foreground mt-help">
-                {t('settings.categories.boardRequiredHelp', 'Required for top-level categories')}
-              </p>
-            </div>
-          )}
-
-          <div>
-            <Label htmlFor="quick-add-category-parent">
-              {t('settings.categories.parentCategoryOptional', 'Parent category (optional)')}
-            </Label>
+        {shouldShowBoardSelector && (
+          <FormField
+            label={t('fields.board', 'Board')}
+            required
+            help={t('settings.categories.boardRequiredHelp', 'Required for top-level categories')}
+            error={boardId ? null : t('validation.category.boardRequiredForTopLevel', 'Select a board, or a parent category.')}
+          >
             <CustomSelect
-              value={formData.parent_category || 'none'}
+              value={formData.board_id}
               onValueChange={(value) => {
-                const parentCategoryId = value === 'none' ? '' : value;
-                const parentCategory = categories.find((category) => category.category_id === parentCategoryId);
                 setFormData((currentFormData) => ({
                   ...currentFormData,
-                  parent_category: parentCategoryId,
-                  board_id: preselectedBoardId || parentCategory?.board_id || currentFormData.board_id,
+                  board_id: value,
+                  parent_category: currentFormData.parent_category
+                    ? (categories.find((category) => category.category_id === currentFormData.parent_category)?.board_id === value
+                      ? currentFormData.parent_category
+                      : '')
+                    : '',
                 }));
               }}
-              options={parentCategoryOptions}
-              placeholder={t('settings.categories.selectParentCategory', 'Select parent category')}
-              className="w-full"
+              options={availableBoards.map((board) => ({
+                value: board.board_id || '',
+                label: board.board_name || '',
+              }))}
+              placeholder={isLoadingBoards
+                ? t('settings.categories.loadingBoards', 'Loading boards…')
+                : t('settings.categories.selectBoard', 'Select a board')}
             />
-            <p className="text-xs text-muted-foreground mt-help">
-              {resolvedBoardId
-                ? t(
-                    'settings.categories.parentHelpWithBoard',
-                    'Select a parent to create a subcategory, or leave empty for top-level'
-                  )
-                : t(
-                    'settings.categories.parentHelpWithoutBoard',
-                    'Select a board first, or pick a parent category to inherit its board'
-                  )}
-            </p>
-          </div>
-        </div>
+          </FormField>
+        )}
 
-      </DialogContent>
+        <FormField
+          label={t('settings.categories.parentCategory', 'Parent category')}
+          help={resolvedBoardId
+            ? t(
+                'settings.categories.parentHelpWithBoard',
+                'Select a parent to create a subcategory, or leave empty for top-level'
+              )
+            : t(
+                'settings.categories.parentHelpWithoutBoard',
+                'Select a board first, or pick a parent category to inherit its board'
+              )}
+        >
+          <CustomSelect
+            value={formData.parent_category || 'none'}
+            onValueChange={(value) => {
+              const parentCategoryId = value === 'none' ? '' : value;
+              const parentCategory = categories.find((category) => category.category_id === parentCategoryId);
+              setFormData((currentFormData) => ({
+                ...currentFormData,
+                parent_category: parentCategoryId,
+                board_id: preselectedBoardId || parentCategory?.board_id || currentFormData.board_id,
+              }));
+            }}
+            options={parentCategoryOptions}
+            placeholder={t('settings.categories.selectParentCategory', 'Select parent category')}
+          />
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

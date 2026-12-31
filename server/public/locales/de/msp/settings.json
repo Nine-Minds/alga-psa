@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Geheimnis erstellen",
+      "createTitle": "Neues Geheimnis",
       "editTitle": "Geheimnis bearbeiten",
       "deleteTitle": "Geheimnis löschen",
       "fields": {
         "name": {
-          "label": "Name *",
+          "label": "Name",
           "placeholder": "MY_API_KEY",
           "help": "Verwenden Sie nur Großbuchstaben, Zahlen und Unterstriche"
         },
         "value": {
-          "label": "Wert *",
+          "label": "Wert",
           "placeholder": "Geheimniswert eingeben",
           "editPlaceholder": "Neuen Wert zum Aktualisieren eingeben",
-          "editHelp": "Leer lassen, um den aktuellen Wert beizubehalten"
+          "editHelp": "Leer lassen, um den aktuellen Wert beizubehalten",
+          "show": "Wert anzeigen",
+          "hide": "Wert ausblenden"
         },
         "description": {
           "label": "Beschreibung",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Abbrechen",
-        "create": "Geheimnis erstellen",
-        "update": "Geheimnis aktualisieren",
         "delete": "Geheimnis löschen",
         "deleting": "Wird gelöscht..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Geheimnisse konnten nicht geladen werden",
         "deleteFailed": "Geheimnis konnte nicht gelöscht werden",
         "saveFailed": "Geheimnis konnte nicht gespeichert werden",
-        "nameRequired": "Geheimnisname ist erforderlich",
-        "valueRequired": "Geheimniswert ist erforderlich",
-        "noChanges": "Keine Änderungen zum Speichern",
-        "fixValidation": "Bitte beheben Sie die Validierungsfehler"
+        "nameRequired": "Geben Sie einen Namen für das Geheimnis ein.",
+        "valueRequired": "Geben Sie einen Wert für das Geheimnis ein.",
+        "noChanges": "Es wurde nichts geändert. Geben Sie einen neuen Wert oder eine neue Beschreibung ein oder brechen Sie ab."
       },
       "permissionDenied": "Sie haben keine Berechtigung, Geheimnisse anzuzeigen."
     }

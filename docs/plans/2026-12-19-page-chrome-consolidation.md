@@ -2465,7 +2465,7 @@ series gives them one look and the shared pieces that draw it. The rules are in
 | Card | Scope | Status |
 |---|---|---|
 | 1 | Audit, written rules, seven lint rules and a label check. | Implemented |
-| 2 | Shared form field wrapper and dialog footers through `FormActions`. | – |
+| 2 | The shared pieces `FormField`, `Form`, `FormSection` and the editor's look in a field; a far-left place in `FormActions`. Proven on five dialogs: `QuickAddCategory`, `ContractDialog`, `SecretDialog`, `QuickAddTicket` and `QuickAddInteraction`. | Implemented |
 | 3 | Create and edit dialogs: the forms under [Create and edit dialogs](#create-and-edit-dialogs-card-3). | – |
 | 4 | Full-page and settings forms: the forms under [Full-page and settings forms](#full-page-and-settings-forms-card-4). | – |
 
@@ -2490,9 +2490,22 @@ She added:
 - After a failed save a red box says how many fields need attention and links to each one.
 - The box is pinned, under the dialog's title or under the heading row of a page. On the contract
   dialog of today, a person who forgot the start date had to know to scroll up to see why Save
-  did nothing. **The shared piece of card 2 has to pin the box itself.**
+  did nothing. `Form` pins the box itself.
 - A dialog with sections is wide enough for the two columns. Widths are steps, not a number for each
   dialog.
+
+Decided on 2026-12-31:
+
+- "Create ticket", "Add category" and other names for saving a record become "Save" or "Save
+  changes". A button that does something else, such as Send, Import or Convert, keeps its name and
+  stands where Save stands. "Create + View ticket" is "Save and open", at the far left.
+- A field that depends on another choice appears and disappears with it, as before. It is not
+  replaced by a disabled field with a hint. The box names only the fields on the form at that moment.
+- Save can be pressed while a field is empty or wrong. It is off only while a save runs.
+- The drag handle and the plus sign of the editor are gone in the fields of a form. They stay in
+  ticket comments, in the description on the ticket page and in documents.
+- `TextArea` and a labelled `CustomSelect` lose their 12 px gap underneath only where a form moves
+  to `FormField`. About 250 fields in 180 files still have it. Cards 3 and 4 remove it form by form.
 
 Decided before: Cancel at the left of the primary button, "Save" and "Save changes", titles with
 "New", "Edit" and "Add", sentence case, one set of sizes with 34 px controls, product pickers for
@@ -2518,11 +2531,8 @@ They show a sketch. The strip of links at the top of each picture is not part of
 
 | Question | Forms | Proposal |
 |---|---|---|
-| How a form changes while it is filled in | [165](#forms-that-change-while-they-are-filled-in) | The three points marked "proposed" in the [guidelines](../ui/design_guidelines.md#forms-that-change) |
-| Does "Create ticket" or "Create client" become "Save"? | Part of the 160 footers with a named action | Yes. A button that does something else, such as Send, Import or Convert, keeps its name and stands where Save stands |
 | Do wizards and delete confirmations join `FormActions`? | 18 and 31 footers | No. Back and Next, or Delete, are not a Save and Cancel pair. They keep their buttons, at today's count |
 | What heads a drawer? | 28 headings | Hold them at today's count until there is a shared drawer header |
-| Is Save off while a field is empty or wrong? | 227 | No. The box after a failed save shows only if Save can be pressed |
 | Which step does a dialog take that is at neither, such as a short question or a wide table? | 146 are narrower than 768 px, 34 are 896 px or over 1,024 | – |
 | Does the help of a settings field move behind the icon too? | Every `SettingsField` with `help` | Yes, with card 4 |
 
@@ -2541,6 +2551,20 @@ Recorded on 2026-12-29 on `main` at bcba4216f1, over the 2,336 `.tsx` files the 
 | `ui-editor-look` | 5 | 4 |
 
 The label check finds 174 English texts that end in "*", in 19 namespaces.
+
+After card 2, compared with `main` just before it:
+
+| Rule | Before | After |
+|---|---|---|
+| `ui-raw-label` | 723 | 703 |
+| `ui-error-text` | 435 | 432 |
+| `ui-dialog-footer` | 351 | 346 |
+| `ui-dialog-heading` | 178 | 176 |
+| `ui-required-mark` | 66 | 63 |
+| `ui-raw-button` | 585 | 582 |
+| English texts that end in "*" | 174 | 160 |
+
+`ui-native-date` (25) and `ui-editor-look` (6) did not change.
 
 `ui-settings-group` gave its headings inside dialogs to `ui-dialog-heading`, so it went from 226
 in 79 files to 211 in 75. The other rules did not change. The lint baseline lists 888 files, 485
@@ -2657,13 +2681,13 @@ By element and text size: 132 in dialogs, 28 in drawers, 18 in alerts.
 
 The text of `TextEditor` starts 70 px from the edge of the field: 16 px of padding around the paper
 and 54 px inside the editor. The text of an `Input` starts at 12 px. No form changes that padding,
-so the text is 58 px too far to the right in every form below. Card 2 corrects it once, in
-`packages/ui/src/editor`.
+so the text is 58 px too far to the right in every form below that has not moved. Inside a
+`FormField` it starts at 12 px too.
 
 | Form | Field | Card |
 |---|---|---|
-| `QuickAddTicket` | Description | 3 |
-| `QuickAddInteraction` | Notes | 3 |
+| `QuickAddTicket` | Description | Done in 2 |
+| `QuickAddInteraction` | Notes | Done in 2 |
 | `TaskForm` | Description | 3 |
 | `TemplateTaskForm` | Description | 3 |
 | `TicketResolutionDialog` | Resolution | 3 |
@@ -2679,8 +2703,17 @@ The editor also stands outside a form: in comments (`TaskComment`, `TaskCommentF
 `BentoHero`, `ActivityDetailViewerDrawer`) and in documents (`Documents`, `DocumentCard`,
 `TaskDocumentsSimple`, the shared document page).
 
-Four files reach into the editor, all outside forms: `AssetNotesPanel` (2 classes), `CommentItem`,
-`BentoHero` and `WorkflowComposeTextDocumentEditor` (1 each).
+Five files reach into the editor, all outside forms. They stay:
+
+| File | Classes | Why it stays |
+|---|---|---|
+| `CommentItem` | 1 | A comment that is read, in `RichTextViewer`. The viewer keeps the 54 px of the editor |
+| `ConversationMessageBody` | 1 | Same |
+| `BentoHero` | 1 | Same, for the ticket's description |
+| `AssetNotesPanel` | 2 | Notes in a tile of the asset page, not in a form |
+| `WorkflowComposeTextDocumentEditor` | 1 | A minimum height. It draws its own editor, not `TextEditor` |
+
+The first four go when the viewer gets a look for record pages.
 
 ### How to read the audit
 
@@ -2744,7 +2777,7 @@ Dialogs with fields, one row for each file.
 | `billing: contract-lines/TemplateLineServiceForm` | Edit service configuration | 672 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | NumericInput | foot 1 |
 | `billing: ContractLineDialog` † | Edit contract line preset / Add contract line preset | 768 | 3/17/0 | 1/0/8 | red border, box 1; Save | Save, sticky | h3 ×5, h4 | NumericInput ×3, CurrencyInput ×3 | foot 1, head 6 |
 | `billing: contracts/AddContractLinesDialog` | Add contract lines from presets | 896 | 0/0/0 | 0/0/0 | box 1; Save | named, sticky | – | – | foot 1 |
-| `billing: contracts/ContractDialog` | Edit contract / Create contract | 768 | 1/14/0 | 1/0/8 | red border, box 1; Save | Save, sticky | h4 | DatePicker ×2, NumericInput ×2, CurrencyInput | foot 1, head 1 |
+| `billing: contracts/ContractDialog` | Edit contract / New contract | sections | `FormField` | `required` | field, pinned box | FormActions, sticky | `FormSection` | DatePicker ×2, NumericInput ×2, CurrencyInput | 0, done in card 2 |
 | `billing: contracts/ContractDiscounts` | Edit discount / Add discount | 512 | 0/11/0 | 2/0/0 | box 2; Save | FormActions, sticky | – | **browser date** ×2, NumericInput ×2, CurrencyInput | date 2 |
 | `billing: contracts/ContractLineEditDialog` | Edit contract line: … / Unnamed line | 448 | 1/4/0 | 0/0/0 | box 1; Save | FormActions, sticky | h4 ×2 | CurrencyInput | head 2 |
 | `billing: contracts/ContractLineRateDialog` | Set custom rate for … | 448 | 0/1/0 | 0/0/0 | box 1; Save | Save, sticky | – | CurrencyInput | foot 1 |
@@ -2814,7 +2847,7 @@ Dialogs with fields, one row for each file.
 | `clients: clients/QuickAddClient` | Add new client | 768 | 1/14/0 | 0/0/2 | field 9, box 4, toast; leaving + Save + Save off | named, sticky | – | – | foot 1, err 11 |
 | `clients: contacts/ContactsImportDialog` † | Import contacts | 1024 | 0/0/0 | 0/0/4 | box 2; typing + Save off | other file, sticky | h3 ×2 | – | foot 1, head 2, err 1 |
 | `clients: contacts/QuickAddContact` | Add new contact | 768 | 0/6/0 | 2/0/4 | field 4, box 3; leaving + Save | named, sticky | h2, h4 | – | head 2, foot 1, err 4 |
-| `clients: interactions/QuickAddInteraction` | Edit interaction / Add new interaction | 672 | 3/0/12 | 2/0/0 | field 1, box 2; Save + Save off | Save, sticky | – | rich text, DateTimePicker ×2, NumericInput ×2 | foot 1, label 12, err 1 |
+| `clients: interactions/QuickAddInteraction` | Edit interaction / New interaction | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | rich text, DateTimePicker ×2, NumericInput ×2 | 0, done in card 2 |
 | `documents: FolderManager` | Create new folder | 768 | 0/0/1 | 0/0/0 | – | named, sticky | – | – | foot 1, head 1, label 1 |
 | `documents: FolderSelectorModal` |  | 768 | 0/0/1 | 0/0/0 | box 1, toast; Save + Save off | named, sticky | h4 | – | foot 3, head 2, label 1, err 1 |
 | `documents: kb/KBImportDialog` | Import articles | 512 | 0/0/2 | 0/0/0 | box 1, toast; server | named, Cancel middle, sticky | – | – | foot 1, err 1, label 2 |
@@ -2954,7 +2987,7 @@ Dialogs with fields, one row for each file.
 | `server: settings/mcp/AllowedDownloadHostsCard` † | Add allowed download host | 768 | 0/2/0 | 0/0/0 | – | named, body | – | – | foot 1 |
 | `server: settings/migrations/MigrationJobsHome` † | Start a migration / Match columns to fields / Upload migration package | 768 | 0/10/0 | 0/0/0 | box 2; Save + Save off | wizard, body | – | – | foot 1 |
 | `server: settings/migrations/NewExportDialog` | New export | 768 | 0/2/0 | 0/0/0 | box 2; server | named, body | – | – | foot 1 |
-| `server: settings/secrets/SecretDialog` | Edit secret / Create secret | 768 | 0/3/0 | 0/0/4 | field 1, toast; Save | Save, sticky | – | – | foot 1, err 1 |
+| `server: settings/secrets/SecretDialog` | Edit secret / New secret | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | – | 0, done in card 2 |
 | `server: settings/secrets/SecretsManagement` | Delete secret | 768 | 0/0/1 | 0/0/0 | toast; server + Save off | delete, sticky | – | – | foot 1, label 1 |
 | `server: settings/security/AdminWebhooksSetup` † | Webhook secret; Edit inbound webhook / Create inbound webhook; Send test request; Signing secret; Edit webhook / Create webhook | 768 (4), 672 | 23/0/6 | 5/1/0 | red border, box 5; Save + Save off | Close only, body (2); Save, body (2); named, body | h3 ×7, h4 ×4, h5 ×3 | NumericInput | foot 5, head 14, label 6, star 1, err 1 |
 | `sla: BusinessHoursSettings` | Edit schedule / Create schedule; Add holiday | 768 (2) | 0/8/0 | 0/0/8 | box 2, toast; Save + Save off | Save, body (2) | – | TimePicker ×2, DatePicker | 0 |
@@ -2964,8 +2997,8 @@ Dialogs with fields, one row for each file.
 | `tickets: BulkChangeStatusDialog` | Change status for selected tickets | 448 | 1/1/0 | 1/0/0 | box 1; server | Save, body | – | – | foot 1 |
 | `tickets: BulkHandoffDialog` | Hand to client IT / Hand to MSP | 512 | 2/0/0 | 1/0/0 | box 1, toast; Save + Save off | named, sticky | – | – | foot 1 |
 | `tickets: BulkSetDueDateDialog` | Set due date for selected tickets | 448 | 0/0/2 | 0/0/0 | box 1; server | Save, body | – | – | label 2, foot 1 |
-| `tickets: QuickAddCategory` | Add category | 768 | 0/3/0 | 0/1/2 | box 1; Save | named, sticky | – | – | foot 1, star 1 |
-| `tickets: QuickAddTicket` | Duplicate ticket #… / Quick add ticket | 672 | 2/0/7 | 0/2/10 | red border, box 4, toast; Save + Save off | named, sticky | h4 | rich text, DateTimePicker | foot 1, label 7, star 2, head 1 |
+| `tickets: QuickAddCategory` | New category | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | – | 0, done in card 2 |
+| `tickets: QuickAddTicket` | Duplicate ticket #… / New ticket | 768 | `FormField` | `required` | field, pinned box | FormActions, sticky | – | rich text, DateTimePicker | 0, done in card 2 |
 | `tickets: recurring/AddRecurringClientsDialog` | Add clients | 448 | 0/0/0 | 0/0/0 | box 1; server | Close only, sticky | – | – | foot 1 |
 | `tickets: recurring/RecurringClientOverridesDialog` † | Settings for … | 672 | 1/2/0 | 0/0/0 | box 2; Save + Save off | FormActions, sticky | h3 | – | head 1 |
 | `tickets: settings/BoardsSettings` † | Import standard boards; Resolve import conflicts; ITIL information | 768 (3) | 1/44/3 | 3/1/0 | field 1, box 4, toast; Save + Save off | named, sticky (2); Close only, sticky | h3 ×2, h4 ×5 | NumericInput ×4 | star 1, err 2, foot 3, label 3, head 7 |
@@ -3008,7 +3041,7 @@ Dialogs with fields, one row for each file.
 | `clients: contacts/ContactLocationsEditor` | `QuickAddContact` | 1/0/2 | 0/0/0 | – | – | – | label 2 |
 | `clients: contacts/ContactPhoneNumbersEditor` | `QuickAddClient`, `QuickAddContact` | 1/3/0 | 0/0/0 | box 1; Save | – | – | 0 |
 | `clients: contacts/ContactPortalTab` | `ContactBentoLayout` | 1/5/0 | 0/0/0 | – | CardTitle ×2, h4 ×2 | – | 0 |
-| `clients: interactions/MeetingAttendeesPicker` | `QuickAddInteraction` | 0/0/1 | 0/0/0 | box 1; Save + Save off | – | – | label 1, err 1 |
+| `clients: interactions/MeetingAttendeesPicker` | `QuickAddInteraction` | `FormField` | – | field | – | – | – | 0, done in card 2 |
 | `ee calendar: calendar/GoogleCalendarProviderForm` | `CalendarIntegrationsSettings` | 0/4/0 | 0/0/6 | field 3, box 3; Save + Save off | CardTitle ×2, h4 | – | err 3 |
 | `ee calendar: calendar/MicrosoftCalendarProviderForm` | `CalendarIntegrationsSettings` | 0/6/0 | 0/0/6 | field 3, box 2; Save + Save off | CardTitle ×2, h4 | – | err 3 |
 | `ee workflows: automation-hub/WorkflowScheduleTimezonePicker` | `WorkflowScheduleDialog` | 2/0/0 | 0/0/0 | – | – | – | 0 |
@@ -3028,7 +3061,7 @@ Dialogs with fields, one row for each file.
 | `tickets: ticket/ClosedMasterChoiceFields` | `BulkBundleDialog`, `TicketDetails` | 0/0/1 | 0/0/0 | – | – | – | label 1 |
 | `tickets: ticket/CommentEmailRecipientsControl` | `TicketResolutionDialog` | 2/0/0 | 0/0/0 | box 2; typing | – | – | err 2 |
 | `tickets: ticket/ExternalLinkFields` | `TicketTemplateEditor`, `TicketExternalLinksSection` | 0/5/0 | 1/0/0 | – | – | – | 0 |
-| `tickets: ticket/TicketContactGroupField` | `QuickAddTicket` | 1/0/0 | 0/0/0 | – | – | – | 0 |
+| `tickets: ticket/TicketContactGroupField` | `QuickAddTicket` | `FormField` | – | – | – | – | – | 0, done in card 2 |
 | `tickets: ticket/TicketNotificationSuppressionControl` | `BulkAssignTicketsDialog`, `BulkChangePriorityDialog`, `BulkChangeStatusDialog`, `BulkSetDueDateDialog`, `TicketingDashboard`, `TicketDetails`, `TicketResolutionDialog` | 2/0/0 | 0/0/0 | – | – | – | 0 |
 
 #### Dialogs without fields

@@ -1,10 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
+import { useRef, useState, useEffect } from 'react';
+import { flushSync } from 'react-dom';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import {
   createSecret,
@@ -14,11 +17,11 @@ import {
 import type { TenantSecretMetadata } from '@alga-psa/workflows/secrets';
 import { toast } from 'react-hot-toast';
 import {
-  handleError,
+  getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface SecretDialogProps {
@@ -46,7 +49,8 @@ export default function SecretDialog({
   const [showValue, setShowValue] = useState(false);
   const [saving, setSaving] = useState(false);
   const [nameErrors, setNameErrors] = useState<string[]>([]);
-  const [validatingName, setValidatingName] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const formRef = useRef<FormHandle>(null);
 
   // Reset form when dialog opens/closes or secret changes
   useEffect(() => {
@@ -62,6 +66,7 @@ export default function SecretDialog({
       }
       setShowValue(false);
       setNameErrors([]);
+      setSaveError(null);
     }
   }, [open, secret]);
 
@@ -73,41 +78,21 @@ export default function SecretDialog({
     }
 
     const timeoutId = setTimeout(async () => {
-      setValidatingName(true);
       try {
         const result = await validateSecretName(name);
         setNameErrors(result.errors);
       } catch (error) {
         console.error('Failed to validate secret name:', error);
-      } finally {
-        setValidatingName(false);
       }
     }, 300);
 
     return () => clearTimeout(timeoutId);
   }, [name, open, isEditing]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    // Validate
-    if (!isEditing && !name) {
-      toast.error(t('secrets.messages.error.nameRequired'));
-      return;
-    }
-
-    if (!isEditing && !value) {
-      toast.error(t('secrets.messages.error.valueRequired'));
-      return;
-    }
-
-    if (isEditing && !value && !description && description === secret?.description) {
-      toast.error(t('secrets.messages.error.noChanges'));
-      return;
-    }
-
-    if (nameErrors.length > 0) {
-      toast.error(t('secrets.messages.error.fixValidation'));
+  const handleSubmit = async () => {
+    setSaveError(null);
+    if (isEditing && !value && description === (secret.description ?? '')) {
+      setSaveError(t('secrets.messages.error.noChanges'));
       return;
     }
 
@@ -120,18 +105,26 @@ export default function SecretDialog({
           description: description || undefined
         });
         if (isReturnedActionError(result)) {
-          handleError(result, t('secrets.messages.error.saveFailed'));
+          setSaveError(getErrorMessage(result));
           return;
         }
         toast.success(t('secrets.messages.success.updated', { name: secret.name }));
       } else {
+        // Save may come before the check that follows the typing.
+        const { errors } = await validateSecretName(name);
+        if (errors.length > 0) {
+          // The form finds the errors on its fields, so they have to be there before it looks.
+          flushSync(() => setNameErrors(errors));
+          formRef.current?.check();
+          return;
+        }
         const result = await createSecret({
           name,
           value,
           description: description || undefined
         });
         if (isReturnedActionError(result)) {
-          handleError(result, t('secrets.messages.error.saveFailed'));
+          setSaveError(getErrorMessage(result));
           return;
         }
         toast.success(t('secrets.messages.success.created', { name }));
@@ -139,7 +132,8 @@ export default function SecretDialog({
 
       onSuccess();
     } catch (error) {
-      handleError(error, t('secrets.messages.error.saveFailed'));
+      console.error('Failed to save secret:', error);
+      setSaveError(t('secrets.messages.error.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -151,119 +145,81 @@ export default function SecretDialog({
     setName(normalized);
   };
 
-  const canSubmit = () => {
-    if (isEditing) {
-      // For editing, either value or description must be changed
-      return (value.length > 0 || description !== (secret?.description ?? '')) && !validatingName;
-    }
-    // For creating, name and value are required
-    return name.length > 0 && value.length > 0 && nameErrors.length === 0 && !validatingName;
-  };
-
-  const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id="cancel-secret-dialog"
-        type="button"
-        variant="outline"
-        onClick={() => onOpenChange(false)}
-        disabled={saving}
-      >
-        {t('secrets.dialog.actions.cancel')}
-      </Button>
-      <Button
-        id="save-secret-button"
-        type="button"
-        onClick={() => (document.getElementById('secret-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
-        disabled={!canSubmit() || saving}
-      >
-        {saving ? t('common:actions.saving') : isEditing ? t('secrets.dialog.actions.update') : t('secrets.dialog.actions.create')}
-      </Button>
-    </div>
-  );
-
   return (
     <Dialog
       isOpen={open}
       onClose={() => !saving && onOpenChange(false)}
       title={isEditing ? t('secrets.dialog.editTitle') : t('secrets.dialog.createTitle')}
-      footer={footer}
+      footer={
+        <FormActions
+          id="secret-dialog"
+          cancelId="cancel-secret-dialog"
+          saveId="save-secret-button"
+          form="secret-dialog-form"
+          mode={isEditing ? 'edit' : 'create'}
+          isSaving={saving}
+          onCancel={() => onOpenChange(false)}
+        />
+      }
     >
-      <DialogContent>
-        <form id="secret-dialog-form" onSubmit={handleSubmit} className="space-y-field">
-          <div>
-            <Label htmlFor="secret-name">
-              {isEditing ? t('secrets.dialog.fields.name.label').replace(' *', '') : t('secrets.dialog.fields.name.label')}
-            </Label>
+      <Form id="secret-dialog-form" ref={formRef} onSubmit={() => void handleSubmit()} error={saveError}>
+        <FormField
+          label={t('secrets.dialog.fields.name.label')}
+          required={!isEditing}
+          help={isEditing ? undefined : t('secrets.dialog.fields.name.help')}
+          error={isEditing || name ? nameErrors : t('secrets.messages.error.nameRequired')}
+        >
+          <Input
+            id="secret-name"
+            value={name}
+            onChange={handleNameChange}
+            placeholder={t('secrets.dialog.fields.name.placeholder')}
+            disabled={isEditing || saving}
+            className="font-identifier"
+          />
+        </FormField>
+
+        <FormField
+          label={t('secrets.dialog.fields.value.label')}
+          required={!isEditing}
+          help={isEditing ? t('secrets.dialog.fields.value.editHelp') : undefined}
+          error={isEditing || value ? null : t('secrets.messages.error.valueRequired')}
+        >
+          <div className="relative">
             <Input
-              id="secret-name"
-              value={name}
-              onChange={handleNameChange}
-              placeholder={t('secrets.dialog.fields.name.placeholder')}
-              disabled={isEditing || saving}
-              className={`mt-label font-identifier ${nameErrors.length > 0 ? 'border-red-500' : ''}`}
-            />
-            {!isEditing && (
-              <p className="text-xs text-gray-500 mt-help">
-                {t('secrets.dialog.fields.name.help')}
-              </p>
-            )}
-            {nameErrors.length > 0 && (
-              <div className="mt-head space-y-fact">
-                {nameErrors.map((error, i) => (
-                  <div key={i} className="flex items-center gap-1 text-sm text-red-600">
-                    <AlertCircle className="h-3 w-3" />
-                    {error}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <Label htmlFor="secret-value">
-              {isEditing ? t('secrets.dialog.fields.value.label').replace(' *', '') : t('secrets.dialog.fields.value.label')}
-            </Label>
-            <div className="relative mt-label">
-              <Input
-                id="secret-value"
-                type={showValue ? 'text' : 'password'}
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                placeholder={isEditing ? t('secrets.dialog.fields.value.editPlaceholder') : t('secrets.dialog.fields.value.placeholder')}
-                disabled={saving}
-                className="pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowValue(!showValue)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              >
-                {showValue ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-            {isEditing && (
-              <p className="text-xs text-gray-500 mt-1">
-                {t('secrets.dialog.fields.value.editHelp')}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <Label htmlFor="secret-description">{t('secrets.dialog.fields.description.label')}</Label>
-            <TextArea
-              id="secret-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={t('secrets.dialog.fields.description.placeholder')}
+              id="secret-value"
+              type={showValue ? 'text' : 'password'}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder={isEditing ? t('secrets.dialog.fields.value.editPlaceholder') : t('secrets.dialog.fields.value.placeholder')}
               disabled={saving}
-              className="mt-label"
-              rows={3}
+              className="pr-10"
             />
+            <Button
+              id="secret-value-visibility"
+              type="button"
+              variant="icon"
+              size="icon"
+              aria-label={showValue ? t('secrets.dialog.fields.value.hide') : t('secrets.dialog.fields.value.show')}
+              onClick={() => setShowValue(!showValue)}
+              className="absolute right-3 top-1/2 -translate-y-1/2"
+            >
+              {showValue ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
           </div>
+        </FormField>
 
-        </form>
-      </DialogContent>
+        <FormField label={t('secrets.dialog.fields.description.label')}>
+          <TextArea
+            id="secret-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={t('secrets.dialog.fields.description.placeholder')}
+            disabled={saving}
+            rows={3}
+          />
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

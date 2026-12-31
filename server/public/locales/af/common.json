@@ -176,7 +176,10 @@
     "showingOfTotal": "{{shown}} van {{total}} word gewys — tik om die resultate te beperk",
     "selected": "Gekies",
     "selectedOption": "{{label}} gekies",
-    "useCustomValue": "Gebruik “{{value}}”"
+    "useCustomValue": "Gebruik “{{value}}”",
+    "attention_one": "{{count}} veld verg aandag",
+    "attention_other": "{{count}} velde verg aandag",
+    "helpFor": "Hulp vir {{label}}"
   },
   "pickers": {
     "addNewClient": "Nuwe kliënt",

@@ -224,21 +224,24 @@ export function ClientCadenceFrequencyNotice({
  * leaves it unread. A greyed-out button with no sentence is a dead end, so the
  * reason is said on the screen.
  */
+export function useClientCadenceCycleUnavailableMessage(): string {
+  const { t } = useTranslation('msp/contracts');
+  return t('clientCadenceFrequency.cycleUnavailable', {
+    defaultValue:
+      "This client's billing schedule could not be read, so lines that follow it cannot be saved here."
+      + ' Billing read access for this client is needed; ask an administrator, then reopen this dialog.',
+  });
+}
+
 export function ClientCadenceCycleUnavailableNotice({
   automationId = 'client-cadence-cycle-unavailable',
 }: {
   automationId?: string;
 }) {
-  const { t } = useTranslation('msp/contracts');
+  const message = useClientCadenceCycleUnavailableMessage();
   return (
     <Alert variant="warning" data-automation-id={automationId}>
-      <AlertDescription>
-        {t('clientCadenceFrequency.cycleUnavailable', {
-          defaultValue:
-            "This client's billing schedule could not be read, so lines that follow it cannot be saved here."
-            + ' Billing read access for this client is needed; ask an administrator, then reopen this dialog.',
-        })}
-      </AlertDescription>
+      <AlertDescription>{message}</AlertDescription>
     </Alert>
   );
 }

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useTheme } from 'next-themes';
+import { FormSample } from './FormSample';
 import { THEME_PAIRS } from '@alga-psa/tenancy/lib/themePairs';
 
 // Buttons
@@ -1459,71 +1460,10 @@ export default function ComponentShowcasePage() {
         </Section>
 
         {/* ═══════════════════════════════════════════════════════════════════ */}
-        {/* COMBINED FORM EXAMPLE */}
+        {/* FORM */}
         {/* ═══════════════════════════════════════════════════════════════════ */}
-        <Section title="Combined Form Example">
-          <Card className="max-w-2xl">
-            <CardHeader>
-              <CardTitle>Create New Ticket</CardTitle>
-              <CardDescription>Fill in the details below to create a new support ticket.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="form-title" required>Title</Label>
-                  <Input id="form-title" placeholder="Ticket title" />
-                </div>
-                <div>
-                  <Label htmlFor="form-category">Category</Label>
-                  <CustomSelect
-                    options={[
-                      { value: 'bug', label: 'Bug Report' },
-                      { value: 'feature', label: 'Feature Request' },
-                      { value: 'support', label: 'Support' },
-                    ]}
-                    value=""
-                    onValueChange={() => {}}
-                    placeholder="Select category..."
-                  />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="form-desc">Description</Label>
-                <TextArea id="form-desc" placeholder="Describe the issue in detail..." />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label>Priority</Label>
-                  <RadioGroup
-                    options={[
-                      { value: 'low', label: 'Low' },
-                      { value: 'medium', label: 'Medium' },
-                      { value: 'high', label: 'High' },
-                    ]}
-                    value="medium"
-                    onChange={() => {}}
-                    name="form-priority"
-                    orientation="horizontal"
-                  />
-                </div>
-                <div className="flex items-end">
-                  <Checkbox id="form-urgent" label="Mark as urgent" checked={false} onChange={() => {}} />
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="form-notify"
-                  checked={true}
-                  onCheckedChange={() => {}}
-                  label="Send email notification"
-                />
-              </div>
-            </CardContent>
-            <CardFooter className="flex justify-end gap-2">
-              <Button id="form-cancel" variant="outline">Cancel</Button>
-              <Button id="form-submit">Create Ticket</Button>
-            </CardFooter>
-          </Card>
+        <Section title="Form with sections">
+          <FormSample />
         </Section>
 
         {/* ═══════════════════════════════════════════════════════════════════ */}

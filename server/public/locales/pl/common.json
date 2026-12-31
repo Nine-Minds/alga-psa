@@ -1579,7 +1579,12 @@
     "showingOfTotal": "Wyświetlono {{shown}} z {{total}} — wpisz, aby zawęzić",
     "selected": "Wybrano",
     "selectedOption": "Wybrano {{label}}",
-    "useCustomValue": "Użyj \"{{value}}\""
+    "useCustomValue": "Użyj \"{{value}}\"",
+    "attention_one": "{{count}} pole wymaga poprawy",
+    "attention_few": "{{count}} pola wymagają poprawy",
+    "attention_many": "{{count}} pól wymaga poprawy",
+    "attention_other": "{{count}} pola wymaga poprawy",
+    "helpFor": "Pomoc do pola {{label}}"
   },
   "pickers": {
     "addNewClient": "Nowy klient",
