@@ -6,11 +6,12 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Clock } from 'lucide-react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { formatCalendarDate, formatCurrencyFromMinorUnits } from '@alga-psa/core';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import type {
   ClientPortalHourBlock,
   ClientPortalHourBlockBurnEntry,
 } from '../../actions/client-portal-actions/client-billing';
+import { usePortalDateFormatter } from './usePortalDateFormatter';
 
 function isActionError(value: unknown): boolean {
   const candidate = value as Record<string, unknown> | null;
@@ -30,6 +31,7 @@ function isActionError(value: unknown): boolean {
 export default function HourBlocksCard() {
   const { t } = useTranslation('features/billing');
   const { locale } = useFormatters();
+  const { formatDate } = usePortalDateFormatter();
   const [blocks, setBlocks] = useState<ClientPortalHourBlock[] | null>(null);
   const [burnHistory, setBurnHistory] = useState<ClientPortalHourBlockBurnEntry[]>([]);
 
@@ -70,7 +72,7 @@ export default function HourBlocksCard() {
       <div className="flex items-start justify-between">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-gray-500">
-            {t('hourBlocks.title', 'Prepaid Hour Blocks')}
+            {t('hourBlocks.title', 'Prepaid hour blocks')}
           </p>
           {blocks.length === 0 ? (
             <Skeleton className="mt-2 h-8 w-3/4" />
@@ -84,7 +86,9 @@ export default function HourBlocksCard() {
                   <li key={block.block_id} className="rounded-md border border-[rgb(var(--color-border-100))] p-2.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
-                        {t('hourBlocks.blockLabel', { service: block.service_name, defaultValue: '{{service}} block' })}
+                        {block.service_name
+                          ? t('hourBlocks.blockLabel', { service: block.service_name, defaultValue: '{{service}} block' })
+                          : t('dashboard.prepaidHours', { defaultValue: 'Prepaid hours' })}
                       </span>
                       {block.expiring_soon_days != null ? (
                         <Badge variant="warning" size="sm" className="shrink-0">
@@ -124,12 +128,12 @@ export default function HourBlocksCard() {
                     )}
                     {block.valid_from && (
                       <p id={`hour-block-valid-from-${block.block_id}`} className="mt-1 text-xs text-gray-500">
-                        {t('hourBlocks.validFrom', { date: formatCalendarDate(block.valid_from) ?? '', defaultValue: 'Valid from {{date}}' })}
+                        {t('hourBlocks.validFrom', { date: formatDate(block.valid_from), defaultValue: 'Valid from {{date}}' })}
                       </p>
                     )}
                     {block.expiration_date && (
                       <p className="mt-1 text-xs text-gray-500">
-                        {t('hourBlocks.expires', { date: formatCalendarDate(block.expiration_date) ?? '', defaultValue: 'Expires {{date}}' })}
+                        {t('hourBlocks.expires', { date: formatDate(block.expiration_date), defaultValue: 'Expires {{date}}' })}
                       </p>
                     )}
                   </li>
@@ -148,7 +152,7 @@ export default function HourBlocksCard() {
                   <li key={entry.allocation_id} className="flex items-center justify-between gap-2 text-sm text-gray-600">
                     <span className="truncate">
                       {entry.work_item_title || t('hourBlocks.timeEntry', 'Time entry')}
-                      {entry.entry_date ? ` · ${formatCalendarDate(entry.entry_date) ?? ''}` : ''}
+                      {entry.entry_date ? ` · ${formatDate(entry.entry_date)}` : ''}
                       {entry.contract_name ? ` · ${entry.contract_name}` : ''}
                     </span>
                     <span className="shrink-0 tabular-nums">-{entry.hours.toFixed(1)}h</span>

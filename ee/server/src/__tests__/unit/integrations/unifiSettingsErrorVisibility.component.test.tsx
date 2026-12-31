@@ -33,13 +33,16 @@ vi.mock('@ee/lib/actions/integrations/uniFiActions', () => ({
   updateUniFiCredential: vi.fn(),
   removeUniFiCredential: vi.fn(),
 }));
+vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({
+  searchClientsForPicker: vi.fn(async () => ({ clients: [], total: 0 })),
+}));
+
 vi.mock('@alga-psa/clients/actions', () => ({
-  getAllClients: vi.fn().mockResolvedValue([]),
   getAllContacts: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 vi.mock('@alga-psa/ui/context', () => ({ useQuickAddClient: () => ({ renderQuickAddContact: () => null }) }));
 vi.mock('@alga-psa/ui/components/Alert', () => ({

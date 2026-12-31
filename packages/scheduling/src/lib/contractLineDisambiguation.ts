@@ -189,6 +189,7 @@ export async function getEligibleContractLines(
     .where({
       'client_contracts.client_id': clientId,
       'client_contracts.is_active': true,
+      'contract_lines.is_active': true,
       'contract_line_services.service_id': serviceId,
     })
     .where(function (this: Knex.QueryBuilder) {
@@ -290,7 +291,7 @@ export async function getEligibleContractLinesForUI(
 
       return {
         client_contract_line_id: contractLine.client_contract_line_id,
-        contract_line_name: contractLine.contract_line_name || 'Unnamed Contract Line',
+        contract_line_name: contractLine.contract_line_name || 'Unnamed contract line',
         contract_line_type: contractLine.contract_line_type,
         contract_name: contractLine.contract_name,
         start_date: contractLine.start_date,

@@ -70,4 +70,28 @@ describe('copyTextToClipboard', () => {
     expect(document.activeElement).toBe(button);
     button.remove();
   });
+
+  it('places the fallback textarea inside the given container', async () => {
+    setClipboard(undefined);
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    let parent: Element | null | undefined;
+    vi.mocked(document.execCommand).mockImplementation(() => {
+      parent = document.querySelector('textarea')?.parentElement;
+      return true;
+    });
+
+    await expect(copyTextToClipboard('hello', container)).resolves.toBe(true);
+    expect(parent).toBe(container);
+    container.remove();
+  });
+
+  it('reports failure without copying when a focus trap keeps focus off the textarea', async () => {
+    setClipboard(undefined);
+    const focusSpy = vi.spyOn(HTMLTextAreaElement.prototype, 'focus').mockImplementation(() => {});
+
+    await expect(copyTextToClipboard('hello')).resolves.toBe(false);
+    expect(document.execCommand).not.toHaveBeenCalled();
+    focusSpy.mockRestore();
+  });
 });

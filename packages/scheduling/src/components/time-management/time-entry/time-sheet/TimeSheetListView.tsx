@@ -3,9 +3,10 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import TimeSheetListViewSkeleton from '@alga-psa/ui/components/skeletons/TimeSheetListViewSkeleton';
-import { Plus, ClipboardList, ArrowRight, ChevronDown, ChevronRight, Copy, ExternalLink } from 'lucide-react';
+import { ClipboardList, ArrowRight, ChevronDown, ChevronRight, Copy, ExternalLink } from 'lucide-react';
 import { ITimeEntryWithWorkItemString } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { formatISO, parseISO, format } from 'date-fns';
@@ -259,7 +260,7 @@ export function TimeSheetListView({
 
     return (
         <div>
-            <ReflectionContainer id="timesheet-list-view" label="Time Sheet List View">
+            <ReflectionContainer id="timesheet-list-view" label="Time sheet list view">
                 <React.Fragment>
                     {selectedWorkItemToDelete && (
                         <ConfirmationDialog
@@ -270,7 +271,7 @@ export function TimeSheetListView({
                                 setSelectedWorkItemToDelete(null);
                             }}
                             onClose={() => setSelectedWorkItemToDelete(null)}
-                            title={t('timeSheetList.delete.title', { defaultValue: 'Delete Work Item' })}
+                            title={t('timeSheetList.delete.title', { defaultValue: 'Delete work item' })}
                             message={t('timeSheetList.delete.message', {
                                 defaultValue: 'This will permanently delete all time entries for this work item. This action cannot be undone.'
                             })}
@@ -328,15 +329,13 @@ export function TimeSheetListView({
                         <div className="px-3 py-2 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 {isEditable && (
-                                    <Button
+                                    <CreateButton
                                         id="add-work-item-button-list"
                                         variant="dashed"
                                         size="sm"
                                         onClick={() => onAddWorkItem()}
-                                    >
-                                        <Plus className="h-4 w-4 mr-1.5" />
-                                        {t('common.actions.addItem', { defaultValue: 'Add Item' })}
-                                    </Button>
+                                        label={t('common.actions.addItem', { defaultValue: 'Add item' })}
+                                    />
                                 )}
                             </div>
                             <div className="flex items-center gap-4 text-sm text-gray-500">
@@ -376,7 +375,7 @@ export function TimeSheetListView({
                                         onClick={() => onAddWorkItem()}
                                         disabled={!isEditable}
                                     >
-                                        {t('common.actions.getStarted', { defaultValue: 'Get Started' })}
+                                        {t('common.actions.getStarted', { defaultValue: 'Get started' })}
                                         <ArrowRight className="w-4 h-4 ml-1" />
                                     </Button>
                                 </div>
@@ -395,16 +394,16 @@ export function TimeSheetListView({
                                             <tr>
                                                 <th className="pl-3" />
                                                 <th className="py-2 pr-3 text-left text-xs font-medium text-gray-500 tracking-wider">
-                                                    {t('timeSheetList.columns.workItem', { defaultValue: 'Work Item' })}
+                                                    {t('timeSheetList.columns.workItem', { defaultValue: 'Work item' })}
                                                 </th>
                                                 <th className="py-2 px-3 text-left text-xs font-medium text-gray-500 tracking-wider">
-                                                    {t('timeSheetList.columns.timeEntry', { defaultValue: 'Time Entry' })}
+                                                    {t('timeSheetList.columns.timeEntry', { defaultValue: 'Time entry' })}
                                                 </th>
                                                 <th className="py-2 px-3 text-left text-xs font-medium text-gray-500 tracking-wider">
                                                     {t('timeSheetList.columns.duration', { defaultValue: 'Duration' })}
                                                 </th>
                                                 <th className="py-2 px-3 text-left text-xs font-medium text-gray-500 tracking-wider">
-                                                    {t('timeSheetList.columns.billableDuration', { defaultValue: 'Billable Duration' })}
+                                                    {t('timeSheetList.columns.billableDuration', { defaultValue: 'Billable duration' })}
                                                 </th>
                                                 <th className="py-2 px-3 text-right text-xs font-medium text-gray-500 tracking-wider">
                                                     {t('timeSheetList.columns.actions', { defaultValue: 'Actions' })}
@@ -472,7 +471,7 @@ export function TimeSheetListView({
                                                         </td>
                                                         <td className="py-2 px-3 text-right">
                                                             {isEditable && (
-                                                                <Button
+                                                                <CreateButton
                                                                     id={`add-entry-${group.dateKey}`}
                                                                     variant="ghost"
                                                                     size="sm"
@@ -480,11 +479,8 @@ export function TimeSheetListView({
                                                                         e.stopPropagation();
                                                                         onAddWorkItem(group.dateKey);
                                                                     }}
-                                                                    className="inline-flex items-center gap-1.5"
-                                                                >
-                                                                    <Plus className="h-4 w-4" />
-                                                                    {t('common.actions.addEntry', { defaultValue: 'Entry' })}
-                                                                </Button>
+                                                                    label={t('timeEntryList.actions.addEntry', { defaultValue: 'Add entry' })}
+                                                                />
                                                             )}
                                                         </td>
                                                     </tr>

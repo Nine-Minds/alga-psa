@@ -21,6 +21,11 @@ import {
 } from '../src/actions/documentActionErrors';
 
 describe('documentActionErrorFrom', () => {
+  it('localizes task description upload permission failures', () => {
+    expect(documentActionErrorFrom(new Error('Permission denied: Cannot upload task description images'))).toMatchObject({
+      messageKey: 'projects:errors.permissions.descriptionImages',
+    });
+  });
   it('maps expected permission and stale document failures to action results', () => {
     expect(documentActionErrorFrom(new Error('Permission denied: Cannot update documents'))).toEqual({
       permissionError: 'Permission denied: Cannot update documents',

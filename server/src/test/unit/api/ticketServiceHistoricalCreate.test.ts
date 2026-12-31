@@ -123,6 +123,15 @@ describe('TicketService.create historical import', () => {
     expect(publishSpy).toHaveBeenCalledWith('TICKET_CREATED', internalContext, expect.anything());
   });
 
+  it('answers a create with the contact group for staff and without it for a client portal caller', async () => {
+    const contact_group_id = '77777777-7777-4777-8777-777777777777';
+    h.reloadedTicket.contact_group_id = contact_group_id;
+
+    expect(await service.create(requestBody({ contact_group_id }), internalContext)).toMatchObject({ contact_group_id });
+    const portalContext = { ...internalContext, user: { user_type: 'client' } };
+    expect(await service.create(requestBody({ contact_group_id }), portalContext)).not.toHaveProperty('contact_group_id');
+  });
+
   it('defaults closed_by to the API user when closed_at is supplied', async () => {
     await service.create(
       requestBody({ entered_at: '2025-03-14T09:30:00Z', closed_at: '2025-03-15T09:30:00Z' }),

@@ -98,7 +98,7 @@ export function ManagedTenantUserFilterPanel({ mapping, onSaved }: { mapping: En
     setPreviewing(true); setStatus('');
     try { const result = await runEntraPreflight({ managedTenantId: mapping.managedTenantId, userFilterConfig: pendingConfig }); if ('error' in result) setStatus(result.error); else setPreview(result.data); } finally { setPreviewing(false); }
   };
-  if (loadError) return <section className="mt-3 rounded-md border p-3 text-sm text-destructive" id="entra-user-filter-load-error">{loadError}<Button id={`entra-filter-reload-${mapping.managedTenantId}`} size="sm" variant="outline" onClick={() => void load()}>{t('integrations.entra.userImportFilter.retry')}</Button></section>;
+  if (loadError) return <section className="text-sm text-destructive" id="entra-user-filter-load-error">{loadError}<Button id={`entra-filter-reload-${mapping.managedTenantId}`} size="sm" variant="outline" onClick={() => void load()}>{t('integrations.entra.userImportFilter.retry')}</Button></section>;
   if (!defaults || !pendingConfig) return <div id={`entra-user-filter-loading-${mapping.managedTenantId}`}>{t('integrations.entra.userImportFilter.loading')}</div>;
   const { version: _savedVersion, ...savedOverride } = override || {};
   const normalizedDraft = { ...draft };
@@ -122,7 +122,7 @@ export function ManagedTenantUserFilterPanel({ mapping, onSaved }: { mapping: En
   const selectedNames = (key: 'includeGroupIds' | 'excludeGroupIds') => pendingConfig![key].map(id => groups.find(group => group.id === id)?.displayName).filter(Boolean);
   const toggleValue = (key: 'memberUsersOnly' | 'licensedUsersOnly' | 'deactivateExcludedContacts' | 'importSharedMailboxes') => pendingConfig![key];
   const broad = [...selectedNames('includeGroupIds'), ...selectedNames('excludeGroupIds')].some(isBroadGroup);
-  return <section className="mt-3 space-y-3 rounded-md border p-3" id={`entra-user-filter-${mapping.managedTenantId}`}>
+  return <section className="space-y-3" id={`entra-user-filter-${mapping.managedTenantId}`}>
     <h4 className="text-sm font-semibold">{t('integrations.entra.userImportFilter.title')}</h4>
     {isDirty && <p id={`entra-user-filter-unsaved-${mapping.managedTenantId}`} role="status" className="text-sm text-warning-700">{t('integrations.entra.userImportFilter.unsavedNotice')}</p>}
     {(['memberUsersOnly','licensedUsersOnly','deactivateExcludedContacts','importSharedMailboxes'] as const).map(key => <label key={key} className="flex gap-2 text-sm"><input id={`entra-filter-${key}-${mapping.managedTenantId}`} type="checkbox" checked={toggleValue(key)} onChange={event => change(key, event.target.checked)}/>{t(`integrations.entra.userImportFilter.${key}`)} <span className="text-xs text-muted-foreground">{marker(key)}</span></label>)}

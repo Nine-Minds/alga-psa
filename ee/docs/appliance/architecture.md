@@ -10,9 +10,8 @@
 > directory ([`quick-start.md`](./quick-start.md),
 > [`operators-manual.md`](./operators-manual.md),
 > [`technical-reference.md`](./technical-reference.md),
-> [`kubernetes-hosted-setup.md`](./kubernetes-hosted-setup.md)) and the generic
-> Talos platform references under [`ee/docs/premise/`](../premise/) carry more
-> detail and some historical (Talos) narrative. The design rationale for the
+> [`kubernetes-hosted-setup.md`](./kubernetes-hosted-setup.md)) cover setup and
+> operations. The design rationale for the
 > registry-metadata release model is in
 > [`ee/appliance/docs/registry-metadata-design.md`](../../appliance/docs/registry-metadata-design.md).
 
@@ -80,9 +79,6 @@ The host does as little as possible. See
   a diagnostics Unix socket the in-pod control plane calls for host journals.
 - **`alga-appliance.sysusers`** — reserves the `alga` group (GID 10001) used for
   the host-agent socket.
-
-> Note: the old script-driven Talos bootstrap/upgrade path has been removed from
-> `ee/appliance`; supported installs use the Ubuntu host setup/status service.
 
 ### The Kubernetes-hosted control plane
 The setup/status brain. See [`ee/appliance/control-plane/`](../../appliance/control-plane/)

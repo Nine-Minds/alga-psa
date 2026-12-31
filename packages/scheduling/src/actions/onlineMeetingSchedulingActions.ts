@@ -8,7 +8,8 @@ import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildScheduleEntryCreatedPayload } from '@alga-psa/workflow-streams';
 import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
 import { IEditScope } from '@alga-psa/types';
-import type { IRecurrencePattern, IScheduleEntry, IUserWithRoles } from '@alga-psa/types';
+import type { IScheduleEntry, IUserWithRoles } from '@alga-psa/types';
+import { isScheduleOccurrenceExcepted } from '@alga-psa/shared/utils/recurrenceUtils';
 import { resolveTeamsMeetingService, type TeamsMeetingAttendee } from '../lib/teamsMeetingService';
 import { ensureCreatorAttendee } from '../lib/teamsMeetingContent';
 import { appendJoinUrlToInteractionNotes, appendJoinUrlToScheduleNotes } from '../lib/teamsJoinLinkNotes';
@@ -161,20 +162,6 @@ function isDuplicateEntryMeetingViolation(error: unknown): boolean {
     (pgError.constraint ?? '').startsWith(ENTRY_MEETING_UNIQUE_INDEX) ||
     (pgError.message ?? '').includes(ENTRY_MEETING_UNIQUE_INDEX)
   );
-}
-
-/** Exceptions mark extracted/deleted occurrences by their UTC day, mirroring the generator's filter. */
-function occurrenceIsExcepted(pattern: IRecurrencePattern | null, occurrenceStart: Date): boolean {
-  if (!pattern?.exceptions?.length) {
-    return false;
-  }
-  const target = new Date(occurrenceStart);
-  target.setUTCHours(0, 0, 0, 0);
-  return pattern.exceptions.some((exception) => {
-    const day = new Date(exception);
-    day.setUTCHours(0, 0, 0, 0);
-    return day.getTime() === target.getTime();
-  });
 }
 
 /** How far around the occurrence instant the recurrence engine generates when resolving a virtual id. */
@@ -360,12 +347,12 @@ async function scheduleTeamsMeetingForExistingEntry(
         const lockedMaster = await scopedDb.table('schedule_entries')
           .where({ entry_id: target.masterEntryId })
           .forUpdate()
-          .first('entry_id', 'recurrence_pattern');
+          .first('entry_id', 'recurrence_pattern', 'scheduled_start', 'is_all_day');
         if (!lockedMaster) {
           throw new Error(OCCURRENCE_NOT_AVAILABLE_ERROR);
         }
         const lockedPattern = ScheduleEntry.parseRecurrencePattern(lockedMaster.recurrence_pattern);
-        if (!lockedPattern || occurrenceIsExcepted(lockedPattern, start)) {
+        if (!lockedPattern || isScheduleOccurrenceExcepted({ ...lockedMaster, recurrence_pattern: lockedPattern }, start)) {
           throw new Error(OCCURRENCE_NOT_AVAILABLE_ERROR);
         }
 

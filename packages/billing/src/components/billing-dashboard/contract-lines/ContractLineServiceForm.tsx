@@ -330,7 +330,7 @@ const ContractLineServiceForm: React.FC<ContractLineServiceFormProps> = ({
     <Dialog
       isOpen={true}
       onClose={onClose}
-      title={t('forms.serviceForm.title', { defaultValue: 'Edit Service Configuration' })}
+      title={t('forms.serviceForm.title', { defaultValue: 'Edit service configuration' })}
       className="max-w-4xl"
     >
       <DialogContent>

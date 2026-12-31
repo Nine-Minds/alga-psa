@@ -7,6 +7,14 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { workedMinutes } from '@alga-psa/core';
 import { isCommercialTimeEntry } from '@alga-psa/types';
+import type { IUserWithRoles } from '@alga-psa/types';
+import {
+  buildSlaDeadlineExplanation,
+  type SlaDeadlineExplanation,
+  type SlaExplanationAuditRow,
+  type SlaExplanationTicketState,
+} from '@alga-psa/shared/lib/sla/slaDeadlineExplanation';
+import { authorizeTicketRecordAccess, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 
 function tenantScopedTable(
@@ -46,11 +54,6 @@ export interface TicketBillingRollup {
 
 type TicketBillingRollupTotals = Omit<TicketBillingRollup, 'contractName'>;
 
-interface TicketLookupRow {
-  ticket_id: string;
-  client_id: string | null;
-}
-
 interface TicketTimeEntryDurationRow {
   entry_id: string;
   start_time: string | Date | null;
@@ -71,22 +74,25 @@ async function assertCanReadTicket(
   trx: Knex.Transaction,
   tenant: string,
   ticketId: string,
-): Promise<TicketLookupRow> {
+): Promise<TicketRecordRow> {
   if (!(await hasPermission(user, 'ticket', 'read', trx))) {
     throw new Error('Permission denied: cannot read ticket');
   }
 
-  const ticket = await tenantScopedTable(trx, 'tickets', tenant)
-    .where({ ticket_id: ticketId })
-    .first(['ticket_id', 'client_id']) as TicketLookupRow | undefined;
-  if (!ticket) {
-    throw new Error('Ticket not found');
+  try {
+    return await authorizeTicketRecordAccess({
+      trx,
+      tenant,
+      user: user as IUserWithRoles,
+      ticketId,
+      action: 'read',
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Ticket not found') {
+      throw new Error('Permission denied: Cannot access ticket');
+    }
+    throw error;
   }
-
-  return {
-    ticket_id: ticket.ticket_id,
-    client_id: ticket.client_id ?? null,
-  };
 }
 
 function normalizeRequiredIso(value: unknown, fieldName: string): string {
@@ -173,7 +179,7 @@ export const getTicketScheduleEntries = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
 
       const now = new Date();
@@ -246,7 +252,7 @@ export const getTicketInteractions = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
 
       const query = tenantScopedTable(trx, 'interactions as i', tenant)
@@ -265,6 +271,15 @@ export const getTicketInteractions = withAuth(
         );
 
       const facade = tenantDb(trx, tenant);
+      // A phone call keeps its caller's client when the ticket moves, so
+      // hide it from the new client. Everything else follows the ticket.
+      facade.tenantJoin(query, 'tickets as linked', 'i.ticket_id', 'linked.ticket_id');
+      query.whereNotExists(
+        facade.table('telephony_call_records as moved_call')
+          .select(trx.raw('1'))
+          .whereRaw('moved_call.interaction_id = i.interaction_id')
+          .whereRaw('i.client_id IS DISTINCT FROM linked.client_id'),
+      );
       facade.tenantJoin(query, 'interaction_types as it', 'i.type_id', 'it.type_id', { type: 'left' });
       facade.tenantJoin(query, 'system_interaction_types as sit', 'i.type_id', 'sit.type_id', { type: 'left' });
       facade.tenantJoin(query, 'users as u', 'i.user_id', 'u.user_id', { type: 'left' });
@@ -306,7 +321,7 @@ export const getTicketBillingRollup = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const ticket = await assertCanReadTicket(user, trx, tenant, ticketId);
 
       const timeEntryRows = (await tenantScopedTable(trx, 'time_entries', tenant)
@@ -428,7 +443,7 @@ export const getTicketAppointmentRequests = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
 
       const query = tenantScopedTable(trx, 'appointment_requests as ar', tenant)
@@ -487,7 +502,7 @@ export const getTicketSlaPolicyName = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
 
       const row = await tenantScopedTable(trx, 'tickets as t', tenant)
@@ -499,6 +514,96 @@ export const getTicketSlaPolicyName = withAuth(
         .first(['sp.policy_name']) as { policy_name: string | null } | undefined;
 
       return { policyName: row?.policy_name ?? null };
+    });
+    } catch (error) {
+      const expected = ticketActionErrorFrom(error);
+      if (expected) return expected;
+      throw error;
+    }
+  },
+);
+
+/**
+ * Evidence behind a ticket's response and resolution deadlines, for the SLA
+ * clock detail view: the inputs each clock ran on, its pauses and outcome, and
+ * the source events in order. Built only from the ticket's persisted SLA
+ * fields and its audit events — never recomputed from the policy as it is
+ * configured today — with missing historical evidence and disagreements
+ * reported explicitly.
+ *
+ * Internal users with ticket read access only. The account names the policy,
+ * targets and business hours, which stay private to the tenant that owns them.
+ */
+export const getTicketSlaDeadlineExplanation = withAuth(
+  async (
+    user,
+    { tenant },
+    ticketId: string,
+  ): Promise<SlaDeadlineExplanation | TicketActionError> => {
+    try {
+    if (!tenant) {
+      throw new Error('Tenant required');
+    }
+    if (!ticketId) {
+      throw new Error('ticketId required');
+    }
+
+    assertInternalUser(user as { user_type?: string });
+
+    const { knex } = await createTenantKnex();
+
+    // Awaited so a denial inside the transaction is returned as an action error.
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await assertCanReadTicket(user, trx, tenant, ticketId);
+      const ticket = await tenantScopedTable(trx, 'tickets', tenant)
+        .where({ ticket_id: ticketId })
+        .first([
+          'ticket_id',
+          'sla_policy_id',
+          'sla_started_at',
+          'sla_response_due_at',
+          'sla_response_at',
+          'sla_response_met',
+          'sla_resolution_due_at',
+          'sla_resolution_at',
+          'sla_resolution_met',
+          'sla_paused_at',
+          'sla_total_pause_minutes',
+        ]) as SlaExplanationTicketState | undefined;
+      if (!ticket) {
+        throw new Error('Ticket not found');
+      }
+
+      const auditQuery = tenantScopedTable(trx, 'sla_audit_log as sal', tenant)
+        .where('sal.ticket_id', ticketId)
+        .orderBy('sal.created_at', 'asc')
+        .orderBy('sal.log_id', 'asc')
+        .select(
+          'sal.log_id',
+          'sal.event_type',
+          'sal.event_data',
+          'sal.created_at',
+          'sal.triggered_by',
+          trx.raw(
+            "COALESCE(NULLIF(TRIM(CONCAT_WS(' ', NULLIF(u.first_name, ''), NULLIF(u.last_name, ''))), ''), NULLIF(u.username, '')) AS triggered_by_name",
+          ),
+        );
+      tenantDb(trx, tenant).tenantJoin(auditQuery, 'users as u', 'sal.triggered_by', 'u.user_id', { type: 'left' });
+      const auditRows = (await auditQuery) as SlaExplanationAuditRow[];
+
+      const currentPolicy = ticket.sla_policy_id
+        ? await tenantScopedTable(trx, 'sla_policies', tenant)
+            .where({ sla_policy_id: ticket.sla_policy_id })
+            .first(['sla_policy_id', 'policy_name']) as { sla_policy_id: string; policy_name: string | null } | undefined
+        : undefined;
+
+      return buildSlaDeadlineExplanation({
+        ticket,
+        auditRows,
+        currentPolicy: currentPolicy
+          ? { policyId: currentPolicy.sla_policy_id, policyName: currentPolicy.policy_name ?? null }
+          : null,
+      });
     });
     } catch (error) {
       const expected = ticketActionErrorFrom(error);

@@ -51,6 +51,8 @@ export async function POST(req: NextRequest) {
   // Use the MSP recover flow: it mints the JWT and links to the real
   // /auth/password-reset/set-new-password?...&portal=msp page. requestPasswordReset
   // now delegates to this same action, so every recovery request enters one path.
+  // The result is intentionally ignored: this signed webhook has no human to inform and
+  // must not leak budget state to its caller, so it answers { success: true } as before.
   await recoverPassword(email, 'msp');
   return NextResponse.json({ success: true });
 }

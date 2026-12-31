@@ -1,0 +1,264 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import {
+  algapayAdjustmentTables,
+  type AlgapayAdjustmentAttemptRow,
+  type AlgapayCommandOutboxRow,
+  type AlgapayTransactionIdentityRow,
+} from '@alga-psa/db';
+import {
+  AlgaPayValidationError,
+  CreateRefundRequestSchema,
+  CurrencyCodeSchema,
+  OpaqueReferenceSchema,
+  PositiveMinorUnitAmountSchema,
+  type CreateRefundRequest,
+} from '@alga-psa/shared/lib/algapay';
+import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
+import type {
+  AlgaPayCommandHandler,
+  AlgaPaySyncHandlerRegistry,
+  RegisterHandlerOptions,
+} from './syncRegistryCore';
+
+/**
+ * Outbox command handler for Slice S14 permissioned staff refunds
+ * (plan pl-9b55ce36, feature F013):
+ *  - `refund.create` -> `POST /v1/refunds` (`Idempotency-Key`, `X-Writer-Generation`)
+ *
+ * Only events and snapshot reversals attest financial outcomes. Command responses
+ * supply remote identities for correlating that evidence, including evidence that
+ * arrived before the response was recorded.
+ *
+ * Shared CE + EE code with zero `ee/` imports.
+ */
+
+export const ALGAPAY_OPERATION_REFUND_CREATE = 'refund.create';
+export const REFUND_ACK_IDENTITY_CONFLICT = 'refund_ack_identity_conflict';
+
+export const RefundCreateCommandPayloadSchema = z
+  .object({
+    version: z.literal(1),
+    invoice_id: z.string().min(1),
+    payment_id: OpaqueReferenceSchema,
+    original_transaction_id: OpaqueReferenceSchema,
+    amount: PositiveMinorUnitAmountSchema,
+    currency: CurrencyCodeSchema,
+    reason: z.string().trim().min(1).max(500),
+    initiator_reference: OpaqueReferenceSchema.optional(),
+    remote_refund_id: OpaqueReferenceSchema.optional(),
+    remote_transaction_id: OpaqueReferenceSchema.optional(),
+    remote_allocation_id: OpaqueReferenceSchema.optional(),
+    remote_external_reference: OpaqueReferenceSchema.optional(),
+    remote_request_id: OpaqueReferenceSchema.optional(),
+  })
+  .strict();
+
+export type RefundCreateCommandPayload = z.infer<typeof RefundCreateCommandPayloadSchema>;
+
+/** The first command predates successor attempt keys. */
+export function adjustmentRefundCommandKey(
+  attempt: Pick<AlgapayAdjustmentAttemptRow, 'attempt_number' | 'leg_id' | 'attempt_id'>,
+): string {
+  return attempt.attempt_number === 1 ? attempt.leg_id : attempt.attempt_id;
+}
+
+export interface ReconciledRefundIndex {
+  transactionIds: Set<string>;
+  refundIds: Set<string>;
+}
+
+/**
+ * Indexes all refund outcomes already ingested into `algapay_transaction_identities`
+ * (applied `'refund'` rows and `'refund_failed'` rows) so succeeded `refund.create`
+ * outbox commands are neither dropped before `pollEvents()` nor double-counted afterward.
+ */
+export function buildReconciledRefundIndex(
+  transactions: ReadonlyArray<Pick<AlgapayTransactionIdentityRow, 'transaction_id' | 'transaction_kind' | 'applied_at' | 'metadata'>>,
+): ReconciledRefundIndex {
+  const transactionIds = new Set<string>();
+  const refundIds = new Set<string>();
+
+  for (const txn of transactions) {
+    const isReconciledRefund =
+      (txn.transaction_kind === 'refund' && Boolean(txn.applied_at)) ||
+      txn.transaction_kind === 'refund_failed';
+    if (!isReconciledRefund) continue;
+
+    transactionIds.add(txn.transaction_id);
+    if (txn.metadata && typeof txn.metadata === 'object' && !Array.isArray(txn.metadata)) {
+      const meta = txn.metadata as Record<string, unknown>;
+      for (const key of ['refund_id', 'algapay_refund_id'] as const) {
+        const val = meta[key];
+        if (typeof val === 'string' && val.trim().length > 0) {
+          refundIds.add(val.trim());
+        }
+      }
+    }
+  }
+
+  return { transactionIds, refundIds };
+}
+
+/**
+ * Returns true if a `refund.create` outbox command is still reserving refundable balance:
+ *  - Always true for `'pending'` and `'in_flight'` commands.
+ *  - True for `'succeeded'` commands whose `remote_transaction_id` / `remote_refund_id`
+ *    has not yet been ingested into `algapay_transaction_identities` as an applied `'refund'`
+ *    or a `'refund_failed'` row.
+ */
+export function isRefundCommandAwaitingIngestion(
+  cmd: Pick<AlgapayCommandOutboxRow, 'operation' | 'status' | 'payload'>,
+  reconciled: ReconciledRefundIndex,
+): boolean {
+  if (cmd.operation !== ALGAPAY_OPERATION_REFUND_CREATE) return false;
+  if (cmd.status === 'pending' || cmd.status === 'in_flight') return true;
+  if (cmd.status !== 'succeeded') return false;
+
+  const payload =
+    cmd.payload && typeof cmd.payload === 'object' && !Array.isArray(cmd.payload)
+      ? (cmd.payload as Record<string, unknown>)
+      : {};
+  const remoteTxnId =
+    typeof payload.remote_transaction_id === 'string' && payload.remote_transaction_id.trim().length > 0
+      ? payload.remote_transaction_id.trim()
+      : null;
+  const remoteRefundId =
+    typeof payload.remote_refund_id === 'string' && payload.remote_refund_id.trim().length > 0
+      ? payload.remote_refund_id.trim()
+      : null;
+
+  if (!remoteTxnId && !remoteRefundId) {
+    return false;
+  }
+  if (remoteTxnId && reconciled.transactionIds.has(remoteTxnId)) {
+    return false;
+  }
+  if (remoteRefundId && reconciled.refundIds.has(remoteRefundId)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Builds a bounded opaque `Idempotency-Key` for a staff-initiated refund request.
+ */
+export function buildAlgaPayRefundIdempotencyKey(
+  delegationId: string,
+  paymentId: string,
+  nonce: string,
+): string {
+  const digest = createHash('sha256')
+    .update(`${delegationId}:${paymentId}:${nonce}`)
+    .digest('hex')
+    .slice(0, 32);
+  return `ap_refund_${digest}`;
+}
+
+/**
+ * `refund.create` — executes `POST /v1/refunds` with `Idempotency-Key` and `X-Writer-Generation`.
+ * Does NOT require active collection authority (`requiresUsableAuthority: false`) because refunds
+ * target already-settled payments whose delegation may be in terminal `paid` or expired state.
+ */
+export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
+  return {
+    operation: ALGAPAY_OPERATION_REFUND_CREATE,
+    category: 'mutation',
+    requiredGrant: 'refunds:write',
+    requiredCapability: 'refunds',
+    requiresUsableAuthority: false,
+    getRemoteRequestId: (_cmd, route) => route.delegation?.remote_request_id ?? null,
+    execute: async (ctx) => {
+      const parsed = RefundCreateCommandPayloadSchema.safeParse(ctx.command.payload);
+      if (!parsed.success) {
+        throw new AlgaPayValidationError({
+          status: 422,
+          code: 'validation_error',
+          message: 'AlgaPay refund outbox payload failed schema validation.',
+        });
+      }
+      const payload = parsed.data;
+      const attempt = payload.initiator_reference && await ctx.store.connectionTransaction(
+        ctx.tenant, ctx.connectionId, async tx => tx.knexTx
+          ? algapayAdjustmentTables(tx.knexTx, ctx.tenant).attempts().findOne({
+            connection_id: ctx.connectionId, command_id: ctx.command.command_id,
+          })
+          : undefined,
+      );
+      if (attempt && (adjustmentRefundCommandKey(attempt) !== ctx.command.idempotency_key ||
+          payload.initiator_reference !== ctx.command.idempotency_key)) {
+        return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
+      }
+      const adjustmentCommand = Boolean(attempt);
+      let transactionId = payload.remote_transaction_id;
+      if (!adjustmentCommand || !transactionId || !payload.remote_refund_id) {
+        const requestBody: CreateRefundRequest = CreateRefundRequestSchema.parse({
+          payment_id: payload.payment_id,
+          amount: payload.amount,
+          currency: payload.currency.toUpperCase(),
+          reason: sanitizeSyncDetail(payload.reason, 500),
+          ...(payload.initiator_reference ? { initiator_reference: payload.initiator_reference } : {}),
+        });
+
+        const refund = await ctx.client.createRefund(requestBody, {
+          idempotencyKey: ctx.command.idempotency_key,
+          writerGeneration: ctx.route.writerGeneration,
+        });
+
+        const pinnedRequestId = ctx.route.delegation?.remote_request_id;
+        if (adjustmentCommand && (
+          refund.original_transaction_id !== payload.original_transaction_id ||
+          refund.transaction_id === payload.original_transaction_id ||
+          refund.payment_id !== payload.payment_id || refund.amount !== payload.amount ||
+          refund.currency !== payload.currency || (pinnedRequestId && refund.request_id !== pinnedRequestId)
+        )) {
+          return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
+        }
+
+        transactionId = refund.transaction_id;
+        await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async (tx) => {
+          await tx.updateCommand(ctx.tenant, ctx.connectionId, ctx.command.command_id, {
+            payload: {
+              ...payload,
+              remote_refund_id: refund.refund_id,
+              remote_transaction_id: refund.transaction_id,
+              ...(adjustmentCommand ? {
+                remote_allocation_id: refund.allocation_id,
+                remote_external_reference: refund.external_reference,
+                remote_request_id: refund.request_id,
+              } : {}),
+            },
+          });
+        });
+      }
+
+      if (adjustmentCommand) {
+        const { replayDeferredRefund } = await import('./moneyPostingHandlers');
+        // A retry after local posting failure reads the persisted acknowledgment
+        // above and replays only local evidence, without another POST.
+        await replayDeferredRefund(ctx, transactionId, payload.original_transaction_id);
+      }
+
+      return { outcome: 'succeeded' };
+    },
+    onConflict: async (_ctx, error) => {
+      const code = sanitizeSyncErrorCode(error.code || 'refund_conflict');
+      return {
+        outcome: 'park',
+        errorCode: code,
+        detail: sanitizeSyncDetail(
+          error.message || `Refund request rejected by AlgaPay (${code}).`,
+          500,
+        ),
+      };
+    },
+  };
+}
+
+export function registerAlgaPayRefundHandlers(
+  registry: AlgaPaySyncHandlerRegistry,
+  options?: RegisterHandlerOptions,
+): AlgaPaySyncHandlerRegistry {
+  registry.registerCommandHandler(createAlgaPayRefundCreateHandler(), options);
+  return registry;
+}

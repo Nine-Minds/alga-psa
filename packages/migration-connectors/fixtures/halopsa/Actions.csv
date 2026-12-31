@@ -1,0 +1,6 @@
+ticket_id,id,datetime,note,outcome,hiddenfromuser,who,actionby_user_id,actionby_agent_id,who_agentid,timetaken,actisbillable,actionarrivaldate,actioncompletiondate
+1001,1,2026-01-05T09:30:00Z,Looking at it,Email User,false,Tess Tech,0,7,7,0.25,true,,
+1001,2,2026-01-06T10:00:00Z,Jam cleared. Roller is worn,Private Note,true,Tess Tech,0,7,7,1.5,true,2026-01-06T08:30:00Z,2026-01-06T10:00:00Z
+1001,3,2026-01-06T10:05:00Z,,Closed,true,Tess Tech,0,7,7,0,false,,
+1002,1,2026-06-01T12:00:00Z,Thanks! <ada@northwind.example>,User Update,false,Ada Byron,31,0,0,,,,
+1003,1,2026-06-03T09:00:00Z,<div>Quota raised</div><div>Please retry</div>,Email User,false,Omar Former,0,8,8,0.5,false,,

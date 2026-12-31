@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import {
   isLightSurface,
   pickLogoForSurface,
@@ -118,7 +119,7 @@ describe('MSP sidebar branding', () => {
   });
 
   it('does not read portal branding for the rail until MSP white-labeling is enabled', () => {
-    expect(mspLayout).toContain('getTenantThemeByTenantId(tenantId)');
+    expect(mspLayout).toContain('getRenderTenantTheme(tenantId)');
     expect(mspLayout).toContain('tenantTheme?.mspWhiteLabel === true');
     expect(mspLayout).toContain('const tenantBranding = mspWhiteLabel');
     expect(mspLayout).toContain('resolveMspBranding(tenantBranding, { isEnterprise, mspWhiteLabel })');
@@ -142,7 +143,8 @@ describe('MSP sidebar branding', () => {
     expect(sidebar).toContain('const showWideLogo = sidebarOpen && !!tenantWideLogoUrl');
     expect(sidebar).toContain('src={tenantWideLogoUrl}');
     // Natural width, no circular frame — and the name span lives in the other branch.
-    expect(sidebar).toContain('h-14 w-auto max-w-full object-contain');
+    expect(sidebar).toContain('className={sideMenu.wideLogo}');
+    expect(sideMenu.wideLogo).toContain('w-auto max-w-full object-contain');
     const wideBranch = sidebar.indexOf('{showWideLogo && tenantWideLogoUrl ? (');
     const nameSpan = sidebar.indexOf('{brandDisplayName}</span>');
     expect(wideBranch).toBeGreaterThan(-1);
@@ -154,13 +156,16 @@ describe('MSP sidebar branding', () => {
     expect(sidebar).toContain('const isWhiteLabeled = Boolean(tenantLogoUrl || tenantWideLogoUrl)');
     expect(sidebar).toContain('{isWhiteLabeled && (');
     expect(sidebar).toContain("t('sidebar.poweredBy', { defaultValue: 'Powered by' })} AlgaPSA");
-    expect(sidebar).toContain('title={`Powered by AlgaPSA v${appVersion}`}');
+    expect(sidebar).toContain(
+      "title={t('sidebar.poweredByVersion', { defaultValue: 'Powered by AlgaPSA v{{version}}', version: appVersion })}",
+    );
     // The star button is not white-label chrome — it stays put, branded or not.
     expect(sidebar).toContain('{sidebarOpen && <GitHubStarButton />}');
   });
 
   it('lets a tenant favicon override the stock one on both shells', () => {
-    expect(mspLayout).toContain('metadata.icons = { icon: tenantBranding.faviconUrl }');
+    expect(mspLayout).toContain('metadata.icons = { icon: faviconUrl }');
+    expect(mspLayout).toContain('tenantBranding?.faviconUrl');
     expect(clientPortalLayout).toContain('metadata.icons = { icon: branding.faviconUrl }');
   });
 

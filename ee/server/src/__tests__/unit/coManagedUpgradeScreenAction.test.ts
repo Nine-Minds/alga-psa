@@ -30,7 +30,7 @@ describe('getCoManagedUpgradeScreenAction', () => {
     await expect((getCoManagedUpgradeScreenAction as any)()).resolves.toMatchObject({ state: 'completed', operationId: 'op', progress: 'completed' });
     expect(m.requireCap).not.toHaveBeenCalled();
   });
-  it('refuses when the shared gate is closed (sponsor, kill switch, flag off)', async () => {
+  it('refuses when the shared gate is closed (sponsor, kill switch)', async () => {
     m.access.mockResolvedValue('closed');
     await expect((getCoManagedUpgradeScreenAction as any)()).rejects.toBeInstanceOf(Unavailable);
     expect(m.screen).not.toHaveBeenCalled();

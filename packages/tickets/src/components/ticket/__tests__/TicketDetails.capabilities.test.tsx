@@ -2,8 +2,10 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
 
 import React from 'react';
+import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
+import { listTicketConversations, getTicketConversation, getTicketConversationAttention } from '../../../actions/ticketConversationActions';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import TicketDetails from '../TicketDetails';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 import { TicketDataSourceProvider } from '../TicketDataSourceContext';
@@ -16,7 +18,7 @@ import {
 
 let lastTicketInfoProps: any = null;
 
-// The header shares one More menu with "Create template from ticket"; its gate is this hook.
+// The header shares one More menu with "New template from ticket"; its gate is this hook.
 const { templatePermsRef } = vi.hoisted(() => ({
   templatePermsRef: { current: { read: false, create: false, update: false, delete: false, loaded: true } },
 }));
@@ -116,29 +118,22 @@ const { lastConversationMaps, lastGridMaps } = vi.hoisted(() => ({
   lastGridMaps: { current: null as null | { userMap: Record<string, unknown>; contactMap: Record<string, unknown> } },
 }));
 vi.mock('../TicketConversation', async () => {
-  const React = await import('react');
-  const { default: CommentItem } = await import('../CommentItem');
+  const { resolveCommentAuthor } = await import('../../../lib/commentAuthorResolution');
   return { default: (props: any) => {
     lastConversationMaps.current = { userMap: props.userMap, contactMap: props.contactMap };
-    const comment = props.conversations[0];
-    return comment ? React.createElement(CommentItem, {
-      conversation: comment, currentUserId: null, isEditing: false, currentComment: null,
-      ticketId: props.ticket.ticket_id, userMap: props.userMap, contactMap: props.contactMap,
-      onContentChange: () => {}, onSave: () => {}, onClose: () => {}, onEdit: () => {}, onDelete: () => {},
-    }) : React.createElement('div', { 'data-testid': 'ticket-conversation' });
+    return <div data-testid="ticket-conversation">
+      <input aria-label="Entry draft" defaultValue="" />
+      {props.conversations.map((comment: any) => <span key={comment.comment_id}>{resolveCommentAuthor(comment, { userMap: props.userMap, contactMap: props.contactMap }).displayName}</span>)}
+    </div>;
   } };
 });
 vi.mock('../bento/TicketBentoLayout', async () => {
-  const React = await import('react');
-  const { default: CommentItem } = await import('../CommentItem');
+  const { resolveCommentAuthor } = await import('../../../lib/commentAuthorResolution');
   return { default: (props: any) => {
     lastGridMaps.current = { userMap: props.userMap, contactMap: props.contactMap };
-    const comment = props.conversations[0];
-    return comment ? React.createElement(CommentItem, {
-      variant: 'compact', conversation: comment, currentUserId: null, isEditing: false, currentComment: null,
-      ticketId: props.ticket.ticket_id, userMap: props.userMap, contactMap: props.contactMap,
-      onContentChange: () => {}, onSave: () => {}, onClose: () => {}, onEdit: () => {}, onDelete: () => {},
-    }) : React.createElement('div', { 'data-testid': 'ticket-bento-layout' });
+    return <div data-testid="ticket-bento-layout">
+      {props.conversations.map((comment: any) => <span key={comment.comment_id}>{resolveCommentAuthor(comment, { userMap: props.userMap, contactMap: props.contactMap }).displayName}</span>)}
+    </div>;
   } };
 });
 vi.mock('../AgentScheduleDrawer', () => ({ default: () => <div data-testid="agent-schedule" /> }));
@@ -154,6 +149,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
   useSchedulingCallbacks: () => ({
     renderAgentSchedule: vi.fn(),
     launchTimeEntry: vi.fn(),
@@ -231,7 +227,9 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
   __esModule: true,
-  default: () => <div data-testid="back-nav" />,
+  default: ({ href, backTo }: { href?: string; backTo: string }) => (
+    <div data-testid="back-nav" data-href={href} data-back-to={backTo} />
+  ),
 }));
 
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
@@ -326,6 +324,14 @@ vi.mock('../../../actions/comment-actions/clipboardImageDraftActions', () => ({
 // T002 (Entry layout half), mounted. Each capability is switched off on its
 // own against the native set; the section it governs must disappear (or its
 // handler / hide prop flip) while everything else stays as native.
+vi.mock('../../../actions/ticketConversationActions', () => ({
+  createTicketConversation: vi.fn(),
+  getTicketConversation: vi.fn(),
+  getTicketConversationCreationAudiences: vi.fn(),
+  listTicketConversations: vi.fn(),
+  getTicketConversationAttention: vi.fn(),
+}));
+
 const ticket = {
   ticket_id: 'ticket-1',
   ticket_number: 'T-001',
@@ -390,12 +396,46 @@ describe('T002 TicketDetails Entry layout capability gates (mounted)', () => {
     }
   });
 
+  it('uses a refreshed author map without remounting the ticket consumer', () => {
+    const comment = { comment_id: 'first-reply', user_id: 'sponsor-user', note: 'First reply' } as any;
+    const props = {
+      bootstrap: entryLayoutBootstrap as any,
+      initialTicket: ticket as any,
+      initialComments: [comment],
+      initialUserMap: {},
+    };
+    const view = render(<TicketDataSourceProvider dataSource={nativeTicketDataSource}><TicketDetails {...props} /></TicketDataSourceProvider>);
+    expect(screen.getByTestId('ticket-conversation')).toHaveTextContent('Unknown user');
+
+    view.rerender(<TicketDataSourceProvider dataSource={nativeTicketDataSource}><TicketDetails {...props} initialUserMap={{
+      'sponsor-user': { user_id: 'sponsor-user', first_name: 'Sponsor QA', last_name: '', user_type: 'internal', avatarUrl: null },
+    }} /></TicketDataSourceProvider>);
+
+    expect(screen.getByTestId('ticket-conversation')).toHaveTextContent('Sponsor QA');
+  });
+
   it.each(PROBES.map(([key]) => [key]))('%s off removes only its own section', (key) => {
     renderEntry(key as TicketCapabilityKey);
     for (const [probeKey, present] of PROBES) {
       expect(present(), `${probeKey} with ${key} off`).toBe(probeKey !== key);
     }
     cleanup();
+  });
+});
+
+describe('TicketDetails back control', () => {
+  it.each([
+    ['native', {}, '/msp/tickets', 'tickets'],
+    ['shared', { backHref: '/msp/tickets/customer', backTo: 'customerTickets' }, '/msp/tickets/customer', 'customerTickets'],
+  ] as const)('%s: names the list it opens', (_source, behavior, href, backTo) => {
+    render(
+      <TicketDataSourceProvider dataSource={composeTicketDataSource(nativeTicketDataSource, { screen: behavior })}>
+        <TicketDetails bootstrap={entryLayoutBootstrap as any} initialTicket={ticket as any} />
+      </TicketDataSourceProvider>,
+    );
+    const back = screen.getByTestId('back-nav');
+    expect(back).toHaveAttribute('data-href', href);
+    expect(back).toHaveAttribute('data-back-to', backTo);
   });
 });
 
@@ -429,7 +469,7 @@ describe('TicketDetails refreshed conversation attribution', () => {
       </TicketDataSourceProvider>,
     );
 
-    expect(screen.getByText('Unknown User')).toBeInTheDocument();
+    expect(screen.getByText('Unknown user')).toBeInTheDocument();
     view.rerender(
       <TicketDataSourceProvider dataSource={dataSource}>
         <TicketDetails {...props} liveUserMap={newAuthorMap} />
@@ -438,6 +478,45 @@ describe('TicketDetails refreshed conversation attribution', () => {
 
     expect(getMaps()?.userMap['posting-user']).toEqual(newAuthorMap['posting-user']);
     expect(screen.getByText('Ada Technician')).toBeInTheDocument();
-    expect(screen.queryByText('Unknown User')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unknown user')).not.toBeInTheDocument();
   });
+});
+
+it.each([false, true])('Entry shows attention and preserves the composer (drawer=%s)', async (isInDrawer) => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 700 } as DOMRect);
+  const row = {
+    conversationId: 'conversation-1', name: 'Escalation', audience: 'organization_private',
+    kind: 'internal', ownerType: 'ticket', ownerId: ticket.ticket_id, tenant: 'tenant-1',
+    status: 'open', revision: 1, attentionVersion: 0, createdBy: 'user-1',
+    createdAt: '2026-12-24T12:00:00.000Z', updatedAt: '2026-12-24T12:00:00.000Z',
+    kindRegistered: true, canPost: true,
+  } as const;
+  vi.mocked(listTicketConversations).mockResolvedValue([row]);
+  vi.mocked(getTicketConversation).mockResolvedValue({ conversation: row, messages: [] });
+  vi.mocked(getTicketConversationAttention).mockResolvedValue([{
+    conversationId: row.conversationId, unreadCount: 2, hasDraft: true, status: 'done', follow: 'on', readPosition: 0,
+  }]);
+  const url = window.location.href;
+  const historyLength = window.history.length;
+  render(
+    <FeatureFlagBootstrapProvider initialFeatureFlags={{ 'capability:ticket-conversations': true }}>
+      <TicketDataSourceProvider dataSource={nativeTicketDataSource}>
+        <TicketDetails bootstrap={entryLayoutBootstrap as any} initialTicket={ticket as any} isInDrawer={isInDrawer} />
+      </TicketDataSourceProvider>
+    </FeatureFlagBootstrapProvider>,
+  );
+  const composer = screen.getByRole('textbox', { name: 'Entry draft' });
+  fireEvent.change(composer, { target: { value: 'Unsent native draft' } });
+  fireEvent.click(await screen.findByRole('button', { name: /navigator.choice.*navigator.unread.*navigator.draft.*navigator.done/ }));
+  expect(await screen.findByRole('heading', { name: 'Escalation' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'navigator.unfollow' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'navigator.reopen' })).toBeVisible();
+  expect(composer).not.toBeVisible();
+  expect(new URL(window.location.href).searchParams.get('conversation')).toBe(isInDrawer ? null : row.conversationId);
+  fireEvent.click(screen.getByRole('button', { name: 'navigator.ticket' }));
+  expect(screen.getByRole('textbox', { name: 'Entry draft' })).toBe(composer);
+  expect(composer).toHaveValue('Unsent native draft');
+  expect(window.location.href).toBe(url);
+  expect(window.history.length).toBe(historyLength + (isInDrawer ? 0 : 2));
+  expect(listTicketConversations).toHaveBeenCalledWith(ticket.ticket_id);
 });

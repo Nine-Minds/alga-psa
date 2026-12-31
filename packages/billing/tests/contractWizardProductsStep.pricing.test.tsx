@@ -145,19 +145,60 @@ describe('ProductsStep pricing', () => {
     expect(actionMocks.getServiceCatalogRatesForCurrency).toHaveBeenCalledWith(['svc-a', 'svc-b'], 'NZD');
   });
 
-  it('keeps an override in the draft across leaving the step and coming back, and it silences the missing-price alert', async () => {
+  it('keeps an override in the draft across leaving the step and coming back, and it silences both the amber hint and the red missing-price alert', async () => {
     const first = render(<Harness currency="NZD" initial={[{ service_id: 'svc-b', service_name: 'Product B', quantity: 1 }]} />);
     await waitFor(() => expect(screen.getByText(NO_DEFAULT)).not.toBeNull());
+    expect(screen.getByText(/No NZD price in the catalog/)).not.toBeNull();
 
     fireEvent.change(document.getElementById('product-rate-0')!, { target: { value: '42.50' } });
     expect(latestData.product_services[0].custom_rate).toBe(4250);
     expect(screen.queryByText(NO_DEFAULT)).toBeNull();
+    expect(screen.queryByText(/No NZD price in the catalog/)).toBeNull();
 
     const draft = latestData.product_services;
     first.unmount();
     render(<Harness currency="NZD" initial={draft} />);
     expect((document.getElementById('product-rate-0') as HTMLInputElement).value).toBe('42.50');
     expect(screen.queryByText(NO_DEFAULT)).toBeNull();
+    expect(screen.queryByText(/No NZD price in the catalog/)).toBeNull();
+  });
+
+  it('brings back both the amber hint and the red alert when the override is cleared, and treats an explicit 0.00 override as priced', async () => {
+    render(<Harness currency="NZD" initial={[{ service_id: 'svc-b', service_name: 'Product B', quantity: 1 }]} />);
+    await waitFor(() => expect(screen.getByText(NO_DEFAULT)).not.toBeNull());
+    expect(screen.getByText(/No NZD price in the catalog/)).not.toBeNull();
+
+    const rateInput = document.getElementById('product-rate-0') as HTMLInputElement;
+
+    // Entering an explicit $0.00 override clears both indicators.
+    fireEvent.change(rateInput, { target: { value: '0' } });
+    expect(latestData.product_services[0].custom_rate).toBe(0);
+    expect(screen.queryByText(/No NZD price in the catalog/)).toBeNull();
+    expect(screen.queryByText(NO_DEFAULT)).toBeNull();
+
+    // Clearing the override brings both indicators back.
+    fireEvent.change(rateInput, { target: { value: '' } });
+    expect(latestData.product_services[0].custom_rate).toBeUndefined();
+    expect(screen.getByText(/No NZD price in the catalog/)).not.toBeNull();
+    expect(screen.getByText(NO_DEFAULT)).not.toBeNull();
+  });
+
+  it('shows neither amber hint nor red alert while the catalog lookup is in flight', () => {
+    actionMocks.getServiceCatalogRatesForCurrency.mockImplementation(() => new Promise(() => {}));
+    render(<Harness currency="NZD" initial={[{ service_id: 'svc-b', service_name: 'Product B', quantity: 1 }]} />);
+
+    expect(screen.queryByText(/No NZD price in the catalog/)).toBeNull();
+    expect(screen.queryByText(NO_DEFAULT)).toBeNull();
+    expect(screen.queryByTestId('product-catalog-price-0')).toBeNull();
+  });
+
+  it('treats a non-positive catalog price (0) with no override as missing and shows both hint and alert', async () => {
+    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-b': 0 });
+    render(<Harness currency="NZD" initial={[{ service_id: 'svc-b', service_name: 'Product B', quantity: 1 }]} />);
+
+    await waitFor(() => expect(screen.getByText(NO_DEFAULT)).not.toBeNull());
+    expect(screen.getByText(/No NZD price in the catalog/)).not.toBeNull();
+    expect(screen.queryByTestId('product-catalog-price-0')).toBeNull();
   });
 
   it('keeps each remaining row on its own price when the first of three products is removed', async () => {

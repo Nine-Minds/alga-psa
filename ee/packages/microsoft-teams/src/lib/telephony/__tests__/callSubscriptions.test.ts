@@ -66,6 +66,7 @@ vi.mock('../../meetings/meetingConfig', () => ({
   resolveTeamsMeetingGraphConfig: vi.fn(async () => hoisted.graphConfig.value),
 }));
 
+import { fetchMicrosoftGraphAppToken } from '../../graphAuth';
 import {
   buildTelephonyClientState,
   extractCallRecordIdFromResource,
@@ -76,6 +77,10 @@ import {
 } from '../callSubscriptions';
 
 const TENANT = 'tenant-1';
+// Microsoft's body for a client-credentials request a Conditional Access policy refused.
+const CONDITIONAL_ACCESS_ERROR = 'Failed to acquire Teams Graph token (400): {"error":"invalid_grant",'
+  + '"error_description":"AADSTS53003: Access has been blocked by Conditional Access policies.","error_codes":[53003],'
+  + '"claims":"{\\"access_token\\":{\\"capolids\\":{\\"essential\\":true,\\"values\\":[\\"3d79d567-88b8-4901-ae54-01418818a0e8\\"]}}}"}';
 const HOUR = 60 * 60 * 1000;
 
 interface TelephonyProviderRow {
@@ -158,11 +163,24 @@ describe('renewTelephonyCallSubscriptions', () => {
     });
 
     // The secret minted for this tenant is what the webhook later verifies.
-    expect(row.webhook_secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(row.webhook_secret).toMatch(/^[0-9a-f]{32}$/);
     expect(body.clientState).toBe(buildTelephonyClientState(TENANT, row.webhook_secret as string));
     expect(row.subscription_id).toBe('graph-subscription-1');
     expect(row.subscription_expires_at).toBeTruthy();
     expect(row.last_error).toBeNull();
+  });
+
+  it('replaces a stored secret too long for Graph clientState with one that fits', async () => {
+    const uuidTenant = 'dfd9fd6d-7234-4111-820e-4dc5254baf75';
+    const row = seedProvider({ tenant: uuidTenant, webhook_secret: 'a'.repeat(64) });
+
+    const [result] = await renewTelephonyCallSubscriptions({ tenantId: uuidTenant });
+
+    expect(result).toMatchObject({ action: 'created' });
+    expect(row.webhook_secret).toMatch(/^[0-9a-f]{32}$/);
+    const body = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body));
+    expect(body.clientState).toBe(buildTelephonyClientState(uuidTenant, row.webhook_secret as string));
+    expect(body.clientState.length).toBeLessThanOrEqual(128);
   });
 
   it('T033: a subscription near expiry is renewed in place', async () => {
@@ -220,6 +238,25 @@ describe('renewTelephonyCallSubscriptions', () => {
     expect(row.subscription_id).toBe('graph-subscription-1');
   });
 
+  it('a refused Graph token is recorded on the provider, in words an admin can act on', async () => {
+    const row = seedProvider({ last_error: 'an older failure' });
+    vi.mocked(fetchMicrosoftGraphAppToken).mockRejectedValueOnce(new Error(CONDITIONAL_ACCESS_ERROR));
+
+    await expect(renewTelephonyCallSubscriptions({ tenantId: TENANT })).rejects.toThrow(/AADSTS53003/);
+    expect(row.last_error).toMatch(/Conditional Access policy in your Microsoft tenant/);
+    expect(row.last_error).toContain('3d79d567-88b8-4901-ae54-01418818a0e8');
+    expect(row.subscription_id).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a token error with no known remedy is recorded verbatim', async () => {
+    const row = seedProvider();
+    vi.mocked(fetchMicrosoftGraphAppToken).mockRejectedValueOnce(new Error('Failed to acquire Teams Graph token (503): unavailable'));
+
+    await expect(renewTelephonyCallSubscriptions({ tenantId: TENANT })).rejects.toThrow(/503/);
+    expect(row.last_error).toBe('Failed to acquire Teams Graph token (503): unavailable');
+  });
+
   it('T033: a provider that is not active never subscribes', async () => {
     seedProvider({ status: 'disabled' });
 
@@ -247,6 +284,11 @@ describe('telephony clientState and notification parsing', () => {
     });
     expect(parseTelephonyClientState('teams-artifacts:tenant-1:secret')).toBeNull();
     expect(parseTelephonyClientState(undefined)).toBeNull();
+  });
+
+  it('refuses to build a clientState longer than Graph allows', () => {
+    expect(() => buildTelephonyClientState('dfd9fd6d-7234-4111-820e-4dc5254baf75', 'a'.repeat(64)))
+      .toThrow(/136 characters; Microsoft Graph allows at most 128/);
   });
 
   it('extracts the call record id from both resource shapes Graph sends', () => {

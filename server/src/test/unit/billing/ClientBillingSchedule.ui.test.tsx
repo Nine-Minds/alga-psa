@@ -2,7 +2,9 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ClientBillingSchedule } from '../../../../../packages/clients/src/components/clients/ClientBillingSchedule';
 
@@ -86,6 +88,8 @@ const mockPreviewClientCadenceChange = vi.fn(async () => ({
   regenerationStart: '2026-02-01T00:00:00Z',
   billedPeriodsInRange: false,
   affectedScheduleKeys: [],
+  clientCadenceLineCount: 0,
+  exampleLinePeriodCents: null as number | null,
 }));
 const mockPreviewBillingHistoryBootstrap = vi.fn(async () => ({
   requestedHistoryStartDate: '2025-01-15T00:00:00Z',
@@ -98,6 +102,65 @@ const mockPreviewBillingHistoryBootstrap = vi.fn(async () => ({
 
 const mockCreateNextBillingCycle = vi.fn(async () => ({ success: true }));
 
+/**
+ * German only where a test asks for it: the other cases assert the English
+ * copy, which comes from each call's `defaultValue` on the real hook. In German
+ * mode `t` resolves against the REAL `msp/clients` resources and numbers are
+ * formatted for `de`, so an English cadence name or a dot-decimal amount inside
+ * translated copy fails.
+ */
+let germanMode = false;
+
+const GERMAN_CLIENTS = JSON.parse(
+  readFileSync(
+    path.resolve(__dirname, '../../../../public/locales/de/msp/clients.json'),
+    'utf8',
+  ),
+) as Record<string, unknown>;
+
+const germanValue = (namespace: string, key: string): string | undefined => {
+  if (namespace !== 'msp/clients') return undefined;
+  let node: unknown = GERMAN_CLIENTS;
+  for (const segment of key.split('.')) {
+    if (typeof node !== 'object' || node === null) return undefined;
+    node = (node as Record<string, unknown>)[segment];
+  }
+  return typeof node === 'string' ? node : undefined;
+};
+
+vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    useTranslation: (namespace?: any, options?: any) => {
+      const real = actual.useTranslation(namespace, options);
+      if (!germanMode) return real;
+      return {
+        ...real,
+        t: (key: string, opts?: any) => {
+          const template = germanValue(String(namespace), key)
+            ?? (typeof opts?.defaultValue === 'string' ? opts.defaultValue : key);
+          return template.replace(
+            /\{\{(\w+)\}\}/g,
+            (_match: string, name: string) => String(opts?.[name] ?? `{{${name}}}`),
+          );
+        },
+        i18n: { ...(real.i18n ?? {}), language: 'de' },
+      };
+    },
+    useFormatters: () => {
+      const real = actual.useFormatters();
+      if (!germanMode) return real;
+      return {
+        ...real,
+        locale: 'de',
+        formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
+          new Intl.NumberFormat('de-DE', options).format(value),
+      };
+    },
+  };
+});
+
 vi.mock('../../../../../packages/clients/src/lib/billingHelpers', () => ({
   getClientBillingCycleAnchorAsync: (...args: any[]) => mockGetClientBillingCycleAnchor(...args),
   previewBillingPeriodsForScheduleAsync: (...args: any[]) => mockPreviewBillingPeriodsForSchedule(...args),
@@ -107,11 +170,40 @@ vi.mock('../../../../../packages/clients/src/lib/billingHelpers', () => ({
   createNextBillingCycleAsync: (...args: any[]) => mockCreateNextBillingCycle(...args),
 }));
 
+const mockGetClientBillingProfileCycles = vi.fn(async (..._args: any[]): Promise<unknown> => []);
+vi.mock('../../../../../packages/clients/src/actions/clientBillingProfileActions', () => ({
+  getClientBillingProfileCycles: (...args: any[]) => mockGetClientBillingProfileCycles(...args),
+}));
+
+const profileCycle = (name: string, isDefault: boolean, billingCycle: string) => ({
+  billingProfileId: name, name, isDefault, billingCycle,
+}) as any;
+
+const byAutomationId = (id: string) => document.querySelector(`[data-automation-id="${id}"]`);
+const scheduleText = () => byAutomationId('client-billing-schedule-description')?.textContent;
+
+const openEditDialog = async () => {
+  await waitFor(() => expect(screen.getByText('Edit schedule')).toBeTruthy());
+  fireEvent.click(screen.getByText('Edit schedule'));
+  await waitFor(() => expect(screen.getByText('Review changes')).toBeTruthy());
+};
+
+const CLIENT_SCHEDULE_TEXT =
+  'Recurring charges invoice on this schedule. Contract-anniversary charges bill on their own dates.';
+
 describe('ClientBillingSchedule', () => {
+  // These mocks live at module scope and the lane shuffles test order, so each
+  // test starts from no recorded calls (implementations are kept).
+  beforeEach(() => {
+    vi.clearAllMocks();
+    germanMode = false;
+  });
+
   // RTL auto-cleanup only registers for the first test file in the shared fork,
   // so clean up explicitly to avoid this file's render leaking into the next file.
   afterEach(() => {
     cleanup();
+    germanMode = false;
   });
 
   it('saves a monthly day-of-month anchor via updateClientBillingSchedule', async () => {
@@ -193,5 +285,156 @@ describe('ClientBillingSchedule', () => {
         billingHistoryStartDate: null,
       });
     });
+  });
+
+  // A line that invoices on the client's schedule is priced per CLIENT billing
+  // period and that rate does NOT scale with the cycle, so changing the cycle
+  // changes what every such line bills per month. The review step has to say so
+  // while the change can still be abandoned.
+  it('states how many lines bill per client period, and that the rate does not scale', async () => {
+    mockPreviewClientCadenceChange.mockResolvedValueOnce({
+      billingCycle: 'monthly',
+      unbilledPeriodsToRegenerate: 2,
+      linesAffected: 4,
+      regenerationStart: '2026-02-01T00:00:00Z',
+      billedPeriodsInRange: false,
+      affectedScheduleKeys: [],
+      clientCadenceLineCount: 4,
+      exampleLinePeriodCents: 30000,
+    });
+
+    render(<ClientBillingSchedule clientId="client-1" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Edit schedule')).toBeTruthy();
+    });
+    fireEvent.click(screen.getByText('Edit schedule'));
+    await waitFor(() => {
+      expect(screen.getByText('Review changes')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByText('Review changes'));
+
+    const impact = await waitFor(() => {
+      const node = document.querySelector('[data-automation-id="client-billing-cadence-impact-lines"]');
+      expect(node).toBeTruthy();
+      return node as HTMLElement;
+    });
+
+    expect(impact.textContent).toContain('4 contract line');
+    expect(impact.textContent).toContain('bill per client billing period');
+    expect(impact.textContent).toContain('does not scale');
+    // The example names the same amount twice on purpose: a 300.00 line bills
+    // 300.00 per period whatever the period is.
+    expect(impact.textContent).toContain('300.00');
+
+    // Said before anything is written: the cycle change is still unsaved.
+    expect(mockUpdateClientBillingSchedule).not.toHaveBeenCalled();
+  });
+
+  it('keeps the text when no billing profile bills on another cycle', async () => {
+    render(
+      <ClientBillingSchedule clientId="client-1" initialProfileCycles={[profileCycle('Main', true, 'monthly')]} />,
+    );
+    await openEditDialog();
+
+    expect(scheduleText()).toBe(CLIENT_SCHEDULE_TEXT);
+    expect(byAutomationId('client-billing-preview-profile-cycles')).toBeNull();
+    expect(screen.getByText(/This preview is for client-cadence windows only/)).toBeTruthy();
+    expect(mockGetClientBillingProfileCycles).not.toHaveBeenCalled();
+  });
+
+  it('says that the default profile bills on its own cycle, on the panel and beside the preview', async () => {
+    mockGetClientBillingProfileCycles.mockResolvedValueOnce([
+      profileCycle('Main', true, 'quarterly'), profileCycle('North', false, 'annually'),
+    ]);
+    render(<ClientBillingSchedule clientId="client-1" />);
+    await openEditDialog();
+
+    const note = 'The default billing profile bills on its own cycle (quarterly). '
+      + 'This schedule applies to billing profiles without their own cycle. '
+      + 'Charges on the invoice of billing profile "North" follow that profile\'s cycle (annually). '
+      + 'Contract-anniversary charges bill on their own dates.';
+    expect(scheduleText()).toBe(note);
+    expect(byAutomationId('client-billing-preview-profile-cycles')?.textContent).toBe(note);
+    // The panel still shows and edits the client's own schedule.
+    expect(screen.getByText('Monthly (day 1)')).toBeTruthy();
+    expect((document.getElementById('client-billing-cycle-type') as HTMLSelectElement).value).toBe('monthly');
+    expect(screen.queryByText(/This preview is for client-cadence windows only/)).toBeNull();
+  });
+
+  it('names a separately billing profile on another cycle and keeps the schedule for the rest', async () => {
+    render(
+      <ClientBillingSchedule clientId="client-1" initialProfileCycles={[profileCycle('North', false, 'quarterly')]} />,
+    );
+    await openEditDialog();
+
+    const note = 'Charges on the invoice of billing profile "North" follow that profile\'s cycle (quarterly). '
+      + 'Other recurring charges invoice on this schedule. '
+      + 'Contract-anniversary charges bill on their own dates.';
+    expect(scheduleText()).toBe(note);
+    expect(byAutomationId('client-billing-preview-profile-cycles')?.textContent).toBe(note);
+  });
+
+  it('follows a change of the billing profiles without dropping an unsaved schedule', async () => {
+    const { rerender } = render(
+      <ClientBillingSchedule clientId="client-1" initialProfileCycles={[]} profilesVersion={0} />,
+    );
+    await openEditDialog();
+    expect(scheduleText()).toBe(CLIENT_SCHEDULE_TEXT);
+    const daySelect = () => document.getElementById('client-billing-anchor-day-of-month') as HTMLSelectElement;
+    fireEvent.change(daySelect(), { target: { value: '10' } });
+
+    mockGetClientBillingProfileCycles.mockResolvedValueOnce([profileCycle('Main', true, 'quarterly')]);
+    rerender(<ClientBillingSchedule clientId="client-1" initialProfileCycles={[]} profilesVersion={1} />);
+
+    await waitFor(() => expect(scheduleText()).toContain('bills on its own cycle (quarterly)'));
+    expect(mockGetClientBillingProfileCycles).toHaveBeenCalledTimes(1);
+    expect(daySelect().value).toBe('10');
+    expect(mockGetClientBillingCycleAnchor).toHaveBeenCalledTimes(1);
+
+    rerender(<ClientBillingSchedule clientId="client-1" initialProfileCycles={[]} profilesVersion={2} />);
+    await waitFor(() => expect(scheduleText()).toBe(CLIENT_SCHEDULE_TEXT));
+  });
+
+  // Same sentence in German: the cycle name is translated (not the stored
+  // 'monthly' token) and the amount is a German number, not an en-US one.
+  it('states that effect in the reader language, with no English cadence name', async () => {
+    germanMode = true;
+    mockPreviewClientCadenceChange.mockResolvedValueOnce({
+      billingCycle: 'monthly',
+      unbilledPeriodsToRegenerate: 2,
+      linesAffected: 4,
+      regenerationStart: '2026-02-01T00:00:00Z',
+      billedPeriodsInRange: false,
+      affectedScheduleKeys: [],
+      clientCadenceLineCount: 4,
+      exampleLinePeriodCents: 30000,
+    });
+
+    render(<ClientBillingSchedule clientId="client-1" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Zeitplan bearbeiten')).toBeTruthy();
+    });
+    fireEvent.click(screen.getByText('Zeitplan bearbeiten'));
+    await waitFor(() => {
+      expect(screen.getByText('Änderungen prüfen')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByText('Änderungen prüfen'));
+
+    const impact = await waitFor(() => {
+      const node = document.querySelector('[data-automation-id="client-billing-cadence-impact-lines"]');
+      expect(node).toBeTruthy();
+      return node as HTMLElement;
+    });
+
+    const text = impact.textContent ?? '';
+    expect(text).toContain('pro Kundenabrechnungszeitraum');
+    expect(text).toContain('in jedem monatlich Zeitraum');
+    expect(text.toLowerCase()).not.toContain('monthly');
+    expect(text).toContain('300,00');
+    expect(text).not.toContain('300.00');
   });
 });

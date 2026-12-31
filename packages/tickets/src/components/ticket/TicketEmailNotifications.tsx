@@ -5,7 +5,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { ContentCard } from '@alga-psa/ui/components';
-import type { EmailSendingLogRecord } from '@alga-psa/email/actions';
+import type { TicketEmailLogRecord } from '@alga-psa/email/actions';
 import { useTicketDataSource } from './TicketDataSourceContext';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -19,24 +19,6 @@ interface TicketEmailNotificationsProps {
 
 const INITIAL_LIMIT = 20;
 const LOAD_MORE_STEP = 20;
-
-function parseEmailList(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.map((item) => String(item)).filter(Boolean);
-  }
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value) as unknown;
-      if (Array.isArray(parsed)) {
-        return parsed.map((item) => String(item)).filter(Boolean);
-      }
-    } catch {
-      // ignore
-    }
-    return value ? [value] : [];
-  }
-  return [];
-}
 
 function formatSentAt(value: unknown, locale: string): string {
   const date = value instanceof Date ? value : new Date(String(value));
@@ -60,7 +42,7 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
   const { t, i18n } = useTranslation('features/tickets');
   const { getEmailLogsForTicket } = useTicketDataSource().email;
   const [isLoading, setIsLoading] = useState(false);
-  const [logs, setLogs] = useState<EmailSendingLogRecord[]>([]);
+  const [logs, setLogs] = useState<TicketEmailLogRecord[]>([]);
   const [limit, setLimit] = useState(INITIAL_LIMIT);
   const [hasMore, setHasMore] = useState(false);
 
@@ -86,29 +68,33 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
     void fetchLogs();
   }, [fetchLogs]);
 
-  const columns: ColumnDefinition<EmailSendingLogRecord>[] = useMemo(() => {
+  const columns: ColumnDefinition<TicketEmailLogRecord>[] = useMemo(() => {
     return [
       {
         title: t('emailNotifications.time', 'Time'),
         dataIndex: 'sent_at',
+        kind: 'date',
         render: (value) => formatSentAt(value, i18n.language || 'en'),
       },
       {
         title: t('emailNotifications.recipient', 'Recipient'),
-        dataIndex: 'to_addresses',
-        render: (value) => {
-          const list = parseEmailList(value);
-          return list[0] || '—';
-        },
+        dataIndex: 'recipient',
+        kind: 'text',
+        keep: 1,
+        render: (value) => String(value || '—'),
       },
       {
         title: t('emailNotifications.subject', 'Subject'),
         dataIndex: 'subject',
+        kind: 'longText',
+        keep: 3,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailNotifications.status', 'Status'),
         dataIndex: 'status',
+        kind: 'status',
+        keep: 2,
         render: (value) => {
           const v = String(value || '').toLowerCase();
           const isFailed = v === 'failed';
@@ -125,6 +111,8 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
       {
         title: t('emailNotifications.error', 'Error'),
         dataIndex: 'error_message',
+        kind: 'longText',
+        keep: 4,
         render: (value, record) => {
           if (record.status !== 'failed') return '—';
           return String(value || t('emailNotifications.unknownError', 'Unknown error'));
@@ -158,7 +146,7 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
   );
 
   return (
-    <ReflectionContainer id={id} label={t('emailNotifications.title', 'Email Notifications')}>
+    <ReflectionContainer id={id} label={t('emailNotifications.title', 'Email notifications')}>
       {variant === 'flat' ? (
         <div className="space-y-4">{content}</div>
       ) : (
@@ -166,7 +154,7 @@ const TicketEmailNotifications: React.FC<TicketEmailNotificationsProps> = ({
           id={id}
           collapsible
           defaultExpanded={false}
-          title={t('emailNotifications.title', 'Email Notifications')}
+          title={t('emailNotifications.title', 'Email notifications')}
           headerIcon={<Mail className="w-5 h-5" />}
           count={logs.length}
         >

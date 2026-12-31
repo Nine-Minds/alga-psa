@@ -66,6 +66,7 @@
     "@alga-psa/event-schemas": "*",
     "@alga-psa/notifications": "*",
     "@alga-psa/projects": "*",
+    "@alga-psa/reporting": "*",
     "@alga-psa/shared": "*",
     "@alga-psa/tenancy": "*",
     "@alga-psa/types": "*",

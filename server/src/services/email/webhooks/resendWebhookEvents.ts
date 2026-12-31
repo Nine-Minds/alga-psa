@@ -183,6 +183,61 @@ export function extractResendOnWireMessageIdUpdate(webhook: ResendWebhookEvent):
   return { tenantId, providerMessageId, onWireMessageId };
 }
 
+/** Local delivery feedback extracted from a signature-verified Resend webhook for AlgaPay status sync (S8). */
+export type ResendDeliveryFeedback = {
+  tenantId: string;
+  providerMessageId: string;
+  status: 'delivered' | 'bounced' | 'delayed';
+  reason?: string;
+  occurredAt?: string;
+};
+
+/**
+ * Extracts `delivered`, `bounced`, or `delayed` (`email.delivery_delayed`) feedback
+ * from a signature-verified Resend webhook so local invoice delivery records can be
+ * updated and reported to AlgaPay.
+ *
+ * Only call this after `verifyResendWebhookSignature` has passed.
+ */
+export function extractResendDeliveryFeedback(webhook: ResendWebhookEvent): ResendDeliveryFeedback | null {
+  const type = typeof webhook?.type === 'string' ? webhook.type : '';
+  if (
+    type !== 'email.delivered' &&
+    type !== 'email.bounced' &&
+    type !== 'email.soft_bounced' &&
+    type !== 'email.delivery_delayed'
+  ) {
+    return null;
+  }
+
+  const data = webhook.data || {};
+  const tenantId = parseResendTags((data as any).tags).alga_tenant_id?.trim();
+  const providerMessageId = typeof (data as any).email_id === 'string' ? (data as any).email_id.trim() : '';
+  if (!tenantId || tenantId === 'system' || !providerMessageId) return null;
+
+  const occurredAt = typeof webhook.created_at === 'string' ? webhook.created_at : undefined;
+
+  if (type === 'email.delivered') {
+    return { tenantId, providerMessageId, status: 'delivered', occurredAt };
+  }
+
+  if (type === 'email.bounced' || type === 'email.soft_bounced') {
+    const bounceObj = (data as any).bounce && typeof (data as any).bounce === 'object' ? (data as any).bounce : null;
+    const reason =
+      (typeof bounceObj?.message === 'string' && bounceObj.message.trim()) ||
+      (typeof (data as any).smtp_message === 'string' && (data as any).smtp_message.trim()) ||
+      (typeof (data as any).smtp_code === 'string' && (data as any).smtp_code.trim()) ||
+      (type === 'email.soft_bounced' ? 'email.soft_bounced' : 'email.bounced');
+    return { tenantId, providerMessageId, status: 'bounced', reason, occurredAt };
+  }
+
+  const delayReason =
+    (typeof (data as any).delay_reason === 'string' && (data as any).delay_reason.trim()) ||
+    (typeof (data as any).smtp_message === 'string' && (data as any).smtp_message.trim()) ||
+    'email.delivery_delayed';
+  return { tenantId, providerMessageId, status: 'delayed', reason: delayReason, occurredAt };
+}
+
 export function mapResendWebhookToWorkflowEvents(params: {
   webhook: ResendWebhookEvent;
   svixId?: string | null;

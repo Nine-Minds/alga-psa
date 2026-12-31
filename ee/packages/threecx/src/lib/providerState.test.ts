@@ -52,6 +52,7 @@ import {
   parseThreecxConfig,
   rotateThreecxApiKey,
   setThreecxAutoCreateTickets,
+  setThreecxAutoTicketDirections,
   stampThreecxTemplateVersion,
 } from './providerState';
 
@@ -215,6 +216,28 @@ describe('threecx provider state', () => {
     seedRow({ auto_create_tickets: false });
     await setThreecxAutoCreateTickets(TENANT, true);
     expect(hoisted.state.rows[0].auto_create_tickets).toBe(true);
+  });
+
+  it('stores which call kinds the automatic ticket is for, and keeps null meaning every matched call', async () => {
+    seedRow({ auto_create_tickets: true });
+
+    const picked = await setThreecxAutoTicketDirections(TENANT, ['answered_incoming', 'nonsense']);
+    // Only kinds the policy knows are stored, so a stale browser cannot write a
+    // value the tail would read as "some other kind of call".
+    expect(picked.autoTicketDirections).toEqual(['answered_incoming']);
+    expect(hoisted.state.rows[0].auto_ticket_directions).toBe(JSON.stringify(['answered_incoming']));
+
+    // Null is not "no kinds": it is what every tenant read before the
+    // checkboxes existed, which is a ticket for every matched call.
+    const cleared = await setThreecxAutoTicketDirections(TENANT, null);
+    expect(cleared.autoTicketDirections).toBeNull();
+    expect(hoisted.state.rows[0].auto_ticket_directions).toBeNull();
+
+    // Every box unticked is a real answer, and a different one: no automatic
+    // tickets at all.
+    const none = await setThreecxAutoTicketDirections(TENANT, []);
+    expect(none.autoTicketDirections).toEqual([]);
+    expect(hoisted.state.rows[0].auto_ticket_directions).toBe('[]');
   });
 
   it('T040: every provider-state query is tenant-scoped', async () => {

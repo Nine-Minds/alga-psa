@@ -143,4 +143,18 @@ describe('processTriggered with an existing live-status row', () => {
     const result = await processRmmAlertEvent({ knex: {} as any }, event);
     expect(result.outcome).toBe('skipped');
   });
+
+  it('re-evaluates the rules for an unticketed row the caller re-offers', async () => {
+    // An alert recorded before any rule existed: the retry is the only way the
+    // new rule ever sees it, because the condition will not fire again.
+    h.state.existing = existingRow({ ticket_id: null, status: 'active' });
+    h.state.linkedTicket = undefined;
+    const result = await processRmmAlertEvent({ knex: {} as any }, event, { retryUnticketed: true });
+    expect(result).toMatchObject({ outcome: 'ticket_created', alertId: 'alert-1', ticketId: 'ticket-new' });
+  });
+
+  it('still skips a redelivery with an open ticket while retrying unticketed rows', async () => {
+    const result = await processRmmAlertEvent({ knex: {} as any }, event, { retryUnticketed: true });
+    expect(result).toMatchObject({ outcome: 'skipped', ticketId: 'ticket-old' });
+  });
 });

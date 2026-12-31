@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type { IUsageServicePeriodStatus } from '@alga-psa/types';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { upsertUsagePeriodTotal } from '../../actions/usagePeriodTotalActions';
@@ -81,22 +82,28 @@ export const UsagePeriodTotalQuickEntry: React.FC<{
   return (
     <li key={entryId} className="flex flex-wrap items-center gap-2" data-testid={`period-total-entry-${entryId}`}>
       <span>
-        {t(existing ? 'periodTotal.correct' : 'periodTotal.report', {service: status.service_name ?? status.service_id, quantity: existing?.quantity, periodStart: status.service_period_start, periodEnd: status.service_period_end, defaultValue: existing ? tReportedPeriodTotalCopy(status, existing.quantity) : tMissingPeriodTotalCopy(status)})}
+        {existing
+          ? t('periodTotal.correct', {
+            service: status.service_name ?? status.service_id, quantity: existing.quantity, periodStart: status.service_period_start, periodEnd: status.service_period_end,
+            defaultValue: 'Correct the reported count of {{quantity}} for {{service}} ({{periodStart}} to {{periodEnd}})',
+          })
+          : t('periodTotal.report', {
+            service: status.service_name ?? status.service_id, periodStart: status.service_period_start, periodEnd: status.service_period_end,
+            defaultValue: 'Report a period count for {{service}} ({{periodStart}} to {{periodEnd}})',
+          })}
       </span>
-      <Input
+      <NumericInput
         id={`period-total-quantity-${entryId}`}
-        type="number"
+        className="w-24"
+        aria-label={t('periodTotal.quantityLabel', {service: status.service_name ?? status.service_id, defaultValue: `Period count for ${status.service_name ?? status.service_id}`})}
+        maxDecimals={0}
         min={0}
-        step={1}
-        value={draft}
-        onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-          setDraft(event.target.value);
+        value={textToNumber(draft)}
+        onChange={(value) => {
+          setDraft(numberToText(value));
           // Changed content is a new request; only unchanged retries replay.
           setRequestId(uuidv4());
         }}
-        placeholder="0"
-        className="w-24"
-        aria-label={t('periodTotal.quantityLabel', {service: status.service_name ?? status.service_id, defaultValue: `Period count for ${status.service_name ?? status.service_id}`})}
       />
       <Button
         id={`period-total-save-${entryId}`}
@@ -105,19 +112,9 @@ export const UsagePeriodTotalQuickEntry: React.FC<{
         disabled={isSaving}
         onClick={() => void save()}
       >
-        {isSaving ? t('periodTotal.saving', {defaultValue: 'Saving…'}) : existing ? t('periodTotal.saveCorrection', {defaultValue: 'Save correction'}) : t('periodTotal.save', {defaultValue: 'Save'})}
+        {isSaving ? t('common:actions.saving') : existing ? t('periodTotal.saveCorrection', {defaultValue: 'Save correction'}) : t('common:actions.save')}
       </Button>
       {saveError && <span className="text-xs text-[rgb(var(--badge-danger-text))]">{saveError}</span>}
     </li>
   );
 };
-
-function tMissingPeriodTotalCopy(status: IUsageServicePeriodStatus): string {
-  const period = `${status.service_period_start} to ${status.service_period_end}`;
-  return `Report a period count for ${status.service_name ?? status.service_id} (${period})`;
-}
-
-function tReportedPeriodTotalCopy(status: IUsageServicePeriodStatus, quantity: number): string {
-  const period = `${status.service_period_start} to ${status.service_period_end}`;
-  return `Correct the reported count of ${quantity} for ${status.service_name ?? status.service_id} (${period})`;
-}

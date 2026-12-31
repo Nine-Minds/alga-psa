@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createMaintenanceScheduleSchema, updateMaintenanceScheduleSchema } from './asset.schema';
+import {
+  assetSchema,
+  createAssetSchema,
+  createMaintenanceScheduleSchema,
+  updateMaintenanceScheduleSchema,
+} from './asset.schema';
 
 const request = {
   asset_id: '11111111-1111-4111-8111-111111111111',
@@ -29,5 +34,42 @@ describe('maintenance schedule schemas', () => {
   it('still rejects a type the database would refuse', () => {
     expect(createMaintenanceScheduleSchema.safeParse({ ...request, maintenance_type: 'emergency' }).success)
       .toBe(false);
+  });
+});
+
+describe('createAssetSchema and assetSchema MSP ownership rules (F087)', () => {
+  const baseCreate = {
+    asset_type: 'workstation',
+    name: 'MSP Loaner Laptop',
+    status: 'active',
+  };
+
+  it('allows omitting client_id when ownership is msp', () => {
+    const result = createAssetSchema.safeParse({ ...baseCreate, ownership: 'msp' });
+    expect(result.success).toBe(true);
+  });
+
+  it('requires client_id when ownership is client or omitted', () => {
+    const clientOwned = createAssetSchema.safeParse({ ...baseCreate, ownership: 'client' });
+    expect(clientOwned.success).toBe(false);
+
+    const omittedOwnership = createAssetSchema.safeParse(baseCreate);
+    expect(omittedOwnership.success).toBe(false);
+  });
+
+  it('preserves ownership in assetSchema output validation', () => {
+    const parsed = assetSchema.parse({
+      asset_id: '11111111-1111-4111-8111-111111111111',
+      asset_type: 'workstation',
+      client_id: '22222222-2222-4222-8222-222222222222',
+      asset_tag: 'AST-001',
+      name: 'Loaner 1',
+      status: 'active',
+      ownership: 'msp',
+      created_at: '2026-11-01T00:00:00.000Z',
+      updated_at: '2026-11-01T00:00:00.000Z',
+      tenant: '33333333-3333-4333-8333-333333333333',
+    });
+    expect(parsed.ownership).toBe('msp');
   });
 });

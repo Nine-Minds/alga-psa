@@ -1,14 +1,11 @@
 'use server';
 
 import { z } from 'zod';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, resolveEffectiveTimeZone, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
-import type {
-  IProjectTask,
-  ITicket,
-  ITimeEntry,
-} from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
+import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { queryClientHoursByService } from '../../lib/clientMetrics';
 import { clientOutOfScopeError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
 
 // Define the schema for the input parameters
@@ -44,6 +41,9 @@ export const getHoursByServiceType = withAuth(async (
   { tenant },
   input: z.infer<typeof InputSchema>
 ): Promise<HoursByServiceResult[] | ReportingActionError> => {
+  if (user.user_type !== 'internal') {
+    return permissionError('Permission denied: this report is for internal users only', 'msp/reports:errors.report.access.internalOnly');
+  }
   // Validate input
   const validationResult = InputSchema.safeParse(input);
   if (!validationResult.success) {
@@ -61,76 +61,25 @@ export const getHoursByServiceType = withAuth(async (
 
   try {
     const results: HoursByServiceResult[] = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const db = tenantDb(trx, tenant);
-      // Base query for time entries within the date range and for the tenant
-      const timeEntriesQuery = db.table<ITimeEntry>('time_entries')
-        .where('time_entries.billable_duration', '>', 0) // Use billable_duration to determine billable hours
-        .where('start_time', '>=', startDate)
-        .where('start_time', '<=', endDate); // Use start_time for date filtering
-
-      // --- Join Logic based on work_item_type ---
-      // We need to join time_entries to either tickets or projects to filter by clientId
-
-      // Subquery for tickets linked to the client
-      const ticketClientSubquery = db.table<ITicket>('tickets')
-        .select('ticket_id')
-        .where({ client_id: clientId });
-
-      // Subquery for project tasks linked to the client
-      const projectTaskClientSubquery = db.table<IProjectTask>('project_tasks');
-      db.tenantJoin(projectTaskClientSubquery, 'project_phases', 'project_tasks.phase_id', 'project_phases.phase_id');
-      db.tenantJoin(projectTaskClientSubquery, 'projects', 'project_phases.project_id', 'projects.project_id');
-      projectTaskClientSubquery
-        .select('project_tasks.task_id')
-        .where('projects.client_id', '=', clientId);
-
-      // Apply the client filter using the subqueries
-      timeEntriesQuery.where(function() {
-        this.where(function() {
-          this.where('work_item_type', '=', 'Ticket')
-            .whereIn('work_item_id', ticketClientSubquery);
-        }).orWhere(function() {
-          this.where('work_item_type', '=', 'Project Task')
-            .whereIn('work_item_id', projectTaskClientSubquery);
-        });
-        // Note: Add other work_item_types if they can be linked to a client
+      // Shared with the portal card and the service summary, so every screen
+      // counts the same entries for this client.
+      const rows = await queryClientHoursByService(trx, tenant, clientId, {
+        startDate,
+        endDate,
+        groupByServiceType,
+        timeZone: await resolveEffectiveTimeZone(trx, tenant, user.user_id),
+        billableOnly: true,
       });
 
-      // --- Join Service Catalog and Service Types ---
-      db.tenantJoin(timeEntriesQuery, 'service_catalog as sc', 'time_entries.service_id', 'sc.service_id');
-      db.tenantJoin(timeEntriesQuery, 'service_types as st', 'sc.custom_service_type_id', 'st.id', {
-        type: 'left',
-      });
-
-      // --- Aggregation and Grouping ---
-      const groupByColumn = groupByServiceType ? 'st.name' : 'sc.service_name';
-      const groupBySelect = groupByServiceType ? 'st.name as service_type_name' : 'sc.service_name';
-
-      timeEntriesQuery
-        .select(
-          'sc.service_id',
-          'sc.service_name',
-          'sc.custom_service_type_id as service_type_id',
-          trx.raw(`${groupBySelect}`), // Select either service_name or service_type_name based on flag
-          trx.raw('SUM(time_entries.billable_duration) as total_duration') // Summing billable_duration (assuming it's in minutes)
-        )
-        .groupBy('sc.service_id', 'sc.service_name', 'sc.custom_service_type_id', groupByColumn) // Group by selected columns
-        .orderBy(groupByColumn); // Order by the grouped column
-
-      // Knex type inference might not capture the aggregated structure, so treat as 'any' initially
-      const rawResults: any[] = await timeEntriesQuery;
-
-      // Manually map and validate the structure
-      return rawResults.map(row => ({
-        service_id: row.service_id,
-        service_name: row.service_name,
+      return rows.map(row => ({
+        // The query only returns catalogued services unless asked for the rest.
+        service_id: row.service_id ?? '',
+        service_name: row.service_name ?? '',
         service_type_id: row.service_type_id,
-        service_type_name: row.service_type_name, // This might be null depending on the join/grouping
-        // Ensure total_duration is treated as a number (SUM might return string in some DBs)
-        total_duration: typeof row.total_duration === 'string' ? parseInt(row.total_duration, 10) : row.total_duration,
+        service_type_name: row.service_type_name,
+        total_duration: row.billable_minutes,
       }));
     });
-
 
     console.log(`Found ${results.length} service groupings for client ${clientId}`);
     return results;

@@ -82,7 +82,10 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   useCatalogShortcut: () => undefined,
   useShortcutScope: () => undefined,
 }));
-vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
+vi.mock('@alga-psa/tags/hooks', async () => {
+  const actual = await vi.importActual<any>('@alga-psa/tags/hooks');
+  return { ...actual, useTagPermissions: () => undefined };
+});
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
   ReflectionContainer: ({ children }: any) => <div>{children}</div>,
 }));
@@ -162,13 +165,23 @@ vi.mock('@alga-psa/teams/actions', h.autoMock());
 vi.mock('@alga-psa/user-composition/actions', h.autoMock());
 vi.mock('../actions/ticketActions', h.autoMock());
 vi.mock('../actions/board-actions/boardTicketStatusActions', h.autoMock());
-vi.mock('../actions/board-actions/boardActions', h.autoMock());
+vi.mock('../actions/board-actions/boardActions', async () => {
+  const actual = await vi.importActual<any>('../actions/board-actions/boardActions');
+  return { ...actual, getBoardListStats: vi.fn(async () => ({})), getBoardIdentities: vi.fn(async () => []) };
+});
+vi.mock('@alga-psa/ui/components/ListToolbar', async (importActual) => ({
+  ...await importActual<any>(),
+  ListPageActions: () => null,
+  ListToolbarSearchInput: ({ containerClassName: _c, ...props }: any) => <input {...props} />,
+  ListPageHeading: () => null,
+  useDebouncedValue: (value: any) => value,
+}));
 vi.mock('../actions/optimizedTicketActions', h.autoMock({ getAllMatchingTicketIds: (filters: unknown) => h.getAllMatchingTicketIds(filters), getTicketBoardIds: async () => [] }));
 vi.mock('../hooks/useTicketListChanges', () => ({
   useTicketListChanges: (_tenant: unknown, onChange: (event: any) => void) => { h.live.onChange = onChange; },
 }));
 vi.mock('../actions/ticketDisplaySettings', h.autoMock());
-vi.mock('../actions/clientLookupActions', h.autoMock());
+vi.mock('../actions/clientLookupActions', h.autoMock({ getAllActiveContacts: async () => [] }));
 vi.mock('./BulkBundleDialog', h.autoMock());
 vi.mock('./CategoryPicker', h.autoMock());
 vi.mock('./BoardFilterPicker', h.autoMock());

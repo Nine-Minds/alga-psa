@@ -9,7 +9,7 @@ export const expectedQuickAddClientUIState = {
     id: 'quick-add-client-dialog',
     type: 'dialog',
     label: 'Quick Add Client Dialog',
-    title: 'Add New Client',
+    title: 'Add new client',
     open: true, // When dialog is open
     helperText: undefined, // Or error message if there's an error
     // Additional properties that may be included by the automation system
@@ -52,7 +52,7 @@ export const expectedErrorState = {
     id: 'quick-add-client-dialog',
     type: 'dialog',
     label: 'Quick Add Client Dialog',
-    title: 'Add New Client',
+    title: 'Add new client',
     open: true,
     helperText: 'Failed to create client. Please try again.', // Error message
     disabled: false // Should not be disabled when error occurs

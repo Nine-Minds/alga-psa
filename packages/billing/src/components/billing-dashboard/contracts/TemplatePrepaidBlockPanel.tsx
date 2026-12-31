@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { describeRollover, isCadenceBlock } from './prepaidBlockLabels';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -163,7 +164,7 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
     <div id={`${idPrefix}-panel`} className="mt-3 space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-card p-3">
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-sm font-semibold">
-          {t('prepaidBlock.heading', { defaultValue: 'Prepaid Block' })}
+          {t('prepaidBlock.heading', { defaultValue: 'Prepaid block' })}
         </h4>
         {!isReadOnly && !editing && config && (
           <div className="flex gap-2">
@@ -197,14 +198,14 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
             errors={draftErrors}
             neutralPrice
           />
-          <div className="flex justify-end gap-2">
-            <Button id={`${idPrefix}-edit-cancel`} type="button" variant="outline" size="sm" disabled={busy} onClick={() => setEditing(false)}>
-              {t('prepaidBlock.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id={`${idPrefix}-edit-save`} type="button" size="sm" disabled={busy} onClick={save}>
-              {t('prepaidBlock.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id={`${idPrefix}-edit`}
+            mode="edit"
+            isSaving={busy}
+            onCancel={() => setEditing(false)}
+            onSave={save}
+            size="sm"
+          />
         </div>
       ) : (
         config && (

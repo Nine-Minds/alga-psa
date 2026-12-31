@@ -151,6 +151,53 @@ describe("resolveFixedLineRate (T15 equivalence matrix)", () => {
     });
   });
 
+  it("whole-contract and line-scoped schedules coexist: each line bills its own", () => {
+    // Both scopes are offered in the UI. On the scoped line the line schedule
+    // wins; every other fixed-fee line bills the whole-contract rate.
+    const schedules = [
+      {
+        schedule_id: "s-whole-contract",
+        contract_line_id: null,
+        effective_date: "2026-10-01",
+        end_date: null,
+        custom_rate: 90000,
+      },
+      {
+        schedule_id: "s-line-1",
+        contract_line_id: "line-1",
+        effective_date: "2026-10-01",
+        end_date: null,
+        custom_rate: 50000,
+      },
+    ];
+
+    const first = resolveFixedLineRate({
+      ...base,
+      line: { ...base.line, contract_line_id: "line-1" },
+      planServices: [service({ default_rate: 5000 })],
+      catalogPrices: [price()],
+      schedules,
+    });
+    expect(first.line).toMatchObject({
+      rateCents: 50000,
+      source: "pricing_schedule",
+      sourceId: "s-line-1",
+    });
+
+    const second = resolveFixedLineRate({
+      ...base,
+      line: { ...base.line, contract_line_id: "line-2" },
+      planServices: [service({ default_rate: 5000 })],
+      catalogPrices: [price()],
+      schedules,
+    });
+    expect(second.line).toMatchObject({
+      rateCents: 90000,
+      source: "pricing_schedule",
+      sourceId: "s-whole-contract",
+    });
+  });
+
   it("schedule end_date boundary matches the engine (end == period start excluded)", () => {
     const inclusiveStart = PERIOD.start; // 2026-11-01
     const dayBeforeStart = "2026-10-31";
@@ -359,6 +406,51 @@ describe("resolveFixedLineRate (T15 equivalence matrix)", () => {
     expect(eur.line.rateCents).toBeNull();
   });
 
+  it("does not use a foreign primary mirror as a legacy rate, and keeps legacy pricing until an explicit row is effective", () => {
+    const eurPrimary = resolveFixedLineRate({
+      ...base,
+      currency: "CAD",
+      tenantDefaultCurrency: "CAD",
+      planServices: [service({ default_rate: 1250 })],
+      catalogPrices: [
+        price({ currency_code: "EUR", rate: 1250, effective_date: "2026-10-01", display_order: 0 }),
+      ],
+    });
+    expect(eurPrimary.perService.get("cfg-a")).toMatchObject({ rateCents: null, source: null });
+
+    const legacyCad = resolveFixedLineRate({
+      ...base,
+      currency: "CAD",
+      tenantDefaultCurrency: "CAD",
+      planServices: [service({ default_rate: 1000 })],
+      catalogPrices: [
+        price({ currency_code: "EUR", rate: 800, effective_date: "2026-10-01", display_order: 1 }),
+        price({ currency_code: "CAD", rate: 1250, effective_date: "2026-12-01", display_order: 0 }),
+      ],
+      period: { start: "2026-11-01", end: "2026-12-01" },
+    });
+    expect(legacyCad.perService.get("cfg-a")).toMatchObject({
+      rateCents: 1000,
+      source: "catalog_legacy",
+    });
+
+    const explicitCad = resolveFixedLineRate({
+      ...base,
+      currency: "CAD",
+      tenantDefaultCurrency: "CAD",
+      planServices: [service({ default_rate: 1250 })],
+      catalogPrices: [
+        price({ currency_code: "CAD", rate: 1000, effective_date: "2026-10-01", display_order: 0 }),
+        price({ currency_code: "CAD", rate: 1250, effective_date: "2026-12-01", display_order: 0 }),
+      ],
+      period: { start: "2026-12-01", end: "2027-01-01" },
+    });
+    expect(explicitCad.perService.get("cfg-a")).toMatchObject({
+      rateCents: 1250,
+      source: "catalog",
+    });
+  });
+
   it("no-members: an inherited line derives nothing", () => {
     const result = resolveFixedLineRate({ ...base, planServices: [], catalogPrices: [] });
     expect(result.line).toMatchObject({
@@ -503,6 +595,17 @@ describe("selectEffectiveServicePrice same-date tie-break", () => {
       const winner = selectEffectiveServicePrice(prices, "svc-a", USD, AT);
       expect(winner).toMatchObject({ price_id: "aaa", rateCents: 1000 });
     }
+  });
+});
+
+describe('service price retirement', () => {
+  it('keeps earlier period pricing and resolves no rate from the dated retirement marker', () => {
+    const history = [
+      price({ effective_date: '2026-01-01', rate: 1200 }),
+      price({ effective_date: '2026-12-04', rate: 1200, is_retired: true }),
+    ];
+    expect(selectEffectiveServicePrice(history, 'svc-a', USD, '2026-12-03')?.rateCents).toBe(1200);
+    expect(selectEffectiveServicePrice(history, 'svc-a', USD, '2026-12-04')?.rateCents).toBeNull();
   });
 });
 
