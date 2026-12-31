@@ -158,10 +158,6 @@ export function CycleCountsManager({
         result = await recordCount(detail.session_id, line.service_id, { serials });
       } else {
         const qty = Number(raw);
-        if (!Number.isInteger(qty) || qty < 0) {
-          toast.error(t('counts.qtyInvalid', 'Count must be a non-negative whole number.'));
-          return;
-        }
         result = await recordCount(detail.session_id, line.service_id, { counted_qty: qty });
       }
       if (isReturnedActionError(result)) {
@@ -383,6 +379,7 @@ export function CycleCountsManager({
               <div className="space-y-field">
                 {detail.lines.map((line) => {
                   const unexpected = unexpectedSerials(line);
+                  const quantity = Number(entries[line.service_id] ?? '');
                   return (
                     <div key={line.service_id} className="border rounded p-tile space-y-field" id={`count-line-${line.service_id}`}>
                       <div className="flex items-center gap-toolbar">
@@ -410,42 +407,46 @@ export function CycleCountsManager({
                         )}
                       </div>
 
-                      {line.is_serialized ? (
-                        <FormField label={t('counts.fields.serialsLabel', 'Serials present (one per line)')}>
-                          <TextArea
-                          id={`count-serials-${line.service_id}`}
-                          rows={3}
-                          disabled={!editable}
-                          value={entries[line.service_id] ?? ''}
-                          onChange={(e) => setEntries((prev) => ({ ...prev, [line.service_id]: e.target.value }))}
-                        />
-                        </FormField>
-                      ) : (
-                        <div className="w-40">
-                          <FormField label={t('counts.fields.countedQty', 'Counted quantity')}>
-                            <NumericInput
-                            id={`count-qty-${line.service_id}`}
-                            disabled={!editable}
-                            maxDecimals={0}
-                            min={0}
-                            value={textToNumber(entries[line.service_id])}
-                            onChange={(value) => setEntries((prev) => ({ ...prev, [line.service_id]: numberToText(value) }))}
-                          />
+                      <Form
+                        id={`count-line-form-${line.service_id}`}
+                        onSubmit={() => { if (editable && busy === null) void saveLine(line); }}
+                      >
+                        {line.is_serialized ? (
+                          <FormField label={t('counts.fields.serialsLabel', 'Serials present (one per line)')}>
+                            <TextArea
+                              id={`count-serials-${line.service_id}`}
+                              rows={3}
+                              disabled={!editable}
+                              value={entries[line.service_id] ?? ''}
+                              onChange={(e) => setEntries((prev) => ({ ...prev, [line.service_id]: e.target.value }))}
+                            />
                           </FormField>
-                        </div>
-                      )}
-
-                      {editable && (
-                        <Button
-                          id={`count-save-${line.service_id}`}
-                          size="sm"
-                          variant="outline"
-                          disabled={busy !== null}
-                          onClick={() => saveLine(line)}
-                        >
-                          {busy === `line:${line.service_id}` ? t('common:actions.saving') : t('counts.saveCount', 'Save count')}
-                        </Button>
-                      )}
+                        ) : (
+                          <FormField
+                            label={t('counts.fields.countedQty', 'Counted quantity')}
+                            error={Number.isInteger(quantity) && quantity >= 0
+                              ? null : t('counts.qtyInvalid', 'Count must be a non-negative whole number.')}
+                          >
+                            <NumericInput
+                              id={`count-qty-${line.service_id}`}
+                              disabled={!editable}
+                              maxDecimals={0}
+                              min={0}
+                              value={textToNumber(entries[line.service_id])}
+                              onChange={(value) => setEntries((prev) => ({ ...prev, [line.service_id]: numberToText(value) }))}
+                            />
+                          </FormField>
+                        )}
+                        {editable && (
+                          <FormActions
+                            id={`count-actions-${line.service_id}`}
+                            mode={line.counted_qty == null ? 'create' : 'edit'}
+                            saveId={`count-save-${line.service_id}`}
+                            isSaving={busy === `line:${line.service_id}`}
+                            saveDisabled={busy !== null}
+                          />
+                        )}
+                      </Form>
 
                       {/* Unexpected serials need an explicit disposition before approval (F066). */}
                       {unexpected.length > 0 && (

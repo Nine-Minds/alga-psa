@@ -2,6 +2,7 @@
 
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback, useEffect } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -435,15 +436,7 @@ export function PurchaseOrdersManager({
   const receiveLine = async (line: IPurchaseOrderLine) => {
     const rf = receiveForms[line.po_line_id];
     if (!rf) return;
-    if (!rf.location_id) {
-      toast.error(t('purchaseOrders.locationRequired', 'Location is required'));
-      return;
-    }
     const quantity = Number(rf.quantity);
-    if (!(quantity > 0)) {
-      toast.error(t('purchaseOrders.qtyRequired', 'Quantity must be greater than 0'));
-      return;
-    }
     const serialNumbers = rf.serials
       .split('\n')
       .map((s) => s.trim())
@@ -900,51 +893,56 @@ export function PurchaseOrdersManager({
                       {t('purchaseOrders.receivedOf', '{{received}} of {{ordered}} received', { received: Number(line.quantity_received), ordered: Number(line.quantity_ordered) })}
                     </span>
                   </div>
-                  <div className="flex gap-field items-end">
-                    <div className="flex-1">
-                      <FormField label={t('purchaseOrders.fields.location', 'Location')}>
+                  <Form
+                    id={`receive-line-form-${line.po_line_id}`}
+                    onSubmit={() => { if (!receiving) void receiveLine(line); }}
+                  >
+                    <FormRow>
+                      <FormField
+                        label={t('purchaseOrders.fields.location', 'Location')}
+                        required
+                        error={rf?.location_id ? null : t('purchaseOrders.locationRequired', 'Location is required')}
+                      >
                         <CustomSelect
-                        id={`receive-line-location-${line.po_line_id}`}
-                        placeholder={t('purchaseOrders.fields.selectLocation', 'Select a location…')}
-                        value={rf?.location_id ?? ''}
-                        onValueChange={(value) => updateReceiveLine(line.po_line_id, { location_id: value })}
-                        options={locations.map((loc) => ({ value: loc.location_id, label: loc.name }))}
-                      />
+                          id={`receive-line-location-${line.po_line_id}`}
+                          placeholder={t('purchaseOrders.fields.selectLocation', 'Select a location…')}
+                          value={rf?.location_id ?? ''}
+                          onValueChange={(value) => updateReceiveLine(line.po_line_id, { location_id: value })}
+                          options={locations.map((loc) => ({ value: loc.location_id, label: loc.name }))}
+                        />
                       </FormField>
-                    </div>
-                    <div className="w-24">
-                      <FormField label={t('purchaseOrders.columns.qty', 'Qty')}>
+                      <FormField
+                        label={t('purchaseOrders.columns.qty', 'Qty')}
+                        required
+                        error={Number(rf?.quantity) > 0 ? null : t('purchaseOrders.qtyRequired', 'Quantity must be greater than 0')}
+                      >
                         <NumericInput
-                        id={`receive-line-qty-${line.po_line_id}`}
-                        className="text-right tabular-nums"
-                        maxDecimals={0}
-                        min={1}
-                        value={textToNumber(rf?.quantity)}
-                        onChange={(value) => updateReceiveLine(line.po_line_id, { quantity: numberToText(value) })}
-                      />
+                          id={`receive-line-qty-${line.po_line_id}`}
+                          maxDecimals={0}
+                          min={1}
+                          value={textToNumber(rf?.quantity)}
+                          onChange={(value) => updateReceiveLine(line.po_line_id, { quantity: numberToText(value) })}
+                        />
                       </FormField>
-                    </div>
-                    <Button
-                      id={`receive-line-submit-${line.po_line_id}`}
-                      size="sm"
-                      disabled={receiving}
-                      onClick={() => receiveLine(line)}
-                    >
-                      {receiving ? t('purchaseOrders.actions.receiving', 'Receiving…') : t('purchaseOrders.actions.receive', 'Receive')}
-                    </Button>
-                  </div>
-                  {/* Serials only matter for serialized products — don't show the field (or its
-                      "required for serialized products" hedge) on consumables that have no serials. */}
-                  {isSerialized(line.service_id) && (
-                    <FormField label={t('purchaseOrders.fields.serialNumbers', 'Serial numbers (one per line)')}>
-                      <TextArea
-                      id={`receive-line-serials-${line.po_line_id}`}
-                      rows={2}
-                      value={rf?.serials ?? ''}
-                      onChange={(e) => updateReceiveLine(line.po_line_id, { serials: e.target.value })}
+                    </FormRow>
+                    {isSerialized(line.service_id) && (
+                      <FormField label={t('purchaseOrders.fields.serialNumbers', 'Serial numbers (one per line)')}>
+                        <TextArea
+                          id={`receive-line-serials-${line.po_line_id}`}
+                          rows={2}
+                          value={rf?.serials ?? ''}
+                          onChange={(e) => updateReceiveLine(line.po_line_id, { serials: e.target.value })}
+                        />
+                      </FormField>
+                    )}
+                    <FormActions
+                      id={`receive-line-actions-${line.po_line_id}`}
+                      mode="edit"
+                      saveId={`receive-line-submit-${line.po_line_id}`}
+                      saveLabel={t('purchaseOrders.actions.receive', 'Receive')}
+                      isSaving={receiving}
                     />
-                    </FormField>
-                  )}
+                  </Form>
                   {fullyReceived && (
                     <p className="text-xs text-gray-500">{t('purchaseOrders.lineFullyReceived', 'This line is fully received.')}</p>
                   )}
