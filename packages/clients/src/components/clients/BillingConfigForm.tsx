@@ -194,7 +194,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-            <div className="col-span-2">
+            <div className="md:col-span-2">
                 <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
                     {t('billingConfigForm.billingContactInformation', { defaultValue: 'Billing contact information' })}
                 </div>
@@ -275,6 +275,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                 <CustomSelect
                     id="client-invoice-template-select"
                     label={t('billingConfigForm.invoiceTemplate', { defaultValue: 'Invoice template' })}
+                    containerClassName="mb-0"
                     value={billingConfig.invoice_template_id || (defaultTemplate?.template_id || '')}
                     placeholder={!billingConfig.invoice_template_id && defaultTemplate 
                         ? t('billingConfigForm.usingDefaultTemplate', { defaultValue: 'Using default template: {{name}}', name: defaultTemplate.name })
@@ -288,6 +289,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
             <div className="space-y-field">
                 <CurrencyPicker
                     label={t('billingConfigForm.defaultCurrency', { defaultValue: 'Default currency' })}
+                    containerClassName="mb-0"
                     value={billingConfig.default_currency_code || 'USD'}
                     onValueChange={handleSelectChange('default_currency_code')}
                 />
@@ -297,6 +299,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                 <CustomSelect
                     id="client-payment-terms-select"
                     label={t('billingConfigForm.paymentTermsLabel', { defaultValue: 'Payment terms' })}
+                    containerClassName="mb-0"
                     value={billingConfig.payment_terms}
                     onValueChange={handleSelectChange('payment_terms')}
                     options={termsOptions}
@@ -306,6 +309,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
             <div className="space-y-field">
                 <CustomSelect
                     label={t('billingConfigForm.preferredPaymentMethod', { defaultValue: 'Preferred payment method' })}
+                    containerClassName="mb-0"
                     value={billingConfig.preferred_payment_method}
                     onValueChange={handleSelectChange('preferred_payment_method')}
                     options={methodOptions}
@@ -315,6 +319,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
             <div className="space-y-field">
                 <CustomSelect
                     label={t('billingConfigForm.invoiceDeliveryMethod', { defaultValue: 'Invoice delivery method' })}
+                    containerClassName="mb-0"
                     value={billingConfig.invoice_delivery_method}
                     onValueChange={handleSelectChange('invoice_delivery_method')}
                     options={deliveryMethodOptions}
@@ -326,6 +331,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                <CustomSelect
                    id="client-tax-region-select"
                    label={t('billingConfigForm.defaultTaxRegion', { defaultValue: 'Default tax region' })}
+                   containerClassName="mb-0"
                    value={billingConfig.region_code || ''}
                    placeholder={isLoadingTaxRegions ? t('billingConfigForm.loadingRegions', { defaultValue: 'Loading regions...' }) : t('billingConfigForm.selectTaxRegion', { defaultValue: 'Select tax region (optional)' })}
                    onValueChange={handleSelectChange('region_code')}

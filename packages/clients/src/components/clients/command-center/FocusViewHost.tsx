@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
 import { FocusViewNavigationContext, type FocusViewNavigation } from './FocusViewNavigation';
 
@@ -45,7 +46,8 @@ const RAIL_GROUP_ORDER = ['', 'service', 'money', 'installBase', 'records', 'mor
 /**
  * Full-height slide-over hosting a legacy client tab's content unchanged (D2),
  * with a view rail listing every registry tab — open anything, see everything,
- * and switch views in place.
+ * and switch views in place. A phone window has no room for both beside each
+ * other, so there the same list is a select above the view.
  */
 export default function FocusViewHost({ idPrefix, tabs, activeTabId, onSelectTab, onClose, t }: FocusViewHostProps) {
   const activeTab = activeTabId ? tabs.find((tab) => tab.id === activeTabId) ?? null : null;
@@ -72,6 +74,12 @@ export default function FocusViewHost({ idPrefix, tabs, activeTabId, onSelectTab
     }
   };
 
+  const viewOptions = groups.flatMap((group) => group.tabs.map((tab) => ({
+    value: tab.id,
+    label: typeof tab.label === 'string' ? tab.label : tab.id,
+    group: groupLabel(group.key) ?? undefined,
+  })));
+
   return (
     <Drawer
       id={`${idPrefix}-focus-drawer`}
@@ -83,11 +91,23 @@ export default function FocusViewHost({ idPrefix, tabs, activeTabId, onSelectTab
       {activeTab && (
         <div className="flex flex-col h-full min-w-0">
           <DrawerHeader title={activeTab.label} />
-          {/* Reaches the panel's right and bottom edge; the scroller below brings the padding back. */}
-          <div className="-mr-dialog-x -mb-dialog-y flex flex-1 min-h-0 min-w-0">
+          <div className="sm:hidden">
+            <SearchableSelect
+              id={`${idPrefix}-focus-view-select`}
+              label={t('clientCommandCenter.rail.label', { defaultValue: 'Client views' })}
+              containerClassName="mb-0"
+              options={viewOptions}
+              value={activeTab.id}
+              onChange={(tabId) => { if (tabId !== activeTab.id) onSelectTab(tabId); }}
+              dropdownMode="overlay"
+              maxListHeight="30rem"
+            />
+          </div>
+          {/* Reaches the panel's edges; the scroller below brings the padding back. */}
+          <div className="-mx-dialog-x sm:ml-0 -mb-dialog-y flex flex-1 min-h-0 min-w-0">
             <nav
               id={`${idPrefix}-focus-rail`}
-              className="w-44 shrink-0 border-r border-[rgb(var(--color-border-200))] overflow-y-auto py-tile-y pr-2"
+              className="hidden sm:block w-44 shrink-0 border-r border-[rgb(var(--color-border-200))] overflow-y-auto py-tile-y pr-2"
               aria-label={t('clientCommandCenter.rail.label', { defaultValue: 'Client views' })}
             >
               {groups.map((group) => (

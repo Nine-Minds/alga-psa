@@ -2075,7 +2075,7 @@ const Documents = ({
           </Alert>
         )}
         {!readOnly && <div className="flex justify-between items-center mb-field">
-          <div className="flex space-x-toolbar">
+          <div className="flex flex-wrap gap-toolbar">
             {allowBlockDocuments && (
             <CreateButton
               id={`${id}-new-document-btn`}

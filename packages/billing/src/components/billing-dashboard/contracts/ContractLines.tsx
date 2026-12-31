@@ -2308,7 +2308,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
                               {/* Fixed contract line - show info message */}
                               {line.contract_line_type === 'Fixed' && !services.some(service => service.service.item_kind === 'product' || service.typeConfig?.pricing_basis === 'unit' || service.configuration.configuration_type === 'Usage') && (
-                                <div className="col-span-2 space-y-head">
+                                <div className="md:col-span-2 space-y-head">
                                   <p className="text-sm text-muted-foreground">
                                     {t('contractLines.configuration.fixedInfo', {
                                       defaultValue: 'Fixed contract lines bill a flat recurring fee regardless of individual service rates.',
@@ -2330,7 +2330,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               )}
 
                               {editingLineId === line.contract_line_id && services.some(service => service.typeConfig?.pricing_basis === 'unit' || service.service.item_kind === 'product' || service.configuration.configuration_type === 'Usage') && (
-                                <div className="col-span-2">
+                                <div className="md:col-span-2">
                                   <Label htmlFor={`quantity-effective-${line.contract_line_id}`}>{t('contractLines.services.semanticsEffectiveFrom', {defaultValue: 'Service pricing and measurement changes effective from'})}</Label>
                                   <Input id={`quantity-effective-${line.contract_line_id}`} type="date" disabled={isSavingLine} value={effectiveBoundary} onChange={event => void handleEffectiveBoundaryChange(line.contract_line_id, event.target.value)} />
                                   <p className="text-sm text-muted-foreground">{t('contractLines.services.prospectiveSemanticsHelp', {defaultValue: 'Changes apply at this service-period boundary; earlier quantities, measurement and pricing are preserved. Changing the date reloads the applicable settings for review.'})}</p>
@@ -2338,7 +2338,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               )}
                               {/* Usage contract line - show info message */}
                               {line.contract_line_type === 'Usage' && (
-                                <div className="col-span-2">
+                                <div className="md:col-span-2">
                                   <p className="text-sm text-muted-foreground">
                                     {t('contractLines.configuration.usageInfo', {
                                       defaultValue: 'Usage-based contract lines are configured per service with unit rates.',
