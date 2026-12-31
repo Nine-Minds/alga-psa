@@ -115,7 +115,7 @@ function Register() {
     !hasStartedTyping ? null : met ? <CheckCircle className="h-4 w-4 text-green-500" /> : <XCircle className="h-4 w-4 text-destructive" />;
 
   return (
-    <div className="flex min-h-screen bg-[rgb(var(--color-border-50))]">
+    <div className="flex min-h-screen flex-col bg-[rgb(var(--color-border-50))] lg:flex-row">
 
     <Alert
         type={alertInfo.type}
@@ -125,7 +125,7 @@ function Register() {
         onClose={() => setIsAlertOpen(false)}
       />
 
-      <div className="absolute top-page-edge left-page-edge flex items-center">
+      <div className="flex items-center p-page-edge lg:absolute lg:left-0 lg:top-0">
         <Image
                 src="/images/avatar-purple-background.png"
                 alt="Pippa Wilkinson"
@@ -151,8 +151,8 @@ function Register() {
       </div>
 
       {/* Right side with sign up form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center">
-        <div className="max-w-md w-full space-y-block px-page-edge py-empty">
+      <div className="flex w-full flex-1 items-center justify-center lg:w-1/2 lg:flex-none">
+        <div className="max-w-md w-full space-y-block p-page-edge">
           <div>
             <h2 className="text-3xl font-extrabold text-[rgb(var(--color-text-900))] text-center">{t('register.title', 'Sign up')}</h2>
             <p className="mt-title text-sm text-[rgb(var(--color-text-600))] text-center">{t('register.subtitle', 'Start to use Alga MSP.')}</p>

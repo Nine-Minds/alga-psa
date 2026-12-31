@@ -209,7 +209,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
   const accentColor = branding?.primaryColor || '#6366F1';
 
   return (
-    <div className={typeof gradientStyle === 'string' ? `min-h-screen ${gradientStyle}` : 'min-h-screen'}
+    <div className={typeof gradientStyle === 'string' ? `flex min-h-screen flex-col ${gradientStyle}` : 'flex min-h-screen flex-col'}
          style={typeof gradientStyle === 'object' ? gradientStyle : undefined}>
       <TwoFactorInput
         isOpen={isOpen2FA}
@@ -225,8 +225,8 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
         onClose={() => setIsAlertOpen(false)}
       />
 
-      {/* Header */}
-      <div className="absolute top-0 left-0 right-0 p-page-edge flex justify-between items-center">
+      {/* Header: over the page beside the features, in a row of its own where the card takes the whole width */}
+      <div className="flex items-center justify-between p-page-edge lg:absolute lg:inset-x-0 lg:top-0">
         <div className="flex items-center">
           {branding?.logoUrl && branding?.logoDarkUrl ? (
             <>
@@ -272,7 +272,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
         </div>
       </div>
 
-      <div className="flex min-h-screen">
+      <div className="flex flex-1">
         {/* Left side with features */}
         <div className="hidden lg:flex lg:w-1/2 p-page-edge flex-col justify-center items-center">
           <div className="max-w-lg">
@@ -340,7 +340,7 @@ export default function ClientPortalSignIn({ branding, portalDomain, tenantSlug:
         </div>
 
         {/* Right side with login form */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center px-page-edge py-empty">
+        <div className="w-full lg:w-1/2 flex items-center justify-center p-page-edge">
           <Card className="max-w-md w-full bg-card shadow-xl dark:border dark:border-border-200">
             <CardHeader className="space-y-title">
               <CardTitle className="text-2xl font-bold text-center">

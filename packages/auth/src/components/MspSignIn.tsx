@@ -107,7 +107,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
   };
 
   return (
-    <div className="min-h-screen auth-page-surface">
+    <div className="flex min-h-screen flex-col auth-page-surface">
       <TwoFactorInput
         isOpen={isOpen2FA}
         onClose={() => setIsOpen2FA(false)}
@@ -122,8 +122,8 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
         onClose={() => setIsAlertOpen(false)}
       />
 
-      {/* Header */}
-      <div className="absolute top-0 left-0 right-0 p-page-edge flex justify-between items-center">
+      {/* Header: over the page beside the features, in a row of its own where the card takes the whole width */}
+      <div className="flex items-center justify-between p-page-edge lg:absolute lg:inset-x-0 lg:top-0">
         <a
           href="https://www.nineminds.com"
           target="_blank"
@@ -143,7 +143,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
         </a>
       </div>
 
-      <div className="flex min-h-screen">
+      <div className="flex flex-1">
         {/* Left side with features */}
         <div className="hidden lg:flex lg:w-1/2 p-page-edge flex-col justify-center items-center">
           <div className="max-w-lg">
@@ -203,7 +203,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
         </div>
 
         {/* Right side with login form */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center px-page-edge py-empty">
+        <div className="w-full lg:w-1/2 flex items-center justify-center p-page-edge">
           <Card className="max-w-md w-full bg-card/95 backdrop-blur dark:bg-card dark:backdrop-blur-none dark:border dark:border-border-200">
             <CardHeader className="space-y-title">
               <CardTitle className="text-2xl font-bold text-center">
