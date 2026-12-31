@@ -86,7 +86,8 @@ export async function markTaxProviderDocumentPending(
     taxable_amount: null,
     tax_amount: null,
     calculated_at: null,
-    updated_at: knex.fn.now(),
+    // Bound, not now(): Citus rejects non-IMMUTABLE functions in DO UPDATE SET on distributed tables.
+    updated_at: new Date(),
   };
   const [row] = await tenantDb(knex, tenant)
     .table(TABLE)
