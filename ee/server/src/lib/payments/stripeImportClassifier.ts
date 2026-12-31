@@ -134,6 +134,7 @@ export type RowReason =
   | 'duplicate-profile-in-input'
   | 'duplicate-profile-name-in-input'
   | 'customer-claimed-by-other'
+  | 'customer-import-in-progress'
   | 'customer-metadata-owned-by-other'
   | 'profile-mapped-to-other-customer'
   | 'client-name-required'
