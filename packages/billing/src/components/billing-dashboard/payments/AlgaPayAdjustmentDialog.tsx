@@ -10,19 +10,16 @@ import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import {
   type quoteAlgaPayAdjustmentAction,
   type submitAlgaPayAdjustmentAction,
-  discoverAlgaPayInvoiceAdjustmentsAction,
-  discoverAlgaPayCollectionsAdjustmentsAction,
 } from '../../../actions/algapayAdjustmentActions';
 import { adjustmentSubmissionInput } from '../../../services/algapay/adjustmentActionInput';
 import { AlgaPayAdjustmentEditor, type ReviewedAdjustment } from './AlgaPayAdjustmentEditor';
 import { AlgaPayAdjustmentReceipt, ReceiptRefreshWarning, type AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
-import { useAdjustmentAdmissionClosed, type AdjustmentAdmission } from './algaPayAdjustmentAdmission';
+import {
+  useAdjustmentEligibility, type AdjustmentAdmission, type AdjustmentDiscovery, type DiscoveryFailure,
+} from './algaPayAdjustmentAdmission';
 import { useAdjustmentReceipts, type AdjustmentReceipts } from './algaPayAdjustmentReceipts';
 import { formatAlgaPayTimestamp, resolveAlgaPayActionError } from './algaPayFormatting';
 
-export type AdjustmentDiscovery = Extract<
-  Awaited<ReturnType<typeof discoverAlgaPayInvoiceAdjustmentsAction>>, { kind: 'settlements' }
->;
 export type AdjustmentSettlement = AdjustmentDiscovery['settlements'][number];
 export type AdjustmentQuoteResult = Extract<
   Awaited<ReturnType<typeof quoteAlgaPayAdjustmentAction>>, { kind: 'quoted' }
@@ -42,14 +39,6 @@ function sameSettlement(left: SettlementSource, right: SettlementSource) {
 type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
 type StoredSubmission = { payload: Submission; currency: string; repaymentDue?: number };
 type Reservation = Extract<Awaited<ReturnType<typeof submitAlgaPayAdjustmentAction>>, { kind: 'reserved' }>;
-
-export type DiscoveryFailure = 'disabled' | 'permissionDenied' | 'sourceUnavailable' | 'previewUnavailable';
-
-export function discoverAdjustmentSettlements(invoiceId: string, transactionReference?: string) {
-  return transactionReference
-    ? discoverAlgaPayCollectionsAdjustmentsAction({ invoiceId, transactionReference })
-    : discoverAlgaPayInvoiceAdjustmentsAction({ invoiceId });
-}
 
 const namespace = 'payments.adjustments';
 
@@ -136,65 +125,58 @@ function AdjustmentDialogSession({
 }: SessionProps) {
   const { t } = useTranslation('msp/billing');
   const label = (key: string) => t(`${namespace}.${key}`);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(() => initialDiscovery.settlements.find(
+    item => activeSubmissionKey(storageKey(initialDiscovery.actorId, item)),
+  ) ?? initialDiscovery.settlements[0]);
   const [selectionBlocked, setSelectionBlocked] = useState(false);
   const [switchFailure, setSwitchFailure] = useState<DiscoveryFailure>();
   const switchRequest = useRef<AbortController>(null);
-  const admissionClosed = useAdjustmentAdmissionClosed(admission);
+  const eligibility = useAdjustmentEligibility(admission);
+  const { closed: admissionClosed, checking: checkingEligibility } = eligibility;
   useLayoutEffect(() => {
     if (admissionClosed) switchRequest.current?.abort();
   }, [admissionClosed]);
-  const parentRevision = useRef(eligibilityRefresh);
-  useLayoutEffect(() => { parentRevision.current = eligibilityRefresh; }, [eligibilityRefresh]);
-  useLayoutEffect(() => () => switchRequest.current?.abort(), [initialDiscovery, transactionReference]);
+  useLayoutEffect(() => () => switchRequest.current?.abort(), []);
+
+  const currentDiscovery = eligibility.discovery?.actorId === initialDiscovery.actorId ? eligibility.discovery : undefined;
+  const discovery = currentDiscovery ?? initialDiscovery;
+  const authorizedSettlements = currentDiscovery?.settlements ?? [];
 
   const [snapshot, setSnapshot] = useState<{
-    initial: AdjustmentDiscovery;
     discovery: AdjustmentDiscovery;
     settlements: AdjustmentSettlement[];
-    quotedKey?: string;
+    quotedKey: string;
   }>();
-  const current = snapshot?.initial === initialDiscovery ? snapshot : undefined;
-  const discovery = current?.discovery ?? initialDiscovery;
-  const settlements = current?.settlements ?? discovery.settlements;
-  const keyFor = (settlement: AdjustmentSettlement) => storageKey(discovery.actorId, settlement);
-  const settlement = settlements.find(item => keyFor(item) === selected)
-    ?? settlements.find(item => activeSubmissionKey(keyFor(item)))
-    ?? settlements[0];
-  if (!settlement) return null;
-
-  const selectedKey = keyFor(settlement);
-  const needsDiscovery = current?.quotedKey !== undefined && current.quotedKey !== selectedKey;
+  if (!selected) return null;
+  const current = snapshot?.discovery === discovery ? snapshot : undefined;
+  const settlements = current?.settlements ?? authorizedSettlements;
+  const keyFor = (settlement: AdjustmentSettlement) => storageKey(initialDiscovery.actorId, settlement);
+  const selectedKey = keyFor(selected);
+  const freshSettlement = settlements.find(item => sameSettlement(item.source, selected.source));
+  // Keep the open allocation's receipt scope even if discovery stops offering it.
+  const settlement = freshSettlement ?? selected;
+  const options = freshSettlement ? settlements
+    : [...settlements.filter(item => keyFor(item) !== selectedKey), selected];
+  const discoveryFailure = eligibility.failure ?? (!freshSettlement ? 'sourceUnavailable' : undefined);
+  const needsDiscovery = current !== undefined && current.quotedKey !== selectedKey;
 
   async function refreshDiscovery(target: AdjustmentSettlement, signal: AbortSignal): Promise<DiscoveryFailure | undefined> {
-    if (admission.isClosed()) return 'disabled';
-    const result = await discoverAdjustmentSettlements(target.source.invoiceId, transactionReference);
-    if (signal.aborted) return;
-    if (parentRevision.current !== eligibilityRefresh) return 'previewUnavailable';
-    if (admission.isClosed()) return 'disabled';
-    if (!('kind' in result) || result.kind !== 'settlements') {
-      const reason = getActionErrorMessageKey(result);
-      if (reason === `msp/billing:${namespace}.disabled`) {
-        admission.close();
-        return 'disabled';
-      }
-      if (reason === `msp/billing:${namespace}.permissionDenied`) return 'permissionDenied';
-      return 'sourceUnavailable';
-    }
-    if (result.actorId !== discovery.actorId || !result.settlements.some(item => sameSettlement(item.source, target.source))) {
-      return 'sourceUnavailable';
-    }
-    setSnapshot({ initial: initialDiscovery, discovery: result, settlements: result.settlements });
+    const failure = await admission.refresh(signal);
+    if (failure) return failure;
+    const result = admission.getEligibility().discovery;
+    if (result?.actorId !== initialDiscovery.actorId
+      || !result.settlements.some(item => sameSettlement(item.source, target.source))) return 'sourceUnavailable';
   }
 
   function selectAllocation(key: string) {
     if (admission.isClosed()) return;
-    setSelected(key);
+    const target = options.find(item => keyFor(item) === key);
+    if (!target) return;
+    setSelected(target);
     switchRequest.current?.abort();
     setSwitchFailure(undefined);
     // Only the quoted settlement has current payment-specific eligibility.
-    const target = settlements.find(item => keyFor(item) === key);
-    if (!target || current?.quotedKey === undefined || current.quotedKey === key) return;
+    if (!current || current.quotedKey === key) return;
 
     const controller = new AbortController();
     switchRequest.current = controller;
@@ -206,7 +188,9 @@ function AdjustmentDialogSession({
   }
 
   function applyQuote({ quote, choices }: AdjustmentQuoteResult) {
-    if (admission.isClosed() || !sameSettlement(quote.source, settlement.source)) return false;
+    const latest = admission.getEligibility();
+    if (latest.closed || latest.checking || latest.failure || latest.discovery !== discovery
+      || !sameSettlement(quote.source, settlement.source)) return false;
     const limits = new Map(quote.lineLimits.map(line => [line.lineId, line]));
     const refreshed = settlements.map(item => {
       if (!sameInvoiceScope(item.source, quote.source)) return item;
@@ -215,8 +199,8 @@ function AdjustmentDialogSession({
         ? { ...item, choices, lineLimits }
         : { ...item, lineLimits };
     });
-    setSelected(selectedKey);
-    setSnapshot({ initial: initialDiscovery, discovery, settlements: refreshed, quotedKey: selectedKey });
+    setSelected(settlement);
+    setSnapshot({ discovery, settlements: refreshed, quotedKey: selectedKey });
     return true;
   }
 
@@ -228,14 +212,14 @@ function AdjustmentDialogSession({
           client: discovery.clientName,
         })}
       </DialogDescription>
-      {settlements.length > 1 && (
+      {options.length > 1 && (
         <CustomSelect
           id={`adjustment-allocation-${id}`}
           label={label('allocation')}
           value={selectedKey}
           disabled={selectionBlocked || admissionClosed}
           onValueChange={selectAllocation}
-          options={settlements.map((item, index) => {
+          options={options.map((item, index) => {
             const allocation = t(`${namespace}.allocationOption`, {
               number: index + 1,
               date: formatAlgaPayTimestamp(item.settledAt, locale) ?? '—',
@@ -268,6 +252,8 @@ function AdjustmentDialogSession({
           slot={selectedKey}
           settlement={settlement}
           discovered={discovery}
+          checkingEligibility={checkingEligibility}
+          discoveryFailure={discoveryFailure}
           locale={locale}
           eligibilityRefresh={eligibilityRefresh}
           receipts={receipts}
@@ -277,7 +263,7 @@ function AdjustmentDialogSession({
           onQuote={applyQuote}
           onRefreshDiscovery={async signal => {
             if (admission.isClosed()) return 'disabled';
-            setSelected(selectedKey);
+            setSelected(settlement);
             setSelectionBlocked(true);
             const failure = await refreshDiscovery(settlement, signal);
             if (!signal.aborted && !failure && !admission.isClosed()) setSelectionBlocked(false);
@@ -291,13 +277,15 @@ function AdjustmentDialogSession({
 
 function AdjustmentAllocation({
   id, slot, settlement, discovered, locale, eligibilityRefresh, onReserved, onQuote, onRefreshDiscovery, receipts,
-  admissionClosed, admission,
+  admissionClosed, admission, checkingEligibility, discoveryFailure,
 }: {
   id: string;
   slot: string;
   eligibilityRefresh?: unknown;
   discovered: AdjustmentDiscovery;
   admissionClosed: boolean;
+  checkingEligibility: boolean;
+  discoveryFailure?: DiscoveryFailure;
   admission: AdjustmentAdmission;
   onQuote: (result: AdjustmentQuoteResult) => boolean;
   onRefreshDiscovery: (signal: AbortSignal) => Promise<DiscoveryFailure | undefined>;
@@ -416,8 +404,24 @@ function AdjustmentAllocation({
     }
   }
 
+  function submissionIssue(payload: ReviewedAdjustment) {
+    const latest = admission.getEligibility();
+    if (latest.closed) return `${namespace}.disabled`;
+    if (latest.checking) return `${namespace}.checkingEligibility`;
+    if (latest.failure) return `${namespace}.${latest.failure}`;
+    const target = latest.discovery?.actorId === discovered.actorId
+      && latest.discovery.settlements.find(item => sameSettlement(item.source, settlement.source));
+    if (!target) return `${namespace}.sourceUnavailable`;
+
+    const choices = latest.discovery === discovered ? settlement.choices : target.choices;
+    const choice = choices.find(item => item.mode === payload.mode);
+    if (!choice) return `${namespace}.requestPermission`;
+    if (choice.unavailableMessageKey) return choice.unavailableMessageKey;
+    if (payload.gross > choice.maximumGross) return `${namespace}.capacityExceeded`;
+  }
+
   async function send(payload: Submission, retry: boolean) {
-    if (inFlight.current || admission.isClosed()) return;
+    if (inFlight.current || submissionIssue(payload)) return;
     inFlight.current = true;
     setBusy(true);
     setMessage(undefined);
@@ -425,7 +429,9 @@ function AdjustmentAllocation({
     const signal = lifetime.current?.signal;
     try {
       if (retry && await checkReceipt(key, true) !== 'denied') return;
-      if (!signal || signal.aborted || admission.isClosed()) return;
+      // A denied lookup may mean the original request is still unrecorded.
+      // Only current discovery can establish whether this payload may be retried.
+      if (!signal || signal.aborted || submissionIssue(payload)) return;
       const outcome = await receipts.submit(payload, matchesSettlement, onAccepted(key));
       if (outcome.kind === 'superseded') return;
       if (outcome.kind === 'rejected' && getActionErrorMessageKey(outcome.result) === `msp/billing:${namespace}.disabled`) {
@@ -462,7 +468,7 @@ function AdjustmentAllocation({
   }
 
   function confirm(reviewed: ReviewedAdjustment, projectedAmountDue: number) {
-    if (inFlight.current || admission.isClosed() || (recovery && recovery.phase !== 'ready')) return;
+    if (inFlight.current || submissionIssue(reviewed) || (recovery && recovery.phase !== 'ready')) return;
     const previousKey = activeSubmissionKey(slot);
     if (previousKey && (!recovery || previousKey !== submissionKey)) {
       setRecovery(undefined);
@@ -497,7 +503,9 @@ function AdjustmentAllocation({
     void send(payload, Boolean(recoveryKey));
   }
 
-  const retry = !admissionClosed && submissionKey && !receiptId && !receiptDenied && !reservation && !recovery ? getRetry() : undefined;
+  const saved = submissionKey && !receiptId && !receiptDenied && !reservation ? getRetry() : undefined;
+  const savedIssue = saved && submissionIssue(saved.payload);
+  const retry = saved && !savedIssue && !recovery ? saved : undefined;
   const repaymentRetry = retry?.payload.mode === 'repayment';
   const retryHeading = `retry-request-${id}`;
   const retryDetails = `retry-details-${id}`;
@@ -505,7 +513,10 @@ function AdjustmentAllocation({
   const label = (key: string) => t(`${namespace}.${key}`);
   const money = (minor: number, currency = settlement.source.currency) => formatExactCurrencyFromMinorUnits(minor, currency, locale);
 
-  const visibleMessage = admissionClosed && !receipt ? label('disabled') : !checkingReceipt ? message : undefined;
+  const savedRemedy = saved && savedIssue && showReceipt && !admissionClosed && !checkingEligibility && !checkingReceipt
+    ? `${label(`mode.${saved.payload.mode}`)} · ${t(savedIssue)}` : undefined;
+  const visibleMessage = admissionClosed && !receipt ? label('disabled')
+    : !checkingReceipt ? [message, savedRemedy].filter(Boolean).join(' ') : undefined;
   const accessLost = receiptDenied || Boolean(submissionKey && receipts.isRevoked(submissionKey));
   if (accessLost) return <p role="alert">{label('permissionDenied')}</p>;
 
@@ -524,6 +535,7 @@ function AdjustmentAllocation({
       {!admissionClosed && !showReceipt && (!recovery || recovery.phase === 'ready') && (
         <AlgaPayAdjustmentEditor id={id} settlement={settlement} locale={locale} restore={recovery?.restore}
           discovered={discovered} eligibilityRefresh={eligibilityRefresh} onQuote={onQuote}
+          checkingEligibility={checkingEligibility} discoveryFailure={discoveryFailure}
           onRefreshDiscovery={onRefreshDiscovery} onAdmissionClosed={admission.close} onConfirm={confirm} />
       )}
       <section className="space-y-3">
@@ -554,6 +566,7 @@ function AdjustmentAllocation({
         {receipt && receiptRefreshMissed && !actionsBusy && <ReceiptRefreshWarning receipt={receipt} />}
         {!receipt && receiptRefreshMissed && !actionsBusy && !visibleMessage
           && <p role="alert">{label('receiptRefreshFailed')}</p>}
+        {showReceipt && !admissionClosed && checkingEligibility && <p role="status">{label('checkingEligibility')}</p>}
         {retry && !checkingReceipt && (
           <section aria-labelledby={retryHeading} className="space-y-2 rounded border p-3">
             <h4 id={retryHeading} className="font-semibold">{label('retryRequest')}</h4>
@@ -576,20 +589,20 @@ function AdjustmentAllocation({
             )}
           </section>
         )}
-        {submissionKey && showReceipt && <div className="flex flex-wrap gap-2">
+        {submissionKey && (showReceipt || savedIssue) && <div className="flex flex-wrap gap-2">
           <Button id={`refresh-adjustment-${id}`} variant="outline" disabled={actionsBusy} onClick={async () => {
             const result = await checkReceipt(submissionKey);
             setDraftLookupMissed(result === 'unavailable' || result === 'denied');
           }}>
             {label('refreshReceipt')}
           </Button>
-          {!admissionClosed && !receipt && !reservation && (!retry || message || draftLookupMissed) && (
-            <Button id={`recover-draft-${id}`} disabled={actionsBusy} onClick={async () => {
+          {showReceipt && !admissionClosed && !receipt && !reservation && (!retry || message || draftLookupMissed) && (
+            <Button id={`recover-draft-${id}`} disabled={actionsBusy || checkingEligibility} onClick={async () => {
               if (inFlight.current || admission.isClosed()) return;
               inFlight.current = true;
               setMessage(undefined);
               try {
-                await refreshRecovery(recovery?.restore ?? retry?.payload);
+                await refreshRecovery(recovery?.restore ?? saved?.payload);
               } finally {
                 inFlight.current = false;
               }
@@ -603,7 +616,7 @@ function AdjustmentAllocation({
             {label(repaymentRetry ? 'retryRepayment' : 'retrySubmission')}
           </Button>}
           {!admissionClosed && receipt?.outcome === 'complete' && (
-            <Button id={`new-adjustment-${id}`} variant="outline" disabled={actionsBusy} onClick={async () => {
+            <Button id={`new-adjustment-${id}`} variant="outline" disabled={actionsBusy || checkingEligibility} onClick={async () => {
               if (inFlight.current || admission.isClosed()) return;
               inFlight.current = true;
               setBusy(true);

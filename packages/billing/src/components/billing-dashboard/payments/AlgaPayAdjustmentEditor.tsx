@@ -12,7 +12,8 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { quoteAlgaPayAdjustmentAction, type submitAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
 import type { AdjustmentLineSelection } from '../../../lib/invoiceAdjustmentAllocation';
-import type { AdjustmentDiscovery, AdjustmentQuoteResult, AdjustmentSettlement, DiscoveryFailure } from './AlgaPayAdjustmentDialog';
+import type { AdjustmentQuoteResult, AdjustmentSettlement } from './AlgaPayAdjustmentDialog';
+import type { AdjustmentDiscovery, DiscoveryFailure } from './algaPayAdjustmentAdmission';
 import { resolveAlgaPayActionError } from './algaPayFormatting';
 
 type Submission = Parameters<typeof submitAlgaPayAdjustmentAction>[0];
@@ -37,6 +38,8 @@ interface Props {
   locale: string;
   restore?: ReviewedAdjustment;
   eligibilityRefresh?: unknown;
+  checkingEligibility: boolean;
+  discoveryFailure?: DiscoveryFailure;
   discovered: AdjustmentDiscovery;
   onQuote: (result: AdjustmentQuoteResult) => boolean;
   onRefreshDiscovery: (signal: AbortSignal) => Promise<DiscoveryFailure | undefined>;
@@ -44,7 +47,7 @@ interface Props {
   onConfirm: (reviewed: ReviewedAdjustment, projectedAmountDue: number) => void;
 }
 
-export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, restore, eligibilityRefresh, onQuote, onRefreshDiscovery, onAdmissionClosed, onConfirm }: Props) {
+export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, restore, eligibilityRefresh, checkingEligibility, discoveryFailure, onQuote, onRefreshDiscovery, onAdmissionClosed, onConfirm }: Props) {
   const { t } = useTranslation('msp/billing');
   const label = (key: string) => t(`${namespace}.${key}`);
   const { currency, invoiceId, paymentId, allocationId, connectionId } = settlement.source;
@@ -197,14 +200,14 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
     if (parentRevision.current !== eligibilityRefresh) {
       parentRevision.current = eligibilityRefresh;
       setError(undefined);
-      void refreshEligibility();
+      setRefreshState(undefined);
+      setReview(undefined);
+      setLoading(false);
     }
     return () => {
       discoveryRequest.current?.abort();
       version.current++;
     };
-    // The parent refresh invalidates any earlier quote or discovery for this editor.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eligibilityRefresh]);
 
   useLayoutEffect(() => {
@@ -215,7 +218,7 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
   }, [discovered]);
 
   async function preview() {
-    if (refreshState) return;
+    if (refreshState || checkingEligibility || discoveryFailure) return;
     const requestVersion = ++version.current;
     setReview(undefined);
     setError(undefined);
@@ -289,11 +292,13 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
     };
   }
 
-  if (refreshState === 'checking') return <p role="status">{label('checkingEligibility')}</p>;
-  if (refreshState === 'failed') {
+  if (checkingEligibility || refreshState === 'checking') return <p role="status">{label('checkingEligibility')}</p>;
+  if (discoveryFailure || refreshState === 'failed') {
     return (
       <div className="space-y-2">
-        <p role="alert" className="text-destructive">{error}</p>
+        <p role="alert" className="text-destructive">
+          {discoveryFailure ? label(discoveryFailure === 'previewUnavailable' ? 'discoveryFailed' : discoveryFailure) : error}
+        </p>
         <Button id={`retry-adjustment-editor-discovery-${id}`} variant="outline"
           onClick={() => { setError(undefined); void refreshEligibility(); }}>
           {label('retryDiscovery')}
@@ -379,7 +384,9 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
           </Button>
         </>
       )}
-      {error && <p role="alert" className="text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-destructive">
+          {discoveryFailure ? label(discoveryFailure === 'previewUnavailable' ? 'discoveryFailed' : discoveryFailure) : error}
+        </p>}
       <div role="status" aria-live="polite">{loading && label('loadingPreview')}</div>
       {review && (
         <section className="space-y-3 rounded border p-3">

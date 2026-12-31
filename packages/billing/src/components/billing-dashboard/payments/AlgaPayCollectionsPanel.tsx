@@ -25,8 +25,8 @@ import {
   isAlgaPayActionFailure,
   resolveAlgaPayActionError,
 } from './algaPayFormatting';
-import { AlgaPayAdjustmentDialog, type AdjustmentDiscovery } from './AlgaPayAdjustmentDialog';
-import type { AdjustmentAdmission } from './algaPayAdjustmentAdmission';
+import { AlgaPayAdjustmentDialog } from './AlgaPayAdjustmentDialog';
+import type { AdjustmentAdmission, AdjustmentDiscovery } from './algaPayAdjustmentAdmission';
 import type { AdjustmentReceipts } from './algaPayAdjustmentReceipts';
 import { AlgaPayPaymentRefreshError } from './AlgaPayPaymentRefreshError';
 import { AlgaPayAdjustmentEntry } from './AlgaPayAdjustmentEntry';

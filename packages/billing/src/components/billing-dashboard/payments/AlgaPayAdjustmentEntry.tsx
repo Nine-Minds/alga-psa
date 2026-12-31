@@ -5,11 +5,12 @@ import { formatExactCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
-import { createAdjustmentAdmission, useAdjustmentAdmissionClosed, type AdjustmentAdmission } from './algaPayAdjustmentAdmission';
+import {
+  createAdjustmentAdmission, useAdjustmentEligibility, type AdjustmentAdmission, type AdjustmentDiscovery,
+} from './algaPayAdjustmentAdmission';
 import { createAdjustmentReceipts, useAdjustmentReceipts, type AdjustmentReceipts } from './algaPayAdjustmentReceipts';
 import {
-  AlgaPayAdjustmentDialog, discoverAdjustmentSettlements, savedAdjustmentKeys, type AdjustmentDiscovery,
+  AlgaPayAdjustmentDialog, savedAdjustmentKeys,
 } from './AlgaPayAdjustmentDialog';
 import { AlgaPayAdjustmentReceipt, ReceiptRefreshWarning, type AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
 import { formatAlgaPayTimestamp } from './algaPayFormatting';
@@ -25,8 +26,6 @@ interface Props {
   eligibilityRefresh?: unknown;
 }
 
-type DiscoveryState = AdjustmentDiscovery | 'unavailable' | 'failed';
-
 export function AlgaPayAdjustmentEntry(props: Props) {
   if (!props.enabled) return props.legacy;
   return <AdjustmentEntry key={JSON.stringify([props.invoiceId, props.transactionReference])} {...props} />;
@@ -37,54 +36,38 @@ function AdjustmentEntry({
 }: Props) {
   const { t } = useTranslation('msp/billing');
   const id = useId();
-  const [discovery, setDiscovery] = useState<DiscoveryState>();
-  const [wasOffered, setWasOffered] = useState(false);
-  const [checkingDiscovery, setCheckingDiscovery] = useState(false);
+  const wasOffered = useRef(false);
   const [store] = useState(() => createAdjustmentReceipts(invoiceId, transactionReference));
   const { entries: receipts, failedKeys } = useAdjustmentReceipts(store);
   useLayoutEffect(() => store.activate(), [store]);
   const [retryingReceipts, setRetryingReceipts] = useState(false);
   const [openedDiscovery, setOpenedDiscovery] = useState<AdjustmentDiscovery>();
-  const discoveryVersion = useRef(0);
-  const [admission] = useState(createAdjustmentAdmission);
-  const admissionClosed = useAdjustmentAdmissionClosed(admission);
+  const [admission] = useState(() => createAdjustmentAdmission(invoiceId, transactionReference));
+  const { closed: admissionClosed, checking: checkingDiscovery, discovery, failure } = useAdjustmentEligibility(admission);
+  const discoveryFailed = failure === 'previewUnavailable' || failure === 'sourceUnavailable';
+  const canOpen = !failure && Boolean(discovery?.settlements.length);
+  const discoveryLifetime = useRef<AbortController>(null);
   const receiptVersion = useRef(0);
 
-  useLayoutEffect(() => () => { discoveryVersion.current++; }, [eligibilityRefresh]);
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    discoveryLifetime.current = controller;
+    void admission.refresh(controller.signal);
+    return () => controller.abort();
+  }, [admission, eligibilityRefresh]);
   useLayoutEffect(() => () => { receiptVersion.current++; }, []);
+  useLayoutEffect(() => {
+    if (canOpen) wasOffered.current = true;
+  }, [canOpen]);
 
   async function refreshDiscovery(openAfter?: (result: AdjustmentDiscovery) => void) {
-    if (admission.isClosed()) return;
-    const version = ++discoveryVersion.current;
-    setCheckingDiscovery(true);
-    try {
-      const result = await discoverAdjustmentSettlements(invoiceId, transactionReference);
-      if (discoveryVersion.current !== version || admission.isClosed()) return;
-      const messageKey = getActionErrorMessageKey(result);
-      if ('kind' in result && result.kind === 'settlements' && result.settlements.length) {
-        setDiscovery(result);
-        setWasOffered(true);
-        openAfter?.(result);
-      } else if (messageKey === 'msp/billing:payments.adjustments.disabled') {
-        admission.close();
-      } else if (messageKey === 'msp/billing:payments.adjustments.sourceUnavailable') {
-        setDiscovery('failed');
-      } else {
-        setDiscovery('unavailable');
-      }
-    } catch {
-      if (discoveryVersion.current === version && !admission.isClosed()) setDiscovery('failed');
-    } finally {
-      if (discoveryVersion.current === version) setCheckingDiscovery(false);
-    }
+    const signal = discoveryLifetime.current?.signal;
+    if (!signal || admission.getEligibility().checking) return;
+    const failure = await admission.refresh(signal);
+    const current = admission.getEligibility();
+    if (!failure && !signal.aborted && !current.closed && !current.checking && !current.failure
+      && current.discovery?.settlements.length) openAfter?.(current.discovery);
   }
-
-  useEffect(() => {
-    // Opening always performs its own check. Avoid replacing the open dialog's
-    // recovery state when its parent refreshes after a reservation.
-    if (!openedDiscovery) void refreshDiscovery();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eligibilityRefresh]);
 
   useEffect(() => {
     ++receiptVersion.current;
@@ -104,9 +87,9 @@ function AdjustmentEntry({
     <>
       {admissionClosed && legacy}
       {!admissionClosed && checkingDiscovery && <p role="status" className="text-sm">{t('payments.adjustments.checkingEligibility')}</p>}
-      {!admissionClosed && (discovery === 'failed' || (discovery === 'unavailable' && wasOffered)) && (
+      {!admissionClosed && (discoveryFailed || (!canOpen && wasOffered.current)) && (
         <div className="space-y-1">
-          {discovery === 'failed' && !checkingDiscovery
+          {discoveryFailed && !checkingDiscovery
             && <p role="alert" className="text-sm">{t('payments.adjustments.discoveryFailed')}</p>}
           <Button id={`retry-adjustment-discovery-${id}`} variant="outline" size="sm" disabled={checkingDiscovery}
             onClick={() => void refreshDiscovery()}>
@@ -114,7 +97,7 @@ function AdjustmentEntry({
           </Button>
         </div>
       )}
-      {!admissionClosed && typeof discovery === 'object' && (
+      {!admissionClosed && canOpen && (
         <Button id={`algapay-adjustment-open-${id}`} variant="outline" size="sm" aria-disabled={checkingDiscovery}
           onClick={() => {
             if (!checkingDiscovery) {
