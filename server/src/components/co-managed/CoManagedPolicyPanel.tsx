@@ -69,15 +69,15 @@ export default function CoManagedPolicyPanel({ relationshipId, onChanged, refres
     name: (a.kind === 'user' ? loaded.names.users : loaded.names.teams)[a.principalId] ?? '' })) : [];
 
   const grantColumns: ColumnDefinition<GrantRow>[] = [
-    { title: t('coManaged.policy.resource', { defaultValue: 'Shared' }), dataIndex: 'name', sortable: false,
+    { title: t('coManaged.policy.resource', { defaultValue: 'Shared' }), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_v, row) => `${row.name} (${row.kind === 'board' ? t('coManaged.policy.board', { defaultValue: 'board' }) : t('coManaged.policy.project', { defaultValue: 'project' })})` },
-    { title: t('coManaged.policy.access', { defaultValue: 'Access' }), dataIndex: 'canCollaborate', sortable: false,
+    { title: t('coManaged.policy.access', { defaultValue: 'Access' }), dataIndex: 'canCollaborate', kind: 'status', sortable: false,
       render: (_v, row) => row.canCollaborate ? t('coManaged.policy.collaborate', { defaultValue: 'Collaborate' }) : t('coManaged.policy.viewOnly', { defaultValue: 'View only' }) },
   ];
   const assignmentColumns: ColumnDefinition<AssignmentRow>[] = [
-    { title: t('coManaged.policy.assignee', { defaultValue: 'Assigned' }), dataIndex: 'name', sortable: false,
+    { title: t('coManaged.policy.assignee', { defaultValue: 'Assigned' }), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_v, row) => `${row.name} (${row.kind === 'user' ? t('coManaged.policy.user', { defaultValue: 'user' }) : t('coManaged.policy.team', { defaultValue: 'team' })})` },
-    { title: t('coManaged.policy.role', { defaultValue: 'Role' }), dataIndex: 'role', sortable: false,
+    { title: t('coManaged.policy.role', { defaultValue: 'Role' }), dataIndex: 'role', kind: 'status', sortable: false,
       render: (_v, row) => row.role === 'technician' ? t('coManaged.policy.technician', { defaultValue: 'Technician' }) : t('coManaged.policy.viewer', { defaultValue: 'Viewer' }) },
   ];
 
@@ -94,7 +94,7 @@ export default function CoManagedPolicyPanel({ relationshipId, onChanged, refres
     {t('coManaged.policy.loadError', { defaultValue: 'Could not load the effective access for this customer.' })}</AlertDescription></Alert>;
   if (!loaded) return <p role="status" id="co-managed-policy-loading">{t('coManaged.loading')}</p>;
 
-  return <div id="co-managed-policy-panel" className="space-y-4">
+  return <div id="co-managed-policy-panel" className="space-y-field">
     {loaded.side === 'customer' && loaded.canManage && <CoManagedScopeEditor relationshipId={relationshipId} loaded={loaded} onReload={() => void load()} onChanged={onChanged} />}
     {!(loaded.side === 'customer' && loaded.canManage) && <Card><CardHeader><CardTitle>{t('coManaged.policy.grantsTitle', { defaultValue: 'What the customer shares' })}</CardTitle></CardHeader>
       <CardContent className="space-y-2">
@@ -111,8 +111,8 @@ export default function CoManagedPolicyPanel({ relationshipId, onChanged, refres
           : <p id="co-managed-policy-no-assignments">{t('coManaged.policy.noAssignments', { defaultValue: 'Nobody is assigned to this customer.' })}</p>}
       </CardContent></Card>}
     {loaded.side === 'sponsor' && <Card><CardHeader><CardTitle>{t('coManaged.policy.whyTitle', { defaultValue: "Why can't someone see this?" })}</CardTitle></CardHeader>
-      <CardContent className="space-y-3">
-        <div className="grid gap-3 md:grid-cols-2">
+      <CardContent className="space-y-field">
+        <div className="grid gap-field md:grid-cols-2">
           <CustomSelect id="co-managed-policy-explain-user" label={t('coManaged.policy.person', { defaultValue: 'Person' })}
             options={users.map(u => ({ value: u.userId, label: u.name }))} value={subject} onValueChange={setSubject} />
           <CustomSelect id="co-managed-policy-explain-board" label={t('coManaged.policy.boardLabel', { defaultValue: 'Board' })}
@@ -122,10 +122,10 @@ export default function CoManagedPolicyPanel({ relationshipId, onChanged, refres
           {t('coManaged.policy.explain', { defaultValue: 'Explain access' })}</Button>
         {explainError && <Alert variant="destructive"><AlertDescription id="co-managed-policy-explain-error">
           {t('coManaged.policy.explainError', { defaultValue: 'Could not evaluate access.' })}</AlertDescription></Alert>}
-        {explained && <div id="co-managed-policy-explanation" className="space-y-2" role="status">
+        {explained && <div id="co-managed-policy-explanation" className="space-y-head" role="status">
           <p className="font-medium">{explained.read ? t('coManaged.policy.canSee', { defaultValue: 'They can see this board.' })
             : t('coManaged.policy.cannotSee', { defaultValue: "They can't see this board." })}</p>
-          <ul className="space-y-1">{LAYERS.map(layer => <li key={layer} id={`co-managed-policy-layer-${layer}`} className="flex items-center gap-2 text-sm">
+          <ul className="space-y-fact">{LAYERS.map(layer => <li key={layer} id={`co-managed-policy-layer-${layer}`} className="flex items-center gap-toolbar text-sm">
             <Badge variant={explained.layers[layer].ok ? 'success' : 'error'}>{t(`coManaged.policy.layers.${layer}`, { defaultValue: ({
               lifecycle: 'Relationship', staff: 'Assignment', grant: 'Customer grant', home: 'Your permissions' })[layer] })}</Badge>
             <span>{explained.layers[layer].ok ? t('coManaged.policy.layerOk', { defaultValue: 'Allows access' }) : reasonText(explained.layers[layer].reason)}</span>

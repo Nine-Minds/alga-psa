@@ -3,17 +3,15 @@
     "integrations": {
       "loadError": "Failed to load calendar providers",
       "header": {
-        "title": "Calendar Integrations",
+        "title": "Calendar integrations",
         "description": "Connect your personal Google or Microsoft calendar to sync your assigned schedule entries. Events you create in Alga will appear on your external calendar when you're assigned to them."
       },
       "buttons": {
-        "googleCalendar": "Google Calendar",
-        "outlookCalendar": "Outlook Calendar",
         "addGoogleCalendar": "Add Google Calendar",
         "addOutlookCalendar": "Add Outlook Calendar"
       },
       "proTip": {
-        "label": "Pro Tip",
+        "label": "Pro tip",
         "body": "To import an event from your external calendar into Alga, simply add"
       },
       "proTipSuffix": "to its title or description.",
@@ -33,8 +31,8 @@
         "configuring": "Configuring"
       },
       "oauthStatus": {
-        "actionRequired": "Action Required",
-        "complete": "OAuth Complete"
+        "actionRequired": "Action required",
+        "complete": "OAuth complete"
       },
       "active": {
         "active": "Active",
@@ -43,8 +41,8 @@
       "fields": {
         "type": "Type:",
         "calendarId": "Calendar ID:",
-        "syncDirection": "Sync Direction:",
-        "lastSync": "Last Sync:"
+        "syncDirection": "Sync direction:",
+        "lastSync": "Last sync:"
       },
       "providerType": {
         "google": "Google Calendar",
@@ -64,7 +62,7 @@
       },
       "actions": {
         "syncing": "Syncing…",
-        "syncNow": "Sync Now",
+        "syncNow": "Sync now",
         "edit": "Edit",
         "delete": "Delete"
       },
@@ -93,20 +91,23 @@
         }
       },
       "dialogs": {
-        "addTitle": "Add {{provider}} Calendar Provider",
+        "addTitle": "Add {{provider}} calendar provider",
         "addDescription": "Connect your personal calendar to sync schedule entries you're assigned to.",
-        "editTitle": "Edit {{provider}} Calendar Provider",
+        "editTitle": "Edit {{provider}} calendar provider",
         "editDescription": "Update your personal calendar connection settings.",
         "delete": {
-          "title": "Delete Calendar Provider",
+          "title": "Delete calendar provider",
           "messageWithName": "Deleting {{name}} will stop future synchronisation and remove associated webhooks. This action cannot be undone.",
           "messageGeneric": "Are you sure you want to delete this calendar provider?",
-          "confirmLabel": "Delete Provider",
-          "cancelLabel": "Keep Provider"
+          "confirmLabel": "Delete provider",
+          "cancelLabel": "Keep provider"
         }
       },
       "errors": {
         "notAuthorized": "This calendar provider has not completed OAuth authorization yet. Open its settings and click Authorize, then sync again."
+      },
+      "connection": {
+        "description": "How this calendar is connected, in which direction it syncs and when it last synced."
       }
     },
     "sync": {
@@ -128,18 +129,18 @@
         "unknown": "Unknown"
       },
       "header": {
-        "title": "Calendar Sync Status",
+        "title": "Calendar sync status",
         "refresh": "Refresh"
       },
       "empty": "No calendar integrations configured",
       "inactive": "Inactive",
       "fields": {
-        "syncDirection": "Sync Direction:",
-        "lastSync": "Last Sync:",
+        "syncDirection": "Sync direction:",
+        "lastSync": "Last sync:",
         "externalId": "External ID:"
       },
       "loadError": "Failed to load sync status",
-      "conflictAlert": "Conflict detected: Both calendars have been modified. Please resolve in Calendar Settings."
+      "conflictAlert": "Conflict detected: Both calendars have been modified. Please resolve in Calendar settings."
     },
     "providers": {
       "common": {
@@ -147,10 +148,10 @@
           "badge": {
             "authorized": "Authorized",
             "authorizing": "Authorizing",
-            "error": "Authorization Error",
-            "notAuthorized": "Not Authorized"
+            "error": "Authorization error",
+            "notAuthorized": "Not authorized"
           },
-          "status": "Connection Status",
+          "status": "Connection status",
           "connecting": "Connecting...",
           "connected": "Connected",
           "connect": "Connect",
@@ -160,8 +161,8 @@
         },
         "actions": {
           "cancel": "Cancel",
-          "updateProvider": "Update Provider",
-          "createProvider": "Create Provider"
+          "updateProvider": "Update provider",
+          "createProvider": "Create provider"
         },
         "errors": {
           "createFailed": "Failed to create calendar provider",
@@ -173,16 +174,16 @@
       },
       "google": {
         "config": {
-          "title": "Google Calendar Configuration",
+          "title": "Google Calendar configuration",
           "description": "Connect your Google Calendar to sync schedule entries"
         },
         "fields": {
-          "providerName": "Provider Name *",
+          "providerName": "Provider name *",
           "providerNamePlaceholder": "e.g., My Google Calendar",
           "calendarId": "Calendar ID *",
           "calendarIdPlaceholder": "primary",
           "calendarIdHint": "Usually \"primary\" for your main calendar",
-          "syncDirection": "Sync Direction *",
+          "syncDirection": "Sync direction *",
           "enableProvider": "Enable this provider"
         },
         "syncDirections": {
@@ -190,13 +191,13 @@
           "fromExternal": "Google Calendar → Alga only"
         },
         "oauth": {
-          "title": "Google OAuth Authorization",
+          "title": "Google OAuth authorization",
           "description": "Authorize access to your Google Calendar"
         },
         "configAlert": {
           "title": "Google is not configured for this tenant.",
           "body": "Configure tenant-owned Google OAuth first in <strong>Settings → Integrations → Providers</strong>.",
-          "openSettings": "Open Google Settings"
+          "openSettings": "Open Google settings"
         },
         "errors": {
           "notConfigured": "Google integration is not configured for this tenant. Configure Google first, then retry."
@@ -208,16 +209,16 @@
       },
       "microsoft": {
         "config": {
-          "title": "Microsoft Outlook Calendar Configuration",
+          "title": "Microsoft Outlook Calendar configuration",
           "description": "Connect your Microsoft Outlook Calendar to sync schedule entries"
         },
         "fields": {
-          "providerName": "Provider Name *",
+          "providerName": "Provider name *",
           "providerNamePlaceholder": "e.g., My Outlook Calendar",
           "calendarId": "Calendar ID *",
           "calendarIdPlaceholder": "calendar",
           "calendarIdHint": "Usually \"calendar\" for your main calendar",
-          "syncDirection": "Sync Direction *",
+          "syncDirection": "Sync direction *",
           "enableProvider": "Enable this provider"
         },
         "syncDirections": {
@@ -225,18 +226,20 @@
           "fromExternal": "Outlook Calendar → Alga only"
         },
         "oauth": {
-          "title": "Microsoft OAuth Authorization",
+          "title": "Microsoft OAuth authorization",
           "description": "Authorize access to your Microsoft Outlook Calendar"
         },
         "configAlert": {
           "title": "Microsoft provider settings are not configured.",
           "body": "Configure Providers first in Settings → Integrations → Providers, then return here to connect Outlook Calendar.",
-          "openSettings": "Open Providers Settings"
+          "openSettings": "Open Providers settings",
+          "suppliedApp": "In providers you can set up Microsoft with the application AlgaPSA supplies. No Entra app registration is required."
         },
         "setupReason": {
           "unsupported_consumer": "Unsupported Microsoft consumer type for Calendar.",
           "binding_not_configured": "Calendar is not yet bound to a Microsoft profile. Configure Providers first, then return here to connect Outlook Calendar.",
           "profile_missing": "The Microsoft profile bound to Calendar is missing or archived. Select an active profile in Providers, then return here.",
+          "profile_capability_missing": "The Microsoft profile bound to Calendar is not enabled for Calendar. Update the profile in Providers, then return here.",
           "profile_credentials_missing": "The Microsoft profile bound to Calendar is missing required credentials. Update the profile in Providers, then return here."
         },
         "defaults": {
@@ -252,13 +255,17 @@
           "copyFailed": "Could not copy",
           "unavailable": "Unavailable",
           "permissions": "Delegated permissions (Microsoft Graph)",
+          "suppliedIntro": "Outlook Calendar connects with the Microsoft application supplied by AlgaPSA. You will be asked to sign in with your Microsoft account.",
           "tenancy": "The app can be single-tenant or multitenant. Sign-in follows the directory (tenant) ID on the Microsoft profile bound to Calendar.",
           "openProviders": "Open Microsoft provider settings"
         },
         "adminConsentPending": {
           "title": "Administrator approval is pending.",
           "body": "A Microsoft 365 administrator still has to approve the app registration bound to Calendar. Ask them to grant admin consent for the permissions listed below, then return here to connect Outlook Calendar.",
-          "openSettings": "Open Microsoft Provider Settings"
+          "bodySupplied": "A Microsoft administrator for your organization must approve calendar access for the Microsoft application AlgaPSA supplies. Once they have approved it, return here to connect Outlook Calendar.",
+          "approve": "Approve calendar access",
+          "linkFailed": "Could not create the Microsoft approval link.",
+          "openSettings": "Open Microsoft provider settings"
         }
       }
     }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { assertN1, narrowing } from '../lib/n1-schema.mjs';
+import { UNIQUE_REPLACEMENTS, assertN1, narrowing } from '../lib/n1-schema.mjs';
 import './upgrade-release-deps.test.mjs';
 
 const col = (table, column, udt, extra = {}) => ({ table, column, dataType: udt, udt, charLength: null, precision: null, scale: null, datetimePrecision: null, ...extra });
@@ -85,4 +85,60 @@ test('primary key loss fails; a renamed constraint with the same columns passes'
   a = clone(base());
   a.uniques[0].name = 'tickets_id_pk';
   assert.deepEqual(assertN1(base(), a), []);
+});
+
+const registryBase = () => ({
+  ...base(),
+  tables: ['tickets', 'comments', 'extension_registry'],
+  uniques: [
+    ...base().uniques,
+    { table: 'extension_registry', name: 'extension_registry_pkey', kind: 'p', columns: ['id'] },
+    { table: 'extension_registry', name: 'extension_registry_publisher_name_unique', kind: 'u', columns: ['publisher', 'name'] },
+  ],
+});
+/** The registry constraint replaced as its migration does it. */
+const registryReplaced = () => ({
+  ...registryBase(),
+  uniques: registryBase().uniques.filter((u) => u.name !== 'extension_registry_publisher_name_unique'),
+  uniqueIndexes: [
+    { table: 'extension_registry', name: 'extension_registry_owner_publisher_name_uidx', partial: true, columns: ['owner_tenant_id', 'publisher', 'name'] },
+    { table: 'extension_registry', name: 'extension_registry_unowned_publisher_name_uidx', partial: true, columns: ['publisher', 'name'] },
+  ],
+});
+
+test('a listed constraint may be replaced by all of its indexes', () => {
+  assert.deepEqual(assertN1(registryBase(), registryReplaced()), []);
+});
+
+test('a listed constraint still fails when a replacement is missing, on another table or on other columns', () => {
+  for (const change of [
+    (a) => { a.uniqueIndexes.pop(); },
+    (a) => { a.uniqueIndexes[1].table = 'tickets'; },
+    (a) => { a.uniqueIndexes[1].columns = ['name']; },
+  ]) {
+    const a = registryReplaced();
+    change(a);
+    const [finding, ...rest] = assertN1(registryBase(), a);
+    assert.deepEqual(rest, []);
+    assert.equal(finding.assertion, 'unique-dropped');
+    assert.match(finding.message, /replacement extension_registry_unowned_publisher_name_uidx is missing/);
+  }
+  const a = registryReplaced();
+  delete a.uniqueIndexes;
+  assert.deepEqual(names(registryBase(), a), ['unique-dropped']);
+});
+
+test('the replacement covers nothing else: not the primary key, not the same columns on another table', () => {
+  let a = registryReplaced();
+  a.uniques = a.uniques.filter((u) => u.name !== 'extension_registry_pkey');
+  assert.deepEqual(assertN1(registryBase(), a).map((f) => f.subject), ['extension_registry(id)']);
+
+  const b = registryBase();
+  b.uniques.push({ table: 'tickets', name: 'tickets_publisher_name_unique', kind: 'u', columns: ['publisher', 'name'] });
+  a = registryReplaced();
+  assert.deepEqual(assertN1(b, a).map((f) => f.subject), ['tickets(publisher,name)']);
+});
+
+test('exactly one constraint is listed as replaceable', () => {
+  assert.deepEqual(UNIQUE_REPLACEMENTS.map((r) => `${r.table}(${r.columns.join(',')})`), ['extension_registry(publisher,name)']);
 });

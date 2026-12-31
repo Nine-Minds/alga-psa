@@ -2,7 +2,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { AlertCircle } from 'lucide-react';
@@ -25,16 +25,19 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 import UsageContractLinePresetServicesList from './UsageContractLinePresetServicesList';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
 interface UsagePresetConfigurationProps {
   presetId: string;
+  back?: React.ReactNode;
   className?: string;
 }
 
 export function UsagePresetConfiguration({
   presetId,
+  back,
   className = '',
 }: UsagePresetConfigurationProps) {
   const { t } = useTranslation('msp/contract-lines');
@@ -167,40 +170,57 @@ export function UsagePresetConfiguration({
 
   // --- Rendering ---
   if (loading) {
-    return <div className="flex justify-center items-center p-8"><Spinner size="sm" /></div>;
+    return <div className="flex justify-center items-center p-empty"><Spinner size="sm" /></div>;
   }
 
   if (error) {
     return (
-      <Alert variant="destructive" className={`m-4 ${className}`}>
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <div className={`flex items-start gap-block ${className}`}>
+        {back}
+        <Alert variant="destructive" className="min-w-0 flex-1">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
   return (
-      <div className={`space-y-6 ${className}`}>
+      <>
+      <RecordHeading
+        back={back}
+        title={t('preset.usage.basics.cardTitle', {
+            defaultValue: 'Edit contract line preset: {{name}} (usage)',
+            name: plan?.preset_name || '...',
+          })}
+        crumb={plan?.preset_name}
+      />
+      <div className={`space-y-block ${className}`}>
           {/* Contract Line Preset Basics - Inline Editing */}
           <Card>
               <CardHeader>
                   <CardTitle>
-                    {t('preset.usage.basics.cardTitle', {
-                      defaultValue: 'Edit Contract Line Preset: {{name}} (Usage)',
-                      name: plan?.preset_name || '...',
-                    })}
+                      {t('preset.usage.basics.heading', {
+                        defaultValue: 'Contract line preset basics',
+                      })}
                   </CardTitle>
+                  <CardDescription>
+                      {t('preset.usage.basics.description', {
+                        defaultValue:
+                          'Name the contract line preset and choose how it should bill by default.',
+                      })}
+                  </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="space-y-field">
                   {planBasicsErrors.length > 0 && (
                       <Alert variant="destructive">
                           <AlertDescription>
-                              <p className="font-medium mb-2">
+                              <p className="font-medium mb-head">
                                 {t('common.validation.prefix', {
                                   defaultValue: 'Please correct the following:',
                                 })}
                               </p>
-                              <ul className="list-disc list-inside space-y-1">
+                              <ul className="list-disc list-inside space-y-fact">
                                   {planBasicsErrors.map((err, idx) => (
                                       <li key={idx}>{err}</li>
                                   ))}
@@ -209,25 +229,12 @@ export function UsagePresetConfiguration({
                       </Alert>
                   )}
 
-                  <section className="space-y-4">
-                      <div>
-                          <h3 className="text-lg font-semibold">
-                            {t('preset.usage.basics.heading', {
-                              defaultValue: 'Contract Line Preset Basics',
-                            })}
-                          </h3>
-                          <p className="text-sm text-muted-foreground">
-                              {t('preset.usage.basics.description', {
-                                defaultValue:
-                                  'Name the contract line preset and choose how it should bill by default.',
-                              })}
-                          </p>
-                      </div>
-                      <div className="space-y-3">
+                  <section>
+                      <div className="space-y-field">
                           <div>
                               <Label htmlFor="name">
                                 {t('preset.usage.basics.nameLabel', {
-                                  defaultValue: 'Contract Line Preset Name *',
+                                  defaultValue: 'Contract line preset name *',
                                 })}
                               </Label>
                               <Input
@@ -238,16 +245,16 @@ export function UsagePresetConfiguration({
                                       markBasicsDirty();
                                   }}
                                   placeholder={t('preset.usage.basics.namePlaceholder', {
-                                    defaultValue: 'e.g. Usage-Based Services',
+                                    defaultValue: 'e.g. Usage-based services',
                                   })}
                                   required
                               />
                           </div>
-                          <div className="grid gap-4 md:grid-cols-2">
+                          <div className="grid gap-field md:grid-cols-2">
                               <div>
                                   <Label htmlFor="frequency">
                                     {t('preset.usage.basics.billingFrequencyLabel', {
-                                      defaultValue: 'Billing Frequency *',
+                                      defaultValue: 'Billing frequency *',
                                     })}
                                   </Label>
                                   <CustomSelect
@@ -274,7 +281,7 @@ export function UsagePresetConfiguration({
                     isSaving={isSavingBasics}
                     saveDisabled={!isBasicsDirty}
                     onSave={handleSavePlanBasics}
-                    className="pt-4 border-t"
+                    className="pt-block border-t"
                   >
                     <Button
                         id="reset-usage-plan-basics"
@@ -292,7 +299,7 @@ export function UsagePresetConfiguration({
               <CardHeader>
                   <CardTitle>
                     {t('preset.usage.services.manageCardTitle', {
-                      defaultValue: 'Manage Contract Line Preset Services',
+                      defaultValue: 'Manage contract line preset services',
                     })}
                   </CardTitle>
               </CardHeader>
@@ -301,5 +308,6 @@ export function UsagePresetConfiguration({
               </CardContent>
           </Card>
       </div>
+      </>
   );
 }

@@ -7,6 +7,7 @@ import '@/config/coManagedMenu';
 import { useCoManagedPurchaseNavigation } from '@enterprise/components/co-managed/useCoManagedPurchaseNavigation';
 import { CO_MANAGED_ACCESS_CHANGED } from '@/components/co-managed/accessRefresh';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { canShowInventoryValue } from '@/lib/actions/inventoryValueNavigation';
 import Sidebar from './Sidebar';
 import {
@@ -15,6 +16,7 @@ import {
   collectRequiredPermissionKeys,
   extensionsNavigationSections,
   inventoryNavigationSections,
+  isInternalAdmin,
   menuItems as legacyMenuItems,
   navigationSections as originalSections,
   settingsNavigationSections,
@@ -40,14 +42,17 @@ const ASSET_CHECKOUTS_HREF = '/msp/assets/checkouts';
 /** Menu rows that exist only while the co-managed capability is served. */
 export const CO_MANAGED_GATED_HREFS: ReadonlySet<string> = new Set([CO_MANAGED_ADMINISTRATION_HREF, '/msp/tickets/customer']);
 
-export function filterNavigationSectionsBySelfHost(
+function filterSettingsSections(
   sections: readonly NavigationSection[],
   selfHostMode: boolean,
+  isAdmin: boolean,
 ): NavigationSection[] {
   return sections
     .map((section) => ({
       ...section,
-      items: section.items.filter((item) => !item.requiresSelfHost || selfHostMode),
+      items: section.items.filter((item) =>
+        (!item.requiresSelfHost || selfHostMode) && (!item.requiresAdmin || isAdmin)
+      ),
     }))
     .filter((section) => section.items.length > 0);
 }
@@ -318,7 +323,7 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
         .map((item) => {
         if (item.name === 'Workflows') {
           const filteredSubItems = item.subItems?.filter((subItem) => {
-            if (subItem.name !== 'Dead Letter') return true;
+            if (subItem.name !== 'Dead letter') return true;
             return canWorkflowAdmin;
           });
           return { ...item, subItems: filteredSubItems };
@@ -351,15 +356,27 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
     }));
   }, [canWorkflowAdmin, userPermissions, useNavigationSections, hasFeature, productCode, surfaceKind, edition, marketingEnabled, assetCheckoutEnabled, credentialsVaultEnabled, coManagedServed, contributedSections, purchaseNavigation]);
 
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    if (edition !== 'enterprise' || productCode !== 'psa' || surfaceKind) return;
+    if (!directoryShell && props.mode !== 'settings') return;
+    let active = true;
+    const admin = directoryShell?.identity
+      ? Promise.resolve(directoryShell.identity).then((user) => user?.isAdmin ?? false)
+      : getCurrentUser().then(isInternalAdmin);
+    void admin.then(
+      (allowed) => { if (active) setIsAdmin(allowed); },
+      () => { if (active) setIsAdmin(false); },
+    );
+    return () => { active = false; };
+  }, [directoryShell, props.mode, edition, productCode, surfaceKind]);
+
   const settingsSections = useMemo<NavigationSection[]>(() => {
     const editionSections = filterNavigationSectionsByEdition(settingsNavigationSections, edition);
     const productSections = filterMenuSectionsByProduct({ productCode, surfaceKind }, editionSections);
 
-    return filterNavigationSectionsBySelfHost(
-      productSections,
-      selfHostMode,
-    );
-  }, [edition, productCode, surfaceKind, selfHostMode]);
+    return filterSettingsSections(productSections, selfHostMode, isAdmin);
+  }, [edition, productCode, surfaceKind, selfHostMode, isAdmin]);
 
   // The footer links answer to the same principal as the sections above: a seat technician's surface
   // reaches neither settings nor the external support link.
@@ -419,7 +436,7 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
       appDisplayName={isAlgaDesk ? 'AlgaDesk' : 'AlgaPSA'}
       appLogoAlt={t('sidebar.appLogoAlt', {
         appName: isAlgaDesk ? 'AlgaDesk' : 'AlgaPSA',
-        defaultValue: '{{appName}} Logo',
+        defaultValue: '{{appName}} logo',
       })}
       settingsSectionsOverride={settingsSections}
       billingSectionsOverride={billingSections}

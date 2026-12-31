@@ -13,14 +13,15 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import ResponseFilters, { type ResponseFilterState } from '../responses/ResponseFilters';
+import { fromDashboardFilters, toDashboardFilters, useResponseFilters } from '../responses/useResponseFilters';
 import type { SurveyFilterOptions } from '../../actions/survey-actions/surveyResponseFilterActions';
-import { format, parseISO } from 'date-fns';
 import ResponseAnalyticsChart from './ResponseAnalyticsChart';
 import ExportOptions from './ExportOptions';
 import SurveyPrintReport from '../SurveyPrintReport';
@@ -48,15 +49,11 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
   const hostedTo = hostedRange?.to;
   const timeZone = hostedRange?.timeZone;
 
-  const [appliedFilters, setAppliedFilters] = useState<SurveyDashboardFilters>(filters ?? {});
-  const applyFilters = (nextFilters: SurveyDashboardFilters) => {
-    setAppliedFilters(nextFilters);
-    onFiltersChange?.(nextFilters);
-  };
+  const [hostedFilters, setHostedFilters] = useState<SurveyDashboardFilters>(filters ?? {});
   const [filterOptions, setFilterOptions] = useState<SurveyFilterOptions>({ templates: [], technicians: [] });
   useEffect(() => {
     const next = filters ?? {};
-    setAppliedFilters((prev) =>
+    setHostedFilters((prev) =>
       prev.technicianId === next.technicianId &&
       prev.templateId === next.templateId &&
       prev.clientId === next.clientId &&
@@ -75,13 +72,25 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
       .then(options => { if (active) setFilterOptions(options); }).catch(console.error);
     return () => { active = false; };
   }, []);
-  const initialFilters = useMemo<ResponseFilterState>(() => ({
-    ...appliedFilters,
-    dateRange: {
-      from: appliedFilters.startDate ? parseISO(appliedFilters.startDate) : undefined,
-      to: appliedFilters.endDate ? parseISO(appliedFilters.endDate) : undefined,
-    },
-  }), [appliedFilters]);
+  const list = useListController({
+    id: 'survey-analytics',
+    filters: useResponseFilters(filterOptions, { hideDateRange: hosted }),
+    // The reports hub keeps the filters in the link to the report.
+    address: hosted ? false : undefined,
+    kept: hosted
+      ? {
+          search: '',
+          values: fromDashboardFilters(hostedFilters),
+          onChange: ({ values }) => {
+            const next = toDashboardFilters(values);
+            setHostedFilters(next);
+            onFiltersChange?.(next);
+          },
+          onAddress: () => {},
+        }
+      : undefined,
+  });
+  const appliedFilters = useMemo(() => toDashboardFilters(list.query.values), [list.query]);
 
   useEffect(() => {
     let active = true;
@@ -147,33 +156,23 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
   if (!data) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader>
           <CardTitle className="text-base font-semibold">
-            {t('analytics.page.filtersTitle', { defaultValue: 'Analytics Filters' })}
+            {t('analytics.page.filtersTitle', { defaultValue: 'Analytics filters' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <ResponseFilters
-            options={filterOptions}
-            initialFilters={initialFilters}
-            hideDateRange={hosted}
-            onApply={({ templateId, technicianId, clientId, dateRange }) => applyFilters({
-              templateId, technicianId, clientId,
-              startDate: dateRange?.from ? format(dateRange.from, 'yyyy-MM-dd') : undefined,
-              endDate: dateRange?.to ? format(dateRange.to, 'yyyy-MM-dd') : undefined,
-            })}
-            onReset={() => applyFilters({})}
-          />
+          <ListFilterToolbar controller={list} />
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
+        <CardHeader className="flex flex-col gap-toolbar lg:flex-row lg:items-center lg:justify-between">
           <div>
             <CardTitle className="text-base font-semibold">
-              {t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction Overview' })}
+              {t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction overview' })}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
               {t('analytics.page.overviewDescription', {
@@ -182,7 +181,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
             </p>
           </div>
           {hosted ? null : (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <ExportOptions />
               <PrintButton id="survey-analytics-print" variant="outline" />
             </div>
@@ -195,7 +194,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
 
       <SurveyPrintReport
         data={data}
-        title={t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction Overview' })}
+        title={t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction overview' })}
         subtitle={t('analytics.page.overviewDescription', {
           defaultValue: 'Compare average satisfaction and response rates over time. Additional segmentation will arrive in later iterations.',
         })}

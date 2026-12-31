@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { getTemplateFieldDefinition } from './fieldCatalog';
+import { designerLabelFallback } from './fieldTranslationKey';
 
 // The designer FIELDS panel (ComponentPalette) renders t('designer.fields.<path with . -> _>.label|description')
 // from msp/invoicing and only falls back to fieldCatalog.ts. A stale locale string therefore
@@ -25,13 +26,13 @@ describe('designer.fields locale copy matches fieldCatalog', () => {
     expect(description).toBe(getTemplateFieldDefinition('invoice.subtotal')?.description);
   });
 
-  it('en label and description equal the catalog for every key that maps to a catalog entry', () => {
+  it('en label and description match the designer fallbacks for every key that maps to a catalog entry', () => {
     const checked: string[] = [];
     for (const [key, copy] of Object.entries(en)) {
       const definition = getTemplateFieldDefinition(key.replace(/_/g, '.'));
       if (!definition) continue;
       checked.push(key);
-      expect({ key, ...copy }).toEqual({ key, label: definition.label, description: definition.description });
+      expect({ key, ...copy }).toEqual({ key, label: designerLabelFallback(definition.label), description: definition.description });
     }
     expect(checked).toEqual(expect.arrayContaining(['invoice_subtotal', 'invoice_discountTotal', 'invoice_grossSubtotal']));
   });

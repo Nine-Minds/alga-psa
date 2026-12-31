@@ -108,7 +108,7 @@ vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({
   ),
 }));
 vi.mock('../src/hooks/useClientBillingSchedule', () => ({
-  useClientBillingSchedule: () => ({ isLoading: false, schedule: { billingCycle: 'monthly', anchor: {} } }),
+  useClientBillingSchedule: () => ({ isLoading: false, schedule: { billingCycle: 'monthly', anchor: {} }, newLineSchedule: { billingCycle: 'monthly', anchor: {} } }),
 }));
 const { CreateCustomContractLineDialog } = await import('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog');
 

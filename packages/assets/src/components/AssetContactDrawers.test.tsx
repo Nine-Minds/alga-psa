@@ -19,6 +19,7 @@ const mockGetHolderEquipment = vi.fn();
 const mockGetContactSharedWorkspaces = vi.fn();
 
 const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
+vi.mock('../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
 }));

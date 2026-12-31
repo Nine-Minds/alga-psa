@@ -254,6 +254,7 @@ const qboInvoiceSchema = z.object({
   ApplyTaxAfterDiscount: z.boolean().optional(),
   TxnTaxDetail: qboTxnTaxDetailSchema.optional(),
   BillEmail: qboEmailAddrSchema.optional(),
+  BillEmailCc: qboEmailAddrSchema.optional(),
   BillAddr: qboAddressSchema.optional(),
   ShipAddr: qboAddressSchema.optional(),
   SalesTermRef: qboRefSchema.optional(),

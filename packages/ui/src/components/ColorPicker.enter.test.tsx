@@ -28,7 +28,7 @@ describe('ColorPicker hex input Enter handling', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose color' }));
-    const input = screen.getByLabelText('Background Color') as HTMLInputElement;
+    const input = screen.getByLabelText('Background color') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '#ABCDEF' } });
 
     const enter = createEvent.keyDown(input, { key: 'Enter' });
@@ -51,12 +51,12 @@ describe('ColorPicker hex input Enter handling', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose color' }));
-    const input = screen.getByLabelText('Background Color') as HTMLInputElement;
+    const input = screen.getByLabelText('Background color') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '#ABCDEF' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose color' }));
-    expect((screen.getByLabelText('Background Color') as HTMLInputElement).value).toBe('#111111');
+    expect((screen.getByLabelText('Background color') as HTMLInputElement).value).toBe('#111111');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(onSave).toHaveBeenCalledWith('#111111', null);
@@ -77,7 +77,7 @@ describe('ColorPicker hex input Enter handling', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose color' }));
-    const input = screen.getByLabelText('Background Color') as HTMLInputElement;
+    const input = screen.getByLabelText('Background color') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'invalid' } });
     const enter = createEvent.keyDown(input, { key: 'Enter' });
     fireEvent(input, enter);

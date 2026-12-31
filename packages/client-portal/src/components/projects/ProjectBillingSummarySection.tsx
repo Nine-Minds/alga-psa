@@ -43,20 +43,20 @@ export default function ProjectBillingSummarySection({ projectId }: ProjectBilli
 
   return (
     <div className="bg-white rounded-lg shadow" id="client-portal-project-billing">
-      <div className="p-4 border-b border-gray-200">
+      <div className="p-tile border-b border-gray-200">
         <h3 className="text-lg font-semibold">{t('billing.title', 'Billing')}</h3>
       </div>
-      <div className="p-4 space-y-4">
+      <div className="p-card space-y-block">
         {/* Totals */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-block">
           {summary.total_price !== null && (
             <div>
-              <p className="text-sm text-gray-600">{t('billing.totalPrice', 'Total Price')}</p>
+              <p className="text-sm text-gray-600">{t('billing.totalPrice', 'Total price')}</p>
               <p className="font-medium">{money(summary.total_price, currency)}</p>
             </div>
           )}
           <div>
-            <p className="text-sm text-gray-600">{t('billing.invoicedToDate', 'Invoiced to Date')}</p>
+            <p className="text-sm text-gray-600">{t('billing.invoicedToDate', 'Invoiced to date')}</p>
             <p className="font-medium">{money(summary.invoiced_to_date, currency)}</p>
           </div>
         </div>
@@ -64,12 +64,12 @@ export default function ProjectBillingSummarySection({ projectId }: ProjectBilli
         {/* Schedule */}
         {summary.entries.length > 0 && (
           <div>
-            <p className="text-sm font-medium text-gray-700 mb-2">
-              {t('billing.paymentSchedule', 'Payment Schedule')}
+            <p className="text-sm font-medium text-gray-700 mb-head">
+              {t('billing.paymentSchedule', 'Payment schedule')}
             </p>
             <ul className="divide-y divide-gray-100 border border-gray-100 rounded-md">
               {summary.entries.map((entry, index) => (
-                <li key={index} className="flex items-center justify-between gap-4 px-3 py-2">
+                <li key={index} className="flex items-center justify-between gap-block px-tile-x py-list-row">
                   <div className="min-w-0">
                     <p className="text-sm text-gray-800 truncate">{entry.description}</p>
                     {entry.status === 'invoiced' && entry.invoiced_at && (
@@ -80,7 +80,7 @@ export default function ProjectBillingSummarySection({ projectId }: ProjectBilli
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-toolbar shrink-0">
                     <span className="text-sm font-medium text-gray-900">{money(entry.computed_amount, currency)}</span>
                     {entry.status === 'invoiced' ? (
                       <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">

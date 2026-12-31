@@ -157,7 +157,7 @@ describe('convertSpreadsheets', () => {
     expect(skip).toMatchObject({
       severity: 'warning',
       entityType: 'organizations',
-      sourceRow: 3,
+      sourceRow: 4,
     });
     expect(skip?.message).toContain('name');
 

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { IProject, IStatus } from '@alga-psa/types';
 import { IClientPortalConfig, DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
@@ -65,7 +65,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
   const [selectedStatusId, setSelectedStatusId] = useState<string | null>(null);
   const [taskStatuses, setTaskStatuses] = useState<IStatus[]>([]);
   const [selectedTaskStatuses, setSelectedTaskStatuses] = useState<Array<{ status_id: string; display_order: number }>>([]);
-  const [budgetedHours, setBudgetedHours] = useState<string>('');
+  const [budgetedHours, setBudgetedHours] = useState<number | undefined>(undefined);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [services, setServices] = useState<TimeEntryServiceChoice[]>([]);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -173,7 +173,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
         status: selectedStatusId,
         assigned_to: selectedUserId || null,
         contact_name_id: selectedContactId || null,
-        budgeted_hours: budgetedHours ? Math.round(Number(budgetedHours) * 60) : null,
+        budgeted_hours: budgetedHours === undefined ? null : Math.round(budgetedHours * 60),
         client_portal_config: clientPortalConfig,
         service_id: selectedServiceId
       };
@@ -236,7 +236,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
       >
         {isSubmitting
           ? t('quickAdd.creating', 'Creating...')
-          : t('quickAdd.create', 'Create Project')}
+          : t('quickAdd.create', 'Create project')}
       </Button>
     </div>
   );
@@ -250,13 +250,13 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
         setValidationErrors([]);
         onClose();
       }}
-      title={t('quickAdd.title', 'Add New Project')}
+      title={t('quickAdd.title', 'Add new project')}
       className="max-w-[600px]"
       footer={footer}
     >
       <DialogContent>
           {hasAttemptedSubmit && validationErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 {t('quickAdd.validationTitle', 'Please fix the following errors:')}
                 <ul className="list-disc pl-5 mt-1 text-sm">
@@ -268,11 +268,11 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
             </Alert>
           )}
           <form id="project-quick-add-form" onSubmit={handleSubmit} className="flex flex-col">
-            <div className="space-y-4">
+            <div className="space-y-field">
               <TextArea
                 value={projectName}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setProjectName(e.target.value)}
-                placeholder={t('quickAdd.projectNamePlaceholder', 'Project Name *')}
+                placeholder={t('quickAdd.projectNamePlaceholder', 'Project name *')}
                 className={`w-full text-lg font-semibold p-2 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${hasAttemptedSubmit && projectName.trim() === '' ? 'border-destructive' : 'border-gray-300'}`}
                 rows={1}
                 autoFocus
@@ -285,7 +285,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 rows={3}
               />
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.statusLabel', 'Status *')}</label>
+                <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.statusLabel', 'Status *')}</label>
                 <CustomSelect
                   value={selectedStatusId || ''}
                   onValueChange={setSelectedStatusId}
@@ -293,14 +293,14 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                     value: status.status_id,
                     label: status.name
                   }))}
-                  placeholder={t('quickAdd.statusPlaceholder', 'Select Status')}
+                  placeholder={t('quickAdd.statusPlaceholder', 'Select status')}
                   className={hasAttemptedSubmit && !selectedStatusId ? 'ring-1 ring-red-500' : ''}
                   onAddNew={() => setShowQuickAddProjectStatus(true)}
-                  addNewLabel={t('settings.statuses.addStatus', 'Add new status')}
+                  addNewLabel={t('settings.statuses.create_new', 'New status')}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.clientLabel', 'Client *')}</label>
+                <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.clientLabel', 'Client *')}</label>
                 <ClientPicker
                   id='client-picker'
                   onSelect={setSelectedClientId}
@@ -314,20 +314,20 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.contactLabel', 'Contact')}</label>
+                <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.contactLabel', 'Contact')}</label>
                 <ContactPicker
                   id='contact-picker'
                   contacts={contacts}
                   value={selectedContactId || ''}
                   onValueChange={setSelectedContactId}
                   clientId={selectedClientId || undefined}
-                  placeholder={t('quickAdd.contactPlaceholder', 'Select Contact')}
+                  placeholder={t('quickAdd.contactPlaceholder', 'Select contact')}
                   buttonWidth="full"
                   onAddNew={selectedClientId ? () => setIsQuickAddContactOpen(true) : undefined}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.projectManagerLabel', 'Project Manager')}</label>
+                <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.projectManagerLabel', 'Project manager')}</label>
                 <UserPicker
                   value={selectedUserId || ''}
                   onValueChange={setSelectedUserId}
@@ -336,40 +336,26 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   labelStyle="none"
                   buttonWidth="full"
                   size="sm"
-                  placeholder={t('quickAdd.projectManagerPlaceholder', 'Select Assignee')}
+                  placeholder={t('quickAdd.projectManagerPlaceholder', 'Select assignee')}
                 />
               </div>
               <div>
-                <label htmlFor="budgeted_hours" className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('quickAdd.budgetedHoursLabel', 'Budgeted Hours')}
+                <label htmlFor="budgeted_hours" className="block text-sm font-medium text-gray-700 mb-label">
+                  {t('quickAdd.budgetedHoursLabel', 'Budgeted hours')}
                 </label>
-                <Input
+                <NumericInput
                   id="budgeted_hours"
                   name="budgeted_hours"
-                  type="number"
+                  min={0}
+                  step={0.25}
                   value={budgetedHours}
-                  onChange={(e) => {
-                    // Prevent 'e' character and only allow numbers and decimal point
-                    const value = e.target.value;
-                    if (value === '' || (/^\d*\.?\d*$/.test(value) && !value.includes('e'))) {
-                      setBudgetedHours(value);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    // Prevent 'e' character from being entered
-                    if (e.key === 'e' || e.key === 'E') {
-                      e.preventDefault();
-                    }
-                  }}
-                  min="0"
-                  step="1"
-                  placeholder={t('quickAdd.budgetedHoursPlaceholder', 'Enter budgeted hours')}
+                  onChange={setBudgetedHours}
                 />
               </div>
               {/* Default service for time entries on this project's tasks */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('quickAdd.serviceLabel', 'Default Service (for time entries)')}
+                <label className="block text-sm font-medium text-gray-700 mb-label">
+                  {t('quickAdd.serviceLabel', 'Default service (for time entries)')}
                 </label>
                 <CustomSelect
                   id="project-quick-add-service-select"
@@ -384,13 +370,13 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   ]}
                   placeholder={t('quickAdd.servicePlaceholder', 'Select default service')}
                 />
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-gray-500 mt-help">
                   {t('quickAdd.serviceHelp', 'Used for time entries on this project when neither the task nor its phase sets a service.')}
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-field">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.startDateLabel', 'Start Date')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.startDateLabel', 'Start date')}</label>
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
@@ -398,7 +384,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.endDateLabel', 'End Date')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.endDateLabel', 'End date')}</label>
                   <DatePicker
                     value={endDate}
                     onChange={setEndDate}
@@ -426,11 +412,11 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 disabled={isSubmitting}
               />
               {/* Client Portal Visibility - Expandable Section */}
-              <div className="border-t pt-4 mt-2">
+              <div className="border-t pt-field mt-2">
                 <button
                   type="button"
                   onClick={() => setShowClientPortalConfig(!showClientPortalConfig)}
-                  className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900"
+                  className="flex items-center gap-toolbar text-sm font-medium text-gray-700 hover:text-gray-900"
                 >
                   {showClientPortalConfig ? (
                     <ChevronDown className="h-4 w-4" />
@@ -438,10 +424,10 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                     <ChevronRight className="h-4 w-4" />
                   )}
                   <Settings className="h-4 w-4" />
-                  <span>{t('quickAdd.clientPortalVisibility', 'Client Portal Visibility')}</span>
+                  <span>{t('quickAdd.clientPortalVisibility', 'Client portal visibility')}</span>
                 </button>
                 {showClientPortalConfig && (
-                  <div className="mt-3">
+                  <div className="mt-block">
                     <ClientPortalConfigEditor
                       config={clientPortalConfig}
                       onChange={setClientPortalConfig}

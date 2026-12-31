@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -103,6 +104,7 @@ export function OpportunityDetailHost({
   // re-fetches on router.refresh() and the prop effect below re-syncs; in the
   // drawer no server component re-renders, so the host re-fetches for itself.
   const [detail, setDetail] = useState<IOpportunityDetail>(initialDetail);
+  useRecordCrumb(detail.title);
   const [loseOpen, setLoseOpen] = useState(false);
   const [winOpen, setWinOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -251,16 +253,15 @@ export function OpportunityDetailHost({
 
   return (
     <>
-      {isInDrawer ? null : (
-        <BackNav
-          id="opportunity-back-to-list"
-          href={`/msp/opportunities?tab=${encodeURIComponent(returnTab ?? 'queue')}`}
-          backTo="opportunities"
-          className="mb-3"
-        />
-      )}
       <OpportunityDetailView
         detail={detail}
+        back={isInDrawer ? null : (
+          <BackNav
+            id="opportunity-back-to-list"
+            href={`/msp/opportunities?tab=${encodeURIComponent(returnTab ?? 'queue')}`}
+            backTo="opportunities"
+          />
+        )}
         timeline={
           <OpportunityPlanPanel
             opportunityId={detail.opportunity_id}
@@ -351,7 +352,7 @@ export function OpportunityDetailHost({
         onClose={() => setLinkQuoteOpen(false)}
         title={t('opportunities.linkQuoteDialog.title', 'Link an existing quote')}
       >
-        <div className="space-y-4 pt-1">
+        <div className="space-y-field">
           {linkableQuotes.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('opportunities.linkQuoteDialog.empty', 'No unlinked quotes are available for this client.')}
@@ -367,7 +368,7 @@ export function OpportunityDetailHost({
               }))}
             />
           )}
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <Button id="opportunity-link-quote-cancel" variant="ghost" size="sm" onClick={() => setLinkQuoteOpen(false)} disabled={linkingQuote}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -391,7 +392,7 @@ export function OpportunityDetailHost({
             >
               {t('opportunities.linkQuoteDialog.confirm', 'Link quote')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -448,7 +449,7 @@ export function OpportunityDetailHost({
         onClose={() => setDeleteOpen(false)}
         title={t('opportunities.deleteDialog.title', 'Delete opportunity')}
       >
-        <div className="space-y-4 pt-1">
+        <div className="space-y-block">
           <p className="text-sm text-[rgb(var(--color-text-700))]">
             {t(
               'opportunities.deleteDialog.body',
@@ -456,7 +457,7 @@ export function OpportunityDetailHost({
               { number: detail.opportunity_number }
             )}
           </p>
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <Button
               id="opportunity-delete-cancel"
               variant="ghost"
@@ -487,7 +488,7 @@ export function OpportunityDetailHost({
             >
               {t('common.delete', 'Delete')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
       <Dialog
@@ -496,7 +497,7 @@ export function OpportunityDetailHost({
         onClose={() => setWinOpen(false)}
         title={t('opportunities.winDialog.title', 'Mark won')}
       >
-        <div className="space-y-4 pt-1">
+        <div className="space-y-field">
           <p className="text-sm text-[rgb(var(--color-text-700))]">
             {detail.client_lifecycle_status === 'prospect'
               ? t(
@@ -516,7 +517,7 @@ export function OpportunityDetailHost({
                   'No accepted quote is linked yet. Send the quote and get it approved, then convert it to an agreement. You can still mark this won now.'
                 )}
           </p>
-          <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+          <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
             {acceptedLinkedQuotes.length > 0 ? (
               <div>
                 <Label htmlFor="opportunity-win-convert-quote">
@@ -556,7 +557,7 @@ export function OpportunityDetailHost({
               />
             </div>
             {winProjectTemplateId ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-field sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <Label htmlFor="opportunity-win-project-name">
                     {t('opportunities.winDialog.projectName', 'Project name')}
@@ -598,7 +599,7 @@ export function OpportunityDetailHost({
               </div>
             ) : null}
           </div>
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <Button id="opportunity-win-cancel" variant="ghost" size="sm" onClick={() => setWinOpen(false)} disabled={winning}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -631,7 +632,7 @@ export function OpportunityDetailHost({
             >
               {t('opportunities.winDialog.confirm', 'Mark won')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
     </>

@@ -7,6 +7,7 @@ import '@testing-library/jest-dom';
 import { ImapProviderForm } from '../../../../../ee/server/src/components/ImapProviderForm';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? ({
     'imapForm.oauth.connected': 'Connected',
     'imapForm.oauth.notConnected': 'Not connected',
@@ -51,7 +52,7 @@ describe('Enterprise IMAP trusted authserv-ids', () => {
     updateEmailProvider.mockResolvedValue({ provider: provider([]) });
     const user = userEvent.setup();
     render(<ImapProviderForm tenant="tenant" onSuccess={vi.fn()} onCancel={vi.fn()} provider={provider(['mx.corp.example'])} />);
-    const field = screen.getByLabelText(/Trusted Authentication-Results Servers/i);
+    const field = screen.getByLabelText(/Trusted Authentication-Results servers/i);
     expect(field).toHaveValue('mx.corp.example');
     expect(screen.getByText(/Leave empty and Authentication-Results headers on this mailbox are not trusted/)).toBeInTheDocument();
 

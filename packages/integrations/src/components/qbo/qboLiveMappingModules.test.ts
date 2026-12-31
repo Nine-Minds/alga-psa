@@ -308,9 +308,9 @@ describe('QBO live mapping modules', () => {
 
   it('T044: without translation function, tab labels use English defaults', () => {
     const modules = createQboLiveMappingModules();
-    expect(modules[0].labels.tab).toBe('Items / Services');
-    expect(modules[1].labels.tab).toBe('Tax Codes');
-    expect(modules[2].labels.tab).toBe('Payment Terms');
+    expect(modules[0].labels.tab).toBe('Items / services');
+    expect(modules[1].labels.tab).toBe('Tax codes');
+    expect(modules[2].labels.tab).toBe('Payment terms');
   });
 
   it('T045: load with undefined realmId scopes the read to the null realm explicitly', async () => {

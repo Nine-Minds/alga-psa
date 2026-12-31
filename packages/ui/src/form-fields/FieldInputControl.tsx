@@ -10,6 +10,8 @@
  */
 import React from 'react';
 import { Input } from '../components/Input';
+import { NumericInput } from '../components/NumericInput';
+import { numberToText, textToNumber } from '../lib/numberText';
 import { TextArea } from '../components/TextArea';
 import { Checkbox } from '../components/Checkbox';
 import { RadioGroup } from '../components/RadioGroup';
@@ -397,15 +399,36 @@ export function FieldInputControl(props: FieldInputControlProps): React.ReactEle
     case 'none':
       return null;
 
+    case 'number':
+      return (
+        <>
+          <NumericInput
+            id={id}
+            label={typeof label === 'string' ? label : undefined}
+            value={textToNumber(asText(value))}
+            onChange={(next) => onChange(numberToText(next))}
+            maxDecimals={20}
+            placeholder={placeholder || undefined}
+            required={required}
+            disabled={disabled}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            className={invalid ? errorRing : undefined}
+            containerClassName="mb-0"
+          />
+          {/* The field shows the reader's own decimal sign; a posted form gets the plain number. */}
+          {name ? <input type="hidden" name={name} value={asText(value)} /> : null}
+        </>
+      );
+
     default: {
       const htmlType =
-        control === 'number' ? 'number' : control === 'email' ? 'email' : control === 'url' ? 'url' : control === 'phone' ? 'tel' : 'text';
+        control === 'email' ? 'email' : control === 'url' ? 'url' : control === 'phone' ? 'tel' : 'text';
       return (
         <Input
           id={id}
           name={name}
           type={htmlType}
-          inputMode={control === 'number' ? 'decimal' : undefined}
           label={typeof label === 'string' ? label : undefined}
           value={asText(value)}
           onChange={(event) => onChange(event.target.value)}

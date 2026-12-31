@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { PartialBlock } from '@blocknote/core';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { toast } from 'react-hot-toast';
 import type { ITicketTemplate, PendingTag, TicketTemplateReferenceProblem, TicketTemplateUsage } from '@alga-psa/types';
@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -24,7 +25,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { SectionCard } from '@alga-psa/ui/components/SectionCard';
 import FormCardsSkeleton from '@alga-psa/ui/components/skeletons/FormCardsSkeleton';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 import {
   TranslatedUnsavedChangesProvider,
   useRegisterUnsavedChanges,
@@ -241,7 +242,7 @@ export interface TicketTemplateEditorProps {
 
 /**
  * Create / edit page body for a ticket template: name, ticket fields, description, tags, checklist
- * and custom fields. "Create template from ticket" lands here prefilled; nothing is persisted until Save.
+ * and custom fields. "New template from ticket" lands here prefilled; nothing is persisted until Save.
  */
 function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEditorProps) {
   const { t } = useTranslation('features/tickets');
@@ -397,7 +398,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
   const addLinkFromDraft = () => {
     const system = linkSystems.find((candidate) => candidate.key === linkDraft.system) ?? null;
     if (!linkDraft.system) return setLinkDialogError(t('externalLinks.errors.systemRequired', 'Choose an external system.'));
-    if (!linkDraft.externalId.trim()) return setLinkDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required.'));
+    if (!linkDraft.externalId.trim()) return setLinkDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required'));
     // Stored absolute: the template snapshot never re-resolves at ticket creation.
     const href = resolveExternalLinkPreview(system, linkDraft);
     if (!href) return setLinkDialogError(t('externalLinks.errors.urlRequired', 'A URL is required for systems without a URL template.'));
@@ -470,13 +471,13 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
     return <FormCardsSkeleton id={`${ID}-loading`} label={t('templates.loading', 'Loading…')} />;
   }
   if (loadError) {
-    return <div className="p-6"><Alert id={`${ID}-load-error`} variant="destructive"><AlertDescription>{loadError}</AlertDescription></Alert></div>;
+    return <div><Alert id={`${ID}-load-error`} variant="destructive"><AlertDescription>{loadError}</AlertDescription></Alert></div>;
   }
 
   return (
-    <div id={`${ID}-editor`} className="space-y-6 p-6">
+    <RecordPage id={`${ID}-editor`}>
       {/* BackNav routes through UnsavedChangesContext, so an in-app back click respects a dirty form. */}
-      <PageHeader
+      <RecordHeading
         back={<BackNav id={`${ID}-back`} href="/msp/tickets/templates" backTo="ticketTemplates" />}
         title={isNew ? t('templates.editor.newTitle', 'New ticket template') : form.name}
         badges={template && (
@@ -494,390 +495,393 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           />
         )}
       />
-
-      {template && !template.is_active && (
-        <Alert id={`${ID}-inactive-warning`} variant="warning">
-          <AlertDescription>
-            {t('templates.editor.inactiveWarning', 'Inactive: hidden from the template picker; still used by {{count}} schedules.', { count: template.schedule_count })}
-          </AlertDescription>
-        </Alert>
-      )}
-      {template && template.schedule_count > 0 && (
-        <Alert id={`${ID}-shared-warning`} variant="warning">
-          <AlertDescription>
-            {t('templates.editor.sharedWarning', 'Changes here apply to every recurring schedule that uses this template, from the next ticket each one creates.')}
-          </AlertDescription>
-        </Alert>
-      )}
-      {fromTicket && (
-        <Alert id={`${ID}-from-ticket-banner`}>
-          <AlertDescription>
-            {t('templates.editor.fromTicket', 'Prefilled from ticket #{{number}}. Nothing is saved until you click Save.', { number: fromTicket.number })}
-          </AlertDescription>
-        </Alert>
-      )}
-      {fromTicket?.hasInlineImages && (
-        <Alert id={`${ID}-inline-images-warning`} variant="warning">
-          <AlertDescription>
-            {t('templates.editor.inlineImages', 'The description contains images that belong to the source ticket. They may stop displaying if that ticket is deleted. Remove them or re-upload them if the template should outlive the ticket.')}
-          </AlertDescription>
-        </Alert>
-      )}
-      {permissions.loaded && !canEdit && (
-        <Alert id={`${ID}-view-only-alert`}><AlertDescription>{t('templates.editor.viewOnly', 'You can view this template but not change it.')}</AlertDescription></Alert>
-      )}
-      {referenceProblems.length > 0 && (
-        <Alert id={`${ID}-reference-problems`} variant="warning">
-          <AlertDescription>
-            <p className="font-medium">{t('templates.editor.referenceProblems', 'Some fields in this template are not valid: they refer to something that no longer exists, or do not fit together (for example a priority that does not match the board). Fix them and save:')}</p>
-            <ul className="list-disc pl-5">{referenceProblems.map((problem) => <li key={problem.field}>{problem.message}</li>)}</ul>
-          </AlertDescription>
-        </Alert>
-      )}
-      {reference.error && <Alert variant="destructive"><AlertDescription>{reference.error}</AlertDescription></Alert>}
-      {errors.length > 0 && (
-        <Alert id={`${ID}-errors`} variant="destructive">
-          <AlertDescription>
-            <ul className="list-disc pl-5">{errors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <SectionCard id={`${ID}-details`} title={t('templates.sections.details', 'Template')}>
-        {/* Two columns on wide viewports, so short fields do not stretch across the whole page. */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <Label htmlFor={`${ID}-name`}>{t('templates.fields.name', 'Template name')}</Label>
-            <Input id={`${ID}-name`} value={form.name} disabled={readOnly} onChange={(event) => patch({ name: event.target.value })} />
-          </div>
-          <div>
-            <Label htmlFor={`${ID}-notes`}>{t('templates.fields.notes', 'Notes')}</Label>
-            <TextArea id={`${ID}-notes`} value={form.notes} disabled={readOnly} onChange={(event) => patch({ notes: event.target.value })} />
-            <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('templates.fields.notesHelp', 'For your team only. Not copied to tickets.')}</p>
-          </div>
-        </div>
-        <div className="flex items-start gap-3">
-          <Switch
-            id={`${ID}-offer-manual`}
-            checked={form.offer_for_manual_use}
-            disabled={readOnly}
-            onCheckedChange={(checked) => patch({ offer_for_manual_use: checked })}
-          />
-          <div>
-            <Label htmlFor={`${ID}-offer-manual`}>{t('templates.fields.offerForManualUse', 'Offer in the new ticket picker')}</Label>
-            <p className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('templates.fields.offerForManualUseHelp', 'Turn off for templates that only recurring schedules use.')}
-            </p>
-          </div>
-        </div>
-        <div className="md:max-w-md">
-          <Label htmlFor={`${ID}-client`}>{t('templates.fields.client', 'Client')}</Label>
-          <div className="flex items-center gap-2">
-            <ClientPicker
-              id={`${ID}-client`}
-              searchClients={searchClientsForPicker}
-              selectedClientId={form.client_id}
-              onSelect={(clientId) => patch({ client_id: clientId })}
-              filterState={clientFilterState}
-              onFilterStateChange={setClientFilterState}
-              clientTypeFilter={clientTypeFilter}
-              onClientTypeFilterChange={setClientTypeFilter}
-              placeholder={t('templates.fields.clientPlaceholder', 'All clients')}
-              disabled={readOnly}
-            />
-            {/* The picker has no empty entry, so widening the template back to every client needs its own control. */}
-            {form.client_id && !readOnly && (
-              <Button id={`${ID}-client-clear`} type="button" variant="outline" size="sm" onClick={() => patch({ client_id: null })}>
-                {t('templates.fields.clientPlaceholder', 'All clients')}
-              </Button>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
-            {t('templates.fields.clientHelp', 'Leave empty to offer the template for every client. Pick one to offer it only on that client\u2019s tickets.')}
-          </p>
-        </div>
-        {template && (
-          <div id={`${ID}-usage`} className="space-y-1 rounded-md border border-[rgb(var(--color-border-200))] p-3 text-sm">
-            <p className="font-medium">{t('templates.usage.schedules', 'Used by {{count}} schedules', { count: template.schedule_count })}</p>
-            {schedules.length > 0 && (
-              <ul className="list-disc pl-5">
-                {schedules.map((schedule) => (
-                  <li key={schedule.definition_id}>
-                    <Link href={`/msp/tickets/recurring/${schedule.definition_id}`} className="text-[rgb(var(--color-primary-600))] hover:underline">
-                      {schedule.name}
-                    </Link>
-                    {!schedule.is_active && ` (${t('templates.usage.paused', 'paused')})`}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="text-[rgb(var(--color-text-500))]">
-              {t('templates.usage.tickets', '{{count}} tickets created from this template', { count: template.ticket_count })}
-            </p>
-            {recurringPermissions.create && (
-              <Link id={`${ID}-schedule-link`} href={`/msp/tickets/recurring/new?template=${template.template_id}`} className="text-[rgb(var(--color-primary-600))] hover:underline">
-                {t('templates.usage.scheduleThis', 'Schedule this template…')}
-              </Link>
-            )}
-          </div>
-        )}
-      </SectionCard>
-
-      <SectionCard id={`${ID}-ticket`} title={t('templates.sections.ticket', 'Ticket')}>
-        <div className="md:max-w-2xl">
-          <Label htmlFor={`${ID}-title`}>{t('templates.fields.title', 'Ticket title')}</Label>
-          <Input id={`${ID}-title`} value={form.title} disabled={readOnly} onChange={(event) => patch({ title: event.target.value })} />
-          <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
-            {t('templates.fields.titleTokens', 'You can use {{tokens}} in the title; they are filled in per ticket.', { tokens: TICKET_TITLE_TOKENS.map((token) => `{{${token}}}`).join(' ') })}
-          </p>
-        </div>
-        <div>
-          <Label htmlFor={`${ID}-description`}>{t('templates.fields.description', 'Description')}</Label>
-          <div className="min-w-0 w-full">
-            {readOnly ? (
-              // TextEditor has no read-only mode, so a locked template shows its description in the read-only viewer.
-              isBlankDocument(form.description as Record<string, unknown>[] | null) ? (
-                <p id={`${ID}-description`} className="text-sm text-[rgb(var(--color-text-500))]">—</p>
-              ) : (
-                <RichTextViewer id={`${ID}-description`} content={form.description as PartialBlock[]} />
-              )
-            ) : (
-              <TextEditor
-                key={`${ID}-description-${editorKey}`}
-                id={`${ID}-description`}
-                initialContent={form.description ?? undefined}
-                onContentChange={(content) => patch({ description: content })}
-                placeholder={t('templates.fields.descriptionPlaceholder', 'Description')}
-              />
-            )}
-          </div>
-        </div>
-        <BoardStatusFields
-          idPrefix={`${ID}-board`}
-          reference={reference}
-          disabled={readOnly}
-          showStatus={false}
-          value={{ board_id: form.board_id, status_id: null }}
-          onChange={(value) => patch({
-            board_id: value.board_id,
-            // Priorities and categories belong to the board, so a board change clears them.
-            ...(value.board_id !== form.board_id ? { priority_id: '', category_id: null, subcategory_id: null } : {}),
-          })}
-        />
-        {template && pinnedStatusSchedules.length > 0 && template.board_id && form.board_id !== template.board_id && (
-          <Alert id={`${ID}-board-change-warning`} variant="warning">
+      <div className="space-y-block">
+        {template && !template.is_active && (
+          <Alert id={`${ID}-inactive-warning`} variant="warning">
             <AlertDescription>
-              {t('templates.editor.boardChangeWarning', 'Changing the board clears priority and category, and can make the status of schedules that use this template invalid. Those schedules fail until you edit them. Affected schedules: {{schedules}}.', { schedules: pinnedStatusSchedules.map((schedule) => schedule.name).join(', ') })}
+              {t('templates.editor.inactiveWarning', 'Inactive: hidden from the template picker; still used by {{count}} schedules.', { count: template.schedule_count })}
             </AlertDescription>
           </Alert>
         )}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <PriorityField
-            idPrefix={`${ID}-priority-field`}
+        {template && template.schedule_count > 0 && (
+          <Alert id={`${ID}-shared-warning`} variant="warning">
+            <AlertDescription>
+              {t('templates.editor.sharedWarning', 'Changes here apply to every recurring schedule that uses this template, from the next ticket each one creates.')}
+            </AlertDescription>
+          </Alert>
+        )}
+        {fromTicket && (
+          <Alert id={`${ID}-from-ticket-banner`}>
+            <AlertDescription>
+              {t('templates.editor.fromTicket', 'Prefilled from ticket #{{number}}. Nothing is saved until you click Save.', { number: fromTicket.number })}
+            </AlertDescription>
+          </Alert>
+        )}
+        {fromTicket?.hasInlineImages && (
+          <Alert id={`${ID}-inline-images-warning`} variant="warning">
+            <AlertDescription>
+              {t('templates.editor.inlineImages', 'The description contains images that belong to the source ticket. They may stop displaying if that ticket is deleted. Remove them or re-upload them if the template should outlive the ticket.')}
+            </AlertDescription>
+          </Alert>
+        )}
+        {permissions.loaded && !canEdit && (
+          <Alert id={`${ID}-view-only-alert`}><AlertDescription>{t('templates.editor.viewOnly', 'You can view this template but not change it.')}</AlertDescription></Alert>
+        )}
+        {referenceProblems.length > 0 && (
+          <Alert id={`${ID}-reference-problems`} variant="warning">
+            <AlertDescription>
+              <p className="font-medium">{t('templates.editor.referenceProblems', 'Some fields in this template are not valid: they refer to something that no longer exists, or do not fit together (for example a priority that does not match the board). Fix them and save:')}</p>
+              <ul className="list-disc pl-5">{referenceProblems.map((problem) => <li key={problem.field}>{problem.message}</li>)}</ul>
+            </AlertDescription>
+          </Alert>
+        )}
+        {reference.error && <Alert variant="destructive"><AlertDescription>{reference.error}</AlertDescription></Alert>}
+        {errors.length > 0 && (
+          <Alert id={`${ID}-errors`} variant="destructive">
+            <AlertDescription>
+              <ul className="list-disc pl-5">{errors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <SectionCard id={`${ID}-details`} title={t('templates.sections.details', 'Template')}>
+          {/* Two columns on wide viewports, so short fields do not stretch across the whole page. */}
+          <div className="grid grid-cols-1 gap-field md:grid-cols-2">
+            <div>
+              <Label htmlFor={`${ID}-name`}>{t('templates.fields.name', 'Template name')}</Label>
+              <Input id={`${ID}-name`} value={form.name} disabled={readOnly} onChange={(event) => patch({ name: event.target.value })} />
+            </div>
+            <div>
+              <Label htmlFor={`${ID}-notes`}>{t('templates.fields.notes', 'Notes')}</Label>
+              <TextArea id={`${ID}-notes`} value={form.notes} disabled={readOnly} onChange={(event) => patch({ notes: event.target.value })} />
+              <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">{t('templates.fields.notesHelp', 'For your team only. Not copied to tickets.')}</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-toolbar">
+            <Switch
+              id={`${ID}-offer-manual`}
+              checked={form.offer_for_manual_use}
+              disabled={readOnly}
+              onCheckedChange={(checked) => patch({ offer_for_manual_use: checked })}
+            />
+            <div>
+              <Label htmlFor={`${ID}-offer-manual`}>{t('templates.fields.offerForManualUse', 'Offer in the new ticket picker')}</Label>
+              <p className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('templates.fields.offerForManualUseHelp', 'Turn off for templates that only recurring schedules use.')}
+              </p>
+            </div>
+          </div>
+          <div className="md:max-w-md">
+            <Label htmlFor={`${ID}-client`}>{t('templates.fields.client', 'Client')}</Label>
+            <div className="flex items-center gap-toolbar">
+              <ClientPicker
+                id={`${ID}-client`}
+                searchClients={searchClientsForPicker}
+                selectedClientId={form.client_id}
+                onSelect={(clientId) => patch({ client_id: clientId })}
+                filterState={clientFilterState}
+                onFilterStateChange={setClientFilterState}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
+                placeholder={t('templates.fields.clientPlaceholder', 'All clients')}
+                disabled={readOnly}
+              />
+              {/* The picker has no empty entry, so widening the template back to every client needs its own control. */}
+              {form.client_id && !readOnly && (
+                <Button id={`${ID}-client-clear`} type="button" variant="outline" size="sm" onClick={() => patch({ client_id: null })}>
+                  {t('templates.fields.clientPlaceholder', 'All clients')}
+                </Button>
+              )}
+            </div>
+            <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
+              {t('templates.fields.clientHelp', 'Leave empty to offer the template for every client. Pick one to offer it only on that client\u2019s tickets.')}
+            </p>
+          </div>
+          {template && (
+            <div id={`${ID}-usage`} className="space-y-1 rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm">
+              <p className="font-medium">{t('templates.usage.schedules', 'Used by {{count}} schedules', { count: template.schedule_count })}</p>
+              {schedules.length > 0 && (
+                <ul className="list-disc pl-5">
+                  {schedules.map((schedule) => (
+                    <li key={schedule.definition_id}>
+                      <Link href={`/msp/tickets/recurring/${schedule.definition_id}`} className="text-[rgb(var(--color-primary-600))] hover:underline">
+                        {schedule.name}
+                      </Link>
+                      {!schedule.is_active && ` (${t('templates.usage.paused', 'paused')})`}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-[rgb(var(--color-text-500))]">
+                {t('templates.usage.tickets', '{{count}} tickets created from this template', { count: template.ticket_count })}
+              </p>
+              {recurringPermissions.create && (
+                <Link id={`${ID}-schedule-link`} href={`/msp/tickets/recurring/new?template=${template.template_id}`} className="text-[rgb(var(--color-primary-600))] hover:underline">
+                  {t('templates.usage.scheduleThis', 'Schedule this template…')}
+                </Link>
+              )}
+            </div>
+          )}
+        </SectionCard>
+
+        <SectionCard id={`${ID}-ticket`} title={t('templates.sections.ticket', 'Ticket')}>
+          <div className="md:max-w-2xl">
+            <Label htmlFor={`${ID}-title`}>{t('templates.fields.title', 'Ticket title')}</Label>
+            <Input id={`${ID}-title`} value={form.title} disabled={readOnly} onChange={(event) => patch({ title: event.target.value })} />
+            <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
+              {t('templates.fields.titleTokens', 'You can use {{tokens}} in the title; they are filled in per ticket.', { tokens: TICKET_TITLE_TOKENS.map((token) => `{{${token}}}`).join(' ') })}
+            </p>
+          </div>
+          <div>
+            <Label htmlFor={`${ID}-description`}>{t('templates.fields.description', 'Description')}</Label>
+            <div className="min-w-0 w-full">
+              {readOnly ? (
+                // TextEditor has no read-only mode, so a locked template shows its description in the read-only viewer.
+                isBlankDocument(form.description as Record<string, unknown>[] | null) ? (
+                  <p id={`${ID}-description`} className="text-sm text-[rgb(var(--color-text-500))]">—</p>
+                ) : (
+                  <RichTextViewer id={`${ID}-description`} content={form.description as PartialBlock[]} />
+                )
+              ) : (
+                <TextEditor
+                  key={`${ID}-description-${editorKey}`}
+                  id={`${ID}-description`}
+                  initialContent={form.description ?? undefined}
+                  onContentChange={(content) => patch({ description: content })}
+                  placeholder={t('templates.fields.descriptionPlaceholder', 'Description')}
+                />
+              )}
+            </div>
+          </div>
+          <BoardStatusFields
+            idPrefix={`${ID}-board`}
             reference={reference}
             disabled={readOnly}
-            boardId={form.board_id}
-            value={form.priority_id || null}
-            onChange={(priorityId) => patch({ priority_id: priorityId })}
+            showStatus={false}
+            value={{ board_id: form.board_id, status_id: null }}
+            onChange={(value) => patch({
+              board_id: value.board_id,
+              // Priorities and categories belong to the board, so a board change clears them.
+              ...(value.board_id !== form.board_id ? { priority_id: '', category_id: null, subcategory_id: null } : {}),
+            })}
           />
-          {priorityTypeMismatch && (
-            <Alert id={`${ID}-priority-type-warning`} variant="warning" className="md:col-span-2">
+          {template && pinnedStatusSchedules.length > 0 && template.board_id && form.board_id !== template.board_id && (
+            <Alert id={`${ID}-board-change-warning`} variant="warning">
               <AlertDescription>
-                {priorityTypeMismatch.priorityIsItil
-                  ? t('templates.editor.priorityTypeMismatchItil', 'Priority ‘{{priority}}’ is an ITIL priority but board ‘{{board}}’ uses custom priorities. Saving is refused until you change the priority or the board.', { priority: priorityTypeMismatch.priorityName, board: priorityTypeMismatch.boardName })
-                  : t('templates.editor.priorityTypeMismatchCustom', 'Priority ‘{{priority}}’ is a custom priority but board ‘{{board}}’ uses ITIL priorities. Saving is refused until you change the priority or the board.', { priority: priorityTypeMismatch.priorityName, board: priorityTypeMismatch.boardName })}
+                {t('templates.editor.boardChangeWarning', 'Changing the board clears priority and category, and can make the status of schedules that use this template invalid. Those schedules fail until you edit them. Affected schedules: {{schedules}}.', { schedules: pinnedStatusSchedules.map((schedule) => schedule.name).join(', ') })}
               </AlertDescription>
             </Alert>
           )}
-          <CategoryField
-            idPrefix={`${ID}-category-field`}
-            reference={reference}
+          <div className="grid grid-cols-1 gap-field md:grid-cols-2">
+            <PriorityField
+              idPrefix={`${ID}-priority-field`}
+              reference={reference}
+              disabled={readOnly}
+              boardId={form.board_id}
+              value={form.priority_id || null}
+              onChange={(priorityId) => patch({ priority_id: priorityId })}
+            />
+            {priorityTypeMismatch && (
+              <Alert id={`${ID}-priority-type-warning`} variant="warning" className="md:col-span-2">
+                <AlertDescription>
+                  {priorityTypeMismatch.priorityIsItil
+                    ? t('templates.editor.priorityTypeMismatchItil', 'Priority ‘{{priority}}’ is an ITIL priority but board ‘{{board}}’ uses custom priorities. Saving is refused until you change the priority or the board.', { priority: priorityTypeMismatch.priorityName, board: priorityTypeMismatch.boardName })
+                    : t('templates.editor.priorityTypeMismatchCustom', 'Priority ‘{{priority}}’ is a custom priority but board ‘{{board}}’ uses ITIL priorities. Saving is refused until you change the priority or the board.', { priority: priorityTypeMismatch.priorityName, board: priorityTypeMismatch.boardName })}
+                </AlertDescription>
+              </Alert>
+            )}
+            <CategoryField
+              idPrefix={`${ID}-category-field`}
+              reference={reference}
+              disabled={readOnly}
+              boardId={form.board_id}
+              value={{ category_id: form.category_id, subcategory_id: form.subcategory_id }}
+              onChange={(value) => patch(value)}
+            />
+          </div>
+          <QuickAddTagPicker
+            id={`${ID}-tags`}
+            entityType="ticket"
+            pendingTags={form.tags}
+            onPendingTagsChange={(tags) => patch({ tags })}
             disabled={readOnly}
-            boardId={form.board_id}
-            value={{ category_id: form.category_id, subcategory_id: form.subcategory_id }}
-            onChange={(value) => patch(value)}
           />
-        </div>
-        <QuickAddTagPicker
-          id={`${ID}-tags`}
-          entityType="ticket"
-          pendingTags={form.tags}
-          onPendingTagsChange={(tags) => patch({ tags })}
-          disabled={readOnly}
-        />
-      </SectionCard>
+        </SectionCard>
 
-      <SectionCard id={`${ID}-checklist`} title={t('templates.sections.checklist', 'Checklist')} bodyClassName="space-y-3 md:max-w-3xl">
-        {/* LEVERAGE: pattern checklist-item-list-editor — an add/reorder/remove list of checklist items is also written by the checklist template editor; both should share one editor component */}
-        {form.checklist.length === 0 && (
-          <p id={`${ID}-checklist-empty`} className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('templates.checklist.empty', 'No checklist items.')}
-          </p>
-        )}
-        {form.checklist.map((row, index) => (
-          <div key={row.key} className="flex items-center gap-2">
-            <Input
-              id={`${ID}-checklist-item-${index}-name`}
-              aria-label={t('templates.checklist.itemName', 'Checklist item')}
-              value={row.item_name}
-              disabled={readOnly}
-              onChange={(event) => patchChecklist(row.key, { item_name: event.target.value })}
-              containerClassName="flex-1 mb-0"
-            />
-            <Checkbox
-              id={`${ID}-checklist-item-${index}-required`}
-              checked={row.is_required}
-              disabled={readOnly}
-              onChange={(event) => patchChecklist(row.key, { is_required: event.target.checked })}
-              label={t('templates.checklist.required', 'Required')}
-            />
-            <Button id={`${ID}-checklist-item-${index}-up`} type="button" variant="ghost" size="sm" disabled={readOnly || index === 0}
-              aria-label={t('templates.checklist.moveUp', 'Move up')} onClick={() => moveChecklist(index, -1)}>
-              <ArrowUp className="h-4 w-4" />
-            </Button>
-            <Button id={`${ID}-checklist-item-${index}-down`} type="button" variant="ghost" size="sm" disabled={readOnly || index === form.checklist.length - 1}
-              aria-label={t('templates.checklist.moveDown', 'Move down')} onClick={() => moveChecklist(index, 1)}>
-              <ArrowDown className="h-4 w-4" />
-            </Button>
-            <Button id={`${ID}-checklist-item-${index}-remove`} type="button" variant="ghost" size="sm" disabled={readOnly}
-              aria-label={t('templates.checklist.remove', 'Remove item')}
-              onClick={() => patch({ checklist: form.checklist.filter((candidate) => candidate.key !== row.key) })}>
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-        {!readOnly && (
-          <Button id={`${ID}-checklist-add`} type="button" variant="outline" size="sm"
-            onClick={() => patch({ checklist: [...form.checklist, { key: nextKey(), item_name: '', is_required: true, description: null, checklist_template_id: null }] })}>
-            <Plus className="h-4 w-4 mr-1" />
-            {t('templates.checklist.add', 'Add item')}
-          </Button>
-        )}
-      </SectionCard>
-
-      <SectionCard id={`${ID}-links`} title={t('templates.sections.links', 'Documentation links')} bodyClassName="space-y-3 md:max-w-3xl">
-        <p className="text-xs text-[rgb(var(--color-text-500))]">
-          {t('templates.links.help', 'Copied onto every ticket created from this template, as references. Later changes to the template do not change existing tickets.')}
-        </p>
-        {form.links.length === 0 && (
-          <p id={`${ID}-links-empty`} className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('templates.links.empty', 'No documentation links.')}
-          </p>
-        )}
-        {form.links.map((link, index) => (
-          <div key={link.key} id={`${ID}-link-${index}`} className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{link.title ?? systemLabel(link.system)}</p>
-              <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
-                {link.title ? `${systemLabel(link.system)} · ` : ''}{link.realm ? `${link.realm}/` : ''}{link.external_id}
-              </p>
+        <SectionCard id={`${ID}-checklist`} title={t('templates.sections.checklist', 'Checklist')} bodyClassName="space-y-field md:max-w-3xl">
+          {/* LEVERAGE: pattern checklist-item-list-editor — an add/reorder/remove list of checklist items is also written by the checklist template editor; both should share one editor component */}
+          {form.checklist.length === 0 && (
+            <p id={`${ID}-checklist-empty`} className="text-sm text-[rgb(var(--color-text-500))]">
+              {t('templates.checklist.empty', 'No checklist items.')}
+            </p>
+          )}
+          {form.checklist.map((row, index) => (
+            <div key={row.key} className="flex items-center gap-toolbar">
+              <Input
+                id={`${ID}-checklist-item-${index}-name`}
+                aria-label={t('templates.checklist.itemName', 'Checklist item')}
+                value={row.item_name}
+                disabled={readOnly}
+                onChange={(event) => patchChecklist(row.key, { item_name: event.target.value })}
+                containerClassName="flex-1 mb-0"
+              />
+              <Checkbox
+                id={`${ID}-checklist-item-${index}-required`}
+                checked={row.is_required}
+                disabled={readOnly}
+                onChange={(event) => patchChecklist(row.key, { is_required: event.target.checked })}
+                label={t('templates.checklist.required', 'Required')}
+              />
+              <Button id={`${ID}-checklist-item-${index}-up`} type="button" variant="ghost" size="sm" disabled={readOnly || index === 0}
+                aria-label={t('templates.checklist.moveUp', 'Move up')} onClick={() => moveChecklist(index, -1)}>
+                <ArrowUp className="h-4 w-4" />
+              </Button>
+              <Button id={`${ID}-checklist-item-${index}-down`} type="button" variant="ghost" size="sm" disabled={readOnly || index === form.checklist.length - 1}
+                aria-label={t('templates.checklist.moveDown', 'Move down')} onClick={() => moveChecklist(index, 1)}>
+                <ArrowDown className="h-4 w-4" />
+              </Button>
+              <Button id={`${ID}-checklist-item-${index}-remove`} type="button" variant="ghost" size="sm" disabled={readOnly}
+                aria-label={t('templates.checklist.remove', 'Remove item')}
+                onClick={() => patch({ checklist: form.checklist.filter((candidate) => candidate.key !== row.key) })}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
             </div>
-            <Button id={`${ID}-link-${index}-up`} type="button" variant="ghost" size="sm" disabled={readOnly || index === 0}
-              aria-label={t('templates.links.moveUp', 'Move up')} onClick={() => moveLink(index, -1)}>
-              <ArrowUp className="h-4 w-4" />
-            </Button>
-            <Button id={`${ID}-link-${index}-down`} type="button" variant="ghost" size="sm" disabled={readOnly || index === form.links.length - 1}
-              aria-label={t('templates.links.moveDown', 'Move down')} onClick={() => moveLink(index, 1)}>
-              <ArrowDown className="h-4 w-4" />
-            </Button>
-            <Button id={`${ID}-link-${index}-remove`} type="button" variant="ghost" size="sm" disabled={readOnly}
-              aria-label={t('templates.links.remove', 'Remove link')}
-              onClick={() => patch({ links: form.links.filter((candidate) => candidate.key !== link.key) })}>
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-        {!readOnly && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button id={`${ID}-links-add`} type="button" variant="outline" size="sm" onClick={() => openLinkDialog()}>
-              <Plus className="h-4 w-4 mr-1" />
-              {t('templates.links.add', 'Add link')}
-            </Button>
-            <HuduArticlePicker
-              id={`${ID}-links-hudu`}
-              onPick={(article) => openLinkDialog({
-                system: 'hudu',
-                externalId: article.external_id,
-                realm: '',
-                url: article.url,
-                title: article.title,
-              })}
+          ))}
+          {!readOnly && (
+            <CreateButton id={`${ID}-checklist-add`} type="button" variant="outline" size="sm"
+              onClick={() => patch({ checklist: [...form.checklist, { key: nextKey(), item_name: '', is_required: true, description: null, checklist_template_id: null }] })}
+              label={t('templates.checklist.add', 'Add item')}
             />
-          </div>
-        )}
-      </SectionCard>
+          )}
+        </SectionCard>
 
-      <Dialog
-        id={`${ID}-link-dialog`}
-        isOpen={linkDialogOpen}
-        onClose={() => setLinkDialogOpen(false)}
-        title={t('templates.links.dialogTitle', 'Add documentation link')}
-        className="max-w-lg"
-        footer={(
-          <div className="flex justify-end space-x-2">
-            <Button id={`${ID}-link-dialog-cancel`} type="button" variant="ghost" onClick={() => setLinkDialogOpen(false)}>
-              {t('externalLinks.actions.cancel', 'Cancel')}
-            </Button>
-            <Button id={`${ID}-link-dialog-save`} type="button" onClick={addLinkFromDraft}>
-              {t('templates.links.add', 'Add link')}
-            </Button>
-          </div>
-        )}
-      >
-        <DialogContent>
-          <div className="space-y-4">
-            {linkDialogError && <p id={`${ID}-link-dialog-error`} className="text-sm text-red-600 dark:text-red-400">{linkDialogError}</p>}
-            <ExternalLinkFields
-              id={`${ID}-link-dialog-fields`}
-              systems={linkSystems}
-              systemsLoading={linkSystemsLoading}
-              value={linkDraft}
-              onChange={(changes) => setLinkDraft((current) => ({ ...current, ...changes }))}
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <SectionCard id={`${ID}-custom-fields`} title={t('templates.sections.customFields', 'Custom fields')} bodyClassName="space-y-3 md:max-w-3xl">
-        {form.customFields.length === 0 && (
-          <p id={`${ID}-custom-fields-empty`} className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('templates.customFields.empty', 'No custom field values.')}
+        <SectionCard id={`${ID}-links`} title={t('templates.sections.links', 'Documentation links')} bodyClassName="space-y-field md:max-w-3xl">
+          <p className="text-xs text-[rgb(var(--color-text-500))]">
+            {t('templates.links.help', 'Copied onto every ticket created from this template, as references. Later changes to the template do not change existing tickets.')}
           </p>
-        )}
-        {form.customFields.map((row, index) => (
-          <div key={row.key} className="flex items-center gap-2">
-            <Input
-              id={`${ID}-custom-field-${index}-name`}
-              aria-label={t('templates.customFields.name', 'Field name')}
-              value={row.name}
-              disabled={readOnly}
-              onChange={(event) => patchCustomField(row.key, { name: event.target.value })}
-              containerClassName="flex-1 mb-0"
+          {form.links.length === 0 && (
+            <p id={`${ID}-links-empty`} className="text-sm text-[rgb(var(--color-text-500))]">
+              {t('templates.links.empty', 'No documentation links.')}
+            </p>
+          )}
+          {form.links.map((link, index) => (
+            <div key={link.key} id={`${ID}-link-${index}`} className="flex items-center gap-toolbar">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{link.title ?? systemLabel(link.system)}</p>
+                <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
+                  {link.title ? `${systemLabel(link.system)} · ` : ''}{link.realm ? `${link.realm}/` : ''}{link.external_id}
+                </p>
+              </div>
+              <Button id={`${ID}-link-${index}-up`} type="button" variant="ghost" size="sm" disabled={readOnly || index === 0}
+                aria-label={t('templates.links.moveUp', 'Move up')} onClick={() => moveLink(index, -1)}>
+                <ArrowUp className="h-4 w-4" />
+              </Button>
+              <Button id={`${ID}-link-${index}-down`} type="button" variant="ghost" size="sm" disabled={readOnly || index === form.links.length - 1}
+                aria-label={t('templates.links.moveDown', 'Move down')} onClick={() => moveLink(index, 1)}>
+                <ArrowDown className="h-4 w-4" />
+              </Button>
+              <Button id={`${ID}-link-${index}-remove`} type="button" variant="ghost" size="sm" disabled={readOnly}
+                aria-label={t('templates.links.remove', 'Remove link')}
+                onClick={() => patch({ links: form.links.filter((candidate) => candidate.key !== link.key) })}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+          {!readOnly && (
+            <div className="flex flex-wrap items-center gap-toolbar">
+              <CreateButton
+                id={`${ID}-links-add`}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => openLinkDialog()}
+                label={t('templates.links.add', 'Add link')}
+              />
+              <HuduArticlePicker
+                id={`${ID}-links-hudu`}
+                onPick={(article) => openLinkDialog({
+                  system: 'hudu',
+                  externalId: article.external_id,
+                  realm: '',
+                  url: article.url,
+                  title: article.title,
+                })}
+              />
+            </div>
+          )}
+        </SectionCard>
+
+        <Dialog
+          id={`${ID}-link-dialog`}
+          isOpen={linkDialogOpen}
+          onClose={() => setLinkDialogOpen(false)}
+          title={t('templates.links.dialogTitle', 'Add documentation link')}
+          className="max-w-lg"
+          footer={(
+            <div className="flex justify-end space-x-toolbar">
+              <Button id={`${ID}-link-dialog-cancel`} type="button" variant="ghost" onClick={() => setLinkDialogOpen(false)}>
+                {t('externalLinks.actions.cancel', 'Cancel')}
+              </Button>
+              <Button id={`${ID}-link-dialog-save`} type="button" onClick={addLinkFromDraft}>
+                {t('templates.links.add', 'Add link')}
+              </Button>
+            </div>
+          )}
+        >
+          <DialogContent>
+            <div className="space-y-field">
+              {linkDialogError && <p id={`${ID}-link-dialog-error`} className="text-sm text-red-600 dark:text-red-400">{linkDialogError}</p>}
+              <ExternalLinkFields
+                id={`${ID}-link-dialog-fields`}
+                systems={linkSystems}
+                systemsLoading={linkSystemsLoading}
+                value={linkDraft}
+                onChange={(changes) => setLinkDraft((current) => ({ ...current, ...changes }))}
+              />
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <SectionCard id={`${ID}-custom-fields`} title={t('templates.sections.customFields', 'Custom fields')} bodyClassName="space-y-field md:max-w-3xl">
+          {form.customFields.length === 0 && (
+            <p id={`${ID}-custom-fields-empty`} className="text-sm text-[rgb(var(--color-text-500))]">
+              {t('templates.customFields.empty', 'No custom field values.')}
+            </p>
+          )}
+          {form.customFields.map((row, index) => (
+            <div key={row.key} className="flex items-center gap-toolbar">
+              <Input
+                id={`${ID}-custom-field-${index}-name`}
+                aria-label={t('templates.customFields.name', 'Field name')}
+                value={row.name}
+                disabled={readOnly}
+                onChange={(event) => patchCustomField(row.key, { name: event.target.value })}
+                containerClassName="flex-1 mb-0"
+              />
+              <Input
+                id={`${ID}-custom-field-${index}-value`}
+                aria-label={t('templates.customFields.value', 'Value')}
+                value={row.text}
+                disabled={readOnly}
+                onChange={(event) => patchCustomField(row.key, { text: event.target.value })}
+                containerClassName="flex-1 mb-0"
+              />
+              <Button id={`${ID}-custom-field-${index}-remove`} type="button" variant="ghost" size="sm" disabled={readOnly}
+                aria-label={t('templates.customFields.remove', 'Remove field')}
+                onClick={() => patch({ customFields: form.customFields.filter((candidate) => candidate.key !== row.key) })}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+          {!readOnly && (
+            <CreateButton id={`${ID}-custom-field-add`} type="button" variant="outline" size="sm"
+              onClick={() => patch({ customFields: [...form.customFields, { key: nextKey(), name: '', text: '', original: '' }] })}
+              label={t('templates.customFields.add', 'Add field')}
             />
-            <Input
-              id={`${ID}-custom-field-${index}-value`}
-              aria-label={t('templates.customFields.value', 'Value')}
-              value={row.text}
-              disabled={readOnly}
-              onChange={(event) => patchCustomField(row.key, { text: event.target.value })}
-              containerClassName="flex-1 mb-0"
-            />
-            <Button id={`${ID}-custom-field-${index}-remove`} type="button" variant="ghost" size="sm" disabled={readOnly}
-              aria-label={t('templates.customFields.remove', 'Remove field')}
-              onClick={() => patch({ customFields: form.customFields.filter((candidate) => candidate.key !== row.key) })}>
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-        {!readOnly && (
-          <Button id={`${ID}-custom-field-add`} type="button" variant="outline" size="sm"
-            onClick={() => patch({ customFields: [...form.customFields, { key: nextKey(), name: '', text: '', original: '' }] })}>
-            <Plus className="h-4 w-4 mr-1" />
-            {t('templates.customFields.add', 'Add field')}
-          </Button>
-        )}
-      </SectionCard>
-    </div>
+          )}
+        </SectionCard>
+      </div>
+    </RecordPage>
   );
 }
 

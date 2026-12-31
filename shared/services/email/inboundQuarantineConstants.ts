@@ -13,6 +13,11 @@
 export const QUARANTINE_REASONS = [
   'unauthorized_thread_header_sender',
   'reply_outside_sender_audience',
+  'reply_to_named_conversation',
+  'conversation_reply_unserved',
+  'conversation_reply_evidence_invalid',
+  'conversation_reply_sender_unauthenticated',
+  'conversation_reply_identity_conflict',
   'co_managed_token_refused',
   'co_managed_token_unserved',
   'co_managed_sender_unauthenticated',

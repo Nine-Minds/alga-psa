@@ -5,19 +5,16 @@ import type { AssetTypeRegistryEntry } from '@alga-psa/types';
  * read surfaces (list column, filter options/pills, dashboard breakdown,
  * print/export columns). Built-in slugs are usually short-circuited to their
  * i18n labels by callers; anything else resolves through the tenant registry
- * and falls back to the historical title-cased slug.
+ * and falls back to the sentence-case slug.
  */
 
-/** The pre-registry fallback: 'door_access' -> 'Door Access'. */
+/** Display an unregistered slug in sentence case, e.g. 'door_access' → 'Door access'. */
 export function fallbackAssetTypeLabel(slug: string): string {
-  return slug
-    .split('_')
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+  const label = slug.split('_').filter(Boolean).join(' ');
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-/** Registry display name for the slug, else the title-cased fallback. */
+/** Registry display name for the slug, else the sentence-case fallback. */
 export function resolveAssetTypeLabel(
   registry: readonly AssetTypeRegistryEntry[] | null | undefined,
   slug: string

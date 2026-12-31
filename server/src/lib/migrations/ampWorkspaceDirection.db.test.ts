@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 import { AmpPackageBuilder, AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
-import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, type AmpEntityType, type AmpTable } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS, AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, type AmpEntityType, type AmpTable } from '@alga-psa/migration-spec';
 
 /**
  * Both transfer directions, each proved on its own installation.
@@ -236,7 +236,7 @@ describe('Alga to Alga tenant transfer, both directions', () => {
         expect(record).toMatchObject({ packageId: expect.any(String), expiresAt: expect.any(String), rowCounts: { tickets: 1, invoices: 1 } });
         expect(record!.exclusions.length).toBeGreaterThan(0);
         await writeFile(path, bytes);
-        expect(validateAmpPackage(path)).toMatchObject({ valid: true, manifest: { format_version: '2.7.0' } });
+        expect(validateAmpPackage(path)).toMatchObject({ valid: true, manifest: { format_version: '2.13.0' } });
         expect(await sourceDb('tenant_export_downloads').where({ tenant: sourceTenant, export_job_id: exportJobId })).toHaveLength(1);
 
         installations.current = 'destination';
@@ -354,8 +354,9 @@ describe('Alga to Alga tenant transfer, both directions', () => {
             const rows = Object.fromEntries(reader.tableNames().filter(table => table !== 'amp_manifest' && !billing.has(table))
               .map(table => {
                 const edges = (AMP_ENTITY_REFERENCES[table as AmpEntityType] ?? []).filter(edge => billing.has(edge.targetTable));
-                const detached = Object.fromEntries(edges.map(edge => [edge.column, null]));
-                return [table, reader.allRows(table as AmpTable).map(row => ({ ...row, ...detached }))];
+                const detached = Object.fromEntries([...edges.map(edge => edge.column), ...AMP_28_COLUMNS[table] ?? [], ...AMP_29_COLUMNS[table] ?? [], ...AMP_210_COLUMNS[table] ?? [], ...AMP_211_COLUMNS[table] ?? [], ...AMP_212_COLUMNS[table] ?? []].map(column => [column, null]));
+                // Nor could it say anything about a billing record, such as an invoice without a PDF.
+                return [table, reader.allRows(table as AmpTable).filter(row => !billing.has(String(row.entity_type))).map(row => ({ ...row, ...detached }))];
               }));
             new AmpPackageBuilder(older).write({ ...reader.manifestRows()[0], package_id: randomUUID(), format_version: '2.3.0' }, rows,
               reader.attachmentDigests().map(sha256 => ({ sha256, size: reader.attachmentSize(sha256)!, filePath: reader.attachmentPath(sha256)! })));

@@ -720,6 +720,31 @@ describe('contact workflow runtime DB-backed action handlers', () => {
     ).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
+  it('contacts.add_to_client, move_to_client and delete leave no invoice copy recipient behind', async () => {
+    const clientA = await createClient(db, runtimeState.tenantId, 'Copies A');
+    const clientB = await createClient(db, runtimeState.tenantId, 'Copies B');
+    const copies = (contactId: string) =>
+      tenantTable(db, runtimeState.tenantId, 'client_invoice_copy_recipients').where({ contact_name_id: contactId });
+    const addCopy = (contactId: string, clientId: string) => copies(contactId).insert({
+      tenant: runtimeState.tenantId, client_id: clientId, contact_name_id: contactId,
+    });
+
+    const moving = await createContactRaw(db, runtimeState.tenantId, { client_id: clientA });
+    await addCopy(moving, clientA);
+    await invokeAction('contacts.move_to_client', { contact_id: moving, target_client_id: clientB });
+    expect(await copies(moving)).toEqual([]);
+
+    await addCopy(moving, clientB);
+    await invokeAction('contacts.delete', { contact_id: moving, confirm: true });
+    expect(await copies(moving)).toEqual([]);
+
+    // A row left on a contact that has no client yet does not survive joining one.
+    const unassigned = await createContactRaw(db, runtimeState.tenantId, { client_id: null });
+    await addCopy(unassigned, clientA);
+    await invokeAction('contacts.add_to_client', { contact_id: unassigned, client_id: clientB });
+    expect(await copies(unassigned)).toEqual([]);
+  });
+
   it('T006: contacts.move_to_client moves contact, no-ops when repeated, and enforces expected_current_client_id', async () => {
     const clientA = await createClient(db, runtimeState.tenantId, 'Client A');
     const clientB = await createClient(db, runtimeState.tenantId, 'Client B');
@@ -747,6 +772,28 @@ describe('contact workflow runtime DB-backed action handlers', () => {
         expected_current_client_id: clientA,
       })
     ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it.each([
+    ['contacts.move_to_client', true, (contact_id: string, target_client_id: string) => ({ contact_id, target_client_id })],
+    ['contacts.update', true, (contact_id: string, client_id: string) => ({ contact_id, patch: { client_id } })],
+    ['contacts.add_to_client', false, (contact_id: string, client_id: string) => ({ contact_id, client_id })],
+  ])('%s takes the contact out of its contact group and records it', async (actionId, hadClient, input) => {
+    const tenant = runtimeState.tenantId;
+    const clientA = await createClient(db, tenant, 'Group Client A');
+    const clientB = await createClient(db, tenant, 'Group Client B');
+    const group_id = uuidv4();
+    await db('client_portal_visibility_groups').insert({ tenant, group_id, client_id: clientA, name: 'Approvers' });
+    const contactId = await createContactRaw(db, tenant, { client_id: hadClient ? clientA : null });
+    await db('client_portal_visibility_group_contacts').insert({ tenant, group_id, contact_name_id: contactId });
+
+    await invokeAction(actionId, input(contactId, clientB));
+
+    expect(await db('contacts').where({ tenant, contact_name_id: contactId }).first('client_id'))
+      .toEqual({ client_id: clientB });
+    expect(await db('client_portal_visibility_group_contacts').where({ tenant, contact_name_id: contactId })).toEqual([]);
+    expect(await db('audit_logs').where({ tenant, record_id: contactId, operation: 'contact_group_removed_on_client_change' }).first())
+      .toMatchObject({ user_id: runtimeState.actorUserId, details: { group_names: ['Approvers'], source: 'workflow' } });
   });
 
   it('T007: contacts.assign_to_ticket updates only contact_name_id and enforces client relationship', async () => {

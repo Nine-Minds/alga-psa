@@ -22,17 +22,17 @@ export function documentTypeLabel(documentType: string, t: TFunction): string {
 
   switch (documentType) {
     case 'sales-order':
-      return t('documentTemplates.types.salesOrder', { defaultValue: 'Sales Order' });
+      return t('documentTemplates.types.salesOrder', { defaultValue: 'Sales order' });
     case 'packing-slip':
-      return t('documentTemplates.types.packingSlip', { defaultValue: 'Packing Slip' });
+      return t('documentTemplates.types.packingSlip', { defaultValue: 'Packing slip' });
     case 'pick-list':
-      return t('documentTemplates.types.pickList', { defaultValue: 'Pick List' });
+      return t('documentTemplates.types.pickList', { defaultValue: 'Pick list' });
     case 'work-tag':
-      return t('documentTemplates.types.workTag', { defaultValue: 'Work Tag / Label' });
+      return t('documentTemplates.types.workTag', { defaultValue: 'Work tag / label' });
     case 'rma-return-slip':
-      return t('documentTemplates.types.rmaReturnSlip', { defaultValue: 'RMA Return Slip' });
+      return t('documentTemplates.types.rmaReturnSlip', { defaultValue: 'RMA return slip' });
     case 'staging-manifest':
-      return t('documentTemplates.types.stagingManifest', { defaultValue: 'Packing Manifest' });
+      return t('documentTemplates.types.stagingManifest', { defaultValue: 'Packing manifest' });
     default:
       // A type in the registry but not here: fall back to its English label
       // rather than a raw key, so a newly added type degrades gracefully.

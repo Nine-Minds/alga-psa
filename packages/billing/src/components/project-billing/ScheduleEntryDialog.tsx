@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -120,7 +123,7 @@ export default function ScheduleEntryDialog({
     } else {
       const value = Number(percentageText);
       if (!Number.isFinite(value) || value <= 0 || value > 100) {
-        toast.error(t('billing.entry.errorPercentage', 'Enter a percentage greater than zero and no more than 100'));
+        toast.error(t('billing.entry.errorPercentage', 'Enter a percentage between 0 and 100'));
         return;
       }
       percentage = value;
@@ -173,7 +176,7 @@ export default function ScheduleEntryDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id="billing-entry-cancel" variant="outline" onClick={onClose} disabled={saving}>
         {t('common:actions.cancel', 'Cancel')}
       </Button>
@@ -198,7 +201,7 @@ export default function ScheduleEntryDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-field">
           <div>
             <Label htmlFor="billing-entry-description">{t('billing.entry.description', 'Description')}</Label>
             <Input
@@ -209,7 +212,7 @@ export default function ScheduleEntryDialog({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="billing-entry-type">{t('billing.entry.type', 'Type')}</Label>
               <CustomSelect
@@ -241,17 +244,15 @@ export default function ScheduleEntryDialog({
               <Label htmlFor="billing-entry-amount">
                 {t('billing.entry.amount', 'Amount ({{currency}})', { currency: resolvedCurrency })}
               </Label>
-              <Input
+              <CurrencyInput
                 id="billing-entry-amount"
-                type="number"
-                min="0"
-                step="0.01"
-                value={amountText}
-                onChange={(e) => setAmountText(e.target.value)}
-                placeholder="0.00"
+                currencyCode={resolvedCurrency}
+                min={0}
+                value={textToNumber(amountText)}
+                onChange={(amount) => setAmountText(numberToText(amount))}
               />
               {!isEdit && Number(amountText) > 0 && (
-                <div className="mt-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+                <div className="mt-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
                   <Checkbox
                     id="billing-entry-increase-total"
                     checked={increaseTotal}
@@ -261,7 +262,7 @@ export default function ScheduleEntryDialog({
                       'Increase project total by this amount',
                     )}
                   />
-                  <p className="mt-1 pl-6 text-xs text-[rgb(var(--color-text-500))]">
+                  <p className="mt-help pl-6 text-xs text-[rgb(var(--color-text-500))]">
                     {t(
                       'billing.entry.increaseTotalHint',
                       'For add-on / scope-change work. The project total increases and existing percentage allocations are recalculated against the new total.',
@@ -273,15 +274,13 @@ export default function ScheduleEntryDialog({
           ) : (
             <div>
               <Label htmlFor="billing-entry-percentage">{t('billing.entry.percentage', 'Percentage')}</Label>
-              <Input
+              <NumericInput
                 id="billing-entry-percentage"
-                type="number"
-                min="0.1"
-                max="100"
-                step="0.1"
-                value={percentageText}
-                onChange={(e) => setPercentageText(e.target.value)}
-                placeholder="0"
+                maxDecimals={4}
+                min={0}
+                max={100}
+                value={textToNumber(percentageText)}
+                onChange={(value) => setPercentageText(numberToText(value))}
               />
             </div>
           )}
@@ -326,7 +325,7 @@ export default function ScheduleEntryDialog({
             </div>
           )}
 
-          <div className="rounded-md border border-[rgb(var(--color-border-200))] p-3">
+          <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
             <Checkbox
               id="billing-entry-requires-payment"
               checked={requiresPaymentBeforeWork}
@@ -336,10 +335,10 @@ export default function ScheduleEntryDialog({
                 'Payment required before continuing work',
               )}
             />
-            <p className="mt-1 pl-6 text-xs text-[rgb(var(--color-text-500))]">
+            <p className="mt-help pl-6 text-xs text-[rgb(var(--color-text-500))]">
               {t(
                 'billing.entry.requiresPaymentBeforeWorkHint',
-                'Shows technicians a warning until the linked invoice is paid. Work is not blocked.',
+                'Show a warning to technicians until the linked invoice is paid. This warning does not block work.',
               )}
             </p>
           </div>

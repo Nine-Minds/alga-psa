@@ -162,7 +162,7 @@ describe('MSP sign-in bootstrap during pending translations', () => {
     expect(i18next.isInitialized).not.toBe(true);
     expect(initSpy).toHaveBeenCalledTimes(1);
     expect(recoverableErrors).toEqual([]);
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Access Denied');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Access denied');
 
     const email = container.querySelector<HTMLInputElement>('#msp-email-field');
     const password = container.querySelector<HTMLInputElement>('#msp-password-field');
@@ -182,7 +182,7 @@ describe('MSP sign-in bootstrap during pending translations', () => {
 
     signInState.error = 'SessionRevoked';
     await act(async () => root?.render(<SignInTree />));
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Session Ended');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Session ended');
     expect(container.querySelector<HTMLInputElement>('#msp-email-field')?.value)
       .toBe('operator@example.test');
     expect(i18next.isInitialized).not.toBe(true);

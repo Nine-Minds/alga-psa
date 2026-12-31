@@ -19,6 +19,7 @@ import { checkCurrentUserPermission, getContactPortalPermissions } from '@alga-p
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 import { AIChatContextBoundary } from '@product/chat/context';
 import { ContactMarketingGate } from '@/components/marketing/ContactMarketingGate';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
@@ -40,7 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     console.error('[generateMetadata] Failed to fetch contact title:', error);
   }
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.contacts.detail.fallbackTitle', { defaultValue: 'Contact Details' }) };
+  return { title: t('msp.contacts.detail.fallbackTitle', { defaultValue: 'Contact details' }) };
 }
 
 interface ContactDetailPageProps {
@@ -66,14 +67,14 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
       return (
-        <div className="p-6">
+        <RecordPage>
           <Alert variant="destructive">
             <AlertDescription>
               <p className="font-semibold">{t('status.error')}</p>
               <p>{t('pages.errors.userNotAuthenticated')}</p>
             </AlertDescription>
           </Alert>
-        </div>
+        </RecordPage>
       );
     }
 
@@ -123,7 +124,7 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
           },
         }}
       >
-        <div className="p-6">
+        <RecordPage>
           <ContactBentoLayout
             contact={contact}
             clientName={contactClient?.client_name ?? null}
@@ -161,20 +162,20 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
           />
           {/* Marketing-module surface; self-gates on the marketing-module flag. */}
           <ContactMarketingGate contactId={id} />
-        </div>
+        </RecordPage>
       </AIChatContextBoundary>
     );
   } catch (error) {
     console.error(`Error fetching data for contact with id ${id}:`, error);
     return (
-      <div className="p-6">
+      <RecordPage>
         <Alert variant="destructive">
           <AlertDescription>
             <p className="font-semibold">{t('pages.errors.contactLoadError', { defaultValue: 'Error loading contact' })}</p>
             <p>{error instanceof Error ? error.message : t('pages.errors.unknownError', { defaultValue: 'Unknown error occurred' })}</p>
           </AlertDescription>
         </Alert>
-      </div>
+      </RecordPage>
     );
   }
 };

@@ -2,14 +2,21 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Archive, Plus, RefreshCw, Layers } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import type { TFunction } from 'i18next';
+import { Archive, RefreshCw } from 'lucide-react';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -46,6 +53,33 @@ import {
 
 const COST_AUTHORITY_NONE = '__none__';
 
+// Stored codes stay untouched; an unknown code is shown as it is.
+function costAuthorityLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'provider_api':
+      return t('marketplace.policies.authority.providerApi', { defaultValue: 'Provider API' });
+    case 'csv_import':
+      return t('marketplace.policies.authority.csvImport', { defaultValue: 'CSV / XLSX import' });
+    case 'statement':
+      return t('marketplace.policies.authority.statement', { defaultValue: 'Billing statement' });
+    case 'manual':
+      return t('marketplace.policies.authority.manual', { defaultValue: 'Manual cost' });
+    default:
+      return value;
+  }
+}
+
+function policyStatusLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'active':
+      return t('marketplace.policies.status.active', { defaultValue: 'Active' });
+    case 'archived':
+      return t('marketplace.policies.status.archived', { defaultValue: 'Archived' });
+    default:
+      return value;
+  }
+}
+
 interface PolicyDraft {
   displayName: string;
   description: string;
@@ -67,9 +101,23 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   const { t } = useTranslation('msp/billing-settings');
   const format = useCurrencyFormat();
   const [policies, setPolicies] = useState<MarketplacePricingPolicyWithVersions[]>([]);
-  const [includeArchived, setIncludeArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const list = useListController({
+    id: 'marketplace-policies',
+    filters: [
+      toggleFilter({
+        key: 'includeArchived',
+        name: t('marketplace.policies.showArchived', { defaultValue: 'Show archived policies' }),
+      }),
+    ],
+    address: { prefix: 'pricing.' },
+    rows: policies,
+    // The server already left the archived ones out.
+    match: () => true,
+  });
+  const { includeArchived } = list.query.values;
   const [saving, setSaving] = useState(false);
 
   const [dialogMode, setDialogMode] = useState<'create' | 'version' | null>(null);
@@ -264,6 +312,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.name', { defaultValue: 'Policy' }),
         dataIndex: 'policy',
+        kind: 'name',
         id: 'policy-name',
         render: (_: unknown, row) => (
           <div>
@@ -277,6 +326,8 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.mode', { defaultValue: 'Rule' }),
         dataIndex: 'effectiveVersion',
+        kind: 'text',
+        keep: 1,
         id: 'policy-rule',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
@@ -305,6 +356,8 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.timing', { defaultValue: 'Repricing timing' }),
         dataIndex: 'effectiveVersion',
+        kind: 'text',
+        keep: 3,
         id: 'policy-timing',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
@@ -317,11 +370,13 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.authority', { defaultValue: 'Cost authority' }),
         dataIndex: 'effectiveVersion',
+        kind: 'status',
+        keep: 4,
         id: 'policy-authority',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           return eff?.cost_authority_policy ? (
-            <Badge variant="secondary">{eff.cost_authority_policy}</Badge>
+            <Badge variant="secondary">{costAuthorityLabel(t, eff.cost_authority_policy)}</Badge>
           ) : (
             <span className="text-xs text-[rgb(var(--color-text-500))]">
               {t('marketplace.policies.authority.inheritOffer', { defaultValue: 'From offer' })}
@@ -332,6 +387,8 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.version', { defaultValue: 'Version' }),
         dataIndex: 'versions',
+        kind: 'identifier',
+        keep: 5,
         id: 'policy-version',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
@@ -341,11 +398,13 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'policy',
+        kind: 'status',
+        keep: 2,
         id: 'policy-status',
         render: (_: unknown, row) => (
           <div className="flex items-center gap-1.5">
             <Badge variant={row.policy.status === 'active' ? 'success' : 'default-muted'}>
-              {row.policy.status}
+              {policyStatusLabel(t, row.policy.status)}
             </Badge>
             {row.effectiveVersion?.auto_apply && (
               <Badge variant="info">{t('marketplace.policies.autoApply', { defaultValue: 'Auto-apply' })}</Badge>
@@ -356,21 +415,25 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'policy',
+        kind: 'actions',
+        keep: 'always',
         id: 'policy-actions',
+        // Row buttons cannot end in "…": wide enough for them in every language. In a narrower window
+        // they do not shrink, so "New version" shows its plus alone.
+        width: '240px',
+        minWidth: '210px',
         sortable: false,
         render: (_: unknown, row) =>
           row.policy.status === 'active' ? (
-            <div className="flex items-center gap-2">
-              <Button
+            <div className="flex items-center gap-toolbar [&>*]:shrink-0">
+              <CreateButton
                 id={`marketplace-policy-new-version-${row.policy.policyKey}`}
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => openVersionDialog(row)}
-              >
-                <Layers className="mr-1 h-3.5 w-3.5" />
-                {t('marketplace.policies.actions.newVersion', { defaultValue: 'New version' })}
-              </Button>
+                label={t('marketplace.policies.actions.newVersion', { defaultValue: 'New version' })}
+              />
               <Button
                 id={`marketplace-policy-archive-${row.policy.policyKey}`}
                 type="button"
@@ -388,7 +451,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   );
 
   const dialogFooter = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id="marketplace-policy-dialog-cancel"
         type="button"
@@ -415,297 +478,286 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   );
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4">
-        <div>
-          <CardTitle>{t('marketplace.policies.title', { defaultValue: 'Marketplace Pricing Policies' })}</CardTitle>
-          <CardDescription>
-            {t('marketplace.policies.description', {
-              defaultValue:
-                'Reusable append-only pricing rules for markup, target gross margin, fixed rate, or catalogue price publication.',
-            })}
-          </CardDescription>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            id="marketplace-policies-refresh"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void loadPolicies()}
-            disabled={loading}
-          >
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-            {t('common:actions.refresh', { defaultValue: 'Refresh' })}
-          </Button>
-          <Button id="marketplace-policies-create" type="button" size="sm" onClick={openCreateDialog}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            {t('marketplace.policies.actions.new', { defaultValue: 'New pricing policy' })}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex items-center justify-between">
-          <SwitchWithLabel
-            id="marketplace-policies-include-archived"
-            checked={includeArchived}
-            onCheckedChange={setIncludeArchived}
-            label={t('marketplace.policies.showArchived', { defaultValue: 'Show archived policies' })}
-          />
-        </div>
-
-        {error && (
-          <Alert id="marketplace-policies-error" variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
-        {loading ? (
-          <LoadingIndicator
-            layout="stacked"
-            className="py-8"
-            text={t('marketplace.policies.loading', { defaultValue: 'Loading pricing policies...' })}
-            spinnerProps={{ size: 'sm' }}
-          />
-        ) : (
-          <DataTable
-            id="marketplace-policies-table"
-            data={policies}
-            columns={columns}
-            pagination
-            pageSize={10}
-          />
-        )}
-
-        <Dialog
-          id="marketplace-policy-dialog"
-          isOpen={dialogMode !== null}
-          onClose={() => setDialogMode(null)}
-          title={
-            dialogMode === 'version'
-              ? t('marketplace.policies.dialog.versionTitle', {
-                  defaultValue: 'New version for {{name}}',
-                  name: versionTarget?.policy.displayName ?? '',
-                })
-              : t('marketplace.policies.dialog.createTitle', { defaultValue: 'Create pricing policy' })
-          }
-          className="max-w-lg"
-          footer={dialogFooter}
+    <SettingsSection
+      wide
+      title={t('marketplace.policies.title', { defaultValue: 'Marketplace pricing policies' })}
+      description={t('marketplace.policies.description', {
+        defaultValue:
+          'Reusable append-only pricing rules for markup, target gross margin, fixed rate, or catalogue price publication.',
+      })}
+      actions={(
+        <Button
+          id="marketplace-policies-refresh"
+          type="button"
+          variant="outline"
+          onClick={() => void loadPolicies()}
+          disabled={loading}
         >
-          <DialogContent>
-            <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="mt-2 space-y-4">
-              {validationError && (
-                <Alert id="marketplace-policy-form-error" variant="destructive">
-                  <AlertDescription>{validationError}</AlertDescription>
-                </Alert>
-              )}
+          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+          {t('common:actions.refresh', { defaultValue: 'Refresh' })}
+        </Button>
+      )}
+    >
+      <ListFilterToolbar controller={list} />
 
-              {dialogMode === 'create' && (
-                <>
-                  <div>
-                    <Label htmlFor="marketplace-policy-name">
-                      {t('marketplace.policies.fields.name', { defaultValue: 'Policy name' })}
-                    </Label>
-                    <Input
-                      id="marketplace-policy-name"
-                      value={draft.displayName}
-                      onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
-                      placeholder={t('marketplace.policies.fields.namePlaceholder', {
-                        defaultValue: 'e.g. Standard 20% target margin',
-                      })}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="marketplace-policy-description">
-                      {t('marketplace.policies.fields.description', { defaultValue: 'Description' })}
-                    </Label>
-                    <Input
-                      id="marketplace-policy-description"
-                      value={draft.description}
-                      onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                    />
-                  </div>
-                </>
-              )}
+      {error && (
+        <Alert id="marketplace-policies-error" variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label htmlFor="marketplace-policy-mode">
-                    {t('marketplace.policies.fields.mode', { defaultValue: 'Pricing mode' })}
-                  </Label>
-                  <CustomSelect
-                    id="marketplace-policy-mode"
-                    value={draft.pricingMode}
-                    onValueChange={(value) =>
-                      setDraft({ ...draft, pricingMode: value as MarketplacePricingMode })
-                    }
-                    options={[
-                      { value: 'markup', label: t('marketplace.policies.modes.markup', { defaultValue: 'Cost markup (%)' }) },
-                      {
-                        value: 'target_margin',
-                        label: t('marketplace.policies.modes.targetMargin', { defaultValue: 'Target gross margin (%)' }),
-                      },
-                      { value: 'fixed_rate', label: t('marketplace.policies.modes.fixedRate', { defaultValue: 'Fixed unit rate' }) },
-                      {
-                        value: 'catalog_price',
-                        label: t('marketplace.policies.modes.catalogPrice', { defaultValue: 'Catalogue price' }),
-                      },
-                    ]}
-                  />
-                </div>
-
-                <div>
-                  <Label htmlFor="marketplace-policy-currency">
-                    {t('marketplace.policies.fields.currency', { defaultValue: 'Currency constraint' })}
-                  </Label>
-                  <CurrencyPicker
-                    id="marketplace-policy-currency"
-                    value={draft.currencyCode}
-                    onValueChange={(value) => setDraft({ ...draft, currencyCode: value })}
-                  />
-                </div>
-              </div>
-
-              {(draft.pricingMode === 'markup' || draft.pricingMode === 'target_margin') && (
-                <div>
-                  <Label htmlFor="marketplace-policy-rate-percent">
-                    {draft.pricingMode === 'target_margin'
-                      ? t('marketplace.policies.fields.targetMarginPercent', {
-                          defaultValue: 'Target gross margin (%) — strictly below 100%',
-                        })
-                      : t('marketplace.policies.fields.markupPercent', {
-                          defaultValue: 'Markup percentage (%) — non-negative',
-                        })}
-                  </Label>
-                  <Input
-                    id="marketplace-policy-rate-percent"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max={draft.pricingMode === 'target_margin' ? '99.9999' : undefined}
-                    value={draft.ratePercent}
-                    onChange={(e) => setDraft({ ...draft, ratePercent: e.target.value })}
-                    required
-                  />
-                </div>
-              )}
-
-              {draft.pricingMode === 'fixed_rate' && (
-                <div>
-                  <Label htmlFor="marketplace-policy-fixed-price">
-                    {t('marketplace.policies.fields.fixedPrice', { defaultValue: 'Fixed unit sell price' })}
-                  </Label>
-                  <CurrencyInput
-                    id="marketplace-policy-fixed-price"
-                    value={draft.fixedAmount}
-                    onChange={(value) => setDraft({ ...draft, fixedAmount: value })}
-                    currencyCode={draft.currencyCode || format.currencyCode}
-                    required
-                  />
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label htmlFor="marketplace-policy-timing">
-                    {t('marketplace.policies.fields.repricingTiming', { defaultValue: 'Repricing timing' })}
-                  </Label>
-                  <CustomSelect
-                    id="marketplace-policy-timing"
-                    value={draft.repricingTiming}
-                    onValueChange={(value) =>
-                      setDraft({ ...draft, repricingTiming: value as MarketplaceRepricingTiming })
-                    }
-                    options={[
-                      {
-                        value: 'next_service_period_boundary',
-                        label: t('marketplace.policies.timing.nextBoundary', {
-                          defaultValue: 'Next service period boundary',
-                        }),
-                      },
-                      {
-                        value: 'renewal_only',
-                        label: t('marketplace.policies.timing.renewalOnly', { defaultValue: 'Renewal only' }),
-                      },
-                    ]}
-                  />
-                </div>
-
-                <div>
-                  <Label htmlFor="marketplace-policy-cost-authority">
-                    {t('marketplace.policies.fields.costAuthority', { defaultValue: 'Cost authority policy' })}
-                  </Label>
-                  <CustomSelect
-                    id="marketplace-policy-cost-authority"
-                    value={draft.costAuthorityPolicy}
-                    onValueChange={(value) => setDraft({ ...draft, costAuthorityPolicy: value })}
-                    options={[
-                      {
-                        value: COST_AUTHORITY_NONE,
-                        label: t('marketplace.policies.authority.inheritOffer', { defaultValue: 'Use offer policy' }),
-                      },
-                      { value: 'provider_api', label: 'Provider API' },
-                      { value: 'csv_import', label: 'CSV / XLSX Import' },
-                      { value: 'statement', label: 'Billing Statement' },
-                      { value: 'manual', label: 'Manual Cost' },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label htmlFor="marketplace-policy-unit">
-                    {t('marketplace.policies.fields.unit', { defaultValue: 'Unit constraint (optional)' })}
-                  </Label>
-                  <Input
-                    id="marketplace-policy-unit"
-                    value={draft.unitOfMeasure}
-                    onChange={(e) => setDraft({ ...draft, unitOfMeasure: e.target.value })}
-                    placeholder={t('marketplace.policies.fields.unitPlaceholder', { defaultValue: 'e.g. seat' })}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="marketplace-policy-effective-start">
-                    {t('marketplace.policies.fields.effectiveStart', { defaultValue: 'Effective from' })}
-                  </Label>
-                  <Input
-                    id="marketplace-policy-effective-start"
-                    type="date"
-                    value={draft.effectiveStart}
-                    onChange={(e) => setDraft({ ...draft, effectiveStart: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-
-              <SwitchWithLabel
-                id="marketplace-policy-auto-apply"
-                checked={draft.autoApply}
-                onCheckedChange={(checked) => setDraft({ ...draft, autoApply: checked })}
-                label={t('marketplace.policies.fields.autoApply', {
-                  defaultValue: 'Allow authorized automatic repricing on eligible boundaries',
-                })}
-              />
-            </form>
-          </DialogContent>
-        </Dialog>
-
-        <ConfirmationDialog
-          id="marketplace-policy-archive-confirm"
-          isOpen={archiveTarget !== null}
-          onClose={() => setArchiveTarget(null)}
-          onConfirm={confirmArchive}
-          title={t('marketplace.policies.archive.title', { defaultValue: 'Archive pricing policy' })}
-          message={t('marketplace.policies.archive.message', {
-            defaultValue: 'Archive "{{name}}"? Existing historical pricing decisions remain preserved.',
-            name: archiveTarget?.policy.displayName ?? '',
-          })}
-          confirmLabel={t('marketplace.policies.actions.archive', { defaultValue: 'Archive' })}
-          isConfirming={saving}
+      {loading ? (
+        <LoadingIndicator
+          layout="stacked"
+          className="py-empty"
+          text={t('marketplace.policies.loading', { defaultValue: 'Loading pricing policies...' })}
+          spinnerProps={{ size: 'sm' }}
         />
-      </CardContent>
-    </Card>
+      ) : (
+        <DataTable
+          id="marketplace-policies-table"
+          columns={columns}
+          pagination
+          {...list.table}
+        />
+      )}
+
+      <SettingsRow>
+        <CreateButton
+          id="marketplace-policies-create"
+          type="button"
+          onClick={openCreateDialog}
+          label={t('marketplace.policies.actions.new', { defaultValue: 'New pricing policy' })}
+        />
+      </SettingsRow>
+
+      <Dialog
+        id="marketplace-policy-dialog"
+        isOpen={dialogMode !== null}
+        onClose={() => setDialogMode(null)}
+        title={
+          dialogMode === 'version'
+            ? t('marketplace.policies.dialog.versionTitle', {
+                defaultValue: 'New version for {{name}}',
+                name: versionTarget?.policy.displayName ?? '',
+              })
+            : t('marketplace.policies.dialog.createTitle', { defaultValue: 'Create pricing policy' })
+        }
+        className="max-w-lg"
+        footer={dialogFooter}
+      >
+        <DialogContent>
+          <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="space-y-field">
+            {validationError && (
+              <Alert id="marketplace-policy-form-error" variant="destructive">
+                <AlertDescription>{validationError}</AlertDescription>
+              </Alert>
+            )}
+
+            {dialogMode === 'create' && (
+              <>
+                <div>
+                  <Label htmlFor="marketplace-policy-name">
+                    {t('marketplace.policies.fields.name', { defaultValue: 'Policy name' })}
+                  </Label>
+                  <Input
+                    id="marketplace-policy-name"
+                    value={draft.displayName}
+                    onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
+                    placeholder={t('marketplace.policies.fields.namePlaceholder', {
+                      defaultValue: 'e.g. Standard 20% target margin',
+                    })}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="marketplace-policy-description">
+                    {t('marketplace.policies.fields.description', { defaultValue: 'Description' })}
+                  </Label>
+                  <Input
+                    id="marketplace-policy-description"
+                    value={draft.description}
+                    onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                  />
+                </div>
+              </>
+            )}
+
+            <div className="grid grid-cols-2 gap-field">
+              <div>
+                <Label htmlFor="marketplace-policy-mode">
+                  {t('marketplace.policies.fields.mode', { defaultValue: 'Pricing mode' })}
+                </Label>
+                <CustomSelect
+                  id="marketplace-policy-mode"
+                  value={draft.pricingMode}
+                  onValueChange={(value) =>
+                    setDraft({ ...draft, pricingMode: value as MarketplacePricingMode })
+                  }
+                  options={[
+                    { value: 'markup', label: t('marketplace.policies.modes.markup', { defaultValue: 'Cost markup (%)' }) },
+                    {
+                      value: 'target_margin',
+                      label: t('marketplace.policies.modes.targetMargin', { defaultValue: 'Target gross margin (%)' }),
+                    },
+                    { value: 'fixed_rate', label: t('marketplace.policies.modes.fixedRate', { defaultValue: 'Fixed unit rate' }) },
+                    {
+                      value: 'catalog_price',
+                      label: t('marketplace.policies.modes.catalogPrice', { defaultValue: 'Catalogue price' }),
+                    },
+                  ]}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="marketplace-policy-currency">
+                  {t('marketplace.policies.fields.currency', { defaultValue: 'Currency constraint' })}
+                </Label>
+                <CurrencyPicker
+                  id="marketplace-policy-currency"
+                  value={draft.currencyCode}
+                  onValueChange={(value) => setDraft({ ...draft, currencyCode: value })}
+                />
+              </div>
+            </div>
+
+            {(draft.pricingMode === 'markup' || draft.pricingMode === 'target_margin') && (
+              <div>
+                <Label htmlFor="marketplace-policy-rate-percent">
+                  {draft.pricingMode === 'target_margin'
+                    ? t('marketplace.policies.fields.targetMarginPercent', {
+                        defaultValue: 'Target gross margin (%) — strictly below 100%',
+                      })
+                    : t('marketplace.policies.fields.markupPercent', {
+                        defaultValue: 'Markup percentage (%) — non-negative',
+                      })}
+                </Label>
+                <NumericInput
+                  id="marketplace-policy-rate-percent"
+                  required
+                  maxDecimals={4}
+                  min={0}
+                  max={draft.pricingMode === 'target_margin' ? 99.9999 : undefined}
+                  value={textToNumber(draft.ratePercent)}
+                  onChange={(value) => setDraft({ ...draft, ratePercent: numberToText(value) })}
+                />
+              </div>
+            )}
+
+            {draft.pricingMode === 'fixed_rate' && (
+              <div>
+                <Label htmlFor="marketplace-policy-fixed-price">
+                  {t('marketplace.policies.fields.fixedPrice', { defaultValue: 'Fixed unit sell price' })}
+                </Label>
+                <CurrencyInput
+                  id="marketplace-policy-fixed-price"
+                  value={draft.fixedAmount}
+                  onChange={(value) => setDraft({ ...draft, fixedAmount: value })}
+                  currencyCode={draft.currencyCode || format.currencyCode}
+                  required
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-field">
+              <div>
+                <Label htmlFor="marketplace-policy-timing">
+                  {t('marketplace.policies.fields.repricingTiming', { defaultValue: 'Repricing timing' })}
+                </Label>
+                <CustomSelect
+                  id="marketplace-policy-timing"
+                  value={draft.repricingTiming}
+                  onValueChange={(value) =>
+                    setDraft({ ...draft, repricingTiming: value as MarketplaceRepricingTiming })
+                  }
+                  options={[
+                    {
+                      value: 'next_service_period_boundary',
+                      label: t('marketplace.policies.timing.nextBoundary', {
+                        defaultValue: 'Next service period boundary',
+                      }),
+                    },
+                    {
+                      value: 'renewal_only',
+                      label: t('marketplace.policies.timing.renewalOnly', { defaultValue: 'Renewal only' }),
+                    },
+                  ]}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="marketplace-policy-cost-authority">
+                  {t('marketplace.policies.fields.costAuthority', { defaultValue: 'Cost authority policy' })}
+                </Label>
+                <CustomSelect
+                  id="marketplace-policy-cost-authority"
+                  value={draft.costAuthorityPolicy}
+                  onValueChange={(value) => setDraft({ ...draft, costAuthorityPolicy: value })}
+                  options={[
+                    {
+                      value: COST_AUTHORITY_NONE,
+                      label: t('marketplace.policies.authority.inheritOffer', { defaultValue: 'From offer' }),
+                    },
+                    { value: 'provider_api', label: costAuthorityLabel(t, 'provider_api') },
+                    { value: 'csv_import', label: costAuthorityLabel(t, 'csv_import') },
+                    { value: 'statement', label: costAuthorityLabel(t, 'statement') },
+                    { value: 'manual', label: costAuthorityLabel(t, 'manual') },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-field">
+              <div>
+                <Label htmlFor="marketplace-policy-unit">
+                  {t('marketplace.policies.fields.unit', { defaultValue: 'Unit constraint (optional)' })}
+                </Label>
+                <Input
+                  id="marketplace-policy-unit"
+                  value={draft.unitOfMeasure}
+                  onChange={(e) => setDraft({ ...draft, unitOfMeasure: e.target.value })}
+                  placeholder={t('marketplace.policies.fields.unitPlaceholder', { defaultValue: 'e.g. seat' })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="marketplace-policy-effective-start">
+                  {t('marketplace.policies.fields.effectiveStart', { defaultValue: 'Effective from' })}
+                </Label>
+                <Input
+                  id="marketplace-policy-effective-start"
+                  type="date"
+                  value={draft.effectiveStart}
+                  onChange={(e) => setDraft({ ...draft, effectiveStart: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <SwitchWithLabel
+              id="marketplace-policy-auto-apply"
+              checked={draft.autoApply}
+              onCheckedChange={(checked) => setDraft({ ...draft, autoApply: checked })}
+              label={t('marketplace.policies.fields.autoApply', {
+                defaultValue: 'Allow authorized automatic repricing on eligible boundaries',
+              })}
+            />
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmationDialog
+        id="marketplace-policy-archive-confirm"
+        isOpen={archiveTarget !== null}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={confirmArchive}
+        title={t('marketplace.policies.archive.title', { defaultValue: 'Archive pricing policy' })}
+        message={t('marketplace.policies.archive.message', {
+          defaultValue: 'Archive "{{name}}"? Existing historical pricing decisions remain preserved.',
+          name: archiveTarget?.policy.displayName ?? '',
+        })}
+        confirmLabel={t('marketplace.policies.actions.archive', { defaultValue: 'Archive' })}
+        isConfirming={saving}
+      />
+    </SettingsSection>
   );
 }

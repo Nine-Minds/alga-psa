@@ -8,12 +8,12 @@ export function buildSurveyAnalyticsCsv(data: SurveyDashboardData, t: Translator
     filename: csvFilename(['csat-analytics']),
     sections: [
       {
-        title: t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction Overview' }),
+        title: t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction overview' }),
         headers: [
           t('print.columns.date', { defaultValue: 'Date' }),
-          t('print.columns.averageRating', { defaultValue: 'Average Rating' }),
+          t('print.columns.averageRating', { defaultValue: 'Average rating' }),
           t('print.columns.responses', { defaultValue: 'Responses' }),
-          t('print.metrics.responseRate', { defaultValue: 'Response Rate' }),
+          t('print.metrics.responseRate', { defaultValue: 'Response rate' }),
         ],
         rows: data.trend.map((point) => [
           point.date,

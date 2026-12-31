@@ -16,6 +16,7 @@ import {
   resolveEffectiveTaxSourceForClientInternal,
   type ClientTaxSourceInfo,
 } from '../lib/billing/resolveEffectiveTaxSource';
+import { taxProviderFinalizationBlock } from '../lib/tax-provider/finalizationBlock';
 import {
   actionError,
   isActionMessageError,
@@ -129,7 +130,8 @@ export type InvoiceFinalizationBlockCode =
   | 'no_tenant'
   | 'not_found'
   | 'already_finalized'
-  | 'pending_external_tax';
+  | 'pending_external_tax'
+  | 'tax_provider_not_current';
 
 export interface InvoiceFinalizationValidation {
   canFinalize: boolean;
@@ -151,7 +153,7 @@ export async function validateInvoiceFinalizationInternal(
 
   const invoice = await db.table('invoices')
     .where({ invoice_id: invoiceId })
-    .select('tax_source', 'status')
+    .select('tax_source', 'status', 'tax_provider')
     .first();
 
   if (!invoice) {
@@ -171,6 +173,13 @@ export async function validateInvoiceFinalizationInternal(
       error: 'Cannot finalize invoice with pending external tax. Please import tax from the accounting system first.',
       warning: 'Invoice has external tax delegation enabled but tax has not been imported yet.'
     };
+  }
+
+  if (invoice.tax_provider) {
+    const blocked = await taxProviderFinalizationBlock(knex, tenant, invoiceId, invoice.tax_provider);
+    if (blocked) {
+      return { canFinalize: false, code: 'tax_provider_not_current', error: blocked };
+    }
   }
 
   return { canFinalize: true };

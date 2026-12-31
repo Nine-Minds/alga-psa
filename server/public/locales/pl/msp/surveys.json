@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Ankiety satysfakcji klienta",
-    "description": "Monitoruj jakość odpowiedzi, analizuj trendy satysfakcji i reaguj na opinie.",
-    "badge": "Analiza satysfakcji",
     "nav": {
       "dashboard": "Pulpit",
       "responses": "Odpowiedzi",
@@ -260,16 +258,13 @@
       },
       "placeholders": {
         "allTemplates": "Wszystkie szablony",
-        "allTechnicians": "Wszyscy technicy",
-        "allClients": "Wszyscy klienci"
+        "allTechnicians": "Wszyscy technicy"
       },
       "actions": {
-        "apply": "Zastosuj",
         "reset": "Resetuj"
       }
     },
     "page": {
-      "filterTitle": "Filtruj odpowiedzi",
       "loading": "Odświeżanie odpowiedzi...",
       "error": "Nie udało się załadować odpowiedzi ankiety. Proszę spróbować ponownie.",
       "pageSizeOptions": {
@@ -339,7 +334,7 @@
         "rating": "Ocena",
         "comment": "Komentarz",
         "ticket": "Zgłoszenie",
-        "subject": "Zgłoszenie / Projekt"
+        "subject": "Zgłoszenie / projekt"
       },
       "fallbacks": {
         "unknownClient": "Nieznany klient",
@@ -477,7 +472,7 @@
       "technician": "Technik",
       "submitted": "Przesłano",
       "comment": "Komentarz",
-      "subject": "Zgłoszenie / Projekt",
+      "subject": "Zgłoszenie / projekt",
       "answers": "Odpowiedzi"
     },
     "metrics": {

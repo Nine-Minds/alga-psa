@@ -168,7 +168,7 @@ describe('a runner that gets its report', () => {
     const result = await findReportRunner('ticket-workload')!.run(context);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.document.title).toBe('Ticket Workload');
+    expect(result.document.title).toBe('Ticket workload');
     expect(result.document.subtitle).toBe('2026-11-01 to 2026-11-30');
     expect(result.document.metrics.map((metric) => metric.value)).toEqual([12, 9, 4, 1, 3]);
     expect(result.document.tables[0].rows).toEqual([['Open', 4]]);

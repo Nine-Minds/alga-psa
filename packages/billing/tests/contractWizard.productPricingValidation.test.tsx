@@ -206,7 +206,7 @@ describe('ContractWizard product pricing validation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByTestId('step-fixed');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('button', { name: 'Add Product' });
+    await screen.findByRole('button', { name: 'Add product' });
   }
 
   it('blocks Next and Skip on Products when a selected product has no catalog price or override, unblocks after override, and re-blocks if cleared', async () => {
@@ -216,7 +216,7 @@ describe('ContractWizard product pricing validation', () => {
     expect(screen.getByRole('button', { name: 'Skip' })).toBeEnabled();
 
     // Add a row without picking a product: Skip is blocked.
-    fireEvent.click(screen.getByRole('button', { name: 'Add Product' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
 
     // Pick a product with no AUD catalog price.
@@ -246,7 +246,7 @@ describe('ContractWizard product pricing validation', () => {
 
     // Return to Products and clear the override: amber hint, red alert, Skip block, and Next block all return.
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findByRole('button', { name: 'Add Product' });
+    await screen.findByRole('button', { name: 'Add product' });
 
     const returnedInput = document.getElementById('product-rate-0') as HTMLInputElement;
     fireEvent.change(returnedInput, { target: { value: '' } });
@@ -263,7 +263,7 @@ describe('ContractWizard product pricing validation', () => {
   it('never blocks products that have a catalog price in the contract currency on Next or Finish Setup', async () => {
     await openAtProductsStep();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Product' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
     fireEvent.click(screen.getByText('pick product-select-0 svc-priced'));
 
     expect(screen.getByTestId('product-catalog-price-0')).toHaveTextContent('Catalog price in AUD: AUD 100.00');
@@ -279,7 +279,7 @@ describe('ContractWizard product pricing validation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByTestId('step-review');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finish Setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
     await waitFor(() => expect(mocks.createClientContractFromWizard).toHaveBeenCalledTimes(1));
   });
 
@@ -359,7 +359,7 @@ describe('ContractWizard product pricing validation', () => {
     fireEvent.click(document.getElementById('wizard-progress-revisit-6')!);
     await screen.findByTestId('step-review');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finish Setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
     expect(await screen.findByText(/No NZD catalog price or unit price override for AUD Only Product/)).toBeInTheDocument();
     expect(mocks.createClientContractFromWizard).not.toHaveBeenCalled();
 
@@ -380,7 +380,7 @@ describe('ContractWizard product pricing validation', () => {
     fireEvent.click(document.getElementById('wizard-progress-revisit-6')!);
     await screen.findByTestId('step-review');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finish Setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
     expect(
       await screen.findByText(/Catalog prices in AUD are still loading or could not be verified for AUD Only Product/),
     ).toBeInTheDocument();
@@ -410,13 +410,13 @@ describe('ContractWizard product pricing validation', () => {
 
     // Revisit Products, clear the override, then jump straight back to Review via the progress bar.
     fireEvent.click(document.getElementById('wizard-progress-revisit-3')!);
-    await screen.findByRole('button', { name: 'Add Product' });
+    await screen.findByRole('button', { name: 'Add product' });
     fireEvent.change(document.getElementById('product-rate-0')!, { target: { value: '' } });
 
     fireEvent.click(document.getElementById('wizard-progress-revisit-6')!);
     await screen.findByTestId('step-review');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finish Setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
     expect(
       await screen.findByText(/No NZD catalog price or unit price override for Unpriced Product/),
     ).toBeInTheDocument();
@@ -434,7 +434,7 @@ describe('ContractWizard product pricing validation', () => {
     await waitFor(() => expect(screen.getByText(RED_ALERT)).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save as Draft' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     await waitFor(() =>
       expect(mocks.createClientContractFromWizard).toHaveBeenCalledWith(

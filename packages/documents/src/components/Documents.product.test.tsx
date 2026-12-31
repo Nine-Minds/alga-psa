@@ -17,7 +17,10 @@ vi.mock('next/navigation', () => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: Record<string, any> | string) =>
     typeof options === 'string' ? options : (options?.defaultValue ?? key);
-  return { useTranslation: () => ({ t }) };
+  return {
+    useTranslation: () => ({ t }),
+    useFormatters: () => ({ formatDate: String, formatNumber: String }),
+  };
 });
 vi.mock('@alga-psa/user-composition/hooks', () => ({ useUserPreference: () => ({ value: 'grid', setValue: vi.fn() }) }));
 vi.mock('@alga-psa/users/actions', () => ({

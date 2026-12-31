@@ -58,6 +58,7 @@ vi.mock('../../../../../packages/scheduling/src/actions/ticketLookupActions', ()
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, fallback?: string | { defaultValue?: string }) =>
       typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? _key,
@@ -77,6 +78,8 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ children, isOpen }: any) => (isOpen ? <div>{children}</div> : null),
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Card', () => ({
@@ -263,7 +266,7 @@ describe('AppointmentRequestsPanel Teams UI', () => {
     );
     const scoped = within(view.container);
 
-    await scoped.findByText('Approval Details');
+    await scoped.findByText('Approval details');
     await waitFor(() => expect(getTeamsMeetingCapability).toHaveBeenCalled());
     expect(scoped.queryByLabelText('Generate Microsoft Teams meeting link')).not.toBeInTheDocument();
   });
@@ -282,7 +285,7 @@ describe('AppointmentRequestsPanel Teams UI', () => {
       />
     );
 
-    expect(await screen.findByRole('button', { name: 'Join Teams Meeting' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Join Teams meeting' })).toBeInTheDocument();
   });
 
   it('offers a Reschedule control for approved requests and reschedules through the appointment action', async () => {

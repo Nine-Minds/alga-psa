@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import type { TFunction } from 'i18next';
 import { DollarSign, Eye, Link2, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -40,6 +41,7 @@ import type {
   MarketplaceRepricingTiming,
 } from '../../lib/integrations/marketplace';
 import { formatDecimalMoney, formatIsoDateShort, formatRatePercent } from './marketplaceFormatting';
+import { costSourceLabel } from './marketplaceLabels';
 
 export interface ProductMarketplacePanelProps {
   serviceId: string;
@@ -49,6 +51,100 @@ export interface ProductMarketplacePanelProps {
 const NONE_VALUE = '__none__';
 const isReturnedError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
+
+// Stored codes stay untouched; an unknown code is shown as it is.
+function costStatusLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'missing':
+      return t('marketplace.product.costStatus.missing', { defaultValue: 'Missing' });
+    case 'authority_conflict':
+      return t('marketplace.product.costStatus.authority_conflict', {
+        defaultValue: 'Authority conflict',
+      });
+    case 'currency_conflict':
+      return t('marketplace.product.costStatus.currency_conflict', {
+        defaultValue: 'Currency conflict',
+      });
+    default:
+      return value;
+  }
+}
+
+function previewStatusLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'ready':
+      return t('marketplace.product.previewStatus.ready', { defaultValue: 'Ready' });
+    case 'already_applied':
+      return t('marketplace.product.previewStatus.already_applied', { defaultValue: 'Already applied' });
+    case 'noop_no_policy':
+      return t('marketplace.product.previewStatus.noop_no_policy', {
+        defaultValue: 'No change (no policy)',
+      });
+    case 'blocked':
+      return t('marketplace.product.previewStatus.blocked', { defaultValue: 'Blocked' });
+    default:
+      return value;
+  }
+}
+
+function reviewIssueLabel(t: TFunction, value: string): string {
+  switch (value) {
+    case 'missing_cost':
+      return t('marketplace.reviewIssueCodes.missing_cost', { defaultValue: 'Missing cost' });
+    case 'unit_mismatch':
+      return t('marketplace.reviewIssueCodes.unit_mismatch', { defaultValue: 'Unit mismatch' });
+    case 'currency_mismatch':
+      return t('marketplace.reviewIssueCodes.currency_mismatch', { defaultValue: 'Currency mismatch' });
+    case 'invalid_margin':
+      return t('marketplace.reviewIssueCodes.invalid_margin', { defaultValue: 'Invalid margin' });
+    case 'ambiguous_authority':
+      return t('marketplace.reviewIssueCodes.ambiguous_authority', {
+        defaultValue: 'Ambiguous authority',
+      });
+    case 'competing_price_book':
+      return t('marketplace.reviewIssueCodes.competing_price_book', {
+        defaultValue: 'Competing price book',
+      });
+    case 'pending_manual_revision':
+      return t('marketplace.reviewIssueCodes.pending_manual_revision', {
+        defaultValue: 'Pending manual revision',
+      });
+    case 'concurrent_policy_edit':
+      return t('marketplace.reviewIssueCodes.concurrent_policy_edit', {
+        defaultValue: 'Concurrent policy edit',
+      });
+    case 'billed_period_protected':
+      return t('marketplace.reviewIssueCodes.billed_period_protected', {
+        defaultValue: 'Billed period protected',
+      });
+    case 'shared_template_conflict':
+      return t('marketplace.reviewIssueCodes.shared_template_conflict', {
+        defaultValue: 'Shared template conflict',
+      });
+    case 'unauthorized_auto_apply':
+      return t('marketplace.reviewIssueCodes.unauthorized_auto_apply', {
+        defaultValue: 'Unauthorized automatic repricing',
+      });
+    case 'ineligible_target':
+      return t('marketplace.reviewIssueCodes.ineligible_target', { defaultValue: 'Ineligible target' });
+    default:
+      return value;
+  }
+}
+
+function policyRateLabel(t: TFunction, pricingMode: string, rate: string): string {
+  switch (pricingMode) {
+    case 'markup':
+      return t('marketplace.policies.modeSummary.markup', { defaultValue: 'Markup {{rate}}', rate });
+    case 'target_margin':
+      return t('marketplace.policies.modeSummary.targetMargin', {
+        defaultValue: 'Target margin {{rate}}',
+        rate,
+      });
+    default:
+      return `${pricingMode} ${rate}`;
+  }
+}
 
 export default function ProductMarketplacePanel({
   serviceId,
@@ -342,16 +438,20 @@ export default function ProductMarketplacePanel({
       {
         title: t('marketplace.product.offers.vendor', { defaultValue: 'Vendor' }),
         dataIndex: 'vendorName',
+        kind: 'text',
+        keep: 3,
         render: (val: string | null) => val || '—',
       },
       {
         title: t('marketplace.product.offers.offer', { defaultValue: 'Offer / SKU' }),
         dataIndex: 'offerName',
+        kind: 'name',
+        keep: 'always',
         render: (_: unknown, row) => (
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">{row.offerName}</div>
             {row.externalOfferCode && (
-              <div className="text-xs font-mono text-[rgb(var(--color-text-600))]">
+              <div className="text-xs font-identifier text-[rgb(var(--color-text-600))]">
                 {row.externalOfferCode}
               </div>
             )}
@@ -361,14 +461,18 @@ export default function ProductMarketplacePanel({
       {
         title: t('marketplace.product.offers.term', { defaultValue: 'Term' }),
         dataIndex: 'commitmentTerm',
+        kind: 'text',
+        keep: 2,
         render: (_: unknown, row) =>
           [row.commitmentTerm, row.billingTerm].filter(Boolean).join(' / ') || '—',
       },
       {
         title: t('marketplace.product.offers.effectiveCost', { defaultValue: 'Effective wholesale cost' }),
         dataIndex: 'effectiveUnitCost',
+        kind: 'status',
+        keep: 1,
         render: (_: unknown, row) => (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {row.effectiveCostStatus === 'resolved' ? (
               <div className="font-medium tabular-nums">
                 {formatDecimalMoney(format, row.effectiveUnitCost, row.effectiveCurrencyCode)}
@@ -376,14 +480,14 @@ export default function ProductMarketplacePanel({
               </div>
             ) : (
               <Badge variant={row.effectiveCostStatus === 'missing' ? 'default-muted' : 'warning'}>
-                {row.effectiveCostStatus}
+                {costStatusLabel(t, row.effectiveCostStatus)}
               </Badge>
             )}
             {row.governingSource && (
               <div className="text-xs text-[rgb(var(--color-text-600))]">
                 {t('marketplace.product.offers.governing', {
                   defaultValue: 'Governing: {{source}}',
-                  source: row.governingSource,
+                  source: costSourceLabel(t, row.governingSource),
                 })}
               </div>
             )}
@@ -391,7 +495,7 @@ export default function ProductMarketplacePanel({
               <Badge variant="warning">
                 {t('marketplace.product.offers.competingSources', {
                   defaultValue: 'Competing: {{sources}}',
-                  sources: row.competingSources.join(', '),
+                  sources: row.competingSources.map((source) => costSourceLabel(t, source)).join(', '),
                 })}
               </Badge>
             )}
@@ -413,6 +517,8 @@ export default function ProductMarketplacePanel({
       {
         title: t('marketplace.product.offers.authorityPolicy', { defaultValue: 'Source of authority' }),
         dataIndex: 'costAuthorityPolicy',
+        kind: 'control',
+        keep: 4,
         sortable: false,
         render: (_: unknown, row) => (
           <CustomSelect
@@ -422,10 +528,10 @@ export default function ProductMarketplacePanel({
             disabled={busy}
             options={[
               { value: NONE_VALUE, label: t('marketplace.product.offers.authorityUnset', { defaultValue: 'Not set' }) },
-              { value: 'provider_api', label: 'Provider API' },
-              { value: 'csv_import', label: 'CSV Import' },
-              { value: 'statement', label: 'Statement' },
-              { value: 'manual', label: 'Manual' },
+              { value: 'provider_api', label: costSourceLabel(t, 'provider_api') },
+              { value: 'csv_import', label: costSourceLabel(t, 'csv_import') },
+              { value: 'statement', label: costSourceLabel(t, 'statement') },
+              { value: 'manual', label: costSourceLabel(t, 'manual') },
             ]}
           />
         ),
@@ -433,6 +539,8 @@ export default function ProductMarketplacePanel({
       {
         title: '',
         dataIndex: 'offerKey',
+        kind: 'actions',
+        keep: 'always',
         id: 'offer-actions',
         sortable: false,
         render: (_: unknown, row) => (
@@ -460,7 +568,7 @@ export default function ProductMarketplacePanel({
 
   if (loading) {
     return (
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
+      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
         <LoadingIndicator
           text={t('marketplace.product.loading', { defaultValue: 'Loading supplier offers & pricing rules...' })}
           spinnerProps={{ size: 'sm' }}
@@ -472,7 +580,11 @@ export default function ProductMarketplacePanel({
   if (error || !overview) {
     return (
       <Alert id="product-marketplace-error" variant="destructive">
-        <AlertDescription>{error ?? 'Unable to load marketplace product configuration.'}</AlertDescription>
+        <AlertDescription>
+          {error ?? t('marketplace.product.errors.loadFailed', {
+            defaultValue: 'Unable to load marketplace product configuration.',
+          })}
+        </AlertDescription>
       </Alert>
     );
   }
@@ -480,12 +592,12 @@ export default function ProductMarketplacePanel({
   return (
     <div
       id="product-marketplace-panel"
-      className="space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4"
+      className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile"
     >
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-            {t('marketplace.product.title', { defaultValue: 'Supplier Offers & Marketplace Pricing' })}
+            {t('marketplace.product.title', { defaultValue: 'Supplier offers & marketplace pricing' })}
           </h3>
           <p className="text-xs text-[rgb(var(--color-text-600))]">
             {t('marketplace.product.subtitle', {
@@ -494,7 +606,7 @@ export default function ProductMarketplacePanel({
             })}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button
             id="product-marketplace-refresh"
             type="button"
@@ -538,10 +650,10 @@ export default function ProductMarketplacePanel({
       )}
 
       {/* Active Product Pricing Policy Assignment */}
-      <div className="space-y-3 border-t border-[rgb(var(--color-border-200))] pt-3">
+      <div className="space-y-field border-t border-[rgb(var(--color-border-200))] pt-block">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-700))]">
-            {t('marketplace.product.policy.title', { defaultValue: 'Product Pricing Policy' })}
+            {t('marketplace.product.policy.title', { defaultValue: 'Product pricing policy' })}
           </h4>
           {overview.activeAssignment && (
             <Badge variant="info">
@@ -553,7 +665,7 @@ export default function ProductMarketplacePanel({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-field md:grid-cols-2">
           <div>
             <Label htmlFor="product-marketplace-policy-select">
               {t('marketplace.product.policy.selectPolicy', { defaultValue: 'Pricing policy' })}
@@ -571,7 +683,7 @@ export default function ProductMarketplacePanel({
                   value: p.policy.policyId,
                   label: `${p.policy.displayName}${
                     p.effectiveVersion?.rate_decimal
-                      ? ` (${p.effectiveVersion.pricing_mode} ${formatRatePercent(p.effectiveVersion.rate_decimal)})`
+                      ? ` (${policyRateLabel(t, p.effectiveVersion.pricing_mode, formatRatePercent(p.effectiveVersion.rate_decimal))})`
                       : ''
                   }`,
                 })),
@@ -612,10 +724,10 @@ export default function ProductMarketplacePanel({
               onValueChange={setSelectedAuthorityOverride}
               options={[
                 { value: NONE_VALUE, label: t('marketplace.product.policy.inheritAuthority', { defaultValue: 'Use offer / policy default' }) },
-                { value: 'provider_api', label: 'Provider API' },
-                { value: 'csv_import', label: 'CSV Import' },
-                { value: 'statement', label: 'Statement' },
-                { value: 'manual', label: 'Manual' },
+                { value: 'provider_api', label: costSourceLabel(t, 'provider_api') },
+                { value: 'csv_import', label: costSourceLabel(t, 'csv_import') },
+                { value: 'statement', label: costSourceLabel(t, 'statement') },
+                { value: 'manual', label: costSourceLabel(t, 'manual') },
               ]}
             />
           </div>
@@ -630,15 +742,23 @@ export default function ProductMarketplacePanel({
               onValueChange={setSelectedTimingOverride}
               options={[
                 { value: NONE_VALUE, label: t('marketplace.product.policy.inheritTiming', { defaultValue: 'Use policy default' }) },
-                { value: 'next_service_period_boundary', label: 'Next service period boundary' },
-                { value: 'renewal_only', label: 'Renewal only' },
+                {
+                  value: 'next_service_period_boundary',
+                  label: t('marketplace.policies.timing.nextBoundary', {
+                    defaultValue: 'Next service period boundary',
+                  }),
+                },
+                {
+                  value: 'renewal_only',
+                  label: t('marketplace.policies.timing.renewalOnly', { defaultValue: 'Renewal only' }),
+                },
               ]}
             />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end justify-between gap-toolbar">
+          <div className="flex items-end gap-toolbar">
             <div>
               <Label htmlFor="product-marketplace-publish-date">
                 {t('marketplace.product.policy.effectiveDate', { defaultValue: 'Publication effective date' })}
@@ -681,11 +801,11 @@ export default function ProductMarketplacePanel({
         {catalogPreview && (
           <div
             id="product-marketplace-publish-preview"
-            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3 text-sm"
+            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-sm"
           >
             <div className="flex items-center justify-between">
               <span className="font-medium text-[rgb(var(--color-text-900))]">
-                {t('marketplace.product.preview.title', { defaultValue: 'Catalogue Publication Preview' })}
+                {t('marketplace.product.preview.title', { defaultValue: 'Catalogue publication preview' })}
               </span>
               <Badge
                 variant={
@@ -696,7 +816,7 @@ export default function ProductMarketplacePanel({
                       : 'info'
                 }
               >
-                {catalogPreview.status}
+                {previewStatusLabel(t, catalogPreview.status)}
               </Badge>
             </div>
 
@@ -727,7 +847,7 @@ export default function ProductMarketplacePanel({
                         catalogPreview.evaluation.costBasis.costEntry.unit_cost,
                         catalogPreview.evaluation.costBasis.costEntry.currency_code
                       ),
-                      source: catalogPreview.evaluation.costBasis.governingSource,
+                      source: costSourceLabel(t, catalogPreview.evaluation.costBasis.governingSource),
                     })}
                   </div>
                 )}
@@ -740,7 +860,7 @@ export default function ProductMarketplacePanel({
                   <ul className="list-disc pl-4 text-xs">
                     {catalogPreview.issues.map((issue, idx) => (
                       <li key={`${issue.issueCode}-${idx}`}>
-                        <strong>{issue.issueCode}:</strong> {issue.summary} — {issue.remediationGuidance}
+                        <strong>{reviewIssueLabel(t, issue.issueCode)}:</strong> {issue.summary} — {issue.remediationGuidance}
                       </li>
                     ))}
                   </ul>
@@ -773,7 +893,7 @@ export default function ProductMarketplacePanel({
         title={t('marketplace.product.linkDialog.title', { defaultValue: 'Link supplier offer' })}
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="product-link-offer-cancel"
               type="button"
@@ -797,7 +917,7 @@ export default function ProductMarketplacePanel({
         }
       >
         <DialogContent>
-          <form id="product-link-offer-form" onSubmit={handleLinkOfferSubmit} className="mt-2 space-y-3">
+          <form id="product-link-offer-form" onSubmit={handleLinkOfferSubmit} className="space-y-field">
             {overview.unmappedOffers.length > 0 && (
               <div>
                 <Label htmlFor="product-link-existing-offer">
@@ -838,7 +958,7 @@ export default function ProductMarketplacePanel({
                     ]}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-field">
                   <div>
                     <Label htmlFor="product-link-offer-name">
                       {t('marketplace.product.linkDialog.offerName', { defaultValue: 'Offer name' })}
@@ -861,7 +981,7 @@ export default function ProductMarketplacePanel({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-field">
                   <div>
                     <Label htmlFor="product-link-commitment">
                       {t('marketplace.product.linkDialog.commitmentTerm', { defaultValue: 'Commitment' })}
@@ -905,11 +1025,14 @@ export default function ProductMarketplacePanel({
                 value={newOfferAuthority}
                 onValueChange={setNewOfferAuthority}
                 options={[
-                  { value: NONE_VALUE, label: 'Not set' },
-                  { value: 'provider_api', label: 'Provider API' },
-                  { value: 'csv_import', label: 'CSV Import' },
-                  { value: 'statement', label: 'Statement' },
-                  { value: 'manual', label: 'Manual' },
+                  {
+                    value: NONE_VALUE,
+                    label: t('marketplace.product.offers.authorityUnset', { defaultValue: 'Not set' }),
+                  },
+                  { value: 'provider_api', label: costSourceLabel(t, 'provider_api') },
+                  { value: 'csv_import', label: costSourceLabel(t, 'csv_import') },
+                  { value: 'statement', label: costSourceLabel(t, 'statement') },
+                  { value: 'manual', label: costSourceLabel(t, 'manual') },
                 ]}
               />
             </div>
@@ -928,7 +1051,7 @@ export default function ProductMarketplacePanel({
         })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="product-manual-cost-cancel"
               type="button"
@@ -951,8 +1074,8 @@ export default function ProductMarketplacePanel({
         }
       >
         <DialogContent>
-          <form id="product-manual-cost-form" onSubmit={handleManualCostSubmit} className="mt-2 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+          <form id="product-manual-cost-form" onSubmit={handleManualCostSubmit} className="space-y-field">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="product-manual-cost-amount">
                   {t('marketplace.product.manualCost.amount', { defaultValue: 'Unit wholesale cost' })}
@@ -976,7 +1099,7 @@ export default function ProductMarketplacePanel({
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="product-manual-cost-unit">
                   {t('marketplace.product.manualCost.unit', { defaultValue: 'Unit of measure' })}

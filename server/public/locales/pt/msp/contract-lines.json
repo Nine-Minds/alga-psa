@@ -57,7 +57,7 @@
         "invoiceLineDescriptionLabel": "Descrição da linha da fatura",
         "invoiceLineDescriptionPlaceholder": "por exemplo Manutenção mensal do sistema telefônico conforme o contrato de 2019",
         "nameLabel": "Nome da linha de contrato *",
-        "namePlaceholder": "por exemplo Suporte Gerenciado - Ouro",
+        "namePlaceholder": "por exemplo Suporte gerenciado - Ouro",
         "invoiceLineSubtitleLabel": "Subtítulo da linha da fatura",
         "invoiceLineSubtitlePlaceholder": "p. ex. Endpoints gerenciados e backup",
         "invoiceLineSubtitleHelp": "Mostrado como uma segunda linha esmaecida sob o título quando esta linha fixa aparece em uma fatura."
@@ -70,7 +70,7 @@
         "invalidContractLineTypeOrNotFound": "Tipo de linha de contrato inválido ou linha de contrato não encontrada."
       },
       "services": {
-        "associatedCardTitle": "Serviços Associados"
+        "associatedCardTitle": "Serviços associados"
       },
       "settings": {
         "adjustForPartialPeriodsHelp": "Ative esta opção quando a taxa recorrente for escalada para a parte coberta de um período de serviço se o contrato começar ou terminar dentro desse período.",
@@ -80,11 +80,11 @@
         "billingCycleAlignment": {
           "options": {
             "end": "Fim do ciclo de faturamento",
-            "prorated": "Cobertura Proporcional",
+            "prorated": "Cobertura proporcional",
             "start": "Início do ciclo de faturamento"
           }
         },
-        "billingCycleAlignmentLabel": "Alinhamento do Ciclo de Faturamento",
+        "billingCycleAlignmentLabel": "Alinhamento do ciclo de faturamento",
         "billingCycleAlignmentPlaceholder": "Selecione o alinhamento",
         "description": "Defina a taxa básica recorrente e se a cobertura de período parcial deve ajustar o encargo. As alocações de serviço podem ser ajustadas quando a linha estiver ativa.",
         "heading": "Configurações de taxas fixas"
@@ -199,8 +199,8 @@
         "firstTierStartsAtZero": "O primeiro nível deve começar em 0.",
         "minimumUsageNonNegative": "O uso mínimo não pode ser negativo.",
         "onlyLastTierUnlimited": "Apenas o último nível pode ter um limite superior ilimitado.",
-        "tierGap": "Lacuna detectada entre o Nível {{tier1}} e o Nível {{tier2}}.",
-        "tierOverlap": "O Nível {{tier1}} se sobrepõe ao Nível {{tier2}}.",
+        "tierGap": "Lacuna detectada entre o nível {{tier1}} e o nível {{tier2}}.",
+        "tierOverlap": "O nível {{tier1}} se sobrepõe ao nível {{tier2}}.",
         "tierRatesNonNegative": "As taxas de nível não podem ser negativas.",
         "tiersRequiredWhenTieredOn": "Pelo menos um nível é necessário quando o preço em níveis está ativado.",
         "tierUpperBound": "Camada {{tier}}: O limite superior deve ser >= limite inferior.",
@@ -228,13 +228,13 @@
       "description": "Crie um modelo reutilizável que possa ser adicionado rapidamente a contratos ou modelos de contrato. Defina o modelo de cobrança, os serviços e as taxas padrão que serão copiadas quando esta predefinição for usada.",
       "heading": "Noções básicas de predefinições de linha de contrato",
       "nameLabel": "Nome predefinido da linha de contrato *",
-      "namePlaceholder": "por exemplo Suporte Gerenciado - Ouro"
+      "namePlaceholder": "por exemplo Suporte gerenciado - Ouro"
     },
     "billingModel": {
       "cards": {
         "fixed": {
           "description": "Cobrar um valor fixo a cada período de faturamento.",
-          "title": "Taxa Fixa"
+          "title": "Taxa fixa"
         },
         "hourly": {
           "description": "Faturar com base em entradas de tempo aprovadas e sobreposições horárias.",
@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0.00",
       "quantity": "Quantidade"
     },
     "errors": {
@@ -272,7 +271,7 @@
       "heading": "Serviços de taxa fixa",
       "itemLabel": "Item {{index}}",
       "selectItemPlaceholder": "Selecione um item",
-      "servicesAndProducts": "Serviços e Produtos",
+      "servicesAndProducts": "Serviços e produtos",
       "recurringQuantity": "Quantidade recorrente",
       "unitRateOptional": "Opcional. Deixe a tarifa unitária vazia para usar o preço de catálogo do serviço na moeda do cliente quando uma linha for criada a partir desta predefinição.",
       "alertUnits": "Para faturar um serviço por posto ou unidade, escolha para ele o preço por quantidade recorrente: é faturado quantidade × tarifa unitária em cada período e não faz parte da tarifa base."
@@ -281,7 +280,7 @@
       "addHourlyService": "Adicionar serviço por hora",
       "alertBody": "Esses serviços são cobrados com base no tempo real monitorado. Cada entrada de tempo será multiplicada pela taxa horária para calcular o valor da fatura.",
       "alertTitle": "O que são serviços por hora?",
-      "description": "Configure serviços cobrados com base no tempo monitorado. Perfeito para trabalhos de T&M (Tempo e Materiais).",
+      "description": "Configure serviços cobrados com base no tempo monitorado. Perfeito para trabalhos de T&M (tempo e materiais).",
       "emptyState": "Nenhum serviço por hora adicionado ainda. Clique em \"Adicionar serviço por hora\" acima para começar.",
       "enterHourlyRate": "Insira a taxa horária",
       "heading": "Serviços por hora",
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/hora",
       "minimumBillableTimeHelp": "por exemplo, 15 minutos - qualquer tempo menor que esse será arredondado para cima",
       "minimumBillableTimeLabel": "Tempo mínimo faturável (minutos)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Recomendar intervalo de horas",
       "roundUpToNearestHelp": "por exemplo, 15 minutos - as entradas de tempo serão arredondadas para o intervalo mais próximo",
       "roundUpToNearestLabel": "Arredondar para o mais próximo (minutos)",
@@ -318,7 +316,7 @@
       "serviceLabel": "Serviço {{index}}",
       "servicesHeading": "Serviços baseados em uso",
       "unitOfMeasureHelp": "por exemplo, GB, chamada de API, transação",
-      "unitOfMeasureLabel": "Unidade de Medida",
+      "unitOfMeasureLabel": "Unidade de medida",
       "unitOfMeasurePlaceholder": "por exemplo, GB, chamada de API, usuário"
     },
     "validation": {
@@ -342,10 +340,6 @@
         "allowRollover": "Permitir que {{units}} não utilizado passe",
         "overageRatePerUnit": "Taxa excedente por {{unit}}",
         "totalInBucket": "Total {{units}} no intervalo"
-      },
-      "placeholders": {
-        "overageRate": "Insira a taxa excedente",
-        "totalHours": "Insira o total de horas"
       },
       "tooltips": {
         "allowRollover": "Se marcada, {{units}} não utilizado de um período poderá ser usado no próximo.",
@@ -383,7 +377,6 @@
         "roundUpToNearest": "As entradas de tempo serão arredondadas para o intervalo de minutos especificado mais próximo (por exemplo, 15 minutos). Defina como 1 ou 0 para desativar o arredondamento."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Adicionar nova taxa",
         "heading": "Taxas específicas de tipo de usuário",
         "options": {
           "administrator": "Administrador",
@@ -442,10 +435,9 @@
         "defaultRatePerUnit": "Taxa padrão por unidade",
         "enableTieredPricing": "Habilitar preços diferenciados para {{serviceName}}",
         "minimumUsage": "Uso mínimo",
-        "unitOfMeasure": "Unidade de Medida"
+        "unitOfMeasure": "Unidade de medida"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Selecione a unidade"
       },
       "requiredFieldHint": "Indica um campo obrigatório.",
@@ -455,11 +447,18 @@
         "unitOfMeasure": "por exemplo, GB, usuário, dispositivo."
       },
       "catalogUnitPrecedence": "A unidade do catálogo tem precedência sobre a unidade desta configuração de uso."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Informe uma quantidade igual ou superior a zero.",
+      "blankUnitRate": "Deixe o valor unitário em branco para usar o preço de catálogo na moeda do cliente.",
+      "priceRemovalTitle": "Excluir os preços em outras moedas?",
+      "priceRemovalMessage": "Alterar a forma de precificação deste serviço exclui os preços salvos em: {{currencies}}.",
+      "priceRemovalConfirm": "Excluir preços e salvar"
     }
   },
   "list": {
     "actions": {
-      "addContractLine": "Adicionar linha de contrato"
+      "addContractLine": "Nova linha de contrato"
     },
     "columns": {
       "actions": "Ações",
@@ -481,7 +480,7 @@
       "failedToValidateDeletion": "Falha ao validar a exclusão. Por favor, tente novamente.",
       "unknownErrorFetchingServiceTypes": "Ocorreu um erro desconhecido ao buscar tipos de serviço"
     },
-    "heading": "Linhas de Contrato",
+    "heading": "Linhas de contrato",
     "planServices": {
       "actions": {
         "addService": "Adicionar serviço"
@@ -491,7 +490,7 @@
         "customRate": "Taxa personalizada",
         "quantity": "Quantidade",
         "serviceName": "Nome do serviço",
-        "unitOfMeasure": "Unidade de Medida"
+        "unitOfMeasure": "Unidade de medida"
       },
       "emptyStateSelectContractLine": "Selecione uma linha de contrato para gerenciar seus serviços",
       "heading": "Planejar serviços",
@@ -504,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Adicionar predefinição de linha de contrato"
+      "addContractLinePreset": "Nova predefinição de linha de contrato"
     },
     "columns": {
       "actions": "Ações",
@@ -519,11 +518,9 @@
     "filters": {
       "searchPlaceholder": "Pesquisar predefinições de linha de contrato",
       "type": {
-        "allTypes": "Todos os tipos",
-        "selectTypePlaceholder": "Selecione o tipo"
+        "allTypes": "Todos os tipos"
       }
     },
-    "heading": "Predefinições de linha de contrato",
     "loading": "Carregando predefinições de linha de contrato",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Predefinição de linha de contrato excluída com sucesso"
@@ -537,7 +534,7 @@
         "description": "Dê um nome à predefinição da linha de contrato e escolha como ela deverá ser cobrada por padrão.",
         "heading": "Noções básicas de predefinições de linha de contrato",
         "nameLabel": "Nome predefinido da linha de contrato *",
-        "namePlaceholder": "por exemplo Suporte Gerenciado - Ouro"
+        "namePlaceholder": "por exemplo Suporte gerenciado - Ouro"
       },
       "cardTitle": "Editar predefinição de linha de contrato: {{name}} (fixo)",
       "errors": {
@@ -547,7 +544,7 @@
         "invalidContractLinePresetTypeOrNotFound": "Tipo de predefinição de linha de contrato inválido ou predefinição de linha de contrato não encontrada."
       },
       "services": {
-        "associatedCardTitle": "Serviços Associados"
+        "associatedCardTitle": "Serviços associados"
       },
       "settings": {
         "adjustForPartialPeriodsHelp": "Ative esta opção quando a taxa recorrente for escalada para a parte coberta de um período de serviço se o contrato começar ou terminar dentro desse período.",
@@ -557,11 +554,11 @@
         "billingCycleAlignment": {
           "options": {
             "end": "Fim do ciclo de faturamento",
-            "prorated": "Cobertura Proporcional",
+            "prorated": "Cobertura proporcional",
             "start": "Início do ciclo de faturamento"
           }
         },
-        "billingCycleAlignmentLabel": "Alinhamento do Ciclo de Faturamento",
+        "billingCycleAlignmentLabel": "Alinhamento do ciclo de faturamento",
         "billingCycleAlignmentPlaceholder": "Selecione o alinhamento",
         "billingTiming": {
           "options": {
@@ -590,7 +587,6 @@
         "heading": "Noções básicas de predefinições de linha de contrato",
         "minimumBillableTimeHelp": "por exemplo, 15 minutos - qualquer tempo menor que esse será arredondado para cima",
         "minimumBillableTimeLabel": "Tempo mínimo faturável (minutos)",
-        "minutesPlaceholder": "por exemplo, 15",
         "nameLabel": "Nome predefinido da linha de contrato *",
         "namePlaceholder": "por exemplo Suporte de tempo e materiais",
         "roundUpToNearestHelp": "por exemplo, 15 minutos - as entradas de tempo serão arredondadas para o intervalo mais próximo",
@@ -663,8 +659,8 @@
         "firstTierStartsAtZero": "O primeiro nível deve começar em 0.",
         "minimumUsageNonNegative": "O uso mínimo não pode ser negativo.",
         "onlyLastTierUnlimited": "Apenas o último nível pode ter um limite superior ilimitado.",
-        "tierGap": "Lacuna detectada entre o Nível {{tier1}} e o Nível {{tier2}}.",
-        "tierOverlap": "O Nível {{tier1}} se sobrepõe ao Nível {{tier2}}.",
+        "tierGap": "Lacuna detectada entre o nível {{tier1}} e o nível {{tier2}}.",
+        "tierOverlap": "O nível {{tier1}} se sobrepõe ao nível {{tier2}}.",
         "tierRatesNonNegative": "As taxas de nível não podem ser negativas.",
         "tiersRequiredWhenTieredOn": "Pelo menos um nível é necessário quando o preço em níveis está ativado.",
         "tierUpperBound": "Camada {{tier}}: O limite superior deve ser >= limite inferior.",
@@ -675,7 +671,7 @@
   "router": {
     "contractLine": {
       "loadFailed": "Falha ao carregar detalhes da linha de contrato.",
-      "loading": "Carregando Linha de Contrato...",
+      "loading": "Carregando linha de contrato...",
       "notFound": "Linha de contrato com ID {{id}} não encontrada.",
       "unsupportedType": "Tipo de linha de contrato desconhecido ou sem suporte: {{type}}"
     },
@@ -696,10 +692,13 @@
         "defaultConfigType": "Padrão",
         "standard": "Padrão",
         "custom": "Personalizado",
-        "unreviewed": "Não revisto"
+        "unreviewed": "Não revisto",
+        "fixed": "Fixo",
+        "hourly": "Por hora",
+        "usage": "Por uso"
       },
       "billingMethod": {
-        "fixed": "Preço Fixo",
+        "fixed": "Preço fixo",
         "hourly": "De hora em hora",
         "usage": "Baseado no uso"
       },
@@ -711,7 +710,7 @@
         "quantity": "Quantidade",
         "serviceName": "Nome do serviço",
         "serviceType": "Tipo de serviço",
-        "unitOfMeasure": "Unidade de Medida"
+        "unitOfMeasure": "Unidade de medida"
       },
       "emptyState": "Nenhum serviço atualmente associado a esta linha de contrato.",
       "errors": {
@@ -723,7 +722,6 @@
       },
       "loadingServices": "Carregando serviços...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Insira a taxa",
         "metadata": "Tipo de serviço: {{type}} | Método: {{method}}",
         "noCurrencyPrice": "Sem preço {{currency}}",
         "rateDetail": "Taxa: {{symbol}}{{amount}}",
@@ -736,7 +734,7 @@
       "addServicesHeading": "Adicionar serviços à predefinição de linha de contrato",
       "allServicesAssociated": "Todos os serviços horários disponíveis já estão associados a esta predefinição.",
       "billingMethod": {
-        "fixed": "Preço Fixo",
+        "fixed": "Preço fixo",
         "hourly": "De hora em hora",
         "usage": "Baseado no uso"
       },
@@ -767,7 +765,7 @@
       "addServicesHeading": "Adicionar serviços à predefinição de linha de contrato",
       "allServicesAssociated": "Todos os serviços baseados em uso disponíveis já estão associados a esta predefinição.",
       "billingMethod": {
-        "fixed": "Preço Fixo",
+        "fixed": "Preço fixo",
         "hourly": "De hora em hora",
         "usage": "Baseado no uso"
       },
@@ -779,7 +777,7 @@
         "failedToSaveServices": "Falha ao salvar serviços"
       },
       "loadingServices": "Carregando serviços...",
-      "ratePerUnitLabel": "Taxa por Unidade:",
+      "ratePerUnitLabel": "Taxa por unidade:",
       "recommendBucketLabel": "Recomendar balde de consumo",
       "serviceMetadata": "Tipo de serviço: {{type}} | Método: {{method}}",
       "serviceToAddMetadata": "Tipo de serviço: {{type}} | Método: {{method}} | Taxa padrão: {{rate}} | Unidade: {{unit}}",
@@ -817,9 +815,10 @@
       "missingField": "Falta um campo obrigatório da linha de contrato.",
       "missingFieldNamed": "Falta um campo obrigatório da linha de contrato: {{field}}.",
       "advanceTimingNotAllowed": "A faturação antecipada só está disponível para linhas de contrato fixas. As linhas por hora e por utilização são sempre faturadas após o período, depois de o trabalho ser realizado.",
-      "clientCadenceFrequencyNotAllowed": "Esta linha é faturada de acordo com o calendário de faturação do cliente ({{cycle}}), pelo que a sua tarifa é cobrada uma vez por período {{cycle}} e uma frequência {{frequency}} seria ignorada. Defina o preço da linha por período {{cycle}} ou mude-a para o calendário próprio do contrato para faturar {{frequency}}.",
-      "quoteCadenceFrequencyUnsupported": "{{item}}: Não é possível faturar aqui uma frequência {{frequency}}: o calendário de faturação do cliente é {{cycle}} e o calendário próprio do contrato só suporta as frequências de faturação mensal, trimestral, semestral e anual. Defina o preço da linha por período {{cycle}} ou altere o calendário de faturação do cliente.",
-      "clientCadenceFrequencyUnsupported": "Não é possível faturar aqui uma frequência {{frequency}}: o calendário de faturação do cliente é {{cycle}} e o calendário próprio do contrato só suporta as frequências de faturação mensal, trimestral, semestral e anual. Defina o preço da linha por período {{cycle}} ou altere o calendário de faturação do cliente.",
+      "bundledServiceRateNotAllowed": "“{{service}}” faz parte de um pacote de valor fixo, pelo que não pode ter uma tarifa personalizada própria. O preço de um pacote é definido na linha de contrato. Numa linha existente, introduza-o no campo “Taxa unitária” do serviço.",
+      "clientCadenceFrequencyNotAllowed": "O ciclo de faturamento desta linha é {{cycle}}, pelo que a sua tarifa é cobrada uma vez por período {{cycle}} e uma frequência {{frequency}} seria ignorada. Defina o preço da linha por período {{cycle}} ou mude-a para o calendário próprio do contrato para faturar {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: Não é possível faturar aqui uma frequência {{frequency}}: o ciclo de faturamento desta linha é {{cycle}} e o calendário próprio do contrato só suporta as frequências de faturação mensal, trimestral, semestral e anual. Defina o preço da linha por período {{cycle}} ou altere esse ciclo de faturamento.",
+      "clientCadenceFrequencyUnsupported": "Não é possível faturar aqui uma frequência {{frequency}}: o ciclo de faturamento desta linha é {{cycle}} e o calendário próprio do contrato só suporta as frequências de faturação mensal, trimestral, semestral e anual. Defina o preço da linha por período {{cycle}} ou altere esse ciclo de faturamento.",
       "versionConflict": "Esta linha de contrato foi alterada por outra pessoa desde que você começou a editar. Recarregue-a e aplique sua edição novamente."
     },
     "templateLine": {
@@ -844,7 +843,12 @@
       "notAllowed": "Um dos valores do serviço não é permitido. Revise o formulário e tente novamente.",
       "addedOnce": "Um serviço só pode ser adicionado uma vez na edição de uma linha de contrato.",
       "removedOnce": "Um serviço só pode ser removido uma vez na edição de uma linha de contrato.",
-      "addedAndRemoved": "O mesmo serviço não pode ser adicionado e removido em uma única edição de linha de contrato."
+      "addedAndRemoved": "O mesmo serviço não pode ser adicionado e removido em uma única edição de linha de contrato.",
+      "unitQuantityInvalid": "A quantidade de \"{{service}}\" deve ser zero ou superior.",
+      "unitQuantityNotWhole": "A quantidade recorrente de \"{{service}}\" deve ser um número inteiro.",
+      "unitRateInvalid": "Informe um valor unitário válido para \"{{service}}\".",
+      "pricingBasisInvalid": "Escolha preço de pacote ou preço recorrente por unidade.",
+      "unitRateZero": "Insira um preço acima de zero para \"{{service}}\" ou deixe em branco para usar o preço do catálogo."
     },
     "configuration": {
       "unavailable": "A configuração de serviço selecionada não está mais disponível. Atualize a página e tente novamente.",

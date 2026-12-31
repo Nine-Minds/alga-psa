@@ -710,7 +710,8 @@
       "closing": "Utgående saldo",
       "currencyHeading": "Valuta",
       "noClients": "Inga kunder med förbetalda saldon den här månaden.",
-      "tenantTotal": "Totalt för organisationen"
+      "tenantTotal": "Totalt för organisationen",
+      "sectionLabel": "Saldoutveckling i {{currency}}"
     },
     "detail": {
       "credits": "Tillgodohavanden",
@@ -750,7 +751,11 @@
       "client": "Kund",
       "currency": "Valuta"
     },
-    "month": "Månad"
+    "month": "Månad",
+    "printColumns": {
+      "credits": "Tillgodohavanden: {{column}}",
+      "hours": "Timmar: {{column}}"
+    }
   },
   "errors": {
     "report": {

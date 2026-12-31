@@ -788,8 +788,8 @@ describe('InputMappingEditor reference mode', () => {
 
     expect(document.getElementById('source-data-tree-search')).toBeInTheDocument();
     expect(screen.getAllByText('Payload')[0]).toBeInTheDocument();
-    expect(screen.getAllByText('Step Outputs (vars)')[0]).toBeInTheDocument();
-    expect(screen.getAllByText('Workflow Meta')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Step outputs (vars)')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Workflow meta')[0]).toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(screen.getByText('ticket_id'));

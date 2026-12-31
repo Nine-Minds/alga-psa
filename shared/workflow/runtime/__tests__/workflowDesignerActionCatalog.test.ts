@@ -9,7 +9,7 @@ const mockActions: WorkflowDesignerCatalogSourceAction[] = [
   {
     id: 'ai.infer',
     version: 1,
-    ui: { label: 'Infer Structured Output', description: 'Generate JSON from a prompt', category: 'AI', icon: 'ai' },
+    ui: { label: 'Infer structured output', description: 'Generate JSON from a prompt', category: 'AI', icon: 'ai' },
     inputSchema: { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'] },
     outputSchema: { type: 'object', properties: {} }
   },
@@ -72,14 +72,14 @@ const mockActions: WorkflowDesignerCatalogSourceAction[] = [
   {
     id: 'store.get',
     version: 1,
-    ui: { label: 'Get Stored Value', description: 'Read durable workflow state', category: 'Data Store' },
+    ui: { label: 'Get stored value', description: 'Read durable workflow state', category: 'Data Store' },
     inputSchema: { type: 'object', properties: { namespace: { type: 'string' }, key: { type: 'string' } } },
     outputSchema: { type: 'object', properties: { found: { type: 'boolean' }, value: {} } }
   },
   {
     id: 'links.lookup',
     version: 1,
-    ui: { label: 'Lookup Entity Links', description: 'Read durable workflow links', category: 'Data Store' },
+    ui: { label: 'Lookup entity links', description: 'Read durable workflow links', category: 'Data Store' },
     inputSchema: { type: 'object', properties: { namespace: { type: 'string' }, from: { type: 'object' } } },
     outputSchema: { type: 'object', properties: { matches: { type: 'array' } } }
   },
@@ -239,7 +239,7 @@ describe('workflow designer action catalog', () => {
     const record = catalog.find((candidate) => candidate.groupKey === 'data-store');
     expect(record).toMatchObject({
       groupKey: 'data-store',
-      label: 'Data Store',
+      label: 'Data store',
       iconToken: 'data-store',
       tileKind: 'core-object',
       defaultActionId: 'store.get',

@@ -299,6 +299,7 @@ export default function TicketDetailsContainer({
       updateTicket: updateTicketWithCacheForCurrentUser,
       toastApi: toast,
       handleError,
+      t,
     });
   };
 
@@ -384,7 +385,7 @@ export default function TicketDetailsContainer({
 
   return (
     <UnsavedChangesProvider>
-      <div className="bg-[rgb(var(--color-app-ground))] min-h-screen p-4">
+      <div className="bg-[rgb(var(--color-app-ground))] min-h-screen pb-page-edge">
         <Suspense fallback={<TicketDetailsSkeleton />}>
           <SeatDataSource dataSource={seatDataSource}>
           {shouldEnableTicketLiveUpdates && liveCurrentUser ? (

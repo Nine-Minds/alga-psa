@@ -64,6 +64,7 @@ const i18nStubs = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useFormatters: () => i18nStubs.formatters,
   useTranslation: () => i18nStubs.translation,
 }));
@@ -161,11 +162,11 @@ describe('QuoteDocumentTemplateEditor existing-quote preview', () => {
   it('swaps the sample scenario picker for a quote picker in Existing mode', async () => {
     openPreviewTab();
 
-    expect(screen.getByText('Sample Scenario')).toBeTruthy();
+    expect(screen.getByText('Sample scenario')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Existing' }));
 
-    expect(screen.queryByText('Sample Scenario')).toBeNull();
+    expect(screen.queryByText('Sample scenario')).toBeNull();
     // Shown both beside the picker and in the render area until a quote is chosen.
     expect(screen.getAllByText('Select a quote to preview data-bound output.').length).toBeGreaterThan(0);
 

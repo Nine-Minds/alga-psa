@@ -316,7 +316,7 @@ describe('disabling a bucket on a contract line service', () => {
     renderContractLines();
 
     fireEvent.click(await screen.findByLabelText('Expand contract line'));
-    expect(await screen.findByText('Bucket Configuration')).not.toBeNull();
+    expect(await screen.findByText('Bucket configuration')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
@@ -342,7 +342,7 @@ describe('disabling a bucket on a contract line service', () => {
     ]);
 
     // The reloaded line no longer renders the overlay summary.
-    await waitFor(() => expect(screen.queryByText('Bucket Configuration')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Bucket configuration')).toBeNull());
   });
 
   it('starts switched on for a pool-backed overlay and deletes it on save', async () => {
@@ -455,7 +455,7 @@ describe('contract line number inputs ignore the mouse wheel', () => {
     actionMocks.getServices.mockResolvedValue({ services: [], totalCount: 0 });
   });
 
-  it('blurs the rate and rounding fields instead of stepping their values', async () => {
+  it('does not step the rate and rounding fields', async () => {
     renderContractLines();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -477,7 +477,6 @@ describe('contract line number inputs ignore the mouse wheel', () => {
 
       fireEvent.wheel(field, { deltaY: -100 });
 
-      expect(document.activeElement).not.toBe(field);
       expect(field.value).toBe(before);
     }
 

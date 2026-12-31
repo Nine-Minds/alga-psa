@@ -6,16 +6,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { SettingsField, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -284,79 +283,83 @@ export function ImapProviderForm({
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit, (errors) => { console.error('Form validation errors:', errors); setHasAttemptedSubmit(true); })} className="space-y-6">
+    <form onSubmit={form.handleSubmit(onSubmit, (errors) => { console.error('Form validation errors:', errors); setHasAttemptedSubmit(true); })} className="space-y-block">
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('forms.imap.basic.title', { defaultValue: 'Basic Settings' })}</CardTitle>
-          <CardDescription>{t('forms.imap.basic.description', { defaultValue: 'Define the IMAP mailbox connection details.' })}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <Label htmlFor="providerName">{t('forms.imap.basic.providerName', { defaultValue: 'Configuration Name' })}</Label>
+      <SettingsSections>
+        <SettingsSection
+          title={t('forms.imap.basic.title', { defaultValue: 'Basic settings' })}
+          description={t('forms.imap.basic.description', { defaultValue: 'Define the IMAP mailbox connection details.' })}
+        >
+          <SettingsField
+            label={t('forms.imap.basic.providerName', { defaultValue: 'Configuration name' })}
+            htmlFor="providerName"
+            help={t('forms.imap.basic.providerNameHelp', { defaultValue: 'Internal name used to identify this configuration. Not shown in outbound emails.' })}
+          >
             <Input
               id="providerName"
               {...form.register('providerName')}
               placeholder={t('forms.imap.basic.providerNamePlaceholder', { defaultValue: 'e.g., Support IMAP (internal)' })}
               error={form.formState.errors.providerName?.message}
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              {t('forms.imap.basic.providerNameHelp', { defaultValue: 'Internal name used to identify this configuration. Not shown in outbound emails.' })}
-            </p>
-          </div>
-          <div>
-            <Label htmlFor="senderDisplayName">{t('forms.imap.basic.senderDisplayName', { defaultValue: 'Sender Display Name' })}</Label>
+          </SettingsField>
+          <SettingsField
+            label={t('forms.imap.basic.senderDisplayName', { defaultValue: 'Sender display name' })}
+            htmlFor="senderDisplayName"
+            help={t('forms.imap.basic.senderDisplayNameHelp', { defaultValue: 'Display name shown in the From header on outbound ticket emails (replies, closures). Applied only when this mailbox matches the tenant\'s outbound ticketing-from address. Leave blank to fall back to the ticket\'s board name.' })}
+          >
             <Input
               id="senderDisplayName"
               {...form.register('senderDisplayName')}
               placeholder={t('forms.imap.basic.senderDisplayNamePlaceholder', { defaultValue: 'e.g., Acme Support' })}
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              {t('forms.imap.basic.senderDisplayNameHelp', { defaultValue: 'Display name shown in the From header on outbound ticket emails (replies, closures). Applied only when this mailbox matches the tenant\'s outbound ticketing-from address. Leave blank to fall back to the ticket\'s board name.' })}
-            </p>
-          </div>
-          <div>
-            <Label htmlFor="mailbox">{t('forms.imap.basic.mailboxAddress', { defaultValue: 'Mailbox Address' })}</Label>
+          </SettingsField>
+          <SettingsField label={t('forms.imap.basic.mailboxAddress', { defaultValue: 'Mailbox address' })} htmlFor="mailbox">
             <Input id="mailbox" type="email" {...form.register('mailbox')} error={form.formState.errors.mailbox?.message} />
-          </div>
-          <div>
-            <Label htmlFor="host">{t('forms.imap.basic.host', { defaultValue: 'IMAP Host' })}</Label>
+          </SettingsField>
+          <SettingsField label={t('forms.imap.basic.host', { defaultValue: 'IMAP host' })} htmlFor="host">
             <Input id="host" {...form.register('host')} error={form.formState.errors.host?.message} />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="port">{t('forms.imap.basic.port', { defaultValue: 'Port' })}</Label>
-              <Input
-                id="port"
-                type="number"
-                {...form.register('port', { valueAsNumber: true })}
-              />
-            </div>
-            <div className="flex items-center justify-between pt-6">
-              <Label htmlFor="secure">{t('forms.imap.basic.useTls', { defaultValue: 'Use TLS/SSL' })}</Label>
-              <Switch id="secure" checked={form.watch('secure')} onCheckedChange={(v) => form.setValue('secure', v)} />
-            </div>
-          </div>
-          <div className="flex items-center justify-between">
-            <Label htmlFor="allowStarttls">{t('forms.imap.basic.allowStarttls', { defaultValue: 'Allow STARTTLS Upgrade' })}</Label>
-            <Switch id="allowStarttls" checked={form.watch('allowStarttls')} onCheckedChange={(v) => form.setValue('allowStarttls', v)} />
-          </div>
-        </CardContent>
-      </Card>
+          </SettingsField>
+          <SettingsField label={t('forms.imap.basic.port', { defaultValue: 'Port' })} htmlFor="port">
+            <Controller
+              control={form.control}
+              name="port"
+              render={({ field }) => (
+                <NumericInput
+                  id="port"
+                  maxDecimals={0}
+                  min={1}
+                  max={65535}
+                  {...field}
+                  // Not undefined: the form library reads that as "back to the default".
+                  onChange={(value) => field.onChange(value ?? null)}
+                />
+              )}
+            />
+          </SettingsField>
+          <SettingsSwitchField
+            id="secure"
+            checked={form.watch('secure')}
+            onCheckedChange={(v) => form.setValue('secure', v)}
+            label={t('forms.imap.basic.useTls', { defaultValue: 'Use TLS/SSL' })}
+          />
+          <SettingsSwitchField
+            id="allowStarttls"
+            checked={form.watch('allowStarttls')}
+            onCheckedChange={(v) => form.setValue('allowStarttls', v)}
+            label={t('forms.imap.basic.allowStarttls', { defaultValue: 'Allow STARTTLS upgrade' })}
+          />
+        </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('forms.imap.auth.title', { defaultValue: 'Authentication' })}</CardTitle>
-          <CardDescription>{t('forms.imap.auth.description', { defaultValue: 'Choose password or OAuth2 authentication.' })}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <Label>{t('forms.imap.auth.typeLabel', { defaultValue: 'Authentication Type' })}</Label>
+        <SettingsSection
+          title={t('forms.imap.auth.title', { defaultValue: 'Authentication' })}
+          description={t('forms.imap.auth.description', { defaultValue: 'Choose password or OAuth2 authentication.' })}
+        >
+          <SettingsField label={t('forms.imap.auth.typeLabel', { defaultValue: 'Authentication type' })} htmlFor="imap-auth-type">
             <CustomSelect
               id="imap-auth-type"
               value={authType}
@@ -366,20 +369,17 @@ export function ImapProviderForm({
                 { value: 'oauth2', label: t('forms.imap.auth.oauth2Option', { defaultValue: 'OAuth2 (XOAUTH2)' }) }
               ]}
             />
-          </div>
-          <div>
-            <Label htmlFor="username">{t('forms.imap.auth.username', { defaultValue: 'Username' })}</Label>
+          </SettingsField>
+          <SettingsField label={t('forms.imap.auth.username', { defaultValue: 'Username' })} htmlFor="username">
             <Input id="username" {...form.register('username')} error={form.formState.errors.username?.message} />
-          </div>
+          </SettingsField>
 
           {authType === 'password' && (
-            <div>
-              <Label htmlFor="password">{t('forms.imap.auth.password', { defaultValue: 'Password / App Password' })}</Label>
-              {isEditing && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  {t('forms.imap.auth.passwordHelp', { defaultValue: 'Passwords are stored securely and will not be displayed. Leave blank to keep the existing password.' })}
-                </p>
-              )}
+            <SettingsField
+              label={t('forms.imap.auth.password', { defaultValue: 'Password / app password' })}
+              htmlFor="password"
+              help={isEditing ? t('forms.imap.auth.passwordHelp', { defaultValue: 'Passwords are stored securely and will not be displayed. Leave blank to keep the existing password.' }) : undefined}
+            >
               <div className="relative">
                 <Input
                   id="password"
@@ -394,15 +394,15 @@ export function ImapProviderForm({
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-            </div>
+            </SettingsField>
           )}
 
           {authType === 'oauth2' && (
-            <div className="space-y-4">
+            <>
               {provider && (
-                <div className="flex items-center justify-between rounded border border-gray-200 p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar rounded border border-border p-tile text-sm">
                   <div>
-                    <p className="font-medium">{t('forms.imap.auth.oauthStatus', { defaultValue: 'OAuth Status' })}</p>
+                    <p className="font-medium">{t('forms.imap.auth.oauthStatus', { defaultValue: 'OAuth status' })}</p>
                     <p className="text-muted-foreground">{
                       oauthAuthorizationStatus === 'connected'
                         ? t('forms.imap.auth.connected', { defaultValue: 'Connected' })
@@ -418,23 +418,20 @@ export function ImapProviderForm({
                   </Button>
                 </div>
               )}
-              <div>
-                <Label htmlFor="oauthAuthorizeUrl">{t('forms.imap.auth.authorizeUrl', { defaultValue: 'Authorize URL' })}</Label>
+              <SettingsField label={t('forms.imap.auth.authorizeUrl', { defaultValue: 'Authorize URL' })} htmlFor="oauthAuthorizeUrl">
                 <Input id="oauthAuthorizeUrl" {...form.register('oauthAuthorizeUrl')} error={form.formState.errors.oauthAuthorizeUrl?.message} />
-              </div>
-              <div>
-                <Label htmlFor="oauthTokenUrl">{t('forms.imap.auth.tokenUrl', { defaultValue: 'Token URL' })}</Label>
+              </SettingsField>
+              <SettingsField label={t('forms.imap.auth.tokenUrl', { defaultValue: 'Token URL' })} htmlFor="oauthTokenUrl">
                 <Input id="oauthTokenUrl" {...form.register('oauthTokenUrl')} error={form.formState.errors.oauthTokenUrl?.message} />
-              </div>
-              <div>
-                <Label htmlFor="oauthClientId">{t('forms.imap.auth.clientId', { defaultValue: 'OAuth Client ID' })}</Label>
+              </SettingsField>
+              <SettingsField label={t('forms.imap.auth.clientId', { defaultValue: 'OAuth client ID' })} htmlFor="oauthClientId">
                 <Input id="oauthClientId" {...form.register('oauthClientId')} error={form.formState.errors.oauthClientId?.message} />
-              </div>
-              <div>
-                <Label htmlFor="oauthClientSecret">{t('forms.imap.auth.clientSecret', { defaultValue: 'OAuth Client Secret' })}</Label>
-                <p className="text-sm text-muted-foreground mb-1">
-                  {t('forms.imap.auth.clientSecretHelp', { defaultValue: 'The client secret is stored securely and will not be displayed. Leave blank to keep the existing secret.' })}
-                </p>
+              </SettingsField>
+              <SettingsField
+                label={t('forms.imap.auth.clientSecret', { defaultValue: 'OAuth client secret' })}
+                htmlFor="oauthClientSecret"
+                help={t('forms.imap.auth.clientSecretHelp', { defaultValue: 'The client secret is stored securely and will not be displayed. Leave blank to keep the existing secret.' })}
+              >
                 <div className="relative">
                   <Input
                     id="oauthClientSecret"
@@ -449,45 +446,42 @@ export function ImapProviderForm({
                     {showClientSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-              </div>
-              <div>
-                <Label htmlFor="oauthScopes">{t('forms.imap.auth.scopes', { defaultValue: 'OAuth Scopes' })}</Label>
+              </SettingsField>
+              <SettingsField label={t('forms.imap.auth.scopes', { defaultValue: 'OAuth scopes' })} htmlFor="oauthScopes">
                 <Input id="oauthScopes" {...form.register('oauthScopes')} error={form.formState.errors.oauthScopes?.message} placeholder={t('forms.imap.auth.scopesPlaceholder', { defaultValue: 'space-delimited scopes' })} />
-              </div>
-            </div>
+              </SettingsField>
+            </>
           )}
-        </CardContent>
-      </Card>
+        </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('forms.imap.processing.title', { defaultValue: 'Processing Settings' })}</CardTitle>
-          <CardDescription>{t('forms.imap.processing.description', { defaultValue: 'Choose folders and processing behavior.' })}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <Label htmlFor="folderFilters">{t('forms.imap.processing.folderFilters', { defaultValue: 'Folder Filters' })}</Label>
+        <SettingsSection
+          title={t('forms.imap.processing.title', { defaultValue: 'Processing settings' })}
+          description={t('forms.imap.processing.description', { defaultValue: 'Choose folders and processing behavior.' })}
+        >
+          <SettingsField label={t('forms.imap.processing.folderFilters', { defaultValue: 'Folder filters' })} htmlFor="folderFilters">
             <Input id="folderFilters" {...form.register('folderFilters')} error={form.formState.errors.folderFilters?.message} placeholder={t('forms.imap.processing.folderFiltersPlaceholder', { defaultValue: 'Inbox, Support, Tickets' })} />
-          </div>
-          <div>
-            <Label htmlFor="trustedAuthservIds">{t('forms.imap.processing.trustedAuthservIds', { defaultValue: 'Trusted Authentication-Results Servers' })}</Label>
+          </SettingsField>
+          <SettingsField
+            label={t('forms.imap.processing.trustedAuthservIds', { defaultValue: 'Trusted Authentication-Results servers' })}
+            htmlFor="trustedAuthservIds"
+            help={t('forms.imap.processing.trustedAuthservIdsHelp', { defaultValue: TRUSTED_AUTHSERV_IDS_HELP_DEFAULT })}
+          >
             <Input
               id="trustedAuthservIds"
               {...form.register('trustedAuthservIds')}
               error={form.formState.errors.trustedAuthservIds?.message}
               placeholder={t('forms.imap.processing.trustedAuthservIdsPlaceholder', { defaultValue: 'mx.example.net' })}
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              {t('forms.imap.processing.trustedAuthservIdsHelp', { defaultValue: TRUSTED_AUTHSERV_IDS_HELP_DEFAULT })}
-            </p>
-          </div>
-          <div className="flex items-center justify-between">
-            <Label htmlFor="isActive">{t('forms.imap.processing.active', { defaultValue: 'Active' })}</Label>
-            <Switch id="isActive" checked={form.watch('isActive')} onCheckedChange={(v) => form.setValue('isActive', v)} />
-          </div>
+          </SettingsField>
+          <SettingsSwitchField
+            id="isActive"
+            checked={form.watch('isActive')}
+            onCheckedChange={(v) => form.setValue('isActive', v)}
+            label={t('forms.imap.processing.active', { defaultValue: 'Active' })}
+          />
           <CustomSelect
             id="imap-defaults-select"
-            label={t('forms.common.ticketDefaults.title', { defaultValue: 'Ticket Defaults' })}
+            label={t('forms.common.ticketDefaults.title', { defaultValue: 'Ticket defaults' })}
             value={form.watch('inboundTicketDefaultsId') || ''}
             onValueChange={(v) => form.setValue('inboundTicketDefaultsId', v || undefined)}
             options={defaultsOptions}
@@ -496,8 +490,8 @@ export function ImapProviderForm({
               : t('forms.common.ticketDefaults.empty', { defaultValue: 'No defaults available' })}
             allowClear
           />
-        </CardContent>
-      </Card>
+        </SettingsSection>
+      </SettingsSections>
 
       {hasAttemptedSubmit && Object.keys(form.formState.errors).length > 0 && (
         <Alert variant="destructive">
@@ -505,7 +499,7 @@ export function ImapProviderForm({
         </Alert>
       )}
 
-      <DrawerFooter className="gap-3">
+      <DrawerFooter>
         <Button id="imap-provider-cancel-btn" type="button" variant="outline" onClick={onCancel} disabled={loading}>
           {t('forms.common.actions.cancel', { defaultValue: 'Cancel' })}
         </Button>
@@ -513,8 +507,8 @@ export function ImapProviderForm({
           {loading
             ? t('common:actions.saving')
             : isEditing
-            ? t('forms.common.actions.updateProvider', { defaultValue: 'Update Provider' })
-            : t('forms.common.actions.createProvider', { defaultValue: 'Create Provider' })}
+            ? t('forms.common.actions.updateProvider', { defaultValue: 'Update provider' })
+            : t('forms.common.actions.createProvider', { defaultValue: 'Create provider' })}
         </Button>
       </DrawerFooter>
     </form>

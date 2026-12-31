@@ -146,7 +146,7 @@ export default function DocumentUpload({
         const files = Array.from(e.dataTransfer?.files ?? []);
         if (files.length === 0) {
             setShowEmptyDrop(true);
-            toast(t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse Files.'));
+            toast(t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse files.'));
             return;
         }
         setShowEmptyDrop(false);
@@ -366,9 +366,9 @@ export default function DocumentUpload({
         <>
             <ReflectionContainer
                 id={id}
-                label={t('documents.uploadSection.reflectionLabel', 'Document Upload')}
+                label={t('documents.uploadSection.reflectionLabel', 'Document upload')}
             >
-                <div className="space-y-4">
+                <div className="space-y-field">
                     {canSelectAssociation && (
                         <AssociatedEntityPicker
                             id={`${id}-associated-entity`}
@@ -377,7 +377,7 @@ export default function DocumentUpload({
                             selectedEntityLabel={selectedEntityLabel}
                             allowedEntityTypes={uploadEntityTypes}
                             noEntityTypeLabel={t('documents.uploadSection.noAssociation', 'No association')}
-                            entityTypeLabel={t('documents.uploadSection.associatedEntityTypeLabel', 'Associate With')}
+                            entityTypeLabel={t('documents.uploadSection.associatedEntityTypeLabel', 'Associate with')}
                             disabled={isBusy}
                             onEntityTypeChange={setSelectedEntityType}
                             onEntityChange={(value: string, label?: string) => {
@@ -388,7 +388,7 @@ export default function DocumentUpload({
                     )}
 
                     <div
-                    className={`border-2 border-dashed rounded-lg p-8 text-center ${
+                    className={`border-2 border-dashed rounded-lg p-empty text-center ${
                         isDragging ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))]' : 'border-[rgb(var(--color-border-300))]'
                     }`}
                     onDragOver={handleDragOver}
@@ -396,10 +396,10 @@ export default function DocumentUpload({
                     onDrop={handleDrop}
                     aria-busy={isBusy}
                 >
-                    <div className="space-y-4">
+                    <div className="space-y-block">
                         <div className="flex flex-col items-center justify-center text-[rgb(var(--color-text-600))]">
                             <Upload
-                                className={`w-12 h-12 mb-4 ${isDragging ? 'text-[rgb(var(--color-primary-500))]' : 'text-[rgb(var(--color-text-400))]'}`}
+                                className={`w-12 h-12 mb-head ${isDragging ? 'text-[rgb(var(--color-primary-500))]' : 'text-[rgb(var(--color-text-400))]'}`}
                                 strokeWidth={1.5}
                             />
                             <p className="text-sm">
@@ -411,12 +411,12 @@ export default function DocumentUpload({
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={isBusy}
                                 variant="outline"
-                                className="mt-2 inline-flex items-center"
+                                className="mt-head inline-flex items-center"
                             >
-                                <FileUp className="w-4 h-4 mr-2" />
+                                <FileUp className="w-4 h-4 mr-toolbar" />
                                 {isUploading
                                     ? t('documents.uploadSection.uploading', 'Uploading...')
-                                    : t('documents.uploadSection.browse', 'Browse Files')}
+                                    : t('documents.uploadSection.browse', 'Browse files')}
                             </Button>
                             <input
                                 type="file"
@@ -439,14 +439,14 @@ export default function DocumentUpload({
                                     {t('documents.uploadSection.emptyDropTitle', 'No files received')}
                                 </AlertTitle>
                                 <AlertDescription>
-                                    {t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse Files.')}
+                                    {t('documents.uploadSection.emptyDropMessage', 'No files were received. Save the attachment or email to your computer, then drag the saved file here or use Browse files.')}
                                 </AlertDescription>
                             </Alert>
                         )}
 
                         {uploadQueue.length > 0 && (
-                            <div className="space-y-2">
-                                <div className="flex items-center justify-between gap-2">
+                            <div className="space-y-head">
+                                <div className="flex items-center justify-between gap-toolbar">
                                     <div className="text-sm text-[rgb(var(--color-text-600))] text-center flex-1">
                                         {isUploading
                                             ? t('documents.uploadSection.uploadingProgress', {
@@ -479,15 +479,15 @@ export default function DocumentUpload({
                                 <div
                                     role="status"
                                     aria-live="polite"
-                                    aria-label={t('documents.uploadSection.reflectionLabel', 'Document Upload')}
-                                    className="max-h-48 overflow-y-auto space-y-2"
+                                    aria-label={t('documents.uploadSection.reflectionLabel', 'Document upload')}
+                                    className="max-h-48 overflow-y-auto space-y-board-card"
                                 >
                                     {uploadQueue.map((item, index) => (
                                         <div
                                             key={`${item.file.name}-${index}`}
                                             className="flex flex-col gap-1 text-sm p-2 bg-[rgb(var(--color-border-50))] rounded"
                                         >
-                                            <div className="flex items-start justify-between gap-2">
+                                            <div className="flex items-start justify-between gap-toolbar">
                                                 <span className="break-all min-w-0 flex-1 text-[rgb(var(--color-text-700))]">{item.file.name}</span>
                                                 <span className="ml-2 flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
                                                     {item.status === 'pending' && (
@@ -542,7 +542,7 @@ export default function DocumentUpload({
                                                 </span>
                                             </div>
                                             {item.status === 'uploading' && (
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex items-center gap-toolbar">
                                                     {/* LEVERAGE: friction progress-aria-value — Progress consumes `value` for the bar but never forwards it to the Radix root, so the bar exposes no aria-valuenow to assistive tech. */}
                                                     <Progress
                                                         value={item.committed}
@@ -592,13 +592,13 @@ export default function DocumentUpload({
 
                         {error && (
                             <div className="text-[rgb(var(--color-destructive))] text-sm flex items-center justify-center">
-                                <X className="w-4 h-4 mr-2" />
+                                <X className="w-4 h-4 mr-toolbar" />
                                 {error}
                             </div>
                         )}
                     </div>
                 </div>
-                <div className="flex justify-end space-x-2">
+                <div className="flex justify-end space-x-toolbar">
                     <Button
                         id="cancel-button"
                         variant="outline"
@@ -606,7 +606,7 @@ export default function DocumentUpload({
                         disabled={isBusy}
                         className="inline-flex items-center"
                     >
-                        <X className="w-4 h-4 mr-2" />
+                        <X className="w-4 h-4 mr-toolbar" />
                         {t('common.cancel', 'Cancel')}
                     </Button>
                 </div>
@@ -624,7 +624,7 @@ export default function DocumentUpload({
                 resetFileInput();
             }}
             onSelectFolder={handleFolderSelected}
-            title={t('documents.folderSelector.defaultTitle', 'Select Destination Folder')}
+            title={t('documents.folderSelector.defaultTitle', 'Select destination folder')}
             description={
                 pendingFiles.length > 1
                     ? t('documents.folderSelector.multipleDescription', {

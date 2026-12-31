@@ -85,8 +85,8 @@ describe('Action1 settings', () => {
   });
   it('names the saved region with its label, not its code', async () => {
     render(<Action1IntegrationSettings />);
-    expect(await screen.findByText('Region: Europe')).toBeInTheDocument();
-    expect(screen.queryByText('Region: eu')).not.toBeInTheDocument();
+    await screen.findByText('A client secret is saved. Leave blank to keep it.');
+    expect(screen.getByLabelText('Region')).toHaveDisplayValue('Europe');
   });
   it('saves the region and both credentials, then clears them from the form', async () => {
     render(<Action1IntegrationSettings />);
@@ -165,17 +165,17 @@ describe('Action1 settings', () => {
   });
   it('offers the four condition signals, off by default, with their grace periods', async () => {
     render(<Action1IntegrationSettings />);
-    await screen.findByText('Condition Alerts');
+    await screen.findByText('Condition alerts');
     for (const label of ['Endpoint offline', 'Reboot required', 'Missing critical updates', 'Critical vulnerabilities']) {
       expect(screen.getByRole('switch', { name: label })).not.toBeChecked();
     }
     // A disabled signal's grace period is not editable, so nothing is saved by accident.
     expect(screen.getAllByLabelText('Grace (minutes)')[0]).toBeDisabled();
-    expect(screen.getAllByLabelText('Grace (minutes)')[0]).toHaveValue(1440);
+    await waitFor(() => expect(screen.getAllByLabelText('Grace (minutes)')[0]).toHaveValue('1440'));
   });
   it('saves the signals a user turned on, with the grace period they typed', async () => {
     render(<Action1IntegrationSettings />);
-    await screen.findByText('Condition Alerts');
+    await screen.findByText('Condition alerts');
     fireEvent.click(screen.getByRole('switch', { name: 'Endpoint offline' }));
     fireEvent.change(screen.getAllByLabelText('Grace (minutes)')[0], { target: { value: '30' } });
     fireEvent.click(screen.getByRole('switch', { name: 'Critical vulnerabilities' }));
@@ -190,7 +190,7 @@ describe('Action1 settings', () => {
   });
   it('runs a condition check on demand and reports what the cycle did', async () => {
     render(<Action1IntegrationSettings />);
-    await screen.findByText('Condition Alerts');
+    await screen.findByText('Condition alerts');
     fireEvent.click(screen.getByRole('button', { name: 'Check conditions now' }));
     await waitFor(() => expect(h.checkAlerts).toHaveBeenCalled());
     expect(await screen.findByText('Condition check complete: 2 ticket(s) opened, 1 resolved.')).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe('Action1 settings', () => {
   it('names the missing alert rule when a condition is recorded without a ticket', async () => {
     h.checkAlerts.mockResolvedValue({ success: true, data: { opened: 0, recorded: 13, resolved: 0, warnings: 0 } });
     render(<Action1IntegrationSettings />);
-    await screen.findByText('Condition Alerts');
+    await screen.findByText('Condition alerts');
     fireEvent.click(screen.getByRole('button', { name: 'Check conditions now' }));
     expect(await screen.findByText(/13 condition\(s\) were recorded without a ticket because no alert rule matched them\./))
       .toBeInTheDocument();

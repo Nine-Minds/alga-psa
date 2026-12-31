@@ -10,9 +10,9 @@ describe('client-portal/service-requests namespace loads server-side', () => {
   it('resolves catalog and detail keys in English', async () => {
     const { t } = await getServerTranslation('en', 'client-portal/service-requests');
 
-    expect(t('catalog.title')).toBe('Service Requests');
-    expect(t('detail.formTitle')).toBe('Request Form');
-    expect(t('detail.submit')).toBe('Submit Request');
+    expect(t('catalog.title')).toBe('Service requests');
+    expect(t('detail.formTitle')).toBe('Request form');
+    expect(t('detail.submit')).toBe('Submit request');
     expect(t('submissionDetail.unnamedAttachment')).toBe('Attachment');
   });
 

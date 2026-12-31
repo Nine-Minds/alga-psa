@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Taux d'imposition par défaut",
-      "tooltip": "Choisissez le taux hérité par les nouveaux clients, produits et services.",
-      "description": "Définissez le taux attribué aux nouveaux clients et articles du catalogue. Les enregistrements existants restent inchangés.",
+      "description": "Choisissez le taux hérité par les nouveaux clients, produits et services. Les enregistrements existants restent inchangés.",
       "loading": "Chargement du taux par défaut...",
       "empty": "Créez un taux actif avant de choisir une valeur par défaut.",
       "invalid": "Le taux configuré n'est plus actif ou valide. Choisissez-en un autre.",
@@ -239,9 +238,6 @@
         "none": "Aucun taux par défaut du locataire"
       },
       "help": "Sans taux par défaut, les nouveaux articles restent non imposables et les clients utilisent le plus ancien taux actif, s'il existe.",
-      "actions": {
-        "save": "Enregistrer le taux"
-      },
       "toast": {
         "saved": "Taux par défaut enregistré."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Source de calcul de la taxe",
-      "tooltip": "Choisissez si les taxes sont calculées par AlgaPSA ou déléguées à votre système comptable externe",
-      "description": "Configurez la manière dont les montants de taxes sont calculés pour les factures.",
+      "description": "Choisissez si les taxes des factures sont calculées par AlgaPSA ou par votre système comptable externe.",
       "fields": {
         "defaultMethod": {
           "label": "Méthode de calcul de la taxe par défaut"
@@ -293,7 +288,7 @@
           "description": "Les taxes sont calculées automatiquement en fonction des taux de taxe configurés dans AlgaPSA."
         },
         "external": {
-          "label": "Externe (Pack Comptabilité)",
+          "label": "Externe (pack comptabilité)",
           "description": "Les factures sont exportées sans taxe. La taxe est calculée par votre système comptable et réimportée."
         }
       },
@@ -308,10 +303,6 @@
         "warning": "Important : les factures des clients utilisant la taxe externe ne peuvent pas être finalisées tant que leur taxe n'a pas été réimportée depuis votre système comptable. Cela nécessite une intégration comptable connectée (QuickBooks ou Xero) et l'export préalable de la facture vers celle-ci. Sans cela, ces factures resteront bloquées au stade Brouillon — basculez une facture individuelle en taxe interne pour la finaliser dans Alga."
       },
       "loading": "Chargement des paramètres...",
-      "actions": {
-        "cancel": "Annuler",
-        "save": "Enregistrer les paramètres"
-      },
       "toast": {
         "saved": "Paramètres de source de taxe enregistrés avec succès."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Régions et taux de taxe",
+      "description": "Les lieux où vous facturez des taxes et les taux qui s'appliquent à chacun d'eux.",
       "loading": "Chargement des régions...",
       "fields": {
         "code": {
@@ -342,7 +334,7 @@
         "editTitle": "Modifier la région fiscale"
       },
       "actions": {
-        "add": "Ajouter une région fiscale",
+        "add": "Nouvelle région fiscale",
         "edit": "Modifier",
         "activate": "Activer",
         "deactivate": "Désactiver"
@@ -412,11 +404,17 @@
           "validateDeletion": "Impossible de valider la suppression. Veuillez réessayer.",
           "delete": "Impossible de supprimer le taux de taxe."
         }
+      },
+      "validation": {
+        "codeRequired": "Le code de région est requis",
+        "codeMax": "Le code de région ne doit pas dépasser 10 caractères",
+        "nameRequired": "Le nom de la région est requis",
+        "nameMax": "Le nom de la région ne doit pas dépasser 100 caractères"
       }
     },
     "thresholds": {
       "title": "Tranches d'impôt progressif",
-      "tooltip": "Définissez des tranches d’imposition progressives dans lesquelles différents taux s’appliquent à différentes parties du montant. Chaque tranche s’applique uniquement au montant compris dans sa fourchette.",
+      "help": "Définissez des tranches d’imposition progressives dans lesquelles différents taux s’appliquent à différentes parties du montant. Chaque tranche s’applique uniquement au montant compris dans sa fourchette.",
       "loading": "Chargement des supports...",
       "empty": "Aucune tranche d'imposition définie. Ajoutez des tranches pour utiliser une fiscalité progressive.",
       "noLimit": "Aucune limite",
@@ -431,7 +429,7 @@
       "issueOverlap": "Chevauchement entre parenthèses à {{at}}",
       "preview": {
         "title": "Aperçu du calcul",
-        "amount": "Montant:",
+        "amount": "Montant",
         "taxable": "{{amount}} imposable = {{tax}}",
         "totalTax": "Taxe totale :",
         "effective": "En vigueur : {{rate}}%"
@@ -443,16 +441,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Montant minimum *",
-          "placeholder": "par exemple, 0"
+          "label": "Montant minimum *"
         },
         "maxAmount": {
-          "label": "Montant maximum (laisser vide pour aucune limite)",
-          "placeholder": "par exemple, 10 000 ou vide"
+          "label": "Montant maximum (laisser vide pour aucune limite)"
         },
         "rate": {
-          "label": "Taux (%) *",
-          "placeholder": "par exemple, 10"
+          "label": "Taux (%) *"
         }
       },
       "actions": {
@@ -476,11 +471,17 @@
         "create": "Échec de la création de la tranche d'imposition.",
         "update": "Échec de la mise à jour de la tranche d'imposition.",
         "delete": "Échec de la suppression de la tranche d'imposition."
+      },
+      "validation": {
+        "rateMin": "Le taux doit être supérieur ou égal à 0",
+        "rateMax": "Le taux ne peut pas dépasser 100 %",
+        "minAmountMin": "Le montant minimum doit être supérieur ou égal à 0",
+        "maxAboveMin": "Le montant maximum doit être supérieur au montant minimum"
       }
     },
     "components": {
       "title": "Composantes fiscales",
-      "tooltip": "Les composants sont appliqués dans l’ordre séquentiel. Les composants composés calculent la taxe sur le montant de base plus les taxes précédentes.",
+      "help": "Les composants sont appliqués dans l’ordre séquentiel. Les composants composés calculent la taxe sur le montant de base plus les taxes précédentes.",
       "loading": "Chargement des composants...",
       "empty": "Aucun composant de taxe défini. Ajoutez des composants pour créer une taxe composite.",
       "preview": {
@@ -500,12 +501,10 @@
           "placeholder": "par exemple, impôt fédéral, impôt d'État"
         },
         "rate": {
-          "label": "Taux (%) *",
-          "placeholder": "par exemple, 10"
+          "label": "Taux (%) *"
         },
         "sequence": {
-          "label": "Séquence *",
-          "placeholder": "par exemple, 1"
+          "label": "Séquence *"
         },
         "compound": {
           "label": "Impôt composé",
@@ -543,12 +542,19 @@
         "create": "Échec de la création du composant fiscal.",
         "update": "Échec de la mise à jour du composant fiscal.",
         "delete": "Échec de la suppression du composant fiscal."
+      },
+      "validation": {
+        "rateMin": "Le taux doit être supérieur ou égal à 0",
+        "rateMax": "Le taux ne peut pas dépasser 100 %",
+        "nameRequired": "Le nom est requis",
+        "nameMax": "Le nom ne doit pas dépasser 100 caractères",
+        "sequenceMin": "L’ordre doit être au moins égal à 1"
       }
     },
     "holidays": {
       "title": "Congés fiscaux",
       "titleWithName": "Congés fiscaux pour {{name}}",
-      "tooltip": "Les congés fiscaux sont des périodes temporaires pendant lesquelles cette taxe n'est pas appliquée. Utilisez-les pour des promotions, des exemptions saisonnières ou des exonérations fiscales imposées par le gouvernement.",
+      "help": "Les congés fiscaux sont des périodes temporaires pendant lesquelles cette taxe n'est pas appliquée. Utilisez-les pour des promotions, des exemptions saisonnières ou des exonérations fiscales imposées par le gouvernement.",
       "loading": "Chargement des jours fériés...",
       "empty": "Pas de congés fiscaux définis. Ajoutez des jours fériés pour exonérer temporairement cette taxe pendant des périodes spécifiques.",
       "summary": {
@@ -569,7 +575,7 @@
           "label": "Date de fin *"
         },
         "description": {
-          "label": "Description (Facultatif)",
+          "label": "Description (facultatif)",
           "placeholder": "par exemple, soldes du Black Friday, congé fiscal du gouvernement"
         }
       },
@@ -594,6 +600,12 @@
         "create": "Échec de la création d'un congé fiscal.",
         "update": "Échec de la mise à jour du congé fiscal.",
         "delete": "Échec de la suppression du congé fiscal."
+      },
+      "validation": {
+        "startDateRequired": "La date de début est requise",
+        "endDateRequired": "La date de fin est requise",
+        "descriptionMax": "La description ne doit pas dépasser 255 caractères",
+        "endAfterStart": "La date de fin doit être postérieure à la date de début"
       }
     },
     "delegation": {
@@ -643,7 +655,6 @@
     "loading": "Chargement des paramètres de paiement..."
   },
   "serviceCategories": {
-    "title": "Catégories de services",
     "description": "Regroupements facultatifs de vos produits. Les catégories alimentent la colonne et le filtre Catégorie de l'onglet Produits, et sont distinctes des Types de service, obligatoires et utilisés dans les rapports et la saisie du temps.",
     "dialog": {
       "addTitle": "Ajouter une catégorie de service",
@@ -661,12 +672,11 @@
       },
       "displayOrder": {
         "label": "Ordre d'affichage",
-        "placeholder": "Entrez l'ordre d'affichage",
         "help": "Contrôle l'ordre dans lequel les catégories de services apparaissent dans les menus déroulants sur toute la plateforme. Les nombres inférieurs apparaissent en premier."
       }
     },
     "actions": {
-      "add": "Ajouter une catégorie de service",
+      "add": "Nouvelle catégorie de service",
       "importFromStandard": "Importer à partir de catégories standard",
       "create": "Créer",
       "update": "Mise à jour"
@@ -708,8 +718,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Types de services personnalisés",
-    "description": "Gérez les types de services personnalisés de votre organisation.",
     "loading": "Chargement des types de services...",
     "dialog": {
       "addTitle": "Ajouter un type de service personnalisé",
@@ -722,7 +730,7 @@
         "placeholder": "par exemple, niveau de support personnalisé *"
       },
       "description": {
-        "label": "Description (Facultatif)",
+        "label": "Description (facultatif)",
         "placeholder": "Décrire ce type de service"
       },
       "billingMethod": {
@@ -731,13 +739,12 @@
       },
       "displayOrder": {
         "label": "Ordre d'affichage *",
-        "placeholder": "par exemple, 1, 2, 3...",
         "help": "Contrôle l'ordre dans lequel les types de services apparaissent dans les menus déroulants sur toute la plateforme. Les nombres inférieurs apparaissent en premier.",
         "usedOrders": "Commandes utilisées : {{orders}}"
       }
     },
     "actions": {
-      "add": "Ajouter un type personnalisé",
+      "add": "Nouveau type de service",
       "importFromStandard": "Importer à partir de types de services standard",
       "close": "Fermer"
     },
@@ -787,9 +794,7 @@
     },
     "filters": {
       "allServiceTypes": "Tous les types de services",
-      "serviceTypePlaceholder": "Filtrer par type de service...",
       "allBillingMethods": "Toutes les méthodes de facturation",
-      "billingMethodPlaceholder": "Filtrer par mode de facturation...",
       "searchPlaceholder": "Rechercher des services par nom, SKU ou description..."
     },
     "fields": {
@@ -814,8 +819,7 @@
         "primaryRateHelp": "La première devise est le taux primaire.",
         "multiCurrencyHelp": "Ajoutez des prix dans plusieurs devises. La première devise est le taux primaire.",
         "placeholders": {
-          "currency": "Devise",
-          "rate": "0,00"
+          "currency": "Devise"
         },
         "rateType": {
           "monthly": "Mensuel",
@@ -839,12 +843,10 @@
         "placeholder": "UGS"
       },
       "inventoryCount": {
-        "label": "Inventaire",
-        "placeholder": "Inventaire"
+        "label": "Inventaire"
       },
       "seatLimit": {
-        "label": "Limite de sièges",
-        "placeholder": "Limite de sièges"
+        "label": "Limite de sièges"
       },
       "licenseTerm": {
         "label": "Durée de la licence",
@@ -854,7 +856,7 @@
     "actions": {
       "edit": "Modifier",
       "delete": "Supprimer",
-      "addCurrency": "+ Ajouter une devise",
+      "addCurrency": "Ajouter une devise",
       "remove": "Retirer",
       "cancel": "Annuler"
     },
@@ -921,11 +923,10 @@
     }
   },
   "products": {
-    "title": "Produits",
     "loading": "Chargement des produits",
     "thisProduct": "ce produit",
     "actions": {
-      "add": "Ajouter un produit",
+      "add": "Nouveau produit",
       "search": "Recherche",
       "edit": "Modifier",
       "restore": "Restaurer",
@@ -968,7 +969,7 @@
       "inactive": "Inactif",
       "allCategories": "Toutes les catégories",
       "allTypes": "Tous types",
-      "loading": "Chargement..."
+      "status": "Statut"
     },
     "table": {
       "product": "Produit",
@@ -1005,8 +1006,8 @@
       "title": "Ajouter un nouveau service"
     },
     "actions": {
-      "trigger": "Ajouter un service",
-      "addCurrency": "+ Ajouter une devise",
+      "trigger": "Nouveau service",
+      "addCurrency": "Ajouter une devise",
       "remove": "Retirer",
       "cancel": "Annuler",
       "save": "Enregistrer le service"
@@ -1032,8 +1033,7 @@
         "label": "Tarif *",
         "help": "Ajoutez des prix dans plusieurs devises. La première devise est le taux primaire.",
         "placeholders": {
-          "currency": "Devise",
-          "rate": "0,00"
+          "currency": "Devise"
         },
         "rateType": {
           "monthly": "Mensuel",
@@ -1060,12 +1060,10 @@
         "placeholder": "UGS"
       },
       "inventoryCount": {
-        "label": "Inventaire",
-        "placeholder": "Inventaire"
+        "label": "Inventaire"
       },
       "seatLimit": {
-        "label": "Limite de sièges",
-        "placeholder": "Limite de sièges"
+        "label": "Limite de sièges"
       },
       "licenseTerm": {
         "label": "Durée de la licence",
@@ -1096,7 +1094,7 @@
       "editTitle": "Modifier le produit"
     },
     "actions": {
-      "addCurrency": "+ Ajouter une devise",
+      "addCurrency": "Ajouter une devise",
       "remove": "Retirer",
       "cancel": "Annuler",
       "create": "Créer"
@@ -1129,8 +1127,7 @@
         "label": "Fabricant"
       },
       "cost": {
-        "label": "Coût",
-        "placeholder": "0,00"
+        "label": "Coût"
       },
       "billingMethod": {
         "label": "Méthode de facturation"
@@ -1142,8 +1139,7 @@
           "rate": "Taux"
         },
         "placeholders": {
-          "currency": "Devise",
-          "rate": "0,00"
+          "currency": "Devise"
         }
       },
       "taxRate": {
@@ -1223,6 +1219,18 @@
     "errors": {
       "create": "Échec de la création du produit",
       "update": "Échec de la mise à jour du produit"
+    },
+    "inventory": {
+      "settingsFailed": "Impossible de mettre à jour les paramètres de stock",
+      "trackingEnabled": "Suivi du stock activé",
+      "trackingFailed": "Impossible de mettre à jour le suivi du stock",
+      "serializationFailed": "Impossible de mettre à jour la sérialisation",
+      "kitFailed": "Impossible de mettre à jour l’indicateur de kit",
+      "createdWithError": "Produit créé, mais : {{error}}"
+    },
+    "vendorOffers": {
+      "title": "Offres des fournisseurs",
+      "preferred": "Préféré"
     }
   },
   "clientTaxSettings": {
@@ -1413,7 +1421,9 @@
       "missingFieldNamed": "Un champ obligatoire du taux de taxes est manquant : {{field}}.",
       "capInvalid": "Le plafond doit être un entier positif ou nul représentable exactement, en unités minimales.",
       "capCurrencyRequired": "Choisissez une devise avant de définir ou de modifier un plafond de taxe.",
-      "currencyInvalid": "Choisissez une devise prise en charge pour le taux."
+      "currencyInvalid": "Choisissez une devise prise en charge pour le taux.",
+      "defaultMutationBlocked": "Ce taux de taxes est celui par défaut du locataire et ces modifications le rendraient non valide. Choisissez d’abord un autre taux par défaut, puis modifiez celui-ci.",
+      "defaultDeleteBlocked": "Ce taux de taxes est celui par défaut du locataire. Choisissez un autre taux par défaut dans les paramètres de facturation avant de le supprimer."
     },
     "tax": {
       "defaultRequiresActiveRate": "Configurez au moins un taux de taxes actif avant de créer les paramètres fiscaux par défaut.",
@@ -1426,11 +1436,13 @@
       "duplicate": "Un enregistrement de taxes avec ces informations existe déjà.",
       "notAllowed": "L’une des valeurs de taxes n’est pas autorisée. Veuillez vérifier le formulaire et réessayer.",
       "missingField": "Un champ obligatoire des taxes est manquant.",
-      "missingFieldNamed": "Un champ obligatoire des taxes est manquant : {{field}}."
+      "missingFieldNamed": "Un champ obligatoire des taxes est manquant : {{field}}.",
+      "backfillPreviewRequired": "Le taux de taxes par défaut affiché dans l’aperçu est requis. Rechargez l’aperçu et réessayez."
     },
     "taxRegion": {
       "duplicateCode": "Une région fiscale portant le code « {{code}} » existe déjà.",
-      "notFoundCode": "Région fiscale portant le code « {{code}} » introuvable."
+      "notFoundCode": "Région fiscale portant le code « {{code}} » introuvable.",
+      "defaultRegionBlocked": "Cette région contient le taux de taxes par défaut du locataire. Choisissez un autre taux par défaut avant de désactiver la région."
     }
   },
   "toast": {
@@ -1457,8 +1469,7 @@
       },
       "initialValue": {
         "label": "Valeur initiale",
-        "help": "Définissez le numéro de départ de la séquence. Cette valeur ne peut être définie qu'une seule fois.",
-        "placeholder": "Saisir une valeur"
+        "help": "Définissez le numéro de départ de la séquence. Cette valeur ne peut être définie qu'une seule fois."
       },
       "lastUsedNumber": {
         "label": "Dernier numéro utilisé",
@@ -1492,67 +1503,55 @@
   "payment": {
     "import": {
       "title": "Importer les clients Stripe existants",
-      "description": "Importez des clients Stripe et des cartes enregistrées depuis un autre système. L'importation n'inscrit jamais un client au paiement automatique ; vous le confirmez ligne par ligne.",
+      "methodDescription": "Importez des clients Stripe et leurs moyens de paiement enregistrés depuis un autre système. Confirmez l'inscription au paiement automatique pour chaque client ayant autorisé des paiements récurrents.",
       "open": "Démarrer l'importation",
-      "preview": "Aperçu",
       "execute": "Importer",
       "reset": "Recommencer",
       "default": "par défaut",
       "done": "Importation terminée",
-      "attest": "Le client a autorisé les prélèvements récurrents sur cette carte",
+      "doneWithFailures": "Importation terminée avec des échecs. Réussis : {{succeeded}}. Échoués : {{failed}}.",
+      "noneImported": "Échec de l'importation. Aucun client n'a été importé. Échoués : {{failed}}.",
+      "methodAttest": "Le client a autorisé des paiements récurrents avec ce moyen de paiement",
       "alreadyEnrolled": "Déjà inscrit",
       "scaRisk": "Risque SCA : aucune preuve que la carte a été enregistrée pour une utilisation hors session",
-      "cardsImported": "{{count}} carte(s) importée(s)",
+      "methodsImported_one": "{{count}} moyen de paiement importé",
+      "methodsImported_many": "{{count}} moyens de paiement importés",
+      "methodsImported_other": "{{count}} moyens de paiement importés",
+      "bankAccount": "Compte bancaire américain",
+      "bankUsdOnly": "La facturation en USD est requise pour la sélection par défaut et le paiement automatique.",
       "csv": {
-        "label": "Lignes (client, profil de facturation, ID client Stripe)",
-        "upload": "Téléverser un CSV"
-      },
-      "assisted": {
-        "run": "Associer par e-mail, puis par nom",
-        "summary": "{{matched}} proposé(s), {{ambiguous}} ambigu(s) (non proposé(s)){{truncated}}",
-        "truncated": " ; liste tronquée",
-        "ambiguousTitle": "Correspondances ambiguës (non proposées)",
-        "addRow": "Ajouter comme ligne",
-        "matchedBy": "Correspondance par {{by}}",
-        "by": {
-          "email": "e-mail",
-          "name": "nom"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Correspond à plusieurs profils de facturation",
-          "multiple-customers": "Correspond à plusieurs clients Stripe"
-        }
+        "label": "Ou remplissez les choix à partir d’un fichier (client, profil de facturation, ID client Stripe)",
+        "upload": "Téléverser un CSV",
+        "fill": "Remplir à partir du fichier"
       },
       "errors": {
-        "preview": "Échec de l'aperçu",
         "noRows": "Ajoutez au moins une ligne",
-        "match": "Échec de l'association",
-        "execute": "Échec de l'importation"
+        "execute": "Échec de l'importation",
+        "list": "Impossible de répertorier les clients Stripe",
+        "read": "Impossible de lire ce client depuis Stripe"
       },
       "table": {
         "customer": "Client Stripe",
-        "plan": "Forfait",
-        "cards": "Cartes",
-        "enroll": "Inscrire au paiement automatique",
-        "clientProfile": "Client / profil de facturation",
-        "include": "Inclure"
+        "methods": "Moyens de paiement enregistrés",
+        "enroll": "Paiement automatique",
+        "importTo": "Importer vers",
+        "status": "Statut"
       },
-      "actions": {
-        "adopt": "Adopter",
-        "already-imported": "Déjà importé",
-        "conflict": "Conflit",
-        "skip": "Ignorer"
+      "methodActions": {
+        "import": "sera importé",
+        "already-imported": "déjà importé",
+        "conflict": "ne sera pas importé",
+        "skip": "ne sera pas importé"
       },
-      "cardActions": {
-        "import": "Importer",
-        "already-imported": "Déjà importée",
-        "conflict": "Conflit",
-        "skip": "Ignorer"
-      },
-      "cardReasons": {
-        "unsupported-method": "méthode non prise en charge",
+      "methodReasons": {
+        "unsupported-method": "moyen de paiement non pris en charge",
         "expired-card": "carte expirée",
-        "card-claimed-elsewhere": "la carte appartient à un autre client"
+        "method-claimed-elsewhere": "appartient à un autre client ou profil de facturation",
+        "bank-not-attached": "le compte bancaire n'est pas rattaché à ce client Stripe",
+        "bank-verification-pending": "vérification en attente. Demandez au client de terminer la vérification Stripe",
+        "bank-verification-unproven": "la vérification n'a pas pu être confirmée. Demandez au client de vérifier un compte bancaire",
+        "bank-mandate-unusable": "aucune autorisation de prélèvement récurrent utilisable. Demandez au client d'autoriser un compte bancaire",
+        "bank-authorization-update-required": "l'autorisation doit être mise à jour. Demandez au client d'autoriser à nouveau un compte bancaire"
       },
       "reasons": {
         "invalid-customer-id": "ID client Stripe non valide",
@@ -1566,26 +1565,96 @@
         "duplicate-profile-in-input": "Le même profil de facturation apparaît avec plusieurs clients Stripe",
         "customer-claimed-by-other": "Le client Stripe est déjà associé à un autre client ou profil de facturation",
         "customer-metadata-owned-by-other": "Les métadonnées du client Stripe mentionnent un autre locataire, client ou profil de facturation",
-        "profile-mapped-to-other-customer": "Ce profil de facturation utilise déjà un autre client Stripe"
+        "profile-mapped-to-other-customer": "Ce profil de facturation utilise déjà un autre client Stripe",
+        "client-not-found": "Client introuvable",
+        "client-inactive": "Le client est inactif. Réactivez-le ou choisissez-en un autre",
+        "duplicate-profile-name-in-input": "Le même nom de nouveau profil est utilisé sur une autre ligne",
+        "client-name-required": "Saisissez un nom de client",
+        "client-name-taken": "Un client portant ce nom existe déjà. Associez-le ou modifiez le nom",
+        "client-name-inactive": "Un client inactif porte ce nom. Réactivez-le ou modifiez le nom",
+        "profile-name-required": "Saisissez un nom de profil de facturation",
+        "profile-name-taken": "Ce client a déjà un profil de facturation portant ce nom",
+        "invalid-billing-email": "L’e-mail de facturation n’est pas une adresse valide",
+        "shared-client-email-invalid": "L’e-mail de facturation du client partagé n’est pas valide",
+        "permission-create-client": "Vous n’avez pas l’autorisation de créer des clients",
+        "permission-create-profile": "Vous n’avez pas l’autorisation de créer des profils de facturation"
       },
       "warnings": {
-        "no-cards": "Le client n'a aucun mode de paiement",
+        "no-payment-methods": "Le client n'a aucun moyen de paiement",
         "customer-currency-mismatch": "La devise du client Stripe diffère de la devise de facturation",
-        "no-importable-card": "Aucune carte ne peut être importée"
+        "no-importable-method": "Aucun moyen de paiement ne peut être importé",
+        "no-billing-email": "Aucun e-mail de facturation trouvé. Les liens de paiement échoueront tant que vous n’en aurez pas ajouté un."
       },
       "resultStatus": {
         "imported": "Importé",
         "unchanged": "Rien à faire",
-        "skipped": "Ignoré",
-        "conflict": "Conflit",
-        "failed": "Échec"
+        "skipped": "Non importé",
+        "failed": "Échec",
+        "changed": "Non importé : modifié depuis votre vérification"
       },
       "enrollment": {
         "enrolled": "inscrit au paiement automatique",
         "not-eligible": "non éligible à l'inscription",
         "already-enrolled": "déjà inscrit",
         "failed": "échec de l'inscription"
-      }
+      },
+      "listing": "Récupération des clients Stripe…",
+      "retry": "Réessayer",
+      "progress": "Lecture de {{done}} clients sur {{total}}",
+      "truncated": "Seuls les {{count}} premiers clients Stripe sont affichés. Pour importer les autres, ajoutez-les avec un fichier.",
+      "fromFile": "Depuis votre fichier : {{line}}",
+      "alsoOn": "Également sur : {{names}}",
+      "fixOn": "À corriger sur : {{names}}",
+      "createdClient": "Client {{name}} créé",
+      "createdProfile": "Profil de facturation {{name}} créé",
+      "disabled": {
+        "importing": "Importation…",
+        "reading": "Les moyens de paiement sont encore en cours de lecture depuis Stripe.",
+        "nothing": "Il n’y a rien à importer.",
+        "needsChoice_one": "Aucune ligne n’est prête. {{count}} ligne attend encore un choix.",
+        "needsChoice_other": "Aucune ligne n’est prête. {{count}} lignes attendent encore un choix."
+      },
+      "choice": {
+        "placeholder": "Choisir…",
+        "link": "Associer à un client",
+        "create": "Créer un client",
+        "skip": "Ne pas importer",
+        "keep": "Conserver l’association",
+        "update": "Mettre à jour depuis Stripe",
+        "defaultProfile": "(par défaut)",
+        "profileTaken": "utilise un autre client Stripe",
+        "profileChosen": "choisi pour {{name}}",
+        "suggested": "Suggestions :",
+        "chooseProfile": "Choisir un profil de facturation",
+        "newProfile": "Nouveau profil de facturation…",
+        "profileName": "Nom du profil de facturation",
+        "clientName": "Nom du client",
+        "billingEmail": "E-mail de facturation",
+        "sharedEmail": "E-mail de facturation du client partagé : {{email}}",
+        "sharedWith": "Un seul nouveau client, partagé avec {{names}}",
+        "linkExisting": "Associer à {{name}}"
+      },
+      "status": {
+        "needsChoice": "Choix requis",
+        "ready": "Prêt",
+        "blocked": "Importation impossible",
+        "linked": "Déjà associé",
+        "notImporting": "Non importé",
+        "reading": "Lecture depuis Stripe…",
+        "readFailed": "Importation impossible",
+        "all": "Toutes"
+      },
+      "candidates": {
+        "multiple-clients": "Correspond à plusieurs clients",
+        "multiple-profiles": "Correspond à plusieurs profils de facturation",
+        "multiple-customers": "Plusieurs clients Stripe correspondent à ce profil de facturation",
+        "profile-taken": "Le profil de facturation correspondant utilise déjà un autre client Stripe",
+        "client-inactive": "Le client correspondant est inactif",
+        "no-profile": "Le client correspondant n’a pas encore de profil de facturation",
+        "none": "Aucun client correspondant"
+      },
+      "readyCount_one": "{{count}} ligne sera importée",
+      "readyCount_other": "{{count}} lignes seront importées"
     },
     "messages": {
       "loadConfigFailed": "Échec du chargement de la configuration de paiement",
@@ -1632,9 +1701,6 @@
       "paymentLinkExpiration": {
         "label": "Expiration du lien de paiement",
         "description": "Durée de validité du lien de paiement des e-mails de facture (de 1 heure à 30 jours). Chaque clic ouvre un nouveau paiement sécurisé tant que la facture reste impayée."
-      },
-      "actions": {
-        "save": "Enregistrer les paramètres"
       },
       "autopay": {
         "label": "Autoriser le prélèvement automatique",
@@ -1736,7 +1802,7 @@
     },
     "actions": {
       "setDefault": "Définir la valeur par défaut",
-      "addRate": "Ajouter un taux",
+      "addRate": "Nouveau taux de coût",
       "addUserRate": "Ajouter un taux utilisateur",
       "edit": "Modifier",
       "delete": "Supprimer",
@@ -1769,7 +1835,8 @@
       "ended": "Terminé"
     },
     "sections": {
-      "userRates": "Taux par utilisateur"
+      "userRates": "Taux par utilisateur",
+      "userRatesDescription": "Le taux propre à un utilisateur est utilisé à la place de la valeur par défaut du locataire."
     }
   },
   "priceChangeRollout": {
@@ -1910,7 +1977,11 @@
         "monthly": "Variation du revenu mensuel ({{currency}}) : {{amount}}",
         "title": "Impact sur les contrats",
         "unreviewed": "Pas encore vérifié",
-        "willChange": "Sera modifié"
+        "willChange": "Sera modifié",
+        "rateLine": "{{service}} : {{current}} → {{next}} / {{unit}}",
+        "userTypeRate": "{{userType}} : {{rate}} / heure (tarif par type d’utilisateur)",
+        "tierRate": "{{min}}–{{max}} unités : {{rate}} / unité (palier configuré)",
+        "alreadyInvoiced": "Déjà facturé : {{start}} – {{end}}"
       },
       "kind": {
         "product": "Produit",
@@ -2011,16 +2082,26 @@
         "columns": {
           "product": "Produit",
           "offer": "Offre fournisseur",
-          "wholesale": "Coût d'achat (Offre)",
-          "msrp": "Prix public conseillé (Référence)",
-          "sell": "Prix de vente MSP (Catalogue)",
+          "wholesale": "Coût d'achat (offre)",
+          "msrp": "Prix public conseillé (référence)",
+          "sell": "Prix de vente MSP (catalogue)",
           "authority": "Source d'autorité"
         },
         "competingBadge": "Concurrentes : {{sources}}",
         "chooseAuthority": "Choisir la source faisant foi",
         "authorityConflictMessage": "Une ou plusieurs lignes partagent une identité d'offre fournisseur avec une observation de coût API ou relevé existante. Choisissez la source qui fait foi avant d'appliquer ; toutes les observations concurrentes restent conservées pour le rapprochement.",
         "defaultAuthorityLabel": "Appliquer la politique de source d'autorité aux lignes en conflit",
-        "rowsTitle": "Aperçu des coûts d'achat et prix de référence des offres fournisseur ({{count}} lignes)"
+        "rowsTitle_one": "Aperçu des coûts d’achat et prix de référence des offres fournisseur ({{count}} ligne)",
+        "rowsTitle_other": "Aperçu des coûts d’achat et prix de référence des offres fournisseur ({{count}} lignes)",
+        "authorityOptions": {
+          "providerApi": "L’API du fournisseur fait foi",
+          "csvImport": "L’import CSV fait foi",
+          "statement": "Le relevé fait foi",
+          "manual": "La saisie manuelle fait foi",
+          "providerApiRetainCsv": "L’API du fournisseur fait foi (conserver le CSV pour le rapprochement)",
+          "csvImportRetainApi": "L’import CSV fait foi (conserver l’API pour le rapprochement)",
+          "manualCost": "Le coût manuel fait foi"
+        }
       }
     },
     "reactivate": {
@@ -2111,12 +2192,18 @@
     }
   },
   "marketplace": {
+    "costSources": {
+      "provider_api": "API du fournisseur",
+      "csv_import": "Import CSV",
+      "statement": "Relevé",
+      "manual": "Manuel"
+    },
     "errors": {
-      "notEnabled": "Le cœur Marketplace n'est pas activé pour ce compte.",
-      "permissionDenied": "Autorisation refusée pour la configuration du Marketplace."
+      "notEnabled": "Le cœur marketplace n'est pas activé pour ce compte.",
+      "permissionDenied": "Autorisation refusée pour la configuration du marketplace."
     },
     "policies": {
-      "title": "Règles de tarification Marketplace",
+      "title": "Règles de tarification marketplace",
       "description": "Règles de tarification réutilisables et horodatées pour majoration, marge brute cible, tarif fixe ou publication au catalogue.",
       "showArchived": "Afficher les règles archivées",
       "loading": "Chargement des règles de tarification...",
@@ -2159,7 +2246,11 @@
         "nextBoundary": "Prochaine borne de période de service"
       },
       "authority": {
-        "inheritOffer": "Selon l'offre"
+        "inheritOffer": "Selon l'offre",
+        "providerApi": "API du fournisseur",
+        "csvImport": "Import CSV / XLSX",
+        "statement": "Relevé de facturation",
+        "manual": "Coût manuel"
       },
       "dialog": {
         "versionTitle": "Nouvelle version pour {{name}}",
@@ -2190,10 +2281,14 @@
       "archive": {
         "title": "Archiver la règle de tarification",
         "message": "Archiver « {{name}} » ? Les décisions tarifaires historiques restent conservées."
+      },
+      "status": {
+        "active": "Active",
+        "archived": "Archivée"
       }
     },
     "product": {
-      "title": "Offres fournisseurs et tarification Marketplace",
+      "title": "Offres fournisseurs et tarification marketplace",
       "subtitle": "Associez plusieurs SKU et durées distributeurs à ce produit, choisissez l'autorité de coût en cas de conflit et prévisualisez les prix issus de règles.",
       "loading": "Chargement des offres fournisseurs et règles de tarification...",
       "actions": {
@@ -2210,6 +2305,7 @@
       },
       "errors": {
         "invalidCost": "Saisissez un coût unitaire non négatif.",
+        "loadFailed": "Impossible de charger la configuration marketplace du produit.",
         "noteRequired": "Fournissez une note d'attribution expliquant le coût d'achat manuel.",
         "publishBlocked": "Publication au catalogue bloquée par un conflit de révision."
       },
@@ -2224,7 +2320,7 @@
         "authorityPolicy": "Source d'autorité",
         "authorityUnset": "Non définie",
         "recordManualCost": "Coût manuel",
-        "empty": "Aucune offre fournisseur Marketplace n'est encore liée à ce produit."
+        "empty": "Aucune offre fournisseur marketplace n'est encore liée à ce produit."
       },
       "policy": {
         "title": "Règle de tarification du produit",
@@ -2270,7 +2366,32 @@
         "effectiveDate": "Effectif à partir du",
         "note": "Note d'attribution (obligatoire)",
         "notePlaceholder": "ex. : Devis e-mail distributeur réf. #4412"
+      },
+      "costStatus": {
+        "missing": "Manquant",
+        "authority_conflict": "Conflit d’autorité",
+        "currency_conflict": "Conflit de devises"
+      },
+      "previewStatus": {
+        "ready": "Prêt",
+        "already_applied": "Déjà appliqué",
+        "noop_no_policy": "Aucun changement (aucune règle)",
+        "blocked": "Bloqué"
       }
+    },
+    "reviewIssueCodes": {
+      "missing_cost": "Coût manquant",
+      "unit_mismatch": "Unité non concordante",
+      "currency_mismatch": "Devise non concordante",
+      "invalid_margin": "Marge non valide",
+      "ambiguous_authority": "Autorité ambiguë",
+      "competing_price_book": "Liste de prix concurrente",
+      "pending_manual_revision": "Révision manuelle en attente",
+      "concurrent_policy_edit": "Modification simultanée de la règle",
+      "billed_period_protected": "Période facturée protégée",
+      "shared_template_conflict": "Conflit de modèle partagé",
+      "unauthorized_auto_apply": "Révision tarifaire automatique non autorisée",
+      "ineligible_target": "Cible non éligible"
     }
   }
 }

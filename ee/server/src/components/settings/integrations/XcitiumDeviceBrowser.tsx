@@ -9,8 +9,10 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { SettingsList } from '@alga-psa/ui/components/SettingsSection';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
@@ -29,9 +31,6 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
   const label = (key: string, defaultValue: string, values: Record<string, unknown> = {}) => t(`integrations.rmm.xcitium.devices.${key}`, { defaultValue, ...values });
   const [inventory, setInventory] = useState<Inventory | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,12 +58,28 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
   const mappingChanged = Boolean(inventory && inventory.clientId !== mapping.client_id);
   const canImport = Boolean(mapping.client_id && inventory && !mappingChanged && !loading && !importing);
   const selectable = (device: Device) => Boolean(device.uuid && !device.deleted && !device.differentClient);
-  const filtered = (inventory?.devices ?? []).filter(device => {
-    const matches = `${device.name} ${device.os} ${device.ownerEmail}`.toLowerCase().includes(query.trim().toLowerCase());
-    return matches && (filter === 'all' || (filter === 'imported' ? Boolean(device.assetId) : !device.assetId));
+  const list = useListController({
+    id: 'xcitium-device',
+    search: { placeholder: label('search', 'Search devices') },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: label('filter', 'Import status'),
+        options: [
+          { value: 'all', label: label('all', 'All devices') },
+          { value: 'new', label: label('notImported', 'Not imported') },
+          { value: 'imported', label: label('imported', 'Imported') },
+        ],
+        all: 'all',
+      }),
+    ],
+    address: false,
+    rows: inventory?.devices ?? [],
+    match: (device, { search, values }) => (values.status === 'all' || Boolean(device.assetId) === (values.status === 'imported'))
+      && `${device.name} ${device.os} ${device.ownerEmail}`.toLowerCase().includes(search.trim().toLowerCase()),
   });
   const columns: ColumnDefinition<Device>[] = [
-    { id: 'selection', title: '', dataIndex: 'id', width: '48px', sortable: false, render: (_value, device) => <Checkbox id={`xcitium-select-device-${device.id}`}
+    { id: 'selection', title: '', dataIndex: 'id', kind: 'selection', sortable: false, render: (_value, device) => <Checkbox id={`xcitium-select-device-${device.id}`}
       aria-label={label('select', 'Select {{name}}', { name: device.name })} checked={selected.has(device.id)}
       disabled={!canImport || !selectable(device) || (!selected.has(device.id) && selected.size >= XCITIUM_IMPORT_BATCH_LIMIT)}
       onChange={event => setSelected(previous => {
@@ -72,15 +87,15 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
         if (event.target.checked) next.add(device.id); else next.delete(device.id);
         return next;
       })} /> },
-    { title: label('name', 'Device'), dataIndex: 'name', render: (_value, device) => <div>
+    { title: label('name', 'Device'), dataIndex: 'name', kind: 'name', render: (_value, device) => <div>
       <span className="font-medium">{device.name}</span>
       {!device.uuid && <div className="text-xs text-muted-foreground">{label('identityMissing', 'Device identity unavailable')}</div>}
     </div> },
-    { title: label('os', 'Operating system'), dataIndex: 'os', render: value => value || label('unknown', 'Unknown') },
-    { title: label('status', 'Status'), dataIndex: 'online', render: (_value, device) => device.deleted ? label('deleted', 'Deleted')
+    { title: label('os', 'Operating system'), dataIndex: 'os', kind: 'text', keep: 3, render: value => value || label('unknown', 'Unknown') },
+    { title: label('status', 'Status'), dataIndex: 'online', kind: 'status', keep: 1, render: (_value, device) => device.deleted ? label('deleted', 'Deleted')
       : device.online === null ? label('unknown', 'Unknown') : device.online ? label('online', 'Online') : label('offline', 'Offline') },
-    { title: label('owner', 'Enrollment owner'), dataIndex: 'ownerEmail' },
-    { title: label('asset', 'Alga asset'), dataIndex: 'assetId', render: (_value, device) => device.assetId
+    { title: label('owner', 'Enrollment owner'), dataIndex: 'ownerEmail', kind: 'text', keep: 4 },
+    { title: label('asset', 'Alga asset'), dataIndex: 'assetId', kind: 'text', keep: 2, render: (_value, device) => device.assetId
       ? <div><Link href={`/msp/assets/${device.assetId}`} className="text-primary underline" target="_blank" rel="noopener noreferrer">{label('viewAsset', 'View asset')}</Link>
         {device.differentClient && <div className="text-xs text-muted-foreground">{label('differentClient', 'Mapped to another client')}</div>}</div>
       : label('notImported', 'Not imported') },
@@ -88,34 +103,29 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
   return <Dialog id="xcitium-device-browser" isOpen onClose={() => { if (!importing) onClose(); }} className="max-w-6xl"
     title={label('title', 'Devices — {{company}}', { company: mapping.external_organization_name })}>
     <DialogContent>
-      <div className="space-y-4">
+      <div className="space-y-block">
         {mapping.client_id ? <p className="text-sm">{label('destination', 'Selected devices will be imported into {{client}}.', {
           client: clients[mapping.client_id]?.client_name ?? label('mappedClient', 'the mapped Alga client'),
         })}</p> : <Alert><AlertDescription>{label('mapFirst', 'Map this company to an Alga client before importing devices.')}</AlertDescription></Alert>}
         {mappingChanged && <Alert variant="destructive"><AlertDescription>{label('mappingChanged', 'The company mapping changed. Close this list and reopen it before importing.')}</AlertDescription></Alert>}
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         {message && <Alert variant="success" role="status"><AlertDescription>{message}</AlertDescription></Alert>}
-        <div className="flex flex-wrap items-center gap-3">
-          <Input id="xcitium-device-search" aria-label={label('search', 'Search devices')} placeholder={label('search', 'Search devices')}
-            value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} containerClassName="w-full sm:max-w-sm" />
-          <CustomSelect id="xcitium-device-filter" value={filter} className="w-[180px]" placeholder={label('filter', 'Import status')}
-            onValueChange={value => { setFilter(value); setPage(1); }} options={[
-              { value: 'all', label: label('all', 'All devices') }, { value: 'new', label: label('notImported', 'Not imported') },
-              { value: 'imported', label: label('imported', 'Imported') },
-            ]} />
-          <Button id="xcitium-refresh-devices" variant="outline" disabled={loading || importing} onClick={() => void load()}>
-            <RefreshCw className="h-4 w-4 mr-2" />{label('refresh', 'Refresh list')}</Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <Button id="xcitium-select-filtered" size="sm" variant="outline" disabled={!canImport || !filtered.some(selectable)} onClick={() => {
-            setSelected(new Set(filtered.filter(selectable).slice(0, XCITIUM_IMPORT_BATCH_LIMIT).map(device => device.id)));
-          }}>{label('selectFiltered', 'Select filtered devices (up to {{limit}})', { limit: XCITIUM_IMPORT_BATCH_LIMIT })}</Button>
-          <Button id="xcitium-clear-device-selection" size="sm" variant="ghost" disabled={importing || selected.size === 0} onClick={() => setSelected(new Set())}>{label('clear', 'Clear selection')}</Button>
-          <span>{label('selectedCount', '{{selected}} selected · {{devices}}', { selected: selected.size, devices: t('integrations.rmm.xcitium.devices.total', { count: inventory?.devices.length ?? 0, defaultValue: '{{count}} devices', defaultValue_one: '{{count}} device' }) })}</span>
-        </div>
-        {loading ? <p role="status">{label('loading', 'Loading devices…')}</p>
-          : inventory && filtered.length === 0 ? <p>{label('empty', 'No devices match this view.')}</p>
-          : inventory && <DataTable id="xcitium-devices-table" data={filtered} columns={columns} pagination pageSize={10} currentPage={page} onPageChange={setPage} />}
+        <SettingsList>
+          <ListFilterToolbar controller={list} end={(
+            <Button id="xcitium-refresh-devices" variant="outline" disabled={loading || importing} onClick={() => void load()}>
+              <RefreshCw className="h-4 w-4 mr-toolbar" />{label('refresh', 'Refresh list')}</Button>
+          )} />
+          <div className="flex flex-wrap items-center gap-toolbar text-sm">
+            <Button id="xcitium-select-filtered" size="sm" variant="outline" disabled={!canImport || !list.rows.some(selectable)} onClick={() => {
+              setSelected(new Set(list.rows.filter(selectable).slice(0, XCITIUM_IMPORT_BATCH_LIMIT).map(device => device.id)));
+            }}>{label('selectFiltered', 'Select filtered devices (up to {{limit}})', { limit: XCITIUM_IMPORT_BATCH_LIMIT })}</Button>
+            <Button id="xcitium-clear-device-selection" size="sm" variant="ghost" disabled={importing || selected.size === 0} onClick={() => setSelected(new Set())}>{label('clear', 'Clear selection')}</Button>
+            <span>{label('selectedCount', '{{selected}} selected · {{devices}}', { selected: selected.size, devices: t('integrations.rmm.xcitium.devices.total', { count: inventory?.devices.length ?? 0, defaultValue: '{{count}} devices', defaultValue_one: '{{count}} device' }) })}</span>
+          </div>
+          {loading ? <p role="status">{label('loading', 'Loading devices…')}</p>
+            : inventory && list.rows.length === 0 ? <p>{label('empty', 'No devices match this view.')}</p>
+            : inventory && <DataTable id="xcitium-devices-table" columns={columns} pagination {...list.table} />}
+        </SettingsList>
         <p className="text-xs text-muted-foreground">{label('help', 'Importing an existing device refreshes its asset. Contact assignments follow the company’s owner-matching setting; you can manage assignments from View asset.')}</p>
         <DialogFooter>
           <Button id="xcitium-close-devices" variant="outline" disabled={importing} onClick={onClose}>{label('close', 'Close')}</Button>
@@ -138,7 +148,7 @@ export default function XcitiumDeviceBrowser({ mapping, onClose, onImported }: {
               await onImported();
             } catch { setError(label('importFailed', 'Could not complete the import or refresh the result. Refresh the list before retrying.')); }
             finally { setImporting(false); }
-          }}><Download className="h-4 w-4 mr-2" />{importing ? label('importing', 'Importing…') : label('importSelected', 'Import selected ({{count}})', { count: selected.size })}</Button>
+          }}><Download className="h-4 w-4 mr-toolbar" />{importing ? label('importing', 'Importing…') : label('importSelected', 'Import selected ({{count}})', { count: selected.size })}</Button>
         </DialogFooter>
       </div>
     </DialogContent>

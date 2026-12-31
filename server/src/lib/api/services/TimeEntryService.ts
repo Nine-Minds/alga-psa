@@ -7,7 +7,7 @@ import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { delegateRest } from '@alga-psa/scheduling/lib/timeSource';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { Knex } from 'knex';
-import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withViaPrincipal, stampViaPrincipalRow } from '@alga-psa/db';
+import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb, withTransaction, withViaPrincipal, stampViaPrincipalRow } from '@alga-psa/db';
 import {
   CreateTimeEntryData,
   UpdateTimeEntryData,
@@ -876,7 +876,7 @@ export class TimeEntryService extends BaseService<any> {
 
     let result;
     try {
-      result = await knex.transaction(async (trx) => {
+      result = await withTransaction(knex, async (trx) => {
         // Only an open (running or paused) session of the caller can be stopped.
         const session = await getSession(trx, context.tenant, context.userId, sessionId);
         if (!session || (session.status !== 'running' && session.status !== 'paused')) {
@@ -888,7 +888,8 @@ export class TimeEntryService extends BaseService<any> {
           this.assertServiceIdPresent(data.service_id ?? session.service_id);
         }
         return logSession(trx, context.tenant, subjectFromServiceContext(context), sessionId, {
-          end_time: data.end_time,
+          // Canonical UTC: the save path re-validates with a stricter ISO pattern than the request schema.
+          end_time: data.end_time ? new Date(data.end_time).toISOString() : undefined,
           notes: data.notes || undefined,
           service_id: data.service_id,
           is_billable: data.is_billable,
@@ -1573,7 +1574,7 @@ export class TimeEntryService extends BaseService<any> {
       throw new ForbiddenError('Permission denied: Missing user context');
     }
     try {
-      return await knex.transaction(async (trx) => {
+      return await withTransaction(knex, async (trx) => {
         const persisted = await persistTimeEntry(trx, {
           tenant: context.tenant,
           actor: subjectFromServiceContext(context),

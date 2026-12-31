@@ -15,6 +15,7 @@ import { getClientPortalSignInSsoProviders } from '@alga-psa/auth/lib/sso/client
 import { isValidTenantSlug } from '@shared/utils/tenantSlug';
 import { UserSession } from '@alga-psa/db/models/UserSession';
 import { recordPortalDomainSeen } from '@/lib/portal-domains/portalDomainSeen';
+import { resolveSafeCallbackUrl } from '@/lib/auth/safeCallbackUrl';
 import type { Metadata } from 'next';
 import { getServerLocale, getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { PortalBrandingStyles } from '@/lib/auth/portalBranding';
@@ -23,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('auth.clientPortal.signin.title', { defaultValue: 'Client Portal Sign In' }),
+    title: t('auth.clientPortal.signin.title', { defaultValue: 'Client portal sign in' }),
   };
 }
 
@@ -96,7 +97,10 @@ export default async function ClientSignInPage({
         );
       } else {
         // Valid session, not revoked, correct user type - redirect
-        return redirect(callbackUrl);
+        return redirect(await resolveSafeCallbackUrl(callbackUrl, {
+          fallback: '/client-portal/dashboard',
+          tenant: session.user.tenant,
+        }));
       }
     }
   }

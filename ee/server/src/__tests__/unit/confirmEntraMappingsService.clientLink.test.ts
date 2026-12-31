@@ -345,11 +345,14 @@ describe('confirmEntraMappings client linkage updates', () => {
             managedTenantId: 'managed-keep-score',
             clientId: 'client-keep-score',
             mappingState: 'mapped',
-            clientPortalEntitlementMembershipMode: 'direct' as never,
+            clientPortalEntitlementMembershipMode: 'nested_only' as never,
           },
         ],
       })
-    ).rejects.toThrow(/Unsupported clientPortalEntitlementMembershipMode/i);
+    ).rejects.toMatchObject({
+      code: 'INVALID_ENTITLEMENT_MEMBERSHIP_MODE',
+      message: expect.stringMatching(/Unsupported clientPortalEntitlementMembershipMode/i),
+    });
 
     await expect(
       confirmEntraMappings({
@@ -365,5 +368,91 @@ describe('confirmEntraMappings client linkage updates', () => {
         ],
       })
     ).rejects.toThrow(/clientPortalWorkflowConfig must be a plain object or null/i);
+  });
+
+  it('S9: persists clientPortalEntitlementMembershipMode="direct" on confirm and preserves it when omitted on subsequent updates', async () => {
+    const insertMock = vi.fn(async () => [1]);
+    const { knexMock: insertKnex } = buildTrxMock({
+      managedTenant: {
+        managed_tenant_id: 'managed-direct',
+        entra_tenant_id: 'entra-direct',
+        primary_domain: 'direct.example.test',
+      },
+      activeMappings: [],
+      existingClientIds: ['client-direct'],
+      mappingInsertMock: insertMock,
+    });
+    createTenantKnexMock.mockResolvedValueOnce({ knex: insertKnex });
+
+    const { confirmEntraMappings } = await import(
+      '@ee/lib/integrations/entra/mapping/confirmMappingsService'
+    );
+    await confirmEntraMappings({
+      tenant: 'tenant-direct',
+      userId: 'user-direct',
+      mappings: [
+        {
+          managedTenantId: 'managed-direct',
+          clientId: 'client-direct',
+          mappingState: 'mapped',
+          clientPortalEntraProvisioningMode: 'built_in',
+          clientPortalEntitlementGroupId: 'grp-direct',
+          clientPortalEntitlementMembershipMode: 'direct',
+        },
+      ],
+    });
+
+    expect(insertMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        client_id: 'client-direct',
+        client_portal_entitlement_group_id: 'grp-direct',
+        client_portal_entitlement_membership_mode: 'direct',
+      })
+    );
+
+    // Re-confirming without specifying clientPortalEntitlementMembershipMode must retain 'direct'.
+    const updateMock = vi.fn(async () => 1);
+    const { knexMock: updateKnex } = buildTrxMock({
+      managedTenant: {
+        managed_tenant_id: 'managed-direct',
+        entra_tenant_id: 'entra-direct',
+        primary_domain: 'direct.example.test',
+      },
+      activeMappings: [
+        {
+          mapping_id: 'map-direct-1',
+          client_id: 'client-direct',
+          mapping_state: 'mapped',
+          revision: 1,
+          client_portal_entra_provisioning_mode: 'built_in',
+          client_portal_entitlement_group_id: 'grp-direct',
+          client_portal_entitlement_membership_mode: 'direct',
+        },
+      ],
+      existingClientIds: ['client-direct'],
+      deactivateUpdateMock: updateMock,
+    });
+    createTenantKnexMock.mockResolvedValueOnce({ knex: updateKnex });
+
+    await confirmEntraMappings({
+      tenant: 'tenant-direct',
+      userId: 'user-direct',
+      mappings: [
+        {
+          mappingId: 'map-direct-1',
+          managedTenantId: 'managed-direct',
+          clientId: 'client-direct',
+          mappingState: 'mapped',
+          expectedRevision: 1,
+        },
+      ],
+    });
+
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        revision: 2,
+        client_portal_entitlement_membership_mode: 'direct',
+      })
+    );
   });
 });

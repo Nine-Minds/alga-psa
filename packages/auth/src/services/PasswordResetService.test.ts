@@ -286,16 +286,11 @@ describe('getResetHistory', () => {
     expect(opArgs(call, 'limit')[0]).toEqual([10]);
   });
 
-  it('falls back to the current user tenant and is empty without one', async () => {
+  it('is empty without a tenant and never takes one from the session', async () => {
     getCurrentUserMock.mockResolvedValue({ tenant: 't5' });
-    handler = () => [];
-    await PasswordResetService.getResetHistory('u1');
-    expect(calls[0].tenant).toBe('t5');
-
-    calls.length = 0;
-    getCurrentUserMock.mockResolvedValue(null);
-    expect(await PasswordResetService.getResetHistory('u1')).toEqual([]);
+    expect(await PasswordResetService.getResetHistory('u1', '')).toEqual([]);
     expect(calls).toHaveLength(0);
+    expect(getCurrentUserMock).not.toHaveBeenCalled();
   });
 });
 

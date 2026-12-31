@@ -72,7 +72,7 @@
       "addDocument": "Załącz dokument",
       "confidence": "Twoja pewność siebie",
       "confidenceNote": "Pewność ocenia właściciel. Etap wynika z dowodów. Obie wartości są pokazywane obok siebie i nigdy nie są łączone.",
-      "createQuote": "Utwórz wycenę",
+      "createQuote": "Dodaj wycenę",
       "documents": "Dokumenty",
       "documentsLoading": "Wczytywanie dokumentów…",
       "draftFollowUp": "Przygotuj projekt dalszych działań",
@@ -204,6 +204,7 @@
       "title": "Przegląd lejka"
     },
     "new": "Nowa szansa",
+    "add": "Dodaj szansę",
     "onePager": {
       "average": "Średnia miesięczna",
       "billed": "Rozliczono",
@@ -369,7 +370,6 @@
     },
     "steps": {
       "add": "Dodaj krok",
-      "addHere": "Dodaj krok tutaj",
       "addTitle": "Dodaj krok",
       "applyTemplate_few": "Dodaj {{count}} sugerowane kroki",
       "applyTemplate_many": "Dodaj {{count}} sugerowanych kroków",
@@ -428,7 +428,7 @@
       "assetAging": "Odświeżenie zasobów {{clientName}}",
       "inboundLead": "Możliwość przychodząca {{clientName}}",
       "renewal": "Odnowienie umowy {{contractName}}",
-      "tmConversion": "{{clientName}} Konwersja umowy T&M",
+      "tmConversion": "{{clientName}} konwersja umowy T&M",
       "whitespace": "{{clientName}}: Możliwość {{serviceName}}"
     },
     "suggestions": {

@@ -31,10 +31,10 @@ vi.mock('@alga-psa/client-portal/actions', () => ({
 // This file-level mock replaces the global one in src/test/setup.ts, so it has to
 // carry every export the page imports — the page renders the requested date/time
 // through useFormatters().
+// `t` keeps one identity, as in the app: the page reloads whenever it changes.
+const { t } = vi.hoisted(() => ({ t: (_key: string, fallback?: string) => fallback ?? _key }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
-    t: (_key: string, fallback?: string) => fallback ?? _key,
-  }),
+  useTranslation: () => ({ t }),
   useFormatters: () => ({
     formatDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) =>
       new Intl.DateTimeFormat('en', options).format(
@@ -133,7 +133,7 @@ describe('AppointmentRequestDetailsPage Teams UI', () => {
 
     await screen.findByText('Virtual Consultation');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Request' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel appointment' }));
 
     expect(
       await screen.findByText(
@@ -147,7 +147,7 @@ describe('AppointmentRequestDetailsPage Teams UI', () => {
 
     await screen.findByText('Virtual Consultation');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Request' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel appointment' }));
 
     expect(
       await screen.findByText('Are you sure you want to cancel this appointment request? This action cannot be undone.')
@@ -165,6 +165,6 @@ describe('AppointmentRequestDetailsPage Teams UI', () => {
 
     render(<AppointmentRequestDetailsPage />);
 
-    expect(await screen.findByRole('button', { name: 'Join Teams Meeting' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Join Teams meeting' })).toBeInTheDocument();
   });
 });

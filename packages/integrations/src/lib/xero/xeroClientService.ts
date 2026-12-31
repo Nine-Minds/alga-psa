@@ -1220,19 +1220,21 @@ export async function getDefaultXeroTenantId(tenantId: string): Promise<string |
   return defaultConnection?.xeroTenantId ?? null;
 }
 
-async function getTenantConnections(tenantId: string): Promise<XeroConnectionsStore> {
+async function getTenantConnections(tenantId: string, options?: { strict?: boolean }): Promise<XeroConnectionsStore> {
   const secretProvider = await getSecretProviderInstance();
-  const secret = await secretProvider.getTenantSecret(tenantId, XERO_CREDENTIALS_SECRET);
-  if (!secret) {
+  const secret = await secretProvider.getTenantSecret(tenantId, XERO_CREDENTIALS_SECRET, options);
+  if (secret === undefined || (!options?.strict && !secret)) {
     return {};
   }
 
   try {
     const parsed = typeof secret === 'string' ? JSON.parse(secret) : secret;
-    if (parsed && typeof parsed === 'object') {
+    if (parsed && typeof parsed === 'object' && (!options?.strict || !Array.isArray(parsed))) {
       return parsed as XeroConnectionsStore;
     }
+    if (options?.strict) throw new Error('Invalid Xero connection store');
   } catch (error) {
+    if (options?.strict) throw new Error('Invalid Xero connection store');
     // Parse errors can quote the stored secret payload; log only the error type.
     logger.error('[XeroClientService] failed to parse stored credentials', {
       tenantId,
@@ -1247,8 +1249,8 @@ async function storeTenantConnections(tenantId: string, connections: XeroConnect
   await secretProvider.setTenantSecret(tenantId, XERO_CREDENTIALS_SECRET, JSON.stringify(connections));
 }
 
-export async function getStoredXeroConnections(tenantId: string): Promise<XeroConnectionsStore> {
-  return getTenantConnections(tenantId);
+export async function getStoredXeroConnections(tenantId: string, options?: { strict?: boolean }): Promise<XeroConnectionsStore> {
+  return getTenantConnections(tenantId, options);
 }
 
 export async function upsertStoredXeroConnections(

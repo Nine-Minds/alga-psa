@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Drawer from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCalendarDate, formatCurrencyFromMinorUnits, formatDateOnly } from '@alga-psa/core';
 import type { IHourBlock, IHourBlockAllocation, IHourBlockAuditEntry } from '@alga-psa/types';
 import HourBlockCoverageNotice from './HourBlockCoverageNotice';
+import { HOURS_FORMAT } from './hoursFormat';
 import { getHourBlockDetail } from '@alga-psa/billing/actions/hourBlockActions';
 
 interface HourBlockDetailDrawerProps {
@@ -42,7 +43,7 @@ function auditLabel(t: TranslateFn, entry: IHourBlockAuditEntry): string {
 
 export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetailDrawerProps) {
   const { t } = useTranslation('msp/hour-blocks');
-  const { locale } = useFormatters();
+  const { locale, formatNumber } = useFormatters();
 
   const [data, setData] = useState<{
     block: IHourBlock;
@@ -83,19 +84,17 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
 
   return (
     <Drawer isOpen={Boolean(block)} onClose={onClose} id="hour-block-detail-drawer" width="520px">
-      <div className="space-y-6">
+      <div className="space-y-block">
         {loading || !data ? (
           <Skeleton className="h-64 w-full" />
         ) : (
           <>
             <div>
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                  {t('detail.title', { defaultValue: 'Hour block details' })}
-                </h3>
-                <Badge>{data.block.status}</Badge>
-              </div>
-              <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+              <DrawerHeader
+                title={t('detail.title', { defaultValue: 'Hour block details' })}
+                badges={<Badge>{t(`status.${data.block.status}`, { defaultValue: data.block.status })}</Badge>}
+              />
+              <p className="text-sm text-[rgb(var(--color-text-500))]">
                 {data.block.service_name ?? data.block.service_id}
               </p>
             </div>
@@ -108,28 +107,28 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
               />
             )}
 
-            <div className="grid grid-cols-3 gap-4">
-              <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
+            <div className="grid grid-cols-3 gap-block">
+              <div className="rounded-md bg-[rgb(var(--color-border-100))] p-tile">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.total', { defaultValue: 'Total' })}</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {(Number(data.block.total_minutes) / 60).toFixed(1)} hrs
+                <p className="mt-label text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                  {t('detail.hours', { hours: formatNumber(Number(data.block.total_minutes) / 60, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
-              <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
+              <div className="rounded-md bg-[rgb(var(--color-border-100))] p-tile">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.remaining', { defaultValue: 'Remaining' })}</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {remainingHours.toFixed(1)} hrs
+                <p className="mt-label text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                  {t('detail.hours', { hours: formatNumber(remainingHours, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
-              <div className="rounded-md bg-[rgb(var(--color-border-100))] p-3">
+              <div className="rounded-md bg-[rgb(var(--color-border-100))] p-tile">
                 <p className="text-xs text-[rgb(var(--color-text-500))]">{t('detail.used', { defaultValue: 'Used' })}</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
-                  {usedHours.toFixed(1)} hrs
+                <p className="mt-label text-lg font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                  {t('detail.hours', { hours: formatNumber(usedHours, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                 </p>
               </div>
             </div>
 
-            <div className="space-y-1.5 text-sm">
+            <div className="space-y-fact text-sm">
               <p className="text-[rgb(var(--color-text-500))]">
                 {t('detail.scopeLabel', { defaultValue: 'Scope' })}:{' '}
                 <span className="text-[rgb(var(--color-text-900))]">
@@ -178,7 +177,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
             </div>
 
             <div>
-              <h4 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+              <h4 className="mb-title text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('detail.burnHistory', { defaultValue: 'Burn history' })}
               </h4>
               {data.allocations.length === 0 ? (
@@ -188,10 +187,10 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
               ) : (
                 <ul className="divide-y divide-[rgb(var(--color-border-100))] rounded-md border border-[rgb(var(--color-border-100))]">
                   {data.allocations.map((allocation) => (
-                    <li key={allocation.allocation_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                    <li key={allocation.allocation_id} className="flex items-center justify-between gap-toolbar px-tile-x py-list-row text-sm">
                       <div className="min-w-0">
                         <p className="truncate font-medium text-[rgb(var(--color-text-900))]">
-                          {(allocation.minutes / 60).toFixed(1)} hrs
+                          {t('detail.hours', { hours: formatNumber(allocation.minutes / 60, HOURS_FORMAT), defaultValue: '{{hours}} hrs' })}
                         </p>
                         <p className="truncate text-xs text-[rgb(var(--color-text-500))]">
                           {allocation.user_name ?? ''}{allocation.entry_date ? ` · ${formatCalendarDate(allocation.entry_date) ?? ''}` : ''}
@@ -204,7 +203,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
             </div>
 
             <div>
-              <h4 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+              <h4 className="mb-title text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('detail.audit', { defaultValue: 'Audit trail' })}
               </h4>
               {data.audit.length === 0 ? (
@@ -214,7 +213,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
               ) : (
                 <ul className="divide-y divide-[rgb(var(--color-border-100))] rounded-md border border-[rgb(var(--color-border-100))]">
                   {data.audit.map((entry) => (
-                    <li key={entry.audit_id} className="flex items-start justify-between gap-3 px-3 py-2 text-sm">
+                    <li key={entry.audit_id} className="flex items-start justify-between gap-toolbar px-tile-x py-list-row text-sm">
                       <div className="min-w-0">
                         <p className="font-medium text-[rgb(var(--color-text-900))]">{auditLabel(t, entry)}</p>
                         {entry.reason && (

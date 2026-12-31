@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Användarnamn",
@@ -168,7 +167,8 @@
         "label": "Avsändarpostlåda",
         "placeholder": "Välj en ansluten Microsoft 365-postlåda",
         "none": "Lägg först till och auktorisera en Microsoft 365-anslutning på fliken Inkommande e-post.",
-        "help": "Meddelanden skickas från den här postlådan via Microsoft Graph och sparas i Skickat. Återanslut befintliga postlådor för att bevilja Mail.Send."
+        "help": "Meddelanden skickas från den här postlådan via Microsoft Graph och sparas i Skickat. Återanslut befintliga postlådor för att bevilja Mail.Send.",
+        "loadFailed": "Det gick inte att läsa in Microsoft 365-postlådor"
       }
     },
     "domains": {
@@ -271,6 +271,11 @@
         "saveFailed": "Det gick inte att lägga till avsändaren. Kontrollera adressen och försök igen.",
         "duplicateRoute": "Den avsändarroutningen finns redan.",
         "saveRoutingFailed": "Det gick inte att spara avsändarroutningen. Försök igen."
+      },
+      "status": {
+        "unverified": "Overifierad",
+        "verified": "Verifierad",
+        "failed": "Misslyckades"
       }
     }
   },
@@ -315,7 +320,7 @@
       "description": "Konfigurera standardvärden för ärenden som skapas från e-post"
     },
     "actions": {
-      "addDefaults": "Lägg till standardinställningar"
+      "addDefaults": "Nya standardinställningar"
     },
     "form": {
       "editTitle": "Redigera standardinställningar för ärenden",
@@ -348,6 +353,7 @@
     },
     "help": {
       "title": "Så fungerar det",
+      "description": "När de här standardvärdena gäller för ett ärende.",
       "items": {
         "providerReference": "• Varje e-postleverantör kan hänvisa till en konfiguration med standardinställningar för ärenden",
         "requiredValues": "• När ett e-postmeddelande skapar ett ärende anger dessa standardinställningar värden för obligatoriska fält",
@@ -377,7 +383,8 @@
       "clientPortfolio": "poster för säkerhetsobjektets kundportfölj",
       "selectedClients": "poster för valda kunder",
       "sameTeam": "poster som ägs av samma team",
-      "selectedBoards": "poster på valda tavlor"
+      "selectedBoards": "poster på valda tavlor",
+      "sameVisibilityGroup": "poster för kontakter som delar en kontaktgrupp med den aktuella användaren"
     },
     "constraintSummaries": {
       "notSelfApprover": "blockerar självgodkännande",
@@ -396,7 +403,6 @@
       "description": "Avancerad hantering av behörighetspaket är tillgänglig på Pro-nivån. Uppgradera för att hantera återanvändbara paket som begränsar åtkomsten."
     },
     "hero": {
-      "badge": "Pro-arbetsyta",
       "title": "Behörighetspaket",
       "subtitle": "Hantera åtkomstbegränsningar i Pro med utkastversioner, avgränsade tilldelningar och säker simulering från en samlad kontrollpanel.",
       "newBundle": "Nytt paket",
@@ -422,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Bibliotek",
       "title": "Bibliotek med behörighetspaket",
       "description": "Se paketens status, hantera deras livscykel och öppna en arbetsyta för ett paket i taget.",
       "searchPlaceholder": "Sök paket efter namn eller beskrivning",
@@ -641,6 +646,7 @@
         "unsupportedAction": "Simulatorn stöder kontroller för Läs, Skapa, Uppdatera, Ta bort och Godkänn. Välj en av dessa åtgärder och försök igen.",
         "unsupportedResource": "Den här posttypen är ännu inte tillgänglig i simulatorn. Välj en posttyp som stöds och försök igen.",
         "clientTicketNotSupported": "Ärendekontroller för kundanvändare är ännu inte tillgängliga i simulatorn eftersom ärendetavlornas synlighet inte ingår. Prova med en intern användare eller kontrollera kundens ärendeåtkomst i appen.",
+        "serviceRequestNotSupported": "Kontroller av tjänsteförfrågningar är ännu inte tillgängliga i simulatorn eftersom kontaktgrupper och rapporteringsvägar inte ingår. Kontrollera åtkomsten i kundportalen.",
         "syntheticRecordRequired": "Den här posttypen har inga lagrade poster att välja. Använd ett syntetiskt postscenario och försök igen."
       },
       "saveBaseline": "Det gick inte att ändra om paketet är stängt."
@@ -656,7 +662,8 @@
       "client": "Kunder",
       "contact": "Kontakter",
       "interaction": "Interaktioner",
-      "schedule_entry": "Schemaposter"
+      "schedule_entry": "Schemaposter",
+      "service_request_submission": "Tjänsteförfrågningar"
     },
     "actions": {
       "read": "Läs",
@@ -695,10 +702,8 @@
       "startDate": "Startdatum",
       "endDate": "Slutdatum",
       "status": "Status",
-      "recipient": "Mottagare",
-      "recipientPlaceholder": "Sök e-postadress…",
-      "ticket": "Ärende",
-      "ticketPlaceholder": "Ärende nr …",
+      "recipientPlaceholder": "Sök på mottagare…",
+      "ticket": "Ärendenummer",
       "statusOptions": {
         "all": "Alla",
         "sent": "Skickat",
@@ -854,7 +859,8 @@
           "pass": "Godkänd",
           "warn": "Varning",
           "fail": "Underkänd",
-          "skip": "Överhoppad"
+          "skip": "Överhoppad",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Utgåva, nivå och åtkomstförutsättningar",
@@ -932,8 +938,9 @@
             "other": "Annat"
           },
           "details": {
-            "completed": "Slutförd",
-            "latestSyncFailure": "Senaste synkroniseringsfel"
+            "latestSyncFailure": "Senaste synkroniseringsfel",
+            "completeYes": "Slutförd: ja",
+            "completeNo": "Slutförd: nej"
           },
           "columns": {
             "client": "Kund",
@@ -944,7 +951,8 @@
             "details": "Detaljer"
           },
           "complete": "Slutförd",
-          "partial": "Delvis"
+          "partial": "Delvis",
+          "partialRun": "(delvis)"
         },
         "remedies": {
           "connectEntra": "Anslut Microsoft Entra via Inställningar > Integrationer > Entra.",
@@ -998,6 +1006,11 @@
           "schedulePaused": "Automatisk synkronisering är aktiverad, men Temporal-schemat är pausat. Inga körningar startas.",
           "temporalWorkerUnknown": "Temporal går att nå, men uppgifter om arbetsprocessernas avsökning saknas. Det gick inte att bekräfta att arbetsprocesser är tillgängliga.",
           "managedTenantConsentMissing": "Microsoft accepterade inloggningen men nekade åtkomst till listan över hanterade klientorganisationer. En global administratör måste ge administratörssamtycke för de begärda behörigheterna."
+        },
+        "connectionStatuses": {
+          "connected": "Ansluten",
+          "disconnected": "Frånkopplad",
+          "validation_failed": "Valideringen misslyckades"
         }
       }
     }

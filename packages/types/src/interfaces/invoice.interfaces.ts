@@ -596,6 +596,8 @@ export type PreviewInvoiceResponse = {
   expectedRecurringPricingSources?: IExpectedRecurringPricingSource[];
   /** Set when the billed client/profile has no address to email the invoice to. */
   billingEmailWarning?: InvoiceBillingEmailWarning;
+  /** The billing profile the invoice would be issued for. */
+  billingProfileId?: string;
 } | {
   success: false;
   error: string;
@@ -644,7 +646,7 @@ export const INVOICE_STATUS_LABEL_DEFAULTS: Record<InvoiceStatus, string> = {
   cancelled: 'Cancelled',
   pending: 'Pending',
   prepayment: 'Prepayment',
-  partially_applied: 'Partially Applied',
+  partially_applied: 'Partially applied',
 };
 
 export const INVOICE_STATUS_DESCRIPTION_DEFAULTS: Record<InvoiceStatus, string> = {

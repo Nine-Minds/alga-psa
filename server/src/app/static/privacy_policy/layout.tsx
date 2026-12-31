@@ -5,7 +5,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('static.privacyPolicy.layout.title', { defaultValue: 'Privacy Policy' }),
+    title: t('static.privacyPolicy.layout.title', { defaultValue: 'Privacy policy' }),
   };
 }
 

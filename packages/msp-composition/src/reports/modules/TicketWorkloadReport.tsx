@@ -61,20 +61,20 @@ export default function TicketWorkloadView({ range, onWindowLoaded }: { range: R
   const byStatus = report.byStatus.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
   const byPriority = report.byPriority.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
   const byAssignee = report.byAssignee.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
-  const printTitle = t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket Workload' });
+  const printTitle = t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket workload' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   return (
     <>
-      <div className="space-y-4">
-        <div className="grid gap-3 md:grid-cols-5">
+      <div className="space-y-block">
+        <div className="grid gap-block md:grid-cols-5">
           <MetricCard label={t('reportsPage.metrics.created', { defaultValue: 'Created' })} value={report.summary.created} />
           <MetricCard label={t('reportsPage.metrics.closed', { defaultValue: 'Closed' })} value={report.summary.closed} />
           <MetricCard label={t('reportsPage.metrics.openNow', { defaultValue: 'Open now' })} value={report.summary.open} />
           <MetricCard label={t('reportsPage.metrics.awaitingCustomer', { defaultValue: 'Awaiting customer' })} value={report.summary.awaitingCustomer} />
           <MetricCard label={t('reportsPage.metrics.awaitingInternal', { defaultValue: 'Awaiting internal' })} value={report.summary.awaitingInternal} />
         </div>
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid gap-block lg:grid-cols-3">
           <BucketList title={t('reportsPage.sections.openByStatus', { defaultValue: 'Open by status' })} buckets={byStatus} emptyText={emptyText} />
           <BucketList title={t('reportsPage.sections.openByPriority', { defaultValue: 'Open by priority' })} buckets={byPriority} emptyText={emptyText} />
           <BucketList title={t('reportsPage.sections.openByAssignee', { defaultValue: 'Open by assignee' })} buckets={byAssignee} emptyText={emptyText} />
@@ -111,7 +111,7 @@ export function buildCsv(report: TicketWorkloadReport, t: TranslateFn): CsvDocum
     filename: csvFilename(['ticket-workload', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket Workload' }),
+        title: t('reportsPage.reportCatalog.ticketWorkload.title', { defaultValue: 'Ticket workload' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.created', { defaultValue: 'Created' }), report.summary.created],

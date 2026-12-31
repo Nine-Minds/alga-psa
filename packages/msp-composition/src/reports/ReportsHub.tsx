@@ -47,7 +47,7 @@ import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/co
 import { Input } from '@alga-psa/ui/components/Input';
 import { MonthSelect } from '@alga-psa/ui/components/MonthSelect';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { LoadingReport } from './reportPrimitives';
 import { ReportCsvProvider, type CsvBuilder } from '@alga-psa/ui/lib/reportCsv';
@@ -287,18 +287,18 @@ export default function ReportsHub({
   }, [selected, month, formatMonth, loadedWindow, range, t, formatDay]);
 
   return (
-    <div className="min-h-screen bg-[rgb(var(--color-border-50))] p-6">
-      <div className="mx-auto max-w-[1600px] space-y-4">
-        <PageHeader
-          title={t('page.title', { defaultValue: 'Reports' })}
-          subtitle={t('reportsPage.description', {
-            defaultValue: 'Every report in the workspace, in one place. Each one has its own link you can bookmark or share.',
-          })}
-        />
-
-        <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+    <ListPage>
+      <ListPageHeading
+        title={t('page.title', { defaultValue: 'Reports' })}
+        crumb={selected && t(selected.titleKey, { defaultValue: selected.titleDefault })}
+        subtitle={t('reportsPage.description', {
+          defaultValue: 'Every report in the workspace, in one place. Each one has its own link you can bookmark or share.',
+        })}
+      />
+      <div className="space-y-block">
+        <div className="grid gap-block lg:grid-cols-[280px_minmax(0,1fr)]">
           <Card className="h-fit lg:sticky lg:top-4">
-            <CardHeader className="pb-3">
+            <CardHeader>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--color-text-400))]" />
                 <Input
@@ -310,7 +310,7 @@ export default function ReportsHub({
                 />
               </div>
             </CardHeader>
-            <CardContent className="space-y-4 pb-4">
+            <CardContent className="space-y-block">
               {grouped.length === 0 ? (
                 <p className="text-sm text-[rgb(var(--color-text-500))]">
                   {t('reportsPage.search.noMatches', { defaultValue: 'No reports match that search.' })}
@@ -318,7 +318,7 @@ export default function ReportsHub({
               ) : (
                 grouped.map((group) => (
                   <div key={group.category}>
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
+                    <p className="mb-label text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
                       {t(CATEGORY_LABELS[group.category].key, {
                         defaultValue: CATEGORY_LABELS[group.category].defaultValue,
                       })}
@@ -334,7 +334,7 @@ export default function ReportsHub({
                             <Link
                               id={`reports-select-${report.id}`}
                               href={hrefFor(report.id)}
-                              className={`flex items-center gap-2 rounded-md px-2 py-2 text-sm ${
+                              className={`flex items-center gap-toolbar rounded-md px-2 py-2 text-sm ${
                                 isSelected
                                   // A neutral alpha tint under the resting ink rung: the primary ramp
                                   // inverts between theme-modes, so a primary ink on a primary fill
@@ -360,7 +360,7 @@ export default function ReportsHub({
 
           <Card>
             <CardHeader>
-              <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-field">
                 <div>
                   <CardTitle>
                     {selected
@@ -368,7 +368,7 @@ export default function ReportsHub({
                       : t('reportsPage.fallbackTitle', { defaultValue: 'Report' })}
                   </CardTitle>
                   {subtitle ? (
-                    <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{subtitle}</p>
+                    <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">{subtitle}</p>
                   ) : null}
                   {/* The report is right here; this is the screen around it — the Opportunities
                       drill-through, Ghost Usage's AI triage lane — still one click away. */}
@@ -376,14 +376,14 @@ export default function ReportsHub({
                     <Link
                       id={`reports-owning-screen-${selected.id}`}
                       href={selected.href}
-                      className="mt-1 inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-500))] underline-offset-2 hover:underline"
+                      className="mt-fact inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-500))] underline-offset-2 hover:underline"
                     >
                       {t('reportsPage.actions.openOwningScreen', { defaultValue: 'Open on its own screen' })}
                       <ExternalLink className="h-3 w-3" />
                     </Link>
                   ) : null}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-toolbar">
                   {rangeMode === 'days' ? (
                     <>
                       {[7, 30, 90].map((days) => (
@@ -449,7 +449,7 @@ export default function ReportsHub({
                 </div>
               </div>
               {customProblem ? (
-                <p id="reports-custom-range-error" role="alert" className="mt-2 text-xs text-[rgb(var(--color-destructive))]">
+                <p id="reports-custom-range-error" role="alert" className="mt-help text-xs text-[rgb(var(--color-destructive))]">
                   {t(customProblem.key, { defaultValue: customProblem.template, ...customProblem.params })}
                 </p>
               ) : null}
@@ -473,7 +473,7 @@ export default function ReportsHub({
               ) : (
                 // Every catalogued report has a module (pinned by reportModules' coverage test), so this
                 // is the chunk-failed path: offer the screen that owns the report rather than a blank pane.
-                <div className="space-y-3">
+                <div className="space-y-field">
                   <p className="text-sm text-[rgb(var(--color-text-600))]">
                     {t(selected.descriptionKey, { defaultValue: selected.descriptionDefault })}
                   </p>
@@ -508,6 +508,6 @@ export default function ReportsHub({
           />
         ) : null}
       </div>
-    </div>
+    </ListPage>
   );
 }

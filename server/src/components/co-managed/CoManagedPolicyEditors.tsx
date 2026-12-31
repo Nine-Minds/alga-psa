@@ -54,28 +54,28 @@ function EntryEditor({ id, title, relationshipId, kind, entries, accessOptions, 
   }, [relationshipId, kind, search, page, disabled]);
 
   const columns: ColumnDefinition<Entry>[] = [
-    { title: t('coManaged.policy.name', { defaultValue: 'Name' }), dataIndex: 'name', sortable: false },
-    { title: t('coManaged.policy.access', { defaultValue: 'Access' }), dataIndex: 'access', sortable: false,
+    { title: t('coManaged.policy.name', { defaultValue: 'Name' }), dataIndex: 'name', kind: 'name', sortable: false },
+    { title: t('coManaged.policy.access', { defaultValue: 'Access' }), dataIndex: 'access', kind: 'control', keep: 1, sortable: false,
       render: (_v, row) => <CustomSelect id={`${id}-access-${row.id}`} value={row.access} disabled={disabled} options={accessOptions}
         onValueChange={value => onChange(entries.map(entry => entry.id === row.id ? { ...entry, access: value } : entry))} /> },
-    { title: t('coManaged.policy.actions', { defaultValue: 'Actions' }), dataIndex: 'id', sortable: false,
+    { title: t('coManaged.policy.actions', { defaultValue: 'Actions' }), dataIndex: 'id', kind: 'actions', keep: 'always', sortable: false,
       render: (_v, row) => <Button id={`${id}-remove-${row.id}`} variant="outline" size="sm" disabled={disabled}
         aria-label={t('coManaged.policy.removeNamed', { name: row.name, defaultValue: 'Remove {{name}}' })}
         onClick={() => onChange(entries.filter(entry => entry.id !== row.id))}>{t('coManaged.policy.remove', { defaultValue: 'Remove' })}</Button> },
   ];
   const addable = choices.options.filter(option => !entries.some(entry => entry.id === option.id));
-  return <section id={id} aria-label={title} className="space-y-3">
+  return <section id={id} aria-label={title} className="space-y-field">
     <h3 className="font-medium">{title}</h3>
     {entries.length
       ? <DataTable id={`${id}-table`} data={entries} columns={columns} pagination={false} />
       : <p id={`${id}-none`} className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.policy.noneSelected', { defaultValue: 'Nothing selected.' })}</p>}
-    <div className="flex flex-wrap items-end gap-2 border-t pt-3">
+    <div className="flex flex-wrap items-end gap-toolbar border-t pt-block">
       <div className="min-w-[12rem] flex-1">
         <SearchInput id={`${id}-search`} aria-label={t('coManaged.policy.search', { defaultValue: 'Search' })} maxLength={100} value={search} disabled={disabled}
           placeholder={t('coManaged.policy.search', { defaultValue: 'Search' })}
           onChange={event => { setSearch(event.target.value); setPage(0); setSelected(''); }}
           onClear={() => { setSearch(''); setPage(0); setSelected(''); }}
-          className="w-full h-9 text-sm"
+          className="w-full text-sm"
         />
       </div>
       <CustomSelect id={`${id}-select`} label={t('coManaged.policy.choose', { defaultValue: 'Choose' })} value={selected} disabled={disabled}
@@ -118,7 +118,7 @@ function useRevisionSave(revision: number, onReload: () => void, submit: (revisi
 function SaveBar({ idPrefix, state, onReload }: { idPrefix: string; state: ReturnType<typeof useRevisionSave>; onReload: () => void }) {
   const { t } = useTranslation('msp/licensing');
   const failureText = (code: string) => ({
-    PERMISSION_DENIED: t('coManaged.policy.permissionDenied', { defaultValue: 'Your role does not include permission to change co-managed access.' }),
+    PERMISSION_DENIED: t('coManaged.policy.permissionDenied', { defaultValue: 'Your role does not include permission to view co-managed access. Ask an administrator for the co-management read permission.' }),
     FORBIDDEN: t('coManaged.policy.notAvailable', { defaultValue: 'This is no longer available.' }),
     INVALID_POLICY: t('coManaged.policy.invalid', { defaultValue: 'That selection is not valid.' }),
     RESOURCE_NOT_FOUND: t('coManaged.policy.resourceGone', { defaultValue: 'Something you selected is no longer available. Reload and try again.' }),
@@ -147,10 +147,10 @@ export function CoManagedScopeEditor({ relationshipId, loaded, onReload, onChang
   const state = useRevisionSave(loaded.policy.revision, onReload, revision => replaceCoManagedCustomerScopeAction(relationshipId, revision,
     { visibilityMode: mode, boards: toGrants(boards), projects: toGrants(projects) }), onChanged);
   const disabled = state.busy || state.conflict;
-  const access = [{ value: 'view', label: t('coManaged.policy.viewOnly', { defaultValue: 'View' }) },
+  const access = [{ value: 'view', label: t('coManaged.policy.viewOnly', { defaultValue: 'View only' }) },
     { value: 'collaborate', label: t('coManaged.policy.collaborate', { defaultValue: 'Collaborate' }) }];
   return <Card><CardHeader><CardTitle>{t('coManaged.policy.shareTitle', { defaultValue: 'What you share' })}</CardTitle></CardHeader>
-    <CardContent className="space-y-4">
+    <CardContent className="space-y-field">
       <CustomSelect id="co-managed-scope-mode" label={t('coManaged.policy.visibility', { defaultValue: 'Ticket visibility' })} value={mode} disabled={disabled}
         options={[{ value: 'board_scope', label: t('coManaged.policy.modeAll', { defaultValue: 'All tickets on shared boards' }) },
           { value: 'escalation_only', label: t('coManaged.policy.modeEscalated', { defaultValue: 'Escalated tickets only' }) }]}
@@ -180,7 +180,7 @@ export function CoManagedAssignmentsEditor({ relationshipId, loaded, onReload, o
   const roles = [{ value: 'technician', label: t('coManaged.policy.technician', { defaultValue: 'Technician' }) },
     { value: 'viewer', label: t('coManaged.policy.viewer', { defaultValue: 'Viewer' }) }];
   return <Card><CardHeader><CardTitle>{t('coManaged.policy.assignTitle', { defaultValue: 'Who is assigned' })}</CardTitle></CardHeader>
-    <CardContent className="space-y-4">
+    <CardContent className="space-y-field">
       <EntryEditor id="co-managed-assign-users" title={t('coManaged.policy.users', { defaultValue: 'People' })} relationshipId={relationshipId} kind="user"
         entries={users} accessOptions={roles} defaultAccess="viewer" disabled={disabled} onChange={setUsers} />
       <EntryEditor id="co-managed-assign-teams" title={t('coManaged.policy.teams', { defaultValue: 'Teams' })} relationshipId={relationshipId} kind="team"

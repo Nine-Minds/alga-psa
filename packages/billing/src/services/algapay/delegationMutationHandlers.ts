@@ -11,6 +11,7 @@ import {
   RevisionSchema,
   WithdrawPaymentRequestRequestSchema,
   type PatchPaymentRequestRequest,
+  type PaymentRequest,
   type RenewPaymentRequestRequest,
   type WithdrawPaymentRequestRequest,
 } from '@alga-psa/shared/lib/algapay';
@@ -41,6 +42,13 @@ import type {
  *  - `payment_request.read_status` -> `GET /v1/payment-requests/{id}` (`read_reconcile`)
  *
  * Shared CE + EE code with zero `ee/` imports.
+ *
+ * AlgaPay dependency (S12): AlgaPay v1 has no checkout-cancellation endpoint, and
+ * `/payment-requests/{id}/withdraw` rejects while a checkout/collection attempt is
+ * active (`409 active_collection_attempt`). Withdrawing a request therefore does
+ * not cancel an already open hosted checkout. PSA must invalidate stale hosted
+ * links locally and rely on AlgaPay rechecking revision and authority on
+ * authorization-time submission for pre-existing checkout sessions.
  */
 
 export const PaymentRequestAmendCommandPayloadSchema = z
@@ -49,6 +57,7 @@ export const PaymentRequestAmendCommandPayloadSchema = z
     invoice_id: z.string().min(1),
     if_match_revision: RevisionSchema,
     amount: PositiveMinorUnitAmountSchema.optional(),
+    expected_amount_paid: z.number().int().nonnegative().optional(),
     due_date: IsoDateSchema.optional(),
     reason: z.string().min(1).max(500).optional(),
     local_change_version: z.number().int().positive().optional(),
@@ -56,6 +65,9 @@ export const PaymentRequestAmendCommandPayloadSchema = z
   .strict()
   .refine((data) => data.amount !== undefined || data.due_date !== undefined, {
     message: 'Amendment payload must specify at least amount or due_date.',
+  })
+  .refine((data) => data.amount === undefined || Number.isSafeInteger(data.amount + (data.expected_amount_paid ?? 0)), {
+    message: 'Amended request total must be a safe integer.',
   });
 
 export type PaymentRequestAmendCommandPayload = z.infer<
@@ -67,6 +79,8 @@ export const PaymentRequestWithdrawCommandPayloadSchema = z
     version: z.literal(1),
     invoice_id: z.string().min(1),
     if_match_revision: RevisionSchema,
+    local_change_version: z.number().int().positive().optional(),
+    requires_zero_balance: z.boolean().optional(),
     reason: z.string().min(1).max(500),
     initiator_reference: OpaqueReferenceSchema.optional(),
   })
@@ -114,6 +128,15 @@ async function hasActiveReservationForDelegation(
       r.connection_id === ctx.connectionId &&
       r.delegation_id === delegationId &&
       (r.status === 'reserved' || r.status === 'confirmed'),
+  );
+}
+
+function hasAmendedBalance(request: PaymentRequest, payload: PaymentRequestAmendCommandPayload): boolean {
+  const expectedPaid = payload.expected_amount_paid ?? 0;
+  return payload.amount === undefined || (
+    request.amount_paid === expectedPaid &&
+    request.amount === payload.amount + expectedPaid &&
+    request.amount_remaining === payload.amount
   );
 }
 
@@ -174,6 +197,33 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
         };
       }
 
+      // Reject a stale amend command server-side instead of sending an outdated
+      // amount/version after a newer manual credit, reversal, void, or refund.
+      const coord = normalizeCoordinationState(delegation.coordination_state);
+      const latestLocalVersion = Number(coord.pending_local_change_version ?? 0) || 0;
+      if (
+        typeof payload.local_change_version === 'number' &&
+        payload.local_change_version < latestLocalVersion
+      ) {
+        return {
+          outcome: 'cancelled',
+          errorCode: 'superseded_by_newer_mutation',
+          detail: `Amend command local_change_version ${payload.local_change_version} was superseded by newer local change version ${latestLocalVersion}.`,
+        };
+      }
+      const currentPendingAmount = parseMinorAmount(delegation.pending_amount_minor);
+      if (
+        payload.amount !== undefined &&
+        currentPendingAmount !== null &&
+        currentPendingAmount !== payload.amount
+      ) {
+        return {
+          outcome: 'cancelled',
+          errorCode: 'superseded_by_newer_mutation',
+          detail: `Amend command amount ${payload.amount} no longer matches pending delegated balance ${currentPendingAmount}.`,
+        };
+      }
+
       if (await hasActiveReservationForDelegation(ctx, delegation.delegation_id)) {
         return {
           outcome: 'defer',
@@ -182,8 +232,26 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
         };
       }
 
+      // Keep the desired remainder in the outbox. PATCH takes the request total.
+      // The paid offset is pinned at enqueue so a lost response can replay the same body.
+      const expectedPaid = payload.expected_amount_paid ?? 0;
+      if (payload.amount !== undefined) {
+        const remote = await ctx.client.getPaymentRequest(delegation.remote_request_id);
+        if (remote.amount_paid !== expectedPaid) {
+          return {
+            outcome: 'park',
+            errorCode: 'amend_paid_amount_mismatch',
+            detail: 'AlgaPay reports a different paid amount than the posted ledger amount for this amendment.',
+            delegationPatch: buildDelegationPatchFromRemoteRequest(delegation, remote, ctx.clock().toISOString(), {
+              writerGeneration: ctx.route.writerGeneration,
+              markReconciliationRequired: true,
+              blockedReasonOverride: 'amend_paid_amount_mismatch',
+            }),
+          };
+        }
+      }
       const patchBody: PatchPaymentRequestRequest = PatchPaymentRequestRequestSchema.parse({
-        ...(payload.amount !== undefined ? { amount: payload.amount } : {}),
+        ...(payload.amount !== undefined ? { amount: payload.amount + expectedPaid } : {}),
         ...(payload.due_date !== undefined ? { due_date: payload.due_date } : {}),
         ...(payload.reason !== undefined ? { reason: payload.reason } : {}),
       });
@@ -199,15 +267,20 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
 
       const latestDelegation =
         (await ctx.store.findDelegationById(ctx.tenant, delegation.delegation_id)) ?? delegation;
+      const balanceMatches = hasAmendedBalance(updated, payload);
       return {
-        outcome: 'succeeded',
+        ...(balanceMatches
+          ? { outcome: 'succeeded' as const }
+          : { outcome: 'park' as const, errorCode: 'amend_balance_mismatch' }),
         delegationPatch: buildDelegationPatchFromRemoteRequest(
           latestDelegation,
           updated,
           ctx.clock().toISOString(),
           {
             writerGeneration: ctx.route.writerGeneration,
-            clearAmendPending: true,
+            clearAmendPending: balanceMatches,
+            markReconciliationRequired: !balanceMatches,
+            ...(balanceMatches ? {} : { blockedReasonOverride: 'amend_balance_mismatch' }),
           },
         ),
       };
@@ -263,7 +336,7 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
         canonical &&
         parsedPayload.success &&
         parsedPayload.data.amount !== undefined &&
-        parsedPayload.data.amount < canonical.amount_paid
+        parsedPayload.data.amount + (parsedPayload.data.expected_amount_paid ?? 0) < canonical.amount_paid
       ) {
         return {
           outcome: 'park',
@@ -274,6 +347,20 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
             writerGeneration: ctx.route.writerGeneration,
             markReconciliationRequired: true,
             blockedReasonOverride: 'amend_below_paid',
+          }),
+        };
+      }
+
+      if (canonical && parsedPayload.success && parsedPayload.data.amount !== undefined &&
+          canonical.amount_paid !== (parsedPayload.data.expected_amount_paid ?? 0)) {
+        return {
+          outcome: 'park',
+          errorCode: 'amend_paid_amount_mismatch',
+          detail: 'AlgaPay paid amount changed before the amendment could be retried.',
+          delegationPatch: buildDelegationPatchFromRemoteRequest(delegation, canonical, nowIso, {
+            writerGeneration: ctx.route.writerGeneration,
+            markReconciliationRequired: true,
+            blockedReasonOverride: 'amend_paid_amount_mismatch',
           }),
         };
       }
@@ -316,8 +403,7 @@ export function createAlgaPayPaymentRequestAmendHandler(): AlgaPayCommandHandler
           };
         }
 
-        const amountMatches =
-          payload.amount === undefined || canonical.amount === payload.amount;
+        const amountMatches = hasAmendedBalance(canonical, payload);
         const dueDateMatches =
           payload.due_date === undefined || canonical.due_date === payload.due_date;
         if (amountMatches && dueDateMatches) {
@@ -392,14 +478,54 @@ export function createAlgaPayPaymentRequestWithdrawHandler(): AlgaPayCommandHand
         });
       }
 
-      const delegation =
-        (await ctx.store.findDelegationById(ctx.tenant, delegationId)) ?? ctx.route.delegation;
-      if (!delegation) {
+      const { delegation, invoice, activeReservations } = await ctx.store.connectionTransaction(
+        ctx.tenant,
+        ctx.connectionId,
+        async (tx) => {
+          const invoice = await tx.getLiveInvoiceState(ctx.tenant, payload.invoice_id);
+          const delegation = await tx.findDelegationById(ctx.tenant, delegationId);
+          const activeReservations = await tx.listActiveAttemptReservationsByDelegation(
+            ctx.tenant, ctx.connectionId, delegationId,
+          );
+          return { delegation, invoice, activeReservations };
+        },
+      );
+      if (!delegation || delegation.invoice_id !== payload.invoice_id) {
         throw new AlgaPayValidationError({
           status: 422,
           code: 'validation_error',
-          message: 'AlgaPay delegation not found for withdraw command.',
+          message: 'AlgaPay delegation does not match the invoice on the withdrawal.',
         });
+      }
+
+      const localVersion = payload.local_change_version ??
+        Number(ctx.command.idempotency_key.match(/:v(\d+)$/)?.[1] ?? 0);
+      const latestVersion = normalizeCoordinationState(delegation.coordination_state).pending_local_change_version ?? 0;
+      const lastMutation = normalizeCoordinationState(delegation.coordination_state).last_local_mutation_kind;
+      const balanceWithdrawal = payload.requires_zero_balance ??
+        (localVersion > 0 && ['credit_apply', 'credit_reversal', 'outside_payment', 'refund',
+          'payment_reversal', 'tax_source_change'].includes(lastMutation ?? ''));
+      const superseded = localVersion > 0 && localVersion < latestVersion;
+      if (superseded) {
+        if (ctx.command.attempt_count > 0 && delegation.remote_request_id) {
+          const canonical = await ctx.client.getPaymentRequest(delegation.remote_request_id);
+          return {
+            outcome: 'cancelled',
+            errorCode: 'superseded_local_withdrawal',
+            delegationPatch: buildDelegationPatchFromRemoteRequest(
+              delegation, canonical, ctx.clock().toISOString(),
+            ),
+          };
+        }
+        return { outcome: 'cancelled', errorCode: 'superseded_local_withdrawal' };
+      }
+      if (balanceWithdrawal) {
+        if (!invoice || !Number.isSafeInteger(invoice.balance_due)) {
+          return { outcome: 'defer', errorCode: 'withdrawal_balance_unverified', delayMs: DEFER_DELAY_MS };
+        }
+        if (invoice.balance_due > 0 && !['cancelled', 'void'].includes(invoice.status ?? '')) {
+          return { outcome: 'cancelled', errorCode: 'superseded_local_withdrawal' };
+        }
       }
 
       if (delegation.state === 'withdrawn') {
@@ -414,7 +540,7 @@ export function createAlgaPayPaymentRequestWithdrawHandler(): AlgaPayCommandHand
         };
       }
 
-      if (await hasActiveReservationForDelegation(ctx, delegation.delegation_id)) {
+      if (activeReservations.length > 0) {
         return {
           outcome: 'defer',
           errorCode: 'active_attempt_reservation',

@@ -13,7 +13,7 @@ for (const tenantKey of ['primary', 'secondary'] as const) {
     await expect(page.getByRole('heading', { name: tenant.clients.primary.name, exact: true })).toBeVisible();
 
     await page.goto(`/msp/clients/${other.clients.primary.id}`);
-    await expect(page.getByRole('heading', { name: '404 - Page Not Found', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '404 - Page not found', exact: true })).toBeVisible();
     await expect(page.getByText(other.clients.primary.name, { exact: true })).toHaveCount(0);
     expect(await readSession(page.request)).toMatchObject({ id: tenant.admin.userId, tenant: tenant.tenantId });
     expect(await database('clients').where({ tenant: other.tenantId, client_id: other.clients.primary.id }).first())

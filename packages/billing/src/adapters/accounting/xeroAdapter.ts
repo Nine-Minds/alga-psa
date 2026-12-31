@@ -680,7 +680,7 @@ export class XeroAdapter implements AccountingExportAdapter {
           throw new AppError(
             'XERO_SERVICE_MAPPING_KIND_INVALID',
             `Service ${charge.service_id} has a Xero mapping with an unrecognised target kind; ` +
-              're-save the mapping as a Xero Item or a Xero Revenue Account.'
+              're-save the mapping as a Xero item or a Xero revenue account.'
           );
         }
 

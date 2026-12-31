@@ -199,13 +199,13 @@ vi.mock('server/src/app/msp/service-requests/ServiceRequestDefinitionEditorPage'
 
       return (
         <section data-testid="service-request-category-picker">
-          <span>{t('categoryPicker.title', 'Category Picker')}</span>
+          <span>{t('categoryPicker.title', 'Category picker')}</span>
           <span>{t('categoryPicker.placeholder', 'Select categories...')}</span>
-          <span>{t('categoryPicker.noCategory', 'No Category')}</span>
+          <span>{t('categoryPicker.noCategory', 'No category')}</span>
           <span>{t('categoryPicker.itilBadge', 'ITIL')}</span>
           <span>{t('categoryPicker.addNew', 'Add new category')}</span>
           <span>{t('categoryPicker.selectedCount', { count: 2, defaultValue: '{{count}} categories' })}</span>
-          <span>{t('categoryPicker.excludingNoCategory', 'excluding No Category')}</span>
+          <span>{t('categoryPicker.excludingNoCategory', 'excluding No category')}</span>
           <span>{t('categoryPicker.excludingCount', { count: 1, defaultValue: 'excluding {{count}} category' })}</span>
         </section>
       );
@@ -222,13 +222,13 @@ vi.mock('server/src/app/msp/service-requests/ServiceRequestDefinitionEditorPage.
 
       return (
         <section data-testid="service-request-category-picker">
-          <span>{t('categoryPicker.title', 'Category Picker')}</span>
+          <span>{t('categoryPicker.title', 'Category picker')}</span>
           <span>{t('categoryPicker.placeholder', 'Select categories...')}</span>
-          <span>{t('categoryPicker.noCategory', 'No Category')}</span>
+          <span>{t('categoryPicker.noCategory', 'No category')}</span>
           <span>{t('categoryPicker.itilBadge', 'ITIL')}</span>
           <span>{t('categoryPicker.addNew', 'Add new category')}</span>
           <span>{t('categoryPicker.selectedCount', { count: 2, defaultValue: '{{count}} categories' })}</span>
-          <span>{t('categoryPicker.excludingNoCategory', 'excluding No Category')}</span>
+          <span>{t('categoryPicker.excludingNoCategory', 'excluding No category')}</span>
           <span>{t('categoryPicker.excludingCount', { count: 1, defaultValue: 'excluding {{count}} category' })}</span>
         </section>
       );
@@ -284,11 +284,11 @@ describe('/msp/service-requests editor i18n integration', () => {
     expect(screen.getByText('ohne Keine Kategorie')).toBeInTheDocument();
     expect(screen.getByText('ohne 1 Kategorie')).toBeInTheDocument();
 
-    expect(screen.queryByText('Category Picker')).not.toBeInTheDocument();
+    expect(screen.queryByText('Category picker')).not.toBeInTheDocument();
     expect(screen.queryByText('Select categories...')).not.toBeInTheDocument();
-    expect(screen.queryByText('No Category')).not.toBeInTheDocument();
+    expect(screen.queryByText('No category')).not.toBeInTheDocument();
     expect(screen.queryByText('Add new category')).not.toBeInTheDocument();
-    expect(screen.queryByText('excluding No Category')).not.toBeInTheDocument();
+    expect(screen.queryByText('excluding No category')).not.toBeInTheDocument();
     expect(screen.queryByText('excluding 1 category')).not.toBeInTheDocument();
   });
 });

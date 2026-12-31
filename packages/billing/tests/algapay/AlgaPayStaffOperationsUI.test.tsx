@@ -42,6 +42,10 @@ const delegationActionsMock = vi.hoisted(() => ({
   withdrawAlgaPayInvoiceDelegationAction: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
   checkCurrentUserPermissions: (...args: unknown[]) => checkPermsMock(...args),
 }));
@@ -50,6 +54,7 @@ vi.mock('../../src/actions/algapayOperationsActions', () => opsActionsMock);
 vi.mock('../../src/actions/algapayDelegationActions', () => delegationActionsMock);
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (_key: string, opts?: Record<string, unknown> | string) => {
       const template =
@@ -355,6 +360,9 @@ function makeOverview(): AlgaPayOperationsOverview {
     },
   };
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('S14: useAlgaPayPermission', () => {
   beforeEach(() => {

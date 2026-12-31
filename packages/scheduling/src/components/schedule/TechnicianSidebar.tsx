@@ -2,8 +2,9 @@
 
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { CalendarDays, Layers, Layers2, Plus, Settings2, Share2, XCircle } from 'lucide-react';
+import { CalendarDays, Layers, Layers2, Settings2, Share2, XCircle } from 'lucide-react';
 import type { CalendarAccessLevel, IVisibleCalendar } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useAccessLevelLabel } from './sharing/CalendarShareListEditor';
@@ -113,7 +114,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
               variant="ghost"
               size="sm"
               onClick={() => onSetFocus(userId)}
-              tooltipText={t('sidebar.actions.viewWeek', { defaultValue: 'View Week' })}
+              tooltipText={t('sidebar.actions.viewWeek', { defaultValue: 'View week' })}
               tooltip={true}
               aria-label={t('sidebar.aria.viewWeek', {
                 defaultValue: 'View week for {{name}}',
@@ -131,7 +132,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
               onClick={() => onComparisonChange(userId, !isComparing)}
               tooltipText={
                 isComparing
-                  ? t('sidebar.actions.stopComparing', { defaultValue: 'Stop Comparing' })
+                  ? t('sidebar.actions.stopComparing', { defaultValue: 'Stop comparing' })
                   : t('sidebar.actions.compare', { defaultValue: 'Compare' })
               }
               tooltip={true}
@@ -161,7 +162,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
             disabled={people.length === 0}
           >
             <Layers className="h-4 w-4 mr-1" />
-            {t('sidebar.actions.compareAll', { defaultValue: 'Compare All' })}
+            {t('sidebar.actions.compareAll', { defaultValue: 'Compare all' })}
           </Button>
           <Button
             id="reset-selections-button"
@@ -176,7 +177,7 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
             }
           >
             <XCircle className="h-4 w-4 mr-1" />
-            {t('sidebar.actions.clearAll', { defaultValue: 'Clear All' })}
+            {t('sidebar.actions.clearAll', { defaultValue: 'Clear all' })}
           </Button>
         </div>
         {onShareMyCalendar && (
@@ -212,17 +213,14 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
       <div className="flex items-center justify-between pr-1">
         {sectionHeading(t('sidebar.sections.groupCalendars', { defaultValue: 'Group calendars' }))}
         {onNewGroupCalendar && (
-          <Button
+          <CreateButton
             id="new-group-calendar-button"
             variant="ghost"
             size="sm"
+            collapse="always"
             onClick={onNewGroupCalendar}
-            tooltipText={t('sidebar.actions.newGroupCalendar', { defaultValue: 'New group calendar' })}
-            tooltip={true}
-            aria-label={t('sidebar.actions.newGroupCalendar', { defaultValue: 'New group calendar' })}
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
+            label={t('sidebar.actions.newGroupCalendar', { defaultValue: 'New group calendar' })}
+          />
         )}
       </div>
       <div className="px-1 pb-2">
@@ -234,9 +232,13 @@ const TechnicianSidebar: React.FC<TechnicianSidebarProps> = ({
               })}
             </p>
             {onNewGroupCalendar && (
-              <Button id="new-group-calendar-empty-button" variant="outline" size="sm" onClick={onNewGroupCalendar}>
-                {t('sidebar.actions.newGroupCalendar', { defaultValue: 'New group calendar' })}
-              </Button>
+              <CreateButton
+                id="new-group-calendar-empty-button"
+                variant="outline"
+                size="sm"
+                onClick={onNewGroupCalendar}
+                label={t('sidebar.actions.newGroupCalendar', { defaultValue: 'New group calendar' })}
+              />
             )}
           </div>
         ) : (

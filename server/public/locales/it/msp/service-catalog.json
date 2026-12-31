@@ -29,7 +29,6 @@
       "edit": "Modificare",
       "delete": "Eliminare",
       "advancedSettings": "Impostazioni avanzate",
-      "addNew": "Aggiungi nuova aliquota fiscale",
       "add": "Aggiungi aliquota fiscale",
       "update": "Aggiorna aliquota fiscale",
       "cancel": "Annulla"
@@ -45,8 +44,7 @@
       },
       "placeholders": {
         "loadingRegions": "Caricamento regioni...",
-        "selectRegion": "Seleziona Regione fiscale",
-        "percentage": "Inserisci la percentuale"
+        "selectRegion": "Seleziona regione fiscale"
       },
       "addTitle": "Aggiungi nuova aliquota fiscale",
       "editTitle": "Modifica aliquota fiscale",
@@ -128,7 +126,6 @@
       "enableCompositeMessage": "Per utilizzare i componenti fiscali, contrassegna questa aliquota come composita durante la modifica."
     },
     "brackets": {
-      "intro": "Gli scaglioni fiscali progressivi applicano aliquote diverse a diverse porzioni di un importo.",
       "precedence": "Quando vengono definiti gli scaglioni, questi hanno la precedenza sul tasso percentuale forfettario."
     }
   },
@@ -146,11 +143,11 @@
       },
       "serviceType": {
         "label": "Tipo di servizio",
-        "placeholder": "Seleziona Tipo di servizio"
+        "placeholder": "Seleziona tipo di servizio"
       },
       "billingMethod": {
         "label": "Metodo di fatturazione",
-        "placeholder": "Seleziona Metodo di fatturazione"
+        "placeholder": "Seleziona metodo di fatturazione"
       },
       "description": {
         "label": "Descrizione",
@@ -248,13 +245,11 @@
     "fields": {
       "quantity": {
         "label": "Quantità",
-        "placeholder": "Inserisci la quantità",
         "help": "Numero di unità di questo servizio",
         "errorNegative": "La quantità non può essere negativa"
       },
       "customRate": {
         "label": "Tariffa personalizzata",
-        "placeholder": "Inserisci la tariffa",
         "placeholderDefault": "Impostazione predefinita: {{rate}}",
         "helpCustom": "Tariffa personalizzata per questo servizio",
         "helpUseDefault": "Lascia vuoto per utilizzare la tariffa predefinita ({{rate}})",
@@ -289,13 +284,11 @@
   "hourlyConfig": {
     "fields": {
       "minimumBillableTime": {
-        "placeholder": "15",
         "label": "Tempo minimo fatturabile (minuti)",
         "help": "Tempo minimo per la fatturazione (ad esempio, 15 minuti)",
         "errorNegative": "Il tempo minimo fatturabile non può essere negativo"
       },
       "roundUpToNearest": {
-        "placeholder": "15",
         "label": "Arrotonda per eccesso al più vicino (minuti)",
         "help": "Arrotonda le voci dell'orario fino all'incremento più vicino",
         "errorNegative": "Il valore di arrotondamento non può essere negativo"
@@ -306,7 +299,6 @@
       },
       "newUserTypeRate": {
         "label": "Tariffa",
-        "placeholder": "Inserisci la tariffa",
         "errorNegative": "La percentuale del tipo di utente non può essere negativa"
       }
     },
@@ -341,7 +333,6 @@
         "help": "L'unità utilizzata per misurare l'utilizzo (ad es. GB, Utente, Dispositivo)"
       },
       "minimumUsage": {
-        "placeholder": "0",
         "label": "Soglia di utilizzo minimo",
         "help": "Soglia minima applicata all'utilizzo registrato (0 per nessun minimo). Si applica solo quando il periodo ha un record di utilizzo — anche uno zero esplicito — e non crea mai un addebito da sola.",
         "errorNegative": "L'utilizzo minimo non può essere negativo",
@@ -442,7 +433,6 @@
       },
       "unitRate": {
         "label": "Tariffa unitaria",
-        "placeholder": "0,00",
         "help": "Tariffa fatturata per ogni postazione/unità in ogni periodo di servizio."
       }
     },
@@ -470,7 +460,6 @@
     "fields": {
       "totalMinutes": {
         "label": "Minuti totali",
-        "placeholder": "Inserisci le ore totali",
         "help": "Il numero totale di minuti inclusi in questa riga di contratto temporale",
         "errorPositive": "I minuti totali devono essere maggiori di zero"
       },
@@ -483,7 +472,6 @@
       },
       "overageRate": {
         "label": "Tasso di eccedenza",
-        "placeholder": "Inserisci la tariffa eccedente",
         "help": "La tariffa oraria addebitata per le ore utilizzate oltre il limite del pacchetto ore",
         "errorNegative": "Il tasso di eccedenza non può essere negativo"
       },

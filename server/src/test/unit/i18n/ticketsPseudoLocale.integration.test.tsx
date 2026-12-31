@@ -166,9 +166,9 @@ function TicketsListPseudoFrame() {
   const { t } = useTranslation('features/tickets');
   return (
     <section data-testid="tickets-list-pseudo">
-      <span>{t('dashboard.title', 'Ticketing Dashboard')}</span>
-      <span>{t('quickAdd.dialogTitle', 'Quick Add Ticket')}</span>
-      <span>{t('bulk.move.dialogTitle', 'Move Selected Tickets')}</span>
+      <span>{t('dashboard.title', 'Ticketing dashboard')}</span>
+      <span>{t('quickAdd.dialogTitle', 'Quick add ticket')}</span>
+      <span>{t('bulk.move.dialogTitle', 'Move selected tickets')}</span>
     </section>
   );
 }
@@ -178,9 +178,9 @@ function TicketDetailPseudoFrame() {
   return (
     <section data-testid="tickets-detail-pseudo">
       <span>{t('info.unsavedChanges', 'You have unsaved changes. Click "Save changes" to apply them.')}</span>
-      <span>{t('properties.timeEntry', 'Time Entry')}</span>
+      <span>{t('properties.timeEntry', 'Time entry')}</span>
       <span>{t('materials.title', 'Materials')}</span>
-      <span>{t('watchList.title', 'Watch List')}</span>
+      <span>{t('watchList.title', 'Watch list')}</span>
     </section>
   );
 }
@@ -190,7 +190,7 @@ function TicketSettingsPseudoFrame() {
   return (
     <section data-testid="tickets-settings-pseudo">
       <span>{t('settings.categories.title', 'Categories')}</span>
-      <span>{t('settings.display.preferencesTitle', 'Ticket Display Preferences')}</span>
+      <span>{t('settings.display.preferencesTitle', 'Ticket display preferences')}</span>
     </section>
   );
 }
@@ -224,23 +224,23 @@ describe('ticket pseudo-locale smoke integration', () => {
     renderWithRoute('/msp/tickets', <TicketsListPseudoFrame />);
 
     expect(screen.getAllByText('11111').length).toBeGreaterThanOrEqual(3);
-    expect(screen.queryByText('Ticketing Dashboard')).not.toBeInTheDocument();
-    expect(screen.queryByText('Quick Add Ticket')).not.toBeInTheDocument();
-    expect(screen.queryByText('Move Selected Tickets')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticketing dashboard')).not.toBeInTheDocument();
+    expect(screen.queryByText('Quick add ticket')).not.toBeInTheDocument();
+    expect(screen.queryByText('Move selected tickets')).not.toBeInTheDocument();
 
     cleanup();
     renderWithRoute('/msp/tickets/ticket-123', <TicketDetailPseudoFrame />);
 
     expect(screen.getAllByText('11111').length).toBeGreaterThanOrEqual(4);
-    expect(screen.queryByText('Time Entry')).not.toBeInTheDocument();
+    expect(screen.queryByText('Time entry')).not.toBeInTheDocument();
     expect(screen.queryByText('Materials')).not.toBeInTheDocument();
-    expect(screen.queryByText('Watch List')).not.toBeInTheDocument();
+    expect(screen.queryByText('Watch list')).not.toBeInTheDocument();
 
     cleanup();
     renderWithRoute('/msp/settings', <TicketSettingsPseudoFrame />);
 
     expect(screen.getAllByText('11111').length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText('Categories')).not.toBeInTheDocument();
-    expect(screen.queryByText('Ticket Display Preferences')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticket display preferences')).not.toBeInTheDocument();
   });
 });

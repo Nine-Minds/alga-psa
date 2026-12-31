@@ -4,21 +4,22 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom';
 import { FocusScope } from '@radix-ui/react-focus-scope';
 import { RemoveScroll } from 'react-remove-scroll';
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import type { VariantProps } from 'class-variance-authority';
 import type { IClient, ITag } from '@alga-psa/types';
 
 import { Input } from './Input';
 import CustomSelect from './CustomSelect';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import { Button, buttonVariants } from './Button';
+import { CreateButton } from './CreateButton';
 import ClientAvatar from './ClientAvatar';
 import { EntityTagBadges } from './EntityChip';
 import { TagFilter } from './tags/TagFilter';
 import { useClientTags } from '../context/ClientTagsContext';
 import { useClientPickerSearch } from '../context/ClientPickerSearchContext';
-import type { EntityAvatarProps } from './EntityAvatar';
 import { useTranslation } from '../lib/i18n/client';
-import { AsyncClientPicker, type ClientPickerSearchFn, type PickerClientOption } from './AsyncClientPicker';
+import { AsyncClientPicker, ClientOptionDescription, type ClientPickerSearchFn, type PickerClientOption } from './AsyncClientPicker';
 export type { PickerClientOption } from './AsyncClientPicker';
 
 import { ReflectionContainer } from '../ui-reflection/ReflectionContainer';
@@ -66,7 +67,6 @@ interface ClientPickerProps {
   className?: string;
   placeholder?: string;
   modal?: boolean;
-  size?: EntityAvatarProps['size'];
   triggerVariant?: ButtonVariant;
   triggerSize?: ButtonSize;
   triggerButtonClassName?: string;
@@ -150,7 +150,6 @@ export const ClientPicker: React.FC<ClientPickerProps & AutomationProps> = (prop
         placeholder={props.placeholder}
         modal={props.modal}
         fitContent={props.fitContent}
-        size={props.size}
         triggerVariant={props.triggerVariant}
         triggerSize={props.triggerSize}
         triggerButtonClassName={props.triggerButtonClassName}
@@ -173,12 +172,11 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
   clientTypeFilter,
   onClientTypeFilterChange,
   disabledClientIds,
-  disabledTooltip = 'Has active contract',
+  disabledTooltip: disabledTooltipProp,
   fitContent = false,
   className = '',
-  placeholder = 'Select Client',
+  placeholder: placeholderProp,
   modal = true,
-  size = 'sm',
   triggerVariant = 'outline',
   triggerSize,
   triggerButtonClassName = '',
@@ -187,7 +185,11 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
   'data-automation-type': dataAutomationType = 'picker',
 }) => {
   const { t } = useTranslation('common');
+  const disabledTooltip = disabledTooltipProp ?? t('pickers.hasActiveContract', { defaultValue: 'Has active contract' });
+  const placeholder = placeholderProp ?? t('pickers.selectClient', { defaultValue: 'Select client' });
   const { fetchClientTags } = useClientTags();
+  const triggerId = `${id}-trigger`;
+  const field = useFormFieldButton(triggerId);
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [internalFilterState, setInternalFilterState] = useState<ClientFilterState>(filterState ?? 'active');
@@ -411,20 +413,20 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
 
   const opts = useMemo(
     () => [
-      { value: 'active', label: 'Active Clients' },
-      { value: 'inactive', label: 'Inactive Clients' },
-      { value: 'all', label: 'All Clients' },
+      { value: 'active', label: t('pickers.activeClients', { defaultValue: 'Active clients' }) },
+      { value: 'inactive', label: t('pickers.inactiveClients', { defaultValue: 'Inactive clients' }) },
+      { value: 'all', label: t('pickers.allClients', { defaultValue: 'All clients' }) },
     ],
-    []
+    [t]
   );
 
   const clientTypes = useMemo(
     () => [
-      { value: 'all', label: 'All Types' },
-      { value: 'company', label: 'Companies' },
-      { value: 'individual', label: 'Individuals' },
+      { value: 'all', label: t('pickers.allClientTypes', { defaultValue: 'All types' }) },
+      { value: 'company', label: t('pickers.companies', { defaultValue: 'Companies' }) },
+      { value: 'individual', label: t('pickers.individuals', { defaultValue: 'Individuals' }) },
     ],
-    []
+    [t]
   );
 
   const mappedOptions = useMemo(
@@ -508,9 +510,8 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
               ref={searchInputRef}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search clients..."
+              placeholder={t('pickers.searchClients', { defaultValue: 'Search clients...' })}
               autoFocus
-              className="h-9"
             />
             {showTagFilter && (
               <TagFilter
@@ -537,7 +538,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
               value={resolvedFilterState}
               onValueChange={(value) => handleFilterStateChange(value as ClientFilterState)}
               options={opts}
-              placeholder="Filter"
+              placeholder={t('actions.filter', { defaultValue: 'Filter' })}
               className="flex-1 min-w-0"
             />
             <CustomSelect
@@ -545,7 +546,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
               value={resolvedClientTypeFilter}
               onValueChange={(value) => handleClientTypeFilterChange(value as ClientTypeFilter)}
               options={clientTypes}
-              placeholder="Type"
+              placeholder={t('pickers.clientType', { defaultValue: 'Type' })}
               className="flex-1 min-w-0"
             />
           </div>
@@ -560,7 +561,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
           onWheel={(e) => e.stopPropagation()}
         >
           {filteredClients.length === 0 ? (
-            <div className="p-4 text-sm text-gray-500">No clients found.</div>
+            <div className="p-4 text-sm text-gray-500">{t('pickers.noClientsFound', { defaultValue: 'No clients found.' })}</div>
           ) : (
             filteredClients.map((client) => {
               const isDisabled = disabledClientIds?.has(client.client_id) ?? false;
@@ -586,8 +587,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
                       <EntityTagBadges tags={client.displayTags} maxBadges={2} />
                     </div>
                     <div className="text-xs text-gray-500 truncate">
-                      {client.client_type ? client.client_type : '—'}
-                      {client.is_inactive ? ' • Inactive' : ''}
+                      <ClientOptionDescription client={client} />
                     </div>
                   </div>
                   {isDisabled && (
@@ -601,17 +601,15 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
         {onAddNew && (
           <>
             <div className="border-t border-[rgb(var(--color-border-200))]" />
-            <Button
+            <CreateButton
               id="client-picker-add-new-btn"
               type="button"
               variant="ghost"
               size="sm"
-              className="w-full justify-start gap-2 rounded-none text-primary"
+              className="w-full justify-start rounded-none text-primary"
               onClick={handleAddNew}
-            >
-              <Plus className="h-4 w-4" />
-              {t('pickers.addNewClient', { defaultValue: 'Add new client' })}
-            </Button>
+              label={t('pickers.addNewClient', { defaultValue: 'New client' })}
+            />
           </>
         )}
       </div>
@@ -628,11 +626,12 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
       >
         <div ref={triggerRef}>
           <Button
-            id={`${id}-trigger`}
+            id={triggerId}
+            {...field.aria}
             type="button"
             variant={triggerVariant}
             size={triggerSize}
-            className={`${fitContent ? 'w-auto' : 'w-full'} justify-between ${triggerButtonClassName}`}
+            className={`${fitContent ? 'w-auto' : 'w-full'} justify-between py-0.5 align-middle ${triggerButtonClassName}`}
             onClick={() => { if (!disabled) setIsOpen((prev) => !prev); }}
             onKeyDown={(event) => {
               if (disabled) return;
@@ -654,7 +653,7 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
                     clientId={selectedClient.client_id}
                     clientName={selectedClient.client_name}
                     logoUrl={(selectedClient as any).logoUrl}
-                    size={size === 'xs' ? 'xs' : 'sm'}
+                    size="xs"
                   />
                   <span className="truncate">{selectedClient.client_name}</span>
                   <EntityTagBadges tags={selectedClient.displayTags} maxBadges={2} />
@@ -666,8 +665,9 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
             <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
           </Button>
         </div>
-        {isOpen && modal && createPortal(dropdown, document.body)}
-        {isOpen && !modal && dropdown}
+        {isOpen && (
+          <FormFieldBoundary>{modal ? createPortal(dropdown, document.body) : dropdown}</FormFieldBoundary>
+        )}
       </div>
     </ReflectionContainer>
   );

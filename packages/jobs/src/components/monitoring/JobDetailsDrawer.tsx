@@ -22,25 +22,23 @@ const JobDetailsDrawer: React.FC<JobDetailsDrawerProps> = ({ jobId, onClose }) =
       isOpen={!!jobId}
       onClose={onClose}
       id="job-details-drawer"
+      title={t('drawer.title', { defaultValue: 'Job details' })}
     >
       <div className="min-w-[600px] max-w-[800px]" style={{ zIndex: 1000 }}>
         {jobId && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold">{t('drawer.title', { defaultValue: 'Job Details' })}</h2>
-              <div className="text-sm text-gray-500">
-                {t('drawer.jobId', { defaultValue: 'ID: {{id}}', id: jobId })}
-              </div>
-            </div>
-            
-            <div className="space-y-6">
-              <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('drawer.sections.progress', { defaultValue: 'Job Progress' })}</h3>
+          <div className="space-y-head">
+            <p className="text-sm text-gray-500">
+              {t('drawer.jobId', { defaultValue: 'ID: {{id}}', id: jobId })}
+            </p>
+
+            <div className="space-y-block">
+              <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-card">
+                <h3 className="text-lg font-semibold text-gray-900 mb-head">{t('drawer.sections.progress', { defaultValue: 'Job progress' })}</h3>
                 <JobProgress jobId={jobId} />
               </div>
               
-              <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('drawer.sections.metrics', { defaultValue: 'Job Metrics' })}</h3>
+              <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-card">
+                <h3 className="text-lg font-semibold text-gray-900 mb-head">{t('drawer.sections.metrics', { defaultValue: 'Job metrics' })}</h3>
                 <JobMetricsDisplay metrics={job?.metrics || {
                   total: 0,
                   completed: 0,
@@ -55,8 +53,8 @@ const JobDetailsDrawer: React.FC<JobDetailsDrawerProps> = ({ jobId, onClose }) =
                 }} />
               </div>
               
-              <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('drawer.sections.history', { defaultValue: 'Job History' })}</h3>
+              <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-card">
+                <h3 className="text-lg font-semibold text-gray-900 mb-head">{t('drawer.sections.history', { defaultValue: 'Job history' })}</h3>
                 <JobStepHistory steps={job?.details || []} />
               </div>
             </div>
