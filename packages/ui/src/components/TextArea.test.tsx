@@ -84,6 +84,22 @@ describe("TextArea", () => {
     expect(field).toHaveValue("fixed");
   });
 
+  it("announces an error and ties it to the field only while there is one", () => {
+    const { rerender } = render(
+      <TextArea aria-label="Question" aria-describedby="hint" error="Too long" />,
+    );
+    const field = screen.getByRole("textbox", { name: "Question" });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Too long");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAttribute("aria-describedby", `hint ${alert.id}`);
+
+    rerender(<TextArea aria-label="Question" aria-describedby="hint" />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(field).not.toHaveAttribute("aria-invalid");
+    expect(field).toHaveAttribute("aria-describedby", "hint");
+  });
+
   it("treats value={undefined} as controlled and forwards the textarea ref", () => {
     const ref = React.createRef<HTMLTextAreaElement>();
     const consoleError = vi

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useLayoutEffect, useEffect, useRef, useCallback, useState } from 'react';
+import React, { useLayoutEffect, useEffect, useId, useRef, useCallback, useState } from 'react';
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { cn } from '../lib/utils';
@@ -20,6 +20,8 @@ interface TextAreaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaEl
   id?: string;
   /** Whether the textarea is required */
   required?: boolean;
+  /** Error message, shown under the field and announced to screen readers */
+  error?: string;
   /** Ref for the textarea element */
   ref?: React.Ref<HTMLTextAreaElement>;
   /** Optional wrapper class overrides */
@@ -38,6 +40,7 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
     id,
     disabled,
     required,
+    error,
     size = 'md',
     ref: forwardedRef,
     wrapperClassName,
@@ -47,6 +50,7 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
   const [uncontrolledValue, setUncontrolledValue] = useState(() => props.defaultValue ?? '');
   const reflectedValue = isControlled ? value : uncontrolledValue;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const errorId = useId();
 
   const mergedRef = useCallback(
     (node: HTMLTextAreaElement | null) => {
@@ -144,7 +148,7 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
       {label && (
         <label
           htmlFor={finalAutomationProps.id}
-          className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
+          className={`block text-sm font-medium mb-label ${error ? 'text-destructive' : 'text-[rgb(var(--color-text-700))]'}`}
         >
           {label}
         </label>
@@ -156,12 +160,12 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
           w-full max-w-4xl
           ${textAreaSizeClasses[size]}
           border
-          border-border
+          ${error ? 'border-destructive bg-[rgb(var(--color-destructive)/0.1)]' : 'border-border'}
           rounded-lg
           shadow-sm
           focus:outline-none
           focus:ring-2
-          focus:ring-[rgb(var(--color-primary-500))]
+          ${error ? 'focus:ring-destructive' : 'focus:ring-[rgb(var(--color-primary-500))]'}
           focus:border-transparent
           resize-none
           overflow-hidden
@@ -175,7 +179,14 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
         required={required}
         {...finalAutomationProps}
         {...props}
+        {...(error ? {
+          'aria-invalid': true,
+          'aria-describedby': [props['aria-describedby'], errorId].filter(Boolean).join(' '),
+        } : {})}
       />
+      {error && (
+        <p id={errorId} role="alert" className="mt-1 text-sm text-destructive">{error}</p>
+      )}
     </div>
   );
 }

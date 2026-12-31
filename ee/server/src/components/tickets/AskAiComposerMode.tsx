@@ -149,10 +149,7 @@ function DestinationMode({
       </fieldset>
       <TextArea id={`${id}-ask-ai-question`} label={t('navigator.askAi.question')} ref={input}
         value={question} onChange={(event) => setQuestion(event.target.value)} disabled={pending || retry} rows={3}
-        maxLength={4096} required />
-      {tooLong && (
-        <p role="alert" className="text-sm text-destructive">{t('navigator.askAi.tooLong')}</p>
-      )}
+        maxLength={4096} required error={tooLong ? t('navigator.askAi.tooLong') : undefined} />
       <p role="status" className="text-sm text-muted-foreground">
         {pending ? t('navigator.askAi.pending') : status && t(`navigator.askAi.${status}`)}
       </p>

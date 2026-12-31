@@ -1174,7 +1174,7 @@ operator before you build on it.
 
 | Part | Today | Comes with card 2 |
 |---|---|---|
-| Label, required mark, error | `label`, `required`, `error` and `errors` of `Input`; `Label` with `required` for other controls. The star is grey and stands after the label | One frame for every control, with the star before the label and the error on leaving the field |
+| Label, required mark, error | `label`, `required`, `error` and `errors` of `Input`; `label` and `error` of `TextArea`; `Label` with `required` for other controls. The star is grey and stands after the label | One frame for every control, with the star before the label and the error on leaving the field |
 | Help | `help` of `SettingsField` and `SettingsSwitchField` writes a sentence under the field. Elsewhere, an icon inside the shared `Tooltip` | The info icon, everywhere |
 | Section | `SettingsSection` from `@alga-psa/ui/components/SettingsSection`, with a `description` | The same layout inside a dialog |
 | Dialog width | `Dialog` without a `className` is the ordinary step | The two steps by name |
