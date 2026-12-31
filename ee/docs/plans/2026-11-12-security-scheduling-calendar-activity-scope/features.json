@@ -33,7 +33,7 @@
   },
   {
     "id": "F003",
-    "description": "fetchWorkItemsForTimeSheet authorizes the time-entry rows and their referenced work items as one operation: tickets (and project tasks) the reader may not read, and the time entries that point at them, are removed together before the work-item rows, totals and submission are computed (or a non-identifying accounting placeholder is returned if the product must retain the time amount).",
+    "description": "Time-sheet readers authorize entries and their referenced work items as one operation. An entry the reader may not read comes back as an anonymous placeholder that keeps its hours (no title, client, ticket number, link, notes, service, contract, work item id or change-request text), counted in totals; a single anonymous work item carries the placeholders. Submission is not narrowed by read scope: it covers every entry on the sheet. Operational entries hidden from non-owners stay absent.",
     "implemented": true,
     "prdRefs": [
       "Per-area fix approach > C. Work-item lookups"
@@ -174,7 +174,7 @@
   },
   {
     "id": "F012",
-    "description": "unreadableScheduleEntryIds / isScheduleEntryReadable evaluate closed-baseline and direct schedule_entry rules for every entry: the absence of a client relationship is separated from authorization success, and explicit clientless types (ad_hoc, non_billable_category, no work item) are exempt only from derived client predicates.",
+    "description": "Closed-baseline and direct schedule_entry rules are evaluated for every entry, with one exemption: an entry with no work item type, or of type ad_hoc or non_billable_category, is readable by any user assigned to it in schedule_entry_assignees, whatever the bundle. Other users' clientless entries follow the policy. An entry with any other type but no work item id fails closed. Private-entry and calendar-edit rules still apply.",
     "implemented": true,
     "prdRefs": [
       "Shared mechanism > 1. Schedule entry read decision (authorization layer)",

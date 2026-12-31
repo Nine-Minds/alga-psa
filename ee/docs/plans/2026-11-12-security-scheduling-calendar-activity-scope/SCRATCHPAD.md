@@ -92,3 +92,12 @@ Legend: PRESENT = the described defect is still in the code; PARTIAL = partly mi
   - `fetchWorkflowTaskActivities` (`packages/user-activities/src/server/workflow-tasks.ts`, invoked at `activityAggregationActions.ts:304`): **Gap found & fixed** — `collectProcessedActivities` previously included `ActivityType.WORKFLOW_TASK` when `viewingOther === true` (exposing another user's personal/role-assigned workflow inbox items). Now excluded when `viewingOther === true` (matching `NOTIFICATION` and `TIME_ENTRY`). Covered in `T009`.
   - `fetchMarketingActivities` (`:1775`): **Non-gap (verified)** — already gated by `hasPermission(user, 'marketing', 'manage', knex)` and PostHog `marketing_social_posts` feature flag before querying `social_posts`. Hardened with `!user?.user_id` guard and explicit `user.user_id` distinctId.
 - **F020 (Stale `CalendarSyncService.ts` copies)**: Confirmed via `git grep -n "services/calendar/CalendarSyncService"` (and automated repo check `T019` in `server/src/test/integration/calendar/inboundCalendarSyncAuthz.integration.test.ts`) that `packages/integrations/src/services/calendar/CalendarSyncService.ts` and `server/src/services/calendar/CalendarSyncService.ts` have zero production imports (only test fixtures and static schema metadata) and remain untouched. All inbound calendar sync guards landed solely in live `ee/packages/calendar/src/lib/services/calendar/CalendarSyncService.ts`.
+
+## Repair round: merge with main, own clientless entries, time-sheet placeholders
+- Merge: main's bounded, paged schedule reads are kept. The viewer projection now runs per page (`projectScheduleEntriesForViewer`, `scheduleReadPipeline.ts`); no list or feed reader calls `ScheduleEntry.getAll`. Where the earlier notes say `readScheduleEntriesForViewer`, read this.
+- F012 decision (replaces the earlier default): own clientless entries are exempt from policy. See PRD Shared mechanism 1.
+- F003 decision (replaces "drop entry and row together"): placeholders for readers, no read-scope filter on submission. Placeholder entry ids are synthetic so a placeholder cannot be used to look the entry up.
+- Schema fact: `schedule_entries.work_item_type` is NOT NULL and its check constraint has no `non_billable_category`, so stored leave and meetings are `ad_hoc`.
+- Knex: a `.select` inside a `.where` callback repeats on every compile; select subquery columns once, outside.
+- Behaviour change to confirm: client-restricted readers now see anonymous hour rows where main dropped the entry (`interactionTimeEntryClientScope.integration.test.ts`).
+

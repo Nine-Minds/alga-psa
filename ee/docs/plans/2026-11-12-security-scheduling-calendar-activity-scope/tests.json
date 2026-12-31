@@ -19,7 +19,7 @@
   },
   {
     "id": "T003",
-    "description": "DB-backed integration: closed bundle not naming schedule_entry, and a direct schedule_entry 'assigned' rule, mask ad_hoc, non_billable_category and no-work-item entries the user may not read and keep their own; clientless entries are no longer returned in full by default. Also drives the row path: getScheduleEntryById / canReadScheduleEntry (isScheduleEntryReadable) on an ad_hoc, non_billable_category and no-work-item entry under a closed bundle and under a direct 'assigned' schedule_entry rule returns the same decision as the list path (masked/denied when unreadable, full when readable).",
+    "description": "DB-backed integration: under a closed bundle that does not name schedule_entry, and under 'Single-client technician', a user reads, edits and deletes their own clientless (leave/meeting) entries while another user's are masked and refuse edits. Under a direct 'assigned' rule the same holds. An entry with a type but no work_item_id is refused on both the list and row paths. The schedule_entries table requires a type, so the untyped case is covered by the authorization unit tests. Inbound calendar sync accepts edit and delete of an own clientless entry and refuses both for a masked ticket entry without writing masked values to the stored entry.",
     "implemented": true,
     "featureIds": [
       "F012",
@@ -108,7 +108,7 @@
   },
   {
     "id": "T013",
-    "description": "DB-backed integration: fetchWorkItemsForTimeSheet for a scoped user's own sheet and for an approver's view of another user's sheet omits tickets/tasks the reader cannot read together with their time entries in totals and submission (or returns only a non-identifying placeholder), and returns permitted ones unchanged.",
+    "description": "DB-backed integration: time-sheet readers for a scoped user's own sheet and an approver's view return unreadable entries as anonymous placeholders with their hours counted, carrying no identifying field, and return permitted ones unchanged; submitting a sheet with a hidden entry marks every entry SUBMITTED.",
     "implemented": true,
     "featureIds": [
       "F003"
