@@ -2530,14 +2530,13 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
   };
 
   return (
-    // Sized so the editor page fits the window: the page never scrolls, so nothing
-    // shifts under the pointer while editing (panels scroll inside themselves).
-    // In focus mode, or under a host that measured the room it has, the shell fills
-    // what it is given instead of budgeting for chrome that is no longer there.
+    // Fills what it is given: the window in focus mode, else the room its host measured.
+    // The page then never scrolls, so nothing shifts under the pointer while editing (panels
+    // scroll inside themselves). The fixed height stands only until the host has measured.
     <div
       className={clsx(
         'relative flex flex-col border border-slate-200 rounded-lg overflow-hidden',
-        isFocusedSurface || fillParent ? 'flex-1 min-h-0' : 'h-[calc(100vh-24.75rem)] min-h-[480px]'
+        isFocusedSurface || fillParent ? 'flex-1 min-h-0' : 'h-[480px]'
       )}
     >
       <DesignerToolbar

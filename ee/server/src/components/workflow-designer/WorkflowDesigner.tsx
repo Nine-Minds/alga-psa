@@ -4186,7 +4186,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
           {/* Floating Properties (right) */}
           <aside
             id="workflow-designer-sidebar-scroll"
-            className={`pointer-events-auto relative ${isDesignerFocusMode ? 'max-h-[calc(100vh-130px)]' : 'max-h-[calc(100vh-220px)]'} bg-white/95 dark:bg-[rgb(var(--color-card))]/95 backdrop-blur border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg shadow-lg overflow-y-auto p-card space-y-block z-40 ${isDesignerStacked ? 'order-3 mx-4 mb-block flex-none' : ''} ${designerFloatAnchorRect ? '' : 'hidden'}`}
+            className={`pointer-events-auto relative bg-white/95 dark:bg-[rgb(var(--color-card))]/95 backdrop-blur border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg shadow-lg overflow-y-auto p-card space-y-block z-40 ${isDesignerStacked ? 'order-3 mx-4 mb-block flex-none' : ''} ${designerFloatAnchorRect ? '' : 'hidden'}`}
             style={designerFloatingLayout?.sidebarStyle}
           >
             <div

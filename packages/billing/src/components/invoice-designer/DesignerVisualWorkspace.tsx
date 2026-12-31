@@ -364,7 +364,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
 
       <TabsContent value="design" className={`pt-block ${fill}`.trim()}>
         <CanvasDocumentPreviewContext.Provider value={{ data: previewData, presentationLabels: authoritativePreview?.presentationLabels, locale: authoritativePreview?.effectiveLocale ?? previewState.selectedLocale }}>
-          <DesignerShell />
+          <DesignerShell fillParent={fillHeight} />
         </CanvasDocumentPreviewContext.Provider>
       </TabsContent>
 

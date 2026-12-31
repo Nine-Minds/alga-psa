@@ -42,7 +42,8 @@ import {
   saveDocumentTemplate,
 } from '../../../actions/documentTemplateActions';
 import { DesignerShell } from '../../invoice-designer/DesignerShell';
-import { DESIGNER_AREA_MIN_HEIGHT, useFitToAvailableHeight } from '../../invoice-designer/useFitToAvailableHeight';
+import { useFitToAvailableHeight } from '@alga-psa/ui/hooks/useFitToAvailableHeight';
+import { DESIGNER_AREA_MIN_HEIGHT } from '../../invoice-designer/designerArea';
 import TransformsWorkspace from '../../invoice-designer/transforms/TransformsWorkspace';
 import { resolveCurrentWorkspacePrintSettings, useInvoiceDesignerStore } from '../../invoice-designer/state/designerStore';
 import { isWorksheetLabelTemplate } from '../../../lib/label-batch/layout';

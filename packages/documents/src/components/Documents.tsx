@@ -44,6 +44,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useRegisterUnsavedChanges } from '@alga-psa/ui/context';
+import { useFitToAvailableHeight } from '@alga-psa/ui/hooks/useFitToAvailableHeight';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { getCurrentUser, searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import { getExperimentalFeatures } from '@alga-psa/tenancy/actions';
@@ -101,6 +102,9 @@ const isDocumentActionError = (value: unknown): value is ActionMessageError | Ac
 const PREVIEW_POLL_BASE_MS = 2000;
 const PREVIEW_POLL_MAX_MS = 10000;
 const PREVIEW_POLL_MAX_ATTEMPTS = 8;
+
+/** Shortest folder view worth showing; shorter windows scroll the page instead. */
+const FOLDER_VIEW_MIN_HEIGHT = 400;
 
 interface DocumentsProps {
   /** Open the standard document editor without showing the document manager. */
@@ -217,6 +221,13 @@ const Documents = ({
   // Determine if we're in folder mode (no entity specified) early
   // This affects whether we need user preferences
   const inFolderMode = !entityId && !entityType;
+
+  // The folder view ends where the page ends; the tree and the documents scroll inside it.
+  const folderViewRef = useRef<HTMLDivElement>(null);
+  const folderViewHeight = useFitToAvailableHeight(folderViewRef, {
+    enabled: inFolderMode && !drawerOnly,
+    minHeight: FOLDER_VIEW_MIN_HEIGHT,
+  });
 
   // User preferences are only needed in folder mode (main Documents page)
   // In entity mode (contract/ticket documents), we use simple defaults
@@ -1749,10 +1760,14 @@ const Documents = ({
   if (inFolderMode) {
     return (
       <ReflectionContainer id={id} label={tDoc('title', 'Documents')}>
-        <div className="flex flex-col h-[calc(100vh-200px)]">
+        <div
+          ref={folderViewRef}
+          className="flex flex-col"
+          style={folderViewHeight === null ? undefined : { height: folderViewHeight }}
+        >
           {/* Header with Actions */}
           <div className="border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] p-tile flex items-center justify-between gap-field">
-            <div className="flex flex-wrap items-center gap-field">
+            <div className="flex flex-wrap items-center gap-toolbar">
 
               {/* New Document Button */}
               {allowBlockDocuments && (

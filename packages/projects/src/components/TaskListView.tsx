@@ -1233,7 +1233,7 @@ export default function TaskListView({
   return (
     <div
       ref={containerRef}
-      className="project-task-list-density flex flex-col bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-xl card-elevated overflow-hidden h-[calc(100vh-220px)] min-h-[400px]"
+      className="project-task-list-density flex flex-col bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-xl card-elevated overflow-hidden min-h-[400px] grow basis-0"
       style={{ ['--tl-font' as string]: `${densityFontPx}px`, ['--tl-cell-pad' as string]: densityCellPadding }}
     >
       {/*
@@ -1392,7 +1392,7 @@ export default function TaskListView({
                     onClick={() => togglePhase(phaseGroup.phase.phase_id)}
                   >
                     <td className="py-list-row" colSpan={visibleColumnCount}>
-                      <div className="flex items-start gap-field px-3">
+                      <div className="flex items-start gap-toolbar px-3">
                         <div className="pt-1 text-[rgb(var(--color-text-400))]">
                           {isPhaseExpanded ? (
                             <ChevronDown className="h-5 w-5" />

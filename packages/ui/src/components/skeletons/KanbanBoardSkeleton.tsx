@@ -10,7 +10,7 @@ const KanbanBoardSkeleton = () => {
   return (
     <div role="status" aria-label={t('skeletons.kanbanBoard.loading')} className="flex gap-block min-w-min flex-1 min-h-0 h-full overflow-x-auto overflow-y-hidden pb-2">
       {mockStatuses.map((status, index) => (
-        <div key={status} className="flex flex-col w-[350px] min-w-[350px] max-w-[350px] flex-shrink-0 h-[calc(100vh-200px)] max-h-[calc(100vh-200px)] overflow-hidden">
+        <div key={status} className="flex flex-col w-[350px] min-w-[350px] max-w-[350px] flex-shrink-0 overflow-hidden">
           {/* Column Header */}
           <div className="bg-[rgb(var(--color-border-100))] rounded-t-lg p-3 animate-pulse">
             <div className="flex items-center justify-between">

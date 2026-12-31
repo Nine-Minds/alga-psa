@@ -1896,7 +1896,7 @@ export default function ServiceRequestDefinitionEditorPage() {
 
           </div>
 
-          <aside className="space-y-block lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+          <aside className="space-y-block lg:sticky lg:top-page-top lg:self-start lg:max-h-[calc(100dvh-var(--ui-topbar-height)-var(--ui-space-page-top)-var(--ui-space-page-edge))] lg:overflow-y-auto">
             <Card
               id="service-request-editor-preview"
               className="border-dashed border-2 border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-50))] p-0 overflow-hidden"

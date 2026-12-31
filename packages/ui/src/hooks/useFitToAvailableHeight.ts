@@ -3,9 +3,6 @@
 import { useLayoutEffect, useState } from 'react';
 import type { RefObject } from 'react';
 
-/** Shortest designer area worth showing; shorter windows scroll the page instead. */
-export const DESIGNER_AREA_MIN_HEIGHT = 320;
-
 const SCROLLABLE_OVERFLOW = new Set(['auto', 'scroll', 'overlay']);
 
 const findScrollContainer = (element: HTMLElement): HTMLElement => {
@@ -19,28 +16,49 @@ const findScrollContainer = (element: HTMLElement): HTMLElement => {
   return document.documentElement;
 };
 
+const pixels = (value: string): number => Number.parseFloat(value) || 0;
+
+/**
+ * Where the page content ends: the element, whatever stands under it, and the bottom padding of every
+ * box around it. An ancestor's own bottom edge does not count, because a page frame is at least as
+ * tall as the window and would hide the room that is still free.
+ */
+const occupiedBottomOf = (element: HTMLElement, container: HTMLElement): number => {
+  let bottom = element.getBoundingClientRect().bottom;
+  for (let node = element; node.parentElement; node = node.parentElement) {
+    for (let next = node.nextElementSibling; next; next = next.nextElementSibling) {
+      const { position, display } = window.getComputedStyle(next);
+      if (display === 'none' || position === 'absolute' || position === 'fixed') continue;
+      bottom = Math.max(bottom, next.getBoundingClientRect().bottom);
+    }
+    if (node.parentElement === container) break;
+    const style = window.getComputedStyle(node.parentElement);
+    bottom += pixels(style.paddingBottom) + pixels(style.borderBottomWidth);
+  }
+  return bottom;
+};
+
 /** Lowest point the element and the chrome under it may reach before the container scrolls. */
 const visibleBottomOf = (container: HTMLElement): number => {
   if (container === document.documentElement) {
     return container.clientHeight;
   }
 
-  const paddingBottom = Number.parseFloat(window.getComputedStyle(container).paddingBottom) || 0;
+  const paddingBottom = pixels(window.getComputedStyle(container).paddingBottom);
   return container.getBoundingClientRect().top + container.clientTop + container.clientHeight - paddingBottom;
 };
 
 interface FitToAvailableHeightOptions {
   /** Only measure while the host actually wants a fitted box. */
   enabled: boolean;
-  /** Floor for very short windows: below this the page scrolls instead of squashing the canvas. */
+  /** Floor for very short windows: below this the page scrolls instead of squashing the element. */
   minHeight: number;
 }
 
 /**
  * Height in pixels that lets the referenced element, and the page chrome under it, end where
  * its scroll container ends, so the page does not scroll. Everything around the element is
- * measured rather than guessed, which is what keeps an editor fitting on either of its routes
- * and however its header row happens to wrap.
+ * measured rather than guessed, so it fits on every route and however the rows above it wrap.
  */
 export const useFitToAvailableHeight = (
   ref: RefObject<HTMLElement | null>,
@@ -69,14 +87,8 @@ export const useFitToAvailableHeight = (
       }
 
       const rect = target.getBoundingClientRect();
-      // Lowest edge the element is responsible for: its own box plus the padding and siblings
-      // every ancestor still draws under it (card padding, page padding).
-      let occupiedBottom = rect.bottom;
-      for (let node = target.parentElement; node && node !== container; node = node.parentElement) {
-        occupiedBottom = Math.max(occupiedBottom, node.getBoundingClientRect().bottom);
-      }
-
-      const slack = visibleBottomOf(container) - occupiedBottom;
+      // As if the page stood at its top: a scrolled page has moved the element up, not freed any room.
+      const slack = visibleBottomOf(container) - container.scrollTop - occupiedBottomOf(target, container);
       setHeight(Math.max(Math.round(rect.height + slack), minHeight));
     };
 

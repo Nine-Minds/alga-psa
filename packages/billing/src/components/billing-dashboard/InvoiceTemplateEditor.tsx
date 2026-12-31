@@ -12,10 +12,12 @@ import { getInvoiceTemplate, saveInvoiceTemplate } from '@alga-psa/billing/actio
 import { IInvoiceTemplate } from '@alga-psa/types';
 import BackNav from '@alga-psa/ui/components/BackNav'; // Import BackNav
 import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
+import { useFitToAvailableHeight } from '@alga-psa/ui/hooks/useFitToAvailableHeight';
 import { useDesignerFocusPreference } from '@alga-psa/user-composition/hooks/useDesignerFocusPreference';
 import { Editor } from '@monaco-editor/react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { DesignerVisualWorkspace } from '../invoice-designer/DesignerVisualWorkspace';
+import { DESIGNER_AREA_MIN_HEIGHT } from '../invoice-designer/designerArea';
 import { useInvoiceDesignerStore } from '../invoice-designer/state/designerStore';
 import {
   exportWorkspaceToTemplateAst,
@@ -51,6 +53,14 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
   const [editorHeight, setEditorHeight] = useState<string | number>('320px');
   const [editorTab, setEditorTab] = useState<'visual' | 'code'>('visual');
   const [visualWorkspaceTab, setVisualWorkspaceTab] = useState<'design' | 'transforms' | 'preview'>('design');
+  // In the normal layout the Design view takes the room left under the header, so it ends
+  // where the page ends and nothing scrolls.
+  const designerAreaRef = useRef<HTMLDivElement>(null);
+  const designerAreaHeight = useFitToAvailableHeight(designerAreaRef, {
+    enabled: !focus.isFocused && editorTab === 'visual' && visualWorkspaceTab === 'design',
+    minHeight: DESIGNER_AREA_MIN_HEIGHT,
+  });
+  const designerFills = focus.isFocused || designerAreaHeight !== null;
   const designerLoadWorkspace = useInvoiceDesignerStore((state) => state.loadWorkspace);
   const designerResetWorkspace = useInvoiceDesignerStore((state) => state.resetWorkspace);
   const designerExportWorkspace = useInvoiceDesignerStore((state) => state.exportWorkspace);
@@ -380,14 +390,16 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
              </TabsList>
              <TabsContent value="visual" className={`pt-block ${fillHeight}`.trim()}>
                <div
-                 className={`border rounded overflow-hidden bg-card ${fillHeight}`.trim()}
+                 ref={designerAreaRef}
+                 className={`border rounded overflow-hidden bg-card ${designerFills ? 'flex min-h-0 flex-1 flex-col' : ''}`.trim()}
+                 style={designerAreaHeight === null ? undefined : { height: designerAreaHeight }}
                  id="invoice-template-visual-designer"
                >
                    <DesignerVisualWorkspace
                      previewPaused={isLoading}
                      visualWorkspaceTab={visualWorkspaceTab}
                      onVisualWorkspaceTabChange={setVisualWorkspaceTab}
-                     fillHeight={focus.isFocused}
+                     fillHeight={designerFills}
                    />
                  </div>
              </TabsContent>

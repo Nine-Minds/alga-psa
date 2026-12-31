@@ -508,7 +508,7 @@ export default function ClientKanbanBoard({
           return (
             <div
               key={status.project_status_mapping_id}
-              className="flex-shrink-0 w-80 rounded-lg border-2"
+              className="flex max-h-[calc(100dvh-var(--ui-topbar-height)-var(--ui-space-page-top)-var(--ui-space-page-edge))] w-80 flex-shrink-0 flex-col rounded-lg border-2"
               style={{
                 backgroundColor: isDark ? darkenColor(statusColor, 0.75) : lightenColor(statusColor, 0.90),
                 borderColor: isDark ? darkenColor(statusColor, 0.60) : lightenColor(statusColor, 0.70)
@@ -543,7 +543,7 @@ export default function ClientKanbanBoard({
               </div>
 
               {/* Tasks */}
-              <div className="px-2 pb-2 space-y-board-card max-h-[calc(100vh-400px)] overflow-y-auto">
+              <div className="px-2 pb-2 space-y-board-card min-h-0 flex-1 overflow-y-auto">
                 {statusTasks.length === 0 ? (
                   <div className="text-center py-empty text-xs text-[rgb(var(--color-text-400))]">
                     {t('tasks.noTasks', 'No tasks to display')}

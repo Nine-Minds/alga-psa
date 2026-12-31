@@ -25,7 +25,7 @@ vi.mock('./inspector/DesignerSchemaInspector', () => ({
 
 import { DesignerShell } from './DesignerShell';
 
-const VIEWPORT_HEIGHT = 'h-[calc(100vh-24.75rem)]';
+const UNMEASURED_HEIGHT = 'h-[480px]';
 
 function shellRoot(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement;
@@ -40,11 +40,10 @@ describe('DesignerShell focus mode sizing', () => {
     useInvoiceDesignerStore.getState().resetWorkspace();
   });
 
-  it('keeps its viewport height budget with no surface above it', () => {
+  it('has a fixed height until a host gives it one', () => {
     const { container } = render(<DesignerShell />);
 
-    expect(shellRoot(container).className).toContain(VIEWPORT_HEIGHT);
-    expect(shellRoot(container).className).toContain('min-h-[480px]');
+    expect(shellRoot(container).className).toContain(UNMEASURED_HEIGHT);
   });
 
   it('is sized exactly the same inside an unfocused surface', () => {
@@ -69,11 +68,10 @@ describe('DesignerShell focus mode sizing', () => {
     const root = shellRoot(container);
     expect(root.className).toContain('flex-1');
     expect(root.className).toContain('min-h-0');
-    expect(root.className).not.toContain(VIEWPORT_HEIGHT);
-    expect(root.className).not.toContain('min-h-[480px]');
+    expect(root.className).not.toContain(UNMEASURED_HEIGHT);
   });
 
-  it('fills its parent inside a focused surface, with no viewport height and no minimum', () => {
+  it('fills its parent inside a focused surface, with no height of its own', () => {
     const { container } = render(
       <DesignerFocusSurface id="designer-focus-surface" focused onFocusedChange={() => undefined}>
         <DesignerShell />
@@ -83,8 +81,7 @@ describe('DesignerShell focus mode sizing', () => {
     const root = shellRoot(container.querySelector('#designer-focus-surface') as HTMLElement);
     expect(root.className).toContain('flex-1');
     expect(root.className).toContain('min-h-0');
-    expect(root.className).not.toContain(VIEWPORT_HEIGHT);
-    expect(root.className).not.toContain('min-h-[480px]');
+    expect(root.className).not.toContain(UNMEASURED_HEIGHT);
   });
 });
 
