@@ -141,7 +141,7 @@ export function registerTaxProviderRoutes(
     },
     {
       method: 'get', path: '/api/v1/clients/{id}/tax-provider', tags: ['Clients'], response: ClientProvider,
-      summary: 'Get client tax provider', description: 'The client\'s own choice and the provider that applies to its new invoices.',
+      summary: 'Get client tax provider', description: 'The client\'s own choice, and the provider that follows from the provider settings (effective). It does not take the invoice\'s tax source into account. An external tax source takes precedence on new invoices: for a client with external tax this can report avalara while a new invoice with that tax source gets no provider.',
       permissions: 'billing:read', rbac: ['billing', 'read'], request: { params: ClientParams },
     },
     {

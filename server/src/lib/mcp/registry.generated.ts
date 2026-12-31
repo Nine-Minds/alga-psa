@@ -44170,7 +44170,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/tax-provider",
     "displayName": "Get client tax provider",
     "summary": "Get client tax provider",
-    "description": "The client's own choice and the provider that applies to its new invoices. Requires billing:read and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "description": "The client's own choice, and the provider that follows from the provider settings (effective). It does not take the invoice's tax source into account. An external tax source takes precedence on new invoices: for a client with external tax this can report avalara while a new invoice with that tax source gets no provider. Requires billing:read and the tax-provider-engine feature; answers 404 while the feature is off.",
     "tags": [
       "Clients"
     ],
