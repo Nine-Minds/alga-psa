@@ -151,7 +151,7 @@ export function ExternalLinkFields({
 
   return (
     <>
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor={`${id}-system`}>{t('externalLinks.fields.system', 'System')}</Label>
         <CustomSelect
           id={`${id}-system`}
@@ -168,7 +168,7 @@ export function ExternalLinkFields({
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor={`${id}-external-id`}>{t('externalLinks.fields.externalId', 'External ID')}</Label>
         <Input
           id={`${id}-external-id`}
@@ -180,7 +180,7 @@ export function ExternalLinkFields({
       </div>
 
       {realmField ? (
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor={`${id}-realm`}>{realmField.label}</Label>
           <Input
             id={`${id}-realm`}
@@ -194,7 +194,7 @@ export function ExternalLinkFields({
         </div>
       ) : null}
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <Label htmlFor={`${id}-url`}>{t('externalLinks.fields.url', 'URL')}</Label>
         <Input
           id={`${id}-url`}
@@ -221,7 +221,7 @@ export function ExternalLinkFields({
       </div>
 
       {showTitle ? (
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor={`${id}-title`}>{t('externalLinks.fields.title', 'Title')}</Label>
           <Input
             id={`${id}-title`}
