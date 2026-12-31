@@ -214,8 +214,8 @@ beforeAll(async () => {
   narrowedUser = await principal(narrowedId);
 
   const base = { board_id: fixture.boardId, status_id: fixture.openStatusId, priority_id: fixture.priorityId };
-  ticketOwn = (await new TicketService().create({ title: 'ALP own', client_id: fixture.clientId, contact_name_id: fixture.contactId, ...base } as any, restContext(mspUser))).ticket_id;
-  ticketOther = (await new TicketService().create({ title: 'ALP other', client_id: otherClientId, ...base } as any, restContext(mspUser))).ticket_id;
+  ticketOwn = (await new TicketService().create({ title: 'ALP own', client_id: fixture.clientId, contact_name_id: fixture.contactId, ...base } as any, restContext(mspUser))).ticket_id!;
+  ticketOther = (await new TicketService().create({ title: 'ALP other', client_id: otherClientId, ...base } as any, restContext(mspUser))).ticket_id!;
 }, HOOK_TIMEOUT);
 
 afterAll(async () => {
@@ -358,7 +358,7 @@ describe('workflow action tickets.link_entities for an asset', () => {
   };
 
   it('links a same-client asset', async () => {
-    const ticketId = (await new TicketService().create({ title: 'ALP wf ok', ...ticketBase() } as any, restContext(mspUser))).ticket_id;
+    const ticketId = (await new TicketService().create({ title: 'ALP wf ok', ...ticketBase() } as any, restContext(mspUser))).ticket_id!;
     expect(await link(linker, ticketId, ownAsset)).toMatchObject({ ok: true });
     expect(await assetLinks(ticketId, ownAsset)).toBe(1);
   }, HOOK_TIMEOUT);
@@ -370,7 +370,7 @@ describe('workflow action tickets.link_entities for an asset', () => {
   }, HOOK_TIMEOUT);
 
   it('answers an asset the actor cannot read as not found', async () => {
-    const ticketId = (await new TicketService().create({ title: 'ALP wf hidden', ...ticketBase() } as any, restContext(mspUser))).ticket_id;
+    const ticketId = (await new TicketService().create({ title: 'ALP wf hidden', ...ticketBase() } as any, restContext(mspUser))).ticket_id!;
     const outcome = await link(narrowedUser, ticketId, ownAsset);
     expect(outcome).toMatchObject({ ok: false, code: 'NOT_FOUND', message: 'Asset not found' });
     expect(await assetLinks(ticketId, ownAsset)).toBe(0);
@@ -382,7 +382,7 @@ describe('createAssetAssociation for a ticket', () => {
     as(user, () => createAssetAssociation({ asset_id: assetId, entity_id: ticketId, entity_type: 'ticket', relationship_type: 'affected' } as any));
 
   it('links a same-client asset', async () => {
-    const ticketId = (await new TicketService().create({ title: 'ALP assoc ok', ...ticketBase() } as any, restContext(mspUser))).ticket_id;
+    const ticketId = (await new TicketService().create({ title: 'ALP assoc ok', ...ticketBase() } as any, restContext(mspUser))).ticket_id!;
     const result: any = await associate(linker, ticketId, ownAsset);
     expect(result?.asset_id, JSON.stringify(result)).toBe(ownAsset);
     expect(await assetLinks(ticketId, ownAsset)).toBe(1);
@@ -395,7 +395,7 @@ describe('createAssetAssociation for a ticket', () => {
   }, HOOK_TIMEOUT);
 
   it('answers an asset the actor cannot read as not found', async () => {
-    const ticketId = (await new TicketService().create({ title: 'ALP assoc hidden', ...ticketBase() } as any, restContext(mspUser))).ticket_id;
+    const ticketId = (await new TicketService().create({ title: 'ALP assoc hidden', ...ticketBase() } as any, restContext(mspUser))).ticket_id!;
     const result: any = await associate(narrowedUser, ticketId, ownAsset);
     expect(JSON.stringify(result)).toMatch(/not found/i);
     expect(await assetLinks(ticketId, ownAsset)).toBe(0);

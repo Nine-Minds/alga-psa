@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StripeCustomerImport from '@ee/components/settings/billing/StripeCustomerImport';
 import type { AlgaState, MatchOutcome, RowPlan, RowTarget, StripeCustomerSnapshot } from '@ee/lib/payments/stripeImportClassifier';
-import { fillFromFile, indexBillingEmailGaps, initialOrder, missingBillingEmail } from '@ee/components/settings/billing/stripeImportReviewModel';
-import type { BillingEmailGaps } from '@ee/lib/payments/StripeCustomerImportService';
+import type { BillingEmailGaps, ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
+import { fillFromFile, importOutcome, indexBillingEmailGaps, initialOrder, missingBillingEmail } from '@ee/components/settings/billing/stripeImportReviewModel';
 
 const mocks = vi.hoisted(() => ({
   getStripeImportReviewAction: vi.fn(),
@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@ee/lib/actions/stripe-import-actions', () => mocks);
+
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
+vi.mock('react-hot-toast', () => ({ default: toast }));
 
 // Radix selects and the searching client picker are stood in for by native selects.
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
@@ -257,9 +260,81 @@ describe('StripeCustomerImport review list', () => {
     expect(report).toContain('Globex → Globex / Main');
     expect(report).toContain('Consent store offline');
     expect(report).toContain('Nobody: Not imported');
+    // Auto-pay was asked for and failed; the unsent customer is not counted.
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(el('stripe-import-summary').textContent).toContain('No customers were imported. Failed: 1.');
     // The list is still there to carry on with.
     await waitFor(() => expect(el('stripe-import-mode-cus_other').disabled).toBe(false));
     set('stripe-import-mode-cus_other', 'link');
+  });
+});
+
+describe('StripeCustomerImport summary after import', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(cleanup);
+
+  const result = (id: string, rowStatusValue: ImportRowResult['status'], extra: Partial<ImportRowResult> = {}): ImportRowResult => ({
+    rowId: id, customerId: id, status: rowStatusValue, methodsImported: 0, enrollment: 'not-requested',
+    customerName: null, clientName: null, profileName: null, ...extra,
+  });
+
+  async function importTwo(results: ImportRowResult[]) {
+    serve([customer('cus_a', 'First'), customer('cus_b', 'Second')], {
+      cus_a: { kind: 'match', matchedBy: 'name', clientId: 'client-globex', billingProfileId: 'prof-globex' },
+      cus_b: { kind: 'match', matchedBy: 'name', clientId: 'client-acme', billingProfileId: 'prof-hq' },
+    });
+    mocks.executeStripeImportAction.mockResolvedValue({ success: true, data: { results, alga: ALGA } });
+    await open();
+    fireEvent.click(button('stripe-import-execute'));
+    await waitFor(() => expect(el('stripe-import-results')).not.toBeNull());
+    return el('stripe-import-results').closest<HTMLElement>('[role="alert"]')!;
+  }
+
+  it('reports success as before when every customer succeeded', async () => {
+    const alert = await importTwo([result('cus_a', 'imported'), result('cus_b', 'unchanged')]);
+    expect(toast.success).toHaveBeenCalledWith('Import finished');
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(el('stripe-import-summary')).toBeNull();
+    expect(alert.className).not.toMatch(/border-(warning|destructive)/);
+  });
+
+  it('warns with both counts when some customers failed', async () => {
+    const alert = await importTwo([result('cus_a', 'imported'), result('cus_b', 'failed', { error: 'Card store offline' })]);
+    const message = 'Import finished with failures. Succeeded: 1. Failed: 1.';
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(message, { icon: '⚠️' });
+    expect(el('stripe-import-summary').textContent).toBe(message);
+    expect(alert.className).toContain('border-warning');
+    expect(el('stripe-import-results').textContent).toContain('Card store offline');
+  });
+
+  it('says nothing was imported when every customer failed', async () => {
+    const alert = await importTwo([result('cus_a', 'failed'), result('cus_b', 'changed')]);
+    const message = 'Import failed. No customers were imported. Failed: 2.';
+    expect(toast.error).toHaveBeenCalledWith(message);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(el('stripe-import-summary').textContent).toBe(message);
+    expect(alert.className).toContain('border-destructive');
+    // Customers are still read again after a failed import.
+    await waitFor(() => expect(mocks.readStripeImportCustomersAction).toHaveBeenCalledTimes(2));
+  });
+
+  it.each<[string, ImportRowResult[], ReturnType<typeof importOutcome>]>([
+    ['nothing sent', [], { kind: 'succeeded', succeeded: 0, failed: 0 }],
+    ['imported', [result('a', 'imported')], { kind: 'succeeded', succeeded: 1, failed: 0 }],
+    ['unchanged', [result('a', 'unchanged')], { kind: 'succeeded', succeeded: 1, failed: 0 }],
+    ['enrolled', [result('a', 'imported', { enrollment: 'enrolled' })], { kind: 'succeeded', succeeded: 1, failed: 0 }],
+    ['already enrolled', [result('a', 'unchanged', { enrollment: 'already-enrolled' })], { kind: 'succeeded', succeeded: 1, failed: 0 }],
+    ['failed', [result('a', 'failed')], { kind: 'none', succeeded: 0, failed: 1 }],
+    ['changed', [result('a', 'changed')], { kind: 'none', succeeded: 0, failed: 1 }],
+    ['skipped', [result('a', 'skipped')], { kind: 'none', succeeded: 0, failed: 1 }],
+    ['imported, enrollment failed', [result('a', 'imported', { enrollment: 'failed' })], { kind: 'partial', succeeded: 0, failed: 1 }],
+    ['imported, not eligible', [result('a', 'imported', { enrollment: 'not-eligible' })], { kind: 'partial', succeeded: 0, failed: 1 }],
+    ['unchanged, enrollment failed', [result('a', 'unchanged', { enrollment: 'failed' })], { kind: 'none', succeeded: 0, failed: 1 }],
+    ['one of each', [result('a', 'unchanged'), result('b', 'failed')], { kind: 'partial', succeeded: 1, failed: 1 }],
+  ])('counts %s', (_name, results, expected) => {
+    expect(importOutcome(results)).toEqual(expected);
   });
 });
 
