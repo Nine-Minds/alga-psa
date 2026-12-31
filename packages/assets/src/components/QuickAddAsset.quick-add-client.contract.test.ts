@@ -17,6 +17,6 @@ describe('quick add asset client creation wiring contract', () => {
     expect(source).toContain('open: isQuickAddClientOpen,');
     expect(source).toContain('onOpenChange: setIsQuickAddClientOpen,');
     expect(source).toContain('setSelectedClientId(newClient.client_id);');
-    expect(source).toContain('clearErrorIfSubmitted();');
+    expect(source).toMatch(/setSelectedClientId\(newClient\.client_id\);\s*setError\(null\);/);
   });
 });

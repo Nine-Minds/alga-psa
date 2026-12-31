@@ -411,7 +411,7 @@ describe('AssetForm custom asset types', () => {
     await user.clear(accountInput);
     await user.click(screen.getByRole('button', { name: 'common:actions.saveChanges' }));
     expect(mockUpdateAsset).not.toHaveBeenCalled();
-    expect(document.getElementById('asset-edit-field-account_name-error')?.textContent).toBe(
+    expect(document.getElementById('asset-edit-field-account_name-container')?.textContent).toContain(
       'Account Name is required'
     );
     expect(mockToastError).toHaveBeenCalled();
@@ -445,7 +445,7 @@ describe('AssetForm custom asset types', () => {
     const [, payload] = mockUpdateAsset.mock.calls[0];
     expect(payload.name).toBe('Renamed cloud account');
     expect(payload.attributes).toEqual({ seats: 12 });
-    expect(document.getElementById('asset-edit-field-account_name-error')).toBeNull();
+    expect(screen.queryByText('Account Name is required')).toBeNull();
   });
 
   it('T312: built-in regression — workstation extension panel renders and submits unchanged, no attributes', async () => {

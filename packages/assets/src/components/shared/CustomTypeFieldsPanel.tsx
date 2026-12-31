@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { AssetTypeField } from '@alga-psa/types';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -32,15 +33,12 @@ export function CustomTypeFieldsPanel({
   const renderControl = (field: AssetTypeField) => {
     const fieldId = `${idPrefix}-field-${field.key}`;
     const value = values[field.key];
-    const error = errors[field.key];
-    const errorClass = error ? 'border-red-500' : '';
 
     switch (field.kind) {
       case 'number':
         return (
           <NumericInput
             id={fieldId}
-            className={`mt-1 ${errorClass}`}
             disabled={disabled}
             maxDecimals={20}
             value={typeof value === 'number' ? value : undefined}
@@ -65,7 +63,6 @@ export function CustomTypeFieldsPanel({
             options={(field.options ?? []).map((option) => ({ value: option, label: option }))}
             value={typeof value === 'string' ? value : ''}
             onValueChange={(next) => onChange(field.key, next)}
-            className={`mt-1 ${errorClass}`}
             disabled={disabled}
           />
         );
@@ -76,7 +73,6 @@ export function CustomTypeFieldsPanel({
             type="url"
             value={typeof value === 'string' ? value : ''}
             onChange={(e) => onChange(field.key, e.target.value)}
-            className={`mt-1 ${errorClass}`}
             disabled={disabled}
           />
         );
@@ -87,7 +83,6 @@ export function CustomTypeFieldsPanel({
             id={fieldId}
             value={typeof value === 'string' ? value : ''}
             onChange={(e) => onChange(field.key, e.target.value)}
-            className={`mt-1 ${errorClass}`}
             disabled={disabled}
           />
         );
@@ -100,31 +95,23 @@ export function CustomTypeFieldsPanel({
         const fieldId = `${idPrefix}-field-${field.key}`;
         const error = errors[field.key];
 
-        if (field.kind === 'boolean') {
-          return (
-            <div key={field.key} id={`${fieldId}-container`} className="flex items-center">
-              <Checkbox
-                id={fieldId}
-                label={field.required ? `${field.label} *` : field.label}
-                checked={Boolean(values[field.key])}
-                onChange={(e) => onChange(field.key, (e.target as HTMLInputElement).checked)}
-                disabled={disabled}
-              />
-            </div>
-          );
-        }
-
         return (
           <div key={field.key} id={`${fieldId}-container`}>
-            <label htmlFor={fieldId} className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-              {field.required ? `${field.label} *` : field.label}
-            </label>
-            {renderControl(field)}
-            {error && (
-              <p id={`${fieldId}-error`} className="mt-1 text-sm text-red-600">
-                {error}
-              </p>
-            )}
+            <FormField
+              label={field.label}
+              required={field.required}
+              layout={field.kind === 'boolean' ? 'inline' : 'stacked'}
+              error={error}
+            >
+              {field.kind === 'boolean' ? (
+                <Checkbox
+                  id={fieldId}
+                  checked={Boolean(values[field.key])}
+                  onChange={(event) => onChange(field.key, event.target.checked)}
+                  disabled={disabled}
+                />
+              ) : renderControl(field)}
+            </FormField>
           </div>
         );
       })}

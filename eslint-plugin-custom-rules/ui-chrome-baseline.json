@@ -857,7 +857,7 @@
     "ui-raw-button": 10
   },
   "packages/assets/src/components/QuickAddAsset.tsx": {
-    "ui-overlay-spacing": 5
+    "ui-overlay-spacing": 3
   },
   "packages/assets/src/components/RemoteAccessButton.tsx": {
     "ui-page-spacing": 11
@@ -999,11 +999,6 @@
   },
   "packages/assets/src/components/shared/CopyableField.tsx": {
     "ui-page-spacing": 2
-  },
-  "packages/assets/src/components/shared/CustomTypeFieldsPanel.tsx": {
-    "ui-error-text": 1,
-    "ui-page-spacing": 5,
-    "ui-raw-label": 1
   },
   "packages/assets/src/components/shared/StatusBadge.tsx": {
     "ui-page-spacing": 7

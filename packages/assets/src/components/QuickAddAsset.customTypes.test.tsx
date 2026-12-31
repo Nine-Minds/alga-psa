@@ -144,30 +144,10 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   ),
 }));
 
-vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ id, label, checked, onChange }: any) => (
-    <label>
-      <input
-        type="checkbox"
-        id={id}
-        aria-label={typeof label === 'string' ? label : id}
-        checked={Boolean(checked)}
-        onChange={onChange}
-      />
-      {label}
-    </label>
-  ),
-}));
-
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({
   DatePicker: ({ id, value }: any) => (
     <input id={id} aria-label={id} readOnly value={value ? value.toISOString() : ''} />
   ),
-}));
-
-vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: any) => <div role="alert">{children}</div>,
-  AlertDescription: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
@@ -219,7 +199,7 @@ async function renderQuickAdd(automaticTag = false) {
   render(<QuickAddAsset clientId={CLIENT_ID} onAssetAdded={vi.fn()} defaultOpen />);
   const typeSelect = (await screen.findByLabelText('asset-type-select')) as HTMLSelectElement;
   await waitFor(() => expect(mockGetAssetTypes).toHaveBeenCalled());
-  if (!automaticTag) await userEvent.click(screen.getByRole('checkbox', { name: 'quick-add-asset-auto-tag' }));
+  if (!automaticTag) await userEvent.click(screen.getByRole('checkbox', { name: 'Assign automatically' }));
   return { typeSelect };
 }
 
@@ -329,8 +309,12 @@ describe('QuickAddAsset custom asset types', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(mockCreateAsset).not.toHaveBeenCalled();
     expect(
-      document.getElementById('quick-add-asset-field-account_name-error')?.textContent
-    ).toBe('Account Name is required');
+      document.getElementById('quick-add-asset-field-account_name-container')?.textContent
+    ).toContain('Account Name is required');
+
+    const errorLink = screen.getByRole('button', { name: 'Account Name' });
+    await user.click(errorLink);
+    expect(document.activeElement).toBe(accountInput);
 
     // Fill the schema fields and submit.
     await user.type(accountInput, 'Acme Prod');

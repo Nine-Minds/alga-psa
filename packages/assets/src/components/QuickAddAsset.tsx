@@ -95,10 +95,8 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
   const { renderQuickAddClient } = useQuickAddClient();
   const [open, setOpen] = useState(defaultOpen);
   const [error, setError] = useState<string | null>(null);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(clientId || null);
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [automaticTag, setAutomaticTag] = useState(true);
   const [tagPreview, setTagPreview] = useState<string | null>(null);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
@@ -108,7 +106,6 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
   const [locationsLoading, setLocationsLoading] = useState(false);
   const [clientContacts, setClientContacts] = useState<IContact[]>([]);
   const [contactsLoading, setContactsLoading] = useState(false);
-  const [attributeErrors, setAttributeErrors] = useState<Record<string, string>>({});
   const [vendors, setVendors] = useState<Array<{ vendor_id: string; vendor_name: string }>>([]);
   const [tenantOwnClient, setTenantOwnClient] = useState<{ client_id: string; client_name: string } | null>(null);
   const [tenantOwnClientLoading, setTenantOwnClientLoading] = useState(false);
@@ -349,18 +346,10 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     }));
   };
 
-  const validateForm = () => {
-    const validationErrors: string[] = [];
-    if (isMspOwned && tenantOwnClientError) {
-      validationErrors.push(tenantOwnClientError);
-    } else if (!effectiveClientId) {
-      validationErrors.push(t('quickAddAsset.validation.client', { defaultValue: 'Client' }));
-    }
-    if (!formData.name.trim()) validationErrors.push(t('quickAddAsset.validation.assetName', { defaultValue: 'Asset name' }));
-    if (!automaticTag && !formData.asset_tag.trim()) validationErrors.push(t('quickAddAsset.validation.assetTag', { defaultValue: 'Asset tag' }));
-    if (!formData.asset_type) validationErrors.push(t('quickAddAsset.validation.assetType', { defaultValue: 'Asset type' }));
-    return validationErrors;
-  };
+  const attributeErrors = Object.fromEntries(
+    validateAttributesAgainstSchema(customTypeFields, formData.attributes, { requireAll: true })
+      .map((issue) => [issue.key, issue.message])
+  );
 
   const handleOwnershipChange = (nextOwnership: 'client' | 'msp') => {
     if (nextOwnership === formData.ownership) return;
@@ -374,33 +363,10 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     if (nextOwnership === 'client') {
       setTenantOwnClientError(null);
     }
-    clearErrorIfSubmitted();
+    setError(null);
   };
 
-  const clearErrorIfSubmitted = () => {
-    if (hasAttemptedSubmit) {
-      setError(null);
-      setValidationErrors([]);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setHasAttemptedSubmit(true);
-
-    // F309: required enforcement for custom-type schema fields.
-    const attributeIssues = customTypeFields.length > 0
-      ? validateAttributesAgainstSchema(customTypeFields, formData.attributes, { requireAll: true })
-      : [];
-    setAttributeErrors(Object.fromEntries(attributeIssues.map((issue) => [issue.key, issue.message])));
-
-    const missingFields = [...validateForm(), ...attributeIssues.map((issue) => issue.message)];
-    setValidationErrors(missingFields);
-    if (missingFields.length > 0) {
-      setError(null);
-      return;
-    }
-
+  const handleSubmit = async () => {
     setIsSubmitting(true);
     setError(null);
 
@@ -535,13 +501,11 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         printer: { model: '' },
         attributes: {}
       });
-      setAttributeErrors({});
       setAutomaticTag(true);
       if (!clientId) {
         setSelectedClientId(null);
       }
       setTenantOwnClientError(null);
-      setHasAttemptedSubmit(false);
     } catch (error) {
       console.error('Error creating asset:', error);
       setError(error instanceof Error
@@ -568,12 +532,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               ...prev,
               attributes: { ...prev.attributes, [key]: value }
             }));
-            setAttributeErrors(prev => {
-              if (!(key in prev)) return prev;
-              const { [key]: _removed, ...rest } = prev;
-              return rest;
-            });
-            clearErrorIfSubmitted();
+            setError(null);
           }}
           idPrefix="quick-add-asset"
         />
@@ -587,32 +546,32 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             <div {...withDataAutomationId({ id: 'workstation-os-type-container' })}>
               <FormField label={t('quickAddAsset.fields.osType', { defaultValue: 'OS type' })}>
                 <AssetSpecSelect
-                {...withDataAutomationId({ id: 'workstation-os-type-input' })}
-                optionGroup="os"
-                value={formData.workstation.os_type}
-                onValueChange={(value) => setFormData(prev => ({
-                  ...prev,
-                  workstation: { ...prev.workstation, os_type: value }
-                }))}
-                placeholder={t('quickAddAsset.placeholders.workstationOsType', {
-                  defaultValue: 'e.g., Windows, macOS, Linux'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'workstation-os-type-input' })}
+                  optionGroup="os"
+                  value={formData.workstation.os_type}
+                  onValueChange={(value) => setFormData(prev => ({
+                    ...prev,
+                    workstation: { ...prev.workstation, os_type: value }
+                  }))}
+                  placeholder={t('quickAddAsset.placeholders.workstationOsType', {
+                    defaultValue: 'e.g., Windows, macOS, Linux'
+                  })}
+                />
               </FormField>
             </div>
             <div {...withDataAutomationId({ id: 'workstation-os-version-container' })}>
               <FormField label={t('quickAddAsset.fields.osVersion', { defaultValue: 'OS version' })}>
                 <Input
-                {...withDataAutomationId({ id: 'workstation-os-version-input' })}
-                value={formData.workstation.os_version}
-                onChange={(e) => setFormData(prev => ({
-                  ...prev,
-                  workstation: { ...prev.workstation, os_version: e.target.value }
-                }))}
-                placeholder={t('quickAddAsset.placeholders.workstationOsVersion', {
-                  defaultValue: 'e.g., 11, Monterey, Ubuntu 22.04'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'workstation-os-version-input' })}
+                  value={formData.workstation.os_version}
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
+                    workstation: { ...prev.workstation, os_version: e.target.value }
+                  }))}
+                  placeholder={t('quickAddAsset.placeholders.workstationOsVersion', {
+                    defaultValue: 'e.g., 11, Monterey, Ubuntu 22.04'
+                  })}
+                />
               </FormField>
             </div>
           </>
@@ -624,32 +583,32 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             <div {...withDataAutomationId({ id: 'network-device-type-container' })}>
               <FormField label={t('quickAddAsset.fields.deviceType', { defaultValue: 'Device type' })}>
                 <AssetSpecSelect
-                {...withDataAutomationId({ id: 'network-device-type-select' })}
-                optionGroup="network"
-                value={formData.network_device.device_type}
-                onValueChange={(value) => setFormData(prev => ({
-                  ...prev,
-                  network_device: { ...prev.network_device, device_type: value as NetworkDeviceType }
-                }))}
-                placeholder={t('quickAddAsset.placeholders.selectDeviceType', {
-                  defaultValue: 'Select device type'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'network-device-type-select' })}
+                  optionGroup="network"
+                  value={formData.network_device.device_type}
+                  onValueChange={(value) => setFormData(prev => ({
+                    ...prev,
+                    network_device: { ...prev.network_device, device_type: value as NetworkDeviceType }
+                  }))}
+                  placeholder={t('quickAddAsset.placeholders.selectDeviceType', {
+                    defaultValue: 'Select device type'
+                  })}
+                />
               </FormField>
             </div>
             <div {...withDataAutomationId({ id: 'network-device-ip-container' })}>
               <FormField label={t('quickAddAsset.fields.managementIp', { defaultValue: 'Management IP' })}>
                 <Input
-                {...withDataAutomationId({ id: 'network-device-ip-input' })}
-                value={formData.network_device.management_ip}
-                onChange={(e) => setFormData(prev => ({
-                  ...prev,
-                  network_device: { ...prev.network_device, management_ip: e.target.value }
-                }))}
-                placeholder={t('quickAddAsset.placeholders.managementIp', {
-                  defaultValue: 'e.g., 192.168.1.1'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'network-device-ip-input' })}
+                  value={formData.network_device.management_ip}
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
+                    network_device: { ...prev.network_device, management_ip: e.target.value }
+                  }))}
+                  placeholder={t('quickAddAsset.placeholders.managementIp', {
+                    defaultValue: 'e.g., 192.168.1.1'
+                  })}
+                />
               </FormField>
             </div>
           </>
@@ -661,32 +620,32 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             <div {...withDataAutomationId({ id: 'server-os-type-container' })}>
               <FormField label={t('quickAddAsset.fields.osType', { defaultValue: 'OS type' })}>
                 <AssetSpecSelect
-                {...withDataAutomationId({ id: 'server-os-type-input' })}
-                optionGroup="os"
-                value={formData.server.os_type}
-                onValueChange={(value) => setFormData(prev => ({
-                  ...prev,
-                  server: { ...prev.server, os_type: value }
-                }))}
-                placeholder={t('quickAddAsset.placeholders.serverOsType', {
-                  defaultValue: 'e.g., Windows Server, Ubuntu Server'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'server-os-type-input' })}
+                  optionGroup="os"
+                  value={formData.server.os_type}
+                  onValueChange={(value) => setFormData(prev => ({
+                    ...prev,
+                    server: { ...prev.server, os_type: value }
+                  }))}
+                  placeholder={t('quickAddAsset.placeholders.serverOsType', {
+                    defaultValue: 'e.g., Windows Server, Ubuntu Server'
+                  })}
+                />
               </FormField>
             </div>
             <div {...withDataAutomationId({ id: 'server-os-version-container' })}>
               <FormField label={t('quickAddAsset.fields.osVersion', { defaultValue: 'OS version' })}>
                 <Input
-                {...withDataAutomationId({ id: 'server-os-version-input' })}
-                value={formData.server.os_version}
-                onChange={(e) => setFormData(prev => ({
-                  ...prev,
-                  server: { ...prev.server, os_version: e.target.value }
-                }))}
-                placeholder={t('quickAddAsset.placeholders.serverOsVersion', {
-                  defaultValue: 'e.g., 2022, 22.04 LTS'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'server-os-version-input' })}
+                  value={formData.server.os_version}
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
+                    server: { ...prev.server, os_version: e.target.value }
+                  }))}
+                  placeholder={t('quickAddAsset.placeholders.serverOsVersion', {
+                    defaultValue: 'e.g., 2022, 22.04 LTS'
+                  })}
+                />
               </FormField>
             </div>
           </>
@@ -698,32 +657,32 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             <div {...withDataAutomationId({ id: 'mobile-device-os-type-container' })}>
               <FormField label={t('quickAddAsset.fields.osType', { defaultValue: 'OS type' })}>
                 <AssetSpecSelect
-                {...withDataAutomationId({ id: 'mobile-device-os-type-select' })}
-                optionGroup="mobileOs"
-                value={formData.mobile_device.os_type}
-                onValueChange={(value) => setFormData(prev => ({
-                  ...prev,
-                  mobile_device: { ...prev.mobile_device, os_type: value }
-                }))}
-                placeholder={t('quickAddAsset.placeholders.selectOsType', {
-                  defaultValue: 'Select OS type'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'mobile-device-os-type-select' })}
+                  optionGroup="mobileOs"
+                  value={formData.mobile_device.os_type}
+                  onValueChange={(value) => setFormData(prev => ({
+                    ...prev,
+                    mobile_device: { ...prev.mobile_device, os_type: value }
+                  }))}
+                  placeholder={t('quickAddAsset.placeholders.selectOsType', {
+                    defaultValue: 'Select OS type'
+                  })}
+                />
               </FormField>
             </div>
             <div {...withDataAutomationId({ id: 'mobile-device-model-container' })}>
               <FormField label={t('quickAddAsset.fields.model', { defaultValue: 'Model' })}>
                 <Input
-                {...withDataAutomationId({ id: 'mobile-device-model-input' })}
-                value={formData.mobile_device.model}
-                onChange={(e) => setFormData(prev => ({
-                  ...prev,
-                  mobile_device: { ...prev.mobile_device, model: e.target.value }
-                }))}
-                placeholder={t('quickAddAsset.placeholders.mobileModel', {
-                  defaultValue: 'e.g., iPhone 14 Pro, Galaxy S23'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'mobile-device-model-input' })}
+                  value={formData.mobile_device.model}
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
+                    mobile_device: { ...prev.mobile_device, model: e.target.value }
+                  }))}
+                  placeholder={t('quickAddAsset.placeholders.mobileModel', {
+                    defaultValue: 'e.g., iPhone 14 Pro, Galaxy S23'
+                  })}
+                />
               </FormField>
             </div>
           </>
@@ -734,16 +693,16 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           <div {...withDataAutomationId({ id: 'printer-model-container' })}>
             <FormField label={t('quickAddAsset.fields.model', { defaultValue: 'Model' })}>
               <Input
-              {...withDataAutomationId({ id: 'printer-model-input' })}
-              value={formData.printer.model}
-              onChange={(e) => setFormData(prev => ({
-                ...prev,
-                printer: { ...prev.printer, model: e.target.value }
-              }))}
-              placeholder={t('quickAddAsset.placeholders.printerModel', {
-                defaultValue: 'e.g., HP LaserJet Pro M404n'
-              })}
-            />
+                {...withDataAutomationId({ id: 'printer-model-input' })}
+                value={formData.printer.model}
+                onChange={(e) => setFormData(prev => ({
+                  ...prev,
+                  printer: { ...prev.printer, model: e.target.value }
+                }))}
+                placeholder={t('quickAddAsset.placeholders.printerModel', {
+                  defaultValue: 'e.g., HP LaserJet Pro M404n'
+                })}
+              />
             </FormField>
           </div>
         );
@@ -781,28 +740,27 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         footer={quickAddAssetFooter}
       >
         <DialogContent>
-          <Form id="quick-add-asset-form" onSubmit={handleSubmit}
-            error={error || (hasAttemptedSubmit && validationErrors.join(' '))}>
+          <Form id="quick-add-asset-form" onSubmit={handleSubmit} error={error}>
             {isMspOwned ? (
               <div>
                 <FormField label={t('quickAddAsset.fields.clientRequired', { defaultValue: 'Client' })} required
                   error={tenantOwnClientError || (!effectiveClientId ? t('common:form.missing.selectClient') : null)}>
                   <ClientPicker
-                  {...withDataAutomationId({ id: 'client-picker' })}
-                  selectedClientId={tenantOwnClient?.client_id ?? null}
-                  knownClients={
-                    tenantOwnClient
-                      ? [{ client_id: tenantOwnClient.client_id, client_name: tenantOwnClient.client_name }]
-                      : undefined
-                  }
-                  onSelect={() => undefined}
-                  placeholder={
-                    tenantOwnClientLoading
-                      ? t('assetForm.placeholders.loadingOwnCompany', { defaultValue: 'Loading your company…' })
-                      : t('assetForm.placeholders.selectClient', { defaultValue: 'Select client' })
-                  }
-                  disabled={true}
-                />
+                    {...withDataAutomationId({ id: 'client-picker' })}
+                    selectedClientId={tenantOwnClient?.client_id ?? null}
+                    knownClients={
+                      tenantOwnClient
+                        ? [{ client_id: tenantOwnClient.client_id, client_name: tenantOwnClient.client_name }]
+                        : undefined
+                    }
+                    onSelect={() => undefined}
+                    placeholder={
+                      tenantOwnClientLoading
+                        ? t('assetForm.placeholders.loadingOwnCompany', { defaultValue: 'Loading your company…' })
+                        : t('assetForm.placeholders.selectClient', { defaultValue: 'Select client' })
+                    }
+                    disabled={true}
+                  />
                 </FormField>
                 {tenantOwnClientError ? (
                   <Alert id="quick-add-asset-msp-client-error" variant="destructive" className="mt-2" role="alert">
@@ -831,7 +789,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
                     onSelect={(id) => {
                       setSelectedClientId(id);
                       setFormData(prev => ({ ...prev, location_id: null, contact_name_id: null, location: '' }));
-                      clearErrorIfSubmitted();
+                      setError(null);
                     }}
                     filterState={clientFilterState}
                     onFilterStateChange={setClientFilterState}
@@ -846,17 +804,17 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             <div {...withDataAutomationId({ id: 'asset-location-container' })}>
               <FormField label={t('quickAddAsset.fields.location', { defaultValue: 'Location' })}>
                 <CustomSelect
-                {...withDataAutomationId({ id: 'asset-location-select' })}
-                options={locationOptions}
-                value={formData.location_id ?? 'custom'}
-                onValueChange={handleLocationSelect}
-                placeholder={effectiveClientId
-                  ? (locationsLoading
-                    ? t('quickAddAsset.placeholders.loadingLocations', { defaultValue: 'Loading locations...' })
-                    : t('quickAddAsset.placeholders.selectLocation', { defaultValue: 'Select location' }))
-                  : t('quickAddAsset.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })}
-                disabled={!effectiveClientId || locationsLoading}
-              />
+                  {...withDataAutomationId({ id: 'asset-location-select' })}
+                  options={locationOptions}
+                  value={formData.location_id ?? 'custom'}
+                  onValueChange={handleLocationSelect}
+                  placeholder={effectiveClientId
+                    ? (locationsLoading
+                      ? t('quickAddAsset.placeholders.loadingLocations', { defaultValue: 'Loading locations...' })
+                      : t('quickAddAsset.placeholders.selectLocation', { defaultValue: 'Select location' }))
+                    : t('quickAddAsset.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })}
+                  disabled={!effectiveClientId || locationsLoading}
+                />
               </FormField>
               {effectiveClientId && formData.location_id === null && (
                 <Input
@@ -890,19 +848,19 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               <div {...withDataAutomationId({ id: 'asset-contact-container' })}>
                 <FormField label={t('quickAddAsset.fields.assignedTo', { defaultValue: 'Assigned to' })}>
                   <ContactPicker
-                  id="asset-contact-picker"
-                  contacts={clientContacts}
-                  value={formData.contact_name_id ?? ''}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, contact_name_id: value || null }))}
-                  clientId={effectiveClientId || undefined}
-                  placeholder={effectiveClientId
-                    ? (contactsLoading
-                      ? t('quickAddAsset.placeholders.loadingContacts', { defaultValue: 'Loading contacts...' })
-                      : t('quickAddAsset.placeholders.selectContact', { defaultValue: 'Select contact' }))
-                    : t('quickAddAsset.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })}
-                  disabled={!effectiveClientId || contactsLoading}
-                  buttonWidth="full"
-                />
+                    id="asset-contact-picker"
+                    contacts={clientContacts}
+                    value={formData.contact_name_id ?? ''}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, contact_name_id: value || null }))}
+                    clientId={effectiveClientId || undefined}
+                    placeholder={effectiveClientId
+                      ? (contactsLoading
+                        ? t('quickAddAsset.placeholders.loadingContacts', { defaultValue: 'Loading contacts...' })
+                        : t('quickAddAsset.placeholders.selectContact', { defaultValue: 'Select contact' }))
+                      : t('quickAddAsset.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })}
+                    disabled={!effectiveClientId || contactsLoading}
+                    buttonWidth="full"
+                  />
                 </FormField>
               </div>
             )}
@@ -910,16 +868,16 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             <div {...withDataAutomationId({ id: 'asset-name-container' })}>
               <FormField label={t('quickAddAsset.fields.assetNameRequired', { defaultValue: 'Asset name' })} required error={formData.name.trim() ? null : t('common:form.missing.enterName')}>
                 <Input
-                {...withDataAutomationId({ id: 'asset-name-input' })}
-                value={formData.name}
-                onChange={(e) => {
-                  setFormData(prev => ({ ...prev, name: e.target.value }));
-                  clearErrorIfSubmitted();
-                }}
-                placeholder={t('quickAddAsset.placeholders.assetName', {
-                  defaultValue: 'Enter asset name'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'asset-name-input' })}
+                  value={formData.name}
+                  onChange={(e) => {
+                    setFormData(prev => ({ ...prev, name: e.target.value }));
+                    setError(null);
+                  }}
+                  placeholder={t('quickAddAsset.placeholders.assetName', {
+                    defaultValue: 'Enter asset name'
+                  })}
+                />
               </FormField>
             </div>
 
@@ -929,13 +887,13 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               </FormField>
               <FormField label={t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset tag' })} required={!automaticTag}
                 error={!automaticTag && !formData.asset_tag.trim() ? t('common:form.missing.enterValue') : null}>
-              {automaticTag ? <p className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm" aria-live="polite">
+              {automaticTag ? <p className="text-sm" aria-live="polite">
                 {tagPreview ?? t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })}
                 <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{t('quickAddAsset.fields.previewNotReserved', { defaultValue: 'Preview only; assigned on save' })}</span>
               </p> : <Input
                 {...withDataAutomationId({ id: 'asset-tag-input' })}
                 value={formData.asset_tag}
-                onChange={(e) => { setFormData(prev => ({ ...prev, asset_tag: e.target.value })); clearErrorIfSubmitted(); }}
+                onChange={(e) => { setFormData(prev => ({ ...prev, asset_tag: e.target.value })); setError(null); }}
                 placeholder={t('quickAddAsset.placeholders.assetTag', { defaultValue: 'Enter asset tag' })}
               />}
               </FormField>
@@ -944,120 +902,119 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             <div {...withDataAutomationId({ id: 'asset-type-container' })}>
               <FormField label={t('quickAddAsset.fields.typeRequired', { defaultValue: 'Type' })} required error={formData.asset_type ? null : t('common:form.missing.enterValue')}>
                 <CustomSelect
-                {...withDataAutomationId({ id: 'asset-type-select' })}
-                options={assetTypeOptions}
-                value={formData.asset_type}
-                onValueChange={(value) => {
-                  // D4: keep attributes values across type switches — fields
-                  // not in the new schema simply stop rendering.
-                  setFormData(prev => ({
-                    ...prev,
-                    asset_type: value
-                  }));
-                  setAttributeErrors({});
-                  clearErrorIfSubmitted();
-                }}
-                placeholder={t('quickAddAsset.placeholders.selectType', {
-                  defaultValue: 'Select type'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'asset-type-select' })}
+                  options={assetTypeOptions}
+                  value={formData.asset_type}
+                  onValueChange={(value) => {
+                    // D4: keep attributes values across type switches — fields
+                    // not in the new schema simply stop rendering.
+                    setFormData(prev => ({
+                      ...prev,
+                      asset_type: value
+                    }));
+                    setError(null);
+                  }}
+                  placeholder={t('quickAddAsset.placeholders.selectType', {
+                    defaultValue: 'Select type'
+                  })}
+                />
               </FormField>
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-status-container' })}>
               <FormField label={t('quickAddAsset.fields.status', { defaultValue: 'Status' })}>
                 <CustomSelect
-                {...withDataAutomationId({ id: 'asset-status-select' })}
-                options={statusOptions}
-                value={formData.status}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, status: value }))}
-                placeholder={t('quickAddAsset.placeholders.selectStatus', {
-                  defaultValue: 'Select status'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'asset-status-select' })}
+                  options={statusOptions}
+                  value={formData.status}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, status: value }))}
+                  placeholder={t('quickAddAsset.placeholders.selectStatus', {
+                    defaultValue: 'Select status'
+                  })}
+                />
               </FormField>
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-ownership-container' })}>
               <FormField label={t('quickAddAsset.fields.ownership', { defaultValue: 'Ownership' })}>
                 <CustomSelect
-                {...withDataAutomationId({ id: 'asset-ownership-select' })}
-                options={[
-                  { value: 'client', label: t('assetForm.ownership.client', { defaultValue: 'Client-owned' }) },
-                  { value: 'msp', label: t('assetForm.ownership.msp', { defaultValue: 'MSP-owned' }) },
-                ]}
-                value={formData.ownership}
-                onValueChange={(value) => handleOwnershipChange(value as 'client' | 'msp')}
-              />
+                  {...withDataAutomationId({ id: 'asset-ownership-select' })}
+                  options={[
+                    { value: 'client', label: t('assetForm.ownership.client', { defaultValue: 'Client-owned' }) },
+                    { value: 'msp', label: t('assetForm.ownership.msp', { defaultValue: 'MSP-owned' }) },
+                  ]}
+                  value={formData.ownership}
+                  onValueChange={(value) => handleOwnershipChange(value as 'client' | 'msp')}
+                />
               </FormField>
             </div>
 
             <div {...withDataAutomationId({ id: 'serial-number-container' })}>
               <FormField label={t('quickAddAsset.fields.serialNumber', { defaultValue: 'Serial number' })}>
                 <Input
-                {...withDataAutomationId({ id: 'serial-number-input' })}
-                value={formData.serial_number}
-                onChange={(e) => setFormData(prev => ({ ...prev, serial_number: e.target.value }))}
-                placeholder={t('quickAddAsset.placeholders.serialNumber', {
-                  defaultValue: 'Enter serial number'
-                })}
-              />
+                  {...withDataAutomationId({ id: 'serial-number-input' })}
+                  value={formData.serial_number}
+                  onChange={(e) => setFormData(prev => ({ ...prev, serial_number: e.target.value }))}
+                  placeholder={t('quickAddAsset.placeholders.serialNumber', {
+                    defaultValue: 'Enter serial number'
+                  })}
+                />
               </FormField>
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-manufacturer-container' })}>
               <FormField label={t('quickAddAsset.fields.manufacturer', { defaultValue: 'Manufacturer' })}>
                 <Input
-                id="asset-manufacturer-input"
-                value={formData.manufacturer}
-                onChange={(e) => setFormData(prev => ({ ...prev, manufacturer: e.target.value }))}
-                placeholder={t('quickAddAsset.placeholders.manufacturer', { defaultValue: 'e.g., Lenovo' })}
-              />
+                  id="asset-manufacturer-input"
+                  value={formData.manufacturer}
+                  onChange={(e) => setFormData(prev => ({ ...prev, manufacturer: e.target.value }))}
+                  placeholder={t('quickAddAsset.placeholders.manufacturer', { defaultValue: 'e.g., Lenovo' })}
+                />
               </FormField>
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-model-container' })}>
               <FormField label={t('quickAddAsset.fields.model', { defaultValue: 'Model' })}>
                 <Input
-                id="asset-model-input"
-                value={formData.model}
-                onChange={(e) => setFormData(prev => ({ ...prev, model: e.target.value }))}
-                placeholder={t('quickAddAsset.placeholders.modelName', { defaultValue: 'e.g., ThinkPad T14' })}
-              />
+                  id="asset-model-input"
+                  value={formData.model}
+                  onChange={(e) => setFormData(prev => ({ ...prev, model: e.target.value }))}
+                  placeholder={t('quickAddAsset.placeholders.modelName', { defaultValue: 'e.g., ThinkPad T14' })}
+                />
               </FormField>
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-vendor-container' })}>
               <FormField label={t('quickAddAsset.fields.vendor', { defaultValue: 'Vendor' })}>
                 <CustomSelect
-                id="asset-vendor-select"
-                options={vendorOptions}
-                value={formData.vendor_id ?? ''}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, vendor_id: value || null }))}
-                placeholder={t('quickAddAsset.placeholders.selectVendor', { defaultValue: 'Select vendor' })}
-              />
+                  id="asset-vendor-select"
+                  options={vendorOptions}
+                  value={formData.vendor_id ?? ''}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, vendor_id: value || null }))}
+                  placeholder={t('quickAddAsset.placeholders.selectVendor', { defaultValue: 'Select vendor' })}
+                />
               </FormField>
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-purchase-cost-container' })}>
               <FormField label={t('quickAddAsset.fields.purchaseCost', { defaultValue: 'Purchase cost' })}>
                 <CurrencyInput
-                id="asset-purchase-cost-input"
-                min={0}
-                value={formData.purchase_cost}
-                onChange={(purchase_cost) => setFormData(prev => ({ ...prev, purchase_cost }))}
-              />
+                  id="asset-purchase-cost-input"
+                  min={0}
+                  value={formData.purchase_cost}
+                  onChange={(purchase_cost) => setFormData(prev => ({ ...prev, purchase_cost }))}
+                />
               </FormField>
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-order-number-container' })}>
               <FormField label={t('quickAddAsset.fields.orderNumber', { defaultValue: 'Order no.' })}>
                 <Input
-                id="asset-order-number-input"
-                value={formData.order_number}
-                onChange={(e) => setFormData(prev => ({ ...prev, order_number: e.target.value }))}
-                placeholder={t('quickAddAsset.placeholders.orderNumber', { defaultValue: 'Enter order number' })}
-              />
+                  id="asset-order-number-input"
+                  value={formData.order_number}
+                  onChange={(e) => setFormData(prev => ({ ...prev, order_number: e.target.value }))}
+                  placeholder={t('quickAddAsset.placeholders.orderNumber', { defaultValue: 'Enter order number' })}
+                />
               </FormField>
             </div>
 
@@ -1076,6 +1033,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         onOpenChange: setIsQuickAddClientOpen,
         onClientAdded: (newClient) => {
           setSelectedClientId(newClient.client_id);
+          setError(null);
           setFormData(prev => ({ ...prev, location_id: null, contact_name_id: null, location: '' }));
         },
         skipSuccessDialog: true,
