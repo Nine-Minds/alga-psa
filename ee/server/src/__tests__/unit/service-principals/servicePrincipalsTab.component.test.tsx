@@ -75,6 +75,11 @@ const FORM_OPTIONS = {
 };
 
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
   Object.values(m).forEach((fn) => (fn as ReturnType<typeof vi.fn>).mockReset());
   m.hasFeature.mockReturnValue(true);
   m.options.mockResolvedValue(FORM_OPTIONS);
@@ -93,7 +98,10 @@ beforeEach(() => {
   }]);
   m.create.mockResolvedValue({});
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('T030 service principals tab', () => {
   it('lists principals by display name with kind badges and the "x of y" header', async () => {

@@ -619,7 +619,10 @@ describe('CredentialsScreen — create dialog destination picker', () => {
     fireEvent.change(document.getElementById('credential-form-otp')!, { target: { value: 'invalid!' } });
     await waitFor(() => expect(document.getElementById('credential-form-otp-code')).toBeNull());
     fireEvent.change(document.getElementById('credential-form-otp')!, { target: { value: 'otpauth://totp/Example?secret=GEZDGNBVGY3TQOJQ&digits=8' } });
-    await waitFor(() => expect(document.getElementById('credential-form-otp-error')?.textContent).toContain('credentials.form.otpUnsupportedParams'));
+    const otp = document.getElementById('credential-form-otp')!;
+    fireEvent.focus(otp);
+    fireEvent.blur(otp);
+    await waitFor(() => expect(otp.closest('[data-form-field]')?.textContent).toContain('credentials.form.otpUnsupportedParams'));
   });
 
   it('shows a safe server save code and falls back for unknown codes', async () => {
@@ -632,9 +635,9 @@ describe('CredentialsScreen — create dialog destination picker', () => {
     fireEvent.change(document.getElementById('credential-form-name')!, { target: { value: 'A' } });
     fireEvent.change(document.getElementById('credential-form-client')!, { target: { value: CLIENT_ID } });
     fireEvent.click(document.getElementById('credential-form-submit')!);
-    await waitFor(() => expect(document.getElementById('credential-form-error')?.textContent).toContain('credentials.form.errors.huduUnmapped'));
+    await waitFor(() => expect(document.querySelector('[data-form-error-summary]')?.textContent).toContain('credentials.form.errors.huduUnmapped'));
     fireEvent.click(document.getElementById('credential-form-submit')!);
-    await waitFor(() => expect(document.getElementById('credential-form-error')?.textContent).toContain('credentials.form.createFailed'));
+    await waitFor(() => expect(document.querySelector('[data-form-error-summary]')?.textContent).toContain('credentials.form.createFailed'));
   });
   it('shows the destination picker only when the SELECTED CLIENT is mapped to a Hudu company', async () => {
     getCredentialsContextMock.mockResolvedValue({

@@ -63,14 +63,17 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({
     isOpen,
+    onClose,
     children,
     footer,
   }: {
     isOpen: boolean;
+    onClose: () => void;
     children: React.ReactNode;
     footer?: React.ReactNode;
   }) => (isOpen ? (
     <div data-testid="workflow-editor-dialog">
+      <button type="button" onClick={onClose}>Close</button>
       {children}
       {footer}
     </div>
@@ -233,7 +236,8 @@ describe('InputMappingEditor unified fixed-value editors', () => {
     expect(screen.getByTestId('mapping-step-unified-editor-prompt-text-template-expanded-insert-field')).toBeInTheDocument();
 
     fireEvent.change(expanded as HTMLTextAreaElement, { target: { value: 'Updated prompt body' } });
-    fireEvent.click(screen.getByRole('button', { name: /done/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('workflow-editor-dialog')).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId('mapping-value').textContent).toContain('Updated prompt body');

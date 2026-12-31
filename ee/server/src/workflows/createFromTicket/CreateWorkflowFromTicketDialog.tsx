@@ -203,7 +203,7 @@ export default function CreateWorkflowFromTicketDialog({
           </Alert>
         )}
 
-        <FormField label={t('createFromTicket.nameLabel', { defaultValue: 'Workflow name' })} required error={String((name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+        <FormField label={t('createFromTicket.nameLabel', { defaultValue: 'Workflow name' })} required error={name.trim() ? null : t('createFromTicket.errors.nameRequired', { defaultValue: 'Workflow name is required' })}>
           <Input
           id="create-workflow-from-ticket-name"
           value={name}
