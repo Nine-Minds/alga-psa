@@ -4405,136 +4405,147 @@ const handleClose = () => {
         timeEntriesRefreshKey,
     }) ?? null;
 
+    // The first row: the drawer's title bar in a quick view, the page row on the ticket page.
+    const headingBadges = (
+        <>
+            {/* Grid shows reply status as a hero field; don't repeat it here. */}
+            {!useGridLayout && responseStateTrackingEnabled && ticket.response_state ? (
+                <ResponseStateBadge
+                    responseState={ticket.response_state}
+                    size="sm"
+                    showTooltip={false}
+                    className="flex-shrink-0"
+                />
+            ) : null}
+            {!useGridLayout ? ticketOriginBadge : null}
+            {!useGridLayout ? seatResponsibilityControl : null}
+            {recurringSource ? (
+                <Link
+                    id="ticket-recurring-source-link"
+                    href={`/msp/tickets/recurring/${recurringSource.definition_id}`}
+                    className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline"
+                >
+                    {t('recurring.badge.source', 'Recurring: {{name}}', { name: recurringSource.name })}
+                </Link>
+            ) : null}
+            {ticket.duplicated_from_ticket_id && ticket.duplicated_from_ticket_number ? (
+                <Link
+                    href={`/msp/tickets/${ticket.duplicated_from_ticket_id}`}
+                    id={`${id}-duplicated-from-link`}
+                    className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline whitespace-nowrap"
+                >
+                    {t('details.duplicatedFrom', {
+                        defaultValue: 'Duplicated from #{{number}}',
+                        number: ticket.duplicated_from_ticket_number,
+                    })}
+                </Link>
+            ) : null}
+            {ticket.created_from_template_id && ticket.created_from_template_name ? (
+                templatePermissions.read ? (
+                    <Link
+                        id={`${id}-created-from-template-link`}
+                        href={`/msp/tickets/templates/${ticket.created_from_template_id}`}
+                        className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline whitespace-nowrap"
+                    >
+                        {t('details.fromTemplate', {
+                            defaultValue: 'From template: {{name}}',
+                            name: ticket.created_from_template_name,
+                        })}
+                    </Link>
+                ) : (
+                    <span
+                        id={`${id}-created-from-template`}
+                        className="flex-shrink-0 text-xs text-gray-600 whitespace-nowrap"
+                    >
+                        {t('details.fromTemplate', {
+                            defaultValue: 'From template: {{name}}',
+                            name: ticket.created_from_template_name,
+                        })}
+                    </span>
+                )
+            ) : null}
+        </>
+    );
+    const headingActions = (
+        <>
+            {/* Popout button: first in the row and visually prominent, only in the drawer */}
+            {isInDrawer && (
+                <Button
+                    id="ticket-popout-button"
+                    data-testid="ticket-popout-button"
+                    variant="default"
+                    size="sm"
+                    onClick={openTicketInNewWindow}
+                    className="flex shrink-0 items-center gap-toolbar whitespace-nowrap"
+                    aria-label={t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}
+                >
+                    <ExternalLink className="h-4 w-4" />
+                    <span>{t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}</span>
+                </Button>
+            )}
+            {capabilities.live && ticketLive.enabled && ticketLive.connectionStatus === 'connected' && livePresenceUsers.length > 0 ? (
+                <PresenceBar users={livePresenceUsers} />
+            ) : null}
+            {capabilities.live && useGridLayout && ticketLive.enabled && connectionStatusLabel ? (
+                <span
+                    className="inline-flex h-6 w-6 items-center justify-center"
+                    data-testid="ticket-live-connection-status"
+                    title={connectionStatusLabel}
+                    aria-label={connectionStatusLabel}
+                >
+                    <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+                </span>
+            ) : null}
+            {capabilities.live && !useGridLayout && ticketLive.enabled && connectionStatusLabel ? (
+                <span
+                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 whitespace-nowrap"
+                    data-testid="ticket-live-connection-status"
+                    title={connectionStatusLabel}
+                >
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                    {t('liveUpdates.connection.offlineShort', 'Offline')}
+                </span>
+            ) : null}
+            {!isInDrawer ? (
+                <LayoutToggle value={layoutMode} onChange={handleLayoutModeChange} />
+            ) : null}
+            {!useGridLayout ? moreActionsMenu : null}
+            {renderCreateWorkflowFromTicket && canCreateWorkflowFromTicket
+                ? renderCreateWorkflowFromTicket({
+                    ticketId: ticket.ticket_id as string,
+                    ticketNumber: ticket.ticket_number ?? '',
+                    title: ticket.title,
+                    open: createWorkflowOpen,
+                    onOpenChange: setCreateWorkflowOpen,
+                })
+                : null}
+        </>
+    );
+
     return (
         <ReflectionContainer id={id} label={`Ticket Details - ${ticket.ticket_number}`}>
             <div className="bg-[rgb(var(--color-app-ground))]">
-                <div className={`${isInDrawer ? 'pt-page-top' : ''} pb-page-head flex items-center gap-toolbar`}>
-                    {!isInDrawer && (
+                {isInDrawer ? (
+                    <DrawerHeader title={`#${ticket.ticket_number}`} badges={headingBadges} actions={headingActions} />
+                ) : (
+                    <div className="pb-page-head flex items-center gap-toolbar">
                         <div className="flex-shrink-0 self-start">
                             <BackNav href={ticketsListHref} backTo={dataSource.screen.backTo ?? 'tickets'} />
                         </div>
-                    )}
-                    <div className="flex min-h-control min-w-0 flex-1 items-center justify-between gap-toolbar">
-                        <div className="flex items-center gap-toolbar min-w-0 flex-wrap">
-                            {!isInDrawer && capabilities.navigation && ticket.ticket_id && (
-                                <TicketNavigation currentTicketId={ticket.ticket_id} initialAdjacent={bootstrap?.streams?.adjacentTickets} />
-                            )}
-                            {!useGridLayout ? (
-                                <h6 className="text-sm font-medium whitespace-nowrap">#{ticket.ticket_number}</h6>
-                            ) : null}
-                            {/* Grid shows reply status as a hero field; don't repeat it here. */}
-                            {!useGridLayout && responseStateTrackingEnabled && ticket.response_state ? (
-                                <ResponseStateBadge
-                                    responseState={ticket.response_state}
-                                    size="sm"
-                                    showTooltip={false}
-                                    className="flex-shrink-0"
-                                />
-                            ) : null}
-                            {!useGridLayout ? ticketOriginBadge : null}
-                            {!useGridLayout ? seatResponsibilityControl : null}
-                            {recurringSource ? (
-                                <Link
-                                    id="ticket-recurring-source-link"
-                                    href={`/msp/tickets/recurring/${recurringSource.definition_id}`}
-                                    className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline"
-                                >
-                                    {t('recurring.badge.source', 'Recurring: {{name}}', { name: recurringSource.name })}
-                                </Link>
-                            ) : null}
-                            {ticket.duplicated_from_ticket_id && ticket.duplicated_from_ticket_number ? (
-                                <Link
-                                    href={`/msp/tickets/${ticket.duplicated_from_ticket_id}`}
-                                    id={`${id}-duplicated-from-link`}
-                                    className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline whitespace-nowrap"
-                                >
-                                    {t('details.duplicatedFrom', {
-                                        defaultValue: 'Duplicated from #{{number}}',
-                                        number: ticket.duplicated_from_ticket_number,
-                                    })}
-                                </Link>
-                            ) : null}
-                            {ticket.created_from_template_id && ticket.created_from_template_name ? (
-                                templatePermissions.read ? (
-                                    <Link
-                                        id={`${id}-created-from-template-link`}
-                                        href={`/msp/tickets/templates/${ticket.created_from_template_id}`}
-                                        className="flex-shrink-0 text-xs text-[rgb(var(--color-primary-600))] hover:underline whitespace-nowrap"
-                                    >
-                                        {t('details.fromTemplate', {
-                                            defaultValue: 'From template: {{name}}',
-                                            name: ticket.created_from_template_name,
-                                        })}
-                                    </Link>
-                                ) : (
-                                    <span
-                                        id={`${id}-created-from-template`}
-                                        className="flex-shrink-0 text-xs text-gray-600 whitespace-nowrap"
-                                    >
-                                        {t('details.fromTemplate', {
-                                            defaultValue: 'From template: {{name}}',
-                                            name: ticket.created_from_template_name,
-                                        })}
-                                    </span>
-                                )
-                            ) : null}
-                        </div>
-
-                        <div className="flex items-center gap-toolbar">
-                            {/* Popout button: first in the row and visually prominent, only in the drawer */}
-                            {isInDrawer && (
-                                <Button
-                                    id="ticket-popout-button"
-                                    data-testid="ticket-popout-button"
-                                    variant="default"
-                                    size="sm"
-                                    onClick={openTicketInNewWindow}
-                                    className="flex shrink-0 items-center gap-toolbar whitespace-nowrap"
-                                    aria-label={t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}
-                                >
-                                    <ExternalLink className="h-4 w-4" />
-                                    <span>{t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}</span>
-                                </Button>
-                            )}
-                            {capabilities.live && ticketLive.enabled && ticketLive.connectionStatus === 'connected' && livePresenceUsers.length > 0 ? (
-                                <PresenceBar users={livePresenceUsers} />
-                            ) : null}
-                            {capabilities.live && useGridLayout && ticketLive.enabled && connectionStatusLabel ? (
-                                <span
-                                    className="inline-flex h-6 w-6 items-center justify-center"
-                                    data-testid="ticket-live-connection-status"
-                                    title={connectionStatusLabel}
-                                    aria-label={connectionStatusLabel}
-                                >
-                                    <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
-                                </span>
-                            ) : null}
-                            {capabilities.live && !useGridLayout && ticketLive.enabled && connectionStatusLabel ? (
-                                <span
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 whitespace-nowrap"
-                                    data-testid="ticket-live-connection-status"
-                                    title={connectionStatusLabel}
-                                >
-                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                                    {t('liveUpdates.connection.offlineShort', 'Offline')}
-                                </span>
-                            ) : null}
-                            {!isInDrawer ? (
-                                <LayoutToggle value={layoutMode} onChange={handleLayoutModeChange} />
-                            ) : null}
-                            {!useGridLayout ? moreActionsMenu : null}
-                            {renderCreateWorkflowFromTicket && canCreateWorkflowFromTicket
-                                ? renderCreateWorkflowFromTicket({
-                                    ticketId: ticket.ticket_id as string,
-                                    ticketNumber: ticket.ticket_number ?? '',
-                                    title: ticket.title,
-                                    open: createWorkflowOpen,
-                                    onOpenChange: setCreateWorkflowOpen,
-                                })
-                                : null}
+                        <div className="flex min-h-control min-w-0 flex-1 items-center justify-between gap-toolbar">
+                            <div className="flex items-center gap-toolbar min-w-0 flex-wrap">
+                                {capabilities.navigation && ticket.ticket_id && (
+                                    <TicketNavigation currentTicketId={ticket.ticket_id} initialAdjacent={bootstrap?.streams?.adjacentTickets} />
+                                )}
+                                {!useGridLayout ? (
+                                    <h6 className="text-sm font-medium whitespace-nowrap">#{ticket.ticket_number}</h6>
+                                ) : null}
+                                {headingBadges}
+                            </div>
+                            <div className="flex items-center gap-toolbar">{headingActions}</div>
                         </div>
                     </div>
-                </div>
+                )}
 
                 {!useGridLayout ? (
                     <div className="flex items-center space-x-toolbar mb-block text-sm text-gray-600">
