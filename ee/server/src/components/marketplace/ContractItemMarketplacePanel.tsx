@@ -987,8 +987,8 @@ export default function ContractItemMarketplacePanel({
       {/* Section 3: First-Eligible-Period Impact Preview & Apply */}
       <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
         <div className="flex flex-wrap items-end justify-between gap-field">
-          <div className="flex flex-wrap items-end gap-field">
-            <div>
+          <div className="flex min-w-0 flex-wrap items-end gap-field">
+            <div className="min-w-0">
               <Label htmlFor={`contract-preview-start-${idScope}`}>
                 {t('marketplaceBinding.previewSection.periodStart', {
                   defaultValue: 'First eligible period start',
@@ -1006,7 +1006,7 @@ export default function ContractItemMarketplacePanel({
                 disabled={busy}
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <Label htmlFor={`contract-preview-end-${idScope}`}>
                 {t('marketplaceBinding.previewSection.periodEnd', { defaultValue: 'Period end' })}
               </Label>

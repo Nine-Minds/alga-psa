@@ -760,8 +760,8 @@ export default function ProductMarketplacePanel({
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-toolbar">
-          <div className="flex flex-wrap items-end gap-toolbar">
-            <div>
+          <div className="flex min-w-0 flex-wrap items-end gap-toolbar">
+            <div className="min-w-0">
               <Label htmlFor="product-marketplace-publish-date">
                 {t('marketplace.product.policy.effectiveDate', { defaultValue: 'Publication effective date' })}
               </Label>
