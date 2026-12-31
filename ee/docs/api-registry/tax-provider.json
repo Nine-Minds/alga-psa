@@ -1,0 +1,34 @@
+{
+  "entries": [
+    {
+      "match": {
+        "method": "put",
+        "path": "/api/v1/financial/tax/provider-settings"
+      },
+      "metadata": {
+        "approvalRequired": true,
+        "rbacResource": "billing"
+      }
+    },
+    {
+      "match": {
+        "method": "put",
+        "path": "/api/v1/clients/{id}/tax-provider"
+      },
+      "metadata": {
+        "approvalRequired": true,
+        "rbacResource": "billing"
+      }
+    },
+    {
+      "match": {
+        "method": "put",
+        "path": "/api/v1/services/{id}/provider-tax-code"
+      },
+      "metadata": {
+        "approvalRequired": true,
+        "rbacResource": "service"
+      }
+    }
+  ]
+}

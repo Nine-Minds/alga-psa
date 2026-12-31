@@ -40,6 +40,8 @@ export function registerServiceRoutes(
       unit_code: zOpenApi.string().nullable().optional(),
       category_id: zOpenApi.string().guid().nullable().optional(),
       tax_rate_id: zOpenApi.string().guid().nullable().optional(),
+      provider_tax_code: zOpenApi.string().nullable().optional()
+        .describe('Tax provider code for this service. Set it with PUT /api/v1/services/{id}/provider-tax-code.'),
       description: zOpenApi.string().nullable().optional(),
       item_kind: zOpenApi.enum(['service', 'product']).optional(),
       is_active: zOpenApi.boolean().optional(),

@@ -14,7 +14,7 @@ import type {
 import type { AvataxClient } from '../client';
 import { AvataxError, type AvataxTransaction } from '../contracts';
 import { classified } from './errors';
-import { toAvataxTransaction, toCalculation } from './mapping';
+import { toAddressCheck, toAvataxAddress, toAvataxTransaction, toCalculation } from './mapping';
 
 const DOCUMENT_TYPES = ['SalesInvoice', 'ReturnInvoice'] as const;
 
@@ -110,6 +110,13 @@ export function createAvataxTaxProvider(client: AvataxClient, companyCode: strin
   }
 
   return {
+    searchTaxCodes: ({ text, by, limit }) => classified(false, async () => {
+      const codes = await client.searchTaxCodes(text, limit, by === 'code' ? 'taxCode' : 'description');
+      return codes.map(({ taxCode, description }) => ({ code: taxCode, description: description ?? null }));
+    }),
+
+    checkAddress: (address) => classified(false, async () => toAddressCheck(await client.resolveAddress(toAvataxAddress(address)))),
+
     testConnection: () => classified(false, async () => {
       await client.testConnection();
       await assertCompany();

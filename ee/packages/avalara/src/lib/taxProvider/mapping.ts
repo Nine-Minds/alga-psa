@@ -2,13 +2,14 @@
 import { TaxProviderError } from '@alga-psa/billing/lib/tax-provider/errors';
 import type {
   TaxProviderAddress,
+  TaxProviderAddressCheck,
   TaxProviderCalculation,
   TaxProviderDocumentInput,
   TaxProviderLine,
   TaxProviderLineResult,
 } from '@alga-psa/billing/lib/tax-provider/types';
 import { fromMinorUnits, toMinorUnits } from '@alga-psa/core/formatters';
-import type { AvataxAddress, AvataxLineInput, AvataxTransaction, AvataxTransactionInput } from '../contracts';
+import type { AvataxAddress, AvataxAddressResolution, AvataxLineInput, AvataxTransaction, AvataxTransactionInput } from '../contracts';
 
 /**
  * Sent as the exemption number where no certificate number accompanies an exempt
@@ -35,11 +36,30 @@ function fromAvataxAmount(major: number, currency: string): number {
   return minor === 0 ? 0 : Math.sign(major) * minor;
 }
 
-function toAvataxAddress(address: TaxProviderAddress): AvataxAddress {
+export function toAvataxAddress(address: TaxProviderAddress): AvataxAddress {
   const { countryCode, ...rest } = address;
   return Object.fromEntries(
     Object.entries({ ...rest, country: countryCode }).filter(([, value]) => value),
   ) as AvataxAddress;
+}
+
+export function toAddressCheck(resolution: AvataxAddressResolution): TaxProviderAddressCheck {
+  return {
+    suggestions: (resolution.validatedAddresses ?? []).map((address) => ({
+      line1: address.line1 || null,
+      line2: address.line2 || null,
+      line3: address.line3 || null,
+      city: address.city || null,
+      region: address.region || null,
+      postalCode: address.postalCode || null,
+      countryCode: address.country || null,
+    })),
+    messages: (resolution.messages ?? []).map(({ severity, summary, details }) => ({
+      severity: severity ?? null,
+      summary: summary ?? null,
+      details: details ?? null,
+    })),
+  };
 }
 
 function addressesFor(input: TaxProviderDocumentInput, destination: TaxProviderAddress | null, what: string) {
