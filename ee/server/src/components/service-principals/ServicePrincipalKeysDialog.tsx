@@ -100,6 +100,7 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
       {
         title: t('servicePrincipals.keys.columns.description', { defaultValue: 'Description' }),
         dataIndex: 'description',
+        kind: 'name',
         render: (value: string | null) => value || t('servicePrincipals.keys.noDescription', { defaultValue: 'No description' }),
       },
       {
@@ -134,6 +135,7 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
       {
         title: t('servicePrincipals.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'api_key_id',
+        kind: 'actions',
         keep: 'always',
         // Row buttons cannot end in "…": wide enough for them in every language.
         minWidth: '250px',

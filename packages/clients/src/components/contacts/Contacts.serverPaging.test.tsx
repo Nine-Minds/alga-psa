@@ -100,8 +100,8 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   ShortcutActiveRegion: ({ children }: any) => <div>{children}</div>,
   usePageCreateShortcut: () => undefined,
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: hoisted.useListViews }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({ ...(await original<object>()), useListViews: hoisted.useListViews }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: () => ({ value: 10, setValue: vi.fn() }),
 }));

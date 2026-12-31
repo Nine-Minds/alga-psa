@@ -2152,13 +2152,31 @@
     "removeFilter": "Supprimer le filtre : {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Colonnes",
-      "moveUp": "Monter la colonne {{column}}",
-      "moveDown": "Descendre la colonne {{column}}"
+      "hidden": "Masquées",
+      "someHidden": "Certaines colonnes sont masquées",
+      "alwaysShown": "Toujours affichée",
+      "move": "Déplacer {{column}} : faites glisser ou utilisez les flèches haut et bas",
+      "moved": "{{column}}, position {{position}} sur {{total}}"
+    },
+    "density": "Densité",
+    "display": {
+      "title": "Affichage"
     },
     "defaultView": "Vue par défaut",
-    "unsavedChanges": "Cette vue comporte des modifications non enregistrées",
+    "view": "Vue",
+    "changed": {
+      "view": "Modifiée depuis l’enregistrement de cette vue",
+      "default": "Diffère de la vue par défaut"
+    },
+    "defaults": {
+      "board": "Vue par défaut de ce tableau",
+      "everyone": "Vue par défaut pour tout le monde",
+      "saveBoard": "Enregistrer comme vue par défaut de ce tableau",
+      "saveEveryone": "Enregistrer comme vue par défaut pour tout le monde",
+      "resetBoard": "Rétablir pour ce tableau la vue par défaut pour tout le monde"
+    },
     "searchPlaceholder": "Rechercher des vues",
     "noMatches": "Aucune vue correspondante",
     "sections": {
@@ -2168,7 +2186,7 @@
       "sharedEmpty": "Aucune vue partagée pour l’instant"
     },
     "labels": {
-      "myDefault": "Ma vue par défaut",
+      "startView": "Ma vue de départ",
       "sharedByYou": "Partagée par vous"
     },
     "visibility": {
@@ -2178,8 +2196,8 @@
     "actions": {
       "delete": "Supprimer",
       "manage": "Gérer",
-      "setDefault": "Définir comme ma vue par défaut",
-      "clearDefault": "Retirer ma vue par défaut",
+      "setStartView": "Définir comme ma vue de départ",
+      "clearStartView": "Ne plus utiliser comme ma vue de départ",
       "copyLink": "Copier le lien",
       "saveChangesTo": "Enregistrer les modifications dans « {{name}} »",
       "saveAsNew": "Enregistrer comme nouvelle vue…",
@@ -2214,8 +2232,8 @@
       "saved": "« {{name}} » enregistrée",
       "updated": "« {{name}} » mise à jour",
       "deleted": "Vue supprimée",
-      "defaultSet": "Vue par défaut définie",
-      "defaultCleared": "Vue par défaut retirée",
+      "startViewSet": "Vue de départ définie",
+      "startViewCleared": "Vue de départ retirée",
       "linkCopied": "Lien copié",
       "droppedReferences": "Certains éléments de « {{name}} » n’existent plus et ont été ignorés : {{fields}}"
     },
@@ -2231,7 +2249,7 @@
       "cannotReadList": "Vous n’avez pas l’autorisation d’afficher cette liste.",
       "saveFailed": "La vue n’a pas pu être enregistrée.",
       "deleteFailed": "La vue n’a pas pu être supprimée.",
-      "defaultFailed": "Votre vue par défaut n’a pas pu être modifiée.",
+      "startViewFailed": "Votre vue de départ n’a pas pu être modifiée.",
       "copyFailed": "Le lien n’a pas pu être copié."
     },
     "searchNotSavedNote": "Les vues ne conservent pas votre texte de recherche."

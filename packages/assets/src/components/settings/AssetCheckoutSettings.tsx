@@ -411,7 +411,6 @@ export default function AssetCheckoutSettings() {
           mode="edit"
           isSaving={saving}
           saveDisabled={disabled}
-          className="justify-start"
         />
       </form>
     </SettingsSection>

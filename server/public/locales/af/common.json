@@ -2152,13 +2152,31 @@
     "removeFilter": "Verwyder filter: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Kolomme",
-      "moveUp": "Skuif {{column}} op",
-      "moveDown": "Skuif {{column}} af"
+      "hidden": "Versteek",
+      "someHidden": "Sommige kolomme is versteek",
+      "alwaysShown": "Altyd sigbaar",
+      "move": "Skuif {{column}}: sleep, of gebruik die op- en af-pyltjiesleutels",
+      "moved": "{{column}}, posisie {{position}} van {{total}}"
+    },
+    "density": "Digtheid",
+    "display": {
+      "title": "Vertoon"
     },
     "defaultView": "Verstekaansig",
-    "unsavedChanges": "Hierdie aansig bevat wysigings wat nog nie gestoor is nie.",
+    "view": "Aansig",
+    "changed": {
+      "view": "Gewysig sedert hierdie aansig gestoor is",
+      "default": "Verskil van die verstekaansig"
+    },
+    "defaults": {
+      "board": "Verstek vir hierdie bord",
+      "everyone": "Verstek vir almal",
+      "saveBoard": "Stoor as verstek vir hierdie bord",
+      "saveEveryone": "Stoor as verstek vir almal",
+      "resetBoard": "Stel hierdie bord terug na die verstek vir almal"
+    },
     "searchPlaceholder": "Soek aansigte",
     "noMatches": "Geen ooreenstemmende aansigte nie",
     "sections": {
@@ -2168,7 +2186,7 @@
       "sharedEmpty": "Nog geen gedeelde aansigte nie"
     },
     "labels": {
-      "myDefault": "My verstekaansig",
+      "startView": "My beginaansig",
       "sharedByYou": "Deur u gedeel"
     },
     "visibility": {
@@ -2178,8 +2196,8 @@
     "actions": {
       "delete": "Skrap",
       "manage": "Bestuur",
-      "setDefault": "Stel as my verstekaansig",
-      "clearDefault": "Verwyder my verstekkeuse",
+      "setStartView": "Stel as my beginaansig",
+      "clearStartView": "Moet nie meer as my beginaansig gebruik nie",
       "copyLink": "Kopieer skakel",
       "saveChangesTo": "Stoor wysigings aan “{{name}}”",
       "saveAsNew": "Stoor as nuwe aansig…",
@@ -2214,8 +2232,8 @@
       "saved": "“{{name}}” gestoor",
       "updated": "“{{name}}” bygewerk",
       "deleted": "Aansig geskrap",
-      "defaultSet": "Verstekaansig ingestel",
-      "defaultCleared": "Verstekkeuse vir aansig verwyder",
+      "startViewSet": "Beginaansig ingestel",
+      "startViewCleared": "Beginaansig verwyder",
       "linkCopied": "Skakel gekopieer",
       "droppedReferences": "Sommige items in “{{name}}” bestaan nie meer nie en is oorgeslaan: {{fields}}"
     },
@@ -2231,7 +2249,7 @@
       "cannotReadList": "U het nie toestemming om hierdie lys te bekyk nie.",
       "saveFailed": "Die aansig kon nie gestoor word nie.",
       "deleteFailed": "Die aansig kon nie geskrap word nie.",
-      "defaultFailed": "U verstekaansig kon nie verander word nie.",
+      "startViewFailed": "U beginaansig kon nie verander word nie.",
       "copyFailed": "Die skakel kon nie gekopieer word nie."
     },
     "searchNotSavedNote": "Aansigte behou nie u soekteks nie."

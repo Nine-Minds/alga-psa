@@ -130,6 +130,14 @@ export function buildResponseStateChangedPayload(params: {
   };
 }
 
+export type ResponseStateAnnounceOptions = {
+  /**
+   * Optional deterministic outbox key for secondary transitions emitted in the
+   * same inbound-email transaction (e.g. propagated bundle-master updates).
+   */
+  eventKey?: string;
+};
+
 /**
  * Sink that announces a response-state change. Called inside the caller's
  * transaction, only when the state really changed. A sink must not publish
@@ -138,7 +146,8 @@ export function buildResponseStateChangedPayload(params: {
  */
 export type ResponseStateAnnouncer = (
   trx: Knex.Transaction,
-  payload: ResponseStateChangedPayload
+  payload: ResponseStateChangedPayload,
+  options?: ResponseStateAnnounceOptions
 ) => void | Promise<void>;
 
 /** Event contract shared by immediate publication and durable outbox replay. */
@@ -184,7 +193,7 @@ export function announcerFor(eventPublisher?: IEventPublisher): ResponseStateAnn
     (eventPublisher as { __inboundOutboxPublisher?: boolean }).__inboundOutboxPublisher === true &&
     typeof eventPublisher.publishResponseStateChanged === 'function'
   ) {
-    return (_trx, payload) => eventPublisher.publishResponseStateChanged!(payload);
+    return (_trx, payload, options) => eventPublisher.publishResponseStateChanged!(payload, options);
   }
   return announceAfterCommit;
 }
@@ -210,10 +219,17 @@ export function publishResponseStateChange(
   announceAfterCommit(trx, buildResponseStateChangedPayload(params));
 }
 
+export const BUNDLE_MASTER_RESPONSE_STATE_OUTBOX_EVENT_KEY = 'bundle-master-response-state-changed';
+
 /**
  * Apply the comment rules to the ticket inside the caller's transaction and
  * announce the change (via `announce`, default after-commit publish). Skips
  * both when tracking is disabled for the tenant.
+ *
+ * When a public client comment lands on a bundled child in `sync_updates` mode
+ * and its master is open, propagates `awaiting_internal` to the master in the
+ * same transaction and announces via the same sink (using a distinct outbox
+ * event key so child and master outbox rows never collide).
  */
 export async function applyCommentResponseState(
   trx: Knex.Transaction,
@@ -234,12 +250,13 @@ export async function applyCommentResponseState(
 
   const ticket = await tenantDb(trx, tenant)
     .table('tickets')
-    .select('response_state')
+    .select('response_state', 'master_ticket_id')
     .where({ ticket_id: ticketId })
     .first();
 
   const previousState = (ticket?.response_state || null) as TicketResponseState;
   const newState = nextResponseStateForComment(previousState, params.authorType, params.isInternal);
+  const announce = params.announce ?? announceAfterCommit;
 
   if (newState !== previousState) {
     await tenantDb(trx, tenant)
@@ -255,7 +272,56 @@ export async function applyCommentResponseState(
       newState,
       trigger: 'comment',
     });
-    await (params.announce ?? announceAfterCommit)(trx, payload);
+    await announce(trx, payload);
+  }
+
+  const masterTicketId = (ticket?.master_ticket_id as string | null | undefined) ?? null;
+  if (!params.isInternal && params.authorType === 'client' && masterTicketId) {
+    const bundleSettings = await tenantDb(trx, tenant)
+      .table('ticket_bundle_settings')
+      .select('mode')
+      .where({ master_ticket_id: masterTicketId })
+      .first();
+
+    if (bundleSettings?.mode === 'sync_updates') {
+      const scopedDb = tenantDb(trx, tenant);
+      const master = await scopedDb
+        .tenantJoin(
+          scopedDb.table('tickets as t'),
+          'statuses as s',
+          't.status_id',
+          's.status_id',
+          { type: 'left' }
+        )
+        .select('t.ticket_id', 't.response_state', 't.is_closed', 's.is_closed as status_is_closed')
+        .where({ 't.ticket_id': masterTicketId })
+        .first();
+
+      const masterIsClosed = Boolean(master?.is_closed) || Boolean(master?.status_is_closed);
+      if (master && !masterIsClosed) {
+        const masterPreviousState = (master.response_state || null) as TicketResponseState;
+        const masterNewState: TicketResponseState = 'awaiting_internal';
+
+        if (masterNewState !== masterPreviousState) {
+          await tenantDb(trx, tenant)
+            .table('tickets')
+            .where({ ticket_id: masterTicketId })
+            .update({ response_state: masterNewState });
+
+          const masterPayload = buildResponseStateChangedPayload({
+            tenant,
+            ticketId: masterTicketId,
+            userId: params.userId,
+            previousState: masterPreviousState,
+            newState: masterNewState,
+            trigger: 'comment',
+          });
+          await announce(trx, masterPayload, {
+            eventKey: BUNDLE_MASTER_RESPONSE_STATE_OUTBOX_EVENT_KEY,
+          });
+        }
+      }
+    }
   }
 
   return { previousState, newState };

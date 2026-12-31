@@ -2700,6 +2700,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   </div>
                 ),
                 dataIndex: 'select',
+                kind: 'selection',
                 sortable: false,
                 headerClassName: 'px-2 text-center',
                 cellClassName: 'px-2 text-center align-top',
@@ -3067,6 +3068,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               {
                 title: t('automaticInvoices.history.columns.client', { defaultValue: 'Client' }),
                 dataIndex: 'clientName',
+                kind: 'name',
                 render: (value, record: InvoicedPeriod) => (
                   <ClientNameCell
                     clientName={value as string | null | undefined}
@@ -3080,6 +3082,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Assignment scope',
                 }),
                 dataIndex: 'assignmentSummary',
+                kind: 'text',
                 keep: 4,
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="space-y-1">
@@ -3121,6 +3124,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Service period',
                 }),
                 dataIndex: 'servicePeriodLabel',
+                kind: 'text',
                 keep: 2,
               },
               {
@@ -3128,6 +3132,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Invoice window',
                 }),
                 dataIndex: 'invoiceWindowLabel',
+                kind: 'text',
                 keep: 3,
               },
               {
@@ -3135,6 +3140,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Invoice',
                 }),
                 dataIndex: 'invoiceNumber',
+                kind: 'identifier',
                 keep: 1,
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="space-y-1">
@@ -3152,6 +3158,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Actions',
                 }),
                 dataIndex: 'invoiceId',
+                kind: 'actions',
                 keep: 'always',
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="flex justify-center">

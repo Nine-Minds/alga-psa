@@ -338,6 +338,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.type', 'Type'),
       dataIndex: 'location_type',
+      kind: 'text',
       keep: 3,
       render: (v: any, rec: IStockLocation) => (
         <div>
@@ -351,6 +352,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.stock', 'Stock'),
       dataIndex: 'item_type_count',
+      kind: 'status',
       keep: 1,
       render: (_: any, rec: IStockLocation) =>
         isLocationOccupied(rec) ? (
@@ -369,6 +371,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.assignedTo', 'Assigned to'),
       dataIndex: 'assigned_user_id',
+      kind: 'person',
       keep: 4,
       render: (_: any, rec: IStockLocation) => {
         const name = userDisplayName(users, rec.assigned_user_id);
@@ -389,6 +392,7 @@ export function StockLocationsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'location_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough in every language for the three-verb active
       // row (Edit · Set default · Deactivate).
@@ -445,10 +449,10 @@ export function StockLocationsManager({
 
   // Drill-in: the itemized stock at the selected location, filtered by product / SKU.
   const stockColumns: ColumnDefinition<LocationStockRow>[] = [
-    { title: t('locations.columns.product', 'Product'), dataIndex: 'service_name', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
-    { title: t('locations.columns.sku', 'SKU'), dataIndex: 'sku', keep: 3, render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
-    { title: t('locations.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', keep: 2 },
-    { title: t('locations.columns.available', 'Available'), dataIndex: 'available', keep: 1 },
+    { title: t('locations.columns.product', 'Product'), dataIndex: 'service_name', kind: 'name', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
+    { title: t('locations.columns.sku', 'SKU'), dataIndex: 'sku', kind: 'identifier', keep: 3, render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
+    { title: t('locations.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', kind: 'number', keep: 2 },
+    { title: t('locations.columns.available', 'Available'), dataIndex: 'available', kind: 'number', keep: 1 },
   ];
 
   return (

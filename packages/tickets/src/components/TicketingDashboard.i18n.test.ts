@@ -83,22 +83,11 @@ describe('ticketing dashboard i18n wiring contract', () => {
     }
   });
 
-  it('T010b: wires the View menu chrome through features/tickets translations', () => {
-    // The density slider moved out of the toolbar and into the View menu, which
-    // also owns columns and the save/reset default-view items. The keys are
-    // unchanged; only the file that renders them moved.
-    const source = read('./TicketViewMenu.tsx');
+  it('T010b: words the default view messages through features/tickets translations', () => {
+    const source = read('./TicketingDashboard.tsx');
 
-    expect(source).toContain("t('dashboard.viewMenu.label', 'View')");
-    expect(source).toContain("t('dashboard.viewMenu.columns', 'Columns')");
-    expect(source).toContain("t('dashboard.viewMenu.density', 'Density')");
-    expect(source).toContain("t('dashboard.viewMenu.saveBoardDefault', \"Save as this board's default view\")");
-    expect(source).toContain("t('dashboard.viewMenu.resetToTenant', 'Reset to tenant default')");
-    expect(source).toContain("t('dashboard.spacing.compact', 'Compact')");
-    expect(source).toContain("t('dashboard.spacing.spacious', 'Spacious')");
-    expect(source).toContain("t('dashboard.spacing.decrease', 'Decrease ticket list spacing')");
-    expect(source).toContain("t('dashboard.spacing.increase', 'Increase ticket list spacing')");
-    expect(source).toContain("t('dashboard.spacing.reset', 'Reset ticket list spacing')");
+    expect(source).toContain("t('dashboard.viewMenu.saved', 'Default view saved')");
+    expect(source).toContain("t('dashboard.viewMenu.reset', 'This board now uses the default for everyone')");
   });
 
   it('T010c: wires the board header through features/tickets translations', () => {

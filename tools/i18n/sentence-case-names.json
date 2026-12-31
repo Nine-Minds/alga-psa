@@ -307,6 +307,7 @@
       "marketplaceIssues.proFeature.description": ["Marketplace"]
     },
     "msp/contract-lines": {
+      "errors.line.bundledServiceRateNotAllowed": ["Unit"],
       "configuration.hourly.planWideSettings.afterHours.tooltip": ["Business"],
       "configuration.hourly.services.nonHourlyServiceMessage": ["Billing"],
       "forms.usageConfig.tooltips.unitOfMeasure": ["User", "Device"]
@@ -648,7 +649,6 @@
       "settings.assetTypes.editor.fieldOptionsPlaceholder": "*",
       "sla.businessHours.fields.holidayNamePlaceholder": "*",
       "ssoBulk.proFeature.description": ["Security"],
-      "ticketing.boards.appearance.arrangeNote": ["View"],
       "ticketing.boards.appearance.pinHelp": ["All"],
       "ticketing.boards.editor.sections.notificationsDeliveryChannelsHelp": ["Email", "In"],
       "ticketing.boards.editor.sections.notificationsDeliveryPathRequired": ["Email", "In"],
@@ -3403,7 +3403,6 @@
         "managedRole.*": ["Co"],
         "notifications.emailBranding.enterprise.noLogo": ["Inställningar"],
         "permissions.descriptions.service_summary_report.read": ["Serviceöversikt"],
-        "ticketing.boards.appearance.arrangeNote": ["Visa"],
         "ticketing.boards.appearance.pinHelp": ["Alla"],
         "ticketing.checklistTemplates.fields.availableTo.help": ["Alla"],
         "ticketing.statuses.retiredAlert": ["Tavlor"],

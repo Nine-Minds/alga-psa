@@ -5,7 +5,7 @@ import { MoreVertical } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsList, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   DropdownMenu,
@@ -288,15 +288,15 @@ export function AccountingMappingModuleView({
       {
         title: module.labels.algaColumn,
         dataIndex: 'algaName',
-        minWidth: '160px',
+        kind: 'name',
         render: (_value: unknown, record: DisplayMapping) =>
           record.algaName ?? record.alga_entity_id ?? t('integrations.accounting.moduleView.notAvailable', { defaultValue: 'N/A' })
       },
       {
         title: module.labels.externalColumn,
         dataIndex: 'externalName',
+        kind: 'text',
         keep: 1,
-        minWidth: '160px',
         render: (_value: unknown, record: DisplayMapping) => {
           const name =
             record.externalName ?? record.external_entity_id ??
@@ -320,11 +320,11 @@ export function AccountingMappingModuleView({
           return name;
         }
       },
-      ...(module.metadata?.fields ?? []).map((field) => ({
+      ...(module.metadata?.fields ?? []).map((field): ColumnDefinition<DisplayMapping> => ({
         title: field.columnLabel ?? field.label,
         dataIndex: `metadata.${field.key}`,
+        kind: 'text',
         keep: 2,
-        minWidth: '140px',
         render: (_value: unknown, record: DisplayMapping) => {
           const value = (record.metadata as Record<string, unknown> | null | undefined)?.[field.key];
           return typeof value === 'string' && value.trim()
@@ -335,10 +335,9 @@ export function AccountingMappingModuleView({
       {
         title: t('integrations.accounting.moduleView.actionsColumn', { defaultValue: 'Actions' }),
         dataIndex: 'id',
+        kind: 'actions',
         keep: 'always',
         sortable: false,
-        width: '1%',
-        minWidth: '80px',
         render: (_value: unknown, record: DisplayMapping) => {
           const editMenuId = module.elements?.editMenuPrefix
             ? `${module.elements.editMenuPrefix}${record.id}`
@@ -415,50 +414,52 @@ export function AccountingMappingModuleView({
       {module.labels.description && (
         <p className="text-sm text-muted-foreground">{module.labels.description}</p>
       )}
-      <SettingsRow className="justify-end">
-        <Button
-          id={bulkButtonId}
-          variant="outline"
-          onClick={() => setBulkMode((current) => !current)}
-        >
-          {bulkMode
-            ? t('integrations.accounting.bulk.exit', { defaultValue: 'Back to mappings' })
-            : t('integrations.accounting.bulk.button', { defaultValue: 'Bulk map' })}
-        </Button>
-        <CreateButton
-          id={addButtonId}
-          onClick={() => {
-            setEditingMapping(null);
-            setDialogOpen(true);
-          }}
-          label={module.labels.addButton}
-        />
-      </SettingsRow>
+      <SettingsList>
+        <SettingsRow className="justify-end">
+          <Button
+            id={bulkButtonId}
+            variant="outline"
+            onClick={() => setBulkMode((current) => !current)}
+          >
+            {bulkMode
+              ? t('integrations.accounting.bulk.exit', { defaultValue: 'Back to mappings' })
+              : t('integrations.accounting.bulk.button', { defaultValue: 'Bulk map' })}
+          </Button>
+          <CreateButton
+            id={addButtonId}
+            onClick={() => {
+              setEditingMapping(null);
+              setDialogOpen(true);
+            }}
+            label={module.labels.addButton}
+          />
+        </SettingsRow>
 
-      {bulkMode && algaSearch && bulkLoadError ? (
-        <div className="text-destructive">{bulkLoadError}</div>
-      ) : bulkMode && algaSearch && !bulkAlgaOptions ? (
-        <div>{t('integrations.accounting.moduleView.loading', { defaultValue: 'Loading mappings…' })}</div>
-      ) : bulkMode ? (
-        <AccountingMappingBulkGrid
-          module={module}
-          algaEntities={algaSearch ? bulkAlgaOptions ?? [] : algaOptions}
-          externalEntities={externalOptions}
-          mappings={mappings}
-          onSave={handleBulkSave}
-        />
-      ) : mappings.length === 0 ? (
-        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          {t('integrations.accounting.moduleView.noMappings', { defaultValue: 'No mappings found.' })}
-        </div>
-      ) : (
-        <DataTable
-          id={tableId}
-          data={mappings}
-          columns={columns}
-          pagination
-        />
-      )}
+        {bulkMode && algaSearch && bulkLoadError ? (
+          <div className="text-destructive">{bulkLoadError}</div>
+        ) : bulkMode && algaSearch && !bulkAlgaOptions ? (
+          <div>{t('integrations.accounting.moduleView.loading', { defaultValue: 'Loading mappings…' })}</div>
+        ) : bulkMode ? (
+          <AccountingMappingBulkGrid
+            module={module}
+            algaEntities={algaSearch ? bulkAlgaOptions ?? [] : algaOptions}
+            externalEntities={externalOptions}
+            mappings={mappings}
+            onSave={handleBulkSave}
+          />
+        ) : mappings.length === 0 ? (
+          <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+            {t('integrations.accounting.moduleView.noMappings', { defaultValue: 'No mappings found.' })}
+          </div>
+        ) : (
+          <DataTable
+            id={tableId}
+            data={mappings}
+            columns={columns}
+            pagination
+          />
+        )}
+      </SettingsList>
 
       {dialogOpen ? (
         <AccountingMappingDialog

@@ -16,6 +16,7 @@ import { ticketUpdateStamp } from '../lib/tickets/ticketUpdateStamp';
 import { tenantDb } from '@alga-psa/db';
 import { recordSeatTicketCreated, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { applyCommentResponseState, announcerFor } from '../lib/tickets/responseState';
+import { maybeReopenBundleMasterFromChildReply } from '../lib/tickets/bundleReopen';
 import { historicalCommentViolation, type HistoricalCommentViolation } from '../lib/tickets/historicalComment';
 import {
   nativeReplyAudience,
@@ -429,6 +430,13 @@ export interface CreateCommentInput {
    * CHECK does.
    */
   retained_attribution?: RetainedCommentAttribution;
+  /**
+   * Explicitly opt into reopening a closed bundle master when this public,
+   * non-opening reply lands on a bundled child ticket (`reopen_on_child_reply`).
+   * Default false so automated workflow comments, webhooks, and system notes
+   * never reopen a closed master; only inbound-email replies opt in.
+   */
+  reopenBundleMasterOnChildReply?: boolean;
 }
 
 export interface HistoricalCommentInput {
@@ -2015,6 +2023,26 @@ export class TicketModel {
             ? trx.raw('GREATEST(last_activity_at, ?::timestamptz)', [stamp])
             : stamp,
         });
+    }
+
+    // Reopen a closed bundle master before evaluating response-state rules so
+    // a freshly reopened sync_updates master transitions cleanly to awaiting_internal.
+    // Opt-in only (inbound email replies) and guarded on ticket.master_ticket_id
+    // already loaded above so workflow/system comments never reopen a closed master
+    // and non-bundled tickets incur zero additional SQL statements on the hot path.
+    if (
+      input.reopenBundleMasterOnChildReply === true &&
+      !commentIsInternal &&
+      !imported &&
+      !validatedData.metadata?.opensTicket &&
+      ticket.master_ticket_id
+    ) {
+      await maybeReopenBundleMasterFromChildReply(
+        trx,
+        tenant,
+        validatedData.ticket_id,
+        validatedData.author_id ?? userId ?? null
+      );
     }
 
     // An imported comment is not a live client reply: it never changes the

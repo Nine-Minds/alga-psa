@@ -139,6 +139,14 @@ six-entity roster above.
    writers may change that flag without the audience, so the flag decides what clients see and `audience` adds
    `shared_it`. As with 2.14, only a package that holds one declares the new minor, so older destinations keep importing
    the rest. The import writes both columns so that they agree, and a contradiction narrows.
+15. **Tax provider choices travel; what the provider holds does not.** AMP 2.16 (2026-12-30) added the tax provider
+   settings to `workspaces`, `client_tax_settings`, `invoices` and `services`. As with 2.14 and 2.15, only a package
+   that holds one declares the new minor. An older destination has to refuse such a package: dropping the provider
+   would bill the tenant with internal tax. `tax_provider_documents`, `tax_provider_operations` and
+   `tax_provider_line_results` are one uncarried area that stays behind for good (`tax_provider_records`). They describe
+   documents in the source tenant's account with the provider, and replaying them could commit or void documents there.
+   Invoices keep their `tax_provider`, so code that reads it must accept an invoice without a document row. Credentials
+   are never exported.
 
 Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
 tenant comes from the verified session. The package is written to private temporary disk and streamed from disk

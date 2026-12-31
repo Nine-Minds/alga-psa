@@ -3,7 +3,7 @@
 import { withAuth } from '@alga-psa/auth';
 import { getConnection, withTransaction } from '@alga-psa/db';
 import {
-  assertConversationPostable, canReadConversation, isConversationError, requireReadableConversation,
+  assertConversationPostable, canReadConversation, describePreparedConversationDraftFiles, isConversationError, requireReadableConversation,
   type ConversationErrorCode,
 } from '@alga-psa/conversations/server';
 import { conversationFileUploadLimit, type ConversationFileErrorCode } from '@alga-psa/conversations';
@@ -61,6 +61,7 @@ export const describeTicketConversationFiles = withAuth(async (
     db, actor, ticketConversationOwner(tenant, ticketId), conversationId);
   if (!Array.isArray(fileIds)) return [];
   const files: TicketConversationFile[] = [];
+  const missing: string[] = [];
   for (const fileId of fileIds.slice(0, 100)) {
     try {
       const row = await withTransaction(db, (trx) => resolveReadableFile(trx, actor, fileId));
@@ -68,6 +69,15 @@ export const describeTicketConversationFiles = withAuth(async (
       files.push({ fileId: row.file_id, fileName: row.file_name, size: Number(row.file_size) });
     } catch (error) {
       if (!isConversationFileError(error)) throw error;
+      missing.push(fileId);
+    }
+  }
+  if (missing.length > 0) {
+    try {
+      files.push(...await describePreparedConversationDraftFiles(db, actor,
+        ticketConversationOwner(tenant, ticketId), conversation.conversationId, missing));
+    } catch (error) {
+      if (!isConversationError(error)) throw error;
     }
   }
   return files;

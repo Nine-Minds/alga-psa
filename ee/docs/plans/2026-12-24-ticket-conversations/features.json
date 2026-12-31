@@ -237,7 +237,7 @@
     "id": "F027",
     "area": "Drafts",
     "description": "A prepared draft can be inserted into the native main-stream composer without silently replacing typed text",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -687,7 +687,7 @@
     "id": "F077",
     "area": "AI",
     "description": "Pro: regenerating or a late result never overwrites newer edits without confirmation",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -696,7 +696,7 @@
     "id": "F078",
     "area": "AI",
     "description": "AI controls are absent when AI is unavailable, and every other conversation feature still works",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]

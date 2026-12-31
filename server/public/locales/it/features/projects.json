@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Cerca attività...",
     "caseSensitive": "Maiuscole/minuscole",
     "wholeWord": "Parola intera",
-    "spacing": {
-      "compact": "Compatto",
-      "spacious": "Ampio",
-      "decrease": "Riduci spaziatura elenco",
-      "increase": "Aumenta spaziatura elenco",
-      "reset": "Reimposta spaziatura elenco"
-    },
     "selectPhaseToViewKanban": "Seleziona o crea una fase per visualizzare la bacheca Kanban.",
     "selectPhaseToAddCard": "Seleziona una fase prima di aggiungere una scheda.",
     "selectPhaseToAddTask": "Seleziona una fase prima di aggiungere un’attività.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} completate",
     "selectedPhaseCompletionHelp": "Mostra la percentuale di attività completate solo per la fase selezionata \"{{phaseName}}\"",
     "showStickyStatusNames": "Mostra nomi stato fissi",
-    "hideStickyStatusNames": "Nascondi nomi stato fissi",
     "pinHeader": "Fissa intestazione in alto",
-    "unpinHeader": "Rimuovi fissaggio intestazione",
-    "showHideColumns": "Mostra/nascondi colonne",
-    "columns": "Colonne",
-    "showAll": "Mostra tutto",
-    "noColumns": "Nessuna colonna disponibile",
     "allColumnsHidden": "Tutte le colonne sono nascoste",
     "allColumnsHiddenHint": "Mostra una o più colonne per vedere le tue attività.",
     "showAllColumns": "Mostra tutte le colonne",
@@ -2010,7 +1997,6 @@
     "zoomMonth": "Mese",
     "today": "Oggi",
     "dragHint": "Trascina una barra per ripianificarla, o i suoi bordi per cambiarne la durata.",
-    "displayOptions": "Opzioni di visualizzazione",
     "showBlocking": "Collegamenti bloccanti",
     "showBlockingHint": "Frecce tra attività da completare in ordine",
     "showRelated": "Collegamenti correlati",
@@ -2112,6 +2098,7 @@
     "cancel": "Annulla"
   },
   "kanbanZoom": {
+    "label": "Larghezza delle colonne",
     "compact": {
       "label": "Compatto"
     },

@@ -108,6 +108,11 @@ function applyPortToVanityUrl(url: URL, portCandidate: string | undefined, proto
     url.port = portCandidate;
 }
 
+/** Sign-in destinations are web pages; the login form navigates to whatever this module returns. */
+function isWebUrl(url: URL): boolean {
+    return url.protocol === 'https:' || url.protocol === 'http:';
+}
+
 export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string): Promise<boolean> {
     let target: URL;
     let base: URL;
@@ -118,7 +123,7 @@ export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: s
         return false;
     }
 
-    if (!target.pathname.startsWith('/auth/client-portal/handoff')) {
+    if (!isWebUrl(target) || !target.pathname.startsWith('/auth/client-portal/handoff')) {
         return false;
     }
 
@@ -550,6 +555,9 @@ async function computeVanityRedirect({
 
     const base = new URL(baseUrl);
     const target = new URL(url, baseUrl);
+    if (!isWebUrl(target)) {
+        return null;
+    }
 
     const userIdCandidate = token.id ?? token.sub;
     if (typeof userIdCandidate !== 'string' || userIdCandidate.length === 0) {
@@ -684,7 +692,7 @@ async function resolveSafeAuthRedirect({
 
         const base = new URL(baseUrl);
         const target = new URL(url, baseUrl);
-        if (target.origin === base.origin) {
+        if (isWebUrl(target) && target.origin === base.origin) {
             return target.toString();
         }
 

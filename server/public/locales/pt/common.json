@@ -2152,13 +2152,31 @@
     "removeFilter": "Remover filtro: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Colunas",
-      "moveUp": "Mover {{column}} para cima",
-      "moveDown": "Mover {{column}} para baixo"
+      "hidden": "Ocultas",
+      "someHidden": "Algumas colunas estão ocultas",
+      "alwaysShown": "Sempre visível",
+      "move": "Mover {{column}}: arraste ou use as teclas de seta para cima e para baixo",
+      "moved": "{{column}}, posição {{position}} de {{total}}"
+    },
+    "density": "Densidade",
+    "display": {
+      "title": "Exibição"
     },
     "defaultView": "Visualização padrão",
-    "unsavedChanges": "Esta visualização tem alterações não salvas",
+    "view": "Visualização",
+    "changed": {
+      "view": "Alterada desde que esta visualização foi salva",
+      "default": "Difere da visualização padrão"
+    },
+    "defaults": {
+      "board": "Padrão deste quadro",
+      "everyone": "Padrão para todos",
+      "saveBoard": "Salvar como padrão deste quadro",
+      "saveEveryone": "Salvar como padrão para todos",
+      "resetBoard": "Redefinir este quadro para o padrão para todos"
+    },
     "searchPlaceholder": "Pesquisar visualizações",
     "noMatches": "Nenhuma visualização correspondente",
     "sections": {
@@ -2168,7 +2186,7 @@
       "sharedEmpty": "Nenhuma visualização compartilhada ainda"
     },
     "labels": {
-      "myDefault": "Minha padrão",
+      "startView": "Minha visualização inicial",
       "sharedByYou": "Compartilhada por você"
     },
     "visibility": {
@@ -2178,8 +2196,8 @@
     "actions": {
       "delete": "Excluir",
       "manage": "Gerenciar",
-      "setDefault": "Definir como minha padrão",
-      "clearDefault": "Remover minha padrão",
+      "setStartView": "Definir como minha visualização inicial",
+      "clearStartView": "Deixar de usar como minha visualização inicial",
       "copyLink": "Copiar link",
       "saveChangesTo": "Salvar alterações em \"{{name}}\"",
       "saveAsNew": "Salvar como nova visualização…",
@@ -2214,8 +2232,8 @@
       "saved": "\"{{name}}\" salva",
       "updated": "\"{{name}}\" atualizada",
       "deleted": "Visualização excluída",
-      "defaultSet": "Visualização padrão definida",
-      "defaultCleared": "Visualização padrão removida",
+      "startViewSet": "Visualização inicial definida",
+      "startViewCleared": "Visualização inicial removida",
       "linkCopied": "Link copiado",
       "droppedReferences": "Alguns itens de \"{{name}}\" não existem mais e foram ignorados: {{fields}}"
     },
@@ -2231,7 +2249,7 @@
       "cannotReadList": "Você não tem permissão para ver esta lista.",
       "saveFailed": "Não foi possível salvar a visualização.",
       "deleteFailed": "Não foi possível excluir a visualização.",
-      "defaultFailed": "Não foi possível alterar sua visualização padrão.",
+      "startViewFailed": "Não foi possível alterar sua visualização inicial.",
       "copyFailed": "Não foi possível copiar o link."
     },
     "searchNotSavedNote": "As visualizações não mantêm seu texto de pesquisa."

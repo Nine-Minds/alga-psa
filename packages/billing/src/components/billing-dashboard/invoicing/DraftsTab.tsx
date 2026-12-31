@@ -463,6 +463,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
     {
       title: t('draftsTab.columns.client', { defaultValue: 'Client' }),
       dataIndex: ['client', 'name'],
+      kind: 'text',
       keep: 1,
     },
     {
@@ -503,6 +504,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="draftsTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
+      kind: 'status' as const,
       keep: 6,
       sortable: false,
       render: (_: unknown, record: DbInvoiceViewModel) => {
@@ -515,9 +517,9 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       title: t('draftsTab.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: 'invoice_id',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
-      width: '5%',
       render: (_, record) => (
         <div onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>

@@ -2138,6 +2138,7 @@
     "cardOnFileLabel": "Carte enregistrée",
     "cardOnFileHint": "Le client gère les cartes enregistrées dans le portail client.",
     "noCardOnFile": "Aucune carte enregistrée",
+    "cardOnFileStopped": "Cette carte ne peut pas être débitée. Le client doit ajouter à nouveau cette carte ou en utiliser une autre dans le portail client.",
     "cardType": {
       "card": "Carte",
       "bankAccount": "Compte bancaire"

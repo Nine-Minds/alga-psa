@@ -403,7 +403,7 @@ export function StockOverview({
         </div>
       ),
       dataIndex: 'selection',
-      width: '4%',
+      kind: 'selection',
       sortable: false,
       render: (_: any, rec: InventoryProduct) => {
         const isChecked = rangeSelect.isSelected(rec.service_id);
@@ -478,6 +478,7 @@ export function StockOverview({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'service_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '310px',
@@ -515,11 +516,12 @@ export function StockOverview({
   // sellable Available (= on hand − reserved − held). The reserved/held split is
   // granular allocation detail, not a peer column here.
   const levelColumns: ColumnDefinition<StockLevelRow>[] = [
-    { title: t('stock.columns.location', 'Location'), dataIndex: 'location_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('stock.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', keep: 2, headerClassName: NUM_HEADER, cellClassName: NUM_CELL },
+    { title: t('stock.columns.location', 'Location'), dataIndex: 'location_name', kind: 'name', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('stock.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', kind: 'number', keep: 2, headerClassName: NUM_HEADER, cellClassName: NUM_CELL },
     {
       title: t('stock.columns.available', 'Available'),
       dataIndex: 'available',
+      kind: 'number',
       keep: 1,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-semibold text-gray-900`,

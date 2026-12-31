@@ -166,6 +166,17 @@ export class AvataxClient {
     });
   }
 
+  /** Record a document. Unlike `createOrAdjust`, Avalara refuses it (`conflict`) over a committed one. */
+  create(
+    input: AvataxTransactionInput & { code: string },
+    options: { type?: 'SalesInvoice' | 'ReturnInvoice'; commit?: boolean } = {},
+  ): Promise<AvataxTransaction> {
+    return this.request('POST', '/transactions/create', avataxTransactionSchema, {
+      query: { $include: INCLUDE }, write: true,
+      body: { ...input, type: options.type ?? 'SalesInvoice', commit: options.commit ?? false },
+    });
+  }
+
   /**
    * Record a document, or replace the one with the same code. Avalara
    * recommends this over a plain create because repeating it is safe.

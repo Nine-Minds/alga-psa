@@ -21,3 +21,7 @@ export function conversationFileUploadLimit(bodyLimit: string = process.env.SERV
 
 /** Matches the character count in conversations_name_check. */
 export const CONVERSATION_NAME_MAX_CHARACTERS = 160;
+
+export const CONVERSATION_SHARE_READ_BATCH_SIZE = 100;
+
+export const EMPTY_CONVERSATION_EDITOR_CONTENT = JSON.stringify([{ type: 'paragraph', content: [] }]);

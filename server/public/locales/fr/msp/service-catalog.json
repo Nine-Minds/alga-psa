@@ -126,7 +126,6 @@
       "enableCompositeMessage": "Pour utiliser des composants fiscaux, marquez ce taux comme composite lors de sa modification."
     },
     "brackets": {
-      "intro": "Les tranches d’imposition progressives appliquent des taux différents à différentes parties d’un montant.",
       "precedence": "Lorsque des tranches sont définies, elles priment sur le taux forfaitaire effectif global."
     }
   },

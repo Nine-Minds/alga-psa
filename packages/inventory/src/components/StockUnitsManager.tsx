@@ -566,6 +566,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.product', 'Product'),
       dataIndex: 'product_name',
+      kind: 'text',
       keep: 1,
       render: (_value: unknown, record: IStockUnit) =>
         record.product_name ? <span>{record.product_name}</span> : emptyCell,
@@ -603,6 +604,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.location', 'Location'),
       dataIndex: 'location_id',
+      kind: 'text',
       keep: 3,
       render: (_value: unknown, record: IStockUnit) =>
         record.location_name ? <span>{record.location_name}</span> : emptyCell,
@@ -610,6 +612,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.client', 'Client'),
       dataIndex: 'client_id',
+      kind: 'person',
       keep: 4,
       render: (_value: unknown, record: IStockUnit) => (
         <ClientNameCell clientId={record.client_id} clientName={record.client_name} />
@@ -640,6 +643,7 @@ export function StockUnitsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them in every language.
       minWidth: '500px',

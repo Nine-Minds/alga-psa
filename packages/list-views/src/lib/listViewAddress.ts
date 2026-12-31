@@ -60,7 +60,7 @@ interface SavedState<P> {
   pageSize?: number;
 }
 
-/** The views for the picker, where a save also tells the list what the view holds now. */
+/** The views for `ListViewMenu`, where a save also tells the list what the view holds now. */
 export function keepSavedViewsInAddress<P, V extends {
   saveChanges: () => Promise<boolean>;
   saveAsNew: (...args: never[]) => Promise<boolean>;

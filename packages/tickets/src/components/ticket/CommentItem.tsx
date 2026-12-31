@@ -46,6 +46,7 @@ import { CommentMetadataDebugModal } from './CommentMetadataDebugModal';
 import { isNonEmptyCommentMetadata } from './commentMetadataDebug';
 import { dateToWallTimeString, formatMinutesAsHoursAndMinutes, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { TicketMessageSharing } from './conversation/TicketMessageSharing';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 
 interface CommentItemProps {
@@ -536,7 +537,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     }
   }, [canEdit, isEditing, currentComment?.comment_id, conversation.comment_id, conversation.note, conversation.is_internal, conversation.is_resolution]);
 
-  const { managesAnchors, focus } = useContext(TicketConversationViewContext);
+  const { managesAnchors, focus, sharing: canViewSharing } = useContext(TicketConversationViewContext);
   const linked = focus?.commentId === conversation.comment_id && Boolean(focus);
 
   // A #comment-<id> deep link (search, notification) to a collapsed opener opens it, so the
@@ -587,21 +588,35 @@ const CommentItem: React.FC<CommentItemProps> = ({
   }, [commentId, conversation.comment_id, managesAnchors]);
 
   const isOpenerComment = useMemo(() => isTicketOpenerComment(conversation), [conversation]);
+  const isCurrentTicketComment = !conversation.ticket_id || conversation.ticket_id === ticketId;
+  const publishedShareTicketId = isCurrentTicketComment && conversation.has_published_share_files
+    ? conversation.ticket_id
+    : undefined;
+  const sharing = isCurrentTicketComment && canViewSharing &&
+    (canViewSharing.hasNamedConversations || canViewSharing.ticketId === publishedShareTicketId) &&
+    !hideInternalTab && !isDeleted && !conversation.is_system_generated &&
+    (!conversation.publish_state || conversation.publish_state === 'published') && conversation.comment_id ? (
+      <TicketMessageSharing id={commentId} commentId={conversation.comment_id} publishedShareTicketId={publishedShareTicketId}
+        readOnly={dataSource.screen.readOnly} />
+    ) : null;
   if (isOpenerComment && !linked && !openerExpanded && !isEditingThisComment) {
     // metadata.email is stripped for client principals, so its presence is what makes the
     // sender address (and the original-email switcher) an MSP-only detail.
     const hasEmailProvenance = Boolean(conversation.metadata?.email);
     return (
-      <OpenerCommentRow
-        id={commentId}
-        senderName={getAuthorName()}
-        senderAddress={hasEmailProvenance ? authorEmail : null}
-        createdAt={conversation.created_at}
-        attachmentCount={getTicketOpenerAttachmentCount(conversation)}
-        variant={variant}
-        accentBorderClassName={accentBorderClassName}
-        onExpand={() => setOpenerExpanded(true)}
-      />
+      <>
+        <OpenerCommentRow
+          id={commentId}
+          senderName={getAuthorName()}
+          senderAddress={hasEmailProvenance ? authorEmail : null}
+          createdAt={conversation.created_at}
+          attachmentCount={getTicketOpenerAttachmentCount(conversation)}
+          variant={variant}
+          accentBorderClassName={accentBorderClassName}
+          onExpand={() => setOpenerExpanded(true)}
+        />
+        {sharing}
+      </>
     );
   }
 
@@ -819,6 +834,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     )}
                   </span>
                 ))}
+                {sharing}
                 {canViewCommentMetadataDebug && isNonEmptyCommentMetadata(conversation.metadata) && (
                   <>
                     <Tooltip content={t('conversation.metadataDebug', 'View metadata (debug)')}>

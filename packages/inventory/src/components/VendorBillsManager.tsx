@@ -282,8 +282,8 @@ export function VendorBillsManager({
         </button>
       ),
     },
-    { title: t('vendorBills.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', keep: 1, render: (v: any, rec) => v || rec.vendor_id },
-    { title: t('vendorBills.columns.po', 'PO'), dataIndex: 'po_number', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendorBills.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', kind: 'text', keep: 1, render: (v: any, rec) => v || rec.vendor_id },
+    { title: t('vendorBills.columns.po', 'PO'), dataIndex: 'po_number', kind: 'identifier', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       title: t('vendorBills.columns.due', 'Due'),
       dataIndex: 'due_date',
@@ -323,6 +323,7 @@ export function VendorBillsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'bill_id',
+      kind: 'actions',
       keep: 'always',
       // Row buttons cannot end in "…": wide enough for them and an export badge in every language.
       minWidth: showExportState ? '430px' : '320px',

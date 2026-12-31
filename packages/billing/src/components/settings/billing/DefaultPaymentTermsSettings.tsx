@@ -121,7 +121,6 @@ const DefaultPaymentTermsSettings = (): React.JSX.Element => {
         mode="edit"
         saveDisabled={loadError}
         onSave={save}
-        className="justify-start"
       />
       {!loadError && <PaymentTermEditor catalog={catalog} onChange={setCatalog} />}
       {!loadError && (

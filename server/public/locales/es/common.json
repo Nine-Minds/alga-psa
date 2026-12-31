@@ -2152,13 +2152,31 @@
     "removeFilter": "Quitar filtro: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Columnas",
-      "moveUp": "Mover {{column}} hacia arriba",
-      "moveDown": "Mover {{column}} hacia abajo"
+      "hidden": "Ocultas",
+      "someHidden": "Hay columnas ocultas",
+      "alwaysShown": "Siempre visible",
+      "move": "Mover {{column}}: arrastre o use las teclas de flecha arriba y abajo",
+      "moved": "{{column}}, posición {{position}} de {{total}}"
+    },
+    "density": "Densidad",
+    "display": {
+      "title": "Visualización"
     },
     "defaultView": "Vista predeterminada",
-    "unsavedChanges": "Esta vista tiene cambios sin guardar",
+    "view": "Vista",
+    "changed": {
+      "view": "Modificada desde que se guardó esta vista",
+      "default": "Difiere de la vista predeterminada"
+    },
+    "defaults": {
+      "board": "Vista predeterminada de este tablero",
+      "everyone": "Vista predeterminada para todos",
+      "saveBoard": "Guardar como vista predeterminada de este tablero",
+      "saveEveryone": "Guardar como vista predeterminada para todos",
+      "resetBoard": "Restablecer este tablero a la vista predeterminada para todos"
+    },
     "searchPlaceholder": "Buscar vistas",
     "noMatches": "No hay vistas coincidentes",
     "sections": {
@@ -2168,7 +2186,7 @@
       "sharedEmpty": "Aún no hay vistas compartidas"
     },
     "labels": {
-      "myDefault": "Mi predeterminada",
+      "startView": "Mi vista de inicio",
       "sharedByYou": "Compartida por usted"
     },
     "visibility": {
@@ -2178,8 +2196,8 @@
     "actions": {
       "delete": "Eliminar",
       "manage": "Administrar",
-      "setDefault": "Establecer como mi predeterminada",
-      "clearDefault": "Quitar mi predeterminada",
+      "setStartView": "Establecer como mi vista de inicio",
+      "clearStartView": "Dejar de usar como mi vista de inicio",
       "copyLink": "Copiar enlace",
       "saveChangesTo": "Guardar cambios en \"{{name}}\"",
       "saveAsNew": "Guardar como vista nueva…",
@@ -2214,8 +2232,8 @@
       "saved": "Se guardó \"{{name}}\"",
       "updated": "Se actualizó \"{{name}}\"",
       "deleted": "Vista eliminada",
-      "defaultSet": "Vista predeterminada establecida",
-      "defaultCleared": "Vista predeterminada quitada",
+      "startViewSet": "Vista de inicio establecida",
+      "startViewCleared": "Vista de inicio quitada",
       "linkCopied": "Enlace copiado",
       "droppedReferences": "Algunos elementos de \"{{name}}\" ya no existen y se omitieron: {{fields}}"
     },
@@ -2231,7 +2249,7 @@
       "cannotReadList": "No tiene permiso para ver esta lista.",
       "saveFailed": "No se pudo guardar la vista.",
       "deleteFailed": "No se pudo eliminar la vista.",
-      "defaultFailed": "No se pudo cambiar su vista predeterminada.",
+      "startViewFailed": "No se pudo cambiar su vista de inicio.",
       "copyFailed": "No se pudo copiar el enlace."
     },
     "searchNotSavedNote": "Las vistas no conservan su texto de búsqueda."

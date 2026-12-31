@@ -91,7 +91,7 @@ export async function listPaymentMethods(
   tenant: string,
   clientId: string,
   billingProfileId?: string | null,
-): Promise<PaymentMethodRow[]> {
+): Promise<Array<PaymentMethodRow & { status: string }>> {
   const query = tenantDb(knex, tenant)
     .table(PAYMENT_METHODS_TABLE)
     .where({ client_id: clientId, is_deleted: false });
@@ -110,6 +110,7 @@ export async function listPaymentMethods(
       'exp_month',
       'exp_year',
       'is_default',
+      'status',
     );
 }
 

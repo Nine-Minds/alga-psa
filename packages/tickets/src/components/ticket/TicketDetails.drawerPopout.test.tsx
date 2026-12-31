@@ -3,7 +3,7 @@
 /**
  * The drawer-only "Open full ticket in new tab" button is the first item of the header action row,
  * opens /msp/tickets/<id> in a new tab, and is absent on the full ticket page.
- * The title that appears on scroll shares that row and never changes its layout.
+ * The row holds no title and scrolls away: the top bar names the ticket.
  *
  * TicketDetails is a ~4.8k-line container, so every child component, server action and context
  * hook is replaced with an inert stub (see `autoMock`); only the print button + dialog wiring and
@@ -11,10 +11,11 @@
  */
 
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { usePageCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import TicketDetails from './TicketDetails';
 
 const h = vi.hoisted(() => {
@@ -116,6 +117,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', h.autoMock());
 vi.mock('@alga-psa/ui/components/Label', h.autoMock());
 vi.mock('@alga-psa/ui/components/BackNav', h.autoMock());
 vi.mock('@alga-psa/ui/presence/PresenceBar', h.autoMock());
+vi.mock('@alga-psa/ui/editor', h.autoMock());
 vi.mock('@alga-psa/ui/editor/hasEditorContent', h.autoMock({ hasEditorContent: () => false }));
 
 // ---- other packages ----
@@ -145,7 +147,7 @@ vi.mock('../../actions/ticketLayoutPreference', h.autoMock({ getTicketLayoutPref
 vi.mock('../../actions/recurringTicketActions', h.autoMock());
 
 // ---- sibling components ----
-vi.mock('./TicketInfo', h.autoMock({ default: ({ titleRef, ticket }: any) => <h2 ref={titleRef}>{ticket.title}</h2> }));
+vi.mock('./TicketInfo', h.autoMock({ default: ({ ticket }: any) => <h1>{ticket.title}</h1> }));
 vi.mock('./TicketNotificationSuppressionControl', h.autoMock());
 vi.mock('./TicketProperties', h.autoMock());
 vi.mock('./TicketDocumentsSection', h.autoMock());
@@ -163,20 +165,6 @@ vi.mock('../TicketOriginBadge', h.autoMock());
 vi.mock('../BundleStatusPropagationDialog', h.autoMock());
 vi.mock('./ClosedMasterChoiceFields', h.autoMock());
 vi.mock('./TicketResolutionDialog', h.autoMock());
-
-/** Reports the card's title as scrolled away or back in view. */
-let reportCardTitle: (isIntersecting: boolean) => void;
-
-beforeEach(() => {
-  vi.stubGlobal('IntersectionObserver', class {
-    constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
-      reportCardTitle = (isIntersecting) => act(() => callback([{ isIntersecting }]));
-    }
-    observe() {}
-    disconnect() {}
-  });
-});
-afterEach(() => { vi.unstubAllGlobals(); });
 
 function renderDetails(props: Record<string, unknown> = {}) {
   const ticket = { ticket_id: 'ticket-42', ticket_number: 'T-42', title: 'Screen is cracked', tenant: 'tenant-1' } as any;
@@ -219,40 +207,25 @@ describe('TicketDetails drawer popout button', () => {
   });
 });
 
-describe('TicketDetails sticky row title', () => {
-  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+describe('TicketDetails first row', () => {
+  afterEach(() => { cleanup(); });
 
-  it.each([['page', false], ['drawer', true]])('on the %s: joins the row and changes nothing else in it', async (_where, isInDrawer) => {
+  it.each([['page', false], ['drawer', true]])('on the %s: scrolls away and does not repeat the title', async (_where, isInDrawer) => {
     renderDetails({ isInDrawer });
     await waitFor(() => expect(document.getElementById('td-print-work-tag-button')).not.toBeNull());
 
-    const title = screen.getByRole('heading', { level: 1, name: 'Screen is cracked' });
-    const slot = title.parentElement!;
-    const row = slot.parentElement!;
-    // Between the ticket's own links and the actions, one line, no width of its own.
-    expect(row.className).toContain('min-h-control');
-    expect([...row.children].indexOf(slot)).toBe(1);
-    expect(row.children).toHaveLength(3);
-    expect(row.firstElementChild!.textContent).toContain('#T-42');
-    expect(slot.className.split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'flex-1']));
-    expect(title.className.split(' ')).toContain('truncate');
+    // The title stands in the card alone, as the one heading of the page.
+    const title = screen.getByText('Screen is cracked');
+    expect(title.tagName).toBe('H1');
+    const row = document.getElementById('td-print-work-tag-button')!.closest('.pb-page-head')!;
+    expect(row.contains(title)).toBe(false);
+    expect(row.className).not.toContain('sticky');
+  });
 
-    const shown = () => title.className.split(' ').some((name) => name.endsWith(':opacity-100'));
-    /** The row without the title's own look: what the layout depends on. */
-    const layout = () => {
-      const copy = row.cloneNode(true) as HTMLElement;
-      copy.querySelector('h1')!.removeAttribute('class');
-      return copy.outerHTML;
-    };
-    const before = layout();
-    expect(shown()).toBe(false);
-
-    reportCardTitle(false);
-    expect(shown()).toBe(true);
-    expect(layout()).toBe(before);
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-
-    reportCardTitle(true);
-    expect(shown()).toBe(false);
+  it('names the ticket in the top bar by its number and its title', () => {
+    const TopBar = () => <output>{JSON.stringify(usePageCrumb())}</output>;
+    render(<TopBar />);
+    renderDetails();
+    expect(JSON.parse(document.querySelector('output')!.textContent!)).toMatchObject({ number: 'T-42', record: 'Screen is cracked' });
   });
 });

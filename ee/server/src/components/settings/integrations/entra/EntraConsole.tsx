@@ -712,21 +712,12 @@ export function EntraConsole({
           ? 'success'
           : 'default';
 
-  /**
-   * One row per client in the last run, worst first.
-   *
-   * Counts take pixel widths: they hold one or two digits at any viewport, and
-   * an explicit pixel width is also the one thing that bypasses DataTable's
-   * natural-width floor — with percentages the header labels alone were wide
-   * enough to push three columns into the "3 columns hidden" state in the right
-   * column of a setting group. The client name takes whatever is left, which is
-   * the column that actually benefits from more room.
-   */
+  /** One row per client in the last run, worst first. */
   const lastRunColumns: ColumnDefinition<EntraSyncRunTenantResult>[] = [
     {
       title: t('integrations.entra.console.lastRun.columns.client'),
       dataIndex: 'managedTenantId',
-      minWidth: '180px',
+      kind: 'name',
       render: (_value, result) => (
         <div className="min-w-0">
           <span className="font-medium">{resultClientName(result)}</span>

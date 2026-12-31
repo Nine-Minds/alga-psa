@@ -170,7 +170,7 @@ export default function UserRoleAssignment() {
     {
       title: t('security.userRoles.table.user'),
       dataIndex: 'username',
-      minWidth: '140px',
+      kind: 'name',
       render: (_, record) => {
         const displayName = `${record.first_name || ''} ${record.last_name || ''}`.trim()
           || record.username
@@ -188,14 +188,14 @@ export default function UserRoleAssignment() {
     {
       title: t('security.userRoles.table.email'),
       dataIndex: 'email',
+      kind: 'text',
       keep: 2,
-      minWidth: '160px',
     },
     {
       title: t('security.userRoles.table.roles'),
       dataIndex: 'user_id',
+      kind: 'text',
       keep: 1,
-      minWidth: '140px',
       render: (userId) => {
         const roles = getFilteredUserRoles(userId);
         return roles.map(role => role.role_name).join(', ') || t('security.userRoles.noRolesAssigned');
@@ -205,6 +205,7 @@ export default function UserRoleAssignment() {
       title: t('security.userRoles.table.actions'),
       id: 'role_actions',
       dataIndex: 'user_id',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
       // A button cannot end in "…": wide enough in every language to remove a role with a long name.

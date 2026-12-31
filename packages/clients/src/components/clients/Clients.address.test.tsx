@@ -33,7 +33,8 @@ vi.mock('@alga-psa/ui/components/PrintableTable', () => ({ PrintableTable: () =>
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: (key: string) => ({ value: key.includes('page_size') ? 10 : 'list', setValue: vi.fn(), isLoading: false }),
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({
+  ...(await original<object>()),
   useListViews: (options: any) => {
     views.options = options;
     return {
@@ -51,7 +52,7 @@ vi.mock('@alga-psa/list-views/hooks', () => ({
   },
 }));
 vi.mock('@alga-psa/list-views/components', () => ({
-  ListViewPicker: ({ controller }: any) => {
+  ListViewMenu: ({ controller }: any) => {
     views.picker = controller;
     return null;
   },
