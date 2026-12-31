@@ -241,9 +241,10 @@ draw it from `packages/ui/src/components/overlayFrame.ts`. A screen inside adds 
 - A plain dialog is 768 px wide, one with two columns of fields 1,024 px (`max-w-3xl`, `max-w-5xl`).
 - In a window narrower than 640 px a drawer is as wide as the window, as a dialog is, whatever `width` it
   asks for. Two fields side by side stand under each other there when their values would be cut off.
-  A list of views beside the content, as in the client views, becomes a select above it there. In a grid
-  that has one column in a narrow window, a field across both columns takes `md:col-span-2`, never a bare
-  `col-span-2`: that brings the second column back and the fields print over each other.
+  A list of views beside the content, as in the client and the asset views, becomes a select above it
+  there (`DrawerViewSelect`). In a grid that has one column in a narrow window, a field across both columns
+  takes `md:col-span-2`, never a bare `col-span-2`: that brings the second column back and the fields print
+  over each other.
 - A **wizard** is a dialog with one row on top: `WizardProgress`, one `block` above the step. It has no
   measures of its own.
 - A panel in a drawer that can open another shows `BackNav` in the title bar. The drawer adds it. The panel

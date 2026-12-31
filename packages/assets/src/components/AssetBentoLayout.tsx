@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Drawer from '@alga-psa/ui/components/Drawer';
+import { DrawerViewSelect } from '@alga-psa/ui/components/DrawerViewSelect';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ContentCardVariantProvider } from '@alga-psa/ui/components';
@@ -922,8 +923,16 @@ export function AssetBentoLayout({
         >
           {activeView ? (
             <div className="flex flex-col h-full min-w-0">
-              <div className="flex flex-1 min-h-0 min-w-0">
-                <nav id="asset-bento-focus-rail" aria-label={t('assetBento.views', { defaultValue: 'Asset views' })} className="w-48 shrink-0 overflow-y-auto border-r border-[rgb(var(--color-border-200))] py-tile-y pr-2">
+              <DrawerViewSelect
+                id="asset-bento-focus-view-select"
+                label={t('assetBento.views', { defaultValue: 'Asset views' })}
+                views={views.map((view) => ({ value: view.id, label: view.label }))}
+                activeViewId={activeView.id}
+                onSelectView={onFocusChange}
+              />
+              {/* On a phone the scroller reaches the panel's edges and brings the padding back. */}
+              <div className="-mx-dialog-x sm:mx-0 flex flex-1 min-h-0 min-w-0">
+                <nav id="asset-bento-focus-rail" aria-label={t('assetBento.views', { defaultValue: 'Asset views' })} className="hidden sm:block w-48 shrink-0 overflow-y-auto border-r border-[rgb(var(--color-border-200))] py-tile-y pr-2">
                   {views.map((view) => {
                     const isActive = view.id === activeView.id;
                     return (
@@ -944,7 +953,7 @@ export function AssetBentoLayout({
                     );
                   })}
                 </nav>
-                <div className="flex-1 overflow-y-auto min-w-0 pl-4 pr-1 pt-block">{activeView.content}</div>
+                <div className="flex-1 overflow-y-auto min-w-0 px-dialog-x sm:pl-4 sm:pr-1 pt-block">{activeView.content}</div>
               </div>
             </div>
           ) : null}

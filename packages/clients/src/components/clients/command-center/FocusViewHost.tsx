@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
-import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
+import { DrawerViewSelect } from '@alga-psa/ui/components/DrawerViewSelect';
 import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
 import { FocusViewNavigationContext, type FocusViewNavigation } from './FocusViewNavigation';
 
@@ -91,18 +91,13 @@ export default function FocusViewHost({ idPrefix, tabs, activeTabId, onSelectTab
       {activeTab && (
         <div className="flex flex-col h-full min-w-0">
           <DrawerHeader title={activeTab.label} />
-          <div className="sm:hidden">
-            <SearchableSelect
-              id={`${idPrefix}-focus-view-select`}
-              label={t('clientCommandCenter.rail.label', { defaultValue: 'Client views' })}
-              containerClassName="mb-0"
-              options={viewOptions}
-              value={activeTab.id}
-              onChange={(tabId) => { if (tabId !== activeTab.id) onSelectTab(tabId); }}
-              dropdownMode="overlay"
-              maxListHeight="30rem"
-            />
-          </div>
+          <DrawerViewSelect
+            id={`${idPrefix}-focus-view-select`}
+            label={t('clientCommandCenter.rail.label', { defaultValue: 'Client views' })}
+            views={viewOptions}
+            activeViewId={activeTab.id}
+            onSelectView={onSelectTab}
+          />
           {/* Reaches the panel's edges; the scroller below brings the padding back. */}
           <div className="-mx-dialog-x sm:ml-0 -mb-dialog-y flex flex-1 min-h-0 min-w-0">
             <nav
