@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { resolveTenantToday, tenantDb } from '@alga-psa/db';
 
 /**
  * Client-scoped service set for the time entry form.
@@ -57,14 +57,6 @@ export interface FetchTimeEntryServiceScopeOptions {
   clientId: string;
 }
 
-/** Calendar-day string (YYYY-MM-DD), matching the hour-block actions' date handling. */
-function todayAsDateOnly(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
 export async function fetchTimeEntryServiceScope(
   options: FetchTimeEntryServiceScopeOptions
 ): Promise<TimeEntryServiceScope> {
@@ -73,9 +65,10 @@ export async function fetchTimeEntryServiceScope(
 
   try {
     const db = tenantDb(knex, tenant) as any;
+    const today = (await resolveTenantToday(knex, tenant)).toString();
     const [blocks, lineIds] = await Promise.all([
-      fetchDrawableBlockScope(db, clientId),
-      fetchBillableHourlyLineServices(db, clientId),
+      fetchDrawableBlockScope(db, clientId, today),
+      fetchBillableHourlyLineServices(db, clientId, today),
     ]);
 
     const inScopeServiceIds = new Set<string>();
@@ -103,14 +96,17 @@ export async function fetchTimeEntryServiceScope(
  */
 async function fetchDrawableBlockScope(
   db: any,
-  clientId: string
+  clientId: string,
+  today: string
 ): Promise<{ serviceIds: string[]; coversAllLabor: boolean }> {
-  const today = todayAsDateOnly();
   const blocks = await db.table('hour_blocks')
     .where({ client_id: clientId, status: 'active' })
     .where('remaining_minutes', '>', 0)
     .where(function (this: any) {
       this.whereNull('expiration_date').orWhere('expiration_date', '>=', today);
+    })
+    .where(function (this: any) {
+      this.whereNull('valid_from').orWhere('valid_from', '<=', today);
     })
     .orderBy('purchased_at', 'asc')
     .orderBy('created_at', 'asc')
@@ -119,24 +115,27 @@ async function fetchDrawableBlockScope(
 
   const blockIds = blocks.map((block: { block_id: string }) => block.block_id);
   const scopesQuery = db.table('hour_block_service_scopes as hbss') as any;
-  db.tenantJoin(scopesQuery, 'hour_blocks as hb', 'hbss.block_id', 'hb.block_id');
-  db.tenantJoin(scopesQuery, 'service_catalog as sc', 'hbss.service_id', 'sc.service_id');
+  db.tenantJoin(scopesQuery, 'hour_blocks as hb', 'hbss.block_id', 'hb.block_id', {
+    rootTenantColumn: 'hbss.tenant',
+  });
+  db.tenantJoin(scopesQuery, 'service_catalog as sc', 'hbss.service_id', 'sc.service_id', {
+    type: 'left',
+    rootTenantColumn: 'hbss.tenant',
+  });
   const scopes = await scopesQuery
     .whereIn('hbss.block_id', blockIds)
-    .where({
-      'sc.item_kind': 'service',
-      'sc.billing_method': 'hourly',
-      'sc.is_active': true,
-    })
     .orderBy('hb.purchased_at', 'asc')
     .orderBy('hb.created_at', 'asc')
-    .select('hbss.block_id', 'hbss.service_id');
+    .select('hbss.block_id', 'hbss.service_id', 'sc.item_kind', 'sc.billing_method', 'sc.is_active');
 
   const blockIdsWithScope = new Set<string>();
   const serviceIds: string[] = [];
   for (const row of scopes) {
     blockIdsWithScope.add(row.block_id);
-    if (!serviceIds.includes(row.service_id)) serviceIds.push(row.service_id);
+    const isActiveHourlyService = row.item_kind === 'service'
+      && row.billing_method === 'hourly'
+      && row.is_active === true;
+    if (isActiveHourlyService && !serviceIds.includes(row.service_id)) serviceIds.push(row.service_id);
   }
   // A drawable block with no service rows covers all labor.
   const coversAllLabor = blockIds.some(
@@ -151,24 +150,21 @@ async function fetchDrawableBlockScope(
  * the billable time lines (`contract_line_type` 'Hourly'; compared
  * case-insensitively, the same defensive form the cadence audit uses).
  */
-async function fetchBillableHourlyLineServices(db: any, clientId: string): Promise<string[]> {
+async function fetchBillableHourlyLineServices(db: any, clientId: string, today: string): Promise<string[]> {
   const query = db.table('client_contracts as cc');
   db.tenantJoin(query, 'contracts as c', 'cc.contract_id', 'c.contract_id');
   db.tenantJoin(query, 'contract_lines as cl', 'c.contract_id', 'cl.contract_id');
   db.tenantJoin(query, 'contract_line_services as cls', 'cl.contract_line_id', 'cls.contract_line_id');
   db.tenantJoin(query, 'service_catalog as sc', 'cls.service_id', 'sc.service_id');
 
-  const today = todayAsDateOnly();
   const rows = await query
     .where({
       'cc.client_id': clientId,
       'cc.is_active': true,
+      'cl.is_active': true,
       'sc.item_kind': 'service',
       'sc.billing_method': 'hourly',
       'sc.is_active': true,
-    })
-    .where(function (this: any) {
-      this.whereNull('cl.is_active').orWhere('cl.is_active', true);
     })
     .whereRaw("LOWER(cl.contract_line_type) = 'hourly'")
     .where('cc.start_date', '<=', today)
