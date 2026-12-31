@@ -2,7 +2,7 @@
 
 import {
   Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
-  type ReactNode, type RefObject,
+  type ComponentType, type ReactNode, type RefObject,
 } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { Conversation, ConversationAttention } from '@alga-psa/conversations';
@@ -13,10 +13,12 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ConversationToolbar as EditionToolbar } from '@enterprise/components/tickets/conversationToolbar';
 import type { TicketConversationViewDetail } from '../../actions/ticketConversationActions';
 import type { TicketConversationActivityEntry } from '../../lib/conversations/ticketConversationActivity';
 import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
 import type { ConversationComposerHandle } from './conversation/composerTypes';
+import type { ConversationToolbarProps } from './conversation/conversationToolbarTypes';
 import { conversationComposer } from './conversation/conversationComposers';
 import { ConversationFileList } from './conversation/ConversationFileList';
 import { TicketConversationShareDialog } from './conversation/TicketConversationShareDialog';
@@ -51,6 +53,7 @@ const noHref = () => '';
 const noSubscription = () => () => {};
 
 const LABEL_BREAKPOINT = 480;
+const ConversationToolbar: ComponentType<ConversationToolbarProps> | null = EditionToolbar;
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
@@ -152,6 +155,7 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
           onSelect={onSelect}
           onRowsChanged={onRowsChanged}
           preparedVersion={share.preparedVersion}
+          onPrepared={share.onPrepared}
         />
       )}
       {mainAnchor !== null && !focus && (
@@ -185,7 +189,7 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
 type AttentionChange = Pick<ConversationAttention, 'follow'> | Pick<ConversationAttention, 'status'>;
 type SelectDestination = (conversationId: string | null, commentId?: string | null) => void;
 
-function ConversationSurface({ id, ticketId, namedConversations, canStart, readOnly, isInDrawer, target, onSelect, onRowsChanged, preparedVersion }: {
+function ConversationSurface({ id, ticketId, namedConversations, canStart, readOnly, isInDrawer, target, onSelect, onRowsChanged, preparedVersion, onPrepared }: {
   id: string;
   ticketId: string;
   namedConversations: TicketNamedConversationMethods;
@@ -196,6 +200,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
   onSelect: SelectDestination;
   onRowsChanged: (rows: Conversation[]) => void;
   preparedVersion: number;
+  onPrepared: (conversationId: string | null, navigate?: boolean) => void;
 }) {
   const { t } = useTranslation('features/tickets');
   const [rows, setRows] = useState<Conversation[]>([]);
@@ -242,7 +247,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
       const result = 'follow' in change
         ? await namedConversations.setTicketConversationFollowing(ticketId, conversationId, change.follow === 'on')
         : await namedConversations.setTicketConversationStatus(ticketId, conversationId, change.status);
-      if (!result.ok) throw new Error(result.code);
+      if (result.ok === false) throw new Error(result.code);
       setAttention((previous) => previous.map((state) =>
         state.conversationId === conversationId ? { ...state, ...change } : state));
       refreshAttention();
@@ -289,6 +294,20 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
   const canCreate = canStart && audiences.length > 0;
   const attentionById = new Map(attention.map((state) => [state.conversationId, state]));
   const current = rows.find(({ conversationId }) => conversationId === selected);
+  const toolbar = ConversationToolbar && canStart && listStatus === 'ready' && !unavailable && rows.length > 0 &&
+    (selected === null || current) ? (
+      <Suspense fallback={null}>
+        <ConversationToolbar
+          key={targetKey}
+          id={id}
+          ticketId={ticketId}
+          source={current ?? null}
+          destinations={rows}
+          api={namedConversations}
+          onPrepared={(destination) => onPrepared(destination, destination !== selected)}
+        />
+      </Suspense>
+    ) : null;
 
   const handleUnavailable = useCallback(() => {
     // A missing message and revoked conversation access share the same response.
@@ -311,6 +330,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
           {canCreate && (
             <CreateButton id={`${id}-new`} type="button" variant="outline" onClick={() => { creationTarget.current = target; setCreating(true); }} label={t('navigator.newConversation')} />
           )}
+          {selected === null && target.commentId === null && toolbar}
           {listStatus === 'loading' && <p role="status" className="text-sm text-muted-foreground">{t('navigator.loading')}</p>}
           {listStatus === 'error' && (
             <div className="flex flex-wrap items-center gap-toolbar">
@@ -347,6 +367,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
             pending={pendingIds.has(selected)}
             onChange={changeAttention}
             onAttentionChanged={refreshAttention}
+            toolbar={toolbar}
           />
         ) : <DestinationStatus id={id} status="ready" onReturn={() => onSelect(null)} />
       )}
@@ -535,7 +556,7 @@ type Destination =
 
 function ConversationDestination({
   id, ticketId, conversationId, commentId, isInDrawer, namedConversations, onSelect, onUnavailable,
-  attention, readOnly, pending, onChange, onAttentionChanged,
+  attention, readOnly, pending, onChange, onAttentionChanged, toolbar,
 }: {
   id: string;
   ticketId: string;
@@ -550,6 +571,7 @@ function ConversationDestination({
   pending: boolean;
   onChange: (conversationId: string, change: AttentionChange) => Promise<void>;
   onAttentionChanged: () => void;
+  toolbar?: ReactNode;
 }) {
   const { t } = useTranslation('features/tickets');
   const activity = conversationId === ALL_ACTIVITY;
@@ -635,6 +657,7 @@ function ConversationDestination({
         {conversation && attention && !readOnly && (
           <AttentionControls id={id} conversation={conversation} attention={attention} pending={pending} onChange={onChange} />
         )}
+        {toolbar}
       </header>
       {opened.entries && (opened.entries.length === 0 ? empty : (
         <ActivityEntries id={id} entries={opened.entries} commentId={commentId} isInDrawer={isInDrawer} anchor={ref} onSelect={onSelect} />

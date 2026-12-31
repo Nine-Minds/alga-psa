@@ -736,8 +736,9 @@ describe('native composers', () => {
     }]);
     render(view());
     await choose('Escalation');
-    expect(await screen.findByText('AI', { exact: true })).toBeVisible();
-    expect(screen.queryByText('Unknown user')).not.toBeInTheDocument();
+    const named = within(await screen.findByRole('region', { name: 'Escalation' }));
+    expect(await named.findByText('AI', { exact: true })).toBeVisible();
+    expect(named.queryByText('Unknown user')).not.toBeInTheDocument();
     await choose('All activity');
     expect(await screen.findByText('AI', { exact: true })).toBeVisible();
   });

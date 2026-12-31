@@ -1,0 +1,358 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useContext, useState } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Conversation, ConversationDraft } from '@alga-psa/conversations';
+import { TicketConversationNavigator } from '@alga-psa/tickets/components/ticket/TicketConversationNavigator';
+import { TicketConversationViewContext } from '@alga-psa/tickets/components/ticket/TicketConversationViewContext';
+import { usePreparedDraftPrefill } from '@alga-psa/tickets/components/ticket/conversation/usePreparedDraftPrefill';
+import { TicketDataSourceProvider } from '@alga-psa/tickets/components/ticket/TicketDataSourceContext';
+import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
+import { canSynthesizeTicketConversation, submitTicketConversationSynthesis } from '../../lib/conversationAi/actions';
+import { createTicketRichTextParagraph } from '@alga-psa/tickets/lib/ticketRichText';
+import type { TicketDataSource, TicketNamedConversationMethods } from '@alga-psa/tickets/lib/ticketDataSource';
+
+vi.mock('@enterprise/components/tickets/conversationToolbar', () => import('./conversationToolbar'));
+vi.mock('../../lib/conversationAi/actions', () => ({
+  canSynthesizeTicketConversation: vi.fn(),
+  submitTicketConversationSynthesis: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({}) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
+  const { default: tickets } = await import('../../../../../server/public/locales/en/features/tickets.json');
+  const { default: common } = await import('../../../../../server/public/locales/en/common.json');
+  return {
+    useTranslation: (ns: string | string[]) => ({
+      t: (key: string, options?: Record<string, string> | string) => {
+        const commonKey = key.startsWith('common:');
+        const label = key.replace(/^common:/, '').split('.').reduce<unknown>(
+          (data, part) => (data as Record<string, unknown>)?.[part], commonKey || ns === 'common' ? common : tickets,
+        );
+        return typeof label === 'string' ? label.replace(/{{(\w+)}}/g, (_, field) =>
+          typeof options === 'object' ? options[field] ?? '' : '') : typeof options === 'string' ? options : key;
+      },
+    }),
+  };
+});
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ id, label, value, options, disabled, onValueChange }: {
+    id: string; label: string; value: string; disabled?: boolean;
+    options: { value: string; label: string }[]; onValueChange: (value: string) => void;
+  }) => (
+    <select id={id} aria-label={label} value={value} disabled={disabled}
+      onChange={(event) => onValueChange(event.target.value)}>
+      <option value="" />
+      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
+}));
+vi.mock('@alga-psa/ui/editor', () => ({
+  TextEditor: ({ initialContent, onContentChange }: {
+    initialContent?: string; onContentChange: (blocks: unknown[]) => void;
+  }) => (
+    <textarea aria-label="Named draft" defaultValue={initialContent ? JSON.parse(initialContent)[0].content[0].text : ''}
+      onChange={(event) => onContentChange(createTicketRichTextParagraph(event.target.value))} />
+  ),
+  RichTextViewer: ({ content }: { content: { content: { text: string }[] }[] }) => <p>{content[0]?.content[0]?.text}</p>,
+}));
+
+const available = vi.mocked(canSynthesizeTicketConversation);
+const synthesize = vi.mocked(submitTicketConversationSynthesis);
+const stored = new Map<string | null, ConversationDraft>();
+const first = 'triage';
+const second = 'investigation';
+let ticketId: string;
+let nextTicket = 0;
+
+function conversation(conversationId: string, name: string, canPost = true): Conversation {
+  return {
+    conversationId, name, canPost, tenant: 'tenant', ownerType: 'ticket', ownerId: ticketId,
+    kind: 'internal', kindRegistered: true, audience: 'organization_private',
+    status: 'open', revision: 1, attentionVersion: 0, createdBy: 'author',
+    createdAt: '2026-12-24T12:00:00Z', updatedAt: '2026-12-24T12:00:00Z',
+  };
+}
+
+const api = {
+  listTicketConversations: vi.fn(async () => [
+    conversation(first, 'Triage'), conversation(second, 'Investigation'), conversation('view-only', 'View only', false),
+  ]),
+  getTicketConversation: vi.fn(async (_ticketId: string, conversationId: string) => ({
+    conversation: conversation(conversationId, conversationId === first ? 'Triage' : 'Investigation'),
+    messages: [], composer: 'internal',
+  })),
+  getTicketConversationCreationAudiences: vi.fn(async () => []),
+  getTicketConversationAttention: vi.fn(async () => []),
+  getTicketConversationDraft: vi.fn(async (_ticketId: string, conversationId: string | null) => ({
+    ok: true, result: stored.get(conversationId) ?? { revision: 0, payload: null },
+  })),
+  saveTicketConversationDraft: vi.fn<TicketNamedConversationMethods['saveTicketConversationDraft']>(
+    async () => ({ ok: false, code: 'CONVERSATION_DRAFT_CONFLICT' }),
+  ),
+  publishTicketConversationDraft: vi.fn(),
+  sharing: { consumePreparedTicketConversationDraft: vi.fn() },
+};
+
+function savePrepared(destination: string | null, revision: number, content: string) {
+  stored.set(destination, {
+    revision, contentFormat: 'plain-text',
+    payload: { content, selectedFileIds: [], parentCommentId: null, extensionFields: {} },
+  });
+}
+
+const admitted = { 'capability:ticket-conversations': true, 'capability:ticket-conversations:admit': true };
+
+function NativeEditor() {
+  const { prefill } = useContext(TicketConversationViewContext);
+  const [text, setText] = useState('Original native reply');
+  const { control } = usePreparedDraftPrefill({
+    id: 'native', prefill, editorKey: 0, hasContent: Boolean(text), scheduling: false,
+    apply: (blocks) => {
+      const content = blocks[0]?.content as { text: string }[];
+      setText(content[0].text);
+    },
+  });
+  return <><textarea aria-label="Native draft" value={text} onChange={(event) => setText(event.target.value)} />{control}</>;
+}
+
+function view({ id = ticketId, enable = true, readOnly = false, drawer = true } = {}) {
+  return (
+    <FeatureFlagBootstrapProvider initialFeatureFlags={{ ...admitted, 'capability:ticket-conversations:admit': enable }}>
+      <TicketDataSourceProvider dataSource={{ namedConversations: api as unknown as TicketNamedConversationMethods } as TicketDataSource}>
+        <TicketConversationNavigator id="navigator" ticketId={id} isInDrawer={drawer} readOnly={readOnly}>
+          <NativeEditor />
+        </TicketConversationNavigator>
+      </TicketDataSourceProvider>
+    </FeatureFlagBootstrapProvider>
+  );
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+const namedEditor = () => screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Named draft' });
+const select = (id: string, value: string) => fireEvent.change(document.getElementById(id)!, { target: { value } });
+const destination = (value: string) => select('navigator-synthesize-dialog-destination', value);
+const navigate = (value: string) => select('navigator-select', value);
+const succeeded = (draftRevision: number) => ({ status: 'succeeded' as const, runId: 'run', draftRevision });
+
+async function open() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Synthesize' }));
+}
+
+beforeEach(() => {
+  ticketId = `ticket-${++nextTicket}`;
+  window.history.replaceState(null, '', '/msp/tickets/current');
+  vi.clearAllMocks();
+  stored.clear();
+  available.mockResolvedValue(true);
+  synthesize.mockReset();
+});
+
+afterEach(cleanup);
+
+it('requires a destination, shows progress, and opens the saved editable named draft without a second write', async () => {
+  const pending = deferred<ReturnType<typeof succeeded>>();
+  synthesize.mockReturnValueOnce(pending.promise);
+  render(view({ drawer: false }));
+  await open();
+  expect(button('Generate draft').disabled).toBe(true);
+  expect(screen.queryByRole('option', { name: /View only/ })).toBeNull();
+  expect(screen.getByRole('option', { name: /Investigation.*Your organization/ })).toBeTruthy();
+  destination(second);
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText('Synthesizing the whole conversation…');
+  expect(button('Generate draft').disabled).toBe(true);
+  fireEvent.click(button('Generate draft'));
+  expect(synthesize).toHaveBeenCalledExactlyOnceWith(ticketId, {
+    sourceConversationId: null, output: { kind: 'conversation', conversationId: second }, expectedDraftRevision: 0,
+  });
+  savePrepared(second, 1, 'Prepared investigation');
+  await act(async () => pending.resolve(succeeded(1)));
+  expect((await namedEditor()).value).toBe('Prepared investigation');
+  expect(window.location.search).toContain(second);
+  expect(api.saveTicketConversationDraft).not.toHaveBeenCalled();
+  api.saveTicketConversationDraft.mockResolvedValueOnce({ ok: true, result: 2 });
+  fireEvent.change(await namedEditor(), { target: { value: 'Edited prepared draft' } });
+  await waitFor(() => expect(api.saveTicketConversationDraft).toHaveBeenCalledWith(ticketId, second, {
+    expectedRevision: 1,
+    payload: expect.objectContaining({ content: expect.stringContaining('Edited prepared draft') }),
+  }), { timeout: 2_000 });
+  expect(api.publishTicketConversationDraft).not.toHaveBeenCalled();
+});
+
+it('refreshes the current composer and requires separate consent for the next regeneration', async () => {
+  render(view());
+  await open();
+  fireEvent.click(button('Cancel'));
+  navigate(first);
+  const editor = await namedEditor();
+  expect(editor.value).toBe('');
+  synthesize.mockImplementationOnce(async () => {
+    savePrepared(first, 1, 'Prepared triage');
+    return succeeded(1);
+  });
+  await open();
+  destination(first);
+  fireEvent.click(button('Generate draft'));
+  await waitFor(async () => expect((await namedEditor()).value).toBe('Prepared triage'));
+  await open();
+  destination(first);
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText('Generating will replace this saved draft.');
+  fireEvent.click(button('Cancel'));
+  expect(synthesize).toHaveBeenCalledTimes(1);
+  expect((await namedEditor()).value).toBe('Prepared triage');
+  expect(api.saveTicketConversationDraft).not.toHaveBeenCalled();
+});
+
+it('binds confirmation to the reviewed revision across repeated conflicts and destination changes', async () => {
+  render(view());
+  savePrepared(first, 1, 'Original prepared draft');
+  savePrepared(second, 3, 'Other prepared draft');
+  await open();
+  destination(first);
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText('Original prepared draft');
+  destination(second);
+  expect(button('Generate draft')).toBeTruthy();
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText('Other prepared draft');
+  expect(synthesize).not.toHaveBeenCalled();
+
+  const pending = deferred<{ status: 'conflict' }>();
+  synthesize.mockReturnValueOnce(pending.promise);
+  fireEvent.click(button('Replace draft and generate'));
+  await screen.findByText('Synthesizing the whole conversation…');
+  savePrepared(second, 4, 'Newer saved work');
+  await act(async () => pending.resolve({ status: 'conflict' }));
+  await screen.findByText('Newer saved work');
+  savePrepared(second, 5, 'Even newer saved work');
+  fireEvent.click(button('Replace draft and generate'));
+  await screen.findByText('Even newer saved work');
+  expect(synthesize).toHaveBeenCalledTimes(1);
+  synthesize.mockResolvedValueOnce({ status: 'discarded' });
+  fireEvent.click(button('Replace draft and generate'));
+  await screen.findByText(/conversation or its access changed/);
+  expect(synthesize.mock.calls.map(([, request]) => [
+    request.expectedDraftRevision, request.confirmedReplacementRevision,
+  ])).toEqual([[3, 3], [5, 5]]);
+  expect(stored.get(second)?.payload?.content).toBe('Even newer saved work');
+});
+
+it('keeps local edits made just before a successful response, including before autosave runs', async () => {
+  const pending = deferred<ReturnType<typeof succeeded>>();
+  synthesize.mockReturnValueOnce(pending.promise);
+  render(view());
+  await screen.findByRole('button', { name: 'Synthesize' });
+  navigate(first);
+  const editor = await namedEditor();
+  await open();
+  destination(first);
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText('Synthesizing the whole conversation…');
+  fireEvent.change(editor, { target: { value: 'Typed while generating' } });
+  savePrepared(first, 1, 'Generated result');
+  await act(async () => pending.resolve(succeeded(1)));
+  await screen.findByText(/draft or editor changed/);
+  fireEvent.click(button('Cancel'));
+  expect(await namedEditor()).toBe(editor);
+  expect(editor.value).toBe('Typed while generating');
+});
+
+it('waits for a pending autosave before letting the author review its revision for replacement', async () => {
+  const saving = deferred<Awaited<ReturnType<TicketNamedConversationMethods['saveTicketConversationDraft']>>>();
+  api.saveTicketConversationDraft.mockReturnValueOnce(saving.promise);
+  render(view());
+  await screen.findByRole('button', { name: 'Synthesize' });
+  navigate(first);
+  fireEvent.change(await namedEditor(), { target: { value: 'Pending autosave' } });
+  await waitFor(() => expect(api.saveTicketConversationDraft).toHaveBeenCalled(), { timeout: 2_000 });
+  await open();
+  destination(first);
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText(/destination editor has pending changes/);
+  expect(synthesize).not.toHaveBeenCalled();
+
+  stored.set(first, { revision: 1, payload: api.saveTicketConversationDraft.mock.calls[0][2].payload });
+  await act(async () => saving.resolve({ ok: true, result: 1 }));
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText('Generating will replace this saved draft.');
+  expect(synthesize).not.toHaveBeenCalled();
+  fireEvent.click(button('Cancel'));
+  expect((await namedEditor()).value).toBe('Pending autosave');
+});
+
+it.each(['dismissal', 'selection', 'ticket switch'])('ignores delivery after %s during generation', async (leave) => {
+  const pending = deferred<ReturnType<typeof succeeded>>();
+  synthesize.mockReturnValueOnce(pending.promise);
+  const { rerender } = render(view());
+  await open();
+  destination(second);
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText('Synthesizing the whole conversation…');
+  if (leave === 'dismissal') fireEvent.click(document.getElementById('navigator-synthesize-dialog-close-progress')!);
+  if (leave === 'selection') navigate(first);
+  if (leave === 'ticket switch') rerender(view({ id: 'other-ticket' }));
+  savePrepared(second, 1, 'Late result');
+  await act(async () => pending.resolve(succeeded(1)));
+  if (leave === 'selection') expect((await namedEditor()).value).toBe('');
+  else expect(screen.queryByRole('textbox', { name: 'Named draft' })).toBeNull();
+  expect(api.getTicketConversation).not.toHaveBeenCalledWith(expect.anything(), second, expect.anything());
+});
+
+it('refreshes S20 insertion for the main stream and preserves typed native text until separate consent', async () => {
+  render(view());
+  await open();
+  destination('ticket');
+  synthesize.mockImplementationOnce(async () => {
+    savePrepared(null, 1, 'Prepared main stream');
+    return succeeded(1);
+  });
+  fireEvent.click(button('Generate draft'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Insert prepared draft' }));
+  fireEvent.click(button('Cancel'));
+  const native = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Native draft' });
+  expect(native.value).toBe('Original native reply');
+  fireEvent.click(button('Insert prepared draft'));
+  fireEvent.click(button('Replace editor text'));
+  expect(native.value).toBe('Prepared main stream');
+  expect(api.sharing.consumePreparedTicketConversationDraft).not.toHaveBeenCalled();
+});
+
+it.each(['refused', 'failed'] as const)('explains a %s result and leaves the destination untouched', async (status) => {
+  synthesize.mockResolvedValueOnce({ status });
+  render(view());
+  await open();
+  destination(first);
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText(status === 'refused' ? /whole conversation could not be used/ : /could not be generated/);
+  expect(stored.has(first)).toBe(false);
+  expect(api.getTicketConversation).not.toHaveBeenCalled();
+});
+
+it('shows an explanation and removes the trigger if synthesis becomes unavailable', async () => {
+  synthesize.mockResolvedValueOnce({ status: 'unavailable' });
+  render(view());
+  await open();
+  destination(first);
+  fireEvent.click(button('Generate draft'));
+  await screen.findByText(/Synthesis is unavailable now/);
+  expect(button('Generate draft').disabled).toBe(true);
+  fireEvent.click(button('Cancel'));
+  expect(screen.queryByRole('button', { name: 'Synthesize' })).toBeNull();
+});
+
+it.each(['flag off', 'read only', 'AI unavailable'])('keeps normal conversations usable with %s', async (condition) => {
+  if (condition === 'AI unavailable') available.mockResolvedValue(false);
+  render(view({ enable: condition !== 'flag off', readOnly: condition === 'read only' }));
+  await waitFor(() => expect(screen.getByRole('option', { name: /Triage/ })).toBeTruthy());
+  navigate(first);
+  expect(await screen.findByRole('heading', { name: 'Triage' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Synthesize' })).toBeNull();
+  if (condition !== 'AI unavailable') expect(available).not.toHaveBeenCalled();
+});
