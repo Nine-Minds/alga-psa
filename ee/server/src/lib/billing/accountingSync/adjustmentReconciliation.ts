@@ -14,7 +14,7 @@ import { WorkflowTaskSyncExceptionService } from '@alga-psa/billing/services/acc
 import type { ExternalEntityMappingRow } from '@alga-psa/billing/services/accountingSync/syncMappingLedger';
 import {
   adjustmentStepMappings, planDelivery, referenceStep, type AdjustmentOwnershipClaim, type ConnectionReader, type DeliveryWork,
-  type InboundAdjustmentReview,
+  type InboundAdjustmentReview, type InboundWriteLookup,
 } from './adjustmentDelivery';
 import { compareEconomics, readExpectedEconomics } from './adjustmentEconomics';
 
@@ -377,7 +377,8 @@ export async function reviewAdjustmentObservation(
 function inboundIdentityMatches(issue: InboundIssue, record: AdjustmentAccountingRemoteRecord) {
   return !issue.identityConflict && record.remoteId === issue.id && record.entityType === issue.type &&
     (issue.reference === undefined || issue.reference === record.reference) &&
-    isDeepStrictEqual(issue.destination, destinationOf(record.binding));
+    issue.destination?.tenantId === record.binding.tenantId && issue.destination?.adapterType === record.binding.adapterType &&
+    issue.destination?.organisationId === record.binding.organisationId;
 }
 
 function liveAfterDeletion(issue: InboundIssue, record: AdjustmentAccountingRemoteRecord) {
@@ -651,12 +652,18 @@ async function checkCreditApplication(
 type PrepareRecheck = () => Promise<(conn: Knex) => Promise<boolean>>;
 type ConfirmPreWriteEvidence = (trx: Knex.Transaction, row: ReconciliationRow) => Promise<Outcome | undefined>;
 
+function writeIntents(knex: Knex, op: AccountingSyncOperation, step: Pick<AdjustmentSyncWork, 'step' | 'reference'>) {
+  return context(knex, op).db.table(JOURNAL).where({ op_id: op.op_id, kind: 'write_started' })
+    .whereRaw("evidence->>'step' = ? AND evidence->>'reference' = ?", [step.step, step.reference]);
+}
+
+function attemptMatches(attempt: AdjustmentAccountingStepRequest, request: AdjustmentAccountingStepRequest) {
+  return identityMatches(attempt, request) && isDeepStrictEqual(attempt.prerequisiteIds, request.prerequisiteIds);
+}
+
 async function previousAttemptMatches(knex: Knex, op: AccountingSyncOperation, request: AdjustmentAccountingStepRequest) {
-  const previous = await tenantDb(knex, op.tenant).table(JOURNAL).where({ op_id: op.op_id, kind: 'write_started' })
-    .whereRaw("evidence ->> 'step' = ? AND evidence ->> 'reference' = ?", [request.step, request.reference])
-    .orderBy('created_at', 'desc').first('evidence');
-  return !previous || (isDeepStrictEqual(previous.evidence.binding, request.binding) &&
-    isDeepStrictEqual(previous.evidence.prerequisiteIds, request.prerequisiteIds));
+  const previous = await writeIntents(knex, op, request).select('evidence');
+  return previous.every(({ evidence }) => attemptMatches(evidence, request));
 }
 
 async function readStepLookup(
@@ -882,6 +889,75 @@ async function workFor(scope: AdjustmentSyncScope, op: AccountingSyncOperation, 
   return (await planDelivery(scope, reader, false, refund, op.op_id)).work;
 }
 
+/**
+ * Snapshot outstanding intents before reading mappings and saved steps.
+ * If a worker commits during classification, either its intent or its
+ * completed record is visible to the poll.
+ */
+export async function prepareInboundWriteLookup(
+  scope: AdjustmentSyncScope, reader: ConnectionReader, resolveProvider: () => Promise<AdjustmentAccountingProvider | undefined>,
+): Promise<InboundWriteLookup | undefined> {
+  const db = tenantDb(scope.knex, scope.tenantId);
+  const query = db.table(JOURNAL + ' as intent').where({ 'intent.kind': 'write_started' });
+  db.tenantJoin(query, 'accounting_sync_operations as owner', 'owner.op_id', 'intent.op_id');
+  if (scope.adapterType === 'quickbooks_online') query.where({ 'owner.target_organisation_id': scope.targetRealm });
+  const attempts = await query.where({ 'owner.adapter_type': scope.adapterType })
+    .whereIn('owner.operation', [...ALGAPAY_ACCOUNTING_OPERATIONS])
+    .whereNotExists(scope.knex(STEPS + ' as completed').select(scope.knex.raw('1'))
+      .whereRaw("completed.tenant = intent.tenant AND completed.op_id = intent.op_id")
+      .whereRaw("completed.step = intent.evidence->>'step' AND completed.reference = intent.evidence->>'reference'"))
+    .select<Array<AccountingSyncOperation & { intent: AdjustmentAccountingStepRequest }>>('owner.*', 'intent.evidence as intent');
+  if (!attempts.length) return;
+
+  return async (changes, organisation, realms) => {
+    const matches: Awaited<ReturnType<InboundWriteLookup>> = new Map();
+    const scoped = attempts.filter(op =>
+      op.target_organisation_id === organisation && realms.includes(op.target_realm ?? ''));
+    if (!changes.length || !scoped.length) return matches;
+    const hold = () => new Error('Outstanding AlgaPay write ownership cannot be verified for this accounting poll');
+    const provider = await resolveProvider();
+    if (!provider) throw hold();
+    const connections = await reader(scope.tenantId);
+    const plans = new Map<string, DeliveryWork[]>();
+    const checked = new Set<string>();
+    for (const op of scoped) {
+      const binding = bindingFor(op);
+      if (!binding) throw hold();
+      let work = plans.get(op.op_id);
+      if (!work) {
+        work = await workFor({ ...scope, targetRealm: binding.targetRealm }, op, async () => connections, provider.cashNoteRefund);
+        plans.set(op.op_id, work);
+      }
+      const step = work.find(item => item.step === op.intent.step && item.reference === op.intent.reference);
+      if (step?.state !== 'ready') throw hold();
+      const request = requestFor(op, binding, step);
+      if (!attemptMatches(op.intent, request)) throw hold();
+      const key = JSON.stringify([op.op_id, step.step, step.reference]);
+      if (checked.has(key)) continue;
+      checked.add(key);
+      const result = await safelyLookup(provider, request);
+      if (result.kind === 'absent' && identityMatches(result, request) && !step.linkedCreditNoteId &&
+        !await stepMappings(scope.knex, request).first()) continue;
+      if (result.kind !== 'found' || !recordMatches(result.record, request) ||
+        !matchesLinkedCreditNote(result.record, step.linkedCreditNoteId)) throw hold();
+      const { record } = result;
+      const echoes = changes.filter(change => change.externalId === record.remoteId && change.entityType === record.entityType);
+      if (!echoes.length) continue;
+      const records = await recordsFor(scope.knex, op, binding, work);
+      if (!records || (await stepMappings(scope.knex, request)).some(mapping => !usableMapping(mapping, record))) throw hold();
+      const completed = [...records.filter(saved => saved.reference !== record.reference || saved.step !== record.step), record];
+      const verified = await verify(scope.knex, op, provider, binding, work, completed, outstandingSteps(work, completed));
+      if (!verified?.observed.records.some(observed => sameRemote(observed, record) &&
+        identityMatches(observed, request) && observed.version === record.version)) throw hold();
+      for (const change of echoes) {
+        if (matches.has(change)) throw hold();
+        matches.set(change, { operation: op, record });
+      }
+    }
+    return matches;
+  };
+}
+
 function unavailableWork(work: DeliveryWork[]): Outcome | undefined {
   const review = work.find(item => item.state === 'review');
   if (review) return { state: 'review', reason: review.reason ?? 'prerequisite_requires_review' };
@@ -962,6 +1038,9 @@ async function recoverDisputedSteps(
       if (!lookup) return;
       if (lookup.result.kind !== 'found' || !recordMatches(lookup.result.record, request)) continue;
       const record = lookup.result.record;
+      // A dependent found during a dispute must be attributable to a
+      // previously started write. Leave unexpected effects held for review.
+      if (next.step !== 'correction' && !await writeIntents(scope.knex, op, next).first('event_id')) continue;
       const completed = [...records, record];
       const evidence = await verify(scope.knex, op, provider, binding, work, completed, outstandingSteps(work, completed));
       if (!evidence?.observed.records.some(observed =>
@@ -1059,6 +1138,15 @@ async function readOwnershipProof(
     unchanged: async (knex: Knex, lockMapping = false) => isDeepStrictEqual(local, await readLocal(knex, lockMapping)),
   };
 }
+
+const absencePrerequisites: Partial<Record<AdjustmentSyncWork['step'], Record<string, AdjustmentSyncWork['step']>>> = {
+  cash_note_refund: { awaiting_cash_note_mapping: 'correction' },
+  credit_application: { awaiting_credit_note_mapping: 'correction' },
+  credit_restoration: {
+    awaiting_credit_note_mapping: 'credit_application',
+    awaiting_credit_application_mapping: 'credit_application',
+  },
+};
 
 type Dispute = { referenceOwner: AccountingSyncOperation; issues: InboundIssue[] };
 
@@ -1178,14 +1266,22 @@ async function resolveOwnershipDisputes(
       return observedAfterClaim && history.some(entry => entry.kind === 'inbound_ownership_disputed' &&
         (entry.evidence.inbound as InboundIssue[]).some(pending => isDeepStrictEqual(pending, disputed)));
     };
+    // This narrow exception repairs a local orphan of the exact saved
+    // record. Conflicting claims and deletion replays still need a new live revision.
+    const restoredSameOwner = (disputed: InboundIssue) => sameClaim && !disputed.deleted &&
+      disputed.ownershipConflict?.mappedOperationIds.length === 0 &&
+      disputed.version === corrected.version && disputed.previouslyVerifiedVersion === corrected.version &&
+      mapped.saved?.version === corrected.version && mapped.mappings[0]?.metadata?.syncToken === corrected.version &&
+      mapped.mappings[0]?.metadata?.adjustmentReference === corrected.reference;
     const candidates = issues.filter(disputed => {
       const { mappedOperationIds, mappedClaims } = disputed.ownershipConflict!;
       const replay = settledObservation(disputed);
       // A settled deletion replay inherits the original pre-deletion
       // version, rather than the live version stamped on the replay.
-      return liveAfterDeletion(replay ?? disputed, corrected) && disputed.version !== corrected.version &&
-        (!correctionFirstSeen || precedesCorrection(disputed) || replay) &&
-        (corrected.version !== lastVerifiedVersion || replay || recoveredWithCorrection(disputed)) &&
+      return liveAfterDeletion(replay ?? disputed, corrected) &&
+        (restoredSameOwner(disputed) || (disputed.version !== corrected.version &&
+          (!correctionFirstSeen || precedesCorrection(disputed) || replay) &&
+          (corrected.version !== lastVerifiedVersion || replay || recoveredWithCorrection(disputed)))) &&
         referenceRow.pending_inbound.some(pending => isDeepStrictEqual(pending, disputed)) &&
         (mappedOperationIds.length === 0 ? !sameOperation || sameClaim :
           !sameClaim && mappedOperationIds.length === 1 && mappedOperationIds[0] === mappedOwner.op_id &&
@@ -1198,7 +1294,7 @@ async function resolveOwnershipDisputes(
     if (!sameClaim && !reference) return;
     const claim = reference ? { operationId: referenceOwner.op_id, ...stepKey(reference.step) } : mappedClaim;
     const disproven = candidates.filter(disputed =>
-      (corrected.version !== lastVerifiedVersion || settledObservation(disputed) ||
+      (restoredSameOwner(disputed) || corrected.version !== lastVerifiedVersion || settledObservation(disputed) ||
         (recoveredWithCorrection(disputed) && (!sameOperation || reference?.result.kind === 'absent'))) &&
       (!disputed.ownershipConflict?.referenceClaim || isDeepStrictEqual(disputed.ownershipConflict.referenceClaim, claim)));
     if (disproven.length) return { referenceOwner, reference, disproven, sameOperation };
@@ -1215,25 +1311,28 @@ async function resolveOwnershipDisputes(
     const record = proof.result.kind === 'found' ? proof.result.record : undefined;
     const { binding } = proof.request;
     const unissued = !proof.records.length;
-    const [first, ...dependent] = proof.outstanding;
-    if (unissued && (record || first?.step !== 'correction' || !isDeepStrictEqual(first, proof.step) ||
-      dependent.some(step => step.state !== 'waiting' ||
-        !['awaiting_cash_note_mapping', 'awaiting_credit_note_mapping'].includes(step.reason ?? '')))) {
-      return { valid: false };
-    }
-    // A dependent write intent contradicts the claim that this operation is
-    // unissued, even if the provider cannot currently find that reference.
-    if (unissued && dependent.length && await context(scope.knex, owner).db.table(JOURNAL)
-      .where({ op_id: owner.op_id, kind: 'write_started' })
-      .whereRaw("evidence->>'step' IS DISTINCT FROM 'correction'").first('event_id')) return { valid: false };
+    if (unissued && (record || proof.step.step !== 'correction' ||
+      !isDeepStrictEqual(proof.outstanding[0], proof.step))) return { valid: false };
     const evidence = unissued ? undefined :
       await verify(scope.knex, owner, provider, binding, proof.work, proof.records, proof.outstanding);
     if (!unissued && (!evidence || evidence.differences.length || (record && !evidence.observed.records.some(observed =>
       observed.reference === record.reference && observed.step === record.step &&
       sameRemote(observed, record) && observed.version === record.version)))) return { valid: false, evidence };
-    const absent: AdjustmentAccountingLookup[] = [];
+    const absent: (AdjustmentAccountingLookup & { kind: 'absent' })[] = [];
+    const correction = proof.work.find(step => step.step === 'correction');
     for (const step of proof.outstanding) {
-      if (step.state !== 'ready' && !unissued) return { valid: false, evidence };
+      if (!provider.supportsStep(step.step)) return { valid: false, evidence };
+      if (step.state !== 'ready') {
+        const dependency = step.reason && absencePrerequisites[step.step]?.[step.reason];
+        if (step.state !== 'waiting' || !dependency || !absent.some(checked =>
+          checked.step === dependency && checked.effectId ===
+            (dependency === 'correction' ? correction?.effectId : step.effectId))) return { valid: false, evidence };
+        // A step which lacks its prerequisite mapping cannot have had a
+        // valid prior write request. Its stable reference can still be looked up.
+        if (await context(scope.knex, owner).db.table(JOURNAL).where({ op_id: owner.op_id, kind: 'write_started' })
+          .whereRaw("evidence->>'step' = ? AND (evidence->>'reference' = ? OR evidence->>'effectId' = ?)",
+            [step.step, step.reference, step.effectId]).first('event_id')) return { valid: false, evidence };
+      }
       const request = requestFor(owner, binding, step);
       if (!await previousAttemptMatches(scope.knex, owner, request)) return { valid: false, evidence };
       const checked = [proof, referenceProof].find(candidate => candidate && isDeepStrictEqual(candidate.request, request));

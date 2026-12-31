@@ -210,7 +210,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
     stats.truncated = changeSet.truncated;
 
     try {
-      const changes = await filterAdjustmentEchoes({ knex, tenantId, adapterType, targetRealm }, changeSet.changes);
+      const changes = await filterAdjustmentEchoes({ knex, tenantId, adapterType, targetRealm }, changeSet.changes, params.adapter);
       const byType = (entityType: AccountingExternalChange['entityType']) =>
         changes.filter((change) => change.entityType === entityType);
 

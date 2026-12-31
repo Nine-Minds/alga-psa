@@ -56,10 +56,11 @@ export async function planAdjustmentSync(scope: AdjustmentSyncScope, schedule = 
 export async function filterAdjustmentEchoes(
   scope: AdjustmentSyncScope,
   changes: AccountingExternalChange[],
+  adapter?: AccountingExportAdapter,
 ) {
   if (!isEnterpriseBuild() || changes.length === 0) return changes;
   const { filterConfirmedAdjustmentEchoes } = await loadAdjustmentModule();
-  return filterConfirmedAdjustmentEchoes(scope, changes);
+  return filterConfirmedAdjustmentEchoes(scope, changes, adapter);
 }
 
 export async function reconcileAdjustmentSync(scope: AdjustmentSyncScope, adapter: AccountingExportAdapter) {

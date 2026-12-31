@@ -23,7 +23,7 @@ export async function planAdjustmentDelivery(_scope: unknown, _schedule?: boolea
   return undefined;
 }
 
-export async function filterConfirmedAdjustmentEchoes<T>(_scope: unknown, changes: T[]): Promise<T[]> {
+export async function filterConfirmedAdjustmentEchoes<T>(_scope: unknown, changes: T[], _adapter?: unknown): Promise<T[]> {
   return changes;
 }
 
