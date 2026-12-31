@@ -99,9 +99,9 @@ good, revoke the connection or the permission, or turn the switch off.
 Admins see every subscription under Settings > Security > Webhooks > MCP subscriptions, with its owner, client
 connection, expiry and destination URL. They can pause, resume and delete a subscription there. Everything else
 is refused, because the MCP client manages the row. The switch, with the number of active subscriptions, is on
-**Settings → Organization & access → MCP**.
+**Settings → Data & integration → MCP server**.
 
-Open **Profile → MCP connections** (`/msp/profile?tab=mcp-connections`) to review your authorized clients
+Open **Profile → API & MCP** (`/msp/profile?tab=api-keys`) to review your authorized clients
 and pause or stop your own subscriptions. Disconnecting a client revokes its access and deletes its event
 subscriptions. Only admins can resume a paused subscription.
 
