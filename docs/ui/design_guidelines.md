@@ -107,6 +107,17 @@ themselves, with `px-page-edge pt-page-top pb-page-edge`. Settings pages get it 
 `SettingsPageFrame`. In the other areas `SectionPageEdge` in the area's `layout.tsx` gives it once
 for every page.
 
+A screen that replaces the whole shell, such as the acceptance of a co-managed arrangement, stands on
+`PublicPage`.
+
+**Rows of controls.** Buttons beside each other, a picker with its button, and a switch or checkbox
+with its label all take `toolbar`. `field` is for fields that each have a label of their own.
+
+**Full height.** A view that scrolls inside itself (folder view, task list, layout designer) ends
+where the page ends. Let it grow with flex, or measure the room with `useFitToAvailableHeight` from
+`@alga-psa/ui/hooks/useFitToAvailableHeight`. Never subtract a guessed number from `100vh`. A
+sticky column takes `100dvh` less the named measures above and below it.
+
 **Side menus.** The MSP app and the client portal have the same side menu measures: entry
 height and padding, the x an entry starts at, icon gap, section labels and dividers, logo
 row, footer, collapse button and loading rows. Both take them from `sideMenu` in

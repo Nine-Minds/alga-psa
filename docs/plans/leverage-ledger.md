@@ -394,6 +394,8 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
     title is passed up through the drawer's open call.
   - The same panel on a page shows the same component as a plain heading row, so no `isInDrawer` branch
     is needed for the title.
+  - A form that is a page and a drawer panel (`AssetForm`) draws its record row only on the page. In
+    the drawer its back arrow would lead to the page already open behind it.
 - **Axis-2 (how to land):** the frame at once for every overlay, then the gaps inside, area by area.
 - **Status:** landed.
 

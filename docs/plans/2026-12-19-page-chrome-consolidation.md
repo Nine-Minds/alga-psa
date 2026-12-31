@@ -861,7 +861,7 @@ data on a screen. The rules and values are in
 | The MSP schedule, the dispatch board and the portal's appointment calendar keep every measure they had, outer margins included | Operator, 2026-12-31: the 15 minute steps are on purpose. Dialogs opened from them have the shared frame |
 | Small gaps with a number, 2 to 8 px, inside chips, badges, icon buttons and menu rows | Across the packages, counted by `ui-page-spacing` |
 | The invoice designer and the workflow designer: palettes, canvas, inspector rows | They are tools with a grid of their own. Their outer bars and panels are moved |
-| Some heights are still a sum of guessed pixels (`calc(100vh - …)`) | `Documents` in folder mode, `TaskListView`, `DesignerShell`, `ClientKanbanBoard`, `WorkflowDesigner`, the preview column of the service request editor, `KanbanBoardSkeleton` |
+| The workflow graph in focus mode keeps `calc(100vh - 17rem)`, never under 650 px | `WorkflowDesigner`. The graph is a drawing area inside a column that scrolls, with more of the form around it, so there is no rest of the page to fill |
 | About 310 buttons set their own height, almost all of them 32 px or less, or `h-auto` | Across the packages. About 100 are the 32 px icon button of a table row or a card heading, which has no field beside it. The 32 px ones in a row of controls now take the step |
 | 300 to 400 shared controls and cards set their own padding | Across the packages |
 | 27 `CardContent` elements set `pt-6`, so the card has 24 px above its content and 12 px below. Without a `CardHeader` they need the card step at the top | `git grep -E '<CardContent[^>]*pt-6'`: co-managed, licence, migration, telephony, inbound email and knowledge base screens, among others |
@@ -898,7 +898,7 @@ the buttons in it:
 |---|---|
 | MSP | Contact activity, project staging, project template, asset edit, site audit, license, knowledge base article, ticket template, recurring ticket, canned response, service request definition, workflow run, contract template, contract line preset, quote layout, invoice layout, document layout, opportunity, equipment sheet, service request form builder, time sheet, workflow editor, platform update |
 | Client portal | Ticket, project, quote, appointment request, service request form, my request, knowledge base article |
-| In the frame of their area, which has the same row | Quote awaiting approval (opens the quote page), portal audit report (report frame), survey template form (a card on the surveys page) |
+| In the frame of their area, which has the same row | Quote awaiting approval (opens the quote page), portal audit report (report frame), survey template form (a dialog on the surveys page, so it has no back control) |
 
 Not counted: extension pages, records inside settings, report views, the portal's invoice dialog.
 
@@ -918,6 +918,19 @@ description field. It is gone.
 | `ui-record-spacing` | Record pages; 25 more files count here now | 53 in 5 files | 450 in 30 files |
 
 What is left is 8 px or less for the most part, inside one control or chip.
+
+**Full heights.** These took a guessed number of pixels off the window height:
+
+| View | Its height now |
+|---|---|
+| Folder view of `Documents`, invoice layout designer | Measured by `useFitToAvailableHeight`, which the document and quote layout designers used already. It moved to `@alga-psa/ui/hooks` and now also grows on a page frame that is as tall as the window |
+| Task list of a project | Grows with flex |
+| Palette and side panel of the workflow designer | Already set with their measured position. The guessed classes had no effect |
+| Preview column of the service request editor, columns of the portal's project board | The window less the named measures: top bar, page top, page edge |
+| `KanbanBoardSkeleton` | As tall as its cards |
+
+`ProviderSetupWizardDialog` has no `WizardProgress`: its first step is the choice of the mail provider and
+its second the form of that provider, so there are no steps to name. It uses the shared dialog frame.
 
 ### Settings screens and tabs
 
