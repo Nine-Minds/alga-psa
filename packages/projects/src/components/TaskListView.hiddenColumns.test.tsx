@@ -133,13 +133,14 @@ it('shows the outside key of a task in its row, without opening the task', () =>
       users={[]}
       onTaskClick={onTaskClick}
       taskLinkChips={{ 'task-1': [{
-          link_id: 'l1', system: 'jira', external_id: 'OPS-42', realm: null, title: null, external_status: 'To Do',
+          link_id: 'l1', system: 'jira', external_id: 'OPS-42', realm: 'acme.atlassian.net', title: null, external_status: 'To Do',
           display: { label: 'Jira', icon: 'Kanban', href: 'https://acme.atlassian.net/browse/OPS-42' },
         }], 'task-2': [] }}
     />
   );
   const chip = document.getElementById('task-row-task-1-external-link-l1') as HTMLAnchorElement;
-  expect(chip.textContent).toContain('OPS-42');
+  expect(chip.textContent).toContain('Jira · OPS-42');
+  expect(chip.title).toContain('acme.atlassian.net/OPS-42');
   expect(chip.href).toBe('https://acme.atlassian.net/browse/OPS-42');
   chip.addEventListener('click', (event) => event.preventDefault());
   fireEvent.click(chip);

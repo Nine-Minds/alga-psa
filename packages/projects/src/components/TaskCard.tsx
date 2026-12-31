@@ -584,9 +584,6 @@ export const TaskCard: React.FC<TaskCardProps> = ({
               <span>{commentCount}</span>
             </div>
           )}
-          {externalLinks && externalLinks.length > 0 && (
-            <ExternalLinkChips id={`task-card-${task.task_id}-external-link`} links={externalLinks} max={1} className="max-w-48" />
-          )}
           {/* Dependencies indicator */}
           {taskDependencies && (taskDependencies.predecessors.length > 0 || taskDependencies.successors.length > 0) && (
             <Tooltip
@@ -645,6 +642,11 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         </div>
       </div>
       
+      {/* On its own line: beside the badges there is no room for the key. */}
+      {externalLinks && externalLinks.length > 0 && (
+        <ExternalLinkChips id={`task-card-${task.task_id}-external-link`} links={externalLinks} max={1} short />
+      )}
+
       {/* Tags at the very bottom */}
       <div className={isCompact ? '' : 'mt-2'} onClick={(e) => e.stopPropagation()}>
         {useCollapsibleTags ? (

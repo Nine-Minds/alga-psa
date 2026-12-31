@@ -1681,6 +1681,7 @@ export default function TaskListView({
                                                   id={`task-row-${task.task_id}-external-link`}
                                                   links={taskLinkChips[task.task_id]}
                                                   max={1}
+                                                  short
                                                 />
                                               </div>
                                             )}

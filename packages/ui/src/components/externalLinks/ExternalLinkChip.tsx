@@ -8,27 +8,32 @@ import { ExternalSystemIcon } from './ExternalSystemIcon';
 import { useExternalSystemLabel } from './useExternalSystemLabel';
 import type { ExternalLinkChipItem } from './types';
 
-const CHIP_CLASS = 'inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs text-[rgb(var(--color-text-600))]';
+const CHIP_CLASS = 'inline-flex min-w-0 max-w-full items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs text-[rgb(var(--color-text-600))]';
 
 interface ExternalLinkChipProps {
   id: string;
   link: ExternalLinkChipItem;
+  /** Leaves the site to the hover title, for places with room for little more than the key. */
+  short?: boolean;
   className?: string;
 }
 
 /** One external record: its system, key and status. Opens the record without acting on the card or row around it. */
-export function ExternalLinkChip({ id, link, className }: ExternalLinkChipProps) {
+export function ExternalLinkChip({ id, link, short = false, className }: ExternalLinkChipProps) {
   const systemLabel = useExternalSystemLabel();
   const label = systemLabel(link.system, link.display.label);
-  const reference = externalRecordReference(link);
-  const name = `${label} · ${reference}`;
-  const title = [link.title, name, link.external_status].filter(Boolean).join(' · ');
+  const title = [link.title, `${label} · ${externalRecordReference(link)}`, link.external_status].filter(Boolean).join(' · ');
   const content = (
     <>
-      <ExternalSystemIcon iconName={link.display.icon} className="h-3 w-3 shrink-0" />
-      <span className="truncate">{name}</span>
+      <ExternalSystemIcon iconName={link.display.icon} className="mr-1 h-3 w-3 shrink-0" />
+      {/* The key names the record: when space is short, the system and site give way first, then the status.
+          The key is cut only when it alone is wider than the chip, less the icon and the status padding. */}
+      <span className="min-w-0 shrink-[9999] overflow-hidden text-ellipsis whitespace-pre">
+        {`${label} · ${!short && link.realm ? `${link.realm}/` : ''}`}
+      </span>
+      <span className="max-w-[calc(100%-2rem)] shrink-0 truncate">{link.external_id}</span>
       {link.external_status ? (
-        <span className="max-w-24 shrink-0 truncate rounded-full bg-[rgb(var(--color-border-100))] px-1.5 font-medium">
+        <span className="ml-1 min-w-0 max-w-24 truncate rounded-full bg-[rgb(var(--color-border-100))] px-1.5 font-medium">
           {link.external_status}
         </span>
       ) : null}
@@ -61,17 +66,18 @@ interface ExternalLinkChipsProps {
   links: readonly ExternalLinkChipItem[];
   /** How many chips to show; the rest are counted and named in a tooltip. */
   max: number;
+  short?: boolean;
   className?: string;
 }
 
-export function ExternalLinkChips({ id, links, max, className }: ExternalLinkChipsProps) {
+export function ExternalLinkChips({ id, links, max, short, className }: ExternalLinkChipsProps) {
   const systemLabel = useExternalSystemLabel();
   if (links.length === 0) return null;
   const rest = links.slice(max);
   return (
     <span className={cn('inline-flex min-w-0 max-w-full items-center gap-1', className)}>
       {links.slice(0, max).map((link) => (
-        <ExternalLinkChip key={link.link_id} id={`${id}-${link.link_id}`} link={link} />
+        <ExternalLinkChip key={link.link_id} id={`${id}-${link.link_id}`} link={link} short={short} />
       ))}
       {rest.length > 0 ? (
         <Tooltip

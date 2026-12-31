@@ -163,6 +163,16 @@ describe('ExternalLinkChips', () => {
     expect(element('chips-more')).toHaveTextContent('+2');
   });
 
+  it('keeps the key apart from what may be cut, and leaves the site to the title when short', () => {
+    const { rerender } = render(<ExternalLinkChips id="chips" max={1} links={[link()]} />);
+    expect(element('chips-l1')).toHaveTextContent(`Jira · ${SITE}/OPS-42`);
+    expect(within(element('chips-l1')).getByText('OPS-42')).toBeInTheDocument();
+    rerender(<ExternalLinkChips id="chips" max={1} links={[link()]} short />);
+    expect(element('chips-l1')).toHaveTextContent('Jira · OPS-42');
+    expect(element('chips-l1')).not.toHaveTextContent(SITE);
+    expect(element('chips-l1').title).toContain(`${SITE}/OPS-42`);
+  });
+
   it('shows a record without an address as text, and nothing without links', () => {
     const { container, rerender } = render(<ExternalLinkChips id="chips" max={1} links={[link({ display: { label: 'Jira', icon: 'Kanban', href: null } })]} />);
     expect(element('chips-l1').tagName).toBe('SPAN');
