@@ -338,7 +338,7 @@ describe('AssociatedAssets when the ticket client changes', () => {
       </SWRConfig>
     );
     const { rerender } = render(ui('c-old'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Asset' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add asset' }));
     await waitFor(() => expect(listAssets).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'c-old', page: 1 })));
 
     rerender(ui('c-new'));
@@ -356,7 +356,7 @@ describe('AssociatedAssets when the ticket client changes', () => {
       </SWRConfig>
     );
     const { rerender } = render(ui('c-old'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Asset' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add asset' }));
     await waitFor(() => expect(deferred['c-old']).toBeTruthy());
 
     rerender(ui('c-new'));
