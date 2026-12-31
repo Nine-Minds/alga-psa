@@ -1,6 +1,6 @@
 import { validate as isUuid } from 'uuid';
 import { tenantDb, type AdjustmentAccountingConnections, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
-import type { AccountingExternalChange } from '@alga-psa/types';
+import type { AccountingExternalChange, AdjustmentAccountingStep } from '@alga-psa/types';
 import { ALGAPAY_ACCOUNTING_OPERATIONS } from '@alga-psa/billing/services/accountingSync/accountingSync.types';
 import type {
   AccountingSyncOperation, AdjustmentSyncPlan, AdjustmentSyncScope, AdjustmentSyncWork,
@@ -20,9 +20,21 @@ const ACTIVE_INVOICE_STATUSES = ['sent', 'paid', 'overdue', 'partially_applied',
 // The original document mappings still use the existing invoice/payment keys.
 // A provider can confirm an inbound echo by recording organisationId,
 // entityType and the exact observed syncToken on the step mapping.
-const STEP_MAPPING_TYPES = [
-  'algapay_adjustment_effect', 'algapay_cash_note_refund', 'algapay_credit_application', 'algapay_credit_restoration',
-];
+export const adjustmentStepMappings = {
+  correction: 'algapay_adjustment_effect',
+  cash_note_refund: 'algapay_cash_note_refund',
+  credit_application: 'algapay_credit_application',
+  credit_restoration: 'algapay_credit_restoration',
+} as const;
+const STEP_MAPPING_TYPES: string[] = Object.values(adjustmentStepMappings);
+
+export type AdjustmentOwnershipClaim = { operationId: string; step: AdjustmentAccountingStep; reference: string };
+
+function referenceStep(reference: string, application: boolean): AdjustmentAccountingStep {
+  if (reference.startsWith('cash-note-refund:')) return 'cash_note_refund';
+  if (application) return reference.includes(':') ? 'credit_restoration' : 'credit_application';
+  return 'correction';
+}
 
 export type ConnectionReader = (tenant: string) => Promise<AdjustmentAccountingConnections>;
 type Readiness = Pick<AdjustmentSyncWork, 'state' | 'reason' | 'remoteIds'>;
@@ -384,6 +396,8 @@ export interface InboundAdjustmentReview {
   conflictingOwners?: {
     mapped: AccountingSyncOperation[];
     reference: AccountingSyncOperation;
+    mappedClaims: AdjustmentOwnershipClaim[];
+    referenceClaim: AdjustmentOwnershipClaim;
   };
   standaloneReason?: string;
   organisation?: string;
@@ -465,20 +479,33 @@ export async function filterEchoes(
     handled.add(change);
     const mappedOwners = matches.flatMap(match => {
       const owner = bindingForEffect(match.alga_entity_id.toLowerCase());
-      return owner && inDestination(owner) && match.metadata?.organisationId === organisation ? [owner] : [];
+      const step = (Object.keys(adjustmentStepMappings) as AdjustmentAccountingStep[])
+        .find(candidate => adjustmentStepMappings[candidate] === match.alga_entity_type);
+      if (!step || !owner || !inDestination(owner) || match.metadata?.organisationId !== organisation) return [];
+      const reference = match.metadata?.adjustmentReference ??
+        (step === 'cash_note_refund' ? `cash-note-refund:${match.alga_entity_id}` : match.alga_entity_id);
+      return [{ owner, claim: { operationId: owner.op_id, step, reference } }];
     });
     // An in-realm mapping can suppress generic import without proving who
     // owns the record. Quarantine the attested owner even when the mapping
     // has no organisation metadata or its local effect no longer resolves.
-    if (referenceOwner && inDestination(referenceOwner) &&
-      (!mappedOwners.length || mappedOwners.some(owner => owner.op_id !== referenceOwner.op_id))) {
-      await review(change, {
-        organisation, conflictingOwners: { mapped: mappedOwners, reference: referenceOwner },
-        reason: 'inbound_adjustment_identity_conflict',
-        standaloneReason: matches.some(match => !bindingForEffect(match.alga_entity_id.toLowerCase()))
-          ? 'inbound_adjustment_orphaned_mapping' : undefined,
-      });
-      continue;
+    if (referenceOwner && inDestination(referenceOwner) && change.adjustmentReference !== undefined) {
+      const reference = change.adjustmentReference;
+      const step = referenceStep(reference, Boolean(effect && applications.has(effect)));
+      const referenceClaim = { operationId: referenceOwner.op_id, step, reference };
+      if (mappedOwners.length !== matches.length || mappedOwners.some(({ claim }) =>
+        claim.operationId !== referenceClaim.operationId || claim.step !== step || claim.reference !== reference)) {
+        await review(change, {
+          organisation, conflictingOwners: {
+            mapped: mappedOwners.map(({ owner }) => owner), reference: referenceOwner,
+            mappedClaims: mappedOwners.map(({ claim }) => claim), referenceClaim,
+          },
+          reason: 'inbound_adjustment_identity_conflict',
+          standaloneReason: matches.some(match => !bindingForEffect(match.alga_entity_id.toLowerCase()))
+            ? 'inbound_adjustment_orphaned_mapping' : undefined,
+        });
+        continue;
+      }
     }
     for (const match of matches) {
       const binding = bindingForEffect(match.alga_entity_id.toLowerCase());
