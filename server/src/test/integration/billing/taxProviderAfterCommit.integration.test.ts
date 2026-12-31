@@ -66,6 +66,8 @@ import {
 } from '@alga-psa/billing/actions/taxProviderInvoiceActions';
 import { BillingEngine } from '@alga-psa/billing/lib/billing/billingEngine';
 import { calculateTaxAfterCommit } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit';
+import { runTaxProviderOperations } from '@alga-psa/billing/lib/tax-provider/operationWorker';
+import { registerTaxProviderCalculateHandler } from '@alga-psa/billing/lib/tax-provider/registerCalculateHandler';
 import { registerTaxProvider } from '@alga-psa/billing/lib/tax-provider/registry';
 import { createFakeTaxProvider } from '@alga-psa/billing/test-utils/fakeTaxProvider';
 import type { TaxProvider, TaxProviderDocumentInput } from '@alga-psa/billing/lib/tax-provider/types';
@@ -394,6 +396,32 @@ describe('a save that owns a raw transaction', () => {
     release();
     await vi.waitFor(async () => expect((await saved(invoice.invoice_id)).header).toEqual([1000, 11000]), 10_000);
   }, 30_000);
+
+  it('writes the tax once when the worker overlaps an attempt still waiting on the provider', async () => {
+    const { clientId } = await insertClient();
+    fake.setFault('down');
+    const { invoice_id: invoiceId } = await manualInvoice(clientId, oneLine());
+    fake.setFault(null);
+    calls = [];
+    let release!: () => void;
+    hold = new Promise<void>((resolve) => { release = resolve; });
+    const immediate = calculateTaxAfterCommit(db, tenant, invoiceId);
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+
+    const unregisterHandler = registerTaxProviderCalculateHandler();
+    try {
+      await runTaxProviderOperations(db, tenant);
+    } finally {
+      unregisterHandler();
+    }
+    const afterWorker = await saved(invoiceId);
+    expect(afterWorker).toMatchObject({ queued: [['calculate', 'succeeded']], header: [1000, 11000], ledger: 11000 });
+
+    release();
+    expect(await immediate).toEqual({ status: 'current' });
+    // Nothing is rewritten by the answer that came second.
+    expect(await saved(invoiceId)).toEqual(afterWorker);
+  });
 
   it('saves when the provider throws something unexpected', async () => {
     const { clientId } = await insertClient();
