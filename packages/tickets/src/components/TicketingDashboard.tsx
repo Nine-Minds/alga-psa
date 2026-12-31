@@ -2521,7 +2521,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       {listCallout ? <React.Fragment key="list-callout">{listCallout}</React.Fragment> : null}
       <ListCard>
         {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (
-          <div id="ticket-list-changes" className="chip-primary mb-block flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-md px-3 py-1 text-sm font-medium"
+          <div id="ticket-list-changes" className="chip-primary mb-block flex w-full flex-wrap items-center gap-x-block gap-y-fact rounded-md px-3 py-1 text-sm font-medium"
             aria-live="polite">
             {changeCounts.newCount > 0 && (
               <Button id="ticket-list-changes-new" type="button" variant="link" size="xs" onClick={() => void focusChangedTickets('new')} disabled={isLoadingMore}>
@@ -2554,7 +2554,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         <ListToolbarSurface density={densityClasses}>
           <ReflectionContainer id={`${id}-filters`} label="Ticket DashboardFilters">
             {focus && (
-              <div id="ticket-list-focus-notice" className="mb-block flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" role="status">
+              <div id="ticket-list-focus-notice" className="mb-block flex flex-wrap items-center gap-x-block gap-y-fact text-sm" role="status">
                 <span>
                   {t(`live.${focus.kind === 'new' ? 'focusNew' : 'focusUpdated'}${focus.capped ? 'Capped' : ''}`, {
                     count: totalCount,
