@@ -560,9 +560,14 @@ export async function authorizeAndRedactDocumentsForActionWithDecisions<T extend
   const relationshipRules = await getDocumentBuiltinRelationshipRules(user, trx);
   const selectedClientIds = user.clientId ? [user.clientId] : undefined;
 
-  const bundleProvider: BundleAuthorizationProvider = options?.preloadedBundleRules
-    ? new BundleAuthorizationKernelProvider({ resolveRules: async () => [...options.preloadedBundleRules!] })
-    : createBundleNarrowingProvider(trx);
+  const preloadedRules = options?.preloadedBundleRules;
+  const narrowing: { bundleProvider: BundleAuthorizationProvider } = {
+    bundleProvider: createBundleNarrowingProvider(trx),
+    // Rules the caller already loaded for this subject replace the per-decision load.
+    ...(preloadedRules
+      ? { bundleProvider: new BundleAuthorizationKernelProvider({ resolveRules: async () => [...preloadedRules] }) }
+      : {}),
+  };
 
   const authorizationKernel = createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider({
@@ -572,7 +577,7 @@ export async function authorizeAndRedactDocumentsForActionWithDecisions<T extend
         ? [refuseMutationGrantedOnlyByPublishedParent]
         : [],
     }),
-    bundleProvider,
+    ...narrowing,
     rbacEvaluator: async () => true,
   });
   // A client-portal subject stands for its own client. Nothing else narrows a document by a KB restriction:

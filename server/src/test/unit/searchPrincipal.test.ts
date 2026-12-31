@@ -287,7 +287,7 @@ describe('resolveSearchPrincipal', () => {
 
     const chatSrc = readFileSync(resolve(repoRoot, 'ee/server/src/services/chatCompletionsService.ts'), 'utf8');
     // Chat goes through runAppSearch, which builds the principal, with the act-as and API-key context.
-    expect(chatSrc).toContain('runAppSearch(knex, tenantId, {');
+    expect(chatSrc).toContain('runAppSearch(knex, tenantId, principal, {');
     expect(chatSrc).toContain('viaPrincipalUserId: context.viaPrincipalUserId');
     expect(chatSrc).not.toContain('runSearchPage');
 
