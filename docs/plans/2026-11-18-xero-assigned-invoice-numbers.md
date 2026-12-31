@@ -247,6 +247,7 @@ All of these go into the repo's existing test layout.
 - **No QBO equivalent.** The `invoice_number_source` column and the settle step don't depend on the provider. A QBO version would need the QBO adapter to leave out `DocNumber` and to read the number back. That is a separate card.
 - **No automatic fix for `XERO_NUMBER_CONFLICT`.** A person resolves it; the error says what to rename.
 - **No change to how often the sync cycle runs.**
+- **No workspace transfer of the numbering source.** An AMP workspace transfer does not carry `invoices.invoice_number_source`; it is declared in `UNCARRIED_DETAILS` (`invoices`, label `invoice_numbering`), so the operator sees it before accepting. The Xero connection does not travel, so a restored `pending_external` invoice could never be settled and would stay hidden from the client and unsendable. A restored invoice is therefore always `alga`-numbered: it keeps the provisional number it had, and the destination's own export (if any) sends that number. The `pending_external` and `external` rows are the ones the declaration reports. Nothing is changed in the source.
 
 ## Files to change (for the implementation step)
 
