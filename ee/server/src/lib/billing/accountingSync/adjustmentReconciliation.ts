@@ -19,7 +19,7 @@ import {
 } from './adjustmentDelivery';
 import { compareEconomics, readDeliveryEconomics, readExpectedEconomics } from './adjustmentEconomics';
 import {
-  hasPendingDeletion, inboundClaims, recordIdentity, standaloneClaims, standaloneObservations,
+  hasPendingDeletion, inboundClaims, recordIdentity, reopenUnsettledObservations, standaloneClaims, standaloneObservations,
   type Destination, type InboundIssue, type StandaloneObservation,
 } from './adjustmentInboundEvidence';
 
@@ -298,6 +298,7 @@ async function fileStandaloneObservation(
   trx: Knex.Transaction, scope: AdjustmentSyncScope, remote: InboundIssue, reason: string,
 ) {
   const key = await inboundTaskKey(trx, scope, remote);
+  await reopenUnsettledObservations(trx, scope, key);
   const observation = { remote, reason };
   await new WorkflowTaskSyncExceptionService(trx, scope.tenantId).createOrUpdate({
     type: EXCEPTION, entityType: INBOUND_ENTITY, entityId: key,
@@ -325,6 +326,7 @@ async function resolveStandaloneObservation(
   if (!destination) return;
   // A repair can run through a different realm alias from the poll.
   const key = await inboundTaskKey(trx, destination, issue);
+  await reopenUnsettledObservations(trx, destination, key);
   await new WorkflowTaskSyncExceptionService(trx, destination.tenantId).resolve(EXCEPTION, INBOUND_ENTITY, key, current => {
     const observations = standaloneObservations(current);
     const resolved = observations.filter(observation => sameProviderChange(observation.remote, issue) && canResolve(observation));
@@ -1630,6 +1632,7 @@ export async function reconcileAdjustmentOperations(
     .where({ adapter_type: scope.adapterType, target_realm: scope.targetRealm })
     .whereIn('operation', [...ALGAPAY_ACCOUNTING_OPERATIONS]).orderBy('created_at');
   if (!operations.length) return;
+  await reopenUnsettledObservations(scope.knex, scope);
   const provider = await resolveProvider();
   const ownershipHolds = provider && await revalidateOwnershipConflicts(scope, operations, reader, provider);
   for (const operation of operations) {

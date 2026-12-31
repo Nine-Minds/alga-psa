@@ -4842,6 +4842,65 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await new WorkflowTaskSyncExceptionService(db, f.tenant).countOpen(f.scope.targetRealm)).toBe(0);
     }, 60_000);
 
+  it.each(['completed', 'cancelled'] as const)(
+    'T025 keeps an unmatched deletion as evidence after its inbox task is %s without proof', async status => {
+      const f = await reconciliationFixture('split', 'xero');
+      const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
+      const cashRef = cash.algapay_effect_id!;
+      const refundRef = `cash-note-refund:${cashRef}`;
+      await db('accounting_sync_operations').where({ tenant: f.tenant, op_id: cash.op_id })
+        .update({ created_at: db.raw("clock_timestamp() - interval '1 minute'") });
+      const before = await reconciliationPostingSnapshot(f.tenant);
+      const worker = await createTestDbConnection({ databaseName, recreate: false, runSeeds: false });
+      await expect(f.run(worker, {
+        ...f.provider, write: async request => {
+          await f.provider.write(request);
+          await worker.destroy();
+        },
+      })).rejects.toThrow();
+      const note = f.remote.get(cashRef)!;
+      f.remote.set(cashRef, { ...note, version: '2' });
+      const reference = randomUUID();
+      await filterAdjustmentEchoes(f.scope, [{
+        entityType: note.entityType, externalId: note.remoteId, deleted: true, syncToken: '2', adjustmentReference: reference,
+      }]);
+      const tasks = () => db('workflow_tasks').where({ tenant: f.tenant })
+        .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound']);
+      // The generic inbox closes a task without a reason or provider reference.
+      const dismiss = () => tasks().update({ status, completed_at: db.fn.now(), completed_by: f.user.user_id });
+      expect(await dismiss()).toBe(1);
+      await f.rows().update({ lease_until: db.raw("clock_timestamp() - interval '1 second'") });
+      const provider: AdjustmentAccountingProvider = {
+        ...f.provider,
+        observe: async request => {
+          const observed = await f.provider.observe(request);
+          if (!observed || request.binding.operationId !== cash.op_id || request.steps.length !== 1) return observed;
+          return { ...observed, economics: { ...observed.economics, cashMovementMinor: 0, remainingCreditMinor: 10000 } };
+        },
+      };
+      const row = () => f.rows().where({ op_id: cash.op_id }).first();
+      await concurrentlyRepair(f, provider);
+      expect(await row()).toMatchObject({ state: 'review', pending_inbound: [{ deleted: true, version: '2', reference }] });
+      expect(await f.state(cash)).toMatchObject({ state: 'review' });
+      expect(f.writes).not.toContain(refundRef);
+      expect(await tasks()).toMatchObject([{ status: 'pending', completed_at: null, completed_by: null,
+        context_data: { unresolved_observations: [{ remote: { reference, deleted: true } }] } }]);
+
+      // Dismissal between cycles does not prevent verified settlement.
+      await dismiss();
+      f.remote.set(cashRef, { ...note, version: '3' });
+      await concurrentlyRepair(f, provider);
+      expect(await row()).toMatchObject({ state: 'synced', pending_inbound: [] });
+      expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(1);
+      expect(await tasks()).toMatchObject([{ status: 'completed', context_data: {
+        unresolved_observations: [], resolution_evidence: [{ observations: [{ remote: { reference, deleted: true } }] }],
+      } }]);
+      await concurrentlyRepair(f, provider);
+      expect(await tasks()).toMatchObject([{ status: 'completed' }]);
+      expect(await f.state(cash)).toMatchObject({ state: 'synced' });
+      expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+    }, 60_000);
+
   it.each(['complete', 'missing organisation metadata', 'stale organisation metadata',
     'attested durable owner', 'attested redirected owner', 'single missing organisation', 'single stale organisation',
     'stale mapping reference', 'still conflicting', 'unavailable', 'independent claim'] as const)(

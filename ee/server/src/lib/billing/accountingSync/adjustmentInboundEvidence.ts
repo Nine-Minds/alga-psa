@@ -42,17 +42,18 @@ export async function inboundClaims(conn: Knex, identity: ReturnType<typeof reco
       ? [{ operationId: row.op_id, issue }] : []));
 }
 
+// Verified settlement empties unresolved_observations. The generic inbox can
+// dismiss or cancel a task without that proof, so its status is not evidence.
 export async function standaloneClaims(conn: Knex, identity: ReturnType<typeof recordIdentity>) {
   const tasks = await tenantDb(conn, identity.destination.tenantId)
     .table<{
       context_data: Record<string, unknown>;
       task_definition_type: string;
       system_task_definition_task_type: string;
-      status: string;
     }>('workflow_tasks').where({
       task_definition_type: 'system',
       system_task_definition_task_type: 'accounting_sync_drift',
-    }).whereIn('status', ['pending', 'in_progress'])
+    })
     .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound'])
     .where(query => query
       .whereRaw("context_data->'unresolved_observations' @> ?::jsonb", [JSON.stringify([{ remote: identity }])])
@@ -60,6 +61,21 @@ export async function standaloneClaims(conn: Knex, identity: ReturnType<typeof r
     .select('context_data');
   return tasks.flatMap(task => standaloneObservations(task.context_data)).filter(({ remote }) =>
     remote.destination && isDeepStrictEqual(recordIdentity(remote.id, remote.type, remote.destination), identity));
+}
+
+/** Return dismissed or cancelled tasks to the inbox while they hold unsettled observations. */
+export async function reopenUnsettledObservations(
+  conn: Knex, { tenantId, adapterType }: Pick<Destination, 'tenantId' | 'adapterType'>, entityId?: string,
+) {
+  const tasks = tenantDb(conn, tenantId).table('workflow_tasks').where({
+    task_definition_type: 'system',
+    system_task_definition_task_type: 'accounting_sync_drift',
+  }).whereNotIn('status', ['pending', 'in_progress'])
+    .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound'])
+    .whereRaw("context_data->>'adapter_type' = ?", [adapterType])
+    .whereRaw("context_data->'unresolved_observations' @> ?::jsonb", [JSON.stringify([{}])]);
+  if (entityId) tasks.whereRaw("context_data->>'entity_id' = ?", [entityId]);
+  await tasks.update({ status: 'pending', completed_at: null, completed_by: null, updated_at: new Date().toISOString() });
 }
 
 export async function hasPendingDeletion(conn: Knex, record: AdjustmentAccountingRemoteRecord) {
