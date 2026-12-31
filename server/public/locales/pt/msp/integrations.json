@@ -752,7 +752,7 @@
           "reviewQueue": "{{count}} identidades aguardam uma decisão.",
           "reviewQueueAtLeast": "Pelo menos {{count}} identidades aguardam uma decisão.",
           "reviewQueueDetail": "Dois ou mais contatos compartilham o mesmo email da Microsoft. Nenhum deles será alterado até você escolher.",
-          "reviewQueueDetailConflict": "O e-mail deles já pertence a um contacto de outro cliente, por isso foram ignorados e nada foi associado ou criado. Verifique cada um e depois dispense-o.",
+          "reviewQueueDetailConflict": "O e-mail deles já pertence a um contato de outro cliente, por isso foram ignorados e nada foi associado ou criado. Revise cada um e depois dispense-o.",
           "reviewQueueDetailMixed": "Algumas compartilham o mesmo email da Microsoft com vários contatos. Outras usam um email que já pertence a um contato de outro cliente. Nenhuma delas será alterada até você escolher.",
           "reviewQueueOne": "{{count}} identidade aguarda uma decisão.",
           "scheduleNotApplied": "A sincronização automática está ativada, mas o agendamento ainda não foi aplicado.",
@@ -1211,7 +1211,7 @@
         },
         "sections": {
           "emailOwned": {
-            "description": "A sincronização ignorou estes utilizadores porque o e-mail já pertence a um contacto de outro cliente ou sem cliente. Nada foi criado nem associado. Dispense cada item depois de o tratar; um item dispensado não volta.",
+            "description": "A sincronização ignorou estes utilizadores porque o e-mail já pertence a um contato de outro cliente ou sem cliente. Nada foi criado nem associado. Dispense cada item depois de o tratar; um item dispensado não volta.",
             "title": "E-mail de outro cliente ({{count}})"
           },
           "ownershipConflicts": {

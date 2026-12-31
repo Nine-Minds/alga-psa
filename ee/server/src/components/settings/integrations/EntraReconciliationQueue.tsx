@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowRight, Clock, ShieldAlert, Users } from 'lucide-rea
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { EntraSection } from './entra/EntraSection';
-import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   dismissEntraQueueItem,
@@ -930,80 +930,78 @@ export default function EntraReconciliationQueue() {
         ) : null}
 
         {showEmailOwned ? (
-          <div className="space-y-2" id="entra-queue-section-email-owned">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />
-              <h4 className="text-sm font-semibold">
-                {t('integrations.entra.reconciliation.sections.emailOwned.title', {
-                  count: emailOwnedItems.length,
-                })}
-              </h4>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t('integrations.entra.reconciliation.sections.emailOwned.description')}
-            </p>
-            {emailOwnedItems.map((item) => (
-              <div
-                key={item.queueItemId}
-                className="rounded-md border border-border/60 p-3 text-sm"
-                id={`entra-queue-item-${item.queueItemId}`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-medium">{readablePersonName(item, personFallback)}</p>
-                  <Badge variant="warning" size="sm" id={`entra-queue-reason-${item.queueItemId}`}>
-                    {t('integrations.entra.reconciliation.reason.emailOwnedByOtherClient')}
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.entra.reconciliation.queuedAt', {
-                    identity:
-                      item.email ||
-                      item.userPrincipalName ||
-                      t('integrations.entra.reconciliation.noEmailIdentity'),
-                    time: formatDateTime(item.createdAt),
-                  })}
-                </p>
+          <div id="entra-queue-section-email-owned">
+            <SettingsPart
+              title={t('integrations.entra.reconciliation.sections.emailOwned.title', {
+                count: emailOwnedItems.length,
+              })}
+              help={t('integrations.entra.reconciliation.sections.emailOwned.description')}
+            >
+            <div className="space-y-2">
+              {emailOwnedItems.map((item) => (
                 <div
-                  className="mt-1 text-xs text-muted-foreground"
-                  id={`entra-queue-owner-${item.queueItemId}`}
+                  key={item.queueItemId}
+                  className="rounded-md border border-border/60 p-3 text-sm"
+                  id={`entra-queue-item-${item.queueItemId}`}
                 >
-                  {item.owner?.visible ? (
-                    <>
-                      <p>
-                        {item.owner.clientName
-                          ? t('integrations.entra.reconciliation.owner.at', {
-                              name: item.owner.fullName,
-                              client: item.owner.clientName,
-                            })
-                          : t('integrations.entra.reconciliation.owner.noClient', {
-                              name: item.owner.fullName,
-                            })}
-                      </p>
-                      {item.owner.kind === 'additional' ? (
-                        <p>{t('integrations.entra.reconciliation.owner.additionalNote')}</p>
-                      ) : null}
-                      {item.owner.isInactive ? (
-                        <p>{t('integrations.entra.reconciliation.owner.inactiveNote')}</p>
-                      ) : null}
-                    </>
-                  ) : (
-                    <p>{t('integrations.entra.reconciliation.owner.hidden')}</p>
-                  )}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button
-                    id={`entra-queue-dismiss-${item.queueItemId}`}
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={resolvingItemId === item.queueItemId}
-                    onClick={() => void handleDismiss(item)}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-medium">{readablePersonName(item, personFallback)}</p>
+                    <Badge variant="warning" size="sm" id={`entra-queue-reason-${item.queueItemId}`}>
+                      {t('integrations.entra.reconciliation.reason.emailOwnedByOtherClient')}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t('integrations.entra.reconciliation.queuedAt', {
+                      identity:
+                        item.email ||
+                        item.userPrincipalName ||
+                        t('integrations.entra.reconciliation.noEmailIdentity'),
+                      time: formatDateTime(item.createdAt),
+                    })}
+                  </p>
+                  <div
+                    className="mt-1 text-xs text-muted-foreground"
+                    id={`entra-queue-owner-${item.queueItemId}`}
                   >
-                    {t('integrations.entra.reconciliation.actions.dismiss')}
-                  </Button>
+                    {item.owner?.visible ? (
+                      <>
+                        <p>
+                          {item.owner.clientName
+                            ? t('integrations.entra.reconciliation.owner.at', {
+                                name: item.owner.fullName,
+                                client: item.owner.clientName,
+                              })
+                            : t('integrations.entra.reconciliation.owner.noClient', {
+                                name: item.owner.fullName,
+                              })}
+                        </p>
+                        {item.owner.kind === 'additional' ? (
+                          <p>{t('integrations.entra.reconciliation.owner.additionalNote')}</p>
+                        ) : null}
+                        {item.owner.isInactive ? (
+                          <p>{t('integrations.entra.reconciliation.owner.inactiveNote')}</p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p>{t('integrations.entra.reconciliation.owner.hidden')}</p>
+                    )}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      id={`entra-queue-dismiss-${item.queueItemId}`}
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={resolvingItemId === item.queueItemId}
+                      onClick={() => void handleDismiss(item)}
+                    >
+                      {t('integrations.entra.reconciliation.actions.dismiss')}
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            </SettingsPart>
           </div>
         ) : null}
 
