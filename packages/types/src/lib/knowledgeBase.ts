@@ -77,12 +77,32 @@ export interface IKBArticle {
 
 export type KbArticleClientScopeValue = 'all' | 'restricted';
 
+/** What the current user may do with one article. The server decides; screens only follow. */
+export interface IKBArticlePermissions {
+  /** Change the text and the details. */
+  canEdit: boolean;
+  /** Submit for review, publish and archive. */
+  canChangeStatus: boolean;
+  canDelete: boolean;
+}
+
+/** What the current user may do in the knowledge base as a whole. */
+export interface IKnowledgeBasePermissions {
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+}
+
 export interface IKBArticleWithDocument extends IKBArticle {
   document?: IDocument;
   document_name?: string;
   block_data?: unknown;
+  /** Present on single-article reads by internal users. */
+  permissions?: IKBArticlePermissions;
   /** The clients a `restricted` article is visible to; present on single-article reads. */
   client_ids?: string[];
+  /** Those clients, named; present with `client_ids`. */
+  clients?: Array<{ client_id: string; client_name: string }>;
 }
 
 export interface IKBArticleReviewer {
