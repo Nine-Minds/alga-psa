@@ -20,7 +20,7 @@ import { withTransaction } from '@alga-psa/db';
 import { buildWorkflowPayload, EventSchemas } from '@alga-psa/event-schemas';
 import { resetCoManagedWorkspaceCache } from '@alga-psa/co-managed/coManagedWorkspace';
 import { createProjectTask, deleteProjectTasks, saveProjectTaskChecklist, updateProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
-import { addExternalLinkAsActor, removeExternalLinkAsActor } from '@alga-psa/shared/services/externalLinks/externalLinkLifecycle';
+import { addExternalLinkAsActor, removeExternalLinkAsActor, updateExternalLinkAsActor } from '@alga-psa/shared/services/externalLinks/externalLinkLifecycle';
 import { buildProjectTaskWebhookPayload } from '@/lib/eventBus/subscribers/webhook/webhookProjectPayload';
 import {
   createTaskCommentWithDb,
@@ -148,6 +148,48 @@ describe('project task webhook payloads from real writes', () => {
       task_id: taskId, task_name: 'Paint the roses',
       external_link: { external_id: 'OPS-42', realm: 'acme.atlassian.net', url: 'https://acme.atlassian.net/browse/OPS-42' },
     });
+  });
+
+  it('delivers changes of a link whose comment was deleted, but not from a co-managed workspace that did not share it', async () => {
+    const actor = world.user as any;
+    const system = { type: 'system' } as const;
+    const taskId = await seedProjectTask(db, world);
+    const linkedComment = async (externalId: string) => {
+      const commentId = await createTaskCommentWithDb(db, world.tenant, actor, { taskId, note: note('Mind the thorns') });
+      const { link_id: linkId } = await withTransaction(db, (trx) => addExternalLinkAsActor(trx, world.tenant,
+        { entity_type: 'project_task_comment', task_id: taskId, comment_id: commentId },
+        { system: 'jira', external_id: externalId, realm: 'acme.atlassian.net', relationship: 'mirror' }, system));
+      return { commentId, linkId };
+    };
+    const update = (linkId: string) => withTransaction(db, (trx) =>
+      updateExternalLinkAsActor(trx, world.tenant, linkId, { external_status: 'Done' }, system));
+    const remove = (linkId: string) => withTransaction(db, (trx) => removeExternalLinkAsActor(trx, world.tenant, linkId, system));
+
+    const { commentId, linkId } = await linkedComment('OPS-1');
+    await deleteTaskCommentWithDb(db, world.tenant, actor, commentId);
+    const delivered = { task_id: taskId, external_link: { entity_id: commentId, external_id: 'OPS-1', external_status: 'Done' } };
+    await update(linkId);
+    expect(await deliver('PROJECT_TASK_EXTERNAL_LINK_UPDATED')).toMatchObject(delivered);
+    await remove(linkId);
+    expect(await deliver('PROJECT_TASK_EXTERNAL_LINK_REMOVED')).toMatchObject(delivered);
+
+    // A reply keeps the deleted comment as a tombstone, and with it the thread that says who may see it.
+    const shared = await linkedComment('OPS-2');
+    const { thread_id: threadId } = await db('project_task_comments')
+      .where({ tenant: world.tenant, task_comment_id: shared.commentId }).first('thread_id');
+    await createTaskCommentWithDb(db, world.tenant, actor, { taskId, note: note('I did'), parentCommentId: shared.commentId });
+    const gone = await linkedComment('OPS-3');
+    for (const each of [shared, gone]) await deleteTaskCommentWithDb(db, world.tenant, actor, each.commentId);
+    await db('tenants').where({ tenant: world.tenant }).update({ product_code: 'co_managed' });
+    resetCoManagedWorkspaceCache();
+    await update(shared.linkId);
+    expect(await deliver('PROJECT_TASK_EXTERNAL_LINK_UPDATED')).toBeNull();
+    await db('comment_threads').where({ tenant: world.tenant, thread_id: threadId })
+      .update({ collaboration_audience: 'shared_it', is_internal: true });
+    await remove(shared.linkId);
+    expect(await deliver('PROJECT_TASK_EXTERNAL_LINK_REMOVED')).toMatchObject({ external_link: { external_id: 'OPS-2' } });
+    await remove(gone.linkId);
+    expect(await deliver('PROJECT_TASK_EXTERNAL_LINK_REMOVED')).toBeNull();
   });
 
   it('publishes no comment event when the transaction rolls back', async () => {

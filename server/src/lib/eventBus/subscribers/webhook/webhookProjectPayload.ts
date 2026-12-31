@@ -197,7 +197,7 @@ export async function buildProjectWebhookPayload(
   return payload;
 }
 
-/** Null when the event must not be delivered: a comment, or a link on one, that is private or already gone. */
+/** Null when the event must not be delivered: a comment that is private or already gone, or a link on a private one. */
 export async function buildProjectTaskWebhookPayload(
   internalEvent: ProjectWebhookSourceEvent,
   knex: Knex
@@ -223,7 +223,7 @@ export async function buildProjectTaskWebhookPayload(
 
   const externalLink = buildWebhookExternalLink(internalEvent.eventType, internalEvent.payload);
   if (externalLink?.entity_type === 'project_task_comment'
-    && !(await fetchDeliverableComment(knex, tenantId, externalLink.entity_id))) {
+    && !(await mayCommentLinkLeave(knex, tenantId, externalLink.entity_id))) {
     return null;
   }
 
@@ -360,6 +360,19 @@ async function fetchDeliverableComment(knex: Knex, tenantId: string, commentId: 
     return undefined;
   }
   return row;
+}
+
+/**
+ * A deleted comment keeps its links, so its deletion does not hold back their changes. In a co-managed
+ * workspace the comment's thread must be explicitly shared; an audience that cannot be read counts as private.
+ */
+async function mayCommentLinkLeave(knex: Knex, tenantId: string, commentId: string): Promise<boolean> {
+  if (!(await isCoManagedWorkspace(knex, tenantId))) return true;
+  const db = tenantDb(knex, tenantId);
+  const query = db.table('project_task_comments as c');
+  db.tenantJoin(query, 'comment_threads as t', 'c.thread_id', 't.thread_id');
+  const thread = await query.where({ 'c.task_comment_id': commentId }).first('t.collaboration_audience', 't.is_internal');
+  return Boolean(thread) && projectTaskAudience(thread) !== 'organization_private';
 }
 
 async function fetchChecklistItems(knex: Knex, tenantId: string, taskId: string): Promise<ProjectTaskWebhookChecklistItem[]> {

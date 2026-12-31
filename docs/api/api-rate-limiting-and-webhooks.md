@@ -192,7 +192,8 @@ for tickets, projects and project tasks:
 - `entity_type` is `ticket`, `comment`, `project`, `project_task` or `project_task_comment`, and `entity_id` is that record.
 - `url` is the stored address, or the one the system's URL pattern gives, custom systems included. It is `null` when
   there is neither.
-- On `.removed`, `external_link` describes the link as it was.
+- On `.removed`, `external_link` describes the link as it was. Deleting a comment on a project task keeps its links, and
+  their later changes are still delivered.
 - Deleting a ticket, a project or a task removes its links without a `.removed` event. A project task that is deleted sends
   `project.task.deleted`.
 - In a co-managed workspace, a link on a task comment is delivered only when the comment's thread is explicitly shared.
