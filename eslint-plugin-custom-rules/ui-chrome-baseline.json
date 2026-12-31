@@ -1102,11 +1102,6 @@
     "ui-overlay-spacing": 2,
     "ui-raw-button": 1
   },
-  "packages/billing/src/components/billing-dashboard/CreditApplicationUI.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 1,
-    "ui-page-spacing": 1
-  },
   "packages/billing/src/components/billing-dashboard/CreditExpirationInfo.tsx": {
     "ui-error-text": 1,
     "ui-page-spacing": 2

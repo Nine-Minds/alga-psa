@@ -1215,26 +1215,20 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               )}
             </div>
 
-            {clientId && (
-              <Dialog
-                id="apply-credit-dialog"
-                isOpen={applyCreditOpen}
-                onClose={() => setApplyCreditOpen(false)}
+            {clientId && applyCreditOpen && (
+              <CreditApplicationUI
                 title={t('invoicePreview.applyCreditDialog.title', { defaultValue: 'Apply credit' })}
-              >
-                <CreditApplicationUI
-                  clientId={clientId}
-                  invoiceId={invoiceId ?? undefined}
-                  currencyCode={detailedInvoiceData?.currencyCode}
-                  invoiceAmount={Math.max((invoiceTotal ?? 0) - creditApplied, 0)}
-                  onApplyCredit={async () => {
-                    setApplyCreditOpen(false);
-                    setPreviewRefreshCounter((prev) => prev + 1);
-                    await onCreditApplied?.();
-                  }}
-                  onCancel={() => setApplyCreditOpen(false)}
-                />
-              </Dialog>
+                clientId={clientId}
+                invoiceId={invoiceId ?? undefined}
+                currencyCode={detailedInvoiceData?.currencyCode}
+                invoiceAmount={Math.max((invoiceTotal ?? 0) - creditApplied, 0)}
+                onApplyCredit={async () => {
+                  setApplyCreditOpen(false);
+                  setPreviewRefreshCounter((prev) => prev + 1);
+                  await onCreditApplied?.();
+                }}
+                onCancel={() => setApplyCreditOpen(false)}
+              />
             )}
 
             <Dialog

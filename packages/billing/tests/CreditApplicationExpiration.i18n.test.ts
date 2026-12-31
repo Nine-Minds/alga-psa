@@ -36,7 +36,7 @@ describe('Credit application and expiration i18n contract', () => {
     expect(source).toContain("t('actions.applyCredit', { defaultValue: 'Apply credit' })");
   });
 
-  it('T022: CreditApplicationUI translates empty, error, help, and submit states and disables invalid submissions', () => {
+  it('T022: CreditApplicationUI translates empty, error, help, and submit states and links invalid submissions to fields', () => {
     const source = read('../src/components/billing-dashboard/CreditApplicationUI.tsx');
     const pseudo = readJson<Record<string, unknown>>(
       '../../../server/public/locales/xx/msp/credits.json',
@@ -49,8 +49,10 @@ describe('Credit application and expiration i18n contract', () => {
     expect(source).toContain("t('application.creditOrderNoteOldestFirst', {");
     expect(source).toContain("t('application.creditOrderNoteNewestFirst', {");
     expect(source).toContain("t('application.creditOrderNoteExpirationFirst', {");
-    expect(source).toMatch(/id="apply-credit-button"[\s\S]*?disabled=\{applying \|\| !canApply\}/);
-    expect(source).toContain("t('actions.applying', { defaultValue: 'Applying...' })");
+    expect(source).toContain('saveId="apply-credit-button"');
+    expect(source).toContain('isSaving={applying}');
+    expect(source).toContain('saveDisabled={unavailable}');
+    expect(source).toContain('error={!selectionMissing && !validAmount ? selectionMessage : null}');
 
     expect(getLeaf(pseudo, 'application.noCreditsAvailable')).toMatch(pseudoPattern('xx'));
     expect(getLeaf(pseudo, 'application.failedToLoadCredits')).toMatch(pseudoPattern('xx'));

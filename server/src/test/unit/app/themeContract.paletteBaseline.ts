@@ -110,7 +110,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/auth/src/components/settings/security/SessionManagement.tsx', 1],
   ['packages/billing/src/components/billing-dashboard/ContractLineDialog.tsx', 11],
   ['packages/billing/src/components/billing-dashboard/ContractLines.tsx', 4],
-  ['packages/billing/src/components/billing-dashboard/CreditApplicationUI.tsx', 1],
   ['packages/billing/src/components/billing-dashboard/CreditExpirationInfo.tsx', 1],
   ['packages/billing/src/components/billing-dashboard/FixedContractLinePresetServicesList.tsx', 2],
   ['packages/billing/src/components/billing-dashboard/FixedContractLineServicesList.tsx', 3],

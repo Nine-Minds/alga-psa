@@ -36,6 +36,7 @@ function openDialog(invoiceAmount: number | undefined, onApplyCredit = vi.fn().m
   return render(
     <CurrencyFormatProvider currencyCode="CAD" locale="en-US">
       <CreditApplicationUI
+        title="Apply credit"
         clientId="client-1"
         invoiceId="invoice-1"
         invoiceAmount={invoiceAmount}
@@ -92,11 +93,15 @@ describe('Apply Credit spendability', () => {
     await waitFor(() => expect(screen.getAllByText('C$0.01')).toHaveLength(2));
     expect(screen.queryByRole('button', { name: 'Selected' })).toBeNull();
     expect(amountValue()).toBe(99.25);
+    expect(applyCredit).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Select' }));
     expect(amountValue()).toBe(0.75);
     fireEvent.change(amountInput(), { target: { value: '-0.25' } });
-    expect(submit().disabled).toBe(true);
+    expect(submit().disabled).toBe(false);
+    fireEvent.click(submit());
+    expect(screen.getByRole('button', { name: 'Amount to apply' }).hasAttribute('data-field-link')).toBe(true);
+    expect(applyCredit).not.toHaveBeenCalled();
     fireEvent.change(amountInput(), { target: { value: '0.25' } });
     fireEvent.click(submit());
     await waitFor(() => expect(onApplied).toHaveBeenCalledWith('fractional', 0.25));
@@ -133,6 +138,18 @@ describe('Apply Credit spendability', () => {
     fireEvent.click(submit());
     await waitFor(() => expect(onApplied).toHaveBeenCalledWith('protected', 1000));
     expect(applyCredit).toHaveBeenLastCalledWith('client-1', 'invoice-1', 1000);
+  });
+
+  it('submits once through the pinned footer and keyboard while applying a credit', async () => {
+    listCredits.mockResolvedValue(listing([credit('first', 100)], 100));
+    applyCredit.mockReturnValueOnce(new Promise(() => {}));
+    openDialog(100);
+    await screen.findByText('Total available credit:');
+    const button = submit();
+    expect(button.closest('form')).toBeNull();
+    fireEvent.click(button);
+    fireEvent.submit(button.form!);
+    expect(applyCredit).toHaveBeenCalledExactlyOnceWith('client-1', 'invoice-1', 100);
   });
 
   it('shows the full spendable total on both pages of fractional tracking balances', async () => {
@@ -254,8 +271,10 @@ describe('Apply Credit spendability', () => {
 
     for (const value of ['0.5', '-4', '0']) {
       fireEvent.change(amountInput(), { target: { value } });
-      expect(submit().disabled, value).toBe(true);
+      expect(submit().disabled, value).toBe(false);
       fireEvent.click(submit());
+      expect(screen.getByText('Please select a credit and enter a valid amount')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Amount to apply' }).hasAttribute('data-field-link')).toBe(true);
     }
     expect(applyCredit).not.toHaveBeenCalled();
 

@@ -1,7 +1,9 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
-import { DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -14,6 +16,7 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { FormField } from '@alga-psa/ui/components/FormField';
 
 interface CreditApplicationUIProps {
+  title: string;
   clientId: string;
   invoiceId?: string;
   /** Minor units of the invoice currency. */
@@ -41,6 +44,7 @@ function wholeMinorUnits(amount: number | string): number {
 }
 
 const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
+  title,
   clientId,
   invoiceId,
   invoiceAmount = 0,
@@ -153,10 +157,12 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   const maxAmount = protectedListing
     ? protectedMaxAmount
     : Math.min(invoiceAmount || Infinity, selectedCredit?.remaining_amount ?? Infinity);
-  const canApply = protectedListing
-    ? !loading && Boolean(selectedCredit) && Number.isSafeInteger(applicationAmount) &&
-      applicationAmount > 0 && applicationAmount <= protectedMaxAmount
-    : Boolean(selectedCreditId) && applicationAmount > 0;
+  const submitting = React.useRef(false);
+  const unavailable = availableCredits.length === 0 || (protectedListing && (loading || invoiceLimit === 0));
+  const selectionMissing = protectedListing ? !selectedCredit : !selectedCreditId;
+  const validAmount = applicationAmount > 0 && (!protectedListing ||
+    (Number.isSafeInteger(applicationAmount) && applicationAmount <= protectedMaxAmount));
+  const selectionMessage = t('application.selectCreditError', { defaultValue: 'Please select a credit and enter a valid amount' });
 
   const handleCreditSelection = (credit: ICreditTracking) => {
     setSelectedCreditId(credit.credit_id);
@@ -166,12 +172,8 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   };
 
   const handleApplyCredit = async () => {
-    if (protectedListing && (!canApply || applying)) return;
-    if (!selectedCreditId || applicationAmount <= 0) {
-      setError(t('application.selectCreditError', { defaultValue: 'Please select a credit and enter a valid amount' }));
-      return;
-    }
-
+    if (submitting.current || unavailable || selectionMissing || !validAmount) return;
+    submitting.current = true;
     setApplying(true);
     setError(null);
     
@@ -194,6 +196,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
       console.error('Error applying credit:', err);
       setError(t('application.failedToApply', { defaultValue: 'Failed to apply credit' }));
     } finally {
+      submitting.current = false;
       setApplying(false);
     }
   };
@@ -258,105 +261,114 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   ];
 
   return (
-    <>
-      <p className="mb-block text-sm text-muted-foreground">
-        {invoiceId
-          ? t('application.applyToInvoice', { defaultValue: 'Apply available credits to this invoice' })
-          : t('application.applyToBalance', { defaultValue: 'Apply credits to reduce customer balance' })}
-      </p>
+    <Dialog
+      id="apply-credit-dialog"
+      isOpen
+      onClose={onCancel}
+      title={title}
+      footer={
+        <FormActions
+          id="credit-application"
+          form="credit-application-form"
+          mode="create"
+          cancelId="cancel-credit-application"
+          saveId="apply-credit-button"
+          onCancel={onCancel}
+          saveLabel={t('actions.applyCredit', { defaultValue: 'Apply credit' })}
+          isSaving={applying}
+          saveDisabled={unavailable}
+        />
+      }
+    >
+      <Form id="credit-application-form" onSubmit={handleApplyCredit} error={error}>
+        <p className="text-sm text-muted-foreground">
+          {invoiceId
+            ? t('application.applyToInvoice', { defaultValue: 'Apply available credits to this invoice' })
+            : t('application.applyToBalance', { defaultValue: 'Apply credits to reduce customer balance' })}
+        </p>
 
-      {loading && availableCredits.length === 0 ? (
-        <div className="animate-pulse space-y-2">
-          <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
-          <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-1/2"></div>
-        </div>
-      ) : error ? (
-        <div className="text-red-500">{error}</div>
-      ) : (protectedListing ? totalCredits === 0 : availableCredits.length === 0) ? (
-        <div className="text-muted-foreground">
-          {t('application.noCreditsAvailable', { defaultValue: 'No credits available for this client' })}
-        </div>
-      ) : (
-        <div className="space-y-field">
-          <div className="flex justify-between text-sm">
-            <span className="font-medium">
-              {t('application.totalAvailableCredit', { defaultValue: 'Total available credit:' })}
-            </span>
-            <span>{money(spendableTotal ?? availableCredits.reduce((sum, credit) => sum + credit.remaining_amount, 0),
-              currencyCode || availableCredits[0]?.currency_code)}</span>
+        {loading && availableCredits.length === 0 ? (
+          <div className="animate-pulse space-y-head">
+            <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
+            <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-1/2"></div>
           </div>
-
-          {invoiceAmount > 0 && (
+        ) : error && !availableCredits.length ? null : (protectedListing ? totalCredits === 0 : availableCredits.length === 0) ? (
+          <div className="text-muted-foreground">
+            {t('application.noCreditsAvailable', { defaultValue: 'No credits available for this client' })}
+          </div>
+        ) : (
+          <div className="space-y-field">
             <div className="flex justify-between text-sm">
               <span className="font-medium">
-                {t('application.invoiceAmount', { defaultValue: 'Invoice amount:' })}
+                {t('application.totalAvailableCredit', { defaultValue: 'Total available credit:' })}
               </span>
-              <span>{money(invoiceAmount, currencyCode)}</span>
+              <span>{money(spendableTotal ?? availableCredits.reduce((sum, credit) => sum + credit.remaining_amount, 0),
+                currencyCode || availableCredits[0]?.currency_code)}</span>
             </div>
-          )}
 
-          <FormField label={t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })}>
-            <DataTable
-              id="credit-application-table"
-              data={availableCredits}
-              columns={columns}
-              pagination={true}
-              onPageChange={setPage}
-              onItemsPerPageChange={(nextPageSize) => { setPageSize(nextPageSize); setPage(1); }}
-              currentPage={page}
-              totalItems={totalCredits}
-              pageSize={pageSize}
-            />
-          </FormField>
+            {invoiceAmount > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="font-medium">
+                  {t('application.invoiceAmount', { defaultValue: 'Invoice amount:' })}
+                </span>
+                <span>{money(invoiceAmount, currencyCode)}</span>
+              </div>
+            )}
 
-          <FormField
-            label={t('application.amountToApply', { defaultValue: 'Amount to apply' })}
-            help={creditOrder === 'oldest_first'
-              ? t('application.creditOrderNoteOldestFirst', {
-                defaultValue: 'Credits are applied in order of creation date (oldest first)',
-              })
-              : creditOrder === 'newest_first'
-                ? t('application.creditOrderNoteNewestFirst', {
-                  defaultValue: 'Credits are applied in order of creation date (newest first)',
+            <FormField
+              label={t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })}
+              required
+              error={selectionMissing ? selectionMessage : null}
+            >
+              {/* Pagination uses untyped buttons. Changing a page must never apply credit. */}
+              <div onClick={(event) => {
+                if (event.target instanceof Element && event.target.closest('button:not([type])')) {
+                  event.preventDefault();
+                }
+              }}>
+                <DataTable
+                  id="credit-application-table"
+                  data={availableCredits}
+                  columns={columns}
+                  pagination={true}
+                  onPageChange={setPage}
+                  onItemsPerPageChange={(nextPageSize) => { setPageSize(nextPageSize); setPage(1); }}
+                  currentPage={page}
+                  totalItems={totalCredits}
+                  pageSize={pageSize}
+                />
+              </div>
+            </FormField>
+
+            <FormField
+              label={t('application.amountToApply', { defaultValue: 'Amount to apply' })}
+              required
+              error={!selectionMissing && !validAmount ? selectionMessage : null}
+              help={creditOrder === 'oldest_first'
+                ? t('application.creditOrderNoteOldestFirst', {
+                  defaultValue: 'Credits are applied in order of creation date (oldest first)',
                 })
-                : t('application.creditOrderNoteExpirationFirst', {
-                  defaultValue: 'Credits are applied in order of expiration date (soonest first)',
-                })}
-          >
-            <NumericInput
-              id="amount-input"
-              disabled={protectedListing ? loading || applying || protectedMaxAmount === 0 : !selectedCreditId}
-              maxDecimals={protectedListing ? 0 : 2}
-              max={maxAmount}
-              value={enteredAmount}
-              onChange={setApplicationAmount}
-            />
-          </FormField>
-        </div>
-      )}
-
-      <DialogFooter>
-        <Button
-          id="cancel-credit-application"
-          type="button"
-          variant="secondary"
-          onClick={onCancel}
-          disabled={applying}
-        >
-          {t('actions.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-        <Button
-          id="apply-credit-button"
-          type="button"
-          onClick={handleApplyCredit}
-          disabled={applying || !canApply}
-        >
-          {applying
-            ? t('actions.applying', { defaultValue: 'Applying...' })
-            : t('actions.applyCredit', { defaultValue: 'Apply credit' })}
-        </Button>
-      </DialogFooter>
-    </>
+                : creditOrder === 'newest_first'
+                  ? t('application.creditOrderNoteNewestFirst', {
+                    defaultValue: 'Credits are applied in order of creation date (newest first)',
+                  })
+                  : t('application.creditOrderNoteExpirationFirst', {
+                    defaultValue: 'Credits are applied in order of expiration date (soonest first)',
+                  })}
+            >
+              <NumericInput
+                id="amount-input"
+                disabled={protectedListing ? loading || applying || protectedMaxAmount === 0 : !selectedCreditId}
+                maxDecimals={protectedListing ? 0 : 2}
+                max={maxAmount}
+                value={enteredAmount}
+                onChange={setApplicationAmount}
+              />
+            </FormField>
+          </div>
+        )}
+      </Form>
+    </Dialog>
   );
 };
 
