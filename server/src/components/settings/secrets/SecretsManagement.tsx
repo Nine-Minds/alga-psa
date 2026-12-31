@@ -301,7 +301,7 @@ export default function SecretsManagement() {
                   onChange={(e) => setDeleteConfirmName(e.target.value)}
                   placeholder={t('secrets.dialog.delete.placeholder')}
                   disabled={deleting}
-                  className="font-code"
+                  className="font-identifier"
                 />
               </div>
             </div>

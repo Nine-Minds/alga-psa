@@ -336,6 +336,11 @@ describe('theme pair token blocks', () => {
     });
   });
 
+  it('keeps code and identifier hints in the product typeface', () => {
+    expect(block('.font-code::placeholder,\n.font-identifier::placeholder,\n.expression-editor-placeholder'))
+      .toContain('@apply font-sans');
+  });
+
   it('inverts high-contrast switch surfaces between off and on', () => {
     expect(css).toContain('html[data-theme-pair="high-contrast"] .switch-root {');
     expect(css).toContain('box-shadow: inset 0 0 0 2px rgb(var(--color-border-200));');

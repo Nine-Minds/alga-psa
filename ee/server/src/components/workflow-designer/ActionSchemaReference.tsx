@@ -144,11 +144,11 @@ const SchemaFieldRow: React.FC<{
         <span className="font-medium text-gray-800">{field.name}</span>
         {field.required && <span className="text-destructive">*</span>}
         <span
-          className={`${typeColor} font-code relative ${hasConstraints || field.defaultValue !== undefined ? 'cursor-help underline decoration-dotted' : ''}`}
+          className={`${typeColor} relative ${hasConstraints || field.defaultValue !== undefined ? 'cursor-help underline decoration-dotted' : ''}`}
           onMouseEnter={() => setShowTooltip(true)}
           onMouseLeave={() => setShowTooltip(false)}
         >
-          {field.type}
+          <Code>{field.type}</Code>
           {showTooltip && constraintLines.length > 0 && (
             <div className="absolute left-0 top-full mt-1 z-50 bg-gray-900 text-white text-[10px] px-2 py-1.5 rounded shadow-lg whitespace-nowrap">
               {constraintLines.map((line, index) => (
