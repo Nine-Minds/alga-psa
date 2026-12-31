@@ -3,6 +3,8 @@
 services:
   runtime-permissions:
     image: alga-e2e-test_server_ee_local:latest
+    environment:
+      RUNTIME_PERMISSIONS_CHECK_EE_IMAGE_SECRETS: "true"
   server:
     image: alga-e2e-test_server_ee_local:latest
     environment:

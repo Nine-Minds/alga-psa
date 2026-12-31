@@ -2635,6 +2635,10 @@
       "scheduleWithoutFixedFee": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Harmonogram cen zastępuje opłatę stałą, a ta linia jej nie ma — jej usługi są rozliczane za jednostkę lub są produktami wycenianymi osobno.",
       "scheduleWithoutService": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Linia nie ma usługi, na której można rozliczyć opłatę, więc nic nie jest fakturowane w tej stawce.",
       "missingPrice": "Brak ceny w walucie {{currencyCode}} dla pozycji {{serviceName}} w okresie {{period}}, dlatego została w nim pominięta, a suma jest niepełna. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "missingHourlyRate": "Brak stawki godzinowej w walucie {{currencyCode}} dla pozycji {{serviceName}}, dlatego jej godziny zostały pominięte. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "missingUsageRate": "Brak stawki za zużycie w walucie {{currencyCode}} dla pozycji {{serviceName}}, dlatego jej aktywność została pominięta. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "missingProductPrice": "Brak ceny produktu w walucie {{currencyCode}} dla pozycji {{serviceName}}. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "missingLicensePrice": "Brak ceny licencji w walucie {{currencyCode}} dla pozycji {{serviceName}}. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "unnamedLine": "Linia umowy"
     },
     "emptyScenario": {

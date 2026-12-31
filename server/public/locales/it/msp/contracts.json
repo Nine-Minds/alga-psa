@@ -2625,6 +2625,10 @@
       "scheduleWithoutFixedFee": "{{period}}: la tariffa programmata di {{rate}} non ha cambiato nulla su {{line}}. Un piano tariffario sostituisce un canone fisso, e questa linea non ne ha: i suoi servizi sono fatturati a unità o sono prodotti con prezzo individuale.",
       "scheduleWithoutService": "{{period}}: la tariffa programmata di {{rate}} non ha cambiato nulla su {{line}}. La linea non ha alcun servizio su cui fatturare il canone, quindi a quella tariffa non viene fatturato nulla.",
       "missingPrice": "{{serviceName}} non ha un prezzo in {{currencyCode}} per il periodo {{period}}, quindi viene omesso in tale periodo e il totale è incompleto. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "missingHourlyRate": "{{serviceName}} non ha una tariffa oraria in {{currencyCode}}, quindi le relative ore vengono omesse. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "missingUsageRate": "{{serviceName}} non ha una tariffa di utilizzo in {{currencyCode}}, quindi la relativa attività viene omessa. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "missingProductPrice": "{{serviceName}} non ha un prezzo del prodotto in {{currencyCode}}. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
+      "missingLicensePrice": "{{serviceName}} non ha un prezzo della licenza in {{currencyCode}}. Aggiungi una tariffa di catalogo o del servizio per includerlo.",
       "unnamedLine": "Linea contrattuale"
     },
     "emptyScenario": {

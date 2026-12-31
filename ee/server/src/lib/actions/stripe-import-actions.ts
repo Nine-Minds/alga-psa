@@ -11,11 +11,13 @@
 import { createTenantKnex } from '@/lib/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
 import { setClientAutopay } from '@alga-psa/clients/actions';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
 import {
   StripeCustomerImportService,
+  type BillingEmailGaps,
   type ImportRowResult,
   type ReviewedImportRow,
   type StripeCustomerRead,
@@ -87,7 +89,7 @@ export const executeStripeImportAction = withAuth(async (
   user,
   { tenant },
   input: { rows: ReviewedImportRow[] },
-): Promise<ActionResult<{ results: ImportRowResult[]; alga: AlgaState }>> => {
+): Promise<ActionResult<{ results: ImportRowResult[]; alga: AlgaState; billingEmailGaps?: BillingEmailGaps }>> => {
   try {
     const { knex } = await createTenantKnex();
     await assertCanImport(user, knex);
@@ -114,7 +116,13 @@ export const executeStripeImportAction = withAuth(async (
         });
       },
     });
-    return { success: true, data: { results, alga: redactAlgaState(await service.loadAlgaState(permissions)) } };
+    const alga = await service.loadAlgaState(permissions);
+    // The rows are already applied, so a failure here must not report the import as failed.
+    const billingEmailGaps = await service.billingEmailGaps(alga).catch((error) => {
+      logger.warn('[StripeCustomerImport] Billing email check failed after import', { tenantId: tenant, error });
+      return undefined;
+    });
+    return { success: true, data: { results, alga: redactAlgaState(alga), billingEmailGaps } };
   } catch (error) {
     return failure(error, 'Failed to import Stripe customers');
   }

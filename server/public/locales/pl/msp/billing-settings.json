@@ -1583,7 +1583,8 @@
       "warnings": {
         "no-payment-methods": "Klient nie ma metod płatności",
         "customer-currency-mismatch": "Waluta klienta Stripe różni się od waluty rozliczeniowej",
-        "no-importable-method": "Żadna metoda płatności nie kwalifikuje się do importu"
+        "no-importable-method": "Żadna metoda płatności nie kwalifikuje się do importu",
+        "no-billing-email": "Nie znaleziono adresu e-mail do rozliczeń. Linki do płatności nie będą działać, dopóki go nie dodasz."
       },
       "resultStatus": {
         "imported": "Zaimportowano",

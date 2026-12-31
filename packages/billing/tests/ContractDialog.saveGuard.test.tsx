@@ -233,7 +233,7 @@ describe('ContractDialog save guard', () => {
     expect(actionMocks.saveQuickAddContract).not.toHaveBeenCalled();
   });
 
-  it('lets the operator save again after a refused save', async () => {
+  it('shows why a save was refused, then lets the operator save again', async () => {
     actionMocks.saveQuickAddContract
       .mockResolvedValueOnce({ actionError: 'That billing profile belongs to a different client.' })
       .mockResolvedValueOnce({ contract_id: 'contract-1', contract_line_ids: [] });
@@ -243,6 +243,11 @@ describe('ContractDialog save guard', () => {
     const form = document.getElementById('contract-dialog-form')!;
     fireEvent.submit(form);
     await screen.findByText('That billing profile belongs to a different client.');
+    // The form is complete, so the refusal is not a list of missing fields, and
+    // it shows in the pinned box, in view of the presets that usually cause it.
+    const box = document.querySelector('[data-form-error-summary]')!;
+    expect(box.textContent).toContain('That billing profile belongs to a different client.');
+    expect(box.querySelector('[data-field-link]')).toBeNull();
 
     fireEvent.submit(form);
     await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(2));

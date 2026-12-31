@@ -2625,6 +2625,10 @@
       "scheduleWithoutFixedFee": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Ein Preisplan ersetzt eine Pauschale, und diese Linie hat keine – ihre Services werden pro Einheit abgerechnet oder sind einzeln bepreiste Produkte.",
       "scheduleWithoutService": "{{period}}: Der geplante Satz von {{rate}} hat bei {{line}} nichts verändert. Die Linie hat keinen Service, auf dem die Pauschale abgerechnet werden kann, daher wird zu diesem Satz nichts in Rechnung gestellt.",
       "missingPrice": "{{serviceName}} hat keinen Preis in {{currencyCode}} für den Zeitraum {{period}} und wird dort daher ausgelassen, sodass der Gesamtbetrag unvollständig ist. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
+      "missingHourlyRate": "{{serviceName}} hat keinen Stundensatz in {{currencyCode}}, daher werden die zugehörigen Stunden ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
+      "missingUsageRate": "{{serviceName}} hat keinen Nutzungssatz in {{currencyCode}}, daher wird die zugehörige Aktivität ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
+      "missingProductPrice": "{{serviceName}} hat keinen Produktpreis in {{currencyCode}}. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
+      "missingLicensePrice": "{{serviceName}} hat keinen Lizenzpreis in {{currencyCode}}. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.",
       "unnamedLine": "Vertragslinie"
     },
     "emptyScenario": {
