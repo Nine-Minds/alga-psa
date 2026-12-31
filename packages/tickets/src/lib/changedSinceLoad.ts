@@ -141,12 +141,16 @@ export class ChangedSinceLoad {
     return [...ids];
   }
   /**
-   * The user has seen every change of `kind` up to `at` (a focus query completed). Leaves the other
-   * kind and the full-list snapshot alone, so later events still classify against the full list.
+   * The user has seen exactly the tickets in `shownIds` (the ids a focus of `kind` listed, as of `at`, when its
+   * focus query completed). Only those are acknowledged: tracked ids of `kind` that were not shown (a focus
+   * is capped to TICKET_WHERE_MAX_TICKET_IDS) stay tracked, counted and reachable. Live entries newer than
+   * `at` also stay. Leaves the other kind and the full-list snapshot alone, so later events still classify
+   * against the full list.
    */
-  acknowledge(kind: ChangedKind, at = Date.now()): void {
+  acknowledge(kind: ChangedKind, shownIds: Iterable<string>, at = Date.now()): void {
+    const shown = new Set(shownIds);
     for (const [ticketId, entry] of [...this.entries]) {
-      if (entry.kind === kind && Date.parse(entry.updatedAt) <= at) {
+      if (entry.kind === kind && shown.has(ticketId) && Date.parse(entry.updatedAt) <= at) {
         this.entries.delete(ticketId);
         this.acknowledgedIds[kind].set(ticketId, at);
       }
@@ -154,11 +158,12 @@ export class ChangedSinceLoad {
     const fallback = this.fallback;
     if (!fallback) return;
     const ids = (kind === 'new' ? fallback.newTicketIds : fallback.updatedTicketIds) ?? [];
-    for (const ticketId of ids) this.acknowledgedIds[kind].set(ticketId, at);
-    // Counts beyond the returned (capped) ids stay: those tickets were not shown.
-    const remaining = Math.max(0, (kind === 'new' ? fallback.newCount : fallback.updatedCount) - ids.length);
-    if (kind === 'new') { fallback.newCount = remaining; fallback.newTicketIds = []; }
-    else { fallback.updatedCount = remaining; fallback.updatedTicketIds = []; }
+    const unshown = ids.filter(ticketId => !shown.has(ticketId));
+    for (const ticketId of ids) if (shown.has(ticketId)) this.acknowledgedIds[kind].set(ticketId, at);
+    // Counts beyond the returned (capped) ids stay, and so do returned ids that were not shown.
+    const remaining = Math.max(0, (kind === 'new' ? fallback.newCount : fallback.updatedCount) - (ids.length - unshown.length));
+    if (kind === 'new') { fallback.newCount = remaining; fallback.newTicketIds = unshown; }
+    else { fallback.updatedCount = remaining; fallback.updatedTicketIds = unshown; }
     if (Object.keys(fallback.boards).length === 0 && !fallback.newCount && !fallback.updatedCount) this.fallback = null;
   }
   acknowledgeBoard(boardId: string, at = Date.now()): void {

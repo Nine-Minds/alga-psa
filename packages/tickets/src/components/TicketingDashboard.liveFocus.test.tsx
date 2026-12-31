@@ -15,6 +15,8 @@ import userEvent from '@testing-library/user-event';
 
 import TicketingDashboard from './TicketingDashboard';
 import { TicketsRouteProvider } from './TicketsRouteProvider';
+import { createTicketListFocus } from '../lib/ticketListFocus';
+import { TICKET_WHERE_MAX_TICKET_IDS } from '../lib/ticketWhere';
 
 const h = vi.hoisted(() => {
   const NullComponent = () => null;
@@ -326,6 +328,37 @@ describe('live-change banner controls', () => {
     await push(liveEvent('t-1', '2026-01-01T00:03:10Z', 'updated'));
     expect(text('ticket-list-changes-new')).toBe('1 new ticket');
     expect(text('ticket-list-changes-updated')).toBe('2 tickets updated');
+  });
+
+  it.each([
+    ['new', 'created', '3 new tickets'],
+    ['updated', 'updated', '3 tickets updated'],
+  ] as const)('a capped %s focus acknowledges only the shown ids; the trimmed remainder stays on the banner', async (kind, changeKind, bannerText) => {
+    const ids = Array.from({ length: TICKET_WHERE_MAX_TICKET_IDS + 3 }, (_, i) => `c-${String(i).padStart(3, '0')}`);
+    const onFocusOnChanges = vi.fn(async () => true);
+    // "updated" needs the tickets on the loaded page; "new" needs them absent from it.
+    const initialTickets = kind === 'updated' ? ids.map(ticket) : FULL_ROWS;
+    const { rerender } = render(dashboard({ initialTickets, onFocusOnChanges }));
+    for (const [i, id] of ids.entries()) await push(liveEvent(id, new Date(T0 + 60_000 + i * 10).toISOString(), changeKind));
+    const bannerId = `ticket-list-changes-${kind}`;
+    expect(text(bannerId)).toBe(kind === 'new' ? '203 new tickets' : '203 tickets updated');
+
+    await userEvent.click(byId(bannerId)!);
+    expect(onFocusOnChanges).toHaveBeenLastCalledWith(kind, ids, false);
+
+    // The container trims the ids to the where cap and enters the focus.
+    const focus = createTicketListFocus(kind, ids);
+    expect(focus.ticketIds).toEqual(ids.slice(0, TICKET_WHERE_MAX_TICKET_IDS));
+    expect(focus.capped).toBe(true);
+    rerender(dashboard({
+      initialTickets: focus.ticketIds.map(ticket), loadedAt: T0 + 120_000, focus, onFocusOnChanges, totalCount: focus.ticketIds.length,
+      loadedFilters: { statusId: 'all', where: { join: 'and', clauses: [{ path: 'ticket_id', operator: 'in', value: focus.ticketIds }] } },
+    }));
+    expect(text('ticket-list-focus-notice')).toContain('more are not shown');
+    // Only the shown ids were acknowledged: the 3 trimmed ones stay counted and reachable.
+    expect(text(bannerId)).toBe(bannerText);
+    await userEvent.click(byId(bannerId)!);
+    expect(onFocusOnChanges).toHaveBeenLastCalledWith(kind, ids.slice(TICKET_WHERE_MAX_TICKET_IDS), false);
   });
 
   it('T007: the capped notice wording is used when the focus is capped', () => {

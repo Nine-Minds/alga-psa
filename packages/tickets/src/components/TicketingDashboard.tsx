@@ -440,9 +440,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const acknowledgedFocusRef = useRef<TicketListFocus | null>(null);
   useLayoutEffect(() => {
     if (focus) {
-      // Entering focus acknowledges only the clicked kind, as of the focused query's completion.
+      // Entering focus acknowledges only the tickets it shows (a capped focus leaves the rest tracked), as of the focused query's completion.
       if (acknowledgedFocusRef.current !== focus) {
-        changeStateRef.current.acknowledge(focus.kind, loadedAt);
+        changeStateRef.current.acknowledge(focus.kind, focus.ticketIds, loadedAt);
         acknowledgedFocusRef.current = focus;
         setChangeRevision(value => value + 1);
       }
