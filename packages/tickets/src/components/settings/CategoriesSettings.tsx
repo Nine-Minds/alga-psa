@@ -1,7 +1,7 @@
 'use client';
 
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { MoreVertical, CornerDownRight } from "lucide-react";
@@ -80,6 +80,8 @@ const CategoriesSettings = (): React.JSX.Element => {
   // State for Import Dialog
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [availableReferenceCategories, setAvailableReferenceCategories] = useState<any[]>([]);
+  const importing = useRef(false);
+  const [isImporting, setIsImporting] = useState(false);
   const [selectedImportCategories, setSelectedImportCategories] = useState<string[]>([]);
   const [importConflicts, setImportConflicts] = useState<ImportConflict[]>([]);
   const [conflictResolutions, setConflictResolutions] = useState<Record<string, { action: 'skip' | 'rename' | 'reorder', newName?: string, newOrder?: number }>>({});
@@ -276,6 +278,9 @@ const CategoriesSettings = (): React.JSX.Element => {
   };
 
   const handleImport = async () => {
+    if (importing.current || !importTargetBoard || selectedImportCategories.length === 0) return;
+    importing.current = true;
+    setIsImporting(true);
     try {
 
       // Check if any selected subcategories don't have their parent selected
@@ -330,6 +335,9 @@ const CategoriesSettings = (): React.JSX.Element => {
       await fetchCategories();
     } catch (error) {
       handleError(error, t('settings.categories.importFailed', 'Failed to import categories'));
+    } finally {
+      importing.current = false;
+      setIsImporting(false);
     }
   };
 
@@ -734,6 +742,7 @@ const CategoriesSettings = (): React.JSX.Element => {
             id="categories-settings-3"
             cancelId="cancel-import-categories-dialog"
             saveId="import-selected-categories"
+            isSaving={isImporting}
             mode="create"
             saveLabel={t('settings.categories.importSelected', 'Import selected')}
             onCancel={() => {
@@ -774,130 +783,138 @@ const CategoriesSettings = (): React.JSX.Element => {
                   placeholder={t('settings.categories.targetBoardPlaceholder', 'Select a board for imported categories')}
                 />
               </FormField>
-              <div className="border rounded-md">
-                <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
-                  <div className="w-8">
-                    <Checkbox
-                      id="select-all-categories-checkbox"
-                      checked={availableReferenceCategories.length > 0 && selectedImportCategories.length === availableReferenceCategories.length}
-                      onChange={(e) => {
-                        if ((e.target as HTMLInputElement).checked) {
-                          setSelectedImportCategories(availableReferenceCategories.map(cat => cat.id));
-                        } else {
-                          setSelectedImportCategories([]);
-                        }
-                      }}
-                    />
+              <FormField
+                label={t('settings.categories.title', 'Categories')}
+                required
+                error={selectedImportCategories.length === 0
+                  ? t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' })
+                  : null}
+              >
+                <div className="border rounded-md">
+                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                    <div className="w-8">
+                      <Checkbox
+                        id="select-all-categories-checkbox"
+                        checked={availableReferenceCategories.length > 0 && selectedImportCategories.length === availableReferenceCategories.length}
+                        onChange={(e) => {
+                          if ((e.target as HTMLInputElement).checked) {
+                            setSelectedImportCategories(availableReferenceCategories.map(cat => cat.id));
+                          } else {
+                            setSelectedImportCategories([]);
+                          }
+                        }}
+                      />
+                    </div>
+                    <div className="flex-1">{t('settings.categories.nameColumn', 'Name')}</div>
+                    <div className="flex-1">{t('settings.categories.descriptionColumn', 'Description')}</div>
+                    <div className="w-24 text-center">{t('settings.categories.orderColumn', 'Order')}</div>
                   </div>
-                  <div className="flex-1">{t('settings.categories.nameColumn', 'Name')}</div>
-                  <div className="flex-1">{t('settings.categories.descriptionColumn', 'Description')}</div>
-                  <div className="w-24 text-center">{t('settings.categories.orderColumn', 'Order')}</div>
-                </div>
-                <div className="max-h-[350px] overflow-y-auto">
-                  {(() => {
-                    // Organize categories hierarchically
-                    const parentCategories = availableReferenceCategories.filter(cat => !cat.parent_category_uuid);
-                    const organizedCategories: any[] = [];
+                  <div className="max-h-[350px] overflow-y-auto">
+                    {(() => {
+                      // Organize categories hierarchically
+                      const parentCategories = availableReferenceCategories.filter(cat => !cat.parent_category_uuid);
+                      const organizedCategories: any[] = [];
 
-                    parentCategories.forEach(parent => {
-                      organizedCategories.push(parent);
-                      // Add children immediately after parent
-                      const children = availableReferenceCategories.filter(
-                        cat => cat.parent_category_uuid === parent.id
-                      );
-                      organizedCategories.push(...children);
-                    });
-
-                    return organizedCategories.map((category) => {
-                      const isSubcategory = !!category.parent_category_uuid;
-
-                      // Calculate order display for subcategories
-                      let orderDisplay: React.ReactNode;
-                      if (isSubcategory) {
-                        const siblingSubcategories = organizedCategories.filter(
-                          cat => cat.parent_category_uuid === category.parent_category_uuid
+                      parentCategories.forEach(parent => {
+                        organizedCategories.push(parent);
+                        // Add children immediately after parent
+                        const children = availableReferenceCategories.filter(
+                          cat => cat.parent_category_uuid === parent.id
                         );
-                        const orderWithinParent = siblingSubcategories.findIndex(cat => cat.id === category.id) + 1;
-                        orderDisplay = (
-                          <div className="flex items-center justify-end pr-4">
-                            <CornerDownRight className="h-3 w-3 text-muted-foreground mr-1" />
-                            <span className="text-gray-500 dark:text-gray-400 text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
-                              {orderWithinParent}
-                            </span>
-                          </div>
-                        );
-                      } else {
-                        orderDisplay = (
-                          <span className="font-normal">{category.display_order}</span>
-                        );
-                      }
+                        organizedCategories.push(...children);
+                      });
 
-                      return (
-                        <div 
-                          key={category.id} 
-                          className={`flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b ${
-                          isSubcategory ? 'pl-8' : ''
-                          }`}
-                        >
-                          <div className="w-8">
-                            <Checkbox
-                              id={`select-category-${category.id}-checkbox`}
-                              checked={selectedImportCategories.includes(category.id)}
-                              onChange={(e) => {
-                                if ((e.target as HTMLInputElement).checked) {
-                                  const categoriesToAdd = [category.id];
+                      return organizedCategories.map((category) => {
+                        const isSubcategory = !!category.parent_category_uuid;
 
-                                  // If selecting a subcategory, ensure parent is also selected
-                                  if (isSubcategory && !selectedImportCategories.includes(category.parent_category_uuid)) {
-                                    categoriesToAdd.push(category.parent_category_uuid);
-                                  }
+                        // Calculate order display for subcategories
+                        let orderDisplay: React.ReactNode;
+                        if (isSubcategory) {
+                          const siblingSubcategories = organizedCategories.filter(
+                            cat => cat.parent_category_uuid === category.parent_category_uuid
+                          );
+                          const orderWithinParent = siblingSubcategories.findIndex(cat => cat.id === category.id) + 1;
+                          orderDisplay = (
+                            <div className="flex items-center justify-end pr-4">
+                              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-1" />
+                              <span className="text-gray-500 dark:text-gray-400 text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
+                                {orderWithinParent}
+                              </span>
+                            </div>
+                          );
+                        } else {
+                          orderDisplay = (
+                            <span className="font-normal">{category.display_order}</span>
+                          );
+                        }
 
-                                  // If selecting a parent category, also select its children
-                                  if (!isSubcategory) {
-                                    const children = availableReferenceCategories.filter(
-                                      c => c.parent_category_uuid === category.id
+                        return (
+                          <div
+                            key={category.id}
+                            className={`flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b ${
+                            isSubcategory ? 'pl-8' : ''
+                            }`}
+                          >
+                            <div className="w-8">
+                              <Checkbox
+                                id={`select-category-${category.id}-checkbox`}
+                                checked={selectedImportCategories.includes(category.id)}
+                                onChange={(e) => {
+                                  if ((e.target as HTMLInputElement).checked) {
+                                    const categoriesToAdd = [category.id];
+
+                                    // If selecting a subcategory, ensure parent is also selected
+                                    if (isSubcategory && !selectedImportCategories.includes(category.parent_category_uuid)) {
+                                      categoriesToAdd.push(category.parent_category_uuid);
+                                    }
+
+                                    // If selecting a parent category, also select its children
+                                    if (!isSubcategory) {
+                                      const children = availableReferenceCategories.filter(
+                                        c => c.parent_category_uuid === category.id
+                                      );
+                                      categoriesToAdd.push(...children.map(c => c.id));
+                                    }
+
+                                    setSelectedImportCategories([
+                                      ...selectedImportCategories,
+                                      ...categoriesToAdd.filter(id => !selectedImportCategories.includes(id))
+                                    ]);
+                                  } else {
+                                    // If deselecting a parent category, also deselect its children
+                                    const categoriesToRemove = [category.id];
+                                    if (!isSubcategory) {
+                                      const children = availableReferenceCategories.filter(
+                                        c => c.parent_category_uuid === category.id
+                                      );
+                                      categoriesToRemove.push(...children.map(c => c.id));
+                                    }
+                                    setSelectedImportCategories(
+                                      selectedImportCategories.filter(id => !categoriesToRemove.includes(id))
                                     );
-                                    categoriesToAdd.push(...children.map(c => c.id));
                                   }
-
-                                  setSelectedImportCategories([
-                                    ...selectedImportCategories,
-                                    ...categoriesToAdd.filter(id => !selectedImportCategories.includes(id))
-                                  ]);
-                                } else {
-                                  // If deselecting a parent category, also deselect its children
-                                  const categoriesToRemove = [category.id];
-                                  if (!isSubcategory) {
-                                    const children = availableReferenceCategories.filter(
-                                      c => c.parent_category_uuid === category.id
-                                    );
-                                    categoriesToRemove.push(...children.map(c => c.id));
-                                  }
-                                  setSelectedImportCategories(
-                                    selectedImportCategories.filter(id => !categoriesToRemove.includes(id))
-                                  );
-                                }
-                              }}
-                            />
+                                }}
+                              />
+                            </div>
+                            <div className="flex-1 flex items-center">
+                              {isSubcategory && <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar" />}
+                              <span className={isSubcategory ? 'text-sm font-normal' : 'text-sm font-semibold'}>
+                                {category.category_name}
+                              </span>
+                            </div>
+                            <div className="flex-1 text-sm text-muted-foreground">
+                              {category.description || '-'}
+                            </div>
+                            <div className="w-24 text-center text-sm text-muted-foreground">
+                              {orderDisplay}
+                            </div>
                           </div>
-                          <div className="flex-1 flex items-center">
-                            {isSubcategory && <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar" />}
-                            <span className={isSubcategory ? 'text-sm font-normal' : 'text-sm font-semibold'}>
-                              {category.category_name}
-                            </span>
-                          </div>
-                          <div className="flex-1 text-sm text-muted-foreground">
-                            {category.description || '-'}
-                          </div>
-                          <div className="w-24 text-center text-sm text-muted-foreground">
-                            {orderDisplay}
-                          </div>
-                        </div>
-                      );
-                    });
-                  })()}
+                        );
+                      });
+                    })()}
+                  </div>
                 </div>
-              </div>
+              </FormField>
             </>
           )}
         </Form>
@@ -920,6 +937,7 @@ const CategoriesSettings = (): React.JSX.Element => {
             id="categories-settings-4"
             cancelId="cancel-categories-conflict-dialog"
             saveId="import-categories-with-resolutions"
+            isSaving={isImporting}
             mode="create"
             saveLabel={t('settings.categories.importWithResolutions', 'Import with resolutions')}
             onCancel={() => {

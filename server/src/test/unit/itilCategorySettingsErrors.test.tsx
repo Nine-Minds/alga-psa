@@ -83,6 +83,19 @@ const clickId = async (id: string) => userEvent.click(await waitFor(() => {
 }));
 const renderSettings = () => render(<><Toaster /><CategoriesSettings /></>);
 
+it('requires a category even with a valid target board before checking conflicts or importing', async () => {
+  renderSettings();
+  await clickId('import-categories-button');
+  await userEvent.selectOptions(await screen.findByRole('combobox', {
+    name: esTickets.settings.categories.targetBoardPlaceholder,
+  }), board.board_id);
+  await clickId('import-selected-categories');
+  expect(await screen.findByText(esCommon.form.missing.selectItem)).toBeVisible();
+  expect(screen.getByRole('button', { name: esTickets.settings.categories.title })).toHaveAttribute('data-field-link');
+  expect(actions.checkImportConflicts).not.toHaveBeenCalled();
+  expect(actions.importReferenceData).not.toHaveBeenCalled();
+});
+
 it.each([
   { conflicts: false, kind: 'permission' }, { conflicts: true, kind: 'permission' },
   { conflicts: false, kind: 'action' }, { conflicts: true, kind: 'action' },

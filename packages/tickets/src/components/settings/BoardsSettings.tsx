@@ -86,6 +86,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -750,6 +751,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     error: string | null;
     switching: boolean;
   } | null>(null);
+  const importing = useRef(false);
+  const [isImporting, setIsImporting] = useState(false);
   const [selectedImportBoards, setSelectedImportBoards] = useState<string[]>([]);
   const [importBoardItilSettings, setImportBoardItilSettings] = useState<Record<string, boolean>>({});
   const [importConflicts, setImportConflicts] = useState<ImportConflict[]>([]);
@@ -1653,11 +1656,16 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
   };
 
   const handleImport = async () => {
+    if (importing.current || selectedImportBoards.length === 0) return;
+    importing.current = true;
+    setIsImporting(true);
     try {
       // Get the reference boards data first
       const referenceBoards = availableReferenceBoards.filter(board =>
         selectedImportBoards.includes(board.id)
       );
+
+      if (referenceBoards.length === 0) return;
 
       // Separate ITIL and non-ITIL boards
       const itilBoards = referenceBoards.filter(board =>
@@ -1742,6 +1750,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       await fetchBoards();
     } catch (error) {
       handleError(error, t('ticketing.boards.messages.error.importFailed'));
+    } finally {
+      importing.current = false;
+      setIsImporting(false);
     }
   };
 
@@ -3431,6 +3442,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             id="boards-settings"
             cancelId="cancel-import-dialog"
             saveId="import-selected-boards"
+            isSaving={isImporting}
             mode="create"
             saveLabel={t('ticketing.boards.actions.importSelected')}
             onCancel={() => {
@@ -3450,96 +3462,104 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
               <p className="text-sm text-muted-foreground">
                 {t('ticketing.boards.dialog.importDescription')}
               </p>
-              <div className="border rounded-md">
-                <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
-                  <div className="w-8">
-                    <Checkbox
-                      id="select-all-boards"
-                      checked={availableReferenceBoards.length > 0 && selectedImportBoards.length === availableReferenceBoards.length}
-                      onChange={(e) => {
-                        if ((e.target as HTMLInputElement).checked) {
-                          setSelectedImportBoards(availableReferenceBoards.map(ch => ch.id));
-                        } else {
-                          setSelectedImportBoards([]);
-                        }
-                      }}
-                    />
+              <FormField
+                label={t('ticketing.boards.title')}
+                required
+                error={selectedImportBoards.length === 0
+                  ? t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' })
+                  : null}
+              >
+                <div className="border rounded-md">
+                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                    <div className="w-8">
+                      <Checkbox
+                        id="select-all-boards"
+                        checked={availableReferenceBoards.length > 0 && selectedImportBoards.length === availableReferenceBoards.length}
+                        onChange={(e) => {
+                          if ((e.target as HTMLInputElement).checked) {
+                            setSelectedImportBoards(availableReferenceBoards.map(ch => ch.id));
+                          } else {
+                            setSelectedImportBoards([]);
+                          }
+                        }}
+                      />
+                    </div>
+                    <div className="flex-1">{t('ticketing.boards.table.name')}</div>
+                    <div className="flex-1">{t('ticketing.boards.table.description')}</div>
+                    <div className="w-20 text-center">{t('ticketing.boards.importTable.active')}</div>
+                    <div className="w-20 text-center">{t('ticketing.boards.table.default')}</div>
+                    <div className="w-24 text-center">
+                      <div className="flex items-center justify-center gap-1">
+                        ITIL
+                        <button
+                          type="button"
+                          onClick={() => setShowItilInfoModal(true)}
+                          className="text-gray-400 hover:text-gray-600 transition-colors"
+                          title={t('ticketing.boards.itilInfo.tooltip')}
+                        >
+                          <HelpCircle className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="w-16 text-center">{t('ticketing.boards.table.order')}</div>
                   </div>
-                  <div className="flex-1">{t('ticketing.boards.table.name')}</div>
-                  <div className="flex-1">{t('ticketing.boards.table.description')}</div>
-                  <div className="w-20 text-center">{t('ticketing.boards.importTable.active')}</div>
-                  <div className="w-20 text-center">{t('ticketing.boards.table.default')}</div>
-                  <div className="w-24 text-center">
-                    <div className="flex items-center justify-center gap-1">
-                      ITIL
-                      <button
-                        type="button"
-                        onClick={() => setShowItilInfoModal(true)}
-                        className="text-gray-400 hover:text-gray-600 transition-colors"
-                        title={t('ticketing.boards.itilInfo.tooltip')}
+                  <div className="max-h-[300px] overflow-y-auto">
+                    {availableReferenceBoards.map((board) => (
+                      <div
+                        key={board.id}
+                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b"
                       >
-                        <HelpCircle className="w-3 h-3" />
-                      </button>
-                    </div>
+                        <div className="w-8">
+                          <Checkbox
+                            id={`import-board-${board.id}`}
+                            checked={selectedImportBoards.includes(board.id)}
+                            onChange={(e) => {
+                              if ((e.target as HTMLInputElement).checked) {
+                                setSelectedImportBoards([...selectedImportBoards, board.id]);
+                              } else {
+                                setSelectedImportBoards(selectedImportBoards.filter(id => id !== board.id));
+                              }
+                            }}
+                          />
+                        </div>
+                        <div className="flex-1">{board.board_name}</div>
+                        <div className="flex-1 text-sm text-muted-foreground">
+                          {board.description || '-'}
+                        </div>
+                        <div className="w-20 text-center">
+                          <Switch
+                            checked={!board.is_inactive}
+                            disabled
+                            className="data-[state=checked]:bg-primary-500"
+                          />
+                        </div>
+                        <div className="w-20 text-center">
+                          <Switch
+                            checked={board.is_default || false}
+                            disabled
+                            className="data-[state=checked]:bg-primary-500"
+                          />
+                        </div>
+                        <div className="w-24 text-center">
+                          <Switch
+                            checked={importBoardItilSettings[board.id] || false}
+                            onCheckedChange={(checked) => {
+                              setImportBoardItilSettings(prev => ({
+                                ...prev,
+                                [board.id]: checked
+                              }));
+                            }}
+                            className="data-[state=checked]:bg-blue-500"
+                          />
+                        </div>
+                        <div className="w-16 text-center text-sm text-muted-foreground">
+                          {board.display_order}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <div className="w-16 text-center">{t('ticketing.boards.table.order')}</div>
                 </div>
-                <div className="max-h-[300px] overflow-y-auto">
-                  {availableReferenceBoards.map((board) => (
-                    <div
-                      key={board.id}
-                      className="flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b"
-                    >
-                      <div className="w-8">
-                        <Checkbox
-                          id={`import-board-${board.id}`}
-                          checked={selectedImportBoards.includes(board.id)}
-                          onChange={(e) => {
-                            if ((e.target as HTMLInputElement).checked) {
-                              setSelectedImportBoards([...selectedImportBoards, board.id]);
-                            } else {
-                              setSelectedImportBoards(selectedImportBoards.filter(id => id !== board.id));
-                            }
-                          }}
-                        />
-                      </div>
-                      <div className="flex-1">{board.board_name}</div>
-                      <div className="flex-1 text-sm text-muted-foreground">
-                        {board.description || '-'}
-                      </div>
-                      <div className="w-20 text-center">
-                        <Switch
-                          checked={!board.is_inactive}
-                          disabled
-                          className="data-[state=checked]:bg-primary-500"
-                        />
-                      </div>
-                      <div className="w-20 text-center">
-                        <Switch
-                          checked={board.is_default || false}
-                          disabled
-                          className="data-[state=checked]:bg-primary-500"
-                        />
-                      </div>
-                      <div className="w-24 text-center">
-                        <Switch
-                          checked={importBoardItilSettings[board.id] || false}
-                          onCheckedChange={(checked) => {
-                            setImportBoardItilSettings(prev => ({
-                              ...prev,
-                              [board.id]: checked
-                            }));
-                          }}
-                          className="data-[state=checked]:bg-blue-500"
-                        />
-                      </div>
-                      <div className="w-16 text-center text-sm text-muted-foreground">
-                        {board.display_order}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              </FormField>
             </>
           )}
         </Form>
@@ -3558,6 +3578,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             id="boards-settings-2"
             cancelId="cancel-conflict-dialog"
             saveId="import-with-resolutions"
+            isSaving={isImporting}
             mode="create"
             saveLabel={t('ticketing.boards.dialog.importWithResolutions')}
             onCancel={() => {

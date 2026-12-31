@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { getAvailableReferenceData, checkImportConflicts, importReferenceData } from '@alga-psa/reference-data/actions/referenceDataActions';
 import BoardsSettings from './BoardsSettings';
 import { toast } from 'react-hot-toast';
 import i18next from 'i18next';
@@ -217,7 +218,7 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => (isOpen ? <div>{children}</div> : null),
+  Dialog: ({ isOpen, children, footer }: { isOpen: boolean; children: React.ReactNode; footer?: React.ReactNode }) => (isOpen ? <div>{children}{footer}</div> : null),
   DialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DialogFooter: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -255,6 +256,7 @@ vi.mock('@alga-psa/ui', () => ({
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  AlertTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AlertDescription: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => <div {...props}>{children}</div>,
 }));
 
@@ -427,6 +429,19 @@ describe('BoardsSettings board type switch', () => {
     expandSection('display');
     await waitFor(() => expect(document.getElementById('board-type-current')).toBeTruthy());
   };
+
+  it('requires a selected board and never reports an empty import as a success', async () => {
+    vi.mocked(getAvailableReferenceData).mockResolvedValueOnce([{ id: 'standard', board_name: 'Standard' }]);
+    renderBoardsSettings();
+    fireEvent.click(await screen.findByTestId('import-boards-button'));
+    fireEvent.click(await screen.findByTestId('import-selected-boards'));
+    expect(await screen.findByText('common:form.missing.selectItem')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'ticketing.boards.title' })).toHaveAttribute('data-field-link');
+    expect(checkImportConflicts).not.toHaveBeenCalled();
+    expect(importReferenceData).not.toHaveBeenCalled();
+    expect(createBoardMock).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
 
   it('confirms delete-only separately from shared ITIL cleanup', async () => {
     deleteBoardMock.mockResolvedValueOnce({ success: false, code: 'LAST_ITIL_BOARD' })

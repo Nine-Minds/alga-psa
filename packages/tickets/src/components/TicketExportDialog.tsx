@@ -110,6 +110,12 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
   }, []);
 
   const handleExport = useCallback(async () => {
+    if (step !== 'configure' || selectedFields.size === 0) return;
+    // An empty ID list means all matching tickets to the CSV action.
+    if (selectedTicketIds.length === 0) {
+      setError(t('dashboard.exportDisabledTooltip', 'Select ticket(s) to export'));
+      return;
+    }
     setStep('exporting');
     setError(null);
 
@@ -146,7 +152,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
       setStep('configure');
       handleError(err, t('export.failed', 'Failed to export tickets'));
     }
-  }, [filters, selectedFields, selectedTicketIds, t]);
+  }, [filters, selectedFields, selectedTicketIds, step, t]);
 
   return (
     <Dialog
