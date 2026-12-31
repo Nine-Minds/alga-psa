@@ -96,7 +96,7 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
       id={`${idPrefix}-log-time-panel`}
       role="group"
       aria-label={t('conversation.timeLog.logTime', 'Log time')}
-      className="flex w-full items-start gap-2"
+      className="flex w-full items-start gap-toolbar"
     >
       <div className="min-w-0 space-y-1">
         {renderCommentTimeLog?.({

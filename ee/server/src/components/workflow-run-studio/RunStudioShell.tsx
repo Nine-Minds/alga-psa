@@ -6,7 +6,7 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getCurrentUserPermissions } from '@alga-psa/user-composition/actions';
@@ -194,58 +194,55 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
     : t('runStudio.navigation.currentRun', { defaultValue: 'Run {{id}}', id: runId.slice(0, 8) });
 
   return (
-    <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-[rgb(var(--color-background))] p-6">
-      <div className="mb-4">
-        <PageHeader
-          back={run?.workflow_id ? (
-            <BackNav
-              id="workflow-run-studio-back-to-workflow"
-              href={`/msp/workflow-editor/${encodeURIComponent(run.workflow_id)}`}
-              backTo="workflow"
-            />
-          ) : null}
-          title={t('runStudio.title', { defaultValue: 'Workflow run studio' })}
-          crumb={runName}
-          crumbUnder="/msp/workflow-control?section=runs"
-          badges={
-            <Badge className={statusBadgeClasses[runStatus] ?? 'bg-gray-100 text-gray-600'}>
-              {run?.status ? formatWorkflowRunStatus(run.status) : t('runStudio.status.loading', { defaultValue: 'Loading' })}
-            </Badge>
-          }
-          subtitle={
-            <>
-              <span className="font-mono break-all">{runId}</span>
-              {workflowName ? <span> · {workflowName}</span> : null}
-            </>
-          }
-          actions={
-            <>
-              {lastRefreshedAt ? (
-                <span className="text-xs text-[rgb(var(--color-text-500))]">
-                  {t('runStudio.lastRefreshed', {
-                    defaultValue: 'Last refreshed {{time}}',
-                    time: lastRefreshedAt.toLocaleTimeString(),
-                  })}
-                </span>
-              ) : null}
-              <Button
-                id="workflow-run-studio-refresh"
-                variant="outline"
-                size="sm"
-                onClick={() => fetchStudioContext()}
-                disabled={isLoading}
-              >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                {t('runStudio.actions.refresh', { defaultValue: 'Refresh' })}
-              </Button>
-            </>
-          }
-        />
-      </div>
+    <RecordPage className="h-full min-h-0 overflow-hidden">
+      <RecordHeading
+        back={run?.workflow_id ? (
+          <BackNav
+            id="workflow-run-studio-back-to-workflow"
+            href={`/msp/workflow-editor/${encodeURIComponent(run.workflow_id)}`}
+            backTo="workflow"
+          />
+        ) : null}
+        title={t('runStudio.title', { defaultValue: 'Workflow run studio' })}
+        crumb={runName}
+        crumbUnder="/msp/workflow-control?section=runs"
+        badges={
+          <Badge className={statusBadgeClasses[runStatus] ?? 'bg-gray-100 text-gray-600'}>
+            {run?.status ? formatWorkflowRunStatus(run.status) : t('runStudio.status.loading', { defaultValue: 'Loading' })}
+          </Badge>
+        }
+        subtitle={
+          <>
+            <span className="font-identifier break-all">{runId}</span>
+            {workflowName ? <span> · {workflowName}</span> : null}
+          </>
+        }
+        actions={
+          <>
+            {lastRefreshedAt ? (
+              <span className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('runStudio.lastRefreshed', {
+                  defaultValue: 'Last refreshed {{time}}',
+                  time: lastRefreshedAt.toLocaleTimeString(),
+                })}
+              </span>
+            ) : null}
+            <Button
+              id="workflow-run-studio-refresh"
+              variant="outline"
+              onClick={() => fetchStudioContext()}
+              disabled={isLoading}
+            >
+              <RefreshCw className="mr-toolbar h-4 w-4" />
+              {t('runStudio.actions.refresh', { defaultValue: 'Refresh' })}
+            </Button>
+          </>
+        }
+      />
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden xl:grid-cols-[minmax(28rem,42rem)_minmax(0,1fr)]">
-        <Card className="flex min-h-[32rem] min-w-0 flex-col overflow-hidden p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-block overflow-hidden xl:grid-cols-[minmax(28rem,42rem)_minmax(0,1fr)]">
+        <Card className="flex min-h-[32rem] min-w-0 flex-col overflow-hidden p-card">
+          <div className="mb-head flex flex-wrap items-center justify-between gap-toolbar">
             <div>
               <div className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
                 {t('runStudio.pipeline.title', { defaultValue: 'Execution pipeline' })}
@@ -298,9 +295,9 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
               )}
             </div>
           ) : (
-            <div className="min-h-0 flex-1 overflow-auto rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
+            <div className="min-h-0 flex-1 overflow-auto rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
               {orderedSteps.length === 0 ? (
-                <div className="rounded border border-dashed border-[rgb(var(--color-border-200))] p-6 text-sm text-[rgb(var(--color-text-500))]">
+                <div className="rounded border border-dashed border-[rgb(var(--color-border-200))] p-tile text-sm text-[rgb(var(--color-text-500))]">
                   {isLoading
                     ? t('runStudio.pipeline.states.loadingDefinitionPlain', { defaultValue: 'Loading workflow definition...' })
                     : t('runStudio.pipeline.states.noSteps', { defaultValue: 'No steps to display.' })}
@@ -313,19 +310,19 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
                       key={step.id}
                       type="button"
                       onClick={() => setSelectedStepId(step.id)}
-                      className={`w-full rounded border p-3 text-left text-sm transition-colors ${
+                      className={`w-full rounded border p-tile text-left text-sm transition-colors ${
                         selectedStepId === step.id
                           ? 'border-primary-400 bg-primary-50 dark:bg-primary-500/20'
                           : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-[rgb(var(--color-background))]'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center justify-between gap-toolbar">
                         <span className="font-medium text-[rgb(var(--color-text-800))]">{getStepLabel(step)}</span>
                         <Badge className="bg-gray-100 text-gray-700">
                           {stepStatusById.get(step.id) ?? t('runStudio.status.pending', { defaultValue: 'Pending' })}
                         </Badge>
                       </div>
-                      <div className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{getRunStudioStepSubtitle(step)}</div>
+                      <div className="mt-fact text-xs text-[rgb(var(--color-text-500))]">{getRunStudioStepSubtitle(step)}</div>
                     </button>
                   ))}
                 </div>
@@ -334,7 +331,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
           )}
         </Card>
 
-        <div className="min-h-0 min-w-0 overflow-y-auto pr-2 pb-6">
+        <div className="min-h-0 min-w-0 overflow-y-auto pr-2">
           <WorkflowRunDetailsPanel
             runId={runId}
             workflowName={workflowName}
@@ -343,7 +340,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
           />
         </div>
       </div>
-    </div>
+    </RecordPage>
   );
 };
 

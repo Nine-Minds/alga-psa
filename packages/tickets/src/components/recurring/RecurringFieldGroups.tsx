@@ -48,7 +48,7 @@ export function BoardStatusFields({
   const statuses = reference.boardData[value.board_id]?.statuses ?? [];
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-field md:grid-cols-2">
       <div>
         <Label htmlFor={`${idPrefix}-board`}>{t('recurring.fields.board', 'Board')}</Label>
         <BoardPicker
@@ -168,7 +168,7 @@ export function AssignmentFields({
 }: GroupProps & { value: AssignmentValue; onChange: (value: AssignmentValue) => void }) {
   const { t } = useTranslation('features/tickets');
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-field md:grid-cols-2">
       <div>
         <Label htmlFor={`${idPrefix}-assignee`}>{t('recurring.fields.assignedTo', 'Assigned to')}</Label>
         <UserAndTeamPicker

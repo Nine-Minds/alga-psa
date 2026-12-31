@@ -166,7 +166,7 @@ const ContractDetailSwitcher: React.FC<ContractDetailSwitcherProps> = ({
   if (viewMode === 'loading') {
     return (
       <LoadingIndicator
-        className="py-12 text-muted-foreground"
+        className="py-empty text-muted-foreground"
         layout="stacked"
         spinnerProps={{ size: 'md' }}
         text={t('detailSwitcher.loading.contract', { defaultValue: 'Loading contract...' })}

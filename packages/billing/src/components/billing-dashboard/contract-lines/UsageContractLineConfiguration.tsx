@@ -551,12 +551,12 @@ export function UsagePlanConfiguration({
 
   // --- Rendering ---
   if (loading) {
-    return <div className="flex justify-center items-center p-8"><Spinner size="sm" /></div>;
+    return <div className="flex justify-center items-center p-empty"><Spinner size="sm" /></div>;
   }
 
   if (error) {
     return (
-      <Alert variant="destructive" className={`m-4 ${className}`}>
+      <Alert variant="destructive" className={className}>
         <AlertCircle className="h-4 w-4" />
         <AlertDescription>{error}</AlertDescription>
       </Alert>
@@ -565,7 +565,7 @@ export function UsagePlanConfiguration({
 
   if (planServices.length === 0) {
       return (
-          <div className={`space-y-6 ${className}`}>
+          <div className={`space-y-block ${className}`}>
               {/* Contract Line Basics - Inline Editing */}
               <Card>
                   <CardHeader>
@@ -576,16 +576,16 @@ export function UsagePlanConfiguration({
                         })}
                       </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-6">
+                  <CardContent className="space-y-field">
                       {planBasicsErrors.length > 0 && (
                           <Alert variant="destructive">
                               <AlertDescription>
-                                  <p className="font-medium mb-2">
+                                  <p className="font-medium mb-head">
                                     {t('common.validation.prefix', {
                                       defaultValue: 'Please correct the following:',
                                     })}
                                   </p>
-                                  <ul className="list-disc list-inside space-y-1">
+                                  <ul className="list-disc list-inside space-y-fact">
                                       {planBasicsErrors.map((err, idx) => (
                                           <li key={idx}>{err}</li>
                                       ))}
@@ -594,7 +594,7 @@ export function UsagePlanConfiguration({
                           </Alert>
                       )}
 
-                      <section className="space-y-4">
+                      <section className="space-y-field">
                           <div>
                               <h3 className="text-lg font-semibold">
                                 {t('configuration.usage.basics.heading', {
@@ -607,7 +607,7 @@ export function UsagePlanConfiguration({
                                   })}
                               </p>
                           </div>
-                          <div className="space-y-3">
+                          <div className="space-y-field">
                               <div>
                                   <Label htmlFor="name">
                                     {t('configuration.usage.basics.nameLabel', {
@@ -627,7 +627,7 @@ export function UsagePlanConfiguration({
                                       required
                                   />
                               </div>
-                              <div className="grid gap-4 md:grid-cols-2">
+                              <div className="grid gap-field md:grid-cols-2">
                                   <div>
                                       <Label htmlFor="frequency">
                                         {t('configuration.usage.basics.billingFrequencyLabel', {
@@ -658,7 +658,7 @@ export function UsagePlanConfiguration({
                         isSaving={isSavingBasics}
                         saveDisabled={!isBasicsDirty}
                         onSave={handleSavePlanBasics}
-                        className="pt-4 border-t"
+                        className="pt-block border-t"
                       >
                         <Button
                             id="reset-usage-plan-basics"
@@ -681,7 +681,7 @@ export function UsagePlanConfiguration({
                       </CardTitle>
                   </CardHeader>
                   <CardContent>
-                      <p className="text-muted-foreground mb-4">
+                      <p className="text-muted-foreground mb-block">
                         {t('configuration.usage.services.emptyStateWithHelper', {
                           defaultValue:
                             'No services are currently associated with this contract line. Add services below to configure their pricing.',
@@ -696,7 +696,7 @@ export function UsagePlanConfiguration({
   }
 
   return (
-    <div className={`space-y-6 ${className}`}>
+    <div className={`space-y-block ${className}`}>
       {/* Contract Line Basics - Inline Editing */}
       <Card>
         <CardHeader>
@@ -707,16 +707,16 @@ export function UsagePlanConfiguration({
             })}
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-field">
           {planBasicsErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('common.validation.prefix', {
                     defaultValue: 'Please correct the following:',
                   })}
                 </p>
-                <ul className="list-disc list-inside space-y-1">
+                <ul className="list-disc list-inside space-y-fact">
                   {planBasicsErrors.map((err, idx) => (
                     <li key={idx}>{err}</li>
                   ))}
@@ -725,7 +725,7 @@ export function UsagePlanConfiguration({
             </Alert>
           )}
 
-          <section className="space-y-4">
+          <section className="space-y-field">
             <div>
               <h3 className="text-lg font-semibold">
                 {t('configuration.usage.basics.heading', {
@@ -738,7 +738,7 @@ export function UsagePlanConfiguration({
                 })}
               </p>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-field">
               <div>
                 <Label htmlFor="name">
                   {t('configuration.usage.basics.nameLabel', {
@@ -787,7 +787,7 @@ export function UsagePlanConfiguration({
             isSaving={isSavingBasics}
             saveDisabled={!isBasicsDirty}
             onSave={handleSavePlanBasics}
-            className="pt-4 border-t"
+            className="pt-block border-t"
           >
             <Button
               id="reset-usage-plan-basics"
@@ -810,9 +810,9 @@ export function UsagePlanConfiguration({
             })}
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-block">
           {saveError && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>{saveError}</AlertDescription>
             </Alert>
@@ -820,7 +820,7 @@ export function UsagePlanConfiguration({
 
           <Accordion.Root
             type="multiple" // Allow multiple items open
-            className="w-full space-y-2"
+            className="w-full space-y-board-card"
             // Consider managing open state if needed to auto-open on error
           >
             {planServices.sort((a, b) => (a.service?.service_name || '').localeCompare(b.service?.service_name || '')).map((service, index) => ( // Add index
@@ -829,7 +829,7 @@ export function UsagePlanConfiguration({
                 <Accordion.Header className="flex">
                   <Accordion.Trigger
                     id={`accordion-trigger-${service.configuration.service_id}`}
-                    className="flex flex-1 items-center justify-between p-3 font-medium transition-all hover:bg-muted/50 [&[data-state=open]>svg]:rotate-180 bg-muted/20"
+                    className="flex flex-1 items-center justify-between p-tile font-medium transition-all hover:bg-muted/50 [&[data-state=open]>svg]:rotate-180 bg-muted/20"
                   >
                     <div className="flex flex-col text-left"> {/* Use flex-col for name and summary */}
                       <span>
@@ -871,7 +871,7 @@ export function UsagePlanConfiguration({
                   id={`accordion-content-${service.configuration.service_id}`}
                   className="overflow-hidden text-sm data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down"
                 >
-                  <div className="p-4 border-t">
+                  <div className="p-tile border-t">
                     {serviceConfigs[service.configuration.service_id] ? (
                       <ServiceUsageConfigForm
                         serviceId={service.configuration.service_id}
@@ -898,7 +898,7 @@ export function UsagePlanConfiguration({
           </Accordion.Root>
 
           {/* Save Button */}
-          <div className="flex justify-end pt-4">
+          <div className="flex justify-end pt-block">
             <Button id="save-all-service-configs-button" onClick={handleSave} disabled={saving || loading}>
               {saving
                 ? <LoadingIndicator spinnerProps={{ size: "sm" }} text={t('configuration.usage.actions.saveAllConfigurations', {

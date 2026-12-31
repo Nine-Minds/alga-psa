@@ -214,6 +214,7 @@ vi.mock('@alga-psa/ui/components/Checkbox', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, footer }: any) => (isOpen ? <div>{children}{footer}</div> : null),
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));

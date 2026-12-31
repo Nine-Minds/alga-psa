@@ -53,7 +53,7 @@ export default function CoManagedCombinedOverview({ search, admitted, showPool =
         ? <Link id={`co-managed-overview-client-${row.key}`} className="font-semibold text-[rgb(var(--color-primary-700))] hover:underline" href={hrefFor(row)}>{name(row)}</Link>
         : <span className="font-semibold">{name(row)}</span> },
     { title: t('coManaged.overview.accessType', { defaultValue: 'Access type' }), dataIndex: 'shape', kind: 'status', keep: 2, sortable: false,
-      render: (_value, row) => <span className="inline-flex items-center gap-2">
+      render: (_value, row) => <span className="inline-flex items-center gap-toolbar">
         {row.shape === 'seat'
           ? t('coManaged.seat.chooser.seat', { defaultValue: 'Seat' })
           : t('coManaged.seat.chooser.workspace', { defaultValue: 'Workspace' })}

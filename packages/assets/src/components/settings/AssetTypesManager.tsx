@@ -342,7 +342,7 @@ const AssetTypesManager: React.FC = () => {
       dataIndex: 'slug',
       kind: 'identifier',
       keep: 1,
-      render: (value: string) => <span className="text-gray-600 font-mono text-sm">{value}</span>,
+      render: (value: string) => <span className="text-gray-600 font-identifier text-sm">{value}</span>,
     },
     {
       // The array dataIndex gives this column a unique id and resolves the derived
@@ -484,14 +484,14 @@ const AssetTypesManager: React.FC = () => {
         }
         footer={dialogFooter}
       >
-        <div className="space-y-6">
+        <div className="space-y-field">
           {saveError && (
             <Alert variant="destructive" id="assets-types-save-error">
               <AlertDescription>{saveError}</AlertDescription>
             </Alert>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="assets-types-name-input" className="text-sm font-medium">
               {t('settings.assetTypes.dialog.nameLabel', { defaultValue: 'Name' })}
             </Label>
@@ -507,7 +507,7 @@ const AssetTypesManager: React.FC = () => {
           </div>
 
           {!editingType?.is_builtin && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="assets-types-display-order-input" className="text-sm font-medium">
                 {t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display order' })}
               </Label>
@@ -522,7 +522,7 @@ const AssetTypesManager: React.FC = () => {
             </div>
           )}
 
-          <div className="space-y-3" id="assets-types-icon-picker">
+          <div className="space-y-label" id="assets-types-icon-picker">
             <Label className="text-sm font-medium">
               {t('settings.assetTypes.dialog.iconLabel', { defaultValue: 'Icon' })}
             </Label>
@@ -559,7 +559,7 @@ const AssetTypesManager: React.FC = () => {
         id="assets-types-delete-dialog"
         title={t('settings.assetTypes.deleteDialog.title', { defaultValue: 'Delete asset type' })}
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="assets-types-cancel-delete-button"
               variant="outline"
@@ -579,7 +579,7 @@ const AssetTypesManager: React.FC = () => {
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-block">
           {deleteError && (
             <Alert variant="destructive" id="assets-types-delete-error">
               <AlertDescription>{deleteError}</AlertDescription>

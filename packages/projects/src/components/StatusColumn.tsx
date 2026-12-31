@@ -372,7 +372,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
     >
       {!hideHeader && (
         <div className={`font-bold ${zoomLevel <= 30 ? 'text-xs p-2' : 'text-sm p-3'} rounded-t-lg`}>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-toolbar">
             {statusTaskIds.length > 0 && (
               <Checkbox
                 id={`select-status-column-${status.project_status_mapping_id}`}
@@ -385,7 +385,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
               />
             )}
             <div
-              className={`flex ${isRevealedHidden ? styles.revealedHiddenHeader : ''} ${configuredColor ? '' : darkBackgroundColor} ${zoomLevel <= 30 ? 'rounded-xl border px-2 py-1.5' : 'rounded-2xl border-2 ps-3 py-3 pe-4'} ${configuredColor ? '' : borderColor} shadow-sm items-center min-w-0 flex-1`}
+              className={`flex ${isRevealedHidden ? styles.revealedHiddenHeader : ''} ${configuredColor ? '' : darkBackgroundColor} ${zoomLevel <= 30 ? 'rounded-xl border px-2 py-1.5' : 'rounded-2xl border-2 ps-3 py-tile-y pe-4'} ${configuredColor ? '' : borderColor} shadow-sm items-center min-w-0 flex-1`}
               style={configuredColor ? {
                 backgroundColor: isDark ? darkenColor(configuredColor, 0.60) : lightenColor(configuredColor, 0.70),
                 borderColor: isDark ? darkenColor(configuredColor, 0.40) : lightenColor(configuredColor, 0.40)
