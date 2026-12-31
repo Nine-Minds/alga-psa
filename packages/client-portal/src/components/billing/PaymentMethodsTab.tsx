@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -174,14 +175,21 @@ export default function PaymentMethodsTab() {
         {methods.filter(m => m.billingProfileId === profile.billingProfileId).map(method => {
           const details = info.methods.find(saved => saved.payment_method_id === method.id);
           const bank = details?.type === 'bank_account' ? details : null;
+          const stopped = details?.status === 'requires_update';
+          const stoppedCard = stopped && !bank;
           const status = bank?.bank_verification_status === 'pending' ? text('bankVerification.pending', 'Verification pending')
             : bank?.bank_verification_status === 'expired' ? text('bankVerification.expired', 'Verification expired')
               : bank?.status === 'requires_update' ? text('bankVerification.update', 'Update or renew authorization')
                 : bank && !info.bankSetupAvailable ? text('bankVerification.usdOnly', 'Auto-pay requires USD billing') : '';
-          const canDefault = !bank || info.chargeableMethods.some(saved => saved.payment_method_id === method.id);
+          const canDefault = bank
+            ? info.chargeableMethods.some(saved => saved.payment_method_id === method.id)
+            : !stopped;
           return <div key={method.id} className="flex items-center justify-between text-sm">
-            <span>{bank ? bankLabel(bank) : method.type === 'credit_card' ? `${method.last4} (${method.expMonth}/${method.expYear})` : method.last4}
-              {status && ` · ${status}`}{method.isDefault && ` · ${text('labels.defaultTag', '(Default)')}`}</span>
+            <div>
+              <span>{bank ? bankLabel(bank) : method.type === 'credit_card' ? `${method.last4} (${method.expMonth}/${method.expYear})` : method.last4}
+                {status && ` · ${status}`}{method.isDefault && !stopped && ` · ${text('labels.defaultTag', '(Default)')}`}</span>
+              {stoppedCard && <p className="flex items-center gap-1 text-warning"><AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />{text('cardStopped', "Can't be charged. Add this card again or use another one.")}</p>}
+            </div>
             <div className="flex gap-2">{!method.isDefault && canDefault && <Button id={`portal-default-card-${method.id}`} variant="outline" size="sm" disabled={busy} onClick={() => void updateMethod(method.id, () => setDefaultPaymentMethod(method.id))}>{text('actions.setDefault', 'Set default')}</Button>}<Button id={`portal-remove-card-${method.id}`} variant="ghost" size="sm" disabled={busy} onClick={() => void updateMethod(method.id, () => removePaymentMethod(method.id))}>{text('actions.remove', 'Remove')}</Button></div>
           </div>;
         })}
