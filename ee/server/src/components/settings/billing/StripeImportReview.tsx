@@ -25,11 +25,12 @@ import {
   classifyImport, rowFingerprint,
   type AlgaState, type MatchOutcome, type MethodPlan, type RowPlan, type RowTarget, type StripeCustomerSnapshot,
 } from '@ee/lib/payments/stripeImportClassifier';
-import type { ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
+import type { BillingEmailGaps, ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
 import { StripeImportChoice } from './StripeImportChoice';
 import {
-  CUSTOMER_ID_PATTERN, STATUS_FILTERS, fillFromFile, filterOf, initialChoice, initialOrder, rowStatus, stubCustomer,
-  importOutcome, type ImportOutcome, type ReadState, type RowStatus, type StatusFilter,
+  CUSTOMER_ID_PATTERN, STATUS_FILTERS, fillFromFile, filterOf, importOutcome, indexBillingEmailGaps, initialChoice,
+  initialOrder, missingBillingEmail, rowStatus, stubCustomer,
+  type ImportOutcome, type ReadState, type RowStatus, type StatusFilter,
 } from './stripeImportReviewModel';
 
 /** Customers per request: small enough that progress moves, large enough to use the server's fan-out. */
@@ -62,6 +63,7 @@ const StripeImportReview: React.FC = () => {
   const { t } = useTranslation('msp/billing-settings');
   const [listing, setListing] = useState<Listing | null>(null);
   const [alga, setAlga] = useState<AlgaState | null>(null);
+  const [emailGaps, setEmailGaps] = useState<BillingEmailGaps>({ billingProfileIds: [], clientIds: [] });
   const [listError, setListError] = useState<string | null>(null);
   const [reads, setReads] = useState<Record<string, ReadState>>({});
   const [choices, setChoices] = useState<Record<string, RowTarget>>({});
@@ -109,9 +111,10 @@ const StripeImportReview: React.FC = () => {
       const res = await getStripeImportReviewAction();
       if (run !== generation.current) return;
       if (!res.success || !res.data) { setListError(res.error ?? ''); return; }
-      const { customers, matches, truncated, alga: state } = res.data;
+      const { customers, matches, truncated, alga: state, billingEmailGaps } = res.data;
       const order = initialOrder(customers, matches, state);
       setAlga(state);
+      setEmailGaps(billingEmailGaps);
       setListing({ order, matches, truncated, listed: customers.length, customers: Object.fromEntries(customers.map((c) => [c.id, c])) });
       setChoices(Object.fromEntries(order.map((id) => [id, initialChoice(matches[id])])));
       await readAll(order);
@@ -149,6 +152,7 @@ const StripeImportReview: React.FC = () => {
     }));
   }, [listing, alga, reads, choices]);
 
+  const gapIndex = useMemo(() => indexBillingEmailGaps(emailGaps, alga?.profiles ?? []), [emailGaps, alga]);
   const byId = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
   const names = (ids: string[] | undefined) => (ids ?? []).map((id) => {
     const row = byId.get(id);
@@ -214,6 +218,7 @@ const StripeImportReview: React.FC = () => {
         return next;
       });
       setAlga(res.data.alga);
+      if (res.data.billingEmailGaps) setEmailGaps(res.data.billingEmailGaps);
       setResults(Object.fromEntries(outcome));
       setReport(rows.filter((row) => outcome.has(row.id) || (!row.linked && row.status !== 'linked'))
         .map((row) => ({ id: row.id, result: outcome.get(row.id) })));
@@ -387,6 +392,11 @@ const StripeImportReview: React.FC = () => {
             </div>
           )}
           {row.status === 'needs-choice' && !row.plan.reason && matchNote(row) && <div className="text-xs">{matchNote(row)}</div>}
+          {missingBillingEmail(row.plan, gapIndex) && (
+            <div className="text-xs text-[rgb(var(--badge-warning-text))]">
+              {t('payment.import.warnings.no-billing-email', { defaultValue: 'No billing email found. Payment links will fail until you add one.' })}
+            </div>
+          )}
           {row.read?.state === 'done' && row.plan.warnings.map((warning) => (
             <div key={warning} className="text-xs text-[rgb(var(--badge-warning-text))]">{t(`payment.import.warnings.${warning}`, { defaultValue: warning })}</div>
           ))}

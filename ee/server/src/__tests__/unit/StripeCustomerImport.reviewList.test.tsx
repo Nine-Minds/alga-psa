@@ -3,9 +3,9 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StripeCustomerImport from '@ee/components/settings/billing/StripeCustomerImport';
-import type { AlgaState, MatchOutcome, StripeCustomerSnapshot } from '@ee/lib/payments/stripeImportClassifier';
-import type { ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
-import { fillFromFile, importOutcome, initialOrder } from '@ee/components/settings/billing/stripeImportReviewModel';
+import type { AlgaState, MatchOutcome, RowPlan, RowTarget, StripeCustomerSnapshot } from '@ee/lib/payments/stripeImportClassifier';
+import type { BillingEmailGaps, ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
+import { fillFromFile, importOutcome, indexBillingEmailGaps, initialOrder, missingBillingEmail } from '@ee/components/settings/billing/stripeImportReviewModel';
 
 const mocks = vi.hoisted(() => ({
   getStripeImportReviewAction: vi.fn(),
@@ -60,8 +60,12 @@ const acmeCandidates: MatchOutcome = {
   candidates: [{ clientId: 'client-acme', billingProfileId: 'prof-hq' }, { clientId: 'client-acme', billingProfileId: 'prof-east' }],
 };
 
-function serve(customers: StripeCustomerSnapshot[], matches: Record<string, MatchOutcome>) {
-  mocks.getStripeImportReviewAction.mockResolvedValue({ success: true, data: { customers, matches, truncated: false, alga: ALGA } });
+const NO_GAPS: BillingEmailGaps = { billingProfileIds: [], clientIds: [] };
+const WARNING = 'No billing email found. Payment links will fail until you add one.';
+const warned = (id: string) => status(id)!.includes(WARNING);
+
+function serve(customers: StripeCustomerSnapshot[], matches: Record<string, MatchOutcome>, billingEmailGaps: BillingEmailGaps = NO_GAPS) {
+  mocks.getStripeImportReviewAction.mockResolvedValue({ success: true, data: { customers, matches, truncated: false, alga: ALGA, billingEmailGaps } });
   mocks.readStripeImportCustomersAction.mockImplementation(async ({ customerIds }: { customerIds: string[] }) => ({
     success: true,
     data: { customers: customerIds.map((id) => ({ customerId: id, snapshot: customers.find((c) => c.id === id) ?? null })) },
@@ -235,7 +239,7 @@ describe('StripeCustomerImport review list', () => {
     serve([withCard, customer('cus_other', 'Nobody')], {
       cus_linked: { kind: 'linked', clientId: 'client-globex', billingProfileId: 'prof-globex' }, cus_other: { kind: 'none' },
     });
-    mocks.getStripeImportReviewAction.mockResolvedValue({ success: true, data: { customers: [withCard, customer('cus_other', 'Nobody')], truncated: true, alga: state,
+    mocks.getStripeImportReviewAction.mockResolvedValue({ success: true, data: { customers: [withCard, customer('cus_other', 'Nobody')], truncated: true, alga: state, billingEmailGaps: NO_GAPS,
       matches: { cus_linked: { kind: 'linked', clientId: 'client-globex', billingProfileId: 'prof-globex' }, cus_other: { kind: 'none' } } } });
     mocks.executeStripeImportAction.mockResolvedValue({ success: true, data: { alga: state, results: [{
       rowId: 'cus_linked', customerId: 'cus_linked', status: 'unchanged', methodsImported: 0, enrollment: 'failed',
@@ -331,6 +335,119 @@ describe('StripeCustomerImport summary after import', () => {
     ['one of each', [result('a', 'unchanged'), result('b', 'failed')], { kind: 'partial', succeeded: 1, failed: 1 }],
   ])('counts %s', (_name, results, expected) => {
     expect(importOutcome(results)).toEqual(expected);
+  });
+});
+
+describe('StripeCustomerImport missing billing email warning', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(cleanup);
+
+  const onGlobex: MatchOutcome = { kind: 'match', matchedBy: 'name', clientId: 'client-globex', billingProfileId: 'prof-globex' };
+
+  it('warns while Stripe is still being read', async () => {
+    serve([customer('cus_one', 'Globex')], { cus_one: onGlobex }, { billingProfileIds: ['prof-globex'], clientIds: ['client-globex'] });
+    mocks.readStripeImportCustomersAction.mockImplementation(() => new Promise(() => {}));
+    ({ container } = render(<StripeCustomerImport />));
+    fireEvent.click(button('stripe-import-open'));
+    await waitFor(() => expect(el('stripe-import-table')).not.toBeNull());
+    expect(status('cus_one')).toContain('Reading from Stripe');
+    expect(warned('cus_one')).toBe(true);
+  });
+
+  it('follows the choice without calling the server, and leaves the row importable', async () => {
+    serve([customer('cus_one', 'Solo')], { cus_one: onGlobex }, { billingProfileIds: ['prof-globex', 'prof-east'], clientIds: ['client-globex'] });
+    mocks.executeStripeImportAction.mockResolvedValue({ success: true, data: { results: [], alga: ALGA } });
+    await open();
+    expect(warned('cus_one')).toBe(true);
+    expect(status('cus_one')).toContain('Ready');
+    const calls = serverCalls();
+
+    set('stripe-import-mode-cus_one', 'skip');
+    expect(warned('cus_one')).toBe(false);
+    set('stripe-import-mode-cus_one', 'link');
+    set('stripe-import-client-cus_one', 'client-acme');
+    // Headquarters has an email, so it depends on which profile is picked.
+    expect(warned('cus_one')).toBe(false);
+    set('stripe-import-profile-cus_one', 'prof-east');
+    expect(warned('cus_one')).toBe(true);
+    set('stripe-import-profile-cus_one', 'prof-hq');
+    expect(warned('cus_one')).toBe(false);
+    set('stripe-import-mode-cus_one', 'create');
+    expect(warned('cus_one')).toBe(false);
+    set('stripe-import-client-email-cus_one', '  ');
+    expect(warned('cus_one')).toBe(true);
+    expect(serverCalls()).toEqual(calls);
+
+    expect(status('cus_one')).toContain('Ready');
+    expect(button('stripe-import-execute').disabled).toBe(false);
+    fireEvent.click(button('stripe-import-execute'));
+    await waitFor(() => expect(mocks.executeStripeImportAction).toHaveBeenCalledTimes(1));
+    expect(mocks.executeStripeImportAction.mock.calls[0][0].rows).toMatchObject([{ customerId: 'cus_one' }]);
+  });
+
+  it.each([
+    ['applies the gaps returned by the import', { billingEmailGaps: NO_GAPS }, false],
+    ['keeps the previous gaps when the import returns none', {}, true],
+  ])('%s', async (_name, returned, stillWarned) => {
+    serve([customer('cus_one', 'Globex'), customer('cus_two', 'Other')], { cus_one: onGlobex, cus_two: { kind: 'none' } },
+      { billingProfileIds: ['prof-globex'], clientIds: ['client-globex'] });
+    mocks.executeStripeImportAction.mockResolvedValue({ success: true, data: { results: [], alga: ALGA, ...returned } });
+    await open();
+    set('stripe-import-mode-cus_two', 'link');
+    set('stripe-import-client-cus_two', 'client-globex');
+    expect(warned('cus_two')).toBe(true);
+
+    fireEvent.click(button('stripe-import-execute'));
+    await waitFor(() => expect(el('stripe-import-results')).not.toBeNull());
+    expect(warned('cus_two')).toBe(stillWarned);
+  });
+});
+
+describe('missingBillingEmail', () => {
+  const index = (gaps: Partial<BillingEmailGaps>) => indexBillingEmailGaps({ ...NO_GAPS, ...gaps }, [
+    ...ALGA.profiles,
+    { clientId: 'client-retired', billingProfileId: 'prof-retired', clientName: 'Retired', profileName: 'Old', isActive: false, currency: 'usd' },
+  ]);
+  const plan = (target: RowTarget, extra: Partial<RowPlan> = {}) => ({ target, ...extra }) as RowPlan;
+  const profile = (billingProfileId: string, clientId = 'client-acme') => plan({ kind: 'profile', clientId, billingProfileId });
+  const chosen = (clientId?: string) => plan({ kind: 'unset', clientId });
+  const newClient = (billingEmail: string, existingClientId?: string) => plan(
+    // The row's own field is not what is used: rows sharing a new client take the first row's email.
+    { kind: 'new-client', name: 'New', billingEmail: 'typed@on.row', profileName: '' },
+    { newClient: { name: 'New', billingEmail, primary: false }, existingClientId },
+  );
+
+  it('judges an existing profile by the profile, and a client without one by the client', () => {
+    expect(missingBillingEmail(profile('prof-east'), index({ billingProfileIds: ['prof-east'] }))).toBe(true);
+    expect(missingBillingEmail(profile('prof-hq'), index({ billingProfileIds: ['prof-east'], clientIds: ['client-acme'] }))).toBe(false);
+    expect(missingBillingEmail(profile(''), index({ clientIds: ['client-acme'] }))).toBe(true);
+    expect(missingBillingEmail(profile(''), index({}))).toBe(false);
+  });
+
+  it('judges a new profile by the client', () => {
+    const target = plan({ kind: 'new-profile', clientId: 'client-acme', profileName: 'West' });
+    expect(missingBillingEmail(target, index({ clientIds: ['client-acme'] }))).toBe(true);
+    expect(missingBillingEmail(target, index({ billingProfileIds: ['prof-hq', 'prof-east'] }))).toBe(false);
+  });
+
+  it('warns for a client with no profile picked only when every active profile is a gap', () => {
+    expect(missingBillingEmail(chosen('client-acme'), index({ billingProfileIds: ['prof-east'], clientIds: ['client-acme'] }))).toBe(false);
+    expect(missingBillingEmail(chosen('client-acme'), index({ billingProfileIds: ['prof-hq', 'prof-east'] }))).toBe(true);
+    expect(missingBillingEmail(chosen('client-retired'), index({ clientIds: ['client-retired'] }))).toBe(true);
+    expect(missingBillingEmail(chosen('client-retired'), index({}))).toBe(false);
+  });
+
+  it('warns for a new client only when its email is blank and the name is free', () => {
+    expect(missingBillingEmail(newClient(''), index({}))).toBe(true);
+    expect(missingBillingEmail(newClient('ap@new.test'), index({}))).toBe(false);
+    expect(missingBillingEmail(newClient('', 'client-acme'), index({}))).toBe(false);
+  });
+
+  it('never warns for a skipped row or before a client is chosen', () => {
+    const all = index({ billingProfileIds: ['prof-hq', 'prof-east'], clientIds: ['client-acme'] });
+    expect(missingBillingEmail(plan({ kind: 'skip' }), all)).toBe(false);
+    expect(missingBillingEmail(chosen(), all)).toBe(false);
+    expect(missingBillingEmail(chosen(''), all)).toBe(false);
   });
 });
 

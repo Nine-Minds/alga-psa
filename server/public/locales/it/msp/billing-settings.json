@@ -1582,7 +1582,8 @@
       "warnings": {
         "no-payment-methods": "Il cliente non ha metodi di pagamento",
         "customer-currency-mismatch": "La valuta del cliente Stripe è diversa dalla valuta di fatturazione",
-        "no-importable-method": "Nessun metodo di pagamento è importabile"
+        "no-importable-method": "Nessun metodo di pagamento è importabile",
+        "no-billing-email": "Nessuna e-mail di fatturazione trovata. I link di pagamento non funzioneranno finché non ne aggiungi una."
       },
       "resultStatus": {
         "imported": "Importato",
