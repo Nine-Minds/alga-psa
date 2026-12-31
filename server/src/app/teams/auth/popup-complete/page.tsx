@@ -3,6 +3,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { isTeamsEnterpriseEdition } from '@alga-psa/integrations/lib/teamsAvailabilityCore';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import type { ReactNode } from 'react';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -15,12 +16,14 @@ export async function generateMetadata(): Promise<Metadata> {
 async function renderUnavailableCard() {
   const { t } = await getServerTranslation(undefined, 'common');
   return (
-    <Card className="m-6 p-6 text-sm text-gray-700">
-      <div className="space-y-2">
-        <h1 className="text-lg font-semibold text-gray-900">{t('pages.errors.teamsSignInUnavailable')}</h1>
-        <p>{t('pages.errors.teamsProOnly', { defaultValue: 'Microsoft Teams integration is only available in Pro.' })}</p>
-      </div>
-    </Card>
+    <PublicPage width="document" align="top">
+      <Card className="p-card text-sm text-gray-700">
+        <div className="space-y-text">
+          <h1 className="text-lg font-semibold text-gray-900">{t('pages.errors.teamsSignInUnavailable')}</h1>
+          <p>{t('pages.errors.teamsProOnly', { defaultValue: 'Microsoft Teams integration is only available in Pro.' })}</p>
+        </div>
+      </Card>
+    </PublicPage>
   );
 }
 

@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,14 +17,6 @@ export default function VerifyLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-[rgb(var(--color-border-100))]">
-      <div className="container relative h-screen flex-col items-center justify-center md:grid lg:max-w-none lg:grid-cols-1 lg:px-0">
-        <div className="lg:p-8">
-          <div className="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-[350px]">
-            {children}
-          </div>
-        </div>
-      </div>
-    </div>
+    <PublicPage className="bg-[rgb(var(--color-border-100))]">{children}</PublicPage>
   );
 }

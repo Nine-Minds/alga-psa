@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Card } from '@alga-psa/ui/components/Card';
 import { getServerTranslation, resolveRequestLocale } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { outcomeCopyKey, type PublicQuoteOutcome } from '../../../lib/quote/publicQuoteOutcome';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 const DEFAULTS = {
   unavailable: {
@@ -35,8 +36,8 @@ export default async function PublicQuoteOutcomeView({ outcome }: { outcome: Pub
   const { t } = await getServerTranslation(await resolveRequestLocale(), 'features/billing');
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-xl items-center px-4 py-12">
-      <Card className="w-full space-y-4 p-8 text-center" id="public-quote-outcome">
+    <PublicPage width="message">
+      <Card className="w-full space-y-block p-empty text-center" id="public-quote-outcome">
         <h1 className="text-xl font-semibold" data-outcome-copy={key}>
           {t(`quotes.public.outcome.${key}.title`, { defaultValue: DEFAULTS[key].title })}
         </h1>
@@ -59,6 +60,6 @@ export default async function PublicQuoteOutcomeView({ outcome }: { outcome: Pub
           </Link>
         </p>
       </Card>
-    </div>
+    </PublicPage>
   );
 }

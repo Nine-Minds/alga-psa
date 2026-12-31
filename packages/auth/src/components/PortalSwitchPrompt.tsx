@@ -8,6 +8,7 @@ import { AlertCircle, LogOut, ArrowRight } from 'lucide-react';
 // this first renders, so suspense stays off and every key carries a
 // defaultValue.
 import { useTranslation } from 'react-i18next';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 interface PortalSwitchPromptProps {
   currentPortal: 'msp' | 'client';
@@ -54,10 +55,10 @@ export default function PortalSwitchPrompt({
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center auth-page-surface p-4">
-      <Card className="w-full max-w-md">
+    <PublicPage className="auth-page-surface">
+      <Card>
         <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
+          <div className="flex justify-center mb-head">
             <div className="rounded-full bg-warning/15 p-3">
               <AlertCircle className="h-8 w-8 text-warning" />
             </div>
@@ -65,7 +66,7 @@ export default function PortalSwitchPrompt({
           <CardTitle className="text-2xl">
             {t('portalSwitch.title', 'Portal switch required')}
           </CardTitle>
-          <CardDescription className="text-base mt-2">
+          <CardDescription className="text-base mt-title">
             {/* The portal name is bold inside the sentence, so the sentence is
                 split around it rather than interpolated — translators reorder
                 clauses, and a raw <strong> in a JSON value cannot follow. */}
@@ -77,7 +78,7 @@ export default function PortalSwitchPrompt({
             {userEmail && <span className="block mt-1 text-sm">({userEmail})</span>}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-block">
           <Alert variant="info">
             <AlertDescription>
               {t('portalSwitch.signOutRequiredPrefix', 'To access the ')}
@@ -86,7 +87,7 @@ export default function PortalSwitchPrompt({
             </AlertDescription>
           </Alert>
 
-          <div className="space-y-3">
+          <div className="space-y-field">
             <Button
               id="stay-in-current-portal"
               variant="default"
@@ -115,7 +116,7 @@ export default function PortalSwitchPrompt({
             </Button>
           </div>
 
-          <p className="text-xs text-center text-muted-foreground mt-4">
+          <p className="text-xs text-center text-muted-foreground mt-block">
             {t(
               'portalSwitch.footnote',
               "Switching portals will sign you out of your current session. You'll need to sign in again with the appropriate credentials.",
@@ -123,6 +124,6 @@ export default function PortalSwitchPrompt({
           </p>
         </CardContent>
       </Card>
-    </div>
+    </PublicPage>
   );
 }
