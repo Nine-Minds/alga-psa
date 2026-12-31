@@ -633,3 +633,45 @@ Check the Community output with `node scripts/guard-ce-workflows-next-build.mjs 
 | Enterprise Turbopack | Exit 0. Compiled in 4.8 minutes, generated 78 static pages and emitted 20 build warnings. The output guard confirmed that the Enterprise output excludes the Community workflows stub. |
 
 The PostgreSQL and Citus runs each assert one outbound attachment on both delivery paths. The tests distinguish the two actual Chromium PDFs, compare the full attachment and stored file bytes and check the persisted digest against the authorized portal download. The billing and portal package runs exclude the opt-in database suite, which ran separately above. The final commit after the executable revision records only plan evidence.
+
+## Invoice delivery reservation lifecycle
+
+Review replayed the PostgreSQL fixtures at `46a00b8398`. A definitive refusal left a boolean reservation behind. An explicit refresh reused the refused PDF after the invoice changed, and a client download returned those reserved staff bytes. The review logs remain under `/tmp/lead5143-Pbl6q0`.
+
+Each send now appends a UUID to the exact filed document under the invoice filing lock. A confirmed refusal or pre-dispatch cancellation removes only that attempt. Queued and uncertain outcomes retain protection. Acknowledgement checks the exact document, file, key and digest before publishing. Publication preserves the replay marker on the immutable issued file. A rollback conservatively folds active attempts back into the old boolean pin. Existing boolean pins remain protected because they cannot distinguish a historical refusal from a delivery with an unknown outcome.
+
+The authorized portal download serves the verified issued copy when available. Its fallback renders directly for the authenticated principal and leaves the staff document and its reservations alone. The database suite covers changed invoice data after refusal and pre-dispatch cancellation on both delivery paths, successful retries, queued and uncertain outcomes, overlapping attempts, and both original send-versus-refresh races.
+
+Executable revision `8cbc0bcb5d66f17b5b39b5dee81487d0abf47861`. The application server remained stopped under the existing reconciliation hold. Live authenticated review and the billing email policy decision remain in their existing review steps.
+
+Run the database and focused checks from `server/`. The provenance harness ran against disposable PostgreSQL 15 with pgvector and Citus 12.1 with distributed tables. The Citus lane adds `TEST_DB_BACKEND=citus`. Each lane sets the database host, port and administrator credentials for its own instance.
+
+```sh
+../node_modules/.bin/vitest run --project node generatedDocumentProvenance.db.test.ts --maxWorkers=1
+../node_modules/.bin/vitest run --project node generatedDocumentFiling.test.ts \
+  invoiceJobActions invoiceCalendarDate.test.ts invoiceEmailHandler.test.ts \
+  algapayDeliveryHandlers.test.ts client-billing.invoicePdf.test.ts --maxWorkers=1
+../node_modules/.bin/vitest run --project node invoiceEmailPaymentLinks.journey.integration.test.ts \
+  algapayInvoiceDelivery.integration.test.ts algapaySyncEngine.integration.test.ts \
+  invoiceRenderToDelivery.journey.integration.test.ts --maxWorkers=1
+```
+
+Each package suite used `../../node_modules/.bin/vitest run --maxWorkers=2 --reporter=dot` from its package directory. The billing run wrote label evidence to a temporary directory in a private mount namespace. The typechecks used the same commands and heap settings as the preceding verification and added `NODE_OPTIONS=--max-old-space-size=8192 npm -w @alga-psa/email run typecheck`. Migration lint scanned both `20261230190000_reserve_invoice_delivery_pdf.cjs` and `20261230234000_track_invoice_pdf_delivery_attempts.cjs`. The logs are under `/tmp/render-repair/reservation-lifecycle`.
+
+| Check | Result |
+| --- | --- |
+| PostgreSQL provenance | 56 passed |
+| Citus provenance | 56 passed |
+| Focused filing, invoice sending, AlgaPay and portal downloads | 91 passed across eight files |
+| Email package | 656 passed across 62 files |
+| Client portal package | 909 passed across 134 files |
+| Billing package | 5,368 passed across the full run. Both failures were source assertions for the previous inline dispatch syntax. The updated logo and attachment contract and the sender suite passed all eight tests in the isolated rerun. |
+| Typechecks | Billing including tooling, documents, email, client portal and server passed |
+| Migration lint | Two migrations scanned with zero violations |
+| Invoice and AlgaPay journeys | 37 passed across four migrated PostgreSQL suites |
+| Community Turbopack | Exit 0. Compiled in 4.0 minutes, generated 78 static pages and emitted 19 warnings. The Community workflows output guard passed. |
+| Enterprise Turbopack | Exit 0. Compiled in 4.8 minutes, generated 78 static pages and emitted 20 warnings. The Enterprise guard confirmed the Community workflows stub was absent. |
+
+The edition builds used the preceding verification's commands and CPU settings. Nx prepared all 74 dependency tasks before the sequence. Separate private mounts isolated each output and masked tenant secrets. The app server stayed stopped with no listener on port 3000.
+
+The billing contract rerun used `../../node_modules/.bin/vitest run invoiceEmailBrandLogo.contract.test.ts invoiceJobActions.sender.test.ts --maxWorkers=1` from `packages/billing/`. Commit `5b52c54a8c58e74c680fbd8cca5684350a23263a` changed only the source assertions after the executable revision.
