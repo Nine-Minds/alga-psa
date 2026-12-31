@@ -281,7 +281,8 @@
     "coverage": {
       "S35": "Server-side Ask AI tested with a local provider, including source admission, attributed publication, attention, failure handling, and completion-time authorization of sources counted in the omission notice.",
       "S36": "Composer tests exercise source narrowing, draft preservation, retries and navigation. Local-provider integration tests cover flag and provider availability, authenticated action inputs, narrowed publication and fresh reads with explicit AI authorship.",
-      "S37": "Full-source synthesis or refusal, confirmed draft replacement, and protection against late generation are covered."
+      "S37": "Full-source synthesis or refusal, confirmed draft replacement, and protection against late generation are covered.",
+      "S38": "Component tests cover destination selection, pending generation, named editor refresh, revision-specific replacement, pending autosaves, unsaved and late results, and main-stream insertion consent. The local-provider PostgreSQL fixture covers flag and permission denials, both authenticated draft destinations, audience refusal, and no publication. The Community navigator test verifies the edition toolbar stays inert."
     },
     "featureIds": [
       "F074",
