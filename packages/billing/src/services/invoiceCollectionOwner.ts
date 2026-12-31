@@ -34,6 +34,7 @@ import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentP
 import { getConnection, tenantDb, algapayTables } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
 import { computeVerifiedAlgaPayBalance, verifyDirectDelegatedCollection } from './algapay/hostedLinkResolver';
+import { hasAlgaPayExternalRefundHold } from './algapay/externalRefundHold';
 import { eeTableExists, hasPendingDirectCheckout, hasUnreconciledStripeRefund, hasUnresolvedDirectCollection } from './directCollectionState';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
@@ -270,6 +271,16 @@ export async function resolveInvoiceCollectionOwner(
       logger.warn('[billing/invoiceCollectionOwner] delegation lookup unavailable; treating as none', { tenantId, invoiceId, error });
     }
     if (delegated) {
+      // A held external refund leaves AlgaPay as owner, even over a direct pin:
+      // no direct path may take the restored amount, and the hosted path refuses it.
+      try {
+        if (await hasAlgaPayExternalRefundHold(await connectionFor(knex), tenantId, invoiceId)) {
+          return { owner: 'algapay', reason: 'delegated' };
+        }
+      } catch (error) {
+        logger.warn('[billing/invoiceCollectionOwner] refund-hold lookup failed', { tenantId, invoiceId, error });
+        if (requireKnownOwner) return { owner: 'none', reason: 'provider-error', providerError: error };
+      }
       if (failClosed && autopay && !input.directAutopay &&
           await hasUnreconciledStripeRefund(await connectionFor(knex), tenantId, invoiceId)) {
         return { owner: 'none', reason: 'algapay-collection-conflict' };

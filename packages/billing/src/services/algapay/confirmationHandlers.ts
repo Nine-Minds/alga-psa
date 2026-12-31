@@ -416,6 +416,15 @@ export function evaluateAlgaPayConfirmationPreconditions(
     };
   }
 
+  if (liveInvoice.external_refund_hold) {
+    return {
+      decision: 'defer',
+      reason: 'pending_local_changes',
+      shouldReconcile: true,
+      recordDiscrepancy: false,
+    };
+  }
+
   // 7. Currency and live balance match exactly (never hardcode a currency).
   const invoiceCurrency =
     typeof liveInvoice.currency_code === 'string'

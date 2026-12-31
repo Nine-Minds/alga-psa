@@ -16,6 +16,7 @@ import {
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
+  AlgaPayCommandHandlerContext,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
 } from './syncRegistryCore';
@@ -147,6 +148,19 @@ export function buildAlgaPayRefundIdempotencyKey(
   return `ap_refund_${digest}`;
 }
 
+async function settleLegacyClaims(
+  ctx: AlgaPayCommandHandlerContext,
+  acknowledgedTransactionId: string | null,
+): Promise<void> {
+  const { reconcileLegacyRefundClaimsInTx } = await import('./moneyPostingHandlers');
+  await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
+    if (!tx.knexTx) return;
+    await reconcileLegacyRefundClaimsInTx(
+      tx.knexTx, ctx.tenant, ctx.connectionId, ctx.command.command_id, acknowledgedTransactionId, ctx.clock(),
+    );
+  });
+}
+
 /**
  * `refund.create` — executes `POST /v1/refunds` with `Idempotency-Key` and `X-Writer-Generation`.
  * Does NOT require active collection authority (`requiresUsableAuthority: false`) because refunds
@@ -193,6 +207,12 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
         const refund = await ctx.client.createRefund(requestBody, {
           idempotencyKey: ctx.command.idempotency_key,
           writerGeneration: ctx.route.writerGeneration,
+        }).catch(async (error: unknown) => {
+          // A rejected request refunded nothing, so it owns no refund it claimed.
+          if (!adjustmentCommand && error instanceof AlgaPayValidationError) {
+            await settleLegacyClaims(ctx, null);
+          }
+          throw error;
         });
 
         const pinnedRequestId = ctx.route.delegation?.remote_request_id;
@@ -220,6 +240,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
             },
           });
         });
+        if (!adjustmentCommand) await settleLegacyClaims(ctx, refund.transaction_id);
       }
 
       if (adjustmentCommand) {
@@ -231,7 +252,8 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
 
       return { outcome: 'succeeded' };
     },
-    onConflict: async (_ctx, error) => {
+    onConflict: async (ctx, error) => {
+      await settleLegacyClaims(ctx, null);
       const code = sanitizeSyncErrorCode(error.code || 'refund_conflict');
       return {
         outcome: 'park',

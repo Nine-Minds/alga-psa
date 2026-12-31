@@ -4007,6 +4007,7 @@
       "clientScopeDenied": "Åtkomst nekad: du har inte tillgång till den här kunden.",
       "withdrawPermissionDenied": "Åtkomst nekad: algapay:withdraw krävs för att dra tillbaka inkasseringen från AlgaPay.",
       "notFound": "Fakturan hittades inte.",
+      "externalRefundReviewRequired": "Hantera återbetalningen som gjordes utanför Alga i AlgaPays granskningskö innan du stämmer av den här fakturan.",
       "notDelegated": "Den här fakturan är inte delegerad till AlgaPay.",
       "loadFailed": "Det gick inte att läsa in AlgaPay-delegeringen.",
       "alreadyWithdrawn": "Fakturan har redan dragits tillbaka från AlgaPay.",

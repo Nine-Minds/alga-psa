@@ -4065,6 +4065,7 @@
       "clientScopeDenied": "Odmowa uprawnień: nie masz dostępu do tego klienta.",
       "withdrawPermissionDenied": "Odmowa uprawnień: do wycofania inkasa z AlgaPay wymagane jest algapay:withdraw.",
       "notFound": "Nie znaleziono faktury.",
+      "externalRefundReviewRequired": "Przed uzgodnieniem tej faktury rozstrzygnij w kolejce weryfikacji AlgaPay zwrot wykonany poza Alga.",
       "notDelegated": "Ta faktura nie jest delegowana do AlgaPay.",
       "loadFailed": "Nie udało się wczytać delegacji AlgaPay.",
       "alreadyWithdrawn": "Ta faktura została już wycofana z AlgaPay.",

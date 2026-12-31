@@ -30,6 +30,8 @@ export interface AlgaPayCommandHandlerContext {
   store: AlgaPaySyncStore;
   clock: () => Date;
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
+  /** `alga-pay` decision resolved before dispatch; undefined when the caller did not supply one. */
+  collectionEnabled?: boolean;
 }
 
 export interface AlgaPayCommandExecutionResult {

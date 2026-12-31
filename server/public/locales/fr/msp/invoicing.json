@@ -4007,6 +4007,7 @@
       "clientScopeDenied": "Autorisation refusée : vous n’avez pas accès à ce client.",
       "withdrawPermissionDenied": "Autorisation refusée : algapay:withdraw est requis pour retirer l’encaissement d’AlgaPay.",
       "notFound": "Facture introuvable.",
+      "externalRefundReviewRequired": "Traitez le remboursement effectué en dehors d’Alga dans la file de vérification AlgaPay avant de rapprocher cette facture.",
       "notDelegated": "Cette facture n’est pas déléguée à AlgaPay.",
       "loadFailed": "Impossible de charger la délégation AlgaPay.",
       "alreadyWithdrawn": "Cette facture a déjà été retirée d’AlgaPay.",

@@ -750,6 +750,7 @@ export class AlgaPaySyncEngine {
   }> {
     let capturedContext: AlgaPayCommandHandlerContext | null = null;
     try {
+      const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
       const runWithContext = async (client: AlgaPayClient, route: ResolvedAlgaPayRoute) => {
         const ctx: AlgaPayCommandHandlerContext = {
           tenant,
@@ -760,6 +761,7 @@ export class AlgaPaySyncEngine {
           store: this.deps.store,
           clock: this.clock,
           externalReferenceResolver: this.deps.externalReferenceResolver,
+          collectionEnabled,
         };
         capturedContext = ctx;
         return handler.execute(ctx);

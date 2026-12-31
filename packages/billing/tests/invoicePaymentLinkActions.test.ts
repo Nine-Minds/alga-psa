@@ -25,7 +25,14 @@ vi.mock('@alga-psa/db', () => ({
     // This CE fixture has a provider bridge but no persisted EE collection tables.
     raw: vi.fn(async () => ({ rows: [{ exists: false }] })),
   })),
-  algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
+  algapayTables: () => ({
+    invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }),
+    // No outside-refund review is open in these fixtures.
+    reconciliationDiscrepancies: () => {
+      const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+      return query;
+    },
+  }),
   tenantDb: (_knex: unknown, tenant: string) => ({
     table: (name: string) => {
       mocks.tenantFilter(tenant, name);
