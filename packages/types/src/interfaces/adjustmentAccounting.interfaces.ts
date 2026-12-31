@@ -58,19 +58,40 @@ export interface AdjustmentAccountingObservation {
   economics: AdjustmentAccountingEconomics;
 }
 
+export interface AdjustmentAccountingCreditApplicationEvidence extends AdjustmentAccountingStepIdentity {
+  binding: AdjustmentAccountingBinding;
+  creditNoteId: string;
+  invoiceId: string;
+  currency: string;
+  amountMinor: number;
+  availableCreditMinor: number;
+  invoiceOpenMinor: number;
+  creditNoteVersion: string;
+  invoiceVersion: string;
+  /** Whether the note, receivable, existing allocations and provider policy permit this exact application. */
+  compatible: boolean;
+}
+
 export interface AdjustmentAccountingProvider {
   /** Opt into the second cash step only when the destination requires a note followed by a refund. */
   cashNoteRefund: boolean;
   supportsStep(step: AdjustmentAccountingStep): boolean;
   lookup(request: AdjustmentAccountingStepRequest): Promise<AdjustmentAccountingLookup>;
   /**
+   * Read current credit, invoice and allocation evidence from the bound
+   * destination. Return undefined when applicable evidence cannot be verified.
+   */
+  inspectCreditApplication?(request: AdjustmentAccountingStepRequest): Promise<AdjustmentAccountingCreditApplicationEvidence | undefined>;
+  /**
    * Accounting-only write. The provider must atomically prevent duplicate economic
    * effects for the binding and stable step reference, even across overlapping
    * requests after a worker loses its lease. An eventually consistent negative
    * lookup or an accepted in-flight write is insufficient to return 'absent'.
-   * Leave unsupported steps disabled when this guarantee is unavailable.
+   * For credit applications, condition the write on the supplied evidence
+   * still holding in the provider, including current allocations and versions.
+   * Refuse the write if those conditions cannot be enforced.
    */
-  write(request: AdjustmentAccountingStepRequest): Promise<void>;
+  write(request: AdjustmentAccountingStepRequest, creditEvidence?: AdjustmentAccountingCreditApplicationEvidence): Promise<void>;
   /**
    * Read current records and economics from the destination. Preserve missing,
    * voided, conflicting and incompatible records as an unavailable observation.

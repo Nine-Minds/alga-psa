@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { runWithApiKeyUser } from '@alga-psa/auth';
 import { runWithTenant } from '@alga-psa/db';
 import { AccountingAdapterRegistry } from '@alga-psa/billing/adapters/accounting/registry';
@@ -2217,6 +2218,21 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
     const observedAmounts = new Map(operations.map(op => [op.op_id, fixtureEconomics(op)]));
     let unavailable = false;
+    const inspectCreditApplication: NonNullable<AdjustmentAccountingProvider['inspectCreditApplication']> = async request => {
+      const economics = observedAmounts.get(request.binding.operationId);
+      const note = remote.get(request.binding.sourceEffectId);
+      const { creditNote, invoice } = request.prerequisiteIds;
+      const invoiceOpenMinor = economics?.openReceivablesMinor[invoice];
+      if (unavailable || !economics || note?.remoteId !== creditNote ||
+        invoiceOpenMinor === undefined || request.amountMinor === undefined) return;
+      return {
+        binding: request.binding,
+        step: request.step, reference: request.reference, effectId: request.effectId,
+        creditNoteId: creditNote, invoiceId: invoice, currency: economics.currency,
+        availableCreditMinor: economics.remainingCreditMinor, invoiceOpenMinor, amountMinor: request.amountMinor,
+        creditNoteVersion: note.version, invoiceVersion: '1', compatible: true,
+      };
+    };
     const provider: AdjustmentAccountingProvider = {
       cashNoteRefund: providerName === 'xero',
       supportsStep: () => true,
@@ -2227,9 +2243,22 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
           kind: 'absent', binding: request.binding, step: request.step, reference: request.reference, effectId: request.effectId,
         };
       },
-      write: async request => {
+      inspectCreditApplication,
+      write: async (request, creditEvidence) => {
         writes.push(request.reference);
-        if (!remote.has(request.reference)) remote.set(request.reference, recordFor(request));
+        if (remote.has(request.reference)) return;
+        if (request.step === 'credit_application') {
+          const current = await inspectCreditApplication(request);
+          if (!creditEvidence || !current || !isDeepStrictEqual(current, creditEvidence) ||
+            !creditEvidence.compatible || creditEvidence.availableCreditMinor < creditEvidence.amountMinor ||
+            creditEvidence.invoiceOpenMinor < creditEvidence.amountMinor) {
+            throw new Error('Provider credit application precondition failed');
+          }
+          const economics = observedAmounts.get(request.binding.operationId)!;
+          economics.remainingCreditMinor -= creditEvidence.amountMinor;
+          economics.openReceivablesMinor[creditEvidence.invoiceId] -= creditEvidence.amountMinor;
+        }
+        remote.set(request.reference, recordFor(request));
       },
       observe: async ({ binding, records, sourceIds }) => {
         const current = records.map(record => remote.get(record.reference));
@@ -2335,8 +2364,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.state(credit)).toMatchObject({ state: 'queued', reason: 'awaiting_destination_invoice_mapping' });
     await f.map('invoice', targetInvoiceId, 'next-invoice');
     const creditEconomics = f.observedAmounts.get(credit.op_id)!;
-    creditEconomics.remainingCreditMinor = 0;
-    creditEconomics.openReceivablesMinor['next-invoice'] = 45000;
+    creditEconomics.openReceivablesMinor['next-invoice'] = 50000;
     await f.run();
     expect(await f.state(credit)).toMatchObject({ state: 'synced', evidence: { expected: { economics: creditEconomics } } });
     await db.transaction(trx => reverseCreditApplicationsForInvoice(trx, f.tenant, targetInvoiceId, f.user.user_id, 'fixture'));
@@ -2353,6 +2381,92 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect([...f.remote.values()].map(record => record.step).sort()).toEqual([
       'correction', 'correction', 'credit_application', 'credit_restoration',
     ]);
+  }, 60_000);
+
+  it('T025 holds an outstanding application until exhausted remote credit is corrected', async () => {
+    const f = await reconciliationFixture('split');
+    const [, credit] = f.operations;
+    const economics = f.observedAmounts.get(credit.op_id)!;
+    economics.remainingCreditMinor = 0;
+    await f.run();
+    const shortage = { field: 'remainingCreditMinor', expected: 5000, observed: 0 };
+    expect(await f.state(credit)).toMatchObject({
+      state: 'review', evidence: { differences: [shortage] },
+    });
+    const exceptions = () => db('workflow_tasks').where({ tenant: f.tenant })
+      .whereRaw("context_data->>'entity_id' = ?", [credit.op_id]);
+    const original = await exceptions().where({ status: 'pending' }).first();
+    expect(original).toBeDefined();
+
+    const targetInvoiceId = await drawReconciliationCredit(f);
+    await f.map('invoice', targetInvoiceId, 'next-invoice');
+    economics.openReceivablesMinor['next-invoice'] = 50000;
+    const [application] = await algapayAdjustmentTables(db, f.tenant).effects().findMany({ effect_kind: 'credit_application' });
+    const write = vi.fn(f.provider.write);
+    const inspect = vi.fn(f.provider.inspectCreditApplication!);
+    const provider = { ...f.provider, write, inspectCreditApplication: inspect };
+    await f.run(db, provider);
+    expect(f.lookups).toContain(application.effect_id);
+    expect(inspect).toHaveBeenCalledTimes(1);
+    expect(write).not.toHaveBeenCalled();
+    expect(await f.state(credit)).toMatchObject({
+      state: 'review', reason: 'credit_application_evidence_incompatible', evidence: { differences: [shortage] },
+    });
+    expect(await exceptions().where({ status: 'pending' })).toMatchObject([{
+      task_id: original.task_id, context_data: { creditApplication: {
+        amountMinor: 5000, expectedAvailableCreditMinor: 5000, observedAvailableCreditMinor: 0,
+      } },
+    }]);
+
+    f.setUnavailable(true);
+    await f.run(db, provider);
+    expect(write).not.toHaveBeenCalled();
+    expect(await f.state(credit)).toMatchObject({
+      state: 'review', reason: 'credit_application_evidence_unavailable', evidence: { differences: [shortage] },
+    });
+    expect(await exceptions().where({ status: 'pending' })).toMatchObject([{ task_id: original.task_id }]);
+
+    f.setUnavailable(false);
+    economics.remainingCreditMinor = 5000;
+    await f.run(db, provider);
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ step: 'credit_application', reference: application.effect_id }),
+      expect.objectContaining({ availableCreditMinor: 5000, invoiceOpenMinor: 50000, compatible: true }),
+    );
+    expect(await f.state(credit)).toMatchObject({
+      state: 'synced', evidence: { differences: [], observed: { economics: {
+        remainingCreditMinor: 0, openReceivablesMinor: { 'next-invoice': 45000 },
+      } } },
+    });
+    expect(await exceptions().where({ status: 'completed' })).toMatchObject([{ task_id: original.task_id }]);
+  }, 60_000);
+
+  it('T025 recovers an accepted application even when the provider credit has already been consumed', async () => {
+    const f = await reconciliationFixture('split');
+    const [, credit] = f.operations;
+    await f.run();
+    const targetInvoiceId = await drawReconciliationCredit(f);
+    await f.map('invoice', targetInvoiceId, 'next-invoice');
+    const [application] = await algapayAdjustmentTables(db, f.tenant).effects().findMany({ effect_kind: 'credit_application' });
+    const note = f.remote.get(credit.algapay_effect_id!)!;
+    const accepted = f.recordFor({
+      binding: note.binding, step: 'credit_application', reference: application.effect_id,
+      effectId: application.effect_id, source: credit.payload!, amountMinor: 5000,
+      prerequisiteIds: { creditNote: note.remoteId, invoice: 'next-invoice' },
+    });
+    f.remote.set(accepted.reference, accepted);
+    const economics = f.observedAmounts.get(credit.op_id)!;
+    economics.remainingCreditMinor = 0;
+    economics.openReceivablesMinor['next-invoice'] = 45000;
+    const write = vi.fn(f.provider.write);
+    const inspect = vi.fn(async () => undefined);
+    await f.run(db, { ...f.provider, write, inspectCreditApplication: inspect });
+    expect(write).not.toHaveBeenCalled();
+    expect(inspect).not.toHaveBeenCalled();
+    expect(f.lookups).toContain(accepted.reference);
+    expect(await f.ledger.findByAlgaId('algapay_credit_application', accepted.effectId, f.scope.targetRealm))
+      .toMatchObject({ external_entity_id: accepted.remoteId });
+    expect(await f.state(credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
   }, 60_000);
 
   it('T025 resumes only the second cash step and requires definitive lookup and destination identity', async () => {
@@ -2411,8 +2525,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const targetInvoiceId = await drawReconciliationCredit(f);
     await f.map('invoice', targetInvoiceId, 'next-invoice');
     const creditEconomics = f.observedAmounts.get(credit.op_id)!;
-    creditEconomics.remainingCreditMinor = 0;
-    creditEconomics.openReceivablesMinor['next-invoice'] = 45000;
+    creditEconomics.openReceivablesMinor['next-invoice'] = 50000;
     const snapshot = async () => ({
       payments: await f.payments(), credits: await f.credits(), commands: await f.cashCommands(),
       allocations: await db('credit_allocations').where({ tenant: f.tenant }).orderBy('allocation_id'),

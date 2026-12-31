@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type {
-  AccountingExternalChange, AdjustmentAccountingBinding, AdjustmentAccountingLookup,
+  AccountingExternalChange, AdjustmentAccountingBinding, AdjustmentAccountingCreditApplicationEvidence, AdjustmentAccountingLookup,
   AdjustmentAccountingObservation, AdjustmentAccountingProvider, AdjustmentAccountingRemoteRecord,
   AdjustmentAccountingStepRequest,
 } from '@alga-psa/types';
@@ -277,11 +277,86 @@ function requestFor(op: AccountingSyncOperation, binding: AdjustmentAccountingBi
   };
 }
 
-type Outcome = { state: ReconciliationState; reason: string | null; evidence?: Verification };
+type Outcome = {
+  state: ReconciliationState;
+  reason: string | null;
+  evidence?: Verification;
+  creditApplication?: {
+    reference: string;
+    creditNoteId: string;
+    invoiceId: string;
+    amountMinor: number | null;
+    expectedCurrency: string | null;
+    observedCurrency?: string;
+    expectedAvailableCreditMinor: number | null;
+    observedAvailableCreditMinor?: number;
+    observedInvoiceOpenMinor?: number;
+    compatible?: boolean;
+  };
+};
+
+function creditBeforeApplication(
+  op: AccountingSyncOperation, work: AdjustmentSyncWork[], records: AdjustmentAccountingRemoteRecord[],
+) {
+  const issued = op.payload?.confirmedAmountMinor;
+  if (op.operation !== 'algapay_spendable_credit' || typeof issued !== 'number' || !Number.isSafeInteger(issued)) return;
+  // The local tracking balance already includes pending draws and restorations.
+  // Compare the provider balance against only the steps it has completed.
+  let available = issued;
+  for (const step of work) {
+    if (step.step !== 'credit_application' && step.step !== 'credit_restoration') continue;
+    if (!records.some(record => record.step === step.step && record.reference === step.reference)) continue;
+    const amount = step.amountMinor;
+    if (amount === undefined || !Number.isSafeInteger(amount) || amount <= 0) return;
+    available += step.step === 'credit_application' ? -amount : amount;
+    if (!Number.isSafeInteger(available)) return;
+  }
+  if (available >= 0 && available <= issued) return available;
+}
+
+async function checkCreditApplication(
+  provider: AdjustmentAccountingProvider, request: AdjustmentAccountingStepRequest, expectedCreditMinor: number | undefined,
+): Promise<{ evidence: AdjustmentAccountingCreditApplicationEvidence } | { review: Outcome }> {
+  const { amountMinor, prerequisiteIds: { creditNote, invoice } } = request;
+  const detail = {
+    reference: request.reference, creditNoteId: creditNote, invoiceId: invoice,
+    amountMinor: amountMinor ?? null, expectedAvailableCreditMinor: expectedCreditMinor ?? null,
+    expectedCurrency: typeof request.source.currency === 'string' ? request.source.currency : null,
+  };
+  const unavailable = {
+    review: { state: 'review' as const, reason: 'credit_application_evidence_unavailable', creditApplication: detail },
+  };
+  if (!creditNote || !invoice || !detail.expectedCurrency || amountMinor === undefined || !Number.isSafeInteger(amountMinor) ||
+    amountMinor <= 0 || expectedCreditMinor === undefined) return unavailable;
+
+  let evidence;
+  try {
+    evidence = await provider.inspectCreditApplication?.(request);
+  } catch {
+    return unavailable;
+  }
+  if (!evidence || !identityMatches(evidence, request) || evidence.creditNoteId !== creditNote ||
+    evidence.invoiceId !== invoice || evidence.amountMinor !== amountMinor ||
+    typeof evidence.creditNoteVersion !== 'string' || !evidence.creditNoteVersion.trim() ||
+    typeof evidence.invoiceVersion !== 'string' || !evidence.invoiceVersion.trim() ||
+    !Number.isSafeInteger(evidence.availableCreditMinor) || !Number.isSafeInteger(evidence.invoiceOpenMinor)) return unavailable;
+  if (evidence.compatible !== true || evidence.currency !== detail.expectedCurrency ||
+    evidence.availableCreditMinor !== expectedCreditMinor || evidence.availableCreditMinor < amountMinor ||
+    evidence.invoiceOpenMinor < amountMinor) {
+    return { review: {
+      state: 'review', reason: 'credit_application_evidence_incompatible',
+      creditApplication: {
+        ...detail, observedCurrency: evidence.currency, observedAvailableCreditMinor: evidence.availableCreditMinor,
+        observedInvoiceOpenMinor: evidence.invoiceOpenMinor, compatible: evidence.compatible,
+      },
+    } };
+  }
+  return { evidence };
+}
 
 async function deliverStep(
   knex: Knex, op: AccountingSyncOperation, token: string, provider: AdjustmentAccountingProvider,
-  request: AdjustmentAccountingStepRequest, recheck: () => Promise<boolean>,
+  request: AdjustmentAccountingStepRequest, recheck: () => Promise<boolean>, expectedCreditMinor?: number,
 ): Promise<Outcome | 'delivered' | undefined> {
   const previous = await tenantDb(knex, op.tenant).table(JOURNAL).where({ op_id: op.op_id, kind: 'write_started' })
     .whereRaw("evidence ->> 'step' = ? AND evidence ->> 'reference' = ?", [request.step, request.reference])
@@ -308,6 +383,14 @@ async function deliverStep(
   if (result.kind === 'absent') {
     if (await stepMappings(knex, request).first()) return { state: 'review', reason: 'mapped_remote_record_missing' };
     if (!provider.supportsStep(request.step)) return { state: 'blocked', reason: 'unsupported_accounting_step' };
+    // Stable-reference lookup must come first. A completed application may
+    // already have consumed this balance, so recover its mapping directly.
+    let creditEvidence: AdjustmentAccountingCreditApplicationEvidence | undefined;
+    if (request.step === 'credit_application') {
+      const check = await checkCreditApplication(provider, request, expectedCreditMinor);
+      if ('review' in check) return check.review;
+      creditEvidence = check.evidence;
+    }
     if (!await recheck()) return { state: 'blocked', reason: 'accounting_scope_changed_before_write' };
     const attemptId = randomUUID();
     // Commit intent before the provider call. Every recovery (including a legacy
@@ -316,7 +399,7 @@ async function deliverStep(
       if (row.pending_inbound.length) return false;
       await context(trx, op).journal('write_started', {
         ...stepKey(request), attemptId, binding: request.binding, effectId: request.effectId,
-        prerequisiteIds: request.prerequisiteIds,
+        prerequisiteIds: request.prerequisiteIds, creditEvidence,
       });
       return true;
     });
@@ -324,7 +407,7 @@ async function deliverStep(
     if (!started) return { state: 'review', reason: 'unverified_inbound_blocks_accounting_write' };
     let outcome = 'acknowledged';
     try {
-      await provider.write(request);
+      await provider.write(request, creditEvidence);
     } catch {
       outcome = 'unknown';
     }
@@ -429,7 +512,8 @@ async function processOperation(
     if (blocked) return { outcome: blocked };
     const result = await deliverStep(scope.knex, op, token, provider, requestFor(op, binding, next), async () =>
       isDeepStrictEqual(next, (await workFor(scope, op, reader, provider.cashNoteRefund))
-        .find(step => step.step === next.step && step.reference === next.reference)));
+        .find(step => step.step === next.step && step.reference === next.reference)),
+      next.step === 'credit_application' ? creditBeforeApplication(op, work, records) : undefined);
     if (!result) return;
     if (result !== 'delivered') return { outcome: result };
     return { outcome: { state: 'queued', reason: 'awaiting_step_verification' } };
@@ -486,7 +570,10 @@ export async function reconcileAdjustmentOperations(
           }
           if (row.pending_inbound.length) await ctx.row().update({ pending_inbound: '[]' });
         }
-        if (row.manual_resolution) {
+        if (outcome.creditApplication) {
+          await publish(trx, operation, row, 'review', outcome.reason, row.evidence, row.manual_resolution,
+            { creditApplication: outcome.creditApplication });
+        } else if (row.manual_resolution) {
           const unchanged = evidence && isDeepStrictEqual(evidence, row.manual_resolution.verification);
           await publish(trx, operation, row, unchanged ? 'manually_reconciled' : 'review',
             unchanged ? null : 'manual_reconciliation_diverged', evidence);
