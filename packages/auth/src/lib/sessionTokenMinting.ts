@@ -320,6 +320,6 @@ export async function loadSessionUser(tenant: string, userId: string): Promise<S
         tenantSlug: buildTenantPortalSlug(row.tenant),
         user_type: row.user_type,
         clientId,
-        contactId: row.contact_id ?? undefined,
+        contactId: row.user_type === 'client' ? (row.contact_id ?? undefined) : undefined,
     };
 }

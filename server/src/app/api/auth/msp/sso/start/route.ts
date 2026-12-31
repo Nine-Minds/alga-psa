@@ -25,7 +25,7 @@ import {
   isPortalDomainHandoffTarget,
   normalizeHandoffReturnPath,
 } from '@alga-psa/shared/core/portalDomainSurface';
-import { getPortalDomainByHostname, normalizeHostname } from 'server/src/models/PortalDomainModel';
+import { getPortalDomainByHostname } from 'server/src/models/PortalDomainModel';
 import {
   buildMspSsoDiscoveryFromEmail,
   getRequestIpFromHeaders,
@@ -74,27 +74,66 @@ function clearCookie(response: NextResponse, name: string): void {
   response.cookies.set({ name, value: '', maxAge: 0, ...cookieBase() });
 }
 
+const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
+
+/**
+ * Splits the browser-supplied host into a plain lowercase hostname and an optional numeric
+ * port (1-65535). Any other shape is rejected, so only a hostname and a port number reach the
+ * lookup or the redirect.
+ */
+function parseHandoffHost(raw: string | null): { hostname: string; port: string | null } | null {
+  if (!raw) {
+    return null;
+  }
+  const match = /^([^:]+)(?::([^:]*))?$/.exec(raw);
+  if (!match) {
+    return null;
+  }
+  const hostname = match[1].toLowerCase();
+  if (hostname.length > 253 || !HOSTNAME_PATTERN.test(hostname)) {
+    return null;
+  }
+  if (match[2] === undefined) {
+    return { hostname, port: null };
+  }
+  if (!/^[0-9]{1,5}$/.test(match[2])) {
+    return null;
+  }
+  const port = Number(match[2]);
+  if (port < 1 || port > 65535) {
+    return null;
+  }
+  return { hostname, port: String(port) };
+}
+
 /**
  * An active domain serving the MSP app (any tenant: tenant ownership is checked at handoff).
  *
  * `rawDomain` is the browser's `location.host`, so it carries the port when the custom host is
  * served on a non-default one. Domains are stored without a port (the middleware's host-surface
  * lookup matches the bare hostname), so try `host:port` first and then the bare hostname, the
- * same candidates `computeVanityRedirect` and `/api/portal-domain/surface` use. The value
- * returned is the host the browser used (port included), so the handoff lands back on it.
+ * same candidates `computeVanityRedirect` and `/api/portal-domain/surface` use.
+ *
+ * The input is validated before any lookup, and the value returned is rebuilt from the matched
+ * record's domain plus the validated port (never from the raw input), so the handoff lands back
+ * on the host the browser used.
  */
 async function lookupMspHandoffDomain(rawDomain: string | null): Promise<string | null> {
-  const host = rawDomain ? normalizeHostname(rawDomain) : '';
-  if (!host) {
+  const parsed = parseHandoffHost(rawDomain);
+  if (!parsed) {
     return null;
   }
-  const candidates = host.includes(':') ? [host, host.slice(0, host.lastIndexOf(':'))] : [host];
+  const candidates = parsed.port ? [`${parsed.hostname}:${parsed.port}`, parsed.hostname] : [parsed.hostname];
   try {
     const knex = await getAdminConnection();
     for (const candidate of candidates) {
       const record = await getPortalDomainByHostname(knex, candidate);
       if (record && isPortalDomainHandoffTarget(record, 'msp')) {
-        return host;
+        const recordHost = parseHandoffHost(String(record.domain));
+        if (!recordHost) {
+          return null;
+        }
+        return parsed.port ? `${recordHost.hostname}:${parsed.port}` : recordHost.hostname;
       }
     }
     return null;
@@ -107,7 +146,14 @@ async function lookupMspHandoffDomain(rawDomain: string | null): Promise<string 
 }
 
 function failureRedirect(origin: string, domain: string | null, returnPath: string): NextResponse {
-  const base = domain ? `${new URL(origin).protocol}//${domain}` : origin;
+  // `domain` is the value rebuilt by lookupMspHandoffDomain; anything else uses the canonical origin.
+  let base = origin;
+  if (domain) {
+    const candidate = new URL('/', `${new URL(origin).protocol}//${domain}`);
+    if (candidate.host === domain) {
+      base = candidate.origin;
+    }
+  }
   const url = new URL('/auth/msp/signin', base);
   url.searchParams.set('callbackUrl', returnPath);
   url.searchParams.set('error', 'Configuration');

@@ -171,6 +171,49 @@ describe('GET /api/auth/msp/sso/start: step 1 (resolve, remember the custom doma
     expect(signInMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['a plain host', 'msp.acme.test', 'msp.acme.test'],
+    ['a host with a port', 'msp.acme.test:8443', 'msp.acme.test:8443'],
+  ])('returns to the matched host (%s) after a failed resolution', async (_label, domain, expectedHost) => {
+    resolveMock.mockResolvedValue({ ok: false });
+
+    const response: any = await GET(startRequest({ provider: 'google', email: 'nobody@acme.test', domain, return: '/msp/tickets' }));
+
+    expect(new URL(response.headers.location).host).toBe(expectedHost);
+  });
+
+  describe.each([
+    ['numeric port then extra characters', 'good.example:443@other.test'],
+    ['empty port then extra characters', 'good.example:@other.test'],
+    ['non-numeric port then extra characters', 'good.example:x@other.test'],
+    ['path separator', 'good.example/evil'],
+    ['backslash', 'good.example\\other.test'],
+    ['query', 'good.example?x=1'],
+    ['fragment', 'good.example#x'],
+    ['whitespace', 'good.example other.test'],
+    ['empty port', 'good.example:'],
+    ['port out of range', 'good.example:70000'],
+    ['port zero', 'good.example:0'],
+  ])('malformed host (%s)', (_label, domain) => {
+    it('lands on the canonical host on the failure path, without a lookup', async () => {
+      resolveMock.mockResolvedValue({ ok: false });
+
+      const response: any = await GET(startRequest({ provider: 'google', email: 'nobody@acme.test', domain, return: '/msp/tickets' }));
+
+      expect(new URL(response.headers.location).origin).toBe(CANONICAL);
+      expect(getPortalDomainByHostnameMock).not.toHaveBeenCalled();
+    });
+
+    it('lands on the canonical host on the success path, with no handoff target remembered', async () => {
+      const response: any = await GET(startRequest({ provider: 'google', email: 'tech@acme.test', domain, return: '/msp/tickets' }));
+
+      expect(new URL(response.headers.location).origin).toBe(CANONICAL);
+      expect(new URL(response.headers.location).searchParams.get('step')).toBe('authorize');
+      expect(cookie(MSP_SSO_HANDOFF_COOKIE)).toMatchObject({ value: '', maxAge: 0 });
+      expect(getPortalDomainByHostnameMock).not.toHaveBeenCalled();
+    });
+  });
+
   it('refuses an unsupported provider without resolving', async () => {
     const response: any = await GET(startRequest({ provider: 'github', email: 'tech@acme.test', domain: 'msp.acme.test' }));
     expect(new URL(response.headers.location).pathname).toBe('/auth/msp/signin');

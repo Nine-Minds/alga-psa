@@ -235,3 +235,34 @@ describe('computeVanityRedirect: client users keep working (T003)', () => {
     expect(result).toContain('https://msp.acme.test/auth/handoff?ott=');
   });
 });
+
+describe('computeVanityRedirect: log lines', () => {
+  it('logs the host and path only, with no query string or token', async () => {
+    const lines: string[] = [];
+    const capture = (...args: unknown[]) => lines.push(JSON.stringify(args));
+    const log = vi.spyOn(console, 'log').mockImplementation(capture);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(capture);
+    try {
+      const result = await computeVanityRedirect({
+        url: 'https://msp.acme.test/msp/tickets?view=mine',
+        baseUrl: CANONICAL,
+        token: internalToken(),
+      });
+      const ott = new URL(result as string).searchParams.get('ott') as string;
+      await computeVanityRedirect({
+        url: `https://msp.acme.test/auth/handoff?ott=${ott}&return=/msp/tickets`,
+        baseUrl: CANONICAL,
+        token: internalToken(),
+      });
+
+      const output = lines.join('\n');
+      expect(output).toContain('https://msp.acme.test/auth/handoff');
+      expect(output).not.toContain(ott);
+      expect(output).not.toContain('ott=');
+      expect(output).not.toContain('view=mine');
+    } finally {
+      log.mockRestore();
+      warn.mockRestore();
+    }
+  });
+});

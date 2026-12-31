@@ -320,11 +320,23 @@ export async function consumePortalDomainOtt(params: ConsumePortalDomainOttParam
 
     const [updated] = await tenantDb(trx, tenant).table<PortalDomainSessionOttRow>(TABLE_NAME)
       .where({ id: row.id })
+      .whereNull('consumed_at')
       .update({
         consumed_at: now,
         updated_at: now,
       })
       .returning('*');
+
+    // Zero updated rows: the token was already used.
+    if (!updated) {
+      logger.info(FAILURE_EVENT, {
+        reason: 'already_consumed',
+        tenant,
+        portal_domain_id: portalDomainId,
+        user_id: row.user_id,
+      });
+      return null;
+    }
 
     const record = mapRow(updated);
 

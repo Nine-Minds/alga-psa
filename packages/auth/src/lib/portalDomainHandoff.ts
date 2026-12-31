@@ -28,6 +28,11 @@ export function isWebUrl(url: URL): boolean {
     return url.protocol === 'https:' || url.protocol === 'http:';
 }
 
+/** A URL reduced to origin and path for logs: no query string, so no token can ride along. */
+function loggableUrl(url: URL): string {
+    return `${url.origin}${url.pathname}`;
+}
+
 /** The surface-neutral page that exchanges a handoff OTT for a session on a custom domain. */
 export const PORTAL_HANDOFF_PATH = '/auth/handoff';
 /** The client-portal handoff page, kept working for links already in flight. */
@@ -87,7 +92,7 @@ export async function computeVanityRedirect({
 
     const isSameOrigin = target.origin === base.origin;
     if (isHandoffPathname(target.pathname)) {
-        console.log('[computeVanityRedirect] target already handoff', { target: target.toString() });
+        console.log('[computeVanityRedirect] target already handoff', { target: loggableUrl(target) });
         return null;
     }
     // Internal users sign in on the canonical host in place; only a custom-host target is a handoff.
@@ -106,7 +111,7 @@ export async function computeVanityRedirect({
             tenantId,
             userIdCandidate,
             base: baseUrl,
-            target: target.toString(),
+            target: loggableUrl(target),
             surface,
         });
         const { getAdminConnection } = await import('@alga-psa/db/admin');
@@ -170,8 +175,8 @@ export async function computeVanityRedirect({
 
         console.log('[computeVanityRedirect] redirecting to vanity host', {
             base: base.origin,
-            target: target.toString(),
-            vanity: vanityUrl.toString(),
+            target: loggableUrl(target),
+            vanity: loggableUrl(vanityUrl),
             tenant: tenantId,
             user: userIdCandidate,
             surface,
