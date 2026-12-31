@@ -94,6 +94,14 @@ it('requires a category even with a valid target board before checking conflicts
   expect(screen.getByRole('button', { name: esTickets.settings.categories.title })).toHaveAttribute('data-field-link');
   expect(actions.checkImportConflicts).not.toHaveBeenCalled();
   expect(actions.importReferenceData).not.toHaveBeenCalled();
+  const choice = screen.getByRole('checkbox', { name: category.category_name });
+  expect(choice).not.toBeRequired();
+  await userEvent.click(choice);
+  expect(screen.queryByText(esCommon.form.missing.selectItem)).toBeNull();
+  await clickId('import-selected-categories');
+  await waitFor(() => expect(actions.importReferenceData).toHaveBeenCalledExactlyOnceWith(
+    'categories', [category.id], { board_id: board.board_id },
+  ));
 });
 
 it.each([
