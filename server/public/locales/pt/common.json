@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Avaliação Pro ativa — {{count}} dias restantes.",
     "trialDaysRemaining_many": "Avaliação Pro ativa — {{count}} dias restantes.",
     "trialExpiresIn_few": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro.",
-    "trialExpiresIn_many": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro."
+    "trialExpiresIn_many": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro.",
+    "trialWithWrongTenantLicense": "Avaliação Pro ativa até {{date}}. A licença armazenada foi emitida para outra instância e não entrará em vigor depois disso. Ative a licença correta para manter o Pro."
   },
   "nav": {
     "dashboard": "Painel",

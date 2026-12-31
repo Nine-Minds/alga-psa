@@ -84,7 +84,11 @@ export default function LicenseBanner({ initialStatus }: { initialStatus?: Promi
 
   switch (state) {
     case 'trial':
-      if (daysRemaining !== null && daysRemaining <= 7) {
+      if (status.storedLicenseWrongTenant && status.expiresAt) {
+        // Pro runs on the trial alone: the stored license will not take over.
+        message = t('licenseBanner.trialWithWrongTenantLicense', { defaultValue: 'Pro trial active until {{date}}. The stored license was issued for a different appliance and will not take over after that. Activate the correct license to keep Pro.', date: formatDate(status.expiresAt, dateOptions) });
+        urgency = 'warning';
+      } else if (daysRemaining !== null && daysRemaining <= 7) {
         message = t('licenseBanner.trialExpiresIn', { defaultValue: 'Pro trial expires in {{count}} days. Enter a license key to keep Pro features.', count: daysRemaining });
         urgency = 'warning';
       } else if (daysRemaining !== null) {

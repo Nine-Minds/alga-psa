@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-proeftydperk aktief — {{count}} dae oor.",
     "trialDaysRemaining_many": "Pro-proeftydperk aktief — {{count}} dae oor.",
     "trialExpiresIn_few": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
-    "trialExpiresIn_many": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou."
+    "trialExpiresIn_many": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
+    "trialWithWrongTenantLicense": "Pro-proeftydperk aktief tot {{date}}. Die gestoorde lisensie is vir ’n ander toestel uitgereik en neem nie daarna oor nie. Aktiveer die regte lisensie om Pro te behou."
   },
   "nav": {
     "dashboard": "Kontrolepaneel",
