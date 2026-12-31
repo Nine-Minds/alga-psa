@@ -7,7 +7,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
@@ -623,11 +622,23 @@ export function LoanersManager({
               onClientTypeFilterChange={setLoanClientType}
             />
           </FormField>
-          <div className="space-y-1">
-            <div className="flex items-center justify-between gap-toolbar">
-              <Label htmlFor="loaner-loan-contact">
-                {t('loaners.fields.contact', 'Contact (optional)')}
-              </Label>
+          <FormField label={t('loaners.fields.contact', 'Contact (optional)')}>
+            <div className="flex items-center gap-toolbar">
+              <ContactPicker
+                id="loaner-loan-contact"
+                contacts={loanContacts}
+                value={loanContactId}
+                onValueChange={(nextId) => setLoanContactId(nextId)}
+                clientId={loanClientId ?? undefined}
+                placeholder={
+                  !loanClientId
+                    ? t('loaners.fields.contactSelectClientFirst', 'Select a client first')
+                    : loanContactsLoading
+                      ? t('loaners.fields.contactLoading', 'Loading contacts…')
+                      : t('loaners.fields.contactPlaceholder', 'Optional — leave blank for client-level loan')
+                }
+                disabled={!loanClientId || loanContactsLoading}
+              />
               {loanContactId ? (
                 <Button
                   id="loaner-loan-contact-clear"
@@ -641,23 +652,7 @@ export function LoanersManager({
                 </Button>
               ) : null}
             </div>
-            <ContactPicker
-              id="loaner-loan-contact"
-              contacts={loanContacts}
-              value={loanContactId}
-              onValueChange={(nextId) => setLoanContactId(nextId)}
-              clientId={loanClientId ?? undefined}
-              label={t('loaners.fields.contact', 'Contact (optional)')}
-              placeholder={
-                !loanClientId
-                  ? t('loaners.fields.contactSelectClientFirst', 'Select a client first')
-                  : loanContactsLoading
-                    ? t('loaners.fields.contactLoading', 'Loading contacts…')
-                    : t('loaners.fields.contactPlaceholder', 'Optional — leave blank for client-level loan')
-              }
-              disabled={!loanClientId || loanContactsLoading}
-            />
-          </div>
+          </FormField>
           <FormField label={t('loaners.fields.dueDate', 'Due date')}>
             <DatePicker
               id="loaner-loan-due-at"

@@ -853,8 +853,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
               )}
             </FormSection>
 
-            <div>
-              <Label htmlFor="general-default-approver">{t('availabilitySettings.general.defaultApprover.label', { defaultValue: 'Approvers' })}</Label>
+            <FormField label={t('availabilitySettings.general.defaultApprover.label', { defaultValue: 'Approvers' })}>
               <p className="text-xs text-gray-600 mb-label">
                 {t('availabilitySettings.general.defaultApprover.help', { defaultValue: 'Company-wide approvers for appointment requests that require manual approval. Add multiple users and/or teams — everyone selected is notified and can approve. This can be overridden per technician in User hours settings.' })}
               </p>
@@ -869,7 +868,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 showSearch
                 placeholder={t('availabilitySettings.common.defaultApprover.placeholder', { defaultValue: 'Select approvers' })}
               />
-            </div>
+            </FormField>
 
             <FormRow>
               <FormField label={t('availabilitySettings.general.advanceBookingDays.label', { defaultValue: 'Default advance booking (days)' })}>
@@ -1010,8 +1009,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       />
                     </FormField>
                   </div>
-                  <div>
-                    <Label htmlFor="user-default-approver">{t('availabilitySettings.userHours.appointmentSettings.defaultApprover.label', { defaultValue: 'Approvers' })}</Label>
+                  <FormField label={t('availabilitySettings.userHours.appointmentSettings.defaultApprover.label', { defaultValue: 'Approvers' })}>
                     <p className="text-xs text-gray-600 mb-label">{t('availabilitySettings.userHours.appointmentSettings.defaultApprover.help', { defaultValue: 'Who should review and approve appointment requests for this technician that require manual approval. Add multiple users and/or teams. Leave empty to use the company-wide approvers.' })}</p>
                     <MultiUserAndTeamPicker
                       id="user-default-approver"
@@ -1024,7 +1022,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       showSearch
                       placeholder={t('availabilitySettings.common.defaultApprover.placeholder', { defaultValue: 'Select approvers' })}
                     />
-                  </div>
+                  </FormField>
                   <div className="flex items-center space-x-toolbar">
                     <Switch
                       id="user-allow-client-preference"
@@ -1348,15 +1346,14 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
               <div>
                 <p className="text-lg font-semibold mb-head">{t('availabilitySettings.exceptions.form.title', { defaultValue: 'Add exception' })}</p>
                 <div className="space-y-field">
-                  <div>
-                    <Label>{t('availabilitySettings.exceptions.form.date.label', { defaultValue: 'Select date' })}</Label>
+                  <FormField label={t('availabilitySettings.exceptions.form.date.label', { defaultValue: 'Select date' })}>
                     <Calendar
                       mode="single"
                       selected={selectedDate}
                       onSelect={setSelectedDate}
                       className="rounded-md border"
                     />
-                  </div>
+                  </FormField>
 
                   <FormField label={t('availabilitySettings.exceptions.form.user.label', { defaultValue: 'User (optional - leave empty for company-wide)' })}>
                     <SearchableSelect

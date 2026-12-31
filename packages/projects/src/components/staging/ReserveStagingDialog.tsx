@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dia
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
@@ -263,8 +262,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
         )}
 
         {serialized && canReadInventory && units.length > 0 && (
-          <div className="space-y-2">
-            <Label>{st('units', 'Units (optional: leave empty to take the oldest)')}</Label>
+          <FormField label={st('units', 'Units (optional: leave empty to take the oldest)')}>
             <div className="max-h-40 overflow-y-auto rounded border p-2 space-y-fact">
               {units.map((unit) => (
                 <FormField key={unit.unit_id} layout="inline" label={unit.location_name ? `${unit.serial_number} (${unit.location_name})` : unit.serial_number}>
@@ -281,7 +279,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
                 </FormField>
               ))}
             </div>
-          </div>
+          </FormField>
         )}
         {serialized && !canReadInventory && (
           <p className="text-xs text-muted-foreground">{st('noUnitPicker', 'You cannot see stock units, so the oldest units are taken.')}</p>

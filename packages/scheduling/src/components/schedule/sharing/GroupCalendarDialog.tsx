@@ -8,7 +8,6 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Label } from '@alga-psa/ui/components/Label';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -227,8 +226,7 @@ isEditing && canManage && (
               disabled={!canManage || isSaving}
             />
           </FormField>
-          <div>
-            <Label>{t('groupCalendars.fields.members', { defaultValue: 'Members' })}</Label>
+          <FormField label={t('groupCalendars.fields.members', { defaultValue: 'Members' })}>
             {!isEditing && (
               <p className="mb-label text-xs text-[rgb(var(--color-text-500))]">
                 {t('groupCalendars.fields.creatorNote', {
@@ -251,7 +249,7 @@ isEditing && canManage && (
                 disabled={!canManage || isSaving}
               />
             )}
-          </div>
+          </FormField>
         </Form>
       </DialogContent>
     </Dialog>

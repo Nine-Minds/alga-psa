@@ -890,8 +890,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
               options={serviceTypes.map((type) => ({ value: type.id, label: type.name }))}
             />
             </FormField>
-            <div>
-              <label className="mb-label block text-sm font-medium">{t('kits.fields.unit', { defaultValue: 'Unit' })}</label>
+            <FormField label={t('kits.fields.unit', { defaultValue: 'Unit' })}>
               <UnitOfMeasureInput
                 id="kit-create-unit-of-measure"
                 value={{ code: createDraft.unit_code, label: createDraft.unit_of_measure }}
@@ -900,7 +899,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                 loadCustomUnits={listKitTenantUnits}
                 registerCustomUnit={registerKitTenantUnit}
               />
-            </div>
+            </FormField>
             <FormField label={t('kits.pricing.currency', { defaultValue: 'Currency' })}>
               <Input
               id="kit-create-currency"

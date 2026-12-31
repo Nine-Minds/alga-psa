@@ -8,7 +8,6 @@ import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { IconPicker, getIconComponent } from '@alga-psa/ui/components/IconPicker';
 import { createInteractionType, updateInteractionType, getAllInteractionTypes } from '@alga-psa/clients/actions/interactionTypeActions';
@@ -183,16 +182,13 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
         </FormField>
 
         {/* Icon Selection */}
-        <div className="space-y-label">
-          <Label className="text-sm font-medium">
-            {t('interactions.quickAdd.fields.icon.label')}
-          </Label>
+        <FormField label={t('interactions.quickAdd.fields.icon.label')}>
           <IconPicker
             value={selectedIcon}
             onValueChange={setSelectedIcon}
             disabled={isLoading}
           />
-        </div>
+        </FormField>
 
         {/* Preview */}
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-tile">

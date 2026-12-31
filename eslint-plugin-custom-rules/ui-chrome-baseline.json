@@ -35,10 +35,8 @@
     "ui-page-spacing": 6
   },
   "ee/packages/workflows/src/components/automation-hub/CreateWorkflowDialog.tsx": {
-    "ui-error-text": 1,
     "ui-overlay-spacing": 2,
-    "ui-raw-button": 1,
-    "ui-raw-label": 1
+    "ui-raw-button": 1
   },
   "ee/packages/workflows/src/components/automation-hub/EventsCatalogV2.tsx": {
     "ui-create-button": 2,
@@ -64,7 +62,7 @@
     "ui-overlay-spacing": 8,
     "ui-page-spacing": 4,
     "ui-raw-button": 1,
-    "ui-raw-label": 5,
+    "ui-raw-label": 4,
     "ui-required-mark": 5
   },
   "ee/packages/workflows/src/components/workflow/ActionButton.tsx": {
@@ -706,7 +704,7 @@
     "ui-overlay-spacing": 10,
     "ui-page-spacing": 16,
     "ui-raw-button": 4,
-    "ui-raw-label": 2,
+    "ui-raw-label": 1,
     "ui-required-mark": 1
   },
   "ee/server/src/components/workflow-designer/WorkflowRunList.tsx": {
@@ -886,7 +884,7 @@
     "ui-raw-button": 2
   },
   "packages/assets/src/components/audits/StartAuditDialog.tsx": {
-    "ui-overlay-spacing": 3
+    "ui-overlay-spacing": 2
   },
   "packages/assets/src/components/checkouts/AssetCheckoutsPanel.tsx": {
     "ui-page-spacing": 19,
@@ -2230,10 +2228,6 @@
   "packages/clients/src/components/clients/contact-groups/ContactGroupDeleteDialog.tsx": {
     "ui-page-spacing": 4
   },
-  "packages/clients/src/components/clients/contact-groups/ContactGroupFormDialog.tsx": {
-    "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 1
-  },
   "packages/clients/src/components/clients/contact-groups/ContactGroupMembersEditor.tsx": {
     "ui-page-spacing": 1
   },
@@ -2630,7 +2624,7 @@
   },
   "packages/integrations/src/components/settings/integrations/RmmAlertAutomationSettings.tsx": {
     "ui-error-text": 1,
-    "ui-overlay-spacing": 4,
+    "ui-overlay-spacing": 3,
     "ui-page-spacing": 1,
     "ui-settings-spacing": 17
   },
@@ -2724,11 +2718,10 @@
   },
   "packages/inventory/src/components/KitManager.tsx": {
     "ui-list-spacing": 8,
-    "ui-raw-button": 1,
-    "ui-raw-label": 1
+    "ui-raw-button": 1
   },
   "packages/inventory/src/components/LoanersManager.tsx": {
-    "ui-list-spacing": 2,
+    "ui-list-spacing": 1,
     "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/PoLandedCostDialog.tsx": {
@@ -2804,8 +2797,7 @@
     "ui-page-spacing": 5
   },
   "packages/inventory/src/components/rma/NewWarrantyClaimDialog.tsx": {
-    "ui-error-text": 1,
-    "ui-raw-label": 1
+    "ui-error-text": 1
   },
   "packages/inventory/src/components/rma/RmaWarrantyPanel.tsx": {
     "ui-page-spacing": 2
@@ -3157,8 +3149,7 @@
   },
   "packages/projects/src/components/PrefillFromTicketDialog.tsx": {
     "ui-overlay-spacing": 18,
-    "ui-raw-button": 6,
-    "ui-raw-label": 2
+    "ui-raw-button": 6
   },
   "packages/projects/src/components/ProjectDetail.tsx": {
     "ui-page-spacing": 8,
@@ -3257,8 +3248,7 @@
   "packages/projects/src/components/TaskTicketLinks.tsx": {
     "ui-overlay-spacing": 19,
     "ui-page-spacing": 8,
-    "ui-raw-button": 6,
-    "ui-raw-label": 2
+    "ui-raw-button": 6
   },
   "packages/projects/src/components/TaskTypeSelector.tsx": {
     "ui-page-spacing": 1
@@ -3294,7 +3284,7 @@
   },
   "packages/projects/src/components/project-templates/TemplateTaskForm.tsx": {
     "ui-error-text": 1,
-    "ui-overlay-spacing": 8,
+    "ui-overlay-spacing": 7,
     "ui-raw-button": 1
   },
   "packages/projects/src/components/project-templates/TemplateTaskListView.tsx": {
@@ -3333,7 +3323,7 @@
     "ui-record-spacing": 33
   },
   "packages/projects/src/components/staging/ReserveStagingDialog.tsx": {
-    "ui-overlay-spacing": 2
+    "ui-overlay-spacing": 1
   },
   "packages/projects/src/components/staging/StagingBulkPrintDialog.tsx": {
     "ui-dialog-footer": 1,
@@ -3362,7 +3352,7 @@
   "packages/reference-data/src/components/settings/PrioritySettings.tsx": {
     "ui-overlay-spacing": 3,
     "ui-page-spacing": 5,
-    "ui-raw-label": 3,
+    "ui-raw-label": 1,
     "ui-settings-spacing": 1
   },
   "packages/reporting/src/components/deferred-revenue/DeferredRevenueReport.tsx": {
@@ -4372,7 +4362,6 @@
     "ui-page-spacing": 5
   },
   "server/src/components/settings/billing/PriceBooksTab.tsx": {
-    "ui-dialog-footer": 1,
     "ui-dialog-heading": 2,
     "ui-overlay-spacing": 1,
     "ui-page-spacing": 2

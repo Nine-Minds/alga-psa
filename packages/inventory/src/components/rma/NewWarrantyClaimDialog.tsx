@@ -127,10 +127,7 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
       }
     >
       <Form id="new-warranty-claim-dialog-form" onSubmit={() => void save()}>
-        <div>
-          <label htmlFor="rma-new-claim-search" className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('rma.warranty.claim.search', 'Find equipment')}
-          </label>
+        <FormField label={t('rma.warranty.claim.search', 'Find equipment')}>
           <SearchInput
             id="rma-new-claim-search"
             placeholder={t('rma.warranty.claim.searchPlaceholder', 'Name, tag or serial number')}
@@ -139,7 +136,7 @@ export function NewWarrantyClaimDialog({ isOpen, onClose, vendors, initialAssetI
             onClear={() => setSearch('')}
             className="w-full text-sm"
           />
-        </div>
+        </FormField>
         <FormField label={t('rma.warranty.claim.asset', 'Equipment')} required error={String((assetId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
           <CustomSelect
           id="rma-new-claim-asset"

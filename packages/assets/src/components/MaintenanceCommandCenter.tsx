@@ -14,7 +14,6 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
@@ -188,11 +187,10 @@ function NewMaintenancePlanAssetDialog({ isOpen, onClose, onSelect }: { isOpen: 
   >
     <DialogContent>
       <div className="space-y-field">
-        <div>
-          <Label htmlFor="maintenance-plan-asset-search">{t('maintenanceCommandCenter.fields.asset', { defaultValue: 'Asset' })}</Label>
+        <FormField label={t('maintenanceCommandCenter.fields.asset', { defaultValue: 'Asset' })}>
           <SearchInput id="maintenance-plan-asset-search" value={search} onChange={(event) => setSearch(event.target.value)}
             onClear={() => setSearch('')} placeholder={t('maintenanceCommandCenter.assetPicker.searchPlaceholder', { defaultValue: 'Search by name, tag, or serial number' })} className="mt-label w-full text-sm" autoFocus />
-        </div>
+        </FormField>
         <div className="overflow-hidden rounded-md border border-[rgb(var(--color-border-200))]">
           {isLoading ? <div className="p-card text-sm text-[rgb(var(--color-text-500))]">{t('maintenanceCommandCenter.assetPicker.loading', { defaultValue: 'Loading assets…' })}</div>
             : error ? <div className="p-card text-sm text-[rgb(var(--badge-error-text))]">{error}</div>

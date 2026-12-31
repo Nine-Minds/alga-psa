@@ -1184,10 +1184,7 @@ export default function WorkflowScheduleDialog({
                 ]}
               />
               </FormField>
-              <div className="space-y-label">
-                <label className="text-sm font-medium text-[rgb(var(--color-text-800))]">
-                  {t('schedules.dialog.fields.enabled', { defaultValue: 'Enabled' })}
-                </label>
+              <FormField label={t('schedules.dialog.fields.enabled', { defaultValue: 'Enabled' })}>
                 <div className="flex h-control items-center gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] px-3">
                   <Switch checked={enabled} onCheckedChange={setEnabled} />
                   <span className="text-sm text-[rgb(var(--color-text-600))]">
@@ -1200,7 +1197,7 @@ export default function WorkflowScheduleDialog({
                       })}
                   </span>
                 </div>
-              </div>
+              </FormField>
             </div>
 
             {triggerType === 'schedule' ? (

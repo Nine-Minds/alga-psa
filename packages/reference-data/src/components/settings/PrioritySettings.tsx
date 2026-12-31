@@ -475,10 +475,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                 />
               </FormField>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('ticketing.priorities.fields.orderNumber.label')}
-                </label>
+              <FormField label={t('ticketing.priorities.fields.orderNumber.label')}>
                 <PriorityOrderField
                   initial={editingPriority?.order_number || (() => {
                     // Suggest next available order number
@@ -508,12 +505,9 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                     return t('ticketing.priorities.fields.orderNumber.noneUsed');
                   })()}
                 </p>
-              </div>
+              </FormField>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('ticketing.priorities.fields.color.label')}
-                </label>
+              <FormField label={t('ticketing.priorities.fields.color.label')}>
                 <div className="flex items-center gap-toolbar">
                   <div
                     className="w-10 h-10 rounded border border-gray-300"
@@ -544,7 +538,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                   />
                   <span className="text-sm text-gray-600">{priorityColor}</span>
                 </div>
-              </div>
+              </FormField>
             </div>
           </Form>
         </DialogContent>

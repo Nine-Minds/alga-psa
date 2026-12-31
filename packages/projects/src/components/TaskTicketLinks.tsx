@@ -811,10 +811,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                             size="sm"
                           />
                         </FormField>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-label">
-                            {linkT('boardLabel', 'Board')}
-                          </label>
+                        <FormField label={linkT('boardLabel', 'Board')}>
                           <BoardPicker
                             id='board-picker'
                             boards={boards}
@@ -823,7 +820,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                             filterState={boardFilterState}
                             onFilterStateChange={setBoardFilterState}
                           />
-                        </div>
+                        </FormField>
                       </div>
 
                       <div className="space-y-field">
@@ -932,22 +929,17 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                     </FormField>
 
                     {/* Tickets Dropdown */}
-                    <div className="mt-field">
-                      <label className="block text-sm font-medium text-gray-700 mb-label">
-                        {linkT('selectTicket', 'Select ticket')}
-                      </label>
-                      <FormField label={t('taskTicketLinks.title')} required error={!selectedTicketId ? t('common:form.missing.selectOption') : null}>
-              <TicketSelect
-                        value={selectedTicketId}
-                        onValueChange={setSelectedTicketId}
-                        options={filteredTicketOptions}
-                        placeholder={linkT('selectTicketPlaceholder', 'Select a ticket')}
-                        className="w-full"
-                        searchValue={searchTerm}
-                        onSearchChange={setSearchTerm}
-                      />
-            </FormField>
-                    </div>
+                    <FormField label={linkT('selectTicket', 'Select ticket')} required error={!selectedTicketId ? t('common:form.missing.selectOption') : null}>
+            <TicketSelect
+                      value={selectedTicketId}
+                      onValueChange={setSelectedTicketId}
+                      options={filteredTicketOptions}
+                      placeholder={linkT('selectTicketPlaceholder', 'Select a ticket')}
+                      className="w-full"
+                      searchValue={searchTerm}
+                      onSearchChange={setSearchTerm}
+                    />
+          </FormField>
 
                 </div>
               </div>

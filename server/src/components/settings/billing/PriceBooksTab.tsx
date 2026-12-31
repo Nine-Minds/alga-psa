@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import toast from 'react-hot-toast';
@@ -9,7 +11,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -148,11 +150,34 @@ export default function PriceBooksTab({
     setReactivate({ ...reactivate, date, preview: null });
     await refreshPreviewFor(reactivate.book, date);
   };
+  const [reactivating, setReactivating] = React.useState(false);
+  const previewReady = reactivate?.preview && !reactivatePending
+    && reactivatePreviewKey === `${reactivate.book.price_book_id}|${iso(reactivate.date)}`
+    && !reactivate.preview.conflicts?.length;
+  const closeReactivate = () => {
+    reactivateRequestId.current += 1;
+    setReactivatePending(false);
+    setReactivatePreviewKey(null);
+    setReactivate(null);
+  };
+
   const confirmReactivate = async () => {
-    if (!reactivate || !reactivate.preview || reactivatePreviewKey !== `${reactivate.book.price_book_id}|${iso(reactivate.date)}` || reactivatePending) return;
-    const result = await makePriceBookActiveAgainAction(reactivate.book.price_book_id, { name: reactivate.name, effectiveDate: iso(reactivate.date), previewToken: reactivate.preview.previewToken });
-    if ('priceBookId' in result) { toast.success(t('priceBooks.toast.reactivated', { defaultValue: 'Price book created.' })); setReactivate(null); await load(); }
-    else handleError(result);
+    if (!previewReady || !reactivate?.preview || reactivating) return;
+    setReactivating(true);
+    try {
+      const result = await makePriceBookActiveAgainAction(reactivate.book.price_book_id, {
+        name: reactivate.name,
+        effectiveDate: iso(reactivate.date),
+        previewToken: reactivate.preview.previewToken,
+      });
+      if ('priceBookId' in result) {
+        toast.success(t('priceBooks.toast.reactivated', { defaultValue: 'Price book created.' }));
+        closeReactivate();
+        await load();
+      } else handleError(result);
+    } finally {
+      setReactivating(false);
+    }
   };
 
   const runConfirmed = async () => {
@@ -225,14 +250,40 @@ export default function PriceBooksTab({
         confirmLabel={confirm?.kind === 'withdraw' ? t('priceBooks.actions.withdraw', { defaultValue: 'Withdraw' }) : t('priceBooks.actions.discard', { defaultValue: 'Discard' })}
       />
 
-      <Dialog id="price-book-reactivate-dialog" isOpen={reactivate !== null} onClose={() => { reactivateRequestId.current += 1; setReactivatePending(false); setReactivatePreviewKey(null); setReactivate(null); }} title={t('priceBooks.reactivate.title', { defaultValue: 'Make price book active again' })}>
+      <Dialog
+        id="price-book-reactivate-dialog"
+        isOpen={reactivate !== null}
+        onClose={closeReactivate}
+        title={t('priceBooks.reactivate.title', { defaultValue: 'Make price book active again' })}
+        footer={
+          <FormActions
+            id="price-book-reactivate-actions"
+            mode="create"
+            form="price-book-reactivate-form"
+            cancelId="price-book-reactivate-cancel"
+            saveId="price-book-reactivate-confirm"
+            onCancel={closeReactivate}
+            isSaving={reactivating}
+          />
+        }
+      >
         {reactivate && (
-          <div className="space-y-field">
+          <Form id="price-book-reactivate-form" onSubmit={confirmReactivate}>
             <p className="text-sm text-muted-foreground">{t('priceBooks.reactivate.help', { defaultValue: 'This creates a new price book with the rates of "{{name}}". The original is not changed.', name: reactivate.book.name })}</p>
-            <FormField label={t('priceBooks.reactivate.name', { defaultValue: 'New price book name' })}>
+            <FormField
+              label={t('priceBooks.reactivate.name', { defaultValue: 'New price book name' })}
+              required
+              error={reactivate.name.trim() ? null : t('common:form.missing.enterName')}
+            >
               <Input id="price-book-reactivate-name" value={reactivate.name} onChange={(event) => setReactivate({ ...reactivate, name: event.target.value })} />
             </FormField>
-            <FormField label={t('priceBooks.reactivate.date', { defaultValue: 'Effective date' })}>
+            <FormField
+              label={t('priceBooks.reactivate.date', { defaultValue: 'Effective date' })}
+              error={previewReady ? null : reactivatePending
+                ? t('priceBooks.reactivate.previewPending', { defaultValue: 'Updating impact preview…' })
+                : reactivate.preview?.conflicts?.map((conflict) => conflict.message).join(' ')
+                  || t('priceBooks.reactivate.previewFailed', { defaultValue: 'Impact preview is unavailable. Change the date to try again.' })}
+            >
               <DatePicker id="price-book-reactivate-date" value={reactivate.date} onChange={(date) => void refreshReactivatePreview(date)} minDate={new Date()} />
             </FormField>
             {reactivatePending && <p id="price-book-reactivate-preview-pending" className="text-sm text-muted-foreground">{t('priceBooks.reactivate.previewPending', { defaultValue: 'Updating impact preview…' })}</p>}
@@ -263,11 +314,7 @@ export default function PriceBooksTab({
                 ))}
               </div>
             )}
-            <DialogFooter>
-              <Button id="price-book-reactivate-cancel" variant="outline" onClick={() => setReactivate(null)}>{t('priceBooks.import.cancel', { defaultValue: 'Cancel' })}</Button>
-              <Button id="price-book-reactivate-confirm" onClick={confirmReactivate} disabled={!reactivate.name.trim() || reactivatePending || !reactivate.preview || (reactivate.preview.conflicts?.length ?? 0) > 0 || reactivatePreviewKey !== `${reactivate.book.price_book_id}|${iso(reactivate.date)}`}>{t('priceBooks.reactivate.confirm', { defaultValue: 'Create price book' })}</Button>
-            </DialogFooter>
-          </div>
+          </Form>
         )}
       </Dialog>
     </SettingsSection>

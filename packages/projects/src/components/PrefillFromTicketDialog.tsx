@@ -329,10 +329,7 @@ export default function PrefillFromTicketDialog({
                   size="sm"
                 />
               </FormField>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('taskTicketLinks.boardLabel', 'Board')}
-                </label>
+              <FormField label={t('taskTicketLinks.boardLabel', 'Board')}>
                 <BoardPicker
                   id="prefill-board-picker"
                   boards={boards}
@@ -344,7 +341,7 @@ export default function PrefillFromTicketDialog({
                   filterState={boardFilterState}
                   onFilterStateChange={setBoardFilterState}
                 />
-              </div>
+              </FormField>
             </div>
 
             <div className="space-y-field">
@@ -439,20 +436,15 @@ export default function PrefillFromTicketDialog({
           )}
 
           {/* Ticket Select */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-label">
-              {t('dialogs.prefillFromTicket.selectTicket', 'Select ticket')}
-            </label>
-            <FormField label={t('taskTicketLinks.title')} required error={!selectedTicketId ? t('common:form.missing.selectOption') : null}>
-              <TicketSelect
-              options={filteredOptions}
-              value={selectedTicketId}
-              onValueChange={setSelectedTicketId}
-              searchValue={searchValue}
-              onSearchChange={setSearchValue}
-            />
-            </FormField>
-          </div>
+          <FormField label={t('dialogs.prefillFromTicket.selectTicket', 'Select ticket')} required error={!selectedTicketId ? t('common:form.missing.selectOption') : null}>
+            <TicketSelect
+            options={filteredOptions}
+            value={selectedTicketId}
+            onValueChange={setSelectedTicketId}
+            searchValue={searchValue}
+            onSearchChange={setSearchValue}
+          />
+          </FormField>
 
           <FormField layout="inline" label={t('dialogs.prefillFromTicket.linkTicketLabel', 'Link this ticket to the task')}>
             <Checkbox

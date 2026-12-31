@@ -2109,10 +2109,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-              <div>
-                <label htmlFor="run-dialog-event-search" className="mb-label block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                  {t('runDialog.eventCatalog.searchLabel', { defaultValue: 'Search events' })}
-                </label>
+              <FormField label={t('runDialog.eventCatalog.searchLabel', { defaultValue: 'Search events' })}>
                 <SearchInput
                   id="run-dialog-event-search"
                   value={eventSearch}
@@ -2123,7 +2120,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   })}
                   className="w-full text-sm"
                 />
-              </div>
+              </FormField>
               <FormField label={t('runDialog.eventCatalog.eventTypeLabel', { defaultValue: 'Event type' })}>
                 <CustomSelect
                 id="run-dialog-event-type"

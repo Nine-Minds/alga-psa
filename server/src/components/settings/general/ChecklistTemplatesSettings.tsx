@@ -828,8 +828,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
               />
             </FormField>
 
-            <div>
-              <Label htmlFor="checklist-template-client">{t('ticketing.checklistTemplates.fields.availableTo.label')}</Label>
+            <FormField label={t('ticketing.checklistTemplates.fields.availableTo.label')} help={t('ticketing.checklistTemplates.fields.availableTo.help')}>
               <div className="flex items-center gap-toolbar">
                 <ClientPicker
                   id="checklist-template-client"
@@ -851,10 +850,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                   </Button>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-help">
-                {t('ticketing.checklistTemplates.fields.availableTo.help')}
-              </p>
-            </div>
+            </FormField>
 
             {!editingTemplate && (
               <p className="text-xs text-muted-foreground">

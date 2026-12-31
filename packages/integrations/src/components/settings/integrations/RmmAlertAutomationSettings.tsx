@@ -22,7 +22,6 @@ import {
   dateTimeFromString,
   dateTimeToString,
 } from "@alga-psa/ui/lib/dateInput";
-import { Label } from "@alga-psa/ui/components/Label";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { ClientPicker } from "@alga-psa/ui/components/ClientPicker";
 import { Switch } from "@alga-psa/ui/components/Switch";
@@ -663,10 +662,7 @@ function RuleEditorDialog({
               </div>
 
               {formOptions?.users?.length ? (
-                <div className="space-y-1">
-                  <Label>
-                    {t("integrations.rmm.alertAutomation.rules.notifyUsers")}
-                  </Label>
+                <FormField label={t("integrations.rmm.alertAutomation.rules.notifyUsers")}>
                   <div className="max-h-28 overflow-y-auto space-y-fact rounded border p-2">
                     {formOptions.users.map((u) => (
                       <FormField key={u.user_id} layout="inline" label={
@@ -683,7 +679,7 @@ function RuleEditorDialog({
                       </FormField>
                     ))}
                   </div>
-                </div>
+                </FormField>
               ) : null}
             </div>
           )}

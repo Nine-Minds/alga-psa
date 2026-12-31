@@ -32,7 +32,6 @@ export default function CreateWorkflowDialog({
   const { t } = useTranslation('msp/workflows');
   const [workflowName, setWorkflowName] = useState('');
   const [selectedType, setSelectedType] = useState<WorkflowTriggerType>('manual');
-  const [nameError, setNameError] = useState<string | null>(null);
 
   const TRIGGER_OPTIONS: TriggerTypeOption[] = [
     {
@@ -61,16 +60,14 @@ export default function CreateWorkflowDialog({
     }
   ];
 
+  const trimmedName = workflowName.trim();
+  const nameError = !trimmedName
+    ? t('automation.createWorkflow.validation.nameRequired', { defaultValue: 'Workflow name is required' })
+    : trimmedName.length < 3
+      ? t('automation.createWorkflow.validation.nameTooShort', { defaultValue: 'Name must be at least 3 characters' })
+      : null;
+
   const handleCreate = () => {
-    const trimmedName = workflowName.trim();
-    if (!trimmedName) {
-      setNameError(t('automation.createWorkflow.validation.nameRequired', { defaultValue: 'Workflow name is required' }));
-      return;
-    }
-    if (trimmedName.length < 3) {
-      setNameError(t('automation.createWorkflow.validation.nameTooShort', { defaultValue: 'Name must be at least 3 characters' }));
-      return;
-    }
     onCreate(trimmedName, selectedType);
     handleClose();
   };
@@ -78,13 +75,7 @@ export default function CreateWorkflowDialog({
   const handleClose = () => {
     setWorkflowName('');
     setSelectedType('manual');
-    setNameError(null);
     onClose();
-  };
-
-  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setWorkflowName(e.target.value);
-    if (nameError) setNameError(null);
   };
 
   const footer = (
@@ -107,28 +98,23 @@ export default function CreateWorkflowDialog({
       draggable={false}
       footer={footer}
     >
-      <Form id="create-workflow-dialog-form" onSubmit={() => void (handleCreate)()}>
-        {/* Workflow Name */}
-        <div>
-          <FormField label={t('automation.createWorkflow.fields.name', { defaultValue: 'Workflow name' })}>
-            <Input
+      <Form id="create-workflow-dialog-form" onSubmit={handleCreate}>
+        <FormField
+          label={t('automation.createWorkflow.fields.name', { defaultValue: 'Workflow name' })}
+          required
+          error={nameError}
+        >
+          <Input
             id="new-workflow-name"
             value={workflowName}
-            onChange={handleNameChange}
+            onChange={(event) => setWorkflowName(event.target.value)}
             placeholder={t('automation.createWorkflow.fields.namePlaceholder', { defaultValue: 'e.g., Send welcome email' })}
             autoFocus
           />
-          </FormField>
-          {nameError && (
-            <p className="mt-help text-sm text-destructive">{nameError}</p>
-          )}
-        </div>
+        </FormField>
 
         {/* Trigger Type Selection */}
-        <div>
-          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-            {t('automation.createWorkflow.fields.triggerType', { defaultValue: 'Trigger type' })}
-          </label>
+        <FormField label={t('automation.createWorkflow.fields.triggerType', { defaultValue: 'Trigger type' })}>
           <div className="space-y-2">
             {TRIGGER_OPTIONS.map((option) => (
               <button
@@ -175,7 +161,7 @@ export default function CreateWorkflowDialog({
               </button>
             ))}
           </div>
-        </div>
+        </FormField>
       </Form>
 
     </Dialog>

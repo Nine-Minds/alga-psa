@@ -10,7 +10,6 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { startAssetAudit } from '../../actions/assetAuditActions';
@@ -207,8 +206,9 @@ export function StartAuditDialog({
             />
           </FormField>
 
-          <div className="space-y-1.5">
-            <Label>{t('assetAudits.start.statuses', { defaultValue: 'Asset statuses in scope' })}</Label>
+          <FormField label={t('assetAudits.start.statuses', { defaultValue: 'Asset statuses in scope' })} help={t('assetAudits.start.statusesHint', {
+                defaultValue: 'No status selected audits every status.',
+              })}>
             <div
               id={`${id}-statuses`}
               className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
@@ -229,12 +229,7 @@ export function StartAuditDialog({
                 ))
               )}
             </div>
-            <p className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('assetAudits.start.statusesHint', {
-                defaultValue: 'No status selected audits every status.',
-              })}
-            </p>
-          </div>
+          </FormField>
 
           <FormField label={t('assetAudits.start.notes', { defaultValue: 'Notes' })}>
             <TextArea

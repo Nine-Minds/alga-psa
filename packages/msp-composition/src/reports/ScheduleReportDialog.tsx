@@ -18,7 +18,6 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
@@ -408,8 +407,7 @@ export default function ScheduleReportDialog({
             onChange={() => setFilters((values) => ({ ...values, [field.id]: !values[field.id] }))} />
           </FormField>
         ) : (
-          <div key={field.id}>
-            <Label>{t(field.labelKey, { defaultValue: field.labelDefault })}</Label>
+          <FormField key={field.id} label={t(field.labelKey, { defaultValue: field.labelDefault })}>
             <div className="max-h-40 space-y-fact overflow-y-auto">
               {optionsWithSelection(field.id).map((option) => (
                 <FormField key={option.value} layout="inline" label={option.label}>
@@ -425,7 +423,7 @@ export default function ScheduleReportDialog({
                 </FormField>
               ))}
             </div>
-          </div>
+          </FormField>
         ))}
 
         {report.perClient ? (
@@ -478,8 +476,7 @@ export default function ScheduleReportDialog({
         </FormField>
 
         {contactsAllowed ? (
-          <div>
-            <Label>{t('scheduledReports.fields.contactRecipients', { defaultValue: 'Client contacts' })}</Label>
+          <FormField label={t('scheduledReports.fields.contactRecipients', { defaultValue: 'Client contacts' })}>
             <div
               id="reports-schedule-contacts"
               className="max-h-44 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
@@ -505,7 +502,7 @@ export default function ScheduleReportDialog({
                 ))
               )}
             </div>
-          </div>
+          </FormField>
         ) : (
           <p className="text-xs text-[rgb(var(--color-text-500))]">
             {t('scheduledReports.fields.contactsNotAllowed', {

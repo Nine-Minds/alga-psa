@@ -3,6 +3,9 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import commonDe from '../../../public/locales/de/common.json';
+import commonEn from '../../../public/locales/en/common.json';
+import commonFr from '../../../public/locales/fr/common.json';
 import de from '../../../public/locales/de/msp/billing-settings.json';
 import en from '../../../public/locales/en/msp/billing-settings.json';
 import es from '../../../public/locales/es/msp/billing-settings.json';
@@ -28,7 +31,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 function lookupTranslation(locale: keyof typeof ALL_LOCALES, key: string, options?: Record<string, unknown>): string {
-  const value = key.split('.').reduce<any>((cur, part) => cur?.[part], ALL_LOCALES[locale]);
+  const common = { de: commonDe, en: commonEn, fr: commonFr };
+  const messages = key.startsWith('common:') ? common[locale as keyof typeof common] : ALL_LOCALES[locale];
+  const value = key.replace(/^common:/, '').split('.').reduce<any>((cur, part) => cur?.[part], messages);
   if (typeof value !== 'string') {
     throw new Error(`Missing translation key "${key}" for locale "${locale}"`);
   }
@@ -38,7 +43,7 @@ function lookupTranslation(locale: keyof typeof ALL_LOCALES, key: string, option
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogFooter: ({ children }: any) => <div>{children}</div>,
-  Dialog: ({ isOpen, title, children }: any) => isOpen ? <div><h2>{title}</h2>{children}</div> : null,
+  Dialog: ({ isOpen, title, children, footer }: any) => isOpen ? <div><h2>{title}</h2>{children}{footer}</div> : null,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ variant: _v, ...props }: any) => <button {...props} />,
@@ -84,7 +89,10 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => lookupTranslation(mocks.locale, key, options) }),
+  useTranslation: (namespace: string) => ({
+    t: (key: string, options?: Record<string, unknown>) =>
+      lookupTranslation(mocks.locale, namespace === 'common' ? `common:${key}` : key, options),
+  }),
   useFormatters: () => ({ formatDate: (value: Date | string) => typeof value === 'string' ? value : value.toISOString().slice(0, 10) }),
 }));
 vi.mock('@alga-psa/ui/lib/currency/useCurrencyFormat', () => ({

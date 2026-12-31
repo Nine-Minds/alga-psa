@@ -988,16 +988,13 @@ export default function ProductMarketplacePanel({
                       onChange={(e) => setNewBillingTerm(e.target.value)}
                     />
                   </FormField>
-                  <div>
-                    <Label htmlFor="product-link-currency">
-                      {t('marketplace.product.linkDialog.currency', { defaultValue: 'Currency' })}
-                    </Label>
+                  <FormField label={t('marketplace.product.linkDialog.currency', { defaultValue: 'Currency' })}>
                     <CurrencyPicker
                       id="product-link-currency"
                       value={newOfferCurrency}
                       onValueChange={setNewOfferCurrency}
                     />
-                  </div>
+                  </FormField>
                 </div>
               </>
             )}
@@ -1055,16 +1052,13 @@ export default function ProductMarketplacePanel({
                   currencyCode={manualCurrency}
                 />
               </FormField>
-              <div>
-                <Label htmlFor="product-manual-cost-currency">
-                  {t('marketplace.product.manualCost.currency', { defaultValue: 'Currency' })}
-                </Label>
+              <FormField label={t('marketplace.product.manualCost.currency', { defaultValue: 'Currency' })}>
                 <CurrencyPicker
                   id="product-manual-cost-currency"
                   value={manualCurrency}
                   onValueChange={setManualCurrency}
                 />
-              </div>
+              </FormField>
             </div>
             <FormRow>
               <FormField label={t('marketplace.product.manualCost.unit', { defaultValue: 'Unit of measure' })} required error={String((manualUnit) ?? '').trim() ? null : t('common:form.missing.enterValue')}>

@@ -17,7 +17,6 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SettingsFact, SettingsFacts, SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -777,8 +776,7 @@ export function BusinessHoursSettings() {
 
           {/* Daily hours grid */}
           {!scheduleFormData.is_24x7 && (
-            <div className="space-y-label">
-              <Label>{t('sla.businessHours.dailyHours', { defaultValue: 'Daily hours' })}</Label>
+            <FormField label={t('sla.businessHours.dailyHours', { defaultValue: 'Daily hours' })}>
               <div className="border border-border rounded-lg overflow-hidden">
                 <div className="bg-muted px-3 py-2 grid gap-2 text-xs font-medium text-muted-foreground border-b" style={{ gridTemplateColumns: '80px 50px 1fr 1fr' }}>
                   <span>{t('sla.businessHours.columns.day', { defaultValue: 'Day' })}</span>
@@ -820,7 +818,7 @@ export function BusinessHoursSettings() {
                   </div>
                 ))}
               </div>
-            </div>
+            </FormField>
           )}
         </Form>
       </Dialog>

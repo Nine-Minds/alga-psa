@@ -10,7 +10,6 @@ import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -343,10 +342,9 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               </FormField>
 
               {recurrenceUnit === 'weeks' && (
-                <div>
-                  <Label>
-                    {t('createMaintenanceScheduleDialog.fields.onWeekdays', { defaultValue: 'On weekdays (optional)' })}
-                  </Label>
+                <FormField label={t('createMaintenanceScheduleDialog.fields.onWeekdays', { defaultValue: 'On weekdays (optional)' })} help={t('createMaintenanceScheduleDialog.hints.selectors', {
+                      defaultValue: 'Leave unselected to repeat from the completion date.'
+                    })}>
                   <div id="recurrence-weekdays" role="group" className="mt-label flex flex-wrap gap-toolbar">
                     {WEEKDAY_KEYS.map((key, day) => {
                       const selected = weekdays.includes(day);
@@ -365,12 +363,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
                       );
                     })}
                   </div>
-                  <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
-                    {t('createMaintenanceScheduleDialog.hints.selectors', {
-                      defaultValue: 'Leave unselected to repeat from the completion date.'
-                    })}
-                  </p>
-                </div>
+                </FormField>
               )}
 
               {recurrenceUnit === 'months' && (

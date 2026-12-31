@@ -4,7 +4,6 @@ import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -299,10 +298,7 @@ export function AccountingMappingDialog({
     <Dialog id={dialogId} isOpen={isOpen} onClose={onClose} title={dialogTitle} footer={footer}>
       <DialogContent className="sm:max-w-[520px]">
         <Form id={formId} onSubmit={handleSubmit}>
-          <div className="space-y-label">
-            <Label htmlFor={`${module.id}-alga-select`} className="text-sm font-medium text-foreground">
-              {module.labels.dialog.algaField}
-            </Label>
+          <FormField label={module.labels.dialog.algaField}>
             {AlgaPicker ? (
               <AlgaPicker
                 id={`${module.id}-alga-select`}
@@ -323,7 +319,7 @@ export function AccountingMappingDialog({
                 dropdownMode="overlay"
               />
             )}
-          </div>
+          </FormField>
 
           {targetConfig ? (
             <FormField label={targetConfig.label} required error={String((selectedKindId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
@@ -343,10 +339,7 @@ export function AccountingMappingDialog({
             </FormField>
           ) : null}
 
-          <div className="space-y-label">
-            <Label htmlFor={`${module.id}-external-select`} className="text-sm font-medium text-foreground">
-              {module.labels.dialog.externalField}
-            </Label>
+          <FormField label={module.labels.dialog.externalField}>
             {hasExternalOptions || targetConfig ? (
               // With a multi-catalog target config the picker is catalog-backed
               // only — no free-text fallback, so an arbitrary string, display
@@ -390,7 +383,7 @@ export function AccountingMappingDialog({
               </p>
             ) : null}
             {renderExternalFieldHelpText()}
-          </div>
+          </FormField>
 
           {metadataFields.map((field) => (
             <div key={field.key} className="space-y-label">

@@ -9,7 +9,6 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -156,9 +155,11 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
         </FormField>
 
         <section id="client-contact-groups-portal-section" className="space-y-field border-t border-[rgb(var(--color-border-200))] pt-field">
-          <h4 className="text-sm font-semibold">{t('clientDetails.contactGroups.portalSection')}</h4>
-          <div className="space-y-fact">
-            <FormField layout="inline" label={t('clientDetails.contactGroups.limitPortalLabel')}>
+          <FormField
+            layout="inline"
+            label={t('clientDetails.contactGroups.limitPortalLabel')}
+            help={t('clientDetails.contactGroups.limitPortalHelp')}
+          >
               <Switch
               id="client-contact-groups-limit-portal-switch"
               aria-label={t('clientDetails.contactGroups.limitPortalLabel')}
@@ -166,9 +167,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
               onCheckedChange={setLimitsPortal}
               disabled={isSaving}
             />
-            </FormField>
-            <p className="text-sm text-muted-foreground">{t('clientDetails.contactGroups.limitPortalHelp')}</p>
-          </div>
+          </FormField>
 
           {!limitsPortal && group?.limits_portal_visibility && memberCount > 0 && (
             <Alert id="client-contact-groups-limit-off-note" variant="warning">
@@ -178,8 +177,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
 
           {limitsPortal && (
             <>
-              <div className="space-y-2">
-                <Label>{t('clientDetails.contactGroups.boardsLabel')}</Label>
+              <FormField label={t('clientDetails.contactGroups.boardsLabel')}>
                 {selectableBoards.length > 0 ? (
                   <div className="space-y-fact rounded-lg border p-tile max-h-56 overflow-y-auto">
                     {selectableBoards.map((board) => (
@@ -204,7 +202,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
                     </AlertDescription>
                   </Alert>
                 )}
-              </div>
+              </FormField>
               {scopeFields.map((field) => (
                 <RadioGroup
                   key={field.scope}

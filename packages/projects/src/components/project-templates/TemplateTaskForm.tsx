@@ -22,7 +22,6 @@ import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
@@ -837,17 +836,14 @@ export function TemplateTaskForm({
 
             <div className="grid grid-cols-2 gap-field">
               {/* Task Type */}
-              <div>
-                <Label htmlFor="task-type" className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('templates.taskForm.taskTypeLabel', 'Task type')}
-                </Label>
+              <FormField label={t('templates.taskForm.taskTypeLabel', 'Task type')}>
                 <TaskTypeSelector
                   value={taskTypeKey}
                   taskTypes={taskTypes}
                   onChange={setTaskTypeKey}
                   disabled={isSubmitting}
                 />
-              </div>
+              </FormField>
 
               {/* Priority */}
               <FormField label={t('templates.taskForm.priorityLabel', 'Priority')}>
@@ -868,10 +864,7 @@ export function TemplateTaskForm({
 
             {/* Assigned To + Additional Agents */}
             <div className="grid grid-cols-2 gap-field">
-            <div>
-              <Label htmlFor="assigned-to" className="block text-sm font-medium text-gray-700 mb-label">
-                {t('templates.taskForm.primaryAgentLabel', 'Primary agent')}
-              </Label>
+            <FormField label={t('templates.taskForm.primaryAgentLabel', 'Primary agent')} help={t('templates.taskForm.assignedWhenApplied', 'This user will be assigned when the template is applied')}>
               <UserAndTeamPicker
                 id="assigned-to"
                 value={assignedTo}
@@ -923,16 +916,10 @@ export function TemplateTaskForm({
                   </div>
                 ) : null;
               })()}
-              <p className="text-xs text-gray-500 mt-1">
-                {t('templates.taskForm.assignedWhenApplied', 'This user will be assigned when the template is applied')}
-              </p>
-            </div>
+            </FormField>
 
             {/* Additional Agents */}
-            <div>
-              <Label className="block text-sm font-medium text-gray-700 mb-label">
-                {t('templates.taskForm.additionalAgentsLabel', 'Additional agents')}
-              </Label>
+            <FormField label={t('templates.taskForm.additionalAgentsLabel', 'Additional agents')} help={t('templates.taskForm.additionalAgentsHelp', 'Additional team members to assign to this task')}>
               <MultiUserAndTeamPicker
                 values={additionalAgents}
                 onValuesChange={(newValues) => {
@@ -964,10 +951,7 @@ export function TemplateTaskForm({
                 getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
                 getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
               />
-              <p className="text-xs text-gray-500 mt-help">
-                {t('templates.taskForm.additionalAgentsHelp', 'Additional team members to assign to this task')}
-              </p>
-            </div>
+            </FormField>
             </div>
 
             {/* Checklist Items - Same pattern as projects */}

@@ -16,7 +16,6 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -590,16 +589,13 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                 />
               </FormField>
 
-              <div>
-                <Label htmlFor="marketplace-policy-currency">
-                  {t('marketplace.policies.fields.currency', { defaultValue: 'Currency constraint' })}
-                </Label>
+              <FormField label={t('marketplace.policies.fields.currency', { defaultValue: 'Currency constraint' })}>
                 <CurrencyPicker
                   id="marketplace-policy-currency"
                   value={draft.currencyCode}
                   onValueChange={(value) => setDraft({ ...draft, currencyCode: value })}
                 />
-              </div>
+              </FormField>
             </div>
 
             {(draft.pricingMode === 'markup' || draft.pricingMode === 'target_margin') && (

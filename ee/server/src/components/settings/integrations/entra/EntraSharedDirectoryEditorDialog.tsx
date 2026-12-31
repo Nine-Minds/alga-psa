@@ -1174,10 +1174,7 @@ export function EntraSharedDirectoryEditorDialog({
                           />
                         </FormField>
 
-                        <div className="space-y-label">
-                          <Label htmlFor={`entra-shared-row-portal-role-${row.rowKey}`}>
-                            {t('integrations.entra.tenantMapping.columns.defaultRole')}
-                          </Label>
+                        <FormField label={t('integrations.entra.tenantMapping.columns.defaultRole')}>
                           {portalRoles.length > 0 ? (
                             <CustomSelect
                               id={`entra-shared-row-portal-role-${row.rowKey}`}
@@ -1208,7 +1205,7 @@ export function EntraSharedDirectoryEditorDialog({
                               size="sm"
                             />
                           )}
-                        </div>
+                        </FormField>
                       </div>
 
                       {row.clientPortalEntraProvisioningMode === 'workflow_managed' ? (
