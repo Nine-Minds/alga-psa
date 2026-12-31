@@ -90,6 +90,7 @@ export const CARRIED_AUDIT_OPERATIONS: readonly CarriedOperation[] = [
     accounting_mapping_deleted: { details: ['integration', 'alga_entity_type', 'alga_entity_id', 'external_entity_id', 'external_realm_id'] },
     accounting_default_realm_changed: { details: ['integration', 'realmId', 'adapterType'] },
     accounting_environment_changed: { details: ['integration', 'environment'] },
+    accounting_numbering_mode_changed: { details: ['integration', 'realmId', 'xeroAssigned', 'previouslyXeroAssigned'] },
     accounting_connected: { details: ['integration', 'realmId', 'connectionIds', 'connectionCount'] },
     accounting_disconnected: { details: ['integration', 'disconnectStatus'] },
   }),
