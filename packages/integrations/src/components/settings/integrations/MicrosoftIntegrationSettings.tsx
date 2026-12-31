@@ -1064,7 +1064,7 @@ export function MicrosoftIntegrationSettings({
                   ? t('integrations.microsoft.settings.platform.suppliedReadyDescriptionCalendar', { defaultValue: 'The Microsoft app supplied by AlgaPSA is approved. You can connect Outlook mailboxes and calendars with it.' })
                   : t('integrations.microsoft.settings.platform.readyDescription', { defaultValue: 'The Microsoft app is approved and ready for mailbox sign-in.' })}
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-block flex flex-wrap gap-toolbar">
                 <Button
                   id="microsoft-platform-connect-email"
                   type="button"
@@ -1088,13 +1088,13 @@ export function MicrosoftIntegrationSettings({
                     variant="outline"
                     onClick={() => void approvePendingEmailSetup()}
                   >
-                    <ExternalLink className="mr-2 h-4 w-4" />
+                    <ExternalLink className="mr-toolbar h-4 w-4" />
                     {t('integrations.microsoft.settings.platform.approveCalendarAction', { defaultValue: 'Approve calendar access' })}
                   </Button>
                 )}
               </div>
               {suppliedAppServesCalendar && (
-                <div className="mt-2 text-xs text-muted-foreground">
+                <div className="mt-help text-xs text-muted-foreground">
                   {t('integrations.microsoft.settings.platform.approveCalendarHint', { defaultValue: 'Use "Approve calendar access" if your Microsoft administrator approved this app before calendar was included.' })}
                 </div>
               )}

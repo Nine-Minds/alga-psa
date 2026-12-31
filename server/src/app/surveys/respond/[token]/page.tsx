@@ -18,6 +18,7 @@ import { SurveyFormResponse } from '@/components/surveys/SurveyFormResponse';
 import { preloadLocaleResources } from '@/lib/i18n/preloadLocaleResources';
 import { SURVEY_RESPOND_NAMESPACES } from '@/lib/surveys/surveyRespondPaths';
 import { resolveSurveyRespondRequest } from '@/lib/surveys/surveyRespondRequest';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 // Token-bearing, tenant-resolved-at-request-time page: never cache.
 export const dynamic = 'force-dynamic';
@@ -70,8 +71,8 @@ export default async function Page({ params, searchParams }: PageParams) {
     const { t } = await getServerTranslation();
 
     return (
-      <div className="min-h-screen bg-slate-50 py-12 px-4">
-        <Card className="mx-auto max-w-xl shadow-lg" id="survey-response-invalid-card">
+      <PublicPage width="message" align="top" className="bg-slate-50">
+        <Card className="shadow-lg" id="survey-response-invalid-card">
           <CardHeader>
             <CardTitle>{t('surveys.response.invalidTitle', 'Survey unavailable')}</CardTitle>
             <CardDescription>{t('surveys.response.invalidMessage', 'This feedback link is no longer valid or has already been used.')}</CardDescription>
@@ -82,7 +83,7 @@ export default async function Page({ params, searchParams }: PageParams) {
             </p>
           </CardContent>
         </Card>
-      </div>
+      </PublicPage>
     );
   }
 
@@ -120,7 +121,7 @@ export default async function Page({ params, searchParams }: PageParams) {
 
     return (
       <div
-        className="min-h-screen px-4 py-12"
+        className="min-h-screen p-page-edge"
         style={formPageStyle(resolved.settings?.appearance)}
       >
         <I18nProvider
@@ -142,7 +143,7 @@ export default async function Page({ params, searchParams }: PageParams) {
   // No published form yet (a template that predates the designer and has
   // never been published): the original card still answers the invitation.
   return (
-    <div className="min-h-screen bg-slate-50 py-12 px-4">
+    <PublicPage width="message" align="top" className="bg-slate-50">
       <I18nProvider
         initialLocale={locale}
         portal="client"
@@ -155,6 +156,6 @@ export default async function Page({ params, searchParams }: PageParams) {
           initialRating={initialRating ?? undefined}
         />
       </I18nProvider>
-    </div>
+    </PublicPage>
   );
 }

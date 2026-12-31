@@ -215,18 +215,18 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
             <DropdownMenuItem
               onClick={() => list.openRecord(`/msp/projects/templates/${row.template_id}`)}
             >
-              <Pencil className="mr-2 h-4 w-4" />
+              <Pencil className="mr-toolbar h-4 w-4" />
               {t('templates.list.edit', 'Edit')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => handleApply(row)}>
-              <Play className="mr-2 h-4 w-4" />
+              <Play className="mr-toolbar h-4 w-4" />
               {t('templates.list.applyTemplate', 'Apply template')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => setDeleteConfirmation({ templateId: row.template_id, templateName: row.template_name })}
               className="text-destructive"
             >
-              <Trash className="mr-2 h-4 w-4" />
+              <Trash className="mr-toolbar h-4 w-4" />
               {t('common:actions.delete', 'Delete')}
             </DropdownMenuItem>
           </DropdownMenuContent>

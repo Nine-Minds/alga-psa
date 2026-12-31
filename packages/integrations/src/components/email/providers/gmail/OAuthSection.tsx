@@ -49,13 +49,13 @@ export function OAuthSection({
         >
           {oauthStatus === 'authorizing' && (
             <>
-              <Clock className="h-4 w-4 mr-2 animate-spin" />
+              <Clock className="h-4 w-4 mr-toolbar animate-spin" />
               {labels.buttonAuthorizingText}
             </>
           )}
           {oauthStatus === 'success' && (
             <>
-              <CheckCircle className="h-4 w-4 mr-2" />
+              <CheckCircle className="h-4 w-4 mr-toolbar" />
               {labels.buttonSuccessText}
             </>
           )}

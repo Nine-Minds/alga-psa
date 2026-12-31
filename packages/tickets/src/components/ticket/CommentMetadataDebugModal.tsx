@@ -49,9 +49,9 @@ export function CommentMetadataDebugModal({
       draggable={false}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <section aria-label={t('debug.summary', 'Summary')}>
-            <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+            <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-title">
               {t('debug.summary', 'Summary')}
             </h3>
             {summaryRows.length === 0 ? (
@@ -59,7 +59,7 @@ export function CommentMetadataDebugModal({
                 {t('debug.noPrioritizedFields', 'No prioritized fields present.')}
               </p>
             ) : (
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+              <dl className="grid grid-cols-1 gap-x-field gap-y-1 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
                 {summaryRows.map((row) => (
                   <React.Fragment key={row.label}>
                     <dt className="text-[rgb(var(--color-text-500))] break-words">{row.label}</dt>
@@ -72,7 +72,7 @@ export function CommentMetadataDebugModal({
             )}
           </section>
           <section aria-label={t('debug.rawMetadata', 'Raw metadata')}>
-            <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center justify-between gap-toolbar mb-head">
               <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                 {t('debug.rawJson', 'Raw JSON')}
               </h3>
@@ -91,7 +91,7 @@ export function CommentMetadataDebugModal({
               </Button>
             </div>
             <pre
-              className="max-h-64 overflow-auto rounded-md border border-[rgb(var(--color-border-200))] bg-gray-50 p-3 text-xs font-mono whitespace-pre-wrap break-words dark:bg-[rgb(var(--color-border-100))]"
+              className="max-h-64 overflow-auto rounded-md border border-[rgb(var(--color-border-200))] bg-gray-50 p-tile text-xs font-mono whitespace-pre-wrap break-words dark:bg-[rgb(var(--color-border-100))]"
               tabIndex={0}
             >
               {jsonText}

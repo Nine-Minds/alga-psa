@@ -85,25 +85,25 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ onGenerateSucce
 
   return (
     <Card>
-      <div className="p-6">
-        <h2 className="text-lg font-semibold mb-4">
+      <div className="p-card">
+        <h2 className="text-lg font-semibold mb-title">
           {t('prepayment.titles.prepayment', { defaultValue: 'Generate prepayment invoice' })}
         </h2>
-        <p className="mb-4 text-sm text-muted-foreground">
+        <p className="mb-block text-sm text-muted-foreground">
           {t('prepayment.descriptions.prepayment', {
             defaultValue: 'Prepayment invoices create client credit for future value. They do not create recurring service periods; later recurring invoices keep their own service-period coverage.',
           })}
         </p>
 
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-field">
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
               {t('prepayment.fields.client', { defaultValue: 'Client' })}
             </label>
             <ClientPicker
@@ -121,7 +121,7 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ onGenerateSucce
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
               {t('prepayment.fields.amount', { defaultValue: 'Amount' })}
             </label>
             <CurrencyInput
@@ -134,7 +134,7 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ onGenerateSucce
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
               {t('prepayment.fields.descriptionOptional', { defaultValue: 'Description (optional)' })}
             </label>
             <Input

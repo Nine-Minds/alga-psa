@@ -522,6 +522,7 @@
       "importExport": "Invoer/uitvoer",
       "email": "E-pos",
       "integrations": "Integrasies",
+      "mcpServer": "MCP-bediener",
       "extensions": "Uitbreidings",
       "experimentalFeatures": "Eksperimentele funksies",
       "profile": "Profiel",

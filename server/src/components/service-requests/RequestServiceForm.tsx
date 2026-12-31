@@ -218,7 +218,7 @@ export function RequestServiceForm({
       onSubmit={handleSubmit}
       encType="multipart/form-data"
       noValidate
-      className="space-y-4"
+      className="space-y-field"
     >
       <input
         type="hidden"
