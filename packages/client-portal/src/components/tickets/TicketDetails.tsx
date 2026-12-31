@@ -1098,7 +1098,7 @@ export function TicketDetails({
         title={ticket && heading ? `#${ticket.ticket_number} — ${heading.title}` : t('messages.noTitle', 'No title')}
       >
         <DialogContent>
-          {heading && <div className="mb-block text-sm text-gray-500">{heading.subtitle}</div>}
+          {heading && <div className="mb-block text-sm text-muted-foreground">{heading.subtitle}</div>}
           {ticketContent}
         </DialogContent>
       </Dialog>
