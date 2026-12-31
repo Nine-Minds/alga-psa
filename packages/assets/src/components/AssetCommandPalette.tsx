@@ -153,7 +153,7 @@ export function AssetCommandPalette({
       title={t('assetCommandPalette.title', { defaultValue: 'Command palette' })}
     >
       <div
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-block"
         {...withDataAutomationId({ id: 'asset-command-palette-content' })}
       >
         <Command
@@ -161,7 +161,7 @@ export function AssetCommandPalette({
           value={searchQuery}
           onValueChange={setSearchQuery}
         >
-          <div className="flex items-center gap-2 border-b border-gray-100 bg-gray-50 px-4 py-3">
+          <div className="flex items-center gap-toolbar border-b border-gray-100 bg-gray-50 px-tile-x py-tile-y">
             <Search className="h-4 w-4 text-gray-400" />
             <Command.Input
               ref={inputRef}
@@ -170,13 +170,13 @@ export function AssetCommandPalette({
               })}
               className="flex-1 bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
             />
-            <kbd className="hidden sm:inline-flex select-none items-center gap-1 rounded border border-gray-200 bg-white px-2 text-[10px] font-medium text-gray-500">
+            <kbd className="hidden sm:inline-flex select-none items-center gap-fact rounded border border-gray-200 bg-white px-2 text-[10px] font-medium text-gray-500">
               <span className="text-xs">ESC</span>
             </kbd>
           </div>
 
           <Command.List className="max-h-80 overflow-y-auto px-3 py-2">
-            <Command.Empty className="py-6 text-center text-sm text-gray-500">
+            <Command.Empty className="py-empty text-center text-sm text-gray-500">
               {t('assetCommandPalette.empty', {
                 defaultValue: 'No matches yet. Try a different keyword.'
               })}
@@ -184,7 +184,7 @@ export function AssetCommandPalette({
 
             <Command.Group
               heading={t('assetCommandPalette.groups.quickActions', { defaultValue: 'Quick actions' })}
-              className="space-y-1 py-2"
+              className="space-y-fact py-2"
             >
               {quickActions.map(action => (
                 <Command.Item
@@ -203,7 +203,7 @@ export function AssetCommandPalette({
                   )}
                   {...withDataAutomationId({ id: `command-action-${action.id}` })}
                 >
-                  <span className="flex items-center gap-3">
+                  <span className="flex items-center gap-block">
                     <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary-50 text-primary-600">
                       {action.icon}
                     </span>
@@ -225,7 +225,7 @@ export function AssetCommandPalette({
 
             <Command.Group
               heading={t('assetCommandPalette.groups.assets', { defaultValue: 'Assets' })}
-              className="space-y-1 py-2"
+              className="space-y-fact py-2"
             >
               {searchableAssets.map(asset => (
                 <Command.Item
@@ -247,7 +247,7 @@ export function AssetCommandPalette({
                       })}
                     </span>
                   </span>
-                  <span className="flex items-center gap-2 text-xs text-gray-400">
+                  <span className="flex items-center gap-toolbar text-xs text-gray-400">
                     <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-600">
                       {getTypeLabel(asset.asset_type)}
                     </span>
@@ -261,10 +261,10 @@ export function AssetCommandPalette({
 
             <Command.Group
               heading={t('assetCommandPalette.groups.hints', { defaultValue: 'Hints' })}
-              className="space-y-1 py-2 text-xs text-gray-500"
+              className="space-y-fact py-2 text-xs text-gray-500"
             >
               <div className="flex items-center justify-between rounded-md bg-gray-50 px-3 py-2">
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-toolbar">
                   <ChevronsRight className="h-3.5 w-3.5" />
                   {t('assetCommandPalette.hint.body', {
                     defaultValue: 'Keep typing to search across the full asset list. Tickets and client lookup will arrive in a later drop.'

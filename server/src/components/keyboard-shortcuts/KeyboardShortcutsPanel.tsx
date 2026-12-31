@@ -331,7 +331,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
 
   if (!prefs.preferencesLoaded) {
     return (
-      <div className="flex items-center justify-center py-12">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator layout="stacked" text={t('settings.loading', { defaultValue: 'Loading keyboard shortcuts...' })} spinnerProps={{ size: 'md' }} />
       </div>
     );

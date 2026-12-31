@@ -530,8 +530,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
       className="max-w-4xl max-h-[90vh]"
       footer={wizardFooter}
     >
-      <div className="flex flex-col h-full bg-[rgb(var(--color-card))] rounded-lg">
-        <div className="flex-shrink-0 px-6 pt-6">
+      <div>
+        <div className="mb-block">
           <WizardProgress
             steps={stepLabels}
             currentStep={currentStep}
@@ -540,7 +540,7 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-4">
+        <div className="space-y-block">
           {currentStep === 0 && (
             <TemplateContractBasicsStep
               data={wizardData}

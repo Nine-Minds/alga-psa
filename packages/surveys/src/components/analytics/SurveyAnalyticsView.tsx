@@ -156,9 +156,9 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
   if (!data) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader>
           <CardTitle className="text-base font-semibold">
             {t('analytics.page.filtersTitle', { defaultValue: 'Analytics filters' })}
           </CardTitle>
@@ -169,7 +169,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
+        <CardHeader className="flex flex-col gap-toolbar lg:flex-row lg:items-center lg:justify-between">
           <div>
             <CardTitle className="text-base font-semibold">
               {t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction overview' })}
@@ -181,7 +181,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
             </p>
           </div>
           {hosted ? null : (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <ExportOptions />
               <PrintButton id="survey-analytics-print" variant="outline" />
             </div>

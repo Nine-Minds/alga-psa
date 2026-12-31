@@ -9,7 +9,7 @@ import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import Drawer from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RichTextViewer, TextEditor } from '@alga-psa/ui/editor';
 import { BlockNoteEditor, PartialBlock } from '@blocknote/core';
@@ -475,10 +475,10 @@ export default function TaskDocumentsSimple({
 
   return (
     <>
-      <div className="space-y-3">
+      <div className="space-y-field">
         <div className="flex items-center justify-between">
           <button 
-            className="flex items-center gap-2 hover:text-gray-700 transition-colors"
+            className="flex items-center gap-toolbar hover:text-gray-700 transition-colors"
             onClick={() => setIsExpanded(!isExpanded)}
             type="button"
           >
@@ -493,7 +493,7 @@ export default function TaskDocumentsSimple({
               <span className="text-sm text-gray-500">({isPendingMode ? (pendingDocuments || []).length : documents.length})</span>
             )}
           </button>
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <CreateButton
               id="task-documents-create-new-btn"
               size="sm"
@@ -552,7 +552,7 @@ export default function TaskDocumentsSimple({
         {isExpanded && (
           <>
             {showUpload && currentUser && (
-          <div className="p-3 border border-gray-200 rounded-md bg-gray-50">
+          <div className="p-tile border border-gray-200 rounded-md bg-gray-50">
             {renderDocumentUpload({
               id: "task-document-upload",
               userId: currentUser.user_id,
@@ -607,22 +607,22 @@ export default function TaskDocumentsSimple({
 
         {/* Document list */}
         {loading ? (
-          <div className="flex justify-center py-4">
+          <div className="flex justify-center py-empty">
             <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-gray-900"></div>
           </div>
         ) : (isPendingMode ? (pendingDocuments || []).length === 0 : documents.length === 0) ? (
-          <div className="text-center py-4 text-gray-500 text-sm">
+          <div className="text-center py-empty text-gray-500 text-sm">
             {docT('noDocumentsAttached', 'No documents attached')}
           </div>
         ) : isPendingMode ? (
           /* Pending mode: simple list (limited IDocument data) */
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {(pendingDocuments || []).map(pd => (
               <div
                 key={pd.document_id}
                 className="flex items-center justify-between p-2 hover:bg-gray-50 rounded cursor-pointer group"
               >
-                <div className="flex items-center gap-2 flex-1 min-w-0">
+                <div className="flex items-center gap-toolbar flex-1 min-w-0">
                   {pd.file_id ? <File className="h-4 w-4 flex-shrink-0" /> : <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />}
                   <span className="text-sm truncate">{pd.document_name}</span>
                 </div>
@@ -646,7 +646,7 @@ export default function TaskDocumentsSimple({
           </div>
         ) : (
           /* Edit mode: card grid with thumbnails, matching ticket/client documents */
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-block">
             {documents.map((doc) =>
               renderDocumentStorageCard({
                 key: doc.document_id,
@@ -716,20 +716,18 @@ export default function TaskDocumentsSimple({
         isOpen={isDrawerOpen}
         onClose={handleCloseDrawer}
         isInDrawer={true}
-        hideCloseButton={true}
+        closeButtonId="task-document-drawer-close-btn"
         drawerVariant="document"
       >
         <div className="flex flex-col h-full">
-          <div className="flex justify-between items-center mb-4 pb-4 border-b border-[rgb(var(--color-border-200))]">
-            <h2 className="text-lg font-semibold">
-              {isCreatingNew
-                ? docT('newDocumentTitle', 'New document')
-                : (isEditMode
-                  ? docT('editDocumentTitle', 'Edit document')
-                  : docT('viewDocumentTitle', 'View document'))}
-            </h2>
-            <div className="flex items-center gap-2">
-              {selectedDocument && !selectedDocument.file_id && (
+          <DrawerHeader
+            title={isCreatingNew
+            ? docT('newDocumentTitle', 'New document')
+            : (isEditMode
+              ? docT('editDocumentTitle', 'Edit document')
+              : docT('viewDocumentTitle', 'View document'))}
+            actions={
+              selectedDocument && !selectedDocument.file_id && (
                 <>
                   <Button
                     id="task-document-pdf-btn"
@@ -751,20 +749,12 @@ export default function TaskDocumentsSimple({
                     </Button>
                   )}
                 </>
-              )}
-              <Button
-                id="task-document-drawer-close-btn"
-                onClick={handleCloseDrawer}
-                variant="ghost"
-                size="sm"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
+              )
+            }
+          />
 
           {/* Document name */}
-          <div className="mb-4">
+          <div className="mb-block">
             <Input
               id="task-document-name-input"
               type="text"
@@ -783,12 +773,12 @@ export default function TaskDocumentsSimple({
           </div>
 
           {/* Content area */}
-          <div className="flex-1 overflow-y-auto mb-4">
+          <div className="flex-1 overflow-y-auto">
             {selectedDocument?.file_id ? (
               // File document - show download link
               <div className="flex flex-col items-center justify-center h-full text-gray-500">
-                <div className="mb-4"><File className="h-12 w-12" /></div>
-                <p className="mb-4">{docT('fileAttachment', 'This is a file attachment')}</p>
+                <div className="mb-block"><File className="h-12 w-12" /></div>
+                <p className="mb-block">{docT('fileAttachment', 'This is a file attachment')}</p>
                 <Button
                   id="task-document-download-file-btn"
                   onClick={async () => {
@@ -803,7 +793,7 @@ export default function TaskDocumentsSimple({
                   }}
                   variant="default"
                 >
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                   {docT('downloadFile', 'Download file')}
                 </Button>
               </div>
@@ -829,26 +819,27 @@ export default function TaskDocumentsSimple({
 
           {/* Actions */}
           {(isCreatingNew || isEditMode) && (
-            <FormActions
-              id="task-document"
-              cancelId="task-document-cancel-btn"
-              saveId="task-document-save-btn"
-              mode={isCreatingNew ? 'create' : 'edit'}
-              isSaving={isSaving}
-              saveDisabled={isCreatingNew && !newDocumentName.trim()}
-              onCancel={() => {
-                if (isCreatingNew) {
-                  handleCloseDrawer();
-                } else {
-                  setIsEditMode(false);
-                  setHasContentChanged(false);
-                  // Reload original content
-                  handleDocumentClick(selectedDocument!);
-                }
-              }}
-              onSave={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
-              className="pt-4 border-t border-[rgb(var(--color-border-200))]"
-            />
+            <DrawerFooter>
+              <FormActions
+                id="task-document"
+                cancelId="task-document-cancel-btn"
+                saveId="task-document-save-btn"
+                mode={isCreatingNew ? 'create' : 'edit'}
+                isSaving={isSaving}
+                saveDisabled={isCreatingNew && !newDocumentName.trim()}
+                onCancel={() => {
+                  if (isCreatingNew) {
+                    handleCloseDrawer();
+                  } else {
+                    setIsEditMode(false);
+                    setHasContentChanged(false);
+                    // Reload original content
+                    handleDocumentClick(selectedDocument!);
+                  }
+                }}
+                onSave={isCreatingNew ? handleSaveNewDocument : handleSaveChanges}
+              />
+            </DrawerFooter>
           )}
         </div>
       </Drawer>

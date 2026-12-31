@@ -498,7 +498,7 @@ export function VisibilityGroupsSettings() {
           <div className="space-y-2">
             {groups.map((group) => (
               <div key={group.group_id} className="rounded-md border p-tile">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-toolbar">
                   <div>
                     <p className="font-medium">{group.name}</p>
                     {group.description ? <p className="text-sm text-muted-foreground">{group.description}</p> : null}
