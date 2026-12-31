@@ -1020,6 +1020,10 @@
     "noAccess": {
       "title": "Du kan inte skicka in serviceförfrågningar",
       "description": "Att skicka in en förfrågan åt en kundkontakt kräver behörighet att skapa ärenden och att visa kunder och kontakter. Be en administratör ge dig åtkomst."
-    }
+    },
+    "failedTitle": "Begäran sparad men behandlingen misslyckades",
+    "failedBody": "Begäran sparades men behandlingen misslyckades. Se begärans inskickningsdetaljer för orsaken.",
+    "pendingTitle": "Begäran sparad",
+    "pendingBody": "Begäran har sparats och behandlas fortfarande."
   }
 }
