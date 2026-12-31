@@ -9,6 +9,7 @@ import { ChevronDown, Search } from 'lucide-react';
 import { AutomationProps, ButtonComponent, ContainerComponent } from '../ui-reflection/types';
 import { Input } from './Input';
 import { Button } from './Button';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
 import { CommonActions } from '../ui-reflection/actionBuilders';
@@ -157,6 +158,8 @@ const UserPicker = ({
     label: `${label} - ${selectedUserName}`,
     disabled
   }, [CommonActions.click()]);
+  const triggerId = id || pickerProps['data-automation-id'] || 'user-picker-button';
+  const field = useFormFieldButton(triggerId);
 
   // Update metadata when picker state changes
   useEffect(() => {
@@ -452,7 +455,7 @@ const UserPicker = ({
       className={cn('relative inline-block align-top max-w-full', buttonWidth === 'full' ? 'w-full min-w-0' : size !== 'xs' && 'min-w-[150px]', className)}
       ref={containerRef}
     >
-      {label && labelStyle !== 'none' && (
+      {label && labelStyle !== 'none' && !field.inField && (
         <h5 className={`mb-1 ${
           labelStyle === 'bold' ? 'font-bold' :
           labelStyle === 'medium' ? 'font-medium' :
@@ -464,7 +467,8 @@ const UserPicker = ({
       <Button
         {...pickerProps}
         ref={buttonRef}
-        id={id || pickerProps['data-automation-id'] || 'user-picker-button'}
+        id={triggerId}
+        {...field.aria}
         type="button"
         onClick={toggleDropdown}
         disabled={disabled}
@@ -495,9 +499,8 @@ const UserPicker = ({
       </Button>
 
       {/* Dropdown - Using portal to escape overflow:hidden containers */}
-      {isOpen && typeof document !== 'undefined' && createPortal(
-        dropdownContent,
-        document.body
+      {isOpen && typeof document !== 'undefined' && (
+        <FormFieldBoundary>{createPortal(dropdownContent, document.body)}</FormFieldBoundary>
       )}
     </div>
   );
