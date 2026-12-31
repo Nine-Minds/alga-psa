@@ -1015,12 +1015,11 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   {...withDataAutomationId({ id: `${commentId}-content` })}
                   className={`prose max-w-none w-full min-w-0 overflow-hidden break-words ${
                     isCompact
-                      ? // Compact: shrink the editor's side-menu horizontal padding to the 4px
-                        // node-selection ring width (offset by -mx-fact so text keeps its x),
-                        // and drop the 3px the editor puts above its first and below its last line.
-                        'prose-sm mt-comment-name -mx-fact text-sm leading-snug [&_.bn-editor]:!px-fact [&_.bn-editor>.bn-block-group>.bn-block-outer:first-child>.bn-block>.bn-block-content]:pt-0 [&_.bn-editor>.bn-block-group>.bn-block-outer:last-child>.bn-block>.bn-block-content]:pb-0'
+                      ? // The editor keeps 4px beside the text for its selection ring; -mx-fact puts the text back in line.
+                        'prose-sm mt-comment-name -mx-fact text-sm leading-snug'
                       : 'mt-fact'
                   }`}
+                  data-editor-kind={isCompact ? 'comment' : undefined}
                   style={{ overflowWrap: 'anywhere' }}
                 >
                   <ClampedContent

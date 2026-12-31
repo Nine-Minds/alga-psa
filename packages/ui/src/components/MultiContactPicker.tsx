@@ -177,10 +177,10 @@ const MultiContactPicker = ({
             placeholder={t('multiContactPicker.fields.search.placeholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-md border border-gray-200 pl-9 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
+            leadingAdornment={<Search className="h-4 w-4" />}
+            className="w-full rounded-md border border-gray-200 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
             autoComplete="off"
           />
-          <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
         </div>
       </div>
 

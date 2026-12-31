@@ -66,10 +66,18 @@ export function classVisitors(context, add, applies = () => true) {
   };
 }
 
+/** What the spacing rules tell the author to write. */
+export const NAMED_STEP =
+  "the step of its relation: `head` (heading to content), `toolbar` (controls in a row), `field` (between fields), `block` (between blocks), " +
+  "`fact` (lines of facts), `label` and `help` (round a field), `indent` (nested level), `p-card`, `p-tile` or `p-inset` (a box), " +
+  "`h-control` (placeholder of a control)";
+
 export default createRatchetRule({
   name: "ui-list-spacing",
+  plain: true,
+  section: "sizes-and-spacing",
   description: "Disallow new raw spacing and control heights on list pages",
   pattern: "Raw spacing or control height class on a list page",
-  sharedControl: "a named step (docs/ui/design_guidelines.md#sizes-and-spacing)",
+  sharedControl: NAMED_STEP,
   visitors: (context, add) => (isListPage(context) ? classVisitors(context, add) : {}),
 });

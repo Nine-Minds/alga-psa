@@ -4,8 +4,9 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import tsParser from '@typescript-eslint/parser';
-import { RuleTester } from 'eslint';
+import { ESLint, RuleTester } from 'eslint';
 import uiBackNav from './ui-back-nav.js';
+import uiControlSize from './ui-control-size.js';
 import uiCreateButton from './ui-create-button.js';
 import uiDialogFooter from './ui-dialog-footer.js';
 import uiDialogHeading from './ui-dialog-heading.js';
@@ -25,6 +26,7 @@ import uiRawLabel from './ui-raw-label.js';
 import uiRawNumberField from './ui-raw-number-field.js';
 import uiRecordSpacing from './ui-record-spacing.js';
 import uiRequiredMark from './ui-required-mark.js';
+import uiRoutePageEdge from './ui-route-page-edge.js';
 import uiSettingsGroup from './ui-settings-group.js';
 import uiSettingsSpacing from './ui-settings-spacing.js';
 import uiTableColumnFixedWidth from './ui-table-column-fixed-width.js';
@@ -53,7 +55,6 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-dialog-heading', rule: uiDialogHeading, fixture: 'dialog-heading', count: 7, occurrence: '<Dialog><h3>Extra</h3></Dialog>' },
   { name: 'ui-editor-look', rule: uiEditorLook, fixture: 'editor-look', count: 4, occurrence: '<TextEditor className="[&_.bn-editor]:p-0" />' },
   { name: 'ui-error-text', rule: uiErrorText, fixture: 'error-text', count: 10, occurrence: '<p role="alert" className="text-red-600">Extra</p>' },
-  { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
   { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
   { name: 'ui-list-view-control', rule: uiListViewControl, fixture: 'list-view-control', count: 6, occurrence: '<ViewDensityControl />' },
   { name: 'ui-overlay-spacing', rule: uiOverlaySpacing, fixture: 'overlay-spacing', count: 8, occurrence: '<Dialog className="p-6" />' },
@@ -61,12 +62,10 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-page-spacing', rule: uiPageSpacing, fixture: 'page-spacing', count: 6, occurrence: '<div className="p-6" />' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
   { name: 'ui-raw-label', rule: uiRawLabel, fixture: 'raw-label', count: 3, occurrence: '<label>Extra</label>' },
-  { name: 'ui-record-spacing', rule: uiRecordSpacing, fixture: 'record-spacing', count: 6, occurrence: '<BentoBoard className="p-6" />' },
   { name: 'ui-required-mark', rule: uiRequiredMark, fixture: 'required-mark', count: 4, occurrence: '<b>*</b>' },
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
   { name: 'ui-settings-group by SettingsSection', rule: uiSettingsGroup, fixture: 'uses-settings-section', count: 3, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
   { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
-  { name: 'ui-settings-spacing', rule: uiSettingsSpacing, fixture: 'settings-spacing', count: 7, occurrence: '<SettingsSection><p className="mt-1" /></SettingsSection>' },
   { name: 'ui-table-column-fixed-width', rule: uiTableColumnFixedWidth, fixture: 'table-column', count: 6, occurrence: "{ title: 'Extra', dataIndex: 'x', width: '90px' }" },
   { name: 'ui-typeface', rule: uiTypeface, fixture: 'typeface', count: 14, occurrence: '<i className="font-mono" />' },
   { name: 'ui-view-switcher-class', rule: uiViewSwitcherClass, fixture: 'view-switcher-class', count: 10, occurrence: '<ViewSwitcher className="bg-white" />' },
@@ -120,6 +119,123 @@ const fixtureCase = (name) => {
   const filename = path.join(FIXTURES, `${name}.fixture.tsx`);
   return { code: fs.readFileSync(filename, 'utf8'), filename };
 };
+
+for (const [name, rule, fixture, count] of [
+  ['ui-list-spacing', uiListSpacing, 'list-spacing', 10],
+  ['ui-record-spacing', uiRecordSpacing, 'record-spacing', 6],
+  ['ui-settings-spacing', uiSettingsSpacing, 'settings-spacing', 7],
+]) {
+  ruleTester.run(`${name} has no baseline`, rule, {
+    valid: [{ name: 'shared controls and look-alikes', ...fixtureCase('clean') }],
+    invalid: [{
+      name: 'reports every occurrence',
+      ...fixtureCase(fixture),
+      errors: Array.from({ length: count }, () => ({ messageId: 'found' })),
+    }],
+  });
+}
+
+ruleTester.run('ui-list-spacing and the height of a picture', uiListSpacing, {
+  valid: [
+    ['an icon as tall as it is wide', '<Mail className="h-8 w-8" />'],
+    ['an icon behind a variant', '<Mail className="sm:h-10 sm:w-10" />'],
+    ['an image', '<img className="h-10 w-auto" />'],
+  ].map(([name, jsx]) => ({ name, code: `const a = <ListPage>${jsx}</ListPage>;` })),
+  invalid: [
+    ['an icon of another width', '<Mail className="h-8 w-6" />'],
+    ['a smallest height', '<Mail className="min-h-8 w-8" />'],
+    ['a placeholder', '<Skeleton className="h-8 w-8" />'],
+    ['an element of the page', '<span className="h-8 w-8" />'],
+    ['a component that holds something', '<Avatar className="h-8 w-8">A</Avatar>'],
+  ].map(([name, jsx]) => ({ name, code: `const a = <ListPage>${jsx}</ListPage>;`, errors: [{ messageId: 'found' }] })),
+});
+
+const fix = (line, what, element, text) => ({ messageId: 'found', data: { what, element, fix: text }, line });
+const PADDING = 'delete it: the size step gives the padding';
+const HEIGHT = 'delete it: `size` gives the height';
+const ICON = 'use size="icon", "icon-xs" or "icon-bare"';
+const SMALL = 'use size="xs", "sm" or "lg"';
+const CARD = 'use p-card, p-tile or p-empty; the content gives a card its height';
+const TALL = "use the shared control's variant `tall`";
+
+ruleTester.run('ui-control-size has no baseline', uiControlSize, {
+  valid: [{ name: 'the named sizes, a width, a margin and a class that reaches a child', ...fixtureCase('clean') }],
+  invalid: [
+    {
+      name: 'reports every class with the replacement for it',
+      ...fixtureCase('control-size'),
+      errors: [
+        fix(7, 'h-8', 'Button', SMALL),
+        fix(8, 'min-h-control', 'Button', SMALL),
+        fix(9, 'p-2', 'Button', PADDING),
+        fix(10, 'px-2', 'Button', PADDING),
+        fix(11, 'py-1', 'Button', PADDING),
+        fix(12, '!pt-1', 'Button', PADDING),
+        fix(13, 'sm:pb-[3px]', 'Button', PADDING),
+        fix(14, 'h-6', 'Button', ICON),
+        fix(15, 'h-auto', 'Button', 'use size="inline"'),
+        fix(16, 'py-2', 'Button', 'use size="row"'),
+        fix(17, 'h-7', 'CreateButton', SMALL),
+        fix(18, 'pr-10', 'Input', 'use trailingAdornment'),
+        fix(19, 'pl-8', 'SearchInput', 'use leadingAdornment'),
+        fix(20, 'h-9', 'Input', HEIGHT),
+        fix(21, 'min-h-[120px]', 'TextArea', 'use minLines="few" or "many"'),
+        fix(22, 'style.minHeight', 'TextArea', 'use minLines="few" or "many"'),
+        fix(23, 'h-control-sm', 'CustomSelect', HEIGHT),
+        fix(24, 'h-9', 'ClientPicker', HEIGHT),
+        fix(25, 'py-1', 'DateTimeField', PADDING),
+        fix(26, 'p-4', 'Card', CARD),
+        fix(27, 'p-0', 'Card', CARD),
+        fix(28, 'p-0', 'CardContent', "use the shared control's variant `flush`"),
+        fix(29, 'pb-head', 'CardHeader', PADDING),
+        fix(30, 'h-[85vh]', 'Dialog', TALL),
+        fix(31, 'p-6', 'DialogContent', PADDING),
+        fix(32, 'style.paddingTop', 'Drawer', PADDING),
+        fix(33, 'size-6', 'Button', ICON),
+      ],
+    },
+  ],
+});
+
+const route = (name) => {
+  const filename = path.join(FIXTURES, `server/src/app/msp/${name}/page.tsx`);
+  return { code: fs.readFileSync(filename, 'utf8'), filename };
+};
+
+ruleTester.run('ui-route-page-edge has no baseline', uiRoutePageEdge, {
+  valid: [
+    { name: 'named page steps, zero and what stands inside the page', ...route('clean') },
+    { name: 'a page that another file draws', code: 'export { default } from "./Page";' },
+    { name: 'a page without a class', code: 'export default () => <Tickets />;' },
+  ],
+  invalid: [
+    {
+      name: 'reports the outermost box of every return',
+      ...route('own-edge'),
+      errors: [['container', 5], ['pt-[10px]', 6], ['sm:px-6', 6], ['p-6', 11]].map(([className, line]) => ({
+        messageId: 'found',
+        data: { className },
+        line,
+      })),
+    },
+    {
+      name: 'an arrow function kept in a constant',
+      code: 'const Page = () => <div className={cn("flex", "p-4")} />;\nexport default Page;',
+      errors: [{ messageId: 'found', data: { className: 'p-4' }, line: 1 }],
+    },
+  ],
+});
+
+it('ui-route-page-edge looks at route files only', async () => {
+  const eslint = new ESLint({ cwd: path.join(FIXTURES, '../../..') });
+  const judged = async (file) => Boolean((await eslint.calculateConfigForFile(file)).rules['custom-rules/ui-route-page-edge']);
+  for (const file of ['server/src/app/msp/test/ui-kit/page.tsx', 'server/src/app/layout.tsx', 'ee/server/src/app/msp/chat/page.tsx']) {
+    assert.equal(await judged(file), true, file);
+  }
+  for (const file of ['server/src/app/msp/test/ui-kit/FormSample.tsx', 'server/src/components/page.tsx', 'packages/tickets/src/page.tsx']) {
+    assert.equal(await judged(file), false, file);
+  }
+});
 
 ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
   valid: [{ name: 'shared controls and look-alikes', ...fixtureCase('clean') }],
@@ -197,7 +313,6 @@ ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
       name: 'a page without the list page frame is not counted',
       code: 'const card = <div className="p-6 gap-4" />;',
       filename: path.join(FIXTURES, 'dashboard.fixture.tsx'),
-      options,
     },
   ],
   invalid: [],
@@ -210,18 +325,16 @@ ruleTester.run('ui-list-view-control in the shared control', uiListViewControl, 
 
 ruleTester.run('ui-record-spacing scope', uiRecordSpacing, {
   valid: [
-    { name: 'a page without the pieces of a record page', code: 'const card = <div className="p-6 gap-4"><BentoTile id="a" /></div>;', options },
+    { name: 'a page without the pieces of a record page', code: 'const card = <div className="p-6 gap-4"><BentoTile id="a" /></div>;' },
     ...['Dialog', 'DialogContent', 'Drawer', 'Alert'].map((name) => ({
       name: `inside <${name}> on a record page`,
       code: `const a = <RecordPage><${name} className="p-6"><p className="mt-1" /></${name}></RecordPage>;`,
-      options,
     })),
   ],
   invalid: ['RecordPage', 'RecordHeading', 'BentoBoard'].map((name) => ({
     name: `a page that renders <${name}>`,
     code: `const a = <div className="p-6"><${name} /></div>;`,
-    options,
-    errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }],
+    errors: [{ messageId: 'found' }],
   })),
 });
 
@@ -238,11 +351,13 @@ for (const [name, jsx, judge] of [
   ['a settings group', '<SettingsSection><div className="p-6" /></SettingsSection>', uiSettingsSpacing],
   ['a message in a settings group', '<SettingsSection><Alert className="mb-4" /></SettingsSection>', uiPageSpacing],
 ]) {
-  const test = { name, code: `const a = ${jsx};`, options };
   for (const rule of [uiListSpacing, uiOverlaySpacing, uiPageSpacing, uiRecordSpacing, uiSettingsSpacing]) {
+    const hasCeiling = 'overCeiling' in rule.meta.messages;
+    const test = { name, code: `const a = ${jsx};`, ...(hasCeiling && { options }) };
+    const error = hasCeiling ? { messageId: 'overCeiling', data: { count: 1, ceiling: 0 } } : { messageId: 'found' };
     ruleTester.run(`${rule.meta.docs.description}: ${name}`, rule, {
       valid: rule === judge ? [] : [test],
-      invalid: rule === judge ? [{ ...test, errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }] }] : [],
+      invalid: rule === judge ? [{ ...test, errors: [error] }] : [],
     });
   }
 }
@@ -260,7 +375,7 @@ ruleTester.run('ui-settings-spacing scope', uiSettingsSpacing, {
       `<SettingsSection><${name} className="p-6"><p className="mt-1" /></${name}></SettingsSection>`,
     ]),
     ['named steps and zero in a group', '<SettingsSection><p className="mt-help space-y-field m-0 pt-[0px]" /></SettingsSection>'],
-  ].map(([name, jsx]) => ({ name, code: `const a = ${jsx};`, options })),
+  ].map(([name, jsx]) => ({ name, code: `const a = ${jsx};` })),
   invalid: [],
 });
 
@@ -391,6 +506,10 @@ it('the failure message links to the guideline section of the rule', () => {
   assert.equal(link(uiTypeface), 'design_guidelines.md#typeface');
   assert.equal(link(uiPaddingName), 'design_guidelines.md#spacing-rules');
   assert.equal(link(uiListViewControl), 'design_guidelines.md#list-view-control');
+  for (const rule of [uiControlSize, uiListSpacing, uiRecordSpacing, uiSettingsSpacing]) {
+    assert.equal(link(rule), 'design_guidelines.md#sizes-and-spacing');
+  }
+  assert.equal(link(uiRoutePageEdge), 'design_guidelines.md#building-a-new-page');
   for (const rule of [uiTableColumnFixedWidth, uiTableColumnKind, uiTableColumnPercent]) {
     assert.equal(link(rule), 'design_guidelines.md#tables-column-widths');
   }
@@ -398,4 +517,9 @@ it('the failure message links to the guideline section of the rule', () => {
   for (const rule of [uiDialogFooter, uiDialogHeading, uiEditorLook, uiErrorText, uiRawLabel, uiRequiredMark]) {
     assert.equal(link(rule), 'design_guidelines.md#dialogs-and-forms');
   }
+});
+
+it('a spacing rule offers no way to raise a ceiling', () => {
+  for (const rule of [uiOverlaySpacing, uiPageSpacing]) assert.doesNotMatch(rule.meta.messages.overCeiling, /allow-raise/);
+  assert.match(uiRawButton.meta.messages.overCeiling, /allow-raise/);
 });

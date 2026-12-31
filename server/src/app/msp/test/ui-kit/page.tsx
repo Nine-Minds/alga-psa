@@ -551,7 +551,7 @@ export default function ComponentShowcasePage() {
   return (
     <div className="min-h-screen bg-[rgb(var(--color-background))] text-[rgb(var(--color-text-900))]">
       {/* Sticky header with theme toggle */}
-      <div className="sticky top-0 z-50 bg-[rgb(var(--color-background))] border-b border-[rgb(var(--color-border-200))] px-6 py-3">
+      <div className="sticky top-0 z-50 bg-[rgb(var(--color-background))] border-b border-[rgb(var(--color-border-200))] py-head">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-[rgb(var(--color-text-900))]">
@@ -608,7 +608,7 @@ export default function ComponentShowcasePage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 py-8">
+      <div className="max-w-7xl mx-auto pt-block">
 
         {/* ═══════════════════════════════════════════════════════════════════ */}
         {/* TYPOGRAPHY / COLORS */}
