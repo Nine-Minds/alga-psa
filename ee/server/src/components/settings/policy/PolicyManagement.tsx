@@ -581,6 +581,7 @@ export default function PolicyManagement() {
           selectedClientIds: [],
           selectedBoardIds: [],
           redactedFieldsInput: '',
+          billingAreas: [],
           pendingClientId: '',
           pendingBoardId: '',
         });
