@@ -95,7 +95,19 @@ async function peerCreditSteps(
 }
 
 export async function readExpectedEconomics(
-  conn: Knex, operation: AccountingSyncOperation, work: AdjustmentSyncWork[], pending: AdjustmentSyncWork[] = [],
+  conn: Knex, operation: AccountingSyncOperation, work: AdjustmentSyncWork[],
+) {
+  return readCheckedEconomics(conn, operation, work);
+}
+
+export async function readDeliveryEconomics(
+  conn: Knex, operation: AccountingSyncOperation, work: AdjustmentSyncWork[], pending: AdjustmentSyncWork[],
+) {
+  return readCheckedEconomics(conn, operation, work, pending);
+}
+
+async function readCheckedEconomics(
+  conn: Knex, operation: AccountingSyncOperation, work: AdjustmentSyncWork[], pending?: AdjustmentSyncWork[],
 ) {
   try {
     return await readEconomics(conn, operation, work, pending);
@@ -106,7 +118,7 @@ export async function readExpectedEconomics(
 }
 
 async function readEconomics(
-  conn: Knex, operation: AccountingSyncOperation, work: AdjustmentSyncWork[], pending: AdjustmentSyncWork[],
+  conn: Knex, operation: AccountingSyncOperation, work: AdjustmentSyncWork[], pending?: AdjustmentSyncWork[],
 ) {
   const db = tenantDb(conn, operation.tenant);
   const payload = operation.payload;
@@ -126,7 +138,7 @@ async function readEconomics(
     if (!step.remoteIds?.invoice) {
       // A later pending step can still be waiting for its invoice mapping.
       // Back out its local credit below, even though there is no remote invoice to compare.
-      if (pending.includes(step)) continue;
+      if (pending?.includes(step)) continue;
       return;
     }
     invoiceLinks.set(step.targetInvoiceId, step.remoteIds.invoice);
@@ -134,7 +146,7 @@ async function readEconomics(
   // Undo local activity that has yet to reach the provider. A pending draw
   // adds back to the remote receivable and a pending restoration subtracts.
   const receivableDeltas = new Map<string, number>();
-  for (const step of pending) {
+  for (const step of pending ?? []) {
     if (!step.targetInvoiceId || (step.step !== 'credit_application' && step.step !== 'credit_restoration')) return;
     const amount = minor(step.amountMinor, 'reconciliation', 1);
     const delta = step.step === 'credit_application' ? amount : -amount;
@@ -163,7 +175,7 @@ async function readEconomics(
       receivables.push([remoteId, 0]);
       continue;
     }
-    const peers = await peerCreditSteps(conn, operation, invoiceId, remoteId, currency);
+    const peers = pending ? await peerCreditSteps(conn, operation, invoiceId, remoteId, currency) : [];
     if (!peers) return;
     peerCreditActivity.push(...peers);
     const paymentSum = await db.table('invoice_payments').where({ invoice_id: invoiceId }).sum({ amount: 'amount' }).first();
