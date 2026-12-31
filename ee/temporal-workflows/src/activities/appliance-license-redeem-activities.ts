@@ -4,6 +4,7 @@ import {
   interpretRegisterResponse,
   licenseKeyStateUpdate,
   licenseTenantMismatch,
+  ownsInstallationLicense,
   readRegisterBody,
   registerFailureCode,
   registerFailureMessage,
@@ -34,15 +35,14 @@ function serviceUrl(row: any): string {
  * installation's own `tenants` rows; the stored license may be the wrong one
  * being replaced, so its `aud` only settles what those rows leave open.
  *
- * A co-managed customer workspace never owns the installation license (its
- * sponsoring MSP does). When several other workspaces remain, the stored
- * license decides if it names one of them, otherwise the oldest — the workspace
+ * Only some workspaces can own it (`ownsInstallationLicense`). When several of
+ * those remain, the stored license decides if it names one of them, otherwise the oldest — the workspace
  * created at install — does.
  */
 async function installationTenant(knex: any, storedToken: unknown): Promise<string | null> {
   const tenants: Array<{ tenant: string; product_code: string | null }> = await knex('tenants')
     .select('tenant', 'product_code').orderBy('created_at').orderBy('tenant'); // NULL created_at sorts last
-  const owners = tenants.filter((row) => row.product_code !== 'co_managed').map((row) => row.tenant);
+  const owners = tenants.filter((row) => ownsInstallationLicense(row.product_code)).map((row) => row.tenant);
   if (owners.length === 1) return owners[0];
   const tokenTenant = tenantFromToken(storedToken);
   if (owners.length === 0) return tokenTenant;
