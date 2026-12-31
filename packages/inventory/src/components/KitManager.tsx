@@ -628,11 +628,11 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                     <div className="overflow-hidden rounded-md border border-[rgb(var(--color-border-100))]" id="kit-components-table">
                       <div className="hidden grid-cols-[minmax(0,1.4fr)_80px_80px_100px_100px_130px_80px] gap-toolbar border-b border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] px-block py-head text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))] md:grid">
                         <span>{t('kits.columns.component', { defaultValue: 'Component' })}</span>
-                        <span>{t('kits.bom.qtyPerKit', { defaultValue: 'Qty per kit' })}</span>
-                        <span>{t('kits.stock.available', { defaultValue: 'Available' })}</span>
-                        <span>{t('kits.pricing.unitCost', { defaultValue: 'Unit cost' })}</span>
-                        <span>{t('kits.pricing.extCost', { defaultValue: 'Ext. cost' })}</span>
-                        <span>{t('kits.pricing.sellingPrice', { defaultValue: 'Selling price' })}</span>
+                        <span className="text-right">{t('kits.bom.qtyPerKit', { defaultValue: 'Qty per kit' })}</span>
+                        <span className="text-right">{t('kits.stock.available', { defaultValue: 'Available' })}</span>
+                        <span className="text-right">{t('kits.pricing.unitCost', { defaultValue: 'Unit cost' })}</span>
+                        <span className="text-right">{t('kits.pricing.extCost', { defaultValue: 'Ext. cost' })}</span>
+                        <span className="text-right">{t('kits.pricing.sellingPrice', { defaultValue: 'Selling price' })}</span>
                         <span className="text-right">{t('common.actions', { defaultValue: 'Actions' })}</span>
                       </div>
                       <div className="divide-y divide-[rgb(var(--color-border-100))]">
@@ -648,23 +648,23 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                                 {component.is_serialized && <Badge variant="secondary" size="sm">{t('kits.stock.serialized', { defaultValue: 'Serialized' })}</Badge>}
                               </div>
                             </div>
-                            <div>
+                            <div className="md:text-right">
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.bom.qtyPerKit', { defaultValue: 'Qty per kit' })}</span>
                               <span className="tabular-nums text-[rgb(var(--color-text-800))]">{component.quantity}</span>
                             </div>
-                            <div>
+                            <div className="md:text-right">
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.stock.available', { defaultValue: 'Available' })}</span>
                               <span className="tabular-nums text-[rgb(var(--color-text-800))]">{component.track_stock ? component.available : t('kits.stock.noStockLimitShort', { defaultValue: 'n/a' })}</span>
                             </div>
-                            <div>
+                            <div className="md:text-right">
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.pricing.unitCost', { defaultValue: 'Unit cost' })}</span>
                               <span className="tabular-nums text-[rgb(var(--color-text-800))]">{component.unit_cost === null ? '—' : money(component.unit_cost)}</span>
                             </div>
-                            <div>
+                            <div className="md:text-right">
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.pricing.extCost', { defaultValue: 'Ext. cost' })}</span>
                               <span className="tabular-nums text-[rgb(var(--color-text-800))]">{component.extended_cost === null ? '—' : money(component.extended_cost)}</span>
                             </div>
-                            <div>
+                            <div className="md:text-right">
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.pricing.sellingPrice', { defaultValue: 'Selling price' })}</span>
                               <span className="block tabular-nums text-[rgb(var(--color-text-800))]">{money(component.default_rate)} {t('kits.pricing.each', { defaultValue: 'each' })}</span>
                               <span className="block text-xs text-[rgb(var(--color-text-500))]">{money(component.extended_price)} {t('kits.pricing.extended', { defaultValue: 'extended' })}</span>
