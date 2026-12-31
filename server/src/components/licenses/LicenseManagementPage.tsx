@@ -86,12 +86,29 @@ function tierLabel(tier: string | null, t: TFunction) {
 function refreshErrorMessage(
   result: { error?: string; code?: string; status?: LicenseStatus },
   t: TFunction,
+  formatLocaleDate: ReturnType<typeof useFormatters>["formatDate"],
 ): string | undefined {
   if (result.code === "credential_revoked") {
     return t("managementPage.errors.credentialRevoked", {
       defaultValue:
         "This appliance’s license credential was revoked. Connect it again with a new claim code from the licensing portal.",
     });
+  }
+  if (result.code === "subscription_lapsed" && result.status?.storedLicenseWrongTenant) {
+    // What ended is the other registration's subscription, not this appliance's.
+    const { state, expiresAt } = result.status;
+    const head = t("managementPage.errors.otherRegistrationEnded", {
+      defaultValue:
+        "The Pro subscription that ended belongs to a different registration, not to this appliance.",
+    });
+    return state === "trial" && expiresAt
+      ? `${head} ${t("managementPage.errors.trialNotAffected", {
+          date: formatLocaleDate(expiresAt, { month: "short", day: "numeric", year: "numeric" }),
+          defaultValue: "Your Pro trial is not affected and keeps running until {{date}}.",
+        })}`
+      : `${head} ${t("managementPage.errors.activateCorrectLicense", {
+          defaultValue: "Activate the correct license to unlock paid features.",
+        })}`;
   }
   if (result.code === "subscription_lapsed") {
     const sub = result.status?.subscription;
@@ -180,6 +197,11 @@ function claimCodeErrorMessage(
     case "server_error":
       return t("managementPage.errors.licenseServiceUnavailable", {
         defaultValue: "The license service is not available right now. Try again shortly.",
+      });
+    case "license_service_unreachable":
+      return t("managementPage.errors.licenseServiceUnreachable", {
+        defaultValue:
+          "This appliance could not reach the license service. Check the appliance’s internet connection and try again.",
       });
     case "registration_rejected":
       return t("managementPage.errors.claimCodeRejected", {
@@ -492,7 +514,7 @@ export default function LicenseManagementPage() {
       } else {
         // A soft lapse still stored new subscription context — show it.
         if (result.status) await refresh(result.status);
-        setError(refreshErrorMessage(result, t) ??
+        setError(refreshErrorMessage(result, t, formatLocaleDate) ??
             t("managementPage.errors.refreshLicense", {
               defaultValue: "Failed to refresh the license.",
             }),

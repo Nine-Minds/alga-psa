@@ -432,6 +432,29 @@ describe("LicenseManagementPage", () => {
     expect(document.getElementById("license-code-toggle")).toHaveAttribute("aria-expanded", "true");
   });
 
+  it.each([
+    ["trial", "pro", /belongs to a different registration, not to this appliance\. Your Pro trial is not affected and keeps running until .*2030\.$/],
+    ["license_wrong_tenant", "essentials", /belongs to a different registration, not to this appliance\. Activate the correct license to unlock paid features\.$/],
+  ] as const)("a refresh in state %s names the other registration's ended subscription", async (state, tier, message) => {
+    const status: LicenseStatus = {
+      ...baseStatus,
+      state,
+      tier,
+      expiresAt: state === "trial" ? "2030-01-31T12:00:00.000Z" : null,
+      trialUsed: true,
+      connected: true,
+      storedLicenseWrongTenant: true,
+    };
+    mockGetLicenseStatus.mockResolvedValue(status);
+    mockRefreshLicenseNow.mockResolvedValue({ success: false, code: "subscription_lapsed", error: "fallback", status });
+
+    const { container } = render(<LicenseManagementPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh license now" }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/free edition|Resubscribe/);
+  });
+
   it("shows no stored-license notice once the state itself says it", async () => {
     mockGetLicenseStatus.mockResolvedValue({
       ...baseStatus,
@@ -455,6 +478,7 @@ describe("LicenseManagementPage", () => {
     ["consumed_claim_code", /^This claim code has already been used/],
     ["invalid_license_response", /^The license service returned a license that cannot be used/],
     ["server_error", /^The license service is not available right now/],
+    ["license_service_unreachable", /^This appliance could not reach the license service/],
     ["registration_rejected", /^Registration failed/],
     [undefined, /^untranslated fallback$/],
   ] as const)("words a refused claim code by its code: %s", async (code, message) => {

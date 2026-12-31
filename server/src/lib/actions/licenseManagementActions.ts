@@ -15,7 +15,9 @@ import {
   resolveSelfHostTier,
   isLicenseVerifyFailure,
   interpretRegisterResponse,
+  licenseKeyStateUpdate,
   licenseTenantMismatch,
+  readRegisterBody,
   registerFailureCode,
   registerFailureMessage,
   registrationStateUpdate,
@@ -81,10 +83,11 @@ type LicensePermissionLevel = 'read' | 'update';
 /**
  * `code` lets the UI localize the failures that need distinct wording: the two
  * check-in ones (a soft subscription lapse vs a hard-revoked appliance
- * credential) and the reasons a claim code is refused.
- * `error` always carries an English fallback.
+ * credential), the reasons a claim code is refused, and a license service that
+ * cannot be reached to redeem one.
+ * `error` then always carries an English fallback.
  */
-export type LicenseMutationCode = 'subscription_lapsed' | 'credential_revoked' | ClaimCodeRefusal;
+export type LicenseMutationCode = 'subscription_lapsed' | 'credential_revoked' | 'license_service_unreachable' | ClaimCodeRefusal;
 type ClaimCodeRefusal = (typeof CLAIM_CODE_REFUSALS)[number];
 const CLAIM_CODE_REFUSALS = [
   'tenant_mismatch',
@@ -217,7 +220,8 @@ export async function submitLicense(token: string): Promise<LicenseMutationResul
     return { success: false, error: 'This license was issued for a different tenant and cannot be activated on this appliance.' };
   }
 
-  await upsertLicenseState({ license_token: token.trim() });
+  const row = await getLicenseStateRow();
+  await upsertLicenseState(licenseKeyStateUpdate(token.trim(), row?.license_token, user.tenant));
 
   const status = await getLicenseStatusForUser(user);
   return { success: true, status };
@@ -318,6 +322,13 @@ export async function refreshLicenseNow(): Promise<LicenseMutationResult> {
 
 /** English fallback for the soft-lapse refresh result; the UI localizes via `code`. */
 function lapseMessage(status: LicenseStatus): string {
+  if (status.storedLicenseWrongTenant) {
+    // What ended is the other registration's subscription, not this appliance's.
+    const head = 'The Pro subscription that ended belongs to a different registration, not to this appliance.';
+    return status.state === 'trial'
+      ? `${head} The Pro trial is not affected and keeps running${status.expiresAt ? ` until ${status.expiresAt.slice(0, 10)}` : ''}.`
+      : `${head} Activate the correct license to unlock paid features.`;
+  }
   const sub = status.subscription;
   const endsAt = sub?.endsAt ?? status.expiresAt;
   const date = endsAt ? new Date(endsAt).toISOString().slice(0, 10) : null;
@@ -353,6 +364,8 @@ export async function connectAppliance(
 
   const applianceId = resolveApplianceId(row);
 
+  let httpStatus: number;
+  let body: unknown;
   try {
     // Send tenant_id so the alga-license service can bind the issued JWT (its
     // `aud` claim) to this install's tenant.
@@ -361,11 +374,20 @@ export async function connectAppliance(
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ claim_code: claimCode.trim().toUpperCase(), appliance_id: applianceId, tenant_id: user.tenant }),
     });
+    httpStatus = res.status;
+    body = await readRegisterBody(res);
+  } catch {
+    return {
+      success: false,
+      code: 'license_service_unreachable',
+      error: "This appliance could not reach the license service. Check the appliance's internet connection and try again.",
+    };
+  }
 
+  try {
     // Shared with the appliance Temporal redeem activity: anything but
     // `activated` (another tenant's license, an install code, ...) stores nothing.
-    const body: unknown = await res.json().catch(() => undefined);
-    const result = interpretRegisterResponse(res.status, body, user.tenant);
+    const result = interpretRegisterResponse(httpStatus, body, user.tenant);
     if (result.kind !== 'activated') {
       const code = CLAIM_CODE_REFUSALS.find((known) => known === registerFailureCode(result)) ?? 'registration_rejected';
       return { success: false, error: registerFailureMessage(result), code };
@@ -375,7 +397,9 @@ export async function connectAppliance(
 
     const status = await getLicenseStatusForUser(user);
     return { success: true, status };
-  } catch (err) {
-    return { success: false, error: 'Connection failed. Check the claim code and try again.' };
+  } catch {
+    // Not a connection problem (storing the license failed): without an `error`
+    // the page shows its own localized "Failed to activate claim code."
+    return { success: false };
   }
 }

@@ -384,7 +384,11 @@
       "claimCodeConsumed": "Questo codice di attivazione è già stato utilizzato.",
       "claimCodeLicenseUnusable": "Il servizio licenze ha restituito una licenza che non può essere usata su questa appliance, quindi non è stato modificato nulla. Contatta il supporto Nine Minds.",
       "licenseServiceUnavailable": "Il servizio licenze non è al momento disponibile. Riprova tra poco.",
-      "claimCodeRejected": "Registrazione non riuscita. Controlla il codice di attivazione e riprova."
+      "claimCodeRejected": "Registrazione non riuscita. Controlla il codice di attivazione e riprova.",
+      "otherRegistrationEnded": "L’abbonamento Pro terminato appartiene a un’altra registrazione, non a questa appliance.",
+      "trialNotAffected": "Il tuo periodo di prova Pro non è interessato e continua fino al {{date}}.",
+      "activateCorrectLicense": "Attiva la licenza corretta per sbloccare le funzionalità a pagamento.",
+      "licenseServiceUnreachable": "Questa appliance non è riuscita a raggiungere il servizio licenze. Controlla la connessione internet dell’appliance e riprova."
     },
     "lapse": {
       "lapsedTitle": "Ora stai usando l'edizione gratuita. Riabbonati per ripristinare Pro.",

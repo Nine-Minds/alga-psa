@@ -384,7 +384,11 @@
       "claimCodeConsumed": "This claim code has already been used.",
       "claimCodeLicenseUnusable": "The license service returned a license that cannot be used on this appliance, so nothing was changed. Contact Nine Minds support.",
       "licenseServiceUnavailable": "The license service is not available right now. Try again shortly.",
-      "claimCodeRejected": "Registration failed. Check the claim code and try again."
+      "claimCodeRejected": "Registration failed. Check the claim code and try again.",
+      "otherRegistrationEnded": "The Pro subscription that ended belongs to a different registration, not to this appliance.",
+      "trialNotAffected": "Your Pro trial is not affected and keeps running until {{date}}.",
+      "activateCorrectLicense": "Activate the correct license to unlock paid features.",
+      "licenseServiceUnreachable": "This appliance could not reach the license service. Check the appliance’s internet connection and try again."
     },
     "lapse": {
       "lapsedTitle": "You’re now on the free edition. Resubscribe to restore Pro.",

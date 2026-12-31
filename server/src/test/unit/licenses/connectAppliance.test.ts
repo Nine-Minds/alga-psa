@@ -30,7 +30,7 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 
-import { connectAppliance, getLicenseStatus } from '@/lib/actions/licenseManagementActions';
+import { connectAppliance, getLicenseStatus, refreshLicenseNow, submitLicense } from '@/lib/actions/licenseManagementActions';
 import { clearLicenseVerifyCache } from '@alga-psa/licensing';
 import { signTestLicense } from '@alga-psa/licensing/lib/__test-fixtures__/sign-license';
 
@@ -49,7 +49,7 @@ function mockFetch(status: number, body?: unknown) {
     ok: status >= 200 && status < 300,
     status,
     json: async () => {
-      if (body === undefined) throw new Error('no body');
+      if (body === undefined) throw new SyntaxError('no body');
       return body;
     },
   }));
@@ -152,6 +152,65 @@ describe('connectAppliance', () => {
     const result = await expectRefusedWithoutChange(() => connectAppliance('code'));
     expect(result.code).toBe(code);
     expect(result.error).toMatch(message);
+  });
+
+  it.each([
+    ['cannot be reached', async () => { throw new TypeError('fetch failed'); }],
+    ['drops the connection mid-response', async () => ({ status: 200, json: async () => { throw new TypeError('terminated'); } })],
+  ])('says so, without blaming the code, when the service %s', async (_name, fetchImpl) => {
+    vi.stubGlobal('fetch', vi.fn(fetchImpl));
+    const result = await expectRefusedWithoutChange(() => connectAppliance('code'));
+    expect(result.code).toBe('license_service_unreachable');
+    expect(result.error).toMatch(/could not reach the license service/);
+    expect(result.error).not.toMatch(/claim code/);
+  });
+
+  describe('with a foreign license stored whose subscription ended', () => {
+    beforeEach(() => {
+      db.row = {
+        ...db.row,
+        license_token: signTestLicense({ aud: OTHER }), appliance_credential: 'foreign', check_in_url: 'https://license.example/check-in',
+        subscription_state: 'cancelled', subscription_cancels_at: new Date(), subscription_resubscribe_url: 'https://portal.example/other',
+      };
+    });
+
+    it('a refresh says whose subscription ended while the trial runs Pro', async () => {
+      mockFetch(200, { status: 'revoked', subscription: { state: 'cancelled', resubscribe_url: 'https://portal.example/other' } });
+      const result = await refreshLicenseNow();
+      expect(result).toMatchObject({ success: false, code: 'subscription_lapsed', status: { state: 'trial', tier: 'pro', storedLicenseWrongTenant: true } });
+      const trialEnd = result.status!.expiresAt!.slice(0, 10);
+      expect(result.error).toBe(`The Pro subscription that ended belongs to a different registration, not to this appliance. The Pro trial is not affected and keeps running until ${trialEnd}.`);
+    });
+
+    it('a refresh after the trial asks for the correct license, not to resubscribe', async () => {
+      db.row = { ...db.row, trial_started_at: new Date(Date.now() - 16 * DAY_MS) };
+      mockFetch(200, { status: 'revoked' });
+      const result = await refreshLicenseNow();
+      expect(result.status).toMatchObject({ state: 'license_wrong_tenant', tier: 'essentials' });
+      expect(result.error).toMatch(/belongs to a different registration.*Activate the correct license/);
+      expect(result.error).not.toMatch(/resubscribe/i);
+    });
+
+    it.each([
+      ['redeeming the correct code', () => { mockFetch(200, activation(OWN)); return connectAppliance('code'); }],
+      ['pasting the correct key', () => submitLicense(signTestLicense({ aud: OWN }))],
+    ])('%s does not inherit that cancellation', async (_name, activate) => {
+      expect(await activate()).toMatchObject({ success: true, status: { state: 'licensed', tier: 'pro', subscription: null } });
+    });
+  });
+
+  it('pasting a new key keeps this registration’s own cancellation', async () => {
+    db.row = { ...db.row, license_token: signTestLicense({ aud: OWN }), subscription_state: 'cancelled' };
+    expect(await submitLicense(signTestLicense({ aud: OWN, sub: 'lic_new' }))).toMatchObject({
+      success: true, status: { state: 'licensed', subscription: { phase: 'ending' } },
+    });
+  });
+
+  it('leaves the wording to the page when the license cannot be stored', async () => {
+    mockFetch(200, activation(OWN));
+    vi.spyOn(db, 'writes', 'set').mockImplementation(() => { throw new Error('database down'); });
+    expect(await connectAppliance('code')).toEqual({ success: false });
+    vi.restoreAllMocks();
   });
 
   it('flags a foreign license that is already stored, without naming its customer', async () => {

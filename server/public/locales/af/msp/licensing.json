@@ -384,7 +384,11 @@
       "claimCodeConsumed": "Hierdie opeisingskode is reeds gebruik.",
       "claimCodeLicenseUnusable": "Die lisensiediens het ’n lisensie teruggestuur wat nie op hierdie toestel gebruik kan word nie, dus is niks verander nie. Kontak Nine Minds se ondersteuning.",
       "licenseServiceUnavailable": "Die lisensiediens is nie nou beskikbaar nie. Probeer binnekort weer.",
-      "claimCodeRejected": "Registrasie het misluk. Kontroleer die opeisingskode en probeer weer."
+      "claimCodeRejected": "Registrasie het misluk. Kontroleer die opeisingskode en probeer weer.",
+      "otherRegistrationEnded": "Die Pro-intekening wat geëindig het, behoort aan ’n ander registrasie, nie aan hierdie toestel nie.",
+      "trialNotAffected": "U Pro-proeftydperk word nie geraak nie en duur voort tot {{date}}.",
+      "activateCorrectLicense": "Aktiveer die regte lisensie om toegang tot die betaalde funksies te kry.",
+      "licenseServiceUnreachable": "Hierdie toestel kon nie die lisensiediens bereik nie. Gaan die toestel se internetverbinding na en probeer weer."
     },
     "lapse": {
       "lapsedTitle": "U gebruik nou die gratis uitgawe. Teken weer in om Pro te herstel.",

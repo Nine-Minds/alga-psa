@@ -384,7 +384,11 @@
       "claimCodeConsumed": "Dieser Aktivierungscode wurde bereits verwendet.",
       "claimCodeLicenseUnusable": "Der Lizenzdienst hat eine Lizenz zurückgegeben, die auf dieser Appliance nicht verwendet werden kann. Es wurde daher nichts geändert. Wenden Sie sich an den Support von Nine Minds.",
       "licenseServiceUnavailable": "Der Lizenzdienst ist derzeit nicht verfügbar. Versuchen Sie es in Kürze erneut.",
-      "claimCodeRejected": "Die Registrierung ist fehlgeschlagen. Prüfen Sie den Aktivierungscode und versuchen Sie es erneut."
+      "claimCodeRejected": "Die Registrierung ist fehlgeschlagen. Prüfen Sie den Aktivierungscode und versuchen Sie es erneut.",
+      "otherRegistrationEnded": "Das beendete Pro-Abonnement gehört zu einer anderen Registrierung, nicht zu dieser Appliance.",
+      "trialNotAffected": "Ihre Pro-Testversion ist davon nicht betroffen und läuft noch bis zum {{date}}.",
+      "activateCorrectLicense": "Aktivieren Sie die richtige Lizenz, um kostenpflichtige Funktionen freizuschalten.",
+      "licenseServiceUnreachable": "Diese Appliance konnte den Lizenzdienst nicht erreichen. Prüfen Sie die Internetverbindung der Appliance und versuchen Sie es erneut."
     },
     "lapse": {
       "lapsedTitle": "Sie nutzen jetzt die kostenlose Edition. Schließen Sie das Abonnement erneut ab, um Pro wiederherzustellen.",

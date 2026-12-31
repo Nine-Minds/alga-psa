@@ -39,6 +39,8 @@ vi.mock('@alga-psa/licensing', () => ({
   isLicenseVerifyFailure: (value: any) => value?.valid === false,
   verifyLicense,
   licenseTenantMismatch: () => false,
+  licenseKeyStateUpdate: (token: string) => ({ license_token: token }),
+  readRegisterBody: (response: any) => response.json(),
   resolveApplianceId: (row: any) => row.appliance_id,
   interpretRegisterResponse: (_status: number, body: any) => ({ kind: 'activated', applianceCredential: body.appliance_credential }),
   registrationStateUpdate: (result: any) => ({ appliance_credential: result.applianceCredential }),

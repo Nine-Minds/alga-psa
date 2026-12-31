@@ -384,7 +384,11 @@
       "claimCodeConsumed": "Deze activeringscode is al gebruikt.",
       "claimCodeLicenseUnusable": "De licentieservice heeft een licentie teruggestuurd die niet op deze appliance kan worden gebruikt, dus er is niets gewijzigd. Neem contact op met de support van Nine Minds.",
       "licenseServiceUnavailable": "De licentieservice is momenteel niet beschikbaar. Probeer het straks opnieuw.",
-      "claimCodeRejected": "De registratie is mislukt. Controleer de activeringscode en probeer het opnieuw."
+      "claimCodeRejected": "De registratie is mislukt. Controleer de activeringscode en probeer het opnieuw.",
+      "otherRegistrationEnded": "Het beëindigde Pro-abonnement hoort bij een andere registratie, niet bij deze appliance.",
+      "trialNotAffected": "Dit heeft geen gevolgen voor uw Pro-proefperiode, die doorloopt tot {{date}}.",
+      "activateCorrectLicense": "Activeer de juiste licentie om betaalde functies te ontgrendelen.",
+      "licenseServiceUnreachable": "Deze appliance kon de licentieservice niet bereiken. Controleer de internetverbinding van de appliance en probeer het opnieuw."
     },
     "lapse": {
       "lapsedTitle": "U gebruikt nu de gratis editie. Abonneer opnieuw om Pro te herstellen.",

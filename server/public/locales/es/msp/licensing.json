@@ -384,7 +384,11 @@
       "claimCodeConsumed": "Este código de activación ya se ha utilizado.",
       "claimCodeLicenseUnusable": "El servicio de licencias devolvió una licencia que no se puede usar en este dispositivo, por lo que no se cambió nada. Póngase en contacto con el soporte de Nine Minds.",
       "licenseServiceUnavailable": "El servicio de licencias no está disponible en este momento. Inténtelo de nuevo en unos minutos.",
-      "claimCodeRejected": "No se pudo completar el registro. Compruebe el código de activación e inténtelo de nuevo."
+      "claimCodeRejected": "No se pudo completar el registro. Compruebe el código de activación e inténtelo de nuevo.",
+      "otherRegistrationEnded": "La suscripción Pro que finalizó pertenece a otro registro, no a este dispositivo.",
+      "trialNotAffected": "Su prueba de Pro no se ve afectada y sigue activa hasta el {{date}}.",
+      "activateCorrectLicense": "Active la licencia correcta para desbloquear las funciones de pago.",
+      "licenseServiceUnreachable": "Este dispositivo no pudo conectarse con el servicio de licencias. Compruebe la conexión a internet del dispositivo e inténtelo de nuevo."
     },
     "lapse": {
       "lapsedTitle": "Ahora usa la edición gratuita. Vuelva a suscribirse para restaurar Pro.",

@@ -384,7 +384,11 @@
       "claimCodeConsumed": "Este código de ativação já foi usado.",
       "claimCodeLicenseUnusable": "O serviço de licenças retornou uma licença que não pode ser usada neste appliance, portanto nada foi alterado. Entre em contato com o suporte da Nine Minds.",
       "licenseServiceUnavailable": "O serviço de licenças não está disponível no momento. Tente novamente em instantes.",
-      "claimCodeRejected": "Falha no cadastro. Verifique o código de ativação e tente novamente."
+      "claimCodeRejected": "Falha no cadastro. Verifique o código de ativação e tente novamente.",
+      "otherRegistrationEnded": "A assinatura Pro encerrada pertence a outro cadastro, não a este appliance.",
+      "trialNotAffected": "Sua avaliação Pro não é afetada e continua até {{date}}.",
+      "activateCorrectLicense": "Ative a licença correta para desbloquear os recursos pagos.",
+      "licenseServiceUnreachable": "Este appliance não conseguiu acessar o serviço de licenças. Verifique a conexão do appliance com a internet e tente novamente."
     },
     "lapse": {
       "lapsedTitle": "Está agora na edição gratuita. Subscreva novamente para restaurar o Pro.",
