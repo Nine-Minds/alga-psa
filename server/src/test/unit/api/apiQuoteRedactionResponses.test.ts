@@ -201,3 +201,49 @@ describe('ordered quote import response', () => {
     });
   });
 });
+
+describe('tax area changes on a client change (alga-2026-0003921)', () => {
+  const changes = {
+    changed: [{ quote_item_id: 'i1', from: 'US-NY', to: 'US-CA' }],
+    kept: [{ quote_item_id: 'i2', tax_region: 'US-TX' }],
+  };
+  const activity = {
+    activity_id: 'a1',
+    description: 'Tax areas matched to the new client',
+    metadata: { tax_area_changes: changes, cleared_locations: [{ quote_item_id: 'i1', location_id: 'loc-old' }] },
+  };
+
+  async function updated(redactedFields: string[]) {
+    state.decision = { allowed: true, redactedFields };
+    const instance = controller();
+    instance.validateData = async () => ({});
+    instance.service = {
+      update: async () => ({ quote_id: 'q1', quote_number: 'Q-1', tax_area_changes: changes, quote_activities: [activity] }),
+    };
+    const response = await instance.update()(new NextRequest('http://localhost/api/v1/quotes/q1', { method: 'PUT' }));
+    expect(response.status).toBe(200);
+    return (await response.json()).data;
+  }
+
+  it('returns the report to a caller with nothing hidden', async () => {
+    const data = await updated([]);
+    expect(data.tax_area_changes).toEqual(changes);
+    expect(data.quote_activities).toEqual([activity]);
+  });
+
+  it('nulls the areas when the line tax region is hidden, in the report and in the audit row', async () => {
+    const data = await updated(['quote_items.tax_region']);
+    expect(data.tax_area_changes).toEqual({
+      changed: [{ quote_item_id: 'i1', from: null, to: null }],
+      kept: [{ quote_item_id: 'i2', tax_region: null }],
+    });
+    expect(JSON.stringify(data)).not.toMatch(/US-(NY|CA|TX)/);
+    expect(JSON.stringify(data)).toContain('loc-old');
+  });
+
+  it('names no line when the quote lines are hidden', async () => {
+    const data = await updated(['quotes.quote_items']);
+    expect(data.tax_area_changes).toEqual({ changed: [], kept: [] });
+    expect(JSON.stringify(data)).not.toMatch(/US-(NY|CA|TX)|loc-old/);
+  });
+});

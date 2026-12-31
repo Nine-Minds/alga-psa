@@ -213,6 +213,7 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
       'Only sent quotes can be resent',
       'Quote templates cannot receive reminders',
       'Only sent quotes can receive reminders',
+      'Quote content can only be edited in draft status',
     ]);
 
     if (error.message === 'Quote templates cannot be marked as accepted') {
@@ -934,6 +935,12 @@ export const createQuote = withAuth(async (user, { tenant }, input: CreateQuoteI
   });
 });
 
+/** The saved quote with its lines, keeping what only the update itself could report. */
+async function reloadUpdatedQuote(knex: Knex, tenant: string, updated: IQuote): Promise<IQuote> {
+  const quote = await Quote.getById(knex, tenant, updated.quote_id) as IQuote;
+  return updated.tax_area_changes ? { ...quote, tax_area_changes: updated.tax_area_changes } : quote;
+}
+
 export const updateQuote = withAuth(async (
   user,
   { tenant },
@@ -993,10 +1000,10 @@ export const updateQuote = withAuth(async (
       if (updated.status === 'sent') await onQuoteSent(trx, updated);
       return updated;
     });
-    return await Quote.getById(knex, tenant, updatedQuote.quote_id) as IQuote;
+    return await reloadUpdatedQuote(knex, tenant, updatedQuote);
   }
   const updatedQuote = await Quote.update(knex, tenant, quoteId, parsedInput as Partial<IQuote>);
-  return await Quote.getById(knex, tenant, updatedQuote.quote_id) as IQuote;
+  return await reloadUpdatedQuote(knex, tenant, updatedQuote);
   });
 });
 
