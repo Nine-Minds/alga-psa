@@ -36,7 +36,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
     <div className="space-y-6">
       <div className="space-y-2">
         <h3 className="text-lg font-semibold">
-          {t('templates.wizard.review.title', 'Review Your Template')}
+          {t('templates.wizard.review.title', 'Review your template')}
         </h3>
         <p className="text-sm text-gray-600">
           {t('templates.wizard.review.description', 'Review your template details before creating. You can edit any section by going back.')}
@@ -48,7 +48,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
         <div className="flex items-center gap-2 mb-3">
           <FileText className="w-5 h-5 text-purple-600" />
           <h4 className="font-semibold">
-            {t('templates.wizard.review.templateInformation', 'Template Information')}
+            {t('templates.wizard.review.templateInformation', 'Template information')}
           </h4>
         </div>
         <dl className="space-y-2 text-sm">
@@ -79,7 +79,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
         <div className="flex items-center gap-2 mb-3">
           <Circle className="w-5 h-5 text-blue-600" />
           <h4 className="font-semibold">
-            {t('templates.wizard.review.statusColumns', 'Status Columns ({{count}})', {
+            {t('templates.wizard.review.statusColumns', 'Status columns ({{count}})', {
               count: data.status_mappings.length,
             })}
           </h4>
@@ -128,19 +128,19 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
       <div className="bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-lg p-4">
         <div className="flex items-center gap-2 mb-3">
           <CheckSquare className="w-5 h-5 text-orange-600" />
-          <h4 className="font-semibold">{t('templates.wizard.review.tasksSummary', 'Tasks Summary')}</h4>
+          <h4 className="font-semibold">{t('templates.wizard.review.tasksSummary', 'Tasks summary')}</h4>
         </div>
         <div className="grid grid-cols-3 gap-4 text-center">
           <div className="p-3 bg-orange-500/10 rounded-lg">
             <div className="text-2xl font-bold text-orange-600">{totalTasks}</div>
             <div className="text-xs text-[rgb(var(--color-text-600))]">
-              {t('templates.wizard.review.totalTasks', 'Total Tasks')}
+              {t('templates.wizard.review.totalTasks', 'Total tasks')}
             </div>
           </div>
           <div className="p-3 bg-blue-500/10 rounded-lg">
             <div className="text-2xl font-bold text-blue-600">{totalChecklistItems}</div>
             <div className="text-xs text-[rgb(var(--color-text-600))]">
-              {t('templates.wizard.review.checklistItems', 'Checklist Items')}
+              {t('templates.wizard.review.checklistItems', 'Checklist items')}
             </div>
           </div>
           <div className="p-3 bg-green-500/10 rounded-lg">
@@ -158,7 +158,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
       {data.phases.length > 0 && data.tasks.length > 0 && (
         <div className="bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-lg p-4">
           <h4 className="font-semibold mb-3">
-            {t('templates.wizard.review.taskDetailsByPhase', 'Task Details by Phase')}
+            {t('templates.wizard.review.taskDetailsByPhase', 'Task details by phase')}
           </h4>
           <div className="space-y-6">
             {data.phases
@@ -278,7 +278,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                                                 <span>{Number(task.estimated_hours) / 60}h</span>
                                               )}
                                               {taskChecklists.length > 0 && (
-                                                <span>{taskChecklists.length} items</span>
+                                                <span>{t('templates.wizard.review.itemCount', '{{count}} items', { count: taskChecklists.length })}</span>
                                               )}
                                             </div>
                                           )}
@@ -300,11 +300,11 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
 
       <div className="bg-success/10 border border-success/30 rounded-lg p-4">
         <h4 className="font-medium text-[rgb(var(--color-text-900))] mb-2">
-          {t('templates.wizard.review.readyToCreate', 'Ready to Create')}
+          {t('templates.wizard.review.readyToCreate', 'Ready to create')}
         </h4>
         <p className="text-sm text-[rgb(var(--color-text-700))]">
           {t('templates.wizard.review.readyDescription', `Once you create this template, you'll be able to use it to quickly start new projects with this structure. Click "{{action}}" to finish.`, {
-            action: t('templates.wizard.create', 'Create Template'),
+            action: t('templates.wizard.create', 'Create template'),
           })}
         </p>
       </div>

@@ -34,14 +34,14 @@ export function MigrationRecordTypePicker({ roster, pullSourceType, excluded, on
   }
 
   return (
-    <fieldset className="space-y-3">
+    <fieldset className="space-y-field">
       <legend className="text-sm font-medium">{t('importExport.migration.selection.title')}</legend>
       <Button id="amp-tickets-time-preset" type="button" size="sm" variant="outline" disabled={disabled}
         onClick={() => onChange(roster.filter(item => !item.always &&
           !['tickets', 'ticket_comments', 'time_entries'].includes(item.type)).map(item => item.type))}>
         {t('importExport.migration.selection.preset')}
       </Button>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-field sm:grid-cols-2">
         {roster.map(item => {
           const dependent = requiredBy(roster, excluded, item.type);
           const locked = item.always || Boolean(dependent);
@@ -70,7 +70,7 @@ export function MigrationExclusions({ entries }: { entries: MigrationJobDetails[
   const { t } = useTranslation('msp/settings');
   if (!entries?.length) return null;
   return (
-    <ul className="space-y-1 rounded-md border border-border p-3 text-sm">
+    <ul className="space-y-fact text-sm">
       {entries.map(({ type, atSource }) => <li key={type}>{exclusionMessage(type, atSource, t)}</li>)}
     </ul>
   );

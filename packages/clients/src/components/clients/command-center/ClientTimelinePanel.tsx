@@ -172,7 +172,7 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
       title={t('clientCommandCenter.cards.timeline', { defaultValue: 'Everything, in order' })}
       className="h-full flex flex-col"
     >
-      <div className="flex flex-wrap gap-1 mb-3" data-print-hide>
+      <div className="mb-head flex flex-wrap gap-1" data-print-hide>
         {filters.map((entry) => (
           <button
             key={entry.key}
@@ -201,7 +201,7 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
       <ul className="relative pl-5 flex-1 overflow-y-auto min-h-0">
         <span className="absolute left-[5px] top-1.5 bottom-1.5 w-0.5 bg-[rgb(var(--color-border-100))]" aria-hidden />
         {events.map((event) => (
-          <li key={event.id} className="relative pb-3.5 text-sm">
+          <li key={event.id} className="relative pb-comment text-sm">
             <span
               className={`absolute -left-5 top-1 w-2.5 h-2.5 rounded-full bg-[rgb(var(--color-card))] border-[3px] ${markerColor[event.type] ?? 'border-primary-200'}`}
               aria-hidden
@@ -219,13 +219,13 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
               {event.summary ? <span className="text-[rgb(var(--color-text-600))]"> · {event.summary}</span> : null}
               {event.amountCents != null ? <span className="text-[rgb(var(--color-text-500))]"> · {formatMoney(event.amountCents, event.currencyCode)}</span> : null}
             </div>
-            <div className="text-xs text-[rgb(var(--color-text-400))] mt-0.5">{relativeTime(event.occurredAt, t, formatDate)}</div>
+            <div className="text-xs text-[rgb(var(--color-text-400))] mt-title">{relativeTime(event.occurredAt, t, formatDate)}</div>
           </li>
         ))}
       </ul>
 
       {isLoading && (
-        <p id={`${idPrefix}-timeline-loading`} className="text-xs text-[rgb(var(--color-text-400))] py-1">
+        <p id={`${idPrefix}-timeline-loading`} className="text-xs text-[rgb(var(--color-text-400))] pt-head">
           {t('clientCommandCenter.timeline.loading', { defaultValue: 'Loading…' })}
         </p>
       )}
@@ -234,7 +234,7 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
           id={`${idPrefix}-timeline-load-more`}
           type="button"
           onClick={() => void loadPage(filter, nextCursor)}
-          className="mt-1 text-xs font-semibold text-primary-600 hover:text-primary-800 self-start"
+          className="mt-head text-xs font-semibold text-primary-600 hover:text-primary-800 self-start"
         >
           {t('clientCommandCenter.timeline.loadMore', { defaultValue: 'Load more' })}
         </button>

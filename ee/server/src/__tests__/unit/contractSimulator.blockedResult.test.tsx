@@ -3,6 +3,7 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ContractScenario } from "@alga-psa/types";
+import { runContractSimulation } from "@alga-psa/billing/actions/contractSimulationActions";
 import ContractSimulatorWorkspace from "@ee/components/billing/simulator/ContractSimulatorWorkspace";
 import de from "../../../../../server/public/locales/de/msp/contracts.json";
 import en from "../../../../../server/public/locales/en/msp/contracts.json";
@@ -69,7 +70,7 @@ vi.mock("@alga-psa/billing/actions/contractSimulationActions", () => ({
 }));
 
 vi.mock("@alga-psa/billing/actions/invoiceTemplates", () => ({
-  getInvoiceTemplates: vi.fn(async () => []),
+  getClientInvoiceTemplate: vi.fn(async () => null),
 }));
 
 vi.mock("@alga-psa/ui/components/Button", () => ({
@@ -136,6 +137,103 @@ describe("contract simulator blocked result", () => {
       expect(screen.queryByTestId("timeline")).toBeNull();
       expect(screen.queryByTestId("invoice-detail")).toBeNull();
       expect(screen.queryByText(/Simulation current|Simulation aktuell/)).toBeNull();
+      unmount();
+    }
+  });
+});
+
+describe("contract simulator result with an unpriced service", () => {
+  afterEach(() => {
+    resource = en;
+  });
+
+  it("says in the results that the service is left out and the total is incomplete", async () => {
+    for (const [loadedResource, sentence] of [
+      [en, "so it is omitted there and the total is incomplete."],
+      [de, "sodass der Gesamtbetrag unvollständig ist."],
+    ] as const) {
+      resource = loadedResource;
+      vi.mocked(runContractSimulation).mockResolvedValueOnce({
+        scenario_id: "s1",
+        currency_code: "EUR",
+        horizon: { start_date: "2026-07-01T00:00:00Z", period_count: 6 },
+        periods: [],
+        diagnostics: [
+          {
+            severity: "warning",
+            message: "English fallback",
+            message_key: "contractSimulator.diagnostics.missingPrice",
+            message_params: {
+              serviceName: "Managed Endpoint",
+              currencyCode: "EUR",
+              periodStart: "2026-07-01",
+              periodEnd: "2027-01-01",
+            },
+            line_key: "line-1",
+            service_name: "Managed Endpoint",
+          },
+        ],
+      } as unknown as Awaited<ReturnType<typeof runContractSimulation>>);
+      const { unmount } = render(
+        <ContractSimulatorWorkspace initialScenario={scenario} readOnlyScenario />,
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button"));
+      });
+      const notes = await screen.findByRole("list", {
+        name: loadedResource.contractSimulator.diagnostics.title,
+      });
+      expect(notes).toHaveTextContent("Managed Endpoint");
+      expect(notes).toHaveTextContent("EUR");
+      expect(notes).toHaveTextContent(sentence);
+      expect(notes).not.toHaveTextContent("English fallback");
+      expect(notes).not.toHaveTextContent("{{");
+      unmount();
+    }
+  });
+});
+
+describe("contract simulator result with unrated services and unpriced items", () => {
+  afterEach(() => {
+    resource = en;
+  });
+
+  it("translates each warning in the results notes", async () => {
+    const keys = ["missingHourlyRate", "missingUsageRate", "missingProductPrice", "missingLicensePrice"] as const;
+    for (const loadedResource of [en, de]) {
+      resource = loadedResource;
+      vi.mocked(runContractSimulation).mockResolvedValueOnce({
+        scenario_id: "s1",
+        currency_code: "EUR",
+        horizon: { start_date: "2026-07-01T00:00:00Z", period_count: 6 },
+        periods: [],
+        diagnostics: keys.map((key) => ({
+          severity: "warning",
+          message: `English fallback ${key}`,
+          message_key: `contractSimulator.diagnostics.${key}`,
+          message_params: { serviceName: "Managed Endpoint", currencyCode: "EUR" },
+          line_key: "line-1",
+          service_name: "Managed Endpoint",
+        })),
+      } as unknown as Awaited<ReturnType<typeof runContractSimulation>>);
+      const { unmount } = render(
+        <ContractSimulatorWorkspace initialScenario={scenario} readOnlyScenario />,
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button"));
+      });
+      const notes = await screen.findByRole("list", {
+        name: loadedResource.contractSimulator.diagnostics.title,
+      });
+      for (const key of keys) {
+        expect(notes).toHaveTextContent(
+          loadedResource.contractSimulator.diagnostics[key]
+            .replace("{{serviceName}}", "Managed Endpoint")
+            .replace("{{currencyCode}}", "EUR"),
+        );
+      }
+      expect(notes).not.toHaveTextContent("English fallback");
+      expect(notes).not.toHaveTextContent("{{");
       unmount();
     }
   });

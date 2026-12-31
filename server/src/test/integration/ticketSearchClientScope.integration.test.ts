@@ -14,7 +14,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
 import { ticketCommentIndexer } from '@alga-psa/search/indexers/ticket_comment';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
-import { verifyResultVisibility, type SearchAclPrincipal } from '@alga-psa/search/acl';
+import { prepareSearchVisibility, verifyResultVisibility, type SearchAclPrincipal } from '@alga-psa/search/acl';
 import {
   countSearchMatchesByType,
   encodeSearchCursor,
@@ -49,6 +49,7 @@ describe('ticket search client scope (integration)', () => {
   let ownCommentId: string;
   let otherCommentId: string;
   let tenantWideDocId: string;
+  let portalContactId: string;
   const createdTickets: string[] = [];
   const createdComments: string[] = [];
 
@@ -91,6 +92,9 @@ describe('ticket search client scope (integration)', () => {
       createdTickets.push(id);
       return id;
     };
+    portalContactId = uuidv4();
+    await knex('contacts').insert({ tenant, contact_name_id: portalContactId, client_id: ownClientId,
+      full_name: 'Scope Portal Contact', email: `scope-${portalContactId.slice(0, 8)}@example.com` });
     ownTicketId = await mkTicket(ownClientId, `${TERM} own ticket`);
     otherTicketId = await mkTicket(otherClientId, `${TERM} other ticket`);
     newerTicketId = await mkTicket(ownClientId, 'newer live ticket');
@@ -129,6 +133,7 @@ describe('ticket search client scope (integration)', () => {
       .whereIn('object_id', [...createdTickets, ...createdComments, tenantWideDocId]).delete().catch(() => undefined);
     await knex('comments').where({ tenant }).whereIn('comment_id', createdComments).delete().catch(() => undefined);
     await knex('tickets').where({ tenant }).whereIn('ticket_id', createdTickets).delete().catch(() => undefined);
+    await knex('contacts').where({ tenant, contact_name_id: portalContactId }).delete().catch(() => undefined);
     await knex('clients').where({ tenant }).whereIn('client_id', [ownClientId, otherClientId]).delete().catch(() => undefined);
     await knex.destroy().catch(() => undefined);
   });
@@ -146,7 +151,17 @@ describe('ticket search client scope (integration)', () => {
     ...overrides,
   });
 
-  const searchAs = async (acl: SearchAclPrincipal) => {
+  /** Attaches the ticket read policy as production does: an MSP user, or the portal contact of `ownClientId`. */
+  const prepare = async (acl: SearchAclPrincipal) => {
+    await prepareSearchVisibility(knex, acl, {
+      user_id: acl.userId, tenant, roles: [],
+      ...(acl.isInternal ? { user_type: 'internal' } : { user_type: 'client', contact_id: portalContactId }),
+    } as any, ['ticket', 'ticket_comment']);
+    return acl;
+  };
+
+  const searchAs = async (unprepared: SearchAclPrincipal) => {
+    const acl = await prepare(unprepared);
     const base = { knex, tenant, query: TERM, allowedTypes: ['ticket', 'ticket_comment', 'kb_article'] as any, acl };
     const [hits, groups] = await Promise.all([
       runSearchQuery({ ...base, limit: 50 }),
@@ -206,8 +221,8 @@ describe('ticket search client scope (integration)', () => {
     const originSearch = async (query: string, canSearchTicketOrigins = true) =>
       (await runSearchPage({
         knex, tenant, query, allowedTypes: ['ticket'],
-        acl: { userId: uuidv4(), tenant, permissions: ['ticket:read'], roles: [], isInternal: true,
-          clientAccess: { mode: 'all' as const }, canSearchTicketOrigins } as SearchAclPrincipal,
+        acl: await prepare({ userId: uuidv4(), tenant, permissions: ['ticket:read'], roles: [], isInternal: true,
+          clientAccess: { mode: 'all' as const }, canSearchTicketOrigins } as SearchAclPrincipal),
       })).hits.map((hit) => hit.id);
 
     beforeAll(async () => {
@@ -333,7 +348,7 @@ describe('ticket search client scope (integration)', () => {
       ['an unrestricted principal', () => principal({ isInternal: true, clientAccess: { mode: 'all' } })],
       ['a client-scoped principal', () => principal({ clientAccess: { mode: 'scoped', clientIds: [ownClientId] } })],
     ])('reads the same hits and counts as the separate queries for %s, in one statement', async (_label, makeAcl) => {
-      const acl = makeAcl();
+      const acl = await prepare(makeAcl());
       const base = { knex, tenant, query: TERM, allowedTypes: ['ticket', 'ticket_comment', 'kb_article'] as any, acl };
 
       const { result: first, statements } = await statementsDuring(() => runSearchPage({ ...base, limit: 2 }));

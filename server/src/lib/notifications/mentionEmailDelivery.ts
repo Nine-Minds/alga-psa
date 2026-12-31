@@ -75,6 +75,7 @@ export async function prefetchMentionRecipients(
   tenantId: string,
   userIds: readonly string[],
   ticketId?: string,
+  subtypeName = USER_MENTION_SUBTYPE,
 ): Promise<MentionRecipientBatch> {
   const ids = [...new Set(userIds)];
   const users: Array<{ user_id: string; email: string | null; user_type: string | null }> = ids.length
@@ -91,10 +92,10 @@ export async function prefetchMentionRecipients(
   const [recipients, locales, gate] = await Promise.all([
     resolveTicketNotificationRecipients(knex, tenantId, { ticketId }, mailableIds.map(userId => ({ userId }))),
     resolveInternalUserEmailLocales(knex, tenantId, mailableIds),
-    readNotificationGate(knex, tenantId, USER_MENTION_SUBTYPE),
+    readNotificationGate(knex, tenantId, subtypeName),
   ]);
   if (gate.kind !== 'allowed') {
-    const details = { tenantId, subtypeName: USER_MENTION_SUBTYPE, reason: gate.kind };
+    const details = { tenantId, subtypeName, reason: gate.kind };
     if (gate.kind === 'subtype-missing') logger.warn('[MentionEmail] Notification subtype not found; skipping mention emails', details);
     else logger.info('[MentionEmail] Mention emails are disabled for tenant', details);
     return NOBODY;
@@ -152,6 +153,39 @@ export async function deliverUserMentionEmail(
   } catch (error) {
     return handleMentionEmailFailure(error, params, { tenantId, userId, entityType: input.entityType, entityId: input.entityId });
   }
+}
+
+/**
+ * Named conversations use the same recipient, template and transport pipeline. The caller owns
+ * retries, so no rendered message can outlive the access check in either email retry queue.
+ */
+export async function sendConversationNotificationEmail(
+  db: Knex,
+  tenant: string,
+  userId: string,
+  context: MentionEmailContext,
+  batch: MentionRecipientBatch,
+  comment: MentionEmailComment,
+  /** The ticket fields the comment template shows, or null for a mention. */
+  ticket: ({ id: string; title: string } & Record<string, unknown>) | null,
+  delivery: NonNullable<SendEmailParams['delivery']>,
+  authorizeDelivery: () => Promise<boolean>,
+): Promise<void> {
+  const params = await buildMentionEmail(db, tenant, userId, context, batch, comment);
+  if (!params) return;
+  const message = ticket ? {
+    ...params,
+    template: 'ticket-comment-added',
+    subject: ticket.title,
+    context: {
+      ticket: { ...ticket, url: context.url },
+      comment: { author: context.authorName, content: comment.html, contentHtml: comment.html },
+    },
+  } : params;
+  // The base email service also infers native ticket reply threading from
+  // entityType/entityId. Associate this delivery with the named message instead.
+  await sendEventEmail({ ...message, entityType: 'conversation_message',
+    entityId: String(delivery.key.comment_id), delivery }, { authorizeDelivery });
 }
 
 const MENTION_EMAIL_CONCURRENCY = 5;

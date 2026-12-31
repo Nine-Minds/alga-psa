@@ -48,10 +48,13 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/SearchInput', () => ({ SearchInput: () => null }));
+// `t` keeps one identity, as in the app: the list reloads whenever it changes.
+const { t } = vi.hoisted(() => ({
+  t: (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key),
-  }),
+  useOptionalI18n: () => null,
+  useTranslation: () => ({ t }),
   useFormatters: () => ({ formatDate: (value: unknown) => String(value) }),
 }));
 
@@ -92,7 +95,7 @@ describe('WorkflowEventList URL-driven selection', () => {
 
   it('Back removes eventId and keeps section', async () => {
     render(<WorkflowEventList isActive />);
-    fireEvent.click(await screen.findByText('backTo.workflowEvents'));
+    fireEvent.click(await screen.findByRole('button', { name: 'backTo.workflowEvents' }));
     expect(navigationMocks.replace).toHaveBeenCalledWith('/msp/workflow-control?section=events', { scroll: false });
   });
 
@@ -104,6 +107,16 @@ describe('WorkflowEventList URL-driven selection', () => {
       `/msp/workflow-control?section=events&eventId=${EVENT_B}`,
       { scroll: false }
     );
+  });
+
+  it('shows the events of the type that a link names', async () => {
+    window.history.replaceState({}, '', '/msp/workflow-control?section=events&eventType=TICKET_CREATED');
+    navigationMocks.searchParams = new URLSearchParams(window.location.search);
+    render(<WorkflowEventList isActive />);
+    await waitFor(() =>
+      expect(actionMocks.listWorkflowEventsPagedAction).toHaveBeenLastCalledWith(expect.objectContaining({ eventName: 'TICKET_CREATED' }))
+    );
+    expect(window.location.search).toBe('?section=events&events.search=TICKET_CREATED');
   });
 
   it('swaps the detail when eventId changes while mounted', async () => {

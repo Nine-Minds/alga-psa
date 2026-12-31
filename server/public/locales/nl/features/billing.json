@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Benoemde betalingsvoorwaarden",
     "help": "Wijzigingen gelden voor toekomstige facturen. Gearchiveerde voorwaarden blijven gelden waar ze zijn toegewezen. U kunt een gearchiveerde naam opnieuw gebruiken.",
-    "add": "Voorwaarde toevoegen",
+    "add": "Nieuwe betalingsvoorwaarde",
     "name": "Naam",
     "rule": "Vervaldatumregel",
     "days": "Dagen na factuurdatum",
@@ -63,7 +63,6 @@
       "subtotal": "Subtotaal locatie",
       "unassigned": "Items zonder locatie",
       "pickerPlaceholder": "Selecteer een locatie",
-      "addLocationButton": "+ Locatie toevoegen",
       "removeGroup": "Locatie verwijderen",
       "emptyGroup": "Nog geen items voor deze locatie.",
       "needMoreLocations": "Deze klant heeft slechts één actieve locatie. Voeg een tweede locatie toe in de klantinstellingen om facturatie voor meerdere locaties mogelijk te maken.",
@@ -136,7 +135,12 @@
       "adjustment": "Aanpassing",
       "prorated": "Naar rato",
       "proratedDays": "Naar rato · {{coveredDays}}/{{periodDays}} dagen"
-    }
+    },
+    "creditAppliedAmount": "Krediet toegepast: {{amount}}",
+    "sending": "Verzenden...",
+    "preparing": "Voorbereiden...",
+    "productBadge": "Product",
+    "sendEmailShort": "E-mail verzenden"
   },
   "frequency": {
     "monthly": "Maandelijks",
@@ -225,7 +229,6 @@
       "notSet": "Geen locatie geselecteerd",
       "groupHeading": "Locatie",
       "pickerPlaceholder": "Selecteer een locatie",
-      "addLocationButton": "+ Locatie toevoegen",
       "removeGroup": "Locatie verwijderen",
       "needMoreLocations": "Deze klant heeft slechts één actieve locatie. Voeg een tweede locatie toe in de klantinstellingen om offertes voor meerdere locaties mogelijk te maken.",
       "emptyGroup": "Nog geen items voor deze locatie.",
@@ -287,7 +290,10 @@
       "tax": "Belasting",
       "termsAndConditions": "Algemene voorwaarden",
       "total": "Totaal",
-      "validUntil": "Geldig tot"
+      "validUntil": "Geldig tot",
+      "loadFailed": "Kan de offertegegevens niet laden. Mogelijk hebt u geen toegang tot deze offerte.",
+      "acceptFailed": "Kan de offerte niet accepteren. Probeer het opnieuw.",
+      "rejectFailed": "Kan de offerte niet afwijzen. Probeer het opnieuw."
     },
     "publicDecision": {
       "accepted": {
@@ -305,7 +311,7 @@
       },
       "changed": {
         "title": "Deze offerte is gewijzigd",
-        "body": "Deze offerte is gewijzigd sinds u hem opende. Neem contact met ons op."
+        "body": "Deze offerte is gewijzigd sinds u hem opende. Laad de pagina opnieuw om het bijgewerkte totaal te zien."
       },
       "optionalItems": "Optionele items",
       "optionalHint": "Kies de optionele items die u wilt. Uw keuze wordt verzonden wanneer u accepteert.",
@@ -361,6 +367,10 @@
         "signIn": "Inloggen op het klantenportaal",
         "signInHint": "Hebt u al een account voor het klantenportaal?"
       }
+    },
+    "document": {
+      "notAvailable": "N.v.t.",
+      "invalidDate": "Ongeldige datum"
     }
   },
   "enums": {
@@ -490,7 +500,7 @@
       "title": "Basis",
       "subtitle": "Getoond aan de klant op het offertedocument.",
       "titleField": "Titel",
-      "descriptionField": "Beschrijving / Scope",
+      "descriptionField": "Beschrijving / scope",
       "descriptionHelp": "Een korte alinea die direct onder de titel in de pdf verschijnt.",
       "client": "Klant",
       "clientPlaceholder": "Klant selecteren",
@@ -509,7 +519,6 @@
       "mixBoth": "terugkerend en eenmalig",
       "mixRecurring": "terugkerend",
       "mixOneTime": "eenmalig",
-      "addLocation": "+ Locatie toevoegen",
       "fromTemplate": "+ Uit sjabloon"
     },
     "clientFacing": {
@@ -612,5 +621,11 @@
       "creditCard": "Creditcard"
     },
     "tenantDefault": "Standaard van de tenant ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "n.v.t.",
+    "invalidDate": "Ongeldige datum",
+    "unknownStart": "Onbekend begin",
+    "unknownEnd": "Onbekend einde"
   }
 }

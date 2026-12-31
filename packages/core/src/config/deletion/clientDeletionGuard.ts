@@ -21,7 +21,7 @@ export const releaseClientMemberships: NonNullable<EntityDeletionConfig['beforeD
   if (defaultCompany) {
     return {
       code: 'IS_DEFAULT',
-      message: 'Cannot delete the default client. Please set another client as default in General Settings first.',
+      message: 'Cannot delete the default client. Please set another client as default in General settings first.',
     };
   }
 

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ACCEPTABLE_AREAS, BLOCKING_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
-import { UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
-import { MAX_UNKNOWN_STATEMENTS, TransferGaps, exportRestoreVerdict, readStatement, statedId, unreadableFileDetail } from '@alga-psa/jobs/lib/migrations/transferBlockers';
+import { ACCEPTABLE_AREAS, BLOCKING_AREAS, MONEY_AREAS, RECORD_AREAS, RETIRED_AREAS, UNCARRIED_DETAIL_LABELS } from '@alga-psa/jobs/lib/migrations/uncarriedRecords';
+import { ACCEPTABLE_EXCLUSIONS, UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
+import { MAX_UNKNOWN_STATEMENTS, TransferGaps, UNFINISHED_CLOCKS, changedOnArrival, exportRestoreVerdict, hasUnfinishedClock, readStatement, statedId, unreadableFileDetail } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 
 const row = (package_record_id: string, detail = 'x', reason = 'deferred') => ({ package_record_id, reason, detail });
 const gapsOf = (...rows: ReturnType<typeof row>[]) => { const gaps = new TransferGaps(); rows.forEach(item => gaps.add(item)); return gaps.list(); };
 
 describe('what a package says it left out', () => {
   it('reads back every statement it writes, by its id', () => {
-    for (const entity of [...Object.keys(BLOCKING_AREAS), 'invoices', 'services']) {
+    for (const entity of [...MONEY_AREAS, 'invoices', 'services']) {
       const note = { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity };
       expect(readStatement(row(statedId(note, 3)))).toEqual(note);
     }
@@ -20,7 +20,7 @@ describe('what a package says it left out', () => {
   });
 
   it('understands exports made before statements had ids', () => {
-    expect(readStatement(row('workspace-exclusion-4', `${BLOCKING_AREAS.stock.label}: this format does not carry these records, which prevents a complete transfer.`)))
+    expect(readStatement(row('workspace-exclusion-4', `${RETIRED_AREAS.stock.label}: this format does not carry these records, which prevents a complete transfer.`)))
       .toEqual({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'stock' });
     expect(readStatement(row('workspace-exclusion-5', 'invoices holds billing details this format does not carry.'))).toEqual({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'invoices' });
     expect(readStatement(row('missing-parent-9', 'documents.file_package_record_id: a workspace reference was cleared; the record itself travels.')))
@@ -34,7 +34,12 @@ describe('what a package says it left out', () => {
       const detail = `${entity}: the records travel without ${names.map(name => UNCARRIED_DETAIL_LABELS[name]).join(', ')}.`;
       expect(readStatement(row(`not-carried:details:${entity}`, detail))).toEqual({ code: 'DETAILS_NOT_CARRIED', entity, fields: names.join(',') });
     }
-    for (const area of Object.keys(ACCEPTABLE_AREAS)) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
+    for (const area of RECORD_AREAS) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
+  });
+
+  it('reads a record area by its id, whatever label the export was written with', () => {
+    expect(readStatement(row('not-carried:records:portal_content', 'Client portal visibility groups and notices: these records are not part of this export.')))
+      .toEqual({ code: 'RECORDS_NOT_CARRIED', entity: 'portal_content' });
   });
 
   it('names the billing details a record type travels without, and only names it knows', () => {
@@ -44,6 +49,21 @@ describe('what a package says it left out', () => {
     expect(readStatement(row('not-carried:records:document_folders', '12 document folder(s) of records')))
       .toEqual({ code: 'FOLDER_OWNER_UNAVAILABLE', count: 12 });
     expect(gapsOf(row('not-carried:records:document_folders', '12 document folder(s) of records'))).toMatchObject([{ category: 'records' }]);
+  });
+
+  // Exports and packages of 2.7 are still read, listed and imported.
+  it('reads what an older export left out as money, although this build carries it', () => {
+    for (const area of ['materials', 'sales_orders', 'purchasing', 'stock', 'billing_layouts', 'contract_templates', 'marketplace_pricing']) {
+      expect(BLOCKING_AREAS).not.toHaveProperty(area);
+      expect(gapsOf(row(statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: area }, 1)))).toMatchObject([{ category: 'money', entity: area }]);
+    }
+    expect(ACCEPTABLE_AREAS).not.toHaveProperty('suppliers');
+    expect(gapsOf(row('not-carried:records:suppliers'))).toMatchObject([{ category: 'records', code: 'RECORDS_NOT_CARRIED', entity: 'suppliers' }]);
+    expect(ACCEPTABLE_EXCLUSIONS.has('not-carried:records:suppliers')).toBe(true);
+    const catalog = { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'services', fields: 'catalog_information' };
+    expect(readStatement(row(statedId(catalog, 2)))).toEqual(catalog);
+    const template = { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'client_contracts', fields: 'contract_template' };
+    expect(readStatement(row(statedId(template, 3)))).toEqual(template);
   });
 
   it('gives a hand-made statement no meaning of its own', () => {
@@ -75,7 +95,29 @@ describe('what a package says it left out', () => {
       .toMatchObject({ verdict: 'partial', reasons: [{ category: 'changed', code: 'ARRIVES_UNSCHEDULED', entity: 'calendar_entries', count: 2 }] });
   });
 
+  it('takes neither a PDF made for the export nor a missing one for lost data', () => {
+    const rows = [row('invoice-pdfs-rendered', '3 invoices'), row('invoice-pdf-missing:a', 'No PDF', 'attachment_unreadable')];
+    expect(rows.map(readStatement)).toEqual([{ code: 'INVOICE_PDFS_RENDERED' }, { code: 'INVOICE_PDF_MISSING' }]);
+    expect(gapsOf(...rows)).toEqual([]);
+    expect(exportRestoreVerdict({ formats: ['amp'], rowCounts: { invoices: 4, 'invoices.pdf_missing': 1 }, exclusions: rows.map(item => ({ reason: item.reason, detail: item.detail, ...readStatement(item) })) }).verdict).toBe('full');
+  });
+
   it('does not let a package say what an import changes', () => {
     expect(gapsOf(row('stated:ARRIVES_OFF:time_rules:4:#1', 'My own words'))).toEqual([{ category: 'unknown', reason: 'deferred', detail: 'My own words' }]);
+  });
+
+  it('says how many tickets arrive with their clock paused, and counts no other', () => {
+    expect(hasUnfinishedClock({ policy_package_record_id: 'service_policies:a', sla_resolution_at: null })).toBe(true);
+    expect(hasUnfinishedClock({ policy_package_record_id: 'service_policies:a', sla_resolution_at: '2026-11-03T10:00:00.000Z' })).toBe(false);
+    // No policy, or a package from before 2.10.
+    for (const ticket of [{ policy_package_record_id: null }, { title: 'Printer' }]) expect(hasUnfinishedClock(ticket)).toBe(false);
+    expect(changedOnArrival({ tickets: 40, [UNFINISHED_CLOCKS]: 3 })).toEqual([{ category: 'changed', reason: 'deferred', detail: 'tickets: ARRIVES_PAUSED', code: 'ARRIVES_PAUSED', entity: 'tickets', count: 3 }]);
+    expect(changedOnArrival({ tickets: 40, [UNFINISHED_CLOCKS]: 0 })).toEqual([]);
+  });
+
+  it('still reads what an older export left out of the records and areas this build carries', () => {
+    for (const area of ['tags', 'custom_fields', 'marketplace_renewals']) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
+    for (const entity of ['people', 'work_boards', 'projects', 'locations']) expect(ACCEPTABLE_EXCLUSIONS.has(`not-carried:details:${entity}`), entity).toBe(true);
+    expect(readStatement(row('not-carried:details:tickets', `tickets: the records travel without ${UNCARRIED_DETAIL_LABELS.due_date}.`))).toEqual({ code: 'DETAILS_NOT_CARRIED', entity: 'tickets', fields: 'due_date' });
   });
 });

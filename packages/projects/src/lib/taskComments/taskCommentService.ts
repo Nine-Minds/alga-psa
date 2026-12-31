@@ -12,7 +12,7 @@
 
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { associateTaskCommentDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { getEntityImageUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { publishCommentEvent } from '@alga-psa/db/commentEventRegistry';
@@ -317,7 +317,7 @@ export async function createTaskCommentWithDb(
       commentId: newComment.task_comment_id,
       userId,
       eventType: 'TASK_COMMENT_ADDED',
-    }, async () => {
+    }, async () => registerAfterCommit(trx, async () => {
       await publishWorkflowEvent({
         eventType: 'TASK_COMMENT_ADDED',
         payload: buildTaskCommentAddedPayload({
@@ -350,7 +350,7 @@ export async function createTaskCommentWithDb(
           isUpdate: false
         }
       });
-    });
+    }, 'TASK_COMMENT_ADDED'));
 
     return newComment.task_comment_id;
   });
@@ -516,7 +516,7 @@ export async function updateTaskCommentWithDb(
       commentId: taskCommentId,
       userId,
       eventType: 'TASK_COMMENT_UPDATED',
-    }, async () => {
+    }, async () => registerAfterCommit(trx, async () => {
       await publishWorkflowEvent({
         eventType: 'TASK_COMMENT_UPDATED',
         payload: buildTaskCommentUpdatedPayload({
@@ -548,7 +548,7 @@ export async function updateTaskCommentWithDb(
           isUpdate: true
         }
       });
-    });
+    }, 'TASK_COMMENT_UPDATED'));
   });
 }
 
@@ -581,6 +581,26 @@ export async function deleteTaskCommentWithDb(
 
     const task = await loadTaskContext(trx, tenant, existingComment.task_id);
 
+    // Read before the thread row can go: consumers cannot look its audience up afterwards.
+    const thread = await tenantScopedTable(trx, 'comment_threads', tenant)
+      .where({ thread_id: existingComment.thread_id })
+      .first('collaboration_audience', 'is_internal');
+    registerAfterCommit(trx, () => publishEvent({
+      eventType: 'PROJECT_TASK_COMMENT_DELETED',
+      payload: {
+        tenantId: tenant,
+        taskId: existingComment.task_id,
+        projectId: task.project_id,
+        userId,
+        taskCommentId,
+        threadId: existingComment.thread_id,
+        parentCommentId: existingComment.parent_comment_id,
+        collaborationAudience: projectTaskAudience(thread ?? {}),
+        taskName: task.task_name,
+        timestamp: new Date().toISOString(),
+      }
+    }), 'PROJECT_TASK_COMMENT_DELETED');
+
     // If the comment still has replies, soft-delete it so the thread structure survives
     const child = await tenantScopedTable(trx, 'project_task_comments', tenant)
       .select('task_comment_id')
@@ -599,19 +619,6 @@ export async function deleteTaskCommentWithDb(
           updated_at: now,
           ...(collaboration ? { collaboration_revision: (existingComment.collaboration_revision ?? 1) + 1 } : {}),
         });
-
-      await publishEvent({
-        eventType: 'PROJECT_TASK_COMMENT_DELETED',
-        payload: {
-          tenantId: tenant,
-          taskId: existingComment.task_id,
-          projectId: task.project_id,
-          userId,
-          taskCommentId,
-          taskName: task.task_name,
-          timestamp: new Date().toISOString(),
-        }
-      });
       return;
     }
 
@@ -635,19 +642,6 @@ export async function deleteTaskCommentWithDb(
         .where({ thread_id: existingComment.thread_id })
         .del();
     }
-
-    await publishEvent({
-      eventType: 'PROJECT_TASK_COMMENT_DELETED',
-      payload: {
-        tenantId: tenant,
-        taskId: existingComment.task_id,
-        projectId: task.project_id,
-        userId,
-        taskCommentId,
-        taskName: task.task_name,
-        timestamp: new Date().toISOString(),
-      }
-    });
   });
 }
 

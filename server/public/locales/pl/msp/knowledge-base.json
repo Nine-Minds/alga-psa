@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Baza wiedzy",
-    "subtitle": "Twórz artykuły w bazie wiedzy i zarządzaj nimi",
     "actions": {
       "import": "Importuj",
       "newArticle": "Nowy artykuł"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Nie udało się załadować artykułów",
       "createError": "Nie udało się utworzyć artykułu",
-      "userLoadError": "Nie udało się załadować użytkownika. Edycja artykułu jest niedostępna."
+      "userLoadError": "Nie udało się załadować użytkownika. Edycja artykułu jest niedostępna.",
+      "categoryLoadError": "Nie udało się załadować kategorii"
     },
     "newArticleTitle": "Nowy artykuł"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artykuły z bazy wiedzy",
     "countSummary": "{{count}} artykuł(y)",
     "itemLabel": "artykuły",
     "empty": "Nie znaleziono artykułów",
-    "createFirst": "Utwórz swój pierwszy artykuł",
     "table": {
       "title": "Tytuł",
       "type": "Typ",
@@ -157,7 +155,10 @@
       "submitForReviewSuccess": "Artykuł przesłany do recenzji",
       "archiveSuccess": "Artykuł zarchiwizowany",
       "deleteError": "Nie udało się usunąć artykułu",
-      "deleteSuccess": "Artykuł trwale usunięty"
+      "deleteSuccess": "Artykuł trwale usunięty",
+      "snapshotSyncFailed": "Synchronizacja migawki nie powiodła się",
+      "contentSaveSuccess": "Treść artykułu została zapisana",
+      "contentSaveError": "Nie udało się zapisać treści artykułu"
     },
     "badges": {
       "reviewOverdue": "Recenzja zaległa"

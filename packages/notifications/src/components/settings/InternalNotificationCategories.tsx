@@ -7,6 +7,7 @@ import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Switch } from "@alga-psa/ui/components/Switch";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
+import { SettingsSection } from "@alga-psa/ui/components/SettingsSection";
 import { ColumnDefinition } from "@alga-psa/types";
 import { ChevronDown, ChevronRight, CornerDownRight, MoreVertical, RotateCcw } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -67,6 +68,19 @@ interface NotificationRow {
 }
 
 export function InternalNotificationCategories() {
+  const { t } = useTranslation('msp/settings');
+
+  return (
+    <SettingsSection
+      title={t('notifications.sections.internalCategories.title', 'Internal notification categories')}
+      description={t('notifications.sections.internalCategories.description', 'Manage internal notification categories and types')}
+    >
+      <InternalNotificationCategoriesLoader />
+    </SettingsSection>
+  );
+}
+
+function InternalNotificationCategoriesLoader() {
   const { t } = useTranslation('msp/settings');
   const [categories, setCategories] = useState<InternalNotificationCategory[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -390,6 +404,7 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record: NotificationRow) => {
         if (record.isCategory) {
           const isExpanded = expandedCategories.has(record.originalId);
@@ -430,6 +445,8 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.description', 'Description'),
       dataIndex: 'description',
+      kind: 'longText',
+      keep: 4,
       render: (value: string | null) => (
         <span className="text-gray-600">{value || '-'}</span>
       ),
@@ -437,6 +454,8 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.enabled', 'Enabled'),
       dataIndex: 'is_enabled',
+      kind: 'selection',
+      keep: 1,
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.internal_notification_category_id === record.originalId)!;
@@ -467,8 +486,10 @@ function InternalNotificationCategoriesContent({
       },
     },
     {
-      title: t('notifications.internalCategoriesUi.columns.defaultForUsers', 'Default for Users'),
+      title: t('notifications.internalCategoriesUi.columns.defaultForUsers', 'Default for users'),
       dataIndex: 'is_default_enabled',
+      kind: 'status',
+      keep: 3,
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.internal_notification_category_id === record.originalId)!;
@@ -501,7 +522,8 @@ function InternalNotificationCategoriesContent({
     {
       title: t('notifications.internalCategoriesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.internal_notification_category_id === record.originalId)!;
@@ -593,7 +615,8 @@ function InternalNotificationCategoriesContent({
   const priorityColumn: ColumnDefinition<NotificationRow> = {
     title: t('notifications.internalCategoriesUi.columns.priority', 'Priority'),
     dataIndex: 'id',
-    width: '18%',
+    kind: 'control',
+    keep: 2,
     render: (_value: string, record: NotificationRow) => {
       // Priority is a subtype-level concept; category rows have none.
       if (record.isCategory) {
@@ -641,35 +664,15 @@ function InternalNotificationCategoriesContent({
   columns.splice(columns.length - 1, 0, priorityColumn);
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-start">
-        <div>
-          <p className="text-sm text-gray-600">
-            {t('notifications.internalCategoriesUi.intro', 'Control which internal notification types are available and set defaults for new users.')}
-          </p>
-          <ul className="text-sm text-gray-600 mt-2 ml-4 list-disc space-y-1">
-            <li><strong>{t('notifications.internalCategoriesUi.enabledLabel', 'Enabled:')}</strong> {t('notifications.internalCategoriesUi.enabledDescription', 'Controls whether this notification type is active in the system')}</li>
-            <li><strong>{t('notifications.internalCategoriesUi.defaultForUsersLabel', 'Default for Users:')}</strong> {t('notifications.internalCategoriesUi.defaultForUsersDescription', 'Sets whether new users have this notification enabled by default')}</li>
-          </ul>
-        </div>
-        {hasUnsavedChanges && (
-          <FormActions
-            id="internal-notification-changes"
-            saveId="save-internal-notification-changes"
-            mode="edit"
-            isSaving={isSaving}
-            onSave={handleSave}
-          >
-            <Button
-              id="discard-internal-notification-changes"
-              variant="outline"
-              onClick={() => setShowDiscardDialog(true)}
-              disabled={isSaving}
-            >
-              {t('notifications.internalCategoriesUi.actions.discardChanges', 'Discard Changes')}
-            </Button>
-          </FormActions>
-        )}
+    <>
+      <div className="text-sm text-muted-foreground">
+        <p>
+          {t('notifications.internalCategoriesUi.intro', 'Control which internal notification types are available and set defaults for new users.')}
+        </p>
+        <ul className="mt-fact ml-4 list-disc space-y-fact">
+          <li><strong>{t('notifications.internalCategoriesUi.enabledLabel', 'Enabled:')}</strong> {t('notifications.internalCategoriesUi.enabledDescription', 'Controls whether this notification type is active in the system')}</li>
+          <li><strong>{t('notifications.internalCategoriesUi.defaultForUsersLabel', 'Default for users:')}</strong> {t('notifications.internalCategoriesUi.defaultForUsersDescription', 'Sets whether new users have this notification enabled by default')}</li>
+        </ul>
       </div>
 
       {hasUnsavedChanges && (
@@ -698,17 +701,36 @@ function InternalNotificationCategoriesContent({
         }}
       />
 
+      {hasUnsavedChanges && (
+        <FormActions
+          id="internal-notification-changes"
+          saveId="save-internal-notification-changes"
+          mode="edit"
+          isSaving={isSaving}
+          onSave={handleSave}
+        >
+          <Button
+            id="discard-internal-notification-changes"
+            variant="outline"
+            onClick={() => setShowDiscardDialog(true)}
+            disabled={isSaving}
+          >
+            {t('notifications.internalCategoriesUi.actions.discardChanges', 'Discard changes')}
+          </Button>
+        </FormActions>
+      )}
+
       {/* Discard confirmation dialog */}
       <ConfirmationDialog
         id="discard-internal-notification-changes-dialog"
         isOpen={showDiscardDialog}
         onClose={() => setShowDiscardDialog(false)}
         onConfirm={handleDiscard}
-        title={t('notifications.internalCategoriesUi.discardDialog.title', 'Discard Changes?')}
+        title={t('notifications.internalCategoriesUi.discardDialog.title', 'Discard changes?')}
         message={t('notifications.internalCategoriesUi.discardDialog.message', 'Are you sure you want to discard all unsaved changes? This action cannot be undone.')}
-        confirmLabel={t('notifications.internalCategoriesUi.actions.discardChanges', 'Discard Changes')}
+        confirmLabel={t('notifications.internalCategoriesUi.actions.discardChanges', 'Discard changes')}
         cancelLabel={t('notifications.internalCategoriesUi.actions.cancel', 'Cancel')}
       />
-    </div>
+    </>
   );
 }

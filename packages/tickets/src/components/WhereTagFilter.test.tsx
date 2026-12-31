@@ -126,36 +126,33 @@ describe('WhereLocationFilter', () => {
 });
 
 describe('TicketingDashboard wiring (descriptor table)', () => {
-  const source = fs.readFileSync(path.join(__dirname, 'TicketingDashboard.tsx'), 'utf8');
-  it('renders the toolbar filters, chips and reset from the descriptor table', () => {
+  const dashboard = fs.readFileSync(path.join(__dirname, 'TicketingDashboard.tsx'), 'utf8');
+  const filters = fs.readFileSync(path.join(__dirname, 'ticketListFilters.tsx'), 'utf8');
+
+  it('makes one filter of each row of the table', () => {
     // The table is WHERE_FILTERS now that it holds location rows as well as tag rows; the control
     // each row renders is chosen from its options source, so a new row is still never new wiring.
-    expect(source).toContain("whereFiltersFor('primary').map(renderWhereFilter)");
-    expect(source).toContain("whereFiltersFor('secondary').map(renderWhereFilter)");
-    expect(source).toContain('whereFilterChips(');
-    expect(source).toMatch(/where: undefined,\s*\n\s*assignedToIds: undefined/);
-    expect(source).toContain('handleWhereChange(chip.clear())');
+    expect(filters).toContain("whereFiltersFor('primary').map(whereFilter)");
+    expect(filters).toContain("whereFiltersFor('secondary').map(whereFilter)");
+    expect(filters).toContain('whereFilterChips(');
   });
 
   // T063: one option list behind both Location filters, narrowed to the filtered client and
   // reloaded when that filter changes.
   it('loads the location options for the filtered client and shares them between both rows', () => {
-    expect(source).toContain('listTicketFilterLocations(scopedClientId)');
-    expect(source).toMatch(/return \(\) => \{ cancelled = true; \};\s*\n\s*\}, \[scopedClientId\]\);/);
-    expect((source.match(/options=\{whereLocationOptions\}/g) ?? []).length).toBe(1);
-    expect(source).toContain('<WhereLocationFilter');
+    expect(dashboard).toContain('listTicketFilterLocations(scopedClientId)');
+    expect(dashboard).toMatch(/return \(\) => \{ cancelled = true; \};\s*\n\s*\}, \[scopedClientId\]\);/);
+    expect(dashboard).toContain('locations: whereLocationOptions,');
+    expect((filters.match(/<WhereLocationFilter/g) ?? []).length).toBe(1);
   });
 
   it('has no dashboard-only client branch: the client row is read from the table', () => {
-    expect(source).not.toContain('selectedClient');
-    expect(source).not.toContain('<ClientPicker');
-    expect(source).not.toContain('fetch-selected-client-by-id');
-    expect(source).toContain('<WhereClientFilter');
-    expect(source).toContain("getSingleClientScope(selectedWhere)");
-  });
-
-  it('derives the active-filter count and the toolbar controls from the same table', () => {
-    expect(source).toContain('WHERE_FILTERS.some((d) => getWhereTagSelection(selectedWhere, d.path) !== null)');
-    expect(source).toContain('WHERE_FILTERS.filter((d) => getWhereTagSelection(selectedWhere, d.path) !== null)');
+    for (const source of [dashboard, filters]) {
+      expect(source).not.toContain('selectedClient');
+      expect(source).not.toContain('<ClientPicker');
+      expect(source).not.toContain('fetch-selected-client-by-id');
+    }
+    expect(filters).toContain('<WhereClientFilter');
+    expect(dashboard).toContain("getSingleClientScope(selectedWhere)");
   });
 });

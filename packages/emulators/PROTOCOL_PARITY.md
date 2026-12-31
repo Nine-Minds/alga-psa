@@ -20,6 +20,9 @@ current revision passed the full CI or browser matrix.
 | Huntress REST consumer and poll cycle | Alga's real `HuntressClient` over HTTP: the documented `{ account }` envelope, `listOrganizations` across pages with `limit=500` + `page_token`, `getOrganization`/`getAgent` 404 → null, the exact `listIncidentReportsPage` query string with `updated_at desc` ordering, 429 retried twice on `Retry-After` and the third propagated, 5xx propagated. `pollHuntressIncidents` then runs end to end on a migrated database: backfill window, mapped-board routing with the severity→priority map, fallback routing plus on-demand organization discovery, hostname asset match, status-change note, auto-close, cursor advancing only past successes, list failure leaving the cursor and `last_incremental_sync_at` untouched, and a retried 429. | [Client consumer test](../../ee/server/src/__tests__/integration/huntressEmulatorApiClient.integration.test.ts), [poller test](../../ee/server/src/__tests__/integration/huntressEmulatorPoller.integration.test.ts), [wire tests](huntress/tests/rest.test.ts), [escalation wire tests](huntress/tests/escalations.test.ts). Shapes follow the published OpenAPI document only; no live Huntress account was used. Secrets, the tenant Knex handle and event publishing are stubbed. Escalation ingestion is not on this branch (PR #3814), so the escalation surface has vendor-contract coverage only, no consumer coverage. Org sync (`runHuntressOrgSync`) and the settings UI are not exercised here. |
 | Temporal Stripe routing | Actual subscription-metadata POST and tenant-deletion DELETE use the configured SDK endpoint; missing override retains production default and malformed overrides fail. | [Native consumer tests](../../ee/temporal-workflows/src/config/__tests__/stripe-client-routing.test.ts). Two of five migrated constructors have individual HTTP journeys. DB/secrets/activity context are mocked; no running Temporal worker or workflow-engine routing proof. |
 | Stripe billing addresses | Customer `address`/`phone` (API and seeder) and Checkout `customer_details` filled at completion from the hosted form or `complete-session` `billingDetails`; `billing_address_collection` `auto` collects postal code and country, `required` the full address. Checkout does not write the address back to the customer. | [Billing address tests](stripe/tests/billingAddress.test.ts) read through the Stripe SDK. Stripe's country-specific postal-code rules, address validation and Link autofill are not modeled. |
+| Stripe Connect onboarding & accounts | Connected accounts (`/v1/accounts`, `/v1/account`, `/v1/accounts/:id`, `reject`, `login_links`, `capabilities`) supporting `express`, `custom`, `standard`, and `controller`-configured accounts; single-use 5-minute `/v1/account_links` (`account_onboarding` and `account_update` with `requirement_collection` enforcement); hosted Connect onboarding supporting complete, card-only, pending, early-exit, reject, and refresh flows; `account.updated` (with `event.account` and `data.previous_attributes`) and `capability.updated` events routed by `connect: true` on `/v1/webhook_endpoints` and delivered to config targets. | [Connect tests](stripe/tests/connect.test.ts) driven through the `stripe` v19.3.1 SDK and HTTP. Verified against Stripe SDK types and Stripe Connect documentation (Accounts, Account Links, Capabilities, Connect webhooks). Live Stripe KYC/identity verification, bank micro-deposits, Accounts v2 (`/v2/core/accounts`), Connect transfers and payouts are not modeled here; direct charges are covered by the corrections row below. |
+| Stripe saved payment methods | SetupIntents with immediate confirmation (card and US bank account, decline, authentication, microdeposits), PaymentMethod reads, `Idempotency-Key` on customer and SetupIntent creation, account scoping. | [Saved-method](stripe/tests/savedMethods.test.ts) and [idempotency tests](stripe/tests/idempotency.test.ts), using AlgaPay's form encodings and the `stripe` 19.3.1 SDK. Shapes follow SDK types and Stripe documentation; no live sandbox capture. |
+| Stripe direct-charge corrections | Seeded charges; reads of charges, refunds, disputes, application fees, fee refunds and balance transactions; refund, dispute, late ACH return and application-fee actions with signed webhooks. No PaymentIntent calls, API refund creation or payouts. | [Read](stripe/tests/corrections.test.ts), [action](stripe/tests/correctionActions.test.ts), [webhook](stripe/tests/correctionWebhooks.test.ts) and [scope tests](stripe/tests/accountScope.test.ts). No live sandbox capture; the failed-refund and `charge_failed` accounting are model choices (see the [Stripe README](stripe/README.md#behaviour-chosen-by-the-emulator)). |
 
 ## Independent references and deliberate model choices
 
@@ -38,6 +41,7 @@ current revision passed the full CI or browser matrix.
   the local models: QBO rejects with 400; Xero returns a non-mutating 200.
 - Stripe documents [webhook HTTP status handling](https://docs.stripe.com/webhooks#fix-http-status-codes)
   and [signature verification](https://docs.stripe.com/webhooks/signature).
+- Stripe Connect semantics come from Stripe's OpenAPI-generated SDK types (`stripe` 19.3.1: `Accounts.d.ts`, `AccountsResource.d.ts`, `AccountLinksResource.d.ts`, `Capabilities.d.ts`, `Events.d.ts`, `WebhookEndpointsResource.d.ts`) and Stripe documentation for Connect Accounts, Account Links (5-minute TTL, single-use `refresh_url` redirect, `return_url` non-completion rule), `account.updated` `previous_attributes`/`account`, and `connect: true` webhook endpoints.
 
 ## Recorded execution and topology limits
 
@@ -416,8 +420,9 @@ Unverified / open:
 
 ## Salesbuildr
 
-Modeled 2026-12-17 from the OpenAPI 3 document embedded in
-[portal.salesbuildr.com/public-api](https://portal.salesbuildr.com/public-api).
+Modeled 2026-12-17 and 2026-12-24 from the OpenAPI 3 document embedded in
+[portal.salesbuildr.com/public-api](https://portal.salesbuildr.com/public-api) and from
+its [webhook page](https://portal.salesbuildr.com/public-api/webhooks).
 No live account, key or request was used.
 
 Documented and modeled:
@@ -430,6 +435,15 @@ Documented and modeled:
   contacts and products. Required fields are enforced.
 - `POST /product/batch` up to 100, `PUT /product/{id}/inventory`, `GET /category`.
 - The company `number` is accepted and never returned.
+- Opportunities: list as `{ results, total }`, read, create and update by id and by
+  external identifier, `POST /opportunity/ext/{id}/win` and `/lose` with an empty 201.
+- `GET /quote/approved` with an `approvedAt` range as a bare array, `GET /quote/{id}`,
+  amounts in `tenantCurrency`.
+- `PUT /sync-state/{entityType}/{id}` for `quote` and `product`, with all three fields
+  required.
+- Webhooks: `event`, `eventId`, `timestamp`, `data` and `metadata`, custom headers, no
+  signature, any 2xx accepted, 3 retries with exponential backoff from 2 seconds and a
+  10 second timeout. `opportunity.status_changed` carries the old and new `statusId`.
 
 Emulator choices, not confirmed against Salesbuildr:
 
@@ -444,3 +458,58 @@ Emulator choices, not confirmed against Salesbuildr:
   batch for one bad product.
 - `deleted` set on a contact whose `isActive` was written `false`.
 - Error bodies shaped `{ statusCode, message }`.
+- `statusId` values `open`, `won` and `lost`. The document shows them only as examples.
+- `ordered` as the status of an ordered quote, which stays in the approved list
+  (`orderedStatus` renames it).
+- An opportunity update keeps the fields it leaves out (`opportunityWritesClearOmitted`
+  clears them), and written revenue is ignored while `useQuoteTotals` is set.
+- Win and lose answer 400 for an opportunity that is closed already
+  (`closedOpportunityWinLose` lets the write through).
+- `sync-state` answers 404 for an unknown record and is left out of the rate limit.
+- Lines of a quote are left out of the approved list, because the document allows both
+  the summary and the full form there.
+- Changes made through the API send events, like changes made in the portal.
+- Retries wait 2, 4 and 8 seconds.
+
+## Avalara AvaTax
+
+Modeled 2026-12-29 from Avalara's
+[sales tax integration guide](https://developer.avalara.com/) and the types and
+endpoint notes in its published JavaScript SDK (`avatax` 26.12.1).
+No live account, key or request was used.
+
+Documented and modeled:
+
+- HTTP Basic with the account ID and license key. `GET /utilities/ping` answers 200
+  for any credentials and reports `authenticated`.
+- `GET /companies`, `/definitions/taxcodes` and `/definitions/entityusecodes` with
+  `$filter`, `$top` and `$skip`, and at most 1,000 rows a page.
+- `/addresses/resolve` for the United States and Canada.
+- `POST /transactions/create` and `/transactions/createoradjust`, and `GET`, `commit`,
+  `uncommit`, `void`, `adjust` and `refund` by company code, code and `documentType`.
+- `SalesOrder` when `type` is left out, and order types that are never recorded.
+- A code is unique per company and document type. Creating over a committed code is an
+  error, `createoradjust` replaces it, and the old version stays as `Adjusted`.
+- Locked documents cannot be voided, uncommitted or adjusted.
+- `$include`, which leaves lines out unless asked for, and the URL escapes for
+  `/`, `+`, `?`, `%` and `#` in codes.
+- Avalara's worked examples: the discount spread (28.57 and 21.43), the resale
+  exemption, and the return of -13.50 on -225 in Washington DC.
+
+Emulator choices, not confirmed against Avalara:
+
+- **Every rate.** The tables are invented and say nothing about real tax. Tax follows
+  `shipTo` alone; there is no origin sourcing, threshold, cap or tax holiday.
+- Each jurisdiction rounded to the cent, half away from zero, per line.
+- Error messages, the error code for each refusal, and 400 for everything that is not
+  401 or 404. Avalara documents the codes, not when each one is sent.
+- `totalAmount` after the discount, and `lineAmount` before it.
+- Creating over an uncommitted or voided code succeeds. Committing twice succeeds.
+- An unknown entity use code is accepted and exempts nothing. Any `exemptionNo` exempts.
+- `refund` always uses the original tax date, whatever `useTaxDateOverride` says.
+- Address validation uppercases what it was sent. It cannot find postal code `00000`.
+
+Not modeled, answered with 501: `TaxOnly` refunds, refunds of a document with a
+discount or a tax amount override, tax-included lines, line overrides, exemption
+overrides, `$orderBy`, other filter operators, `$include=ForceTimeout` and every
+other endpoint. Use the host's `transport:latency` fault to test timeouts.

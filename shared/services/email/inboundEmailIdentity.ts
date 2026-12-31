@@ -10,6 +10,9 @@
 
 import { createHash } from 'node:crypto';
 
+// Reserved outbound local-part prefix for ticket conversation mail.
+export const TICKET_CONVERSATION_MESSAGE_ID_PREFIX = 'alga-tc1.';
+
 export type InboundProviderType = 'microsoft' | 'google' | 'imap';
 
 export type InboundIdentityScheme = 'rfc822' | 'provider' | 'imap';

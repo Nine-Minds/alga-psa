@@ -11,7 +11,8 @@
       "equipment": "Équipement"
     },
     "basicInfo": {
-      "title": "Informations de base"
+      "title": "Informations de base",
+      "description": "Votre nom et vos coordonnées tels que les autres les voient, l'adresse e-mail avec laquelle vous vous connectez et le fuseau horaire qui détermine le jour auquel vos saisies de temps sont rattachées."
     },
     "fields": {
       "firstName": {
@@ -35,6 +36,7 @@
     },
     "notifications": {
       "title": "Préférences de notification",
+      "description": "Choisissez les notifications que vous recevez par e-mail et celles que vous recevez dans l'application. Cela ne modifie que vos propres notifications.",
       "viewSwitcher": {
         "email": "Courriel",
         "internal": "Interne"
@@ -61,6 +63,7 @@
     "pageTitle": "Votre profil",
     "changePassword": {
       "title": "Changer le mot de passe",
+      "description": "Choisissez un nouveau mot de passe pour vous connecter. Votre mot de passe actuel est nécessaire pour le modifier.",
       "current": "Mot de passe actuel",
       "new": "Nouveau mot de passe",
       "confirm": "Confirmer le nouveau mot de passe",
@@ -81,10 +84,14 @@
         "title": "Calendrier",
         "description": "Chargement des paramètres du calendrier..."
       }
+    },
+    "equipment": {
+      "description": "Les actifs, postes de licence et accessoires qui vous sont attribués, ainsi que les composants qui y sont installés."
     }
   },
   "security": {
     "title": "Paramètres de sécurité",
+    "description": "Gérez les rôles, les autorisations, la connexion et l'accès à l'API pour votre équipe.",
     "tabs": {
       "roles": "Rôles",
       "sessions": "Sessions",
@@ -162,8 +169,8 @@
     },
     "sessions": {
       "title": "Toutes les sessions utilisateur",
+      "description": "Toutes les personnes actuellement connectées : vos propres utilisateurs et ceux du portail client. Révoquer une session déconnecte cette personne sur cet appareil.",
       "filters": {
-        "search": "Rechercher",
         "searchPlaceholder": "Rechercher par nom, courriel, appareil ou IP...",
         "user": "Utilisateur",
         "allUsers": "Tous les utilisateurs",
@@ -172,9 +179,7 @@
         "userType": "Type d'utilisateur",
         "allTypes": "Tous les types",
         "from": "Du",
-        "to": "Au",
-        "selectDate": "Sélectionner une date",
-        "reset": "Réinitialiser"
+        "to": "Au"
       },
       "loginMethods": {
         "password": "Mot de passe",
@@ -766,6 +771,7 @@
       },
       "generate": {
         "title": "Générer une clé API",
+        "sectionDescription": "Une clé permet à un script ou à un autre programme d'utiliser l'API en votre nom, avec vos autorisations. La clé n'est affichée qu'une seule fois, juste après sa génération.",
         "description": "Description",
         "descriptionPlaceholder": "p. ex. Clé API de développement",
         "expiration": "Date d'expiration (facultatif)",
@@ -774,14 +780,14 @@
       },
       "list": {
         "title": "Vos clés API",
+        "description": "Les clés que vous avez générées. Une clé désactivée ne donne plus accès à l'API.",
         "searchPlaceholder": "Rechercher par description",
         "filters": {
           "allStatuses": "Tous les statuts",
           "active": "Actives",
           "inactive": "Inactives",
           "lastUsedAfter": "Dernière utilisation après",
-          "expiresBefore": "Expire avant",
-          "reset": "Réinitialiser"
+          "expiresBefore": "Expire avant"
         },
         "columns": {
           "description": "Description",
@@ -810,6 +816,7 @@
       },
       "admin": {
         "title": "Administration des clés API",
+        "description": "Les clés API de tous les utilisateurs. Vous pouvez désactiver une clé ou lui donner sa propre limite de débit.",
         "searchPlaceholder": "Rechercher par utilisateur ou description",
         "columns": {
           "user": "Utilisateur"
@@ -855,6 +862,7 @@
       },
       "health": {
         "title": "État de la connexion",
+        "description": "Quand Microsoft Entra a envoyé sa dernière requête, quand une requête a réussi pour la dernière fois et quand le jeton actuel a été créé.",
         "lastRequest": "Dernière requête authentifiée",
         "lastSuccess": "Dernier succès",
         "tokenAge": "Création du jeton actuel",
@@ -872,6 +880,7 @@
       },
       "links": {
         "title": "Utilisateurs gérés",
+        "description": "Utilisateurs dont l'accès suit leur compte Microsoft Entra. Dissocier un utilisateur y met fin et laisse son accès actuel inchangé.",
         "user": "Utilisateur Alga",
         "directory": "Identité de l'annuaire",
         "state": "État",

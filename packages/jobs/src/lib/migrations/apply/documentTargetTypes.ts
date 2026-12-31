@@ -42,25 +42,39 @@ export const DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
 
 /**
  * Owners of filed billing documents: a sent invoice, a signed quote, an
- * uploaded contract. Only an export that carries the billing domain links to
+ * uploaded contract, a sales order, a product. Only an export that carries the billing domain links to
  * them, and only a full transfer restores the link. Folder rules keep their
  * `native:` spelling for these kinds.
  */
 const BILLING_DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
-  invoice: 'invoices', quote: 'quotes', contract: 'billing_contracts',
+  invoice: 'invoices', quote: 'quotes', contract: 'billing_contracts', sales_order: 'sales_orders',
 };
+/** A product is a service whose `item_kind` says so; the product files documents under its own kind. */
+const PRODUCT = 'product';
 
 export const TENANT_OWNER_DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
   ...DOCUMENT_TARGET_TYPES,
   ...BILLING_DOCUMENT_TARGET_TYPES,
+  [PRODUCT]: 'services',
 };
 
-/** The native `entity_type` behind the AMP entity a document or asset is linked to. */
-export function linkedEntityType(entity: string): string | undefined {
+/** The native `entity_type` behind the AMP entity a document or asset is linked to. `record` is the linked record, when it can be a product. */
+export function linkedEntityType(entity: string, record?: Record<string, unknown>): string | undefined {
+  if (entity === 'services') return record?.item_kind === PRODUCT ? PRODUCT : entity;
   return Object.entries(TENANT_OWNER_DOCUMENT_TARGET_TYPES).reverse().find(([, target]) => target === entity)?.[0];
 }
 
 /** Linkable records AMP has no entity for, by the area of `uncarriedRecords.ts` that declares them. */
 export const UNCARRIED_DOCUMENT_OWNERS: Readonly<Record<string, string>> = {
-  opportunity: 'opportunities', sales_order: 'sales_orders',
+  opportunity: 'opportunities',
 };
+
+/** The records a tag can be on, and the settings that name one, by the product's own word for them. */
+export const TAG_TARGET_TYPES: Readonly<Record<string, AmpEntityType>> = {
+  client: 'organizations', contact: 'contacts', ticket: 'tickets', project: 'projects', project_task: 'work_items',
+  workflow_form: 'workflow_forms', document: 'documents', knowledge_base_article: 'knowledge_articles',
+};
+export const TAG_REFERRER_TYPES: Readonly<Record<string, AmpEntityType>> = { tag_display_rule: 'tag_display_rules', checklist_template_apply_rule: 'checklist_rules' };
+/** The same for settings of an area that is not carried; `opportunity` is in `UNCARRIED_DOCUMENT_OWNERS`. */
+export const UNCARRIED_TAG_REFERRERS: ReadonlySet<string> = new Set(['service_request_audience']);
+export const nativeTagOwner = (types: Readonly<Record<string, AmpEntityType>>, entity: unknown): string | undefined => Object.keys(types).find(type => types[type] === entity);

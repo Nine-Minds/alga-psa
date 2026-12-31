@@ -3,9 +3,10 @@
 import React, { useState, useEffect, useImperativeHandle, useMemo, useRef, useCallback } from 'react';
 import { IProjectTask, IProjectTaskDependency, ITaskType, DependencyType } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
-import { Ban, GitBranch, Link2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Ban, GitBranch, Link2, Pencil, Trash2, X } from 'lucide-react';
 import { generateUUID } from '@alga-psa/core';
 import { addTaskDependency, removeTaskDependency } from '../actions/projectTaskActions';
 import { useDrawer } from "@alga-psa/ui";
@@ -407,15 +408,14 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
       <div className="flex items-center gap-2 mb-1">
         <Link2 className="h-5 w-5 text-gray-500" />
         <h3 className="font-semibold">{depsT('title', 'Dependencies')}</h3>
-        <Button
+        <CreateButton
           id="add-dependency-header"
-          type="button"
           variant="soft"
           size="sm"
+          collapse="always"
           onClick={() => setIsAdding(!isAdding)}
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
+          label={depsT('add', 'Add dependency')}
+        />
       </div>
       {error && <p className="text-destructive text-sm">{error}</p>}
 

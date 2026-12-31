@@ -36,8 +36,8 @@ function flatten(source: Record<string, unknown>, prefix = ''): Map<string, stri
   return flat;
 }
 
-function loadNamespace(namespace: string): Map<string, string> {
-  const bundle = path.join(REPO_ROOT, 'server/public/locales/en', `${namespace}.json`);
+function loadNamespace(namespace: string, locale: string): Map<string, string> {
+  const bundle = path.join(REPO_ROOT, 'server/public/locales', locale, `${namespace}.json`);
   return flatten(JSON.parse(fs.readFileSync(bundle, 'utf8')) as Record<string, unknown>);
 }
 
@@ -49,14 +49,14 @@ function interpolate(template: string, options?: TranslationOptions): string {
 }
 
 /**
- * Resolves translation keys against the real `en` bundle rather than echoing the key back.
+ * Resolves translation keys against the real bundle (`en` unless told otherwise) rather than echoing the key back.
  *
  * Component tests assert on the English copy an operator actually sees, so a mock that returns
  * the key makes every such assertion fail. Reading the shipped bundle also means a renamed or
  * deleted key surfaces here as a failing test instead of as raw dotted keys in the product.
  */
-export function createLocaleTranslationMock(namespace: string) {
-  const messages = loadNamespace(namespace);
+export function createLocaleTranslationMock(namespace: string, locale = 'en') {
+  const messages = loadNamespace(namespace, locale);
   // Stable identity: components memoize callbacks on `t`.
   const t = (key: string, options?: TranslationOptions): string => {
     const template = messages.get(key);
@@ -66,5 +66,12 @@ export function createLocaleTranslationMock(namespace: string) {
     return interpolate(template, options);
   };
 
-  return { useTranslation: () => ({ t }) };
+  const formatNumber = (value: number, options?: Intl.NumberFormatOptions): string =>
+    new Intl.NumberFormat(locale, options).format(value);
+
+  return {
+    useTranslation: () => ({ t }),
+    useFormatters: () => ({ formatNumber }),
+    useOptionalI18n: () => ({ locale }),
+  };
 }

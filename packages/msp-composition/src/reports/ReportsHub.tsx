@@ -291,6 +291,7 @@ export default function ReportsHub({
       <div className="mx-auto max-w-[1600px] space-y-4">
         <PageHeader
           title={t('page.title', { defaultValue: 'Reports' })}
+          crumb={selected && t(selected.titleKey, { defaultValue: selected.titleDefault })}
           subtitle={t('reportsPage.description', {
             defaultValue: 'Every report in the workspace, in one place. Each one has its own link you can bookmark or share.',
           })}

@@ -41,7 +41,7 @@ export const HuduDocumentationCard: React.FC<HuduDocumentationCardProps> = ({ as
 
   const syncedAt = typeof attributes?.hudu_synced_at === 'string' ? attributes.hudu_synced_at : null;
 
-  const title = t('huduDocumentationCard.title', { defaultValue: 'Hudu Documentation' });
+  const title = t('huduDocumentationCard.title', { defaultValue: 'Hudu documentation' });
   const content = (
     <>
       <div className="flex flex-col gap-2">

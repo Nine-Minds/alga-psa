@@ -41,9 +41,9 @@ describe('resolveClientPortalSettingsSurfaces', () => {
     expect(resolve(p({ hasClientReadAccess: true })).tabs).not.toContain('account');
   });
 
-  it('client-admin contact adds Visibility Groups', () => {
+  it('client-admin contact adds Contact groups', () => {
     const s = resolve(p({ hasClientReadAccess: true, hasVisibilityGroupAccess: true }));
-    expect(s.tabs).toEqual(['client-details', 'visibility-groups']);
+    expect(s.tabs).toEqual(['client-details', 'contact-groups']);
   });
 
   it('Admin with everything: all four tabs in canonical order', () => {
@@ -53,7 +53,7 @@ describe('resolveClientPortalSettingsSurfaces', () => {
       hasUserManagementAccess: true,
       hasVisibilityGroupAccess: true,
       });
-    expect(s.tabs).toEqual(['account', 'client-details', 'user-management', 'visibility-groups']);
+    expect(s.tabs).toEqual(['account', 'client-details', 'user-management', 'contact-groups']);
   });
 
   it('user:read alone opens settings via User Management', () => {
@@ -75,6 +75,12 @@ describe('coerceClientPortalSettingsTab', () => {
     const admin = resolve({ ...none, hasBillingAccess: true, hasClientReadAccess: true, hasUserManagementAccess: true });
     expect(coerceClientPortalSettingsTab('User-Management', admin)).toBe('user-management');
     expect(coerceClientPortalSettingsTab(null, admin)).toBe('account');
+  });
+  it('the former visibility-groups value opens Contact groups, only when permitted', () => {
+    const clientAdmin = resolve(p({ hasClientReadAccess: true, hasVisibilityGroupAccess: true }));
+    expect(coerceClientPortalSettingsTab('contact-groups', clientAdmin)).toBe('contact-groups');
+    expect(coerceClientPortalSettingsTab('visibility-groups', clientAdmin)).toBe('contact-groups');
+    expect(coerceClientPortalSettingsTab('visibility-groups', user)).toBe('client-details');
   });
   it('undefined when nothing is permitted', () => {
     expect(coerceClientPortalSettingsTab('account', resolve(none))).toBeUndefined();

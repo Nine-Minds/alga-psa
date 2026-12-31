@@ -13,6 +13,10 @@ export interface SettingsTabMeta {
   id: string;
   // i18n key under the 'msp/settings' namespace, e.g. 'tabs.integrations'.
   labelKey: string;
+  // The heading of the page and the sentence under it, in the same namespace. The menu, the
+  // breadcrumb and the browser tab keep `labelKey`; without `headingKey` the page uses it too.
+  headingKey?: string;
+  descriptionKey?: string;
   // Browser-tab title (used by each segment's metadata).
   title: string;
   // Tier feature required to use the tab; when unmet the shell shows an upgrade notice.
@@ -28,32 +32,141 @@ export interface SettingsTabMeta {
 }
 
 export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
-  { id: 'general', labelKey: 'tabs.general', title: 'General' },
-  { id: 'experimental-features', labelKey: 'tabs.experimentalFeatures', title: 'Experimental Features' },
-  { id: 'appearance', labelKey: 'tabs.appearance', title: 'Appearance', eeOnly: true, hasOwnRoute: true },
-  { id: 'client-portal', labelKey: 'tabs.clientPortal', title: 'Client Portal', hasOwnRoute: true },
-  { id: 'users', labelKey: 'tabs.users', title: 'Users', hasOwnRoute: true },
-  { id: 'teams', labelKey: 'tabs.teams', title: 'Teams' },
-  { id: 'language', labelKey: 'tabs.language', title: 'Language', hasOwnRoute: true },
-  { id: 'ticketing', labelKey: 'tabs.ticketing', title: 'Ticketing' },
-  { id: 'tags', labelKey: 'tabs.tags', title: 'Tags', hasOwnRoute: true },
-  { id: 'projects', labelKey: 'tabs.projects', title: 'Projects', hasOwnRoute: true },
-  { id: 'assets', labelKey: 'settings.assetTypes.tab', title: 'Assets', hasOwnRoute: true },
-  { id: 'interactions', labelKey: 'tabs.interactions', title: 'Interactions', hasOwnRoute: true },
-  { id: 'opportunities', labelKey: 'tabs.opportunities', title: 'Opportunities', hasOwnRoute: true },
-  { id: 'notifications', labelKey: 'tabs.notifications', title: 'Notifications' },
-  { id: 'time-entry', labelKey: 'tabs.timeEntry', title: 'Time Entry', hasOwnRoute: true },
-  { id: 'billing', labelKey: 'tabs.billing', title: 'Billing', hasOwnRoute: true },
-  { id: 'secrets', labelKey: 'tabs.secrets', title: 'Secrets', hasOwnRoute: true },
-  { id: 'import-export', labelKey: 'tabs.importExport', title: 'Imports & Exports', hasOwnRoute: true },
-  { id: 'email', labelKey: 'tabs.email', title: 'Email', hasOwnRoute: true },
+  {
+    id: 'general',
+    labelKey: 'tabs.general',
+    headingKey: 'general.title',
+    descriptionKey: 'general.description',
+    title: 'General',
+  },
+  {
+    id: 'experimental-features',
+    labelKey: 'tabs.experimentalFeatures',
+    headingKey: 'experimentalFeatures.title',
+    descriptionKey: 'experimentalFeatures.description',
+    title: 'Experimental features',
+  },
+  {
+    id: 'appearance',
+    labelKey: 'tabs.appearance',
+    headingKey: 'headings.appearance',
+    title: 'Appearance',
+    eeOnly: true,
+    hasOwnRoute: true,
+  },
+  {
+    id: 'client-portal',
+    labelKey: 'tabs.clientPortal',
+    headingKey: 'headings.clientPortal',
+    title: 'Client portal',
+    hasOwnRoute: true,
+  },
+  { id: 'users', labelKey: 'tabs.users', headingKey: 'users.title', title: 'Users', hasOwnRoute: true },
+  { id: 'teams', labelKey: 'tabs.teams', headingKey: 'teams.title', descriptionKey: 'teams.description', title: 'Teams' },
+  { id: 'language', labelKey: 'tabs.language', headingKey: 'headings.language', title: 'Language', hasOwnRoute: true },
+  {
+    id: 'ticketing',
+    labelKey: 'tabs.ticketing',
+    headingKey: 'ticketing.title',
+    descriptionKey: 'ticketing.description',
+    title: 'Ticketing',
+  },
+  {
+    id: 'tags',
+    labelKey: 'tabs.tags',
+    headingKey: 'headings.tags',
+    descriptionKey: 'tagDisplay.description',
+    title: 'Tags',
+    hasOwnRoute: true,
+  },
+  {
+    id: 'projects',
+    labelKey: 'tabs.projects',
+    headingKey: 'headings.projects',
+    descriptionKey: 'headingDescriptions.projects',
+    title: 'Projects',
+    hasOwnRoute: true,
+  },
+  {
+    id: 'assets',
+    labelKey: 'settings.assetTypes.tab',
+    headingKey: 'headings.assets',
+    descriptionKey: 'headingDescriptions.assets',
+    title: 'Assets',
+    hasOwnRoute: true,
+  },
+  {
+    id: 'interactions',
+    labelKey: 'tabs.interactions',
+    headingKey: 'interactions.title',
+    descriptionKey: 'interactions.description',
+    title: 'Interactions',
+    hasOwnRoute: true,
+  },
+  {
+    id: 'opportunities',
+    labelKey: 'tabs.opportunities',
+    headingKey: 'headings.opportunities',
+    descriptionKey: 'headingDescriptions.opportunities',
+    title: 'Opportunities',
+    hasOwnRoute: true,
+  },
+  { id: 'notifications', labelKey: 'tabs.notifications', headingKey: 'notifications.title', title: 'Notifications' },
+  {
+    id: 'time-entry',
+    labelKey: 'tabs.timeEntry',
+    headingKey: 'timeEntry.title',
+    descriptionKey: 'timeEntry.description',
+    title: 'Time entry',
+    hasOwnRoute: true,
+  },
+  {
+    id: 'billing',
+    labelKey: 'tabs.billing',
+    headingKey: 'billing.title',
+    descriptionKey: 'billing.description',
+    title: 'Billing',
+    hasOwnRoute: true,
+  },
+  {
+    id: 'secrets',
+    labelKey: 'tabs.secrets',
+    headingKey: 'secrets.list.title',
+    descriptionKey: 'secrets.list.description',
+    title: 'Secrets',
+    hasOwnRoute: true,
+  },
+  {
+    id: 'import-export',
+    labelKey: 'tabs.importExport',
+    headingKey: 'importExport.heading',
+    title: 'Imports & exports',
+    hasOwnRoute: true,
+  },
+  {
+    id: 'email',
+    labelKey: 'tabs.email',
+    headingKey: 'email.title',
+    descriptionKey: 'email.description',
+    title: 'Email',
+    hasOwnRoute: true,
+  },
   // Email app setup is included on every tier; paid integrations are gated inside the page.
-  { id: 'integrations', labelKey: 'tabs.integrations', title: 'Integrations', hasOwnRoute: true },
+  // It renders its own frame, whose sentence follows the open tab.
+  {
+    id: 'integrations',
+    labelKey: 'tabs.integrations',
+    headingKey: 'integrations.heading',
+    title: 'Integrations',
+    hasOwnRoute: true,
+  },
   { id: 'extensions', labelKey: 'tabs.extensions', title: 'Extensions', requiredFeature: TIER_FEATURES.EXTENSIONS },
   {
     id: 'mcp-server',
     labelKey: 'tabs.mcpServer',
-    title: 'MCP Server',
+    headingKey: 'mcpServer.title',
+    descriptionKey: 'mcpServer.description',
+    title: 'MCP server',
     eeOnly: true,
     handlesEditionGateResponse: true,
     hasOwnRoute: true,

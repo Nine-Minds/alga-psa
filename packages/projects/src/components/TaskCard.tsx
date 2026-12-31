@@ -351,25 +351,25 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
             <Button id={`task-actions-${task.task_id}`} variant="ghost" size="sm" className={zoomLevel <= 15 ? 'h-5 w-5 p-0' : 'h-6 w-6 p-0'}>
               <MoreVertical className={zoomLevel <= 15 ? 'h-3 w-3' : 'h-4 w-4'} />
-              <span className="sr-only">{t('projectDetail.taskActions', 'Task Actions')}</span>
+              <span className="sr-only">{t('projectDetail.taskActions', 'Task actions')}</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
             {!cardLocked && <DropdownMenuItem onSelect={handleMoveClick}>
               <Move className="mr-2 h-4 w-4" />
-              <span>{t('projectDetail.moveTaskTitle', 'Move Task')}</span>
+              <span>{t('projectDetail.moveTaskTitle', 'Move task')}</span>
             </DropdownMenuItem>}
             {!cardLocked && <DropdownMenuItem onSelect={handleDuplicateClick}>
               <Copy className="mr-2 h-4 w-4" />
-              <span>{t('dialogs.duplicateTask.title', 'Duplicate Task')}</span>
+              <span>{t('dialogs.duplicateTask.title', 'Duplicate task')}</span>
             </DropdownMenuItem>}
             <DropdownMenuItem onSelect={handleEditClick}>
               <Edit className="mr-2 h-4 w-4" />
-              <span>{t('taskForm.editTitle', 'Edit Task')}</span>
+              <span>{t('taskForm.editTitle', 'Edit task')}</span>
             </DropdownMenuItem>
             {!cardLocked && <DropdownMenuItem onSelect={handleDeleteClick} className="text-destructive focus:text-destructive focus:bg-destructive/10">
               <Trash2 className="mr-2 h-4 w-4" />
-              <span>{t('projectDetail.deleteTaskTitle', 'Delete Task')}</span>
+              <span>{t('projectDetail.deleteTaskTitle', 'Delete task')}</span>
             </DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -485,7 +485,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           <Tooltip
             content={
               <div className="text-xs space-y-1.5">
-                <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional Agents')}:</div>
+                <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
                 {displayResources.map((resource, i) => {
                   const resourceUser = users.find(u => u.user_id === resource.additional_user_id);
                   const userName = resourceUser ? `${resourceUser.first_name} ${resourceUser.last_name}` : t('projectDetail.unknownUser', 'Unknown');
@@ -541,7 +541,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             <Tooltip
               content={
                 <div className="text-xs space-y-1 max-w-xs">
-                  <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist Items:')}</div>
+                  <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
                   {checklistItems.map((item, i) => (
                     <div key={i} className="flex items-center gap-1.5">
                       <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
@@ -723,7 +723,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       {/* Critical path indicator */}
       {hasCriticalPath && (
         <div className="absolute bottom-1 right-1">
-          <span className="text-xs text-orange-600 font-medium bg-orange-50 px-2 py-0.5 rounded">{t('projectDetail.criticalPath', 'Critical Path')}</span>
+          <span className="text-xs text-orange-600 font-medium bg-orange-50 px-2 py-0.5 rounded">{t('projectDetail.criticalPath', 'Critical path')}</span>
         </div>
       )}
     </div>

@@ -6,3 +6,11 @@ export type {
   ConversationFilePublicationReceipt,
 } from './files/types';
 export type { ConversationFileDescriptor } from './files/descriptors';
+export {
+  CONVERSATION_AUDIENCES, CONVERSATION_ERROR_CODES, CONVERSATION_MESSAGE_ORIGINS,
+  type ConversationAttention, type ConversationFollowState, type ConversationMessageOrigin,
+  type Conversation, type ConversationActor, type ConversationAudience, type ConversationDraft, type ConversationDraftPayload,
+  type ConversationErrorCode,
+  type ConversationKindDefinition, type ConversationOwnerRef, type ConversationPublishMode, type ConversationStatus,
+  type CreateConversationInput,
+} from './types';

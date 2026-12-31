@@ -157,6 +157,7 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
           '/api/v1/tickets', '/api/v1/tickets/stats', '/api/v1/tickets/statuses', '/api/v1/tickets/priorities',
           '/api/v1/tickets/categories',
           '/api/v1/tickets/*', '/api/v1/tickets/*/comments', '/api/v1/tickets/*/checklist', '/api/v1/tickets/*/documents',
+          '/api/v1/tickets/*/conversations', '/api/v1/tickets/*/conversations/*',
           '/api/v1/tickets/*/time-entries', '/api/v1/tickets/*/assets', '/api/v1/tickets/*/bundle',
           '/api/v1/statuses', '/api/v1/priorities', '/api/v1/boards', '/api/v1/asset-statuses',
         ],
@@ -167,6 +168,7 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
         methods: ['POST'],
         paths: [
           '/api/v1/tickets', '/api/v1/tickets/*/comments', '/api/v1/tickets/*/comments/*/reactions',
+          '/api/v1/tickets/*/conversations', '/api/v1/tickets/*/conversations/*/messages',
           '/api/v1/tickets/*/checklist', '/api/v1/tickets/*/documents',
         ],
       },

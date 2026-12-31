@@ -10,18 +10,18 @@
 
 import type { NextRequest } from 'next/server';
 import { reorderActivitiesInGroupForApi } from '@alga-psa/user-activities/server/activity-actions';
-import { runWithTenant } from '@/lib/db';
 import { createSuccessResponse, handleApiError } from '@/lib/api/middleware/apiMiddleware';
 import { reorderActivitiesInGroupSchema } from '@/lib/api/schemas/activitySchemas';
-import { resolveActivityAuthContext, classifyActivityError } from '../../../utils';
+import { resolveActivityAuthContext, runWithActivityAuth, classifyActivityError } from '../../../utils';
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ groupId: string }> }) {
   try {
     const { groupId } = await params;
-    const { tenant, user } = await resolveActivityAuthContext(req);
+    const auth = await resolveActivityAuthContext(req);
+    const { tenant, user } = auth;
     const body = reorderActivitiesInGroupSchema.parse(await req.json().catch(() => ({})));
 
-    await runWithTenant(tenant, () =>
+    await runWithActivityAuth(auth, () =>
       reorderActivitiesInGroupForApi(user, tenant, groupId, body.items),
     );
 

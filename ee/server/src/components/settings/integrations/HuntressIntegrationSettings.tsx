@@ -1,21 +1,21 @@
 'use client';
 
 import React, { useCallback, useEffect, useState, useTransition } from 'react';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import {
+  SettingsField,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
-import { AlertCircle, CheckCircle, RefreshCw, ShieldAlert, Unlink } from 'lucide-react';
+import { AlertCircle, RefreshCw, Unlink } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   connectHuntress,
@@ -31,7 +31,7 @@ import { filterPrioritiesForBoard } from '@alga-psa/tickets/lib/boardDefaultPrio
 
 type RoutingOptions = Awaited<ReturnType<typeof getHuntressRoutingOptions>>;
 
-const HuntressIntegrationSettings: React.FC = () => {
+const HuntressIntegrationSettings: React.FC<{ onConnectionChange?: () => void }> = ({ onConnectionChange }) => {
   const { t } = useTranslation('msp/integrations');
   const [status, setStatus] = useState<HuntressConnectionStatus | null>(null);
   const [routingOptions, setRoutingOptions] = useState<RoutingOptions | null>(null);
@@ -90,8 +90,9 @@ const HuntressIntegrationSettings: React.FC = () => {
       });
     } finally {
       setLoading(false);
+      onConnectionChange?.();
     }
-  }, [t]);
+  }, [t, onConnectionChange]);
 
   useEffect(() => {
     void loadAll();
@@ -205,11 +206,17 @@ const HuntressIntegrationSettings: React.FC = () => {
 
   if (loading) {
     return (
-      <Card>
-        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+      <SettingsSection
+        title={t('integrations.rmm.huntress.connect.title', { defaultValue: 'Connect Huntress' })}
+        description={t('integrations.rmm.huntress.connect.description', {
+          defaultValue:
+            'Generate API credentials at <your-account>.huntress.io → API Credentials, then paste them here. SOC-reviewed incident reports will become tickets automatically.',
+        })}
+      >
+        <p className="text-sm text-muted-foreground">
           {t('integrations.rmm.huntress.loadingIntegration', { defaultValue: 'Loading Huntress integration…' })}
-        </CardContent>
-      </Card>
+        </p>
+      </SettingsSection>
     );
   }
 
@@ -234,7 +241,7 @@ const HuntressIntegrationSettings: React.FC = () => {
     [];
 
   return (
-    <div className="space-y-6" id="huntress-integration-settings">
+    <div className="space-y-block" id="huntress-integration-settings">
       {message && (
         <Alert variant={message.kind === 'error' ? 'destructive' : 'default'}>
           <AlertDescription>{message.text}</AlertDescription>
@@ -242,283 +249,247 @@ const HuntressIntegrationSettings: React.FC = () => {
       )}
 
       {!status?.is_connected ? (
-        <Card id="huntress-connect-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5" />{' '}
-              {t('integrations.rmm.huntress.connect.title', { defaultValue: 'Connect Huntress' })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.rmm.huntress.connect.description', {
-                defaultValue:
-                  'Generate API credentials at <your-account>.huntress.io → API Credentials, then paste them here. SOC-reviewed incident reports will become tickets automatically.',
-              })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+        <SettingsSection
+          id="huntress-connect-card"
+          title={t('integrations.rmm.huntress.connect.title', { defaultValue: 'Connect Huntress' })}
+          description={t('integrations.rmm.huntress.connect.description', {
+            defaultValue:
+              'Generate API credentials at <your-account>.huntress.io → API Credentials, then paste them here. SOC-reviewed incident reports will become tickets automatically.',
+          })}
+        >
+          <SettingsField
+            label={t('integrations.rmm.huntress.connect.apiKeyPlaceholder', { defaultValue: 'API key' })}
+            htmlFor="huntress-api-key"
+          >
             <Input
               id="huntress-api-key"
               type="password"
-              placeholder={t('integrations.rmm.huntress.connect.apiKeyPlaceholder', { defaultValue: 'API Key' })}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
             />
+          </SettingsField>
+          <SettingsField
+            label={t('integrations.rmm.huntress.connect.apiSecretPlaceholder', { defaultValue: 'API secret key' })}
+            htmlFor="huntress-api-secret"
+          >
             <Input
               id="huntress-api-secret"
               type="password"
-              placeholder={t('integrations.rmm.huntress.connect.apiSecretPlaceholder', { defaultValue: 'API Secret Key' })}
               value={apiSecret}
               onChange={(e) => setApiSecret(e.target.value)}
             />
-            <Button
-              id="huntress-connect-button"
-              onClick={handleConnect}
-              disabled={isPending || !apiKey || !apiSecret}
-            >
-              {isPending
-                ? t('integrations.rmm.huntress.connect.connecting', { defaultValue: 'Connecting…' })
-                : t('integrations.rmm.huntress.connect.submit', { defaultValue: 'Connect' })}
-            </Button>
-          </CardContent>
-        </Card>
+          </SettingsField>
+          <Button
+            id="huntress-connect-button"
+            onClick={handleConnect}
+            disabled={isPending || !apiKey || !apiSecret}
+          >
+            {isPending
+              ? t('integrations.rmm.huntress.connect.connecting', { defaultValue: 'Connecting…' })
+              : t('integrations.rmm.huntress.connect.submit', { defaultValue: 'Connect' })}
+          </Button>
+        </SettingsSection>
       ) : (
         <>
-          <Card id="huntress-status-card">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <CheckCircle className="h-5 w-5 text-green-600" />
-                {t('integrations.rmm.huntress.connection.title', {
-                  defaultValue: 'Connected to {{account}}',
-                  account: status.account_name ?? 'Huntress',
-                })}
-              </CardTitle>
-              <CardDescription>
-                {t('integrations.rmm.huntress.connection.summary', {
-                  defaultValue:
-                    '{{organizations}} organizations ({{unmapped}} unmapped) · {{openAlerts}} open alerts · last poll: {{lastPoll}}',
-                  organizations: status.organization_count,
-                  unmapped: status.unmapped_count,
-                  openAlerts: status.open_alert_count,
-                  lastPoll: status.last_poll_at
-                    ? new Date(status.last_poll_at).toLocaleString()
-                    : t('integrations.rmm.huntress.connection.neverPolled', { defaultValue: 'never' }),
-                })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {status.sync_status === 'error' && status.sync_error && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    {t('integrations.rmm.huntress.connection.lastPollFailed', {
-                      defaultValue: 'Last poll failed: {{error}}',
-                      error: status.sync_error,
-                    })}
-                  </AlertDescription>
-                </Alert>
-              )}
-              {!status.routing_config_complete && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    {t('integrations.rmm.huntress.connection.routingIncompleteWarning', {
-                      defaultValue:
-                        'Incident polling is paused until the routing configuration below is complete (board, fallback client/board, and all three severity priorities).',
-                    })}
-                  </AlertDescription>
-                </Alert>
-              )}
-              <div className="flex gap-2">
-                <Button
-                  id="huntress-poll-now"
-                  variant="outline"
-                  onClick={handlePollNow}
-                  disabled={isPending || !status.routing_config_complete}
-                >
-                  <RefreshCw className="mr-1 h-4 w-4" />{' '}
-                  {t('integrations.rmm.huntress.connection.pollNow', { defaultValue: 'Poll now' })}
-                </Button>
-                <Button
-                  id="huntress-disconnect"
-                  variant="outline"
-                  onClick={handleDisconnect}
-                  disabled={isPending}
-                >
-                  <Unlink className="mr-1 h-4 w-4" />{' '}
-                  {t('integrations.rmm.huntress.connection.disconnect', { defaultValue: 'Disconnect' })}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card id="huntress-routing-card">
-            <CardHeader>
-              <CardTitle>{t('integrations.rmm.huntress.routing.title', { defaultValue: 'Ticket Routing' })}</CardTitle>
-              <CardDescription>
-                {t('integrations.rmm.huntress.routing.description', {
-                  defaultValue:
-                    'Where incident tickets land. Unmapped Huntress organizations always create tickets on the fallback client and triage board — nothing is dropped.',
-                })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-sm font-medium">
-                    {t('integrations.rmm.huntress.routing.securityBoard', { defaultValue: 'Security board' })}
-                  </label>
-                  <CustomSelect
-                    options={boardOptions}
-                    value={boardId}
-                    onValueChange={setBoardId}
-                    placeholder={t('integrations.rmm.huntress.routing.selectBoard', { defaultValue: 'Select board' })}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium">
-                    {t('integrations.rmm.huntress.routing.category', { defaultValue: 'Category (optional)' })}
-                  </label>
-                  <CustomSelect
-                    options={categoryOptions}
-                    value={categoryId ?? ''}
-                    onValueChange={(v) => setCategoryId(v || null)}
-                    placeholder={t('integrations.rmm.huntress.routing.noCategory', { defaultValue: 'None' })}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium">
-                    {t('integrations.rmm.huntress.routing.fallbackClient', { defaultValue: 'Fallback client' })}
-                  </label>
-                  <ClientPicker
-                    id="huntress-fallback-client"
-                    searchClients={searchClientsForPicker}
-                    selectedClientId={fallbackClientId}
-                    onSelect={(id) => setFallbackClientId(id)}
-                    filterState="active"
-                    onFilterStateChange={() => {}}
-                    clientTypeFilter="all"
-                    onClientTypeFilterChange={() => {}}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium">
-                    {t('integrations.rmm.huntress.routing.fallbackBoard', { defaultValue: 'Fallback (triage) board' })}
-                  </label>
-                  <CustomSelect
-                    options={boardOptions}
-                    value={fallbackBoardId}
-                    onValueChange={setFallbackBoardId}
-                    placeholder={t('integrations.rmm.huntress.routing.selectBoard', { defaultValue: 'Select board' })}
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-sm font-medium">
-                    {t('integrations.rmm.huntress.routing.criticalSeverity', { defaultValue: 'Critical severity →' })}
-                  </label>
-                  <CustomSelect
-                    options={priorityOptions}
-                    value={priorityCritical}
-                    onValueChange={setPriorityCritical}
-                    placeholder={t('integrations.rmm.huntress.routing.selectPriority', { defaultValue: 'Priority' })}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium">
-                    {t('integrations.rmm.huntress.routing.highSeverity', { defaultValue: 'High severity →' })}
-                  </label>
-                  <CustomSelect
-                    options={priorityOptions}
-                    value={priorityHigh}
-                    onValueChange={setPriorityHigh}
-                    placeholder={t('integrations.rmm.huntress.routing.selectPriority', { defaultValue: 'Priority' })}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium">
-                    {t('integrations.rmm.huntress.routing.lowSeverity', { defaultValue: 'Low severity →' })}
-                  </label>
-                  <CustomSelect
-                    options={priorityOptions}
-                    value={priorityLow}
-                    onValueChange={setPriorityLow}
-                    placeholder={t('integrations.rmm.huntress.routing.selectPriority', { defaultValue: 'Priority' })}
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-sm font-medium">
-                    {t('integrations.rmm.huntress.routing.pollInterval', { defaultValue: 'Poll interval (minutes)' })}
-                  </label>
-                  <Input
-                    id="huntress-poll-interval"
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={pollInterval}
-                    onChange={(e) => setPollInterval(e.target.value)}
-                  />
-                </div>
-                <div className="flex items-end gap-2 pb-1">
-                  <input
-                    id="huntress-auto-close"
-                    type="checkbox"
-                    checked={autoClose}
-                    onChange={(e) => setAutoClose(e.target.checked)}
-                  />
-                  <label htmlFor="huntress-auto-close" className="text-sm">
-                    {t('integrations.rmm.huntress.routing.autoClose', {
-                      defaultValue: 'Close tickets when Huntress closes the incident',
-                    })}
-                  </label>
-                </div>
-                {autoClose && (
-                  <div>
-                    <label className="mb-1 block text-sm font-medium">
-                      {t('integrations.rmm.huntress.routing.closedStatus', { defaultValue: 'Closed status' })}
-                    </label>
-                    <CustomSelect
-                      options={closedStatusOptions}
-                      value={closedStatusId}
-                      onValueChange={setClosedStatusId}
-                      placeholder={t('integrations.rmm.huntress.routing.selectStatus', { defaultValue: 'Select status' })}
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between gap-4 rounded-md border p-3">
-                <div>
-                  <label htmlFor="huntress-ingest-escalations" className="text-sm font-medium">
-                    {t('integrations.rmm.huntress.routing.ingestEscalations', {
-                      defaultValue: 'Create tickets from Huntress escalations',
-                    })}
-                  </label>
-                  <p className="text-xs text-muted-foreground">
-                    {t('integrations.rmm.huntress.routing.ingestEscalationsHelp', {
-                      defaultValue:
-                        'Escalations use the same board, category, priority mapping and auto-close settings as incidents. An escalation that covers several organizations creates one ticket per organization.',
-                    })}
-                  </p>
-                </div>
-                <Switch
-                  id="huntress-ingest-escalations"
-                  checked={ingestEscalations}
-                  onCheckedChange={setIngestEscalations}
-                />
-              </div>
-
-              <Button id="huntress-save-routing" onClick={handleSaveRouting} disabled={isPending}>
-                {isPending
-                  ? t('common:actions.saving')
-                  : t('integrations.rmm.huntress.routing.save', { defaultValue: 'Save routing configuration' })}
+          <SettingsSection
+            id="huntress-status-card"
+            title={t('integrations.rmm.huntress.connection.title', {
+              defaultValue: 'Connected to {{account}}',
+              account: status.account_name ?? 'Huntress',
+            })}
+            description={t('integrations.rmm.huntress.connection.summary', {
+              defaultValue:
+                '{{organizations}} organizations ({{unmapped}} unmapped) · {{openAlerts}} open alerts · last poll: {{lastPoll}}',
+              organizations: status.organization_count,
+              unmapped: status.unmapped_count,
+              openAlerts: status.open_alert_count,
+              lastPoll: status.last_poll_at
+                ? new Date(status.last_poll_at).toLocaleString()
+                : t('integrations.rmm.huntress.connection.neverPolled', { defaultValue: 'never' }),
+            })}
+          >
+            {status.sync_status === 'error' && status.sync_error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  {t('integrations.rmm.huntress.connection.lastPollFailed', {
+                    defaultValue: 'Last poll failed: {{error}}',
+                    error: status.sync_error,
+                  })}
+                </AlertDescription>
+              </Alert>
+            )}
+            {!status.routing_config_complete && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  {t('integrations.rmm.huntress.connection.routingIncompleteWarning', {
+                    defaultValue:
+                      'Incident polling is paused until the routing configuration below is complete (board, fallback client/board, and all three severity priorities).',
+                  })}
+                </AlertDescription>
+              </Alert>
+            )}
+            <SettingsRow>
+              <Button
+                id="huntress-poll-now"
+                variant="outline"
+                onClick={handlePollNow}
+                disabled={isPending || !status.routing_config_complete}
+              >
+                <RefreshCw className="mr-1 h-4 w-4" />{' '}
+                {t('integrations.rmm.huntress.connection.pollNow', { defaultValue: 'Poll now' })}
               </Button>
-            </CardContent>
-          </Card>
+              <Button
+                id="huntress-disconnect"
+                variant="outline"
+                onClick={handleDisconnect}
+                disabled={isPending}
+              >
+                <Unlink className="mr-1 h-4 w-4" />{' '}
+                {t('integrations.rmm.huntress.connection.disconnect', { defaultValue: 'Disconnect' })}
+              </Button>
+            </SettingsRow>
+          </SettingsSection>
+
+          <SettingsSection
+            id="huntress-routing-card"
+            title={t('integrations.rmm.huntress.routing.title', { defaultValue: 'Ticket routing' })}
+            description={t('integrations.rmm.huntress.routing.description', {
+              defaultValue:
+                'Where incident tickets land. Unmapped Huntress organizations always create tickets on the fallback client and triage board — nothing is dropped.',
+            })}
+          >
+            <SettingsField
+              label={t('integrations.rmm.huntress.routing.securityBoard', { defaultValue: 'Security board' })}
+            >
+              <CustomSelect
+                options={boardOptions}
+                value={boardId}
+                onValueChange={setBoardId}
+                placeholder={t('integrations.rmm.huntress.routing.selectBoard', { defaultValue: 'Select board' })}
+              />
+            </SettingsField>
+            <SettingsField
+              label={t('integrations.rmm.huntress.routing.category', { defaultValue: 'Category (optional)' })}
+            >
+              <CustomSelect
+                options={categoryOptions}
+                value={categoryId ?? ''}
+                onValueChange={(v) => setCategoryId(v || null)}
+                placeholder={t('integrations.rmm.huntress.routing.noCategory', { defaultValue: 'None' })}
+              />
+            </SettingsField>
+            <SettingsField
+              label={t('integrations.rmm.huntress.routing.fallbackClient', { defaultValue: 'Fallback client' })}
+              htmlFor="huntress-fallback-client"
+            >
+              <ClientPicker
+                id="huntress-fallback-client"
+                searchClients={searchClientsForPicker}
+                selectedClientId={fallbackClientId}
+                onSelect={(id) => setFallbackClientId(id)}
+                filterState="active"
+                onFilterStateChange={() => {}}
+                clientTypeFilter="all"
+                onClientTypeFilterChange={() => {}}
+              />
+            </SettingsField>
+            <SettingsField
+              label={t('integrations.rmm.huntress.routing.fallbackBoard', { defaultValue: 'Fallback (triage) board' })}
+            >
+              <CustomSelect
+                options={boardOptions}
+                value={fallbackBoardId}
+                onValueChange={setFallbackBoardId}
+                placeholder={t('integrations.rmm.huntress.routing.selectBoard', { defaultValue: 'Select board' })}
+              />
+            </SettingsField>
+
+            <SettingsField
+              label={t('integrations.rmm.huntress.routing.criticalSeverity', { defaultValue: 'Critical severity →' })}
+            >
+              <CustomSelect
+                options={priorityOptions}
+                value={priorityCritical}
+                onValueChange={setPriorityCritical}
+                placeholder={t('integrations.rmm.huntress.routing.selectPriority', { defaultValue: 'Priority' })}
+              />
+            </SettingsField>
+            <SettingsField
+              label={t('integrations.rmm.huntress.routing.highSeverity', { defaultValue: 'High severity →' })}
+            >
+              <CustomSelect
+                options={priorityOptions}
+                value={priorityHigh}
+                onValueChange={setPriorityHigh}
+                placeholder={t('integrations.rmm.huntress.routing.selectPriority', { defaultValue: 'Priority' })}
+              />
+            </SettingsField>
+            <SettingsField
+              label={t('integrations.rmm.huntress.routing.lowSeverity', { defaultValue: 'Low severity →' })}
+            >
+              <CustomSelect
+                options={priorityOptions}
+                value={priorityLow}
+                onValueChange={setPriorityLow}
+                placeholder={t('integrations.rmm.huntress.routing.selectPriority', { defaultValue: 'Priority' })}
+              />
+            </SettingsField>
+
+            <SettingsField
+              label={t('integrations.rmm.huntress.routing.pollInterval', { defaultValue: 'Poll interval (minutes)' })}
+              htmlFor="huntress-poll-interval"
+            >
+              <NumericInput
+                id="huntress-poll-interval"
+                maxDecimals={0}
+                min={1}
+                max={60}
+                value={textToNumber(pollInterval)}
+                onChange={(value) => setPollInterval(numberToText(value))}
+              />
+            </SettingsField>
+            <SettingsSwitchField
+              id="huntress-auto-close"
+              checked={autoClose}
+              onCheckedChange={setAutoClose}
+              label={t('integrations.rmm.huntress.routing.autoClose', {
+                defaultValue: 'Close tickets when Huntress closes the incident',
+              })}
+            />
+            {autoClose && (
+              <SettingsField
+                label={t('integrations.rmm.huntress.routing.closedStatus', { defaultValue: 'Closed status' })}
+              >
+                <CustomSelect
+                  options={closedStatusOptions}
+                  value={closedStatusId}
+                  onValueChange={setClosedStatusId}
+                  placeholder={t('integrations.rmm.huntress.routing.selectStatus', { defaultValue: 'Select status' })}
+                />
+              </SettingsField>
+            )}
+
+            <SettingsSwitchField
+              id="huntress-ingest-escalations"
+              checked={ingestEscalations}
+              onCheckedChange={setIngestEscalations}
+              label={t('integrations.rmm.huntress.routing.ingestEscalations', {
+                defaultValue: 'Create tickets from Huntress escalations',
+              })}
+              help={t('integrations.rmm.huntress.routing.ingestEscalationsHelp', {
+                defaultValue:
+                  'Escalations use the same board, category, priority mapping and auto-close settings as incidents. An escalation that covers several organizations creates one ticket per organization.',
+              })}
+            />
+
+            <Button id="huntress-save-routing" onClick={handleSaveRouting} disabled={isPending}>
+              {isPending
+                ? t('common:actions.saving')
+                : t('integrations.rmm.huntress.routing.save', { defaultValue: 'Save routing configuration' })}
+            </Button>
+          </SettingsSection>
 
           <HuntressOrganizationMappingManager
             refreshKey={mappingRefreshKey}

@@ -287,10 +287,18 @@ vi.mock('../../../actions/comment-actions/clipboardImageDraftActions', () => ({
 vi.mock('../TicketInfo', () => ({ __esModule: true, default: () => <div data-testid="ticket-info" /> }));
 vi.mock('../TicketProperties', () => ({
   __esModule: true,
-  default: ({ onAddAgent }: { onAddAgent: (userId: string) => Promise<void> }) => (
-    <button type="button" onClick={() => void onAddAgent('agent-1')}>
-      add-agent
-    </button>
+  default: ({ onAddAgent, onChangeContact }: {
+    onAddAgent: (userId: string) => Promise<void>;
+    onChangeContact: (contactId: string | null) => Promise<void>;
+  }) => (
+    <>
+      <button type="button" onClick={() => void onAddAgent('agent-1')}>
+        add-agent
+      </button>
+      <button type="button" onClick={() => void onChangeContact('contact-2')}>
+        change-contact
+      </button>
+    </>
   ),
 }));
 vi.mock('../TicketDocumentsSection', () => ({ __esModule: true, default: () => <div data-testid="ticket-documents" /> }));
@@ -534,6 +542,15 @@ describe('TicketDetails onSaved notifications (activity list refresh)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'add-agent' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(addTicketResourceMock).toHaveBeenCalledWith('ticket-1', 'agent-1', 'support');
+  });
+
+  it.each([
+    [null, 'The contact, assignee and watchers are told about this update'],
+    ['group-1', 'The contact, contact group, assignee and watchers are told about this update'],
+  ])('the contact change prompt names everyone who is told (group: %s)', async (contact_group_id, audience) => {
+    renderDetails({ initialTicket: { ...baseTicket, contact_group_id } });
+    fireEvent.click(await screen.findByRole('button', { name: 'change-contact' }));
+    expect(await screen.findByText(new RegExp(`^${audience}`))).toBeInTheDocument();
   });
 
   it('does not fire onSaved when the agent add fails', async () => {
