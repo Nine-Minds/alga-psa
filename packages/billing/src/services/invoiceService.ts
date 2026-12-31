@@ -24,7 +24,7 @@ import { getClientDefaultBillingProfileId } from '../lib/billing/billingProfileL
 import { resolveChargeProfile } from '../lib/billing/billingProfileResolution';
 import { resolveInvoiceBillingRecipient } from './invoiceBillingRecipientService';
 import { allocateDiscountsBeforeTax, buildDiscountTaxEntities, type DiscountPool, type DiscountTaxEntity, type DiscountTaxLineInput } from '../lib/discountAllocationBeforeTax';
-import { discountPoolFromInvoiceRow } from '../lib/billing/invoiceDiscountPools';
+import { discountPoolFromInvoiceRow, resolvePercentageDiscountAmounts } from '../lib/billing/invoiceDiscountPools';
 import { getCurrentUserAsync, hasPermissionAsync, getSessionAsync, getAnalyticsAsync } from '../lib/authHelpers';
 import { buildBundleSnapshot, loadPreviousBundlePeriods, type BundleSnapshotDetailInput, type PreviousPeriodRequest } from '../lib/invoiceBundleComponents';
 import { resolveDelegatedChargeTaxPolicy } from './accountingSync/delegatedTaxPolicy';
@@ -750,15 +750,6 @@ export function calculateNetAmount(
   }
 }
 
-/**
- * A row produced by automatic reconciliation (automatic discount, contract
- * settlement) rather than authored by an operator. It carries both a source
- * kind and a stable source id; manual lines carry a kind but no source id.
- */
-function isSourceLinkedSettlement(item: ManualInvoiceItem): boolean {
-  return Boolean(item.adjustment_source_kind) && Boolean(item.adjustment_source_id);
-}
-
 export async function recalculatePercentageDiscountInvoiceCharges(
   tx: Knex.Transaction,
   invoiceId: string,
@@ -770,44 +761,16 @@ export async function recalculatePercentageDiscountInvoiceCharges(
       .where('invoice_id', invoiceId)
       .select('*');
 
-  // Automatic discounts are source-linked settlements: their scope, cap and
-  // per-charge allocation are owned by reconcileAutomaticInvoiceAdjustments.
-  // Recomputing them here from the whole invoice subtotal (or a single target
-  // item) would discard that scope/cap and let the stored rows disagree with
-  // the totals. Legacy/manual percentage discounts carry no source id and keep
-  // the historical whole-invoice/target-item recalculation.
-  const percentageDiscountItems = invoiceItems.filter(
-    (item) =>
-      item.is_discount === true &&
-      // Source-linked automatic discounts were already resolved once by the
-      // shared evaluator; this legacy recalculator owns manual rows only.
-      (item as ManualInvoiceItem & { adjustment_source_kind?: string }).adjustment_source_kind !== 'discount' &&
-      item.discount_type === 'percentage' &&
-      item.discount_percentage != null &&
-      !isSourceLinkedSettlement(item),
-  );
-
-  if (percentageDiscountItems.length === 0) {
+  const recalculatedAmounts = resolvePercentageDiscountAmounts(invoiceItems);
+  if (recalculatedAmounts.size === 0) {
     return invoiceItems;
   }
 
-  const nonDiscountItems = invoiceItems.filter((item) => item.is_discount !== true);
-  const subtotal = nonDiscountItems.reduce(
-    (sum, item) => sum + Number(item.net_amount || 0),
-    0,
-  );
-  const nonDiscountAmountsById = new Map(
-    nonDiscountItems.map((item) => [item.item_id, Number(item.net_amount || 0)]),
-  );
   const normalizedInvoiceItems = invoiceItems.map((item) => ({ ...item }));
 
-  for (const discountItem of percentageDiscountItems) {
-    const applicableAmount = discountItem.applies_to_item_id
-      ? (nonDiscountAmountsById.get(discountItem.applies_to_item_id) ?? 0)
-      : subtotal;
-    const recalculatedNetAmount = -Math.round(
-      (applicableAmount * Number(discountItem.discount_percentage || 0)) / 100,
-    );
+  for (const discountItem of normalizedInvoiceItems) {
+    const recalculatedNetAmount = recalculatedAmounts.get(discountItem.item_id as string);
+    if (recalculatedNetAmount === undefined) continue;
 
     if (
       Number(discountItem.net_amount || 0) !== recalculatedNetAmount ||
@@ -821,13 +784,8 @@ export async function recalculatePercentageDiscountInvoiceCharges(
         });
     }
 
-    const normalizedItem = normalizedInvoiceItems.find(
-      (item) => item.item_id === discountItem.item_id,
-    );
-    if (normalizedItem) {
-      normalizedItem.net_amount = recalculatedNetAmount;
-      normalizedItem.total_price = recalculatedNetAmount;
-    }
+    discountItem.net_amount = recalculatedNetAmount;
+    discountItem.total_price = recalculatedNetAmount;
   }
 
   return normalizedInvoiceItems;

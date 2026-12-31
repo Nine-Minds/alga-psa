@@ -2909,6 +2909,7 @@
         "saved_views": "Report personalizzati e viste salvate",
         "report_schedules": "Report pianificati",
         "report_runs": "Registro delle esecuzioni passate dei report",
+        "tax_provider_records": "Record del servizio esterno di calcolo delle imposte",
         "email_setup": "Modelli di e-mail e regole per le e-mail in entrata",
         "email_senders": "Indirizzi mittente e relativo instradamento",
         "notification_settings": "Impostazioni di notifica",
@@ -2929,7 +2930,8 @@
         "extensions": "Un’estensione viene installata separatamente in ogni spazio di lavoro e i suoi dati appartengono a quell’installazione.",
         "monitoring_alerts": "Gli avvisi e le loro regole appartengono a una connessione di monitoraggio, che si crea di nuovo in ogni spazio di lavoro. Le finestre di manutenzione silenziano soltanto questi avvisi.",
         "email_senders": "Un indirizzo viene verificato per un solo spazio di lavoro e l’instradamento dipende dagli indirizzi verificati.",
-        "report_runs": "Registra soltanto le esecuzioni passate."
+        "report_runs": "Registra soltanto le esecuzioni passate.",
+        "tax_provider_records": "Descrivono documenti dell’account di origine presso il servizio e ripeterli altrove potrebbe confermare o annullare tali documenti."
       },
       "uncarriedDetails": {
         "notes": "note",

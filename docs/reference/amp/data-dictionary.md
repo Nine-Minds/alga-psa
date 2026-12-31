@@ -1004,6 +1004,22 @@ the package. The entries are in no particular order: sort them by `occurred_at`.
 (the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner and co-managed exports
 write it for `shared_it` only, because `client_visible` says the rest.
 
+### Tax provider settings (AMP 2.16)
+
+The external tax calculation service a workspace uses. A package in which none of these holds a value declares an
+earlier version and has none of the columns, in the package and in the CSV bundle.
+
+| Entity | Fields | Meaning |
+| --- | --- | --- |
+| `workspaces` | `default_tax_provider`, `default_provider_tax_code` | The workspace's provider and its default tax code for services. Absent means none |
+| `client_tax_settings` | `tax_provider` | The client's own choice. Absent inherits the workspace default; `none` is no provider |
+| `invoices` | `tax_provider` | The provider that owns this invoice's tax |
+| `services` | `provider_tax_code` | The provider's tax code of the service. The co-managed export leaves it out |
+
+Only the tenant-owner export writes `workspaces`, `client_tax_settings` and `invoices` settings. The provider's documents,
+queued operations and line results are not carried, and the export declares them as left out when there are any. An
+invoice can therefore arrive with a `tax_provider` and no document record.
+
 An entry made by a workflow has the type `workflow_runs` and the id of the run. The client, quote, contract or invoice
 it changed is named in `changes`.
 
