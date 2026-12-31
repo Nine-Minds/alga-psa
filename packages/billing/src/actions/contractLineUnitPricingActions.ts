@@ -5,6 +5,7 @@ import { assertContractLineClientScope } from '../lib/billing/contractLineClient
 
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { inCommitHookTransaction } from '../lib/tax-provider/calculateAfterCommit';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { revalidatePath } from 'next/cache';
@@ -148,7 +149,7 @@ async function scheduleRecurringUnitPricingRevisionImpl(
 
   try {
     const { knex } = await createTenantKnex();
-    const result = await knex.transaction(async (trx) => {
+    const result = await inCommitHookTransaction(knex, async (trx) => {
       await lockTenantBilling(trx, tenant);
       await assertContractLineClientScope(trx, tenant, user, input.contract_line_id);
       const kind =

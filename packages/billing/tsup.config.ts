@@ -25,6 +25,7 @@ export default defineConfig({
     'lib/billing/reconcileContractChangeAdjustments': 'src/lib/billing/reconcileContractChangeAdjustments.ts',
     'lib/billing/billingMutationLock': 'src/lib/billing/billingMutationLock.ts',
     'lib/tax-provider/registerCalculateHandler': 'src/lib/tax-provider/registerCalculateHandler.ts',
+    'lib/tax-provider/calculateAfterCommit': 'src/lib/tax-provider/calculateAfterCommit.ts',
     'lib/tax-provider/remarkInvoiceTax': 'src/lib/tax-provider/remarkInvoiceTax.ts',
     'lib/payments/invoicePaymentUrls': 'src/lib/payments/invoicePaymentUrls.ts',
     'lib/invoiceAdjustmentAllocation': 'src/lib/invoiceAdjustmentAllocation.ts',

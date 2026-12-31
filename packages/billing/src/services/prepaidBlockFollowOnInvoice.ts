@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { Temporal } from '@js-temporal/polyfill';
 import { tenantDb } from '@alga-psa/db';
+import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
 import * as invoiceService from './invoiceService';
 import { TaxService } from './taxService';
 import { prepaidBlockFeeDescription } from '../lib/billing/compute/prepaidBlockDescriptions';
@@ -119,6 +120,7 @@ export async function createPrepaidBlockFollowOnInvoice(
     });
 
   await invoiceService.calculateAndDistributeTax(trx, invoiceId, client, new TaxService(), tenant);
+  await calculateTaxAfterCommit(trx, tenant, invoiceId);
   await invoiceService.updateInvoiceTotalsAndRecordTransaction(trx, invoiceId, client, tenant, invoiceNumber);
 
   const now = new Date().toISOString();

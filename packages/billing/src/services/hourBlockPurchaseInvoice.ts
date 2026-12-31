@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { resolveTenantToday, tenantDb } from '@alga-psa/db';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import type { InvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
 import * as invoiceService from './invoiceService';
 import { createPendingHourBlockForInvoiceCharge } from './pendingHourBlockService';
 import { TaxService } from './taxService';
@@ -105,6 +106,7 @@ export async function createHourBlockPurchaseInvoiceInternal(
   );
 
   await invoiceService.calculateAndDistributeTax(trx, invoiceId, client, new TaxService(), tenant);
+  await calculateTaxAfterCommit(trx, tenant, invoiceId);
   await invoiceService.updateInvoiceTotalsAndRecordTransaction(trx, invoiceId, client, tenant, invoiceNumber);
 
   const purchaseLine = await tenantDb(trx, tenant).table('invoice_charges')

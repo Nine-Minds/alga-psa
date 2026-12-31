@@ -108,6 +108,7 @@ import {
   reconcileInvoiceAdjustmentTransaction,
   getClientDetails,
 } from "../../services/invoiceService";
+import { calculateTaxAfterCommit } from "../tax-provider/calculateAfterCommit";
 import { v4 as uuidv4 } from "uuid";
 import ContractLineFixedConfig from "../../models/contractLineFixedConfig"; // Added import for new model
 import contractLine from "../../models/contractLine";
@@ -8537,6 +8538,8 @@ export class BillingEngine {
         taxService,
         tenant,
       ); // Pass client object and taxService instance
+      // Deferred to whichever transaction owns `trx`.
+      await calculateTaxAfterCommit(trx, tenant, invoiceId);
       console.log(
         `[recalculateInvoice] Finished calculateAndDistributeTax for invoice ${invoiceId}`,
       );

@@ -1,6 +1,7 @@
 'use server';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Quote lifecycle spans opportunities/documents in server action context */
 
+import { rereadProviderInvoice } from '../lib/tax-provider/calculateAfterCommit';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { isMspPrincipalUserType } from '@alga-psa/types';
@@ -2486,6 +2487,18 @@ export const convertQuoteToSalesOrder = withAuth(async (
   });
 });
 
+/** The converted invoice as it stands after the tax attempt that ran on commit. */
+function readConvertedInvoice(knex: Knex, tenant: string, invoice: IInvoice): Promise<IInvoice> {
+  return rereadProviderInvoice(knex, tenant, invoice.invoice_id, invoice, async () => {
+    const db = tenantDb(knex, tenant);
+    const where = { invoice_id: invoice.invoice_id };
+    return {
+      ...(await db.table('invoices').where(where).first()),
+      invoice_charges: await db.table('invoice_charges').where(where),
+    } as IInvoice;
+  });
+}
+
 export const convertQuoteToInvoice = withAuth(async (
   user,
   { tenant },
@@ -2515,9 +2528,10 @@ export const convertQuoteToInvoice = withAuth(async (
     'Permission denied: Cannot convert quote'
   );
 
-  return await withTransaction(knex, async (trx) => {
+  const result = await withTransaction(knex, async (trx) => {
     return convertQuoteToDraftInvoice(trx, tenant, quoteId, getActorUserId(user));
   });
+  return { ...result, invoice: await readConvertedInvoice(knex, tenant, result.invoice) };
   });
 });
 
@@ -2550,14 +2564,14 @@ export const convertQuoteToBoth = withAuth(async (
     'Permission denied: Cannot convert quote'
   );
 
-  return await withTransaction(knex, async (trx) => {
-    const result = await convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, getActorUserId(user));
-    return {
-      quote: result.quote,
-      contract: result.contract,
-      invoice: result.invoice,
-    };
+  const result = await withTransaction(knex, async (trx) => {
+    return convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, getActorUserId(user));
   });
+  return {
+    quote: result.quote,
+    contract: result.contract,
+    invoice: await readConvertedInvoice(knex, tenant, result.invoice),
+  };
   });
 });
 

@@ -1,4 +1,5 @@
 import { transitionQuoteStatus } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
+import { calculateTaxAfterCommit } from '../lib/tax-provider/calculateAfterCommit';
 import type { Knex } from 'knex';
 import type {
   IContract,
@@ -1083,6 +1084,7 @@ async function convertQuoteToDraftInvoiceRecords(
       invoiceId,
       provider: taxProviderStamp.tax_provider,
     });
+    await calculateTaxAfterCommit(knexOrTrx as Knex.Transaction, tenant, invoiceId);
   }
 
   const invoiceSubtotal = invoiceChargeRows.reduce((sum, row) => sum + Number(row.net_amount), 0);

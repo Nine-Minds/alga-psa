@@ -98,6 +98,7 @@ import { persistProjectScheduleCharges } from '../services/projectScheduleCharge
 import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
+import { calculateTaxAfterCommit, rereadAfterTaxAttempt, rereadProviderInvoice } from '../lib/tax-provider/calculateAfterCommit';
 import { captureDraftInvoiceMarketplaceEvidenceSnapshotBridge } from '../services/enterpriseMarketplaceBridge';
 import {
   computePurchaseOrderOverage,
@@ -3167,10 +3168,14 @@ export async function generateInvoiceForNormalizedSelectionInputs(params: {
   options?: IInvoiceGenerationRequestOptions;
   bridgeMetadata?: RecurringBridgeMetadata;
 }): Promise<InvoiceViewModel | null> {
-  return withTransaction(params.knex, async (trx) => {
+  const invoice = await withTransaction(params.knex, async (trx) => {
     await lockTenantBilling(trx, params.tenant);
     return generateInvoiceForLockedSelectionInputs({ ...params, knex: trx });
   });
+  // The tax attempt ran as the transaction committed, after this view was read.
+  if (!invoice) return invoice;
+  return rereadProviderInvoice(params.knex, params.tenant, invoice.invoice_id, invoice, () =>
+    Invoice.getFullInvoiceById(params.knex, params.tenant, invoice.invoice_id));
 }
 
 async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof generateInvoiceForNormalizedSelectionInputs>[0]): Promise<InvoiceViewModel | null> {
@@ -4056,6 +4061,20 @@ export async function createInvoiceFromBillingResultImpl(
   if (!newInvoice) {
     throw new Error('Invoice creation completed without returning an invoice.');
   }
+
+  // Now, or when the recurring path's outer transaction commits.
+  const taxAttempt = await calculateTaxAfterCommit(knex, tenant, newInvoice.invoice_id);
+  newInvoice = await rereadAfterTaxAttempt(taxAttempt, newInvoice, async () => {
+    const saved = await tenantDb(knex, tenant).table('invoices')
+      .where({ invoice_id: newInvoice!.invoice_id })
+      .first('subtotal', 'tax', 'total_amount');
+    return {
+      ...newInvoice!,
+      subtotal: Number(saved.subtotal),
+      tax: Number(saved.tax),
+      total_amount: Number(saved.total_amount),
+    };
+  });
 
   // A delegated-tax draft is ready as soon as it is generated: queue it so the
   // next scheduled cycle exports it for tax calculation without Sync Now.

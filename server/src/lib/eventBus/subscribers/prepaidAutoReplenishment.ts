@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
+import { inCommitHookTransaction } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit';
 import { normalizeClientContract } from '@alga-psa/shared/billingClients/clientContracts';
 import { resolvePrepaidBlockBusinessDate, toDateOnly } from '@alga-psa/billing/lib/prepaidBlockDates';
 import { createPrepaidReplenishmentInvoice } from '@alga-psa/billing/lib/prepaidAutoReplenishment';
@@ -140,7 +141,9 @@ async function processAlert(
   let invoiceId: string | null = null;
   let alertType: AlertRow['alert_type'] | null = null;
 
-  const result = await knex.transaction(async (trx) => {
+  // A provider invoice's tax is requested from a commit hook,
+  // and so arrives before any auto-issue below.
+  const result = await inCommitHookTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
     const today = await resolvePrepaidBlockBusinessDate(trx, tenant);
     const alert = await db.table('prepaid_balance_alerts')
