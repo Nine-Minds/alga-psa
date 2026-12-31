@@ -1478,7 +1478,7 @@
       "importTitle": "Importer les catégories standard",
       "importEmpty": "Aucune catégorie standard disponible pour l'importation.",
       "importDescription": "Sélectionnez les catégories standard à importer dans votre organisation :",
-      "targetBoard": "Tableau cible *",
+      "targetBoard": "Tableau cible",
       "selectImportBoard": "Sélectionnez un tableau pour les catégories importées",
       "targetBoardHelp": "Toutes les catégories importées seront attribuées à ce tableau",
       "importConflictTitle": "Résoudre les conflits d'importation",

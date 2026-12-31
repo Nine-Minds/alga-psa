@@ -37,13 +37,12 @@
     "arrow": 1,
     "addNew": 2,
     "createNew": 4,
-    "requiredStar": 14
+    "requiredStar": 5
   },
   "features/tickets": {
     "cancel": 10,
     "back": 4,
-    "createNew": 2,
-    "requiredStar": 1
+    "createNew": 2
   },
   "msp/account": {
     "cancel": 1
@@ -55,8 +54,7 @@
   "msp/assets": {
     "cancel": 5,
     "back": 2,
-    "createA": 2,
-    "requiredStar": 6
+    "createA": 2
   },
   "msp/auth": {
     "arrow": 1,
@@ -97,7 +95,7 @@
     "cancel": 3,
     "back": 1,
     "addNew": 1,
-    "requiredStar": 4
+    "requiredStar": 3
   },
   "msp/contract-lines": {
     "cancel": 1,
@@ -193,7 +191,7 @@
   },
   "msp/schedule": {
     "cancel": 4,
-    "requiredStar": 4
+    "requiredStar": 3
   },
   "msp/service-catalog": {
     "cancel": 4,
@@ -207,7 +205,7 @@
     "addNew": 1,
     "createNew": 5,
     "createA": 1,
-    "requiredStar": 14
+    "requiredStar": 11
   },
   "msp/surveys": {
     "createA": 2

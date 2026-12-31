@@ -122,7 +122,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                 <TextArea
                 value={phaseName}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPhaseName(e.target.value)}
-                placeholder={t('projectPhases.phaseNamePlaceholder', 'Phase name...')}
+                placeholder={t('projectPhases.phaseNamePlaceholder')}
                 rows={1}
               />
               </FormField>

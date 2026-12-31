@@ -5727,14 +5727,14 @@
         "addHoliday": "Agregar día festivo"
       },
       "fields": {
-        "scheduleName": "Nombre del horario *",
+        "scheduleName": "Nombre del horario",
         "scheduleNamePlaceholder": "p. ej., Horario de atención estándar",
         "timezone": "Zona horaria *",
         "is24x7": "Horario 24/7 (siempre disponible)",
         "isDefault": "Establecer como horario predeterminado",
-        "holidayName": "Nombre del día festivo *",
+        "holidayName": "Nombre del día festivo",
         "holidayNamePlaceholder": "p. ej., Navidad",
-        "holidayDate": "Fecha *",
+        "holidayDate": "Fecha",
         "holidayDatePlaceholder": "Seleccionar fecha",
         "isRecurring": "Se repite anualmente"
       },

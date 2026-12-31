@@ -683,7 +683,7 @@
       "assignTechnicianPlaceholder": "Sélectionner un technicien",
       "scheduledDateTimeLabel": "Date et heure programmées",
       "noNotes": "Aucune note fournie",
-      "declineReasonLabel": "Raison du refus *",
+      "declineReasonLabel": "Raison du refus",
       "declineReasonPlaceholder": "Veuillez fournir une raison pour refuser cette demande...",
       "actions": {
         "approve": "Approuver",

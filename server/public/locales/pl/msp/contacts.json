@@ -494,7 +494,7 @@
       "rolePlaceholder": "np. Manager, Developer itd.",
       "notes": "Notatki",
       "notesPlaceholder": "Dodaj dodatkowe notatki o kontakcie...",
-      "client": "Klient *"
+      "client": "Klient"
     },
     "status": {
       "label": "Status",

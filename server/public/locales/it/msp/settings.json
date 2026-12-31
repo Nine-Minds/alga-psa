@@ -5727,14 +5727,14 @@
         "addHoliday": "Aggiungi festività"
       },
       "fields": {
-        "scheduleName": "Nome della pianificazione *",
+        "scheduleName": "Nome della pianificazione",
         "scheduleNamePlaceholder": "es. Orari di lavoro standard",
         "timezone": "Fuso orario *",
         "is24x7": "Pianificazione 24/7 (sempre disponibile)",
         "isDefault": "Imposta come pianificazione predefinita",
-        "holidayName": "Nome della festività *",
+        "holidayName": "Nome della festività",
         "holidayNamePlaceholder": "es. Natale",
-        "holidayDate": "Data *",
+        "holidayDate": "Data",
         "holidayDatePlaceholder": "Seleziona data",
         "isRecurring": "Si ripete ogni anno"
       },

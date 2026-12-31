@@ -5727,14 +5727,14 @@
         "addHoliday": "Feiertag hinzufügen"
       },
       "fields": {
-        "scheduleName": "Zeitplanname *",
+        "scheduleName": "Zeitplanname",
         "scheduleNamePlaceholder": "z. B. Reguläre Geschäftszeiten",
         "timezone": "Zeitzone *",
         "is24x7": "24/7-Zeitplan (immer verfügbar)",
         "isDefault": "Als Standardzeitplan festlegen",
-        "holidayName": "Feiertagsname *",
+        "holidayName": "Feiertagsname",
         "holidayNamePlaceholder": "z. B. Erster Weihnachtsfeiertag",
-        "holidayDate": "Datum *",
+        "holidayDate": "Datum",
         "holidayDatePlaceholder": "Datum auswählen",
         "isRecurring": "Wiederholt sich jährlich"
       },

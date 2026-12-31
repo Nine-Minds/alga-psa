@@ -684,7 +684,7 @@
       "scheduledDateTimeLabel": "Scheduled date & time",
       "generateTeamsMeeting": "Generate Microsoft Teams meeting link",
       "noNotes": "No notes provided",
-      "declineReasonLabel": "Reason for declining *",
+      "declineReasonLabel": "Reason for declining",
       "declineReasonPlaceholder": "Please provide a reason for declining this request...",
       "actions": {
         "approve": "Approve",

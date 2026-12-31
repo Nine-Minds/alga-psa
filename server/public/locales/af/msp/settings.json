@@ -5727,14 +5727,14 @@
         "addHoliday": "Voeg vakansiedag by"
       },
       "fields": {
-        "scheduleName": "Skedulenaam *",
+        "scheduleName": "Skedulenaam",
         "scheduleNamePlaceholder": "bv. Standaardbesigheidsure",
         "timezone": "Tydsone *",
         "is24x7": "24/7-skedule (altyd beskikbaar)",
         "isDefault": "Stel as verstekskedule in",
-        "holidayName": "Naam van vakansiedag *",
+        "holidayName": "Naam van vakansiedag",
         "holidayNamePlaceholder": "bv. Kersdag",
-        "holidayDate": "Datum *",
+        "holidayDate": "Datum",
         "holidayDatePlaceholder": "Kies datum",
         "isRecurring": "Herhaal jaarliks"
       },

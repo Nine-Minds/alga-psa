@@ -1478,7 +1478,7 @@
       "importTitle": "Voer standaardkategorieë in",
       "importEmpty": "Geen standaardkategorieë is beskikbaar om in te voer nie.",
       "importDescription": "Kies standaardkategorieë om vir u organisasie in te voer:",
-      "targetBoard": "Teikenbord *",
+      "targetBoard": "Teikenbord",
       "selectImportBoard": "Kies ’n bord vir ingevoerde kategorieë",
       "targetBoardHelp": "Alle ingevoerde kategorieë sal aan hierdie bord toegewys word.",
       "importConflictTitle": "Los invoerkonflikte op",

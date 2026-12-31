@@ -684,7 +684,7 @@
       "scheduledDateTimeLabel": "Geskeduleerde datum en tyd",
       "generateTeamsMeeting": "Skep skakel na Microsoft Teams-vergadering",
       "noNotes": "Geen notas verskaf nie",
-      "declineReasonLabel": "Rede vir afwysing *",
+      "declineReasonLabel": "Rede vir afwysing",
       "declineReasonPlaceholder": "Gee ’n rede waarom u hierdie versoek afwys...",
       "actions": {
         "approve": "Keur goed",

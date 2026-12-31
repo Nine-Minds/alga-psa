@@ -1329,14 +1329,14 @@
       "updating": "Aggiornamento in corso..."
     },
     "fields": {
-      "scheduleName": "Nome del programma *",
+      "scheduleName": "Nome del programma",
       "description": "Descrizione",
-      "maintenanceType": "Tipologia di manutenzione *",
-      "frequency": "Frequenza *",
-      "interval": "Intervallo *",
-      "nextMaintenanceDate": "Data della prossima manutenzione *",
+      "maintenanceType": "Tipologia di manutenzione",
+      "frequency": "Frequenza",
+      "interval": "Intervallo",
+      "nextMaintenanceDate": "Data della prossima manutenzione",
       "active": "Attivo",
-      "recurrenceUnit": "Unità *",
+      "recurrenceUnit": "Unità",
       "onWeekdays": "Nei giorni della settimana (facoltativo)",
       "onDayOfMonth": "Nel giorno del mese (facoltativo)"
     },

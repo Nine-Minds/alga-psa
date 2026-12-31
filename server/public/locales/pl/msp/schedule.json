@@ -683,7 +683,7 @@
       "assignTechnicianPlaceholder": "Wybierz technika",
       "scheduledDateTimeLabel": "Zaplanowana data i godzina",
       "noNotes": "Brak notatek",
-      "declineReasonLabel": "Powód odrzucenia *",
+      "declineReasonLabel": "Powód odrzucenia",
       "declineReasonPlaceholder": "Podaj powód odrzucenia tej prośby...",
       "actions": {
         "approve": "Zatwierdź",

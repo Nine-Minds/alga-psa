@@ -1478,7 +1478,7 @@
       "importTitle": "Standaardcategorieën importeren",
       "importEmpty": "Er zijn geen standaardcategorieën beschikbaar om te importeren.",
       "importDescription": "Selecteer standaardcategorieën om in uw organisatie te importeren:",
-      "targetBoard": "Doelbord *",
+      "targetBoard": "Doelbord",
       "selectImportBoard": "Kies een bord voor geïmporteerde categorieën",
       "targetBoardHelp": "Alle geïmporteerde categorieën worden aan dit bord toegewezen",
       "importConflictTitle": "Importconflicten oplossen",

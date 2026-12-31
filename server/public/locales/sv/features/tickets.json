@@ -1374,7 +1374,7 @@
       "importTitle": "Importera standardkategorier",
       "importEmpty": "Inga standardkategorier finns att importera.",
       "importDescription": "Välj standardkategorier att importera till din organisation:",
-      "targetBoard": "Måltavla *",
+      "targetBoard": "Måltavla",
       "selectImportBoard": "Välj en tavla för importerade kategorier",
       "targetBoardHelp": "Alla importerade kategorier tilldelas den här tavlan",
       "importConflictTitle": "Lös importkonflikter",

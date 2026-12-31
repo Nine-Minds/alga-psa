@@ -1329,14 +1329,14 @@
       "updating": "Updating..."
     },
     "fields": {
-      "scheduleName": "Schedule name *",
+      "scheduleName": "Schedule name",
       "description": "Description",
-      "maintenanceType": "Maintenance type *",
-      "frequency": "Frequency *",
-      "interval": "Interval *",
-      "nextMaintenanceDate": "Next maintenance date *",
+      "maintenanceType": "Maintenance type",
+      "frequency": "Frequency",
+      "interval": "Interval",
+      "nextMaintenanceDate": "Next maintenance date",
       "active": "Active",
-      "recurrenceUnit": "Unit *",
+      "recurrenceUnit": "Unit",
       "onWeekdays": "On weekdays (optional)",
       "onDayOfMonth": "On day of the month (optional)"
     },

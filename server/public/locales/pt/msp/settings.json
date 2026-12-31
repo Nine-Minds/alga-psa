@@ -5727,14 +5727,14 @@
         "addHoliday": "Adicionar feriado"
       },
       "fields": {
-        "scheduleName": "Nome da agenda *",
+        "scheduleName": "Nome da agenda",
         "scheduleNamePlaceholder": "Ex.: Horário comercial padrão",
         "timezone": "Fuso horário *",
         "is24x7": "Agenda 24/7 (sempre disponível)",
         "isDefault": "Definir como agenda padrão",
-        "holidayName": "Nome do feriado *",
+        "holidayName": "Nome do feriado",
         "holidayNamePlaceholder": "Ex.: Natal",
-        "holidayDate": "Data *",
+        "holidayDate": "Data",
         "holidayDatePlaceholder": "Selecione a data",
         "isRecurring": "Repetir anualmente"
       },

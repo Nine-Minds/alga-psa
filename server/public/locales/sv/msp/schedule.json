@@ -684,7 +684,7 @@
       "scheduledDateTimeLabel": "Schemalagt datum och klockslag",
       "generateTeamsMeeting": "Skapa länk till Microsoft Teams-möte",
       "noNotes": "Inga anteckningar har angetts",
-      "declineReasonLabel": "Orsak till att avböja *",
+      "declineReasonLabel": "Orsak till att avböja",
       "declineReasonPlaceholder": "Ange en orsak till att avböja den här förfrågan…",
       "actions": {
         "approve": "Godkänn",

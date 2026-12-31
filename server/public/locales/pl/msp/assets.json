@@ -1329,14 +1329,14 @@
       "updating": "Aktualizowanie..."
     },
     "fields": {
-      "scheduleName": "Nazwa harmonogramu *",
+      "scheduleName": "Nazwa harmonogramu",
       "description": "Opis",
-      "maintenanceType": "Rodzaj konserwacji *",
-      "frequency": "Częstotliwość *",
-      "interval": "Interwał *",
-      "nextMaintenanceDate": "Data następnej konserwacji *",
+      "maintenanceType": "Rodzaj konserwacji",
+      "frequency": "Częstotliwość",
+      "interval": "Interwał",
+      "nextMaintenanceDate": "Data następnej konserwacji",
       "active": "Aktywny",
-      "recurrenceUnit": "Jednostka *",
+      "recurrenceUnit": "Jednostka",
       "onWeekdays": "W dni tygodnia (opcjonalnie)",
       "onDayOfMonth": "W dniu miesiąca (opcjonalnie)"
     },

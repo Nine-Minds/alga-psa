@@ -1329,14 +1329,14 @@
       "updating": "Werk tans by..."
     },
     "fields": {
-      "scheduleName": "Skedulenaam *",
+      "scheduleName": "Skedulenaam",
       "description": "Beskrywing",
-      "maintenanceType": "Onderhoudstipe *",
-      "frequency": "Frekwensie *",
-      "interval": "Tussenpose *",
-      "nextMaintenanceDate": "Volgende onderhoudsdatum *",
+      "maintenanceType": "Onderhoudstipe",
+      "frequency": "Frekwensie",
+      "interval": "Tussenpose",
+      "nextMaintenanceDate": "Volgende onderhoudsdatum",
       "active": "Aktief",
-      "recurrenceUnit": "Eenheid *",
+      "recurrenceUnit": "Eenheid",
       "onWeekdays": "Dae van die week (opsioneel)",
       "onDayOfMonth": "Dag van die maand (opsioneel)"
     },

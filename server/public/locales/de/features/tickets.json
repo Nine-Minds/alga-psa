@@ -1374,7 +1374,7 @@
       "importTitle": "Standardkategorien importieren",
       "importEmpty": "Keine Standardkategorien zum Importieren verfügbar.",
       "importDescription": "Wählen Sie Standardkategorien aus, die Sie in Ihre Organisation importieren möchten:",
-      "targetBoard": "Ziel-Board *",
+      "targetBoard": "Ziel-Board",
       "selectImportBoard": "Ein Board für importierte Kategorien auswählen",
       "targetBoardHelp": "Alle importierten Kategorien werden diesem Board zugewiesen",
       "importConflictTitle": "Importkonflikte auflösen",

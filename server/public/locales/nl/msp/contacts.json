@@ -488,7 +488,7 @@
       "rolePlaceholder": "bijv. Manager, Developer, enz.",
       "notes": "Notities",
       "notesPlaceholder": "Voeg eventuele extra notities over het contact toe...",
-      "client": "Klant *"
+      "client": "Klant"
     },
     "status": {
       "label": "Status",

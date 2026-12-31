@@ -683,7 +683,7 @@
       "assignTechnicianPlaceholder": "Seleziona tecnico",
       "scheduledDateTimeLabel": "Data e ora pianificate",
       "noNotes": "Nessuna nota fornita",
-      "declineReasonLabel": "Motivo del rifiuto *",
+      "declineReasonLabel": "Motivo del rifiuto",
       "declineReasonPlaceholder": "Si prega di fornire un motivo per rifiutare questa richiesta...",
       "actions": {
         "approve": "Approva",

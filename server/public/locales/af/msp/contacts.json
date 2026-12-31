@@ -488,7 +488,7 @@
       "rolePlaceholder": "bv. bestuurder, ontwikkelaar, ens.",
       "notes": "Notas",
       "notesPlaceholder": "Voeg bykomende notas oor die kontakpersoon by...",
-      "client": "Kliënt *"
+      "client": "Kliënt"
     },
     "status": {
       "label": "Status",

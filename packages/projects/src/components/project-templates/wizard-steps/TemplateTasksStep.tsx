@@ -277,7 +277,7 @@ export function TemplateTasksStep({
                     {editingTaskId === task.temp_id ? (
                       <div className="space-y-field">
                         <div>
-                          <Label>{t('templates.wizard.tasks.taskName', 'Task name *')}</Label>
+                          <Label required>{t('templates.wizard.tasks.taskName', 'Task name')}</Label>
                           <Input
                             value={task.task_name}
                             onChange={(e) =>

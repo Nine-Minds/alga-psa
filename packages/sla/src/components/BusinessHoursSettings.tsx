@@ -878,7 +878,7 @@ export function BusinessHoursSettings() {
           </FormField>
 
           {/* Holiday Date */}
-          <FormField label={t('sla.businessHours.fields.holidayDate', { defaultValue: 'Date' })} required>
+          <FormField label={t('sla.businessHours.fields.holidayDate', { defaultValue: 'Date' })} required error={holidayFormData.holiday_date ? null : t('sla.messages.holidayDateRequired')}>
             <DatePicker
               id="holiday-date-field"
               value={toCalendarDisplayDate(holidayFormData.holiday_date) ?? undefined}

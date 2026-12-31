@@ -683,7 +683,7 @@
       "assignTechnicianPlaceholder": "Selecteer technicus",
       "scheduledDateTimeLabel": "Geplande datum en tijd",
       "noNotes": "Geen aantekeningen verstrekt",
-      "declineReasonLabel": "Reden van weigering *",
+      "declineReasonLabel": "Reden van weigering",
       "declineReasonPlaceholder": "Geef een reden op waarom u dit verzoek afwijst...",
       "actions": {
         "approve": "Goedkeuren",

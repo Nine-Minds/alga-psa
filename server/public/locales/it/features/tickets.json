@@ -1478,7 +1478,7 @@
       "importTitle": "Importa categorie standard",
       "importEmpty": "Nessuna categoria standard disponibile da importare.",
       "importDescription": "Seleziona le categorie standard da importare nella tua organizzazione:",
-      "targetBoard": "Bacheca di destinazione *",
+      "targetBoard": "Bacheca di destinazione",
       "selectImportBoard": "Seleziona una bacheca per le categorie importate",
       "targetBoardHelp": "Tutte le categorie importate saranno assegnate a questa bacheca",
       "importConflictTitle": "Risolvi conflitti di importazione",

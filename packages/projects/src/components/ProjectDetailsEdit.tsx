@@ -1,5 +1,6 @@
 'use client';
 
+import { Label } from '@alga-psa/ui/components/Label';
 import React, { useState, useEffect, useRef } from 'react';
 import { IProject } from '@alga-psa/types';
 import { IStatus } from '@alga-psa/types';
@@ -326,9 +327,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
           </div>)}
 
           {isVisible('client_id') && (<div>
-            <label className="block text-sm font-medium text-gray-700 mb-label">
-              {t('quickAdd.clientLabel', 'Client *')}
-            </label>
+            <Label required>{t('quickAdd.clientLabel', 'Client')}</Label>
             <ClientPicker
               id='client-picker'
               selectedClientId={project.client_id}

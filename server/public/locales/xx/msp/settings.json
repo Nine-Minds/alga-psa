@@ -5727,14 +5727,14 @@
         "addHoliday": "⟦Ȧḓḓ ħȯŀīḓȧẏ⟧"
       },
       "fields": {
-        "scheduleName": "⟦Şƈħḗḓŭŀḗ ƞȧḿḗ *⟧",
+        "scheduleName": "⟦Şƈħḗḓŭŀḗ ƞȧḿḗ⟧",
         "scheduleNamePlaceholder": "⟦ḗ.ɠ., Şŧȧƞḓȧřḓ ƀŭşīƞḗşş ħȯŭřş⟧",
         "timezone": "⟦Ŧīḿḗẑȯƞḗ *⟧",
         "is24x7": "⟦24/7 şƈħḗḓŭŀḗ (ȧŀẇȧẏş ȧṽȧīŀȧƀŀḗ)⟧",
         "isDefault": "⟦Şḗŧ ȧş ḓḗƒȧŭŀŧ şƈħḗḓŭŀḗ⟧",
-        "holidayName": "⟦Ħȯŀīḓȧẏ ƞȧḿḗ *⟧",
+        "holidayName": "⟦Ħȯŀīḓȧẏ ƞȧḿḗ⟧",
         "holidayNamePlaceholder": "⟦ḗ.ɠ., Ƈħřīşŧḿȧş Ḓȧẏ⟧",
-        "holidayDate": "⟦Ḓȧŧḗ *⟧",
+        "holidayDate": "⟦Ḓȧŧḗ⟧",
         "holidayDatePlaceholder": "⟦Şḗŀḗƈŧ ḓȧŧḗ⟧",
         "isRecurring": "⟦Řḗƥḗȧŧş ȧƞƞŭȧŀŀẏ⟧"
       },

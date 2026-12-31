@@ -195,17 +195,17 @@ export function EmailSenderAddressesCard({
       <DialogDescription>{t('email.senderIdentities.addresses.description', 'Create named addresses to use across your outbound email.')}</DialogDescription>
       <div className="grid gap-field rounded-md border border-border p-tile md:grid-cols-2">
         {transport === 'resend' ? <>
-          <FormField label={t('email.senderIdentities.fields.localPart', 'Address name')} required error={localPart.trim() ? null : t('common:form.missing.enterValue')}>
+          <FormField label={t('email.senderIdentities.fields.localPart', 'Address name')} required error={localPart.trim() ? null : t('common:form.missing.enterValue', 'Enter a value.')}>
             <Input id="email-sender-local-part" value={localPart} onChange={(event) => setLocalPart(event.target.value)} placeholder="support" />
           </FormField>
-          <FormField label={t('email.senderIdentities.fields.domain', 'Verified domain')} required error={domain ? null : t('common:form.missing.selectOption')}>
+          <FormField label={t('email.senderIdentities.fields.domain', 'Verified domain')} required error={domain ? null : t('common:form.missing.selectOption', 'Select an option.')}>
             <CustomSelect id="email-sender-domain" value={domain} onValueChange={setDomain} options={verifiedDomains.map(item => ({ value: item, label: item }))} />
           </FormField>
         </> : <>
-          <FormField label={t('email.senderIdentities.fields.address', 'Email address')} required error={emailAddress.trim() ? null : t('common:form.missing.enterValue')}>
+          <FormField label={t('email.senderIdentities.fields.address', 'Email address')} required error={emailAddress.trim() ? null : t('common:form.missing.enterValue', 'Enter a value.')}>
             <Input id="email-sender-address" type="email" value={emailAddress} onChange={(event) => setEmailAddress(event.target.value)} placeholder="support@example.com" />
           </FormField>
-          {transport === 'microsoft' && <FormField label={t('email.senderIdentities.fields.sendThrough', 'Send through')} required error={microsoftProviderId ? null : t('common:form.missing.selectOption')}>
+          {transport === 'microsoft' && <FormField label={t('email.senderIdentities.fields.sendThrough', 'Send through')} required error={microsoftProviderId ? null : t('common:form.missing.selectOption', 'Select an option.')}>
                                           <CustomSelect id="email-sender-mailbox" value={microsoftProviderId} onValueChange={setMicrosoftProviderId} options={microsoftMailboxes.map(item => ({ value: item.providerId, label: item.mailbox }))} />
                                         </FormField>}
         </>}

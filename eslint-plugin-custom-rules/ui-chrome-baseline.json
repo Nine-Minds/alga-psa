@@ -3186,7 +3186,7 @@
     "ui-dialog-footer": 2,
     "ui-page-spacing": 5,
     "ui-raw-button": 1,
-    "ui-raw-label": 11
+    "ui-raw-label": 10
   },
   "packages/projects/src/components/ProjectGanttView.tsx": {
     "ui-page-spacing": 22,
@@ -3299,7 +3299,7 @@
     "ui-raw-label": 1
   },
   "packages/projects/src/components/project-templates/CreateTemplateForm.tsx": {
-    "ui-raw-label": 4
+    "ui-raw-label": 2
   },
   "packages/projects/src/components/project-templates/TemplateCreationWizard.tsx": {
     "ui-dialog-footer": 1

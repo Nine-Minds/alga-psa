@@ -1478,7 +1478,7 @@
       "importTitle": "Import standard categories",
       "importEmpty": "No standard categories available to import.",
       "importDescription": "Select standard categories to import into your organization:",
-      "targetBoard": "Target board *",
+      "targetBoard": "Target board",
       "selectImportBoard": "Select a board for imported categories",
       "targetBoardHelp": "All imported categories will be assigned to this board",
       "importConflictTitle": "Resolve import conflicts",

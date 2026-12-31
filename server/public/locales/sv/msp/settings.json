@@ -5727,14 +5727,14 @@
         "addHoliday": "Lägg till helgdag"
       },
       "fields": {
-        "scheduleName": "Schemanamn *",
+        "scheduleName": "Schemanamn",
         "scheduleNamePlaceholder": "T.ex. ordinarie öppettider",
         "timezone": "Tidszon *",
         "is24x7": "Schema för dygnet runt (alltid tillgängligt)",
         "isDefault": "Ange som standardschema",
-        "holidayName": "Helgdagens namn *",
+        "holidayName": "Helgdagens namn",
         "holidayNamePlaceholder": "T.ex. juldagen",
-        "holidayDate": "Datum *",
+        "holidayDate": "Datum",
         "holidayDatePlaceholder": "Välj datum",
         "isRecurring": "Upprepas årligen"
       },

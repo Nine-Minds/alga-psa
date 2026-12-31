@@ -1488,7 +1488,7 @@
       "importTitle": "Importuj standardowe kategorie",
       "importEmpty": "Brak standardowych kategorii do zaimportowania.",
       "importDescription": "Wybierz standardowe kategorie do zaimportowania do swojej organizacji:",
-      "targetBoard": "Tablica docelowa *",
+      "targetBoard": "Tablica docelowa",
       "selectImportBoard": "Wybierz tablicę dla zaimportowanych kategorii",
       "targetBoardHelp": "Wszystkie zaimportowane kategorie zostaną przypisane do tej tablicy",
       "importConflictTitle": "Rozwiąż konflikty importu",

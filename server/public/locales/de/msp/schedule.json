@@ -683,7 +683,7 @@
       "assignTechnicianPlaceholder": "Techniker auswählen",
       "scheduledDateTimeLabel": "Geplantes Datum und Uhrzeit",
       "noNotes": "Keine Notizen vorhanden",
-      "declineReasonLabel": "Grund für die Ablehnung *",
+      "declineReasonLabel": "Grund für die Ablehnung",
       "declineReasonPlaceholder": "Bitte geben Sie einen Grund für die Ablehnung dieser Anfrage an ...",
       "actions": {
         "approve": "Genehmigen",

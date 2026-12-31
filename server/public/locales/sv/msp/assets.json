@@ -1329,14 +1329,14 @@
       "updating": "Uppdaterar…"
     },
     "fields": {
-      "scheduleName": "Schemanamn *",
+      "scheduleName": "Schemanamn",
       "description": "Beskrivning",
-      "maintenanceType": "Underhållstyp *",
-      "frequency": "Frekvens *",
-      "interval": "Intervall *",
-      "nextMaintenanceDate": "Nästa underhållsdatum *",
+      "maintenanceType": "Underhållstyp",
+      "frequency": "Frekvens",
+      "interval": "Intervall",
+      "nextMaintenanceDate": "Nästa underhållsdatum",
       "active": "Aktivt",
-      "recurrenceUnit": "Enhet *",
+      "recurrenceUnit": "Enhet",
       "onWeekdays": "På veckodagar (valfritt)",
       "onDayOfMonth": "På dag i månaden (valfritt)"
     },

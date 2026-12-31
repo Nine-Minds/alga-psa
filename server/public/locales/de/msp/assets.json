@@ -1329,14 +1329,14 @@
       "updating": "Wird aktualisiert..."
     },
     "fields": {
-      "scheduleName": "Zeitplanname *",
+      "scheduleName": "Zeitplanname",
       "description": "Beschreibung",
-      "maintenanceType": "Wartungstyp *",
-      "frequency": "Häufigkeit *",
-      "interval": "Intervall *",
-      "nextMaintenanceDate": "Nächster Wartungstermin *",
+      "maintenanceType": "Wartungstyp",
+      "frequency": "Häufigkeit",
+      "interval": "Intervall",
+      "nextMaintenanceDate": "Nächster Wartungstermin",
       "active": "Aktiv",
-      "recurrenceUnit": "Einheit *",
+      "recurrenceUnit": "Einheit",
       "onWeekdays": "An Wochentagen (optional)",
       "onDayOfMonth": "Am Monatstag (optional)"
     },

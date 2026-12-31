@@ -492,7 +492,7 @@
       "rolePlaceholder": "e.g., Manager, Developer, etc.",
       "notes": "Notes",
       "notesPlaceholder": "Add any additional notes about the contact...",
-      "client": "Client *"
+      "client": "Client"
     },
     "status": {
       "label": "Status",

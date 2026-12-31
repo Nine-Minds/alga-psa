@@ -1478,7 +1478,7 @@
       "importTitle": "Importar categorías estándar",
       "importEmpty": "No hay categorías estándar disponibles para importar.",
       "importDescription": "Seleccione categorías estándar para importar a su organización:",
-      "targetBoard": "Tablero de destino *",
+      "targetBoard": "Tablero de destino",
       "selectImportBoard": "Seleccione un tablero para las categorías importadas",
       "targetBoardHelp": "Todas las categorías importadas se asignarán a este tablero",
       "importConflictTitle": "Resolver conflictos de importación",

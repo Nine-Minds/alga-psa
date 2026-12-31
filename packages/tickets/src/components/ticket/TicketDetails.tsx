@@ -4843,7 +4843,7 @@ const handleClose = () => {
                             id={`${id}-close-override-reason`}
                             value={closeOverrideReason}
                             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCloseOverrideReason(e.target.value)}
-                            placeholder={t('info.closeReasonPlaceholder', 'Recorded in the audit log')}
+                            placeholder={t('info.closeReasonPlaceholder')}
                             rows={2}
                           />
                       </FormField>

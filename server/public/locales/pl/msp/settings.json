@@ -5757,14 +5757,14 @@
         "addHoliday": "Dodaj dzień wolny"
       },
       "fields": {
-        "scheduleName": "Nazwa harmonogramu *",
+        "scheduleName": "Nazwa harmonogramu",
         "scheduleNamePlaceholder": "np. Standardowe godziny pracy",
         "timezone": "Strefa czasowa *",
         "is24x7": "Harmonogram 24/7 (stała dostępność)",
         "isDefault": "Ustaw jako domyślny harmonogram",
-        "holidayName": "Nazwa dnia wolnego *",
+        "holidayName": "Nazwa dnia wolnego",
         "holidayNamePlaceholder": "np. Boże Narodzenie",
-        "holidayDate": "Data *",
+        "holidayDate": "Data",
         "holidayDatePlaceholder": "Wybierz datę",
         "isRecurring": "Powtarza się co roku"
       },

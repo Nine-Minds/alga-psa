@@ -5727,14 +5727,14 @@
         "addHoliday": "Add holiday"
       },
       "fields": {
-        "scheduleName": "Schedule name *",
+        "scheduleName": "Schedule name",
         "scheduleNamePlaceholder": "e.g., Standard business hours",
         "timezone": "Timezone *",
         "is24x7": "24/7 schedule (always available)",
         "isDefault": "Set as default schedule",
-        "holidayName": "Holiday name *",
+        "holidayName": "Holiday name",
         "holidayNamePlaceholder": "e.g., Christmas Day",
-        "holidayDate": "Date *",
+        "holidayDate": "Date",
         "holidayDatePlaceholder": "Select date",
         "isRecurring": "Repeats annually"
       },

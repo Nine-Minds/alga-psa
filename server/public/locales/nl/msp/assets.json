@@ -1329,14 +1329,14 @@
       "updating": "Updaten..."
     },
     "fields": {
-      "scheduleName": "Schemanaam *",
+      "scheduleName": "Schemanaam",
       "description": "Beschrijving",
-      "maintenanceType": "Onderhoudstype *",
-      "frequency": "Frequentie *",
-      "interval": "Interval *",
-      "nextMaintenanceDate": "Volgende onderhoudsdatum *",
+      "maintenanceType": "Onderhoudstype",
+      "frequency": "Frequentie",
+      "interval": "Interval",
+      "nextMaintenanceDate": "Volgende onderhoudsdatum",
       "active": "Actief",
-      "recurrenceUnit": "Eenheid *",
+      "recurrenceUnit": "Eenheid",
       "onWeekdays": "Op weekdagen (optioneel)",
       "onDayOfMonth": "Op dag van de maand (optioneel)"
     },

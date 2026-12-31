@@ -5727,14 +5727,14 @@
         "addHoliday": "Feestdag toevoegen"
       },
       "fields": {
-        "scheduleName": "Schemanaam *",
+        "scheduleName": "Schemanaam",
         "scheduleNamePlaceholder": "bijv. Standaardkantooruren",
         "timezone": "Tijdzone *",
         "is24x7": "24/7-schema (altijd beschikbaar)",
         "isDefault": "Als standaardschema instellen",
-        "holidayName": "Naam van de feestdag *",
+        "holidayName": "Naam van de feestdag",
         "holidayNamePlaceholder": "bijv. eerste kerstdag",
-        "holidayDate": "Datum *",
+        "holidayDate": "Datum",
         "holidayDatePlaceholder": "Selecteer een datum",
         "isRecurring": "Wordt jaarlijks herhaald"
       },

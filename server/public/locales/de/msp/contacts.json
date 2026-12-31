@@ -488,7 +488,7 @@
       "rolePlaceholder": "z. B. Manager, Entwickler usw.",
       "notes": "Notizen",
       "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu...",
-      "client": "Kunde *"
+      "client": "Kunde"
     },
     "status": {
       "label": "Status",

@@ -5727,14 +5727,14 @@
         "addHoliday": "Ajouter un jour férié"
       },
       "fields": {
-        "scheduleName": "Nom du planning *",
+        "scheduleName": "Nom du planning",
         "scheduleNamePlaceholder": "Ex. : Heures ouvrées standard",
         "timezone": "Fuseau horaire *",
         "is24x7": "Planning 24 h/24, 7 j/7 (toujours disponible)",
         "isDefault": "Définir comme planning par défaut",
-        "holidayName": "Nom du jour férié *",
+        "holidayName": "Nom du jour férié",
         "holidayNamePlaceholder": "Ex. : Noël",
-        "holidayDate": "Date *",
+        "holidayDate": "Date",
         "holidayDatePlaceholder": "Sélectionner une date",
         "isRecurring": "Répéter chaque année"
       },

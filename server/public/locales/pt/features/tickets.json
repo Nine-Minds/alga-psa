@@ -1478,7 +1478,7 @@
       "importTitle": "Importar categorias padrão",
       "importEmpty": "Nenhuma categoria padrão disponível para importação.",
       "importDescription": "Selecione categorias padrão para importar para sua organização:",
-      "targetBoard": "Quadro-alvo *",
+      "targetBoard": "Quadro-alvo",
       "selectImportBoard": "Selecione um quadro para categorias importadas",
       "targetBoardHelp": "Todas as categorias importadas serão atribuídas a este quadro",
       "importConflictTitle": "Resolver conflitos de importação",

@@ -492,7 +492,7 @@
       "rolePlaceholder": "T.ex. chef, utvecklare osv.",
       "notes": "Anteckningar",
       "notesPlaceholder": "Lägg till ytterligare anteckningar om kontakten…",
-      "client": "Kund *"
+      "client": "Kund"
     },
     "status": {
       "label": "Status",

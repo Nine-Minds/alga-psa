@@ -1,5 +1,6 @@
 'use client';
 
+import { Label } from '@alga-psa/ui/components/Label';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -75,9 +76,7 @@ export default function CreateTemplateForm({ projects, categories }: CreateTempl
       <div className="space-y-block">
         <form onSubmit={handleSubmit} className="space-y-field">
           <div>
-            <label className="block text-sm font-medium mb-label">
-              {t('templates.create.sourceProjectLabel', 'Source project *')}
-            </label>
+            <Label required>{t('templates.create.sourceProjectLabel', 'Source project')}</Label>
             <CustomSelect
               id="source-project"
               value={formData.project_id}
@@ -91,9 +90,7 @@ export default function CreateTemplateForm({ projects, categories }: CreateTempl
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-label">
-              {t('templates.create.templateNameLabel', 'Template name *')}
-            </label>
+            <Label required>{t('templates.create.templateNameLabel', 'Template name')}</Label>
             <Input
               id="template-name"
               value={formData.template_name}
