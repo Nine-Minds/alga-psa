@@ -380,7 +380,7 @@ Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B
 - Migrations renamed to `20261231150000_require_one_live_quote_access_link` and `20261231150100_add_quote_decision_snapshots`, after main's newest at the time; the current names follow main's `20261231130100`. The card database's `knex_migrations` rows 1629 and 1630 were renamed to match.
 - Main moved quote row tax into `shared/billingClients/quoteRowTax.ts`. The client-scoped location lookup and `resolveQuoteItemTaxRegion` live there now.
 - The editor asks the server for draft tax. A hidden price is left out of the request and every figure resting on it shows "Hidden". `calculateQuoteDraftTax` refuses client principals.
-- Main took AMP 2.14 to 2.16, so signed quote snapshots are AMP 2.17, stamped only when a decision holds snapshot content.
+- Main took AMP 2.14 to 2.17, so signed quote snapshots are AMP 2.18, stamped only when a decision holds snapshot content.
 - Main's public-link submit recomputes a sent quote's stored totals through the tax engine before the fingerprint check. Kept as main has it.
 
 ## 2026-12-31: main's client-change tax release (#5257, #5258) and located lines
