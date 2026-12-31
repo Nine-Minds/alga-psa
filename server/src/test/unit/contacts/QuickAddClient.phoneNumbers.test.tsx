@@ -185,16 +185,16 @@ describe('QuickAddClient hybrid inline-contact payloads', () => {
     await user.selectOptions(screen.getByLabelText('client-contact-email-additional-type-0'), 'billing');
 
     await waitFor(() => {
-      expect(screen.getAllByLabelText('Phone')).toHaveLength(1);
+      expect(screen.getAllByLabelText('Phone', { selector: 'input' })).toHaveLength(1);
     });
 
     await user.click(document.getElementById('client-contact-phone-add-phone') as HTMLButtonElement);
 
     await waitFor(() => {
-      expect(screen.getAllByLabelText('Phone')).toHaveLength(2);
+      expect(screen.getAllByLabelText('Phone', { selector: 'input' })).toHaveLength(2);
     });
 
-    const phoneInputs = screen.getAllByLabelText('Phone');
+    const phoneInputs = screen.getAllByLabelText('Phone', { selector: 'input' });
     await user.type(phoneInputs[0]!, '+1 555 111 2222');
     await user.type(phoneInputs[1]!, '+1 555 333 4444');
     // Both the email and phone editors render "Default" radios, so scope the
@@ -205,8 +205,6 @@ describe('QuickAddClient hybrid inline-contact payloads', () => {
     );
     await user.click(phoneDefaultRadios[1]!);
 
-    // The footer now has several create variants; click the primary "Create"
-    // button via its stable id (button text changed to "Create").
     await user.click(document.getElementById('create-client-btn') as HTMLButtonElement);
 
     await waitFor(() => {

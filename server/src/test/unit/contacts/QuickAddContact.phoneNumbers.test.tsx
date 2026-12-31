@@ -140,7 +140,12 @@ vi.mock('@alga-psa/tags/components/QuickAddTagPicker', () => ({
   QuickAddTagPicker: () => <div data-testid="quick-add-tag-picker" />,
 }));
 
+vi.mock('@alga-psa/clients/actions/contactFormContextActions', () => ({
+  getContactFormContext: vi.fn().mockResolvedValue({ canCreateClient: false, fixedClient: null }),
+}));
+
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({
+  getAllTags: vi.fn().mockResolvedValue([]),
   createTagsForEntity: createTagsForEntityMock,
 }));
 
@@ -203,7 +208,7 @@ describe('QuickAddContact hybrid email and phone payloads', () => {
     await user.type(phoneInputs[0]!, '+1 555 111 2222');
     await user.type(phoneInputs[1]!, '+1 555 333 4444');
 
-    await user.click(screen.getByRole('button', { name: /add contact/i }));
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => {
       expect(addContactMock).toHaveBeenCalledTimes(1);
@@ -327,7 +332,7 @@ describe('QuickAddContact hybrid email and phone payloads', () => {
 
     await user.type(document.getElementById('quick-add-contact-name') as HTMLInputElement, 'Dupe Test');
     await user.type(document.getElementById('quick-add-contact-email-primary-email') as HTMLInputElement, 'dupe@example.com');
-    await user.click(screen.getByRole('button', { name: /add contact/i }));
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => {
       expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({

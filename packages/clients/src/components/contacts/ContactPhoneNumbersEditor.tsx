@@ -1,5 +1,7 @@
 'use client';
 
+import { useInForm } from '@alga-psa/ui/components/FormContext';
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
@@ -771,19 +773,22 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
     ]);
   };
 
-  return (
+  const inForm = useInForm();
+  const editor = (
     <div className="space-y-head" data-testid={id}>
-      <div className="flex items-center justify-between gap-field">
-        <div>
-          <Label className="text-sm font-medium text-gray-900">
-            {t('contactPhoneNumbersEditor.title', { defaultValue: 'Phone numbers' })}
-          </Label>
-          <p className="text-xs text-gray-500">
-            {t('contactPhoneNumbersEditor.description', {
-              defaultValue: 'Add one or more phone numbers and choose exactly one default.',
-            })}
-          </p>
-        </div>
+      <div className={inForm ? "flex justify-end" : "flex items-center justify-between gap-field"}>
+        {!inForm && (
+          <div>
+            <Label className="text-sm font-medium text-gray-900">
+              {t('contactPhoneNumbersEditor.title', { defaultValue: 'Phone numbers' })}
+            </Label>
+            <p className="text-xs text-gray-500">
+              {t('contactPhoneNumbersEditor.description', {
+                defaultValue: 'Add one or more phone numbers and choose exactly one default.',
+              })}
+            </p>
+          </div>
+        )}
         <CreateButton
           type="button"
           variant="secondary"
@@ -825,7 +830,7 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
         </div>
       )}
 
-      {displayedErrors.length > 0 && (
+      {!inForm && displayedErrors.length > 0 && (
         <Alert variant="destructive" className="py-3">
           <AlertDescription>
             <ul className="list-disc space-y-fact pl-5">
@@ -863,6 +868,19 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
         cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
       />
     </div>
+  );
+
+  if (!inForm) return editor;
+  return (
+    <FormField
+      label={t('contactPhoneNumbersEditor.title', { defaultValue: 'Phone numbers' })}
+      help={t('contactPhoneNumbersEditor.description', {
+              defaultValue: 'Add one or more phone numbers and choose exactly one default.',
+            })}
+      error={displayedErrors}
+    >
+      <FormFieldBoundary>{editor}</FormFieldBoundary>
+    </FormField>
   );
 };
 

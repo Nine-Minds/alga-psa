@@ -29,19 +29,6 @@ vi.mock('@alga-psa/ui/components/Card', () => ({
   Card: ({ children, ...props }: any) => <div {...props}>{children}</div>,
 }));
 
-vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: (props: any) => <input {...props} />,
-}));
-
-vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ id, label, checked, disabled, onChange }: any) => (
-    <div>
-      <input id={id} type="checkbox" checked={Boolean(checked)} disabled={disabled} onChange={onChange} />
-      <label htmlFor={id}>{label}</label>
-    </div>
-  ),
-}));
-
 vi.mock('@alga-psa/ui/components/Label', () => ({
   Label: ({ children, ...props }: any) => <label {...props}>{children}</label>,
 }));

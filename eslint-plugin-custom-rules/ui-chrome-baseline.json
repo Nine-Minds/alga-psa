@@ -2191,10 +2191,6 @@
     "ui-raw-button": 1,
     "ui-raw-label": 4
   },
-  "packages/clients/src/components/clients/QuickAddClient.tsx": {
-    "ui-error-text": 1,
-    "ui-overlay-spacing": 1
-  },
   "packages/clients/src/components/clients/TaxRateCreateForm.tsx": {
     "ui-error-text": 1
   },

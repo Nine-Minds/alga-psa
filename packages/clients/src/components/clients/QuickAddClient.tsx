@@ -2,6 +2,7 @@
 
 import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { FormSection } from '@alga-psa/ui/components/FormSection';
+import { flushSync } from 'react-dom';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
@@ -13,7 +14,6 @@ import { IUser } from '@shared/interfaces/user.interfaces';
 import { Input } from '@alga-psa/ui/components/Input';
 import { PhoneInput } from '@alga-psa/ui/components/PhoneInput';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import {
@@ -172,8 +172,6 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
   const [isLoadingCountries, setIsLoadingCountries] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   // Plausibility warnings. Rendered beneath the field; never gate the save.
   const [fieldWarnings, setFieldWarnings] = useState<Record<string, string[]>>({});
@@ -264,8 +262,6 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       setContactEmailValidationErrors([]);
       setIsSubmitting(false);
       setError(null);
-      setHasAttemptedSubmit(false);
-      setValidationErrors([]);
       setFieldErrors({});
       setPendingTags([]);
 
@@ -400,7 +396,6 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
     e?.preventDefault();
     if (isSubmitting) return;
 
-    setHasAttemptedSubmit(true);
     
     // Comprehensive validation
     const validationResult = validateClientForm({
@@ -445,16 +440,14 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
     
     // Early return if validation fails - prevent async operations
     if (!validationResult.isValid) {
-      setFieldErrors(validationResult.errors);
-      const errorMessages = Object.values(validationResult.errors).filter(Boolean);
-      setValidationErrors(errorMessages);
+      flushSync(() => setFieldErrors(validationResult.errors));
+      form.current?.check();
 
       return; // Stop here - don't proceed with async submit logic
     }
 
     setIsSubmitting(true);
     setError(null);
-    setValidationErrors([]);
     try {
       const dataToSend = {
         ...formData,
@@ -547,8 +540,6 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
         setContactEmailValidationErrors([]);
         setIsSubmitting(false);
         setError(null);
-        setHasAttemptedSubmit(false);
-        setValidationErrors([]);
         setFieldErrors({});
         setPendingTags([]);
 
@@ -673,8 +664,6 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       form="quick-add-client-form"
       isSaving={isSubmitting}
       onCancel={() => {
-        setHasAttemptedSubmit(false);
-        setValidationErrors([]);
         setFieldErrors({});
         onOpenChange(false);
       }}
@@ -703,7 +692,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       footer={footer}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
-        <Form id="quick-add-client-form" ref={form} onSubmit={handleSubmit} error={error || (hasAttemptedSubmit && validationErrors.join(' '))}>
+        <Form id="quick-add-client-form" ref={form} onSubmit={handleSubmit} error={error}>
           <FormSection title={t('quickAddClient.clientDetails')} description={t('common:form.sections.detailsHelp')}>
               <div>
                 <FormField label={t('quickAddClient.clientName', { defaultValue: 'Client name' })} required error={formData.client_name.trim() ? fieldErrors.client_name : tValidation('clients.validation.clientName.required')} warnings={fieldWarnings.client_name ?? []}>
@@ -841,10 +830,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                   </FormField>
                 </div>
 
-                <div>
-                  <Label htmlFor="country-picker" className="block text-sm font-medium text-gray-700 mb-label">
-                    {t('quickAddClient.country', { defaultValue: 'Country' })}
-                  </Label>
+                <FormField label={t('quickAddClient.country', { defaultValue: 'Country' })}>
                   <CountryPicker
                     id="country-picker"
                     data-automation-id="country-picker"
@@ -857,12 +843,11 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       : t('quickAddClient.selectCountry', { defaultValue: 'Select country' })}
                     buttonWidth="full"
                   />
-                </div>
+                </FormField>
 
-                <div>
+                <FormField label={t('quickAddClient.phone', { defaultValue: 'Phone' })} error={fieldErrors.location_phone} warnings={fieldWarnings.location_phone}>
                   <PhoneInput
                     id="client-location-phone"
-                    label={t('quickAddClient.phone', { defaultValue: 'Phone' })}
                     value={locationData.phone || ''}
                     onChange={(value) => {
                       handleLocationChange('phone', value);
@@ -885,11 +870,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     disabled={isSubmitting}
                     data-automation-id="client-location-phone"
                   />
-                  <FieldWarnings warnings={fieldWarnings.location_phone ?? []} />
-                  {fieldErrors.location_phone && (
-                    <p className="text-sm text-red-600 mt-1">{fieldErrors.location_phone}</p>
-                  )}
-                </div>
+                </FormField>
 
                 <div>
                   <FormField label={t('quickAddClient.email', { defaultValue: 'Email' })} error={fieldErrors.location_email} warnings={fieldWarnings.location_email ?? []}>
@@ -922,7 +903,9 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
           </FormSection>
           <FormSection title={t('quickAddClient.contactInformation')} description={t('common:form.sections.contactHelp')}>
               <div>
-                <FormField label={t('quickAddClient.contactName', { defaultValue: 'Contact name' })} required={hasAnyContactData(contactData)} error={fieldErrors.contact_name} warnings={fieldWarnings.contact_name ?? []}>
+                <FormField label={t('quickAddClient.contactName', { defaultValue: 'Contact name' })} required={hasAnyContactData(contactData)} error={hasAnyContactData(contactData) && !contactData.full_name.trim()
+                  ? t('quickAddClient.validation.contactNameRequired', { defaultValue: 'Full name is required when adding a contact' })
+                  : contactData.full_name.trim() ? fieldErrors.contact_name : null} warnings={fieldWarnings.contact_name ?? []}>
                   <Input
                   id="contact-name"
                   data-automation-id="contact-name"
@@ -955,7 +938,9 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                   }}
                   customTypeSuggestions={[]}
                   disabled={isSubmitting}
-                  errorMessages={hasAttemptedSubmit ? contactEmailValidationErrors : undefined}
+                  errorMessages={hasAnyContactData(contactData)
+                    ? contactEmailValidationErrors.length ? contactEmailValidationErrors : fieldErrors.contact_email ? [fieldErrors.contact_email] : []
+                    : []}
                   onValidationChange={setContactEmailValidationErrors}
                 />
                 <FieldWarnings warnings={fieldWarnings.contact_email ?? []} />
@@ -973,7 +958,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                   customTypeSuggestions={customPhoneTypeSuggestions}
                   disabled={isSubmitting}
                   allowEmpty={false}
-                  errorMessages={hasAttemptedSubmit ? contactPhoneValidationErrors : undefined}
+                  errorMessages={contactPhoneValidationErrors.length ? contactPhoneValidationErrors : fieldErrors.contact_phone ? [fieldErrors.contact_phone] : []}
                   onValidationChange={setContactPhoneValidationErrors}
                 />
               </div>

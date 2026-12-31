@@ -1,8 +1,9 @@
 'use client';
 
+import { flushSync } from 'react-dom';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormSection } from '@alga-psa/ui/components/FormSection';
-import { Form } from '@alga-psa/ui/components/Form';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useRef } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -126,9 +127,8 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   const [role, setRole] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const form = useRef<FormHandle>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   // Plausibility warnings. Rendered beneath the field; never gate the save.
   const [fieldWarnings, setFieldWarnings] = useState<Record<string, string[]>>({});
@@ -251,9 +251,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       setIsInactive(false);
       setRole('');
       setNotes('');
-      setHasAttemptedSubmit(false);
       setIsSubmitting(false);
-      setValidationErrors([]);
       setFieldErrors({});
       setPendingTags([]);
       setWorkArrangement(null);
@@ -350,7 +348,6 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   const handleSubmit = async (e: React.FormEvent | React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setHasAttemptedSubmit(true);
 
     const target = e.target as HTMLElement;
     if (target.closest('#quick-add-contact-client')) {
@@ -401,13 +398,12 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
     }
 
     if (validationMessages.length > 0) {
-      setFieldErrors(fieldValidationErrors);
-      setValidationErrors(validationMessages);
+      flushSync(() => setFieldErrors(fieldValidationErrors));
+      form.current?.check();
       setIsSubmitting(false);
       return;
     }
 
-    setValidationErrors([]);
     setFieldErrors({});
 
     try {
@@ -605,8 +601,6 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       onCancel={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          setHasAttemptedSubmit(false);
-          setValidationErrors([]);
           setFieldErrors({});
           onClose();
         }}
@@ -681,7 +675,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
             </AlertDescription>
           </Alert>
         )}
-        <Form id="quick-add-contact-form" onSubmit={handleSubmit} error={hasAttemptedSubmit && validationErrors.join(' ')}>
+        <Form id="quick-add-contact-form" ref={form} onSubmit={handleSubmit}>
           <FormSection title={t('common:form.sections.details')} description={t('common:form.sections.contactHelp')}>
             <div>
               <FormField label={t('quickAddContact.fields.fullName', { defaultValue: 'Full name' })} required error={fullName.trim() ? fieldErrors.contact_name : t('quickAddContact.validation.fullNameRequired')} warnings={fieldWarnings.contact_name ?? []}>
@@ -718,7 +712,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                   }
                 }}
                 customTypeSuggestions={[]}
-                errorMessages={hasAttemptedSubmit ? emailValidationErrors : undefined}
+                errorMessages={emailValidationErrors.length ? emailValidationErrors : fieldErrors.contact_email ? [fieldErrors.contact_email] : []}
                 onValidationChange={setEmailValidationErrors}
               />
               <FieldWarnings warnings={fieldWarnings.contact_email ?? []} />
@@ -737,7 +731,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 defaultCountryCode={tenantDefaultCountry?.code}
                 customTypeSuggestions={customPhoneTypeSuggestions}
                 allowEmpty={false}
-                errorMessages={hasAttemptedSubmit ? phoneValidationErrors : undefined}
+                errorMessages={phoneValidationErrors.length ? phoneValidationErrors : fieldErrors.contact_phone ? [fieldErrors.contact_phone] : []}
                 onValidationChange={setPhoneValidationErrors}
               />
             </div>

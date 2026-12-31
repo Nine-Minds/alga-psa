@@ -1,5 +1,7 @@
 'use client';
 
+import { useInForm } from '@alga-psa/ui/components/FormContext';
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
@@ -1082,17 +1084,20 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
   const primaryTypeValue = primaryCanonicalType === null ? 'custom' : primaryCanonicalType ?? 'work';
   const offersKeepOldPrimaryEmail = shouldOfferKeepOldPrimaryEmail(savedPrimaryEmail, primaryEmail);
 
-  return (
+  const inForm = useInForm();
+  const editor = (
     <div ref={containerRef} className="space-y-head">
-      <div className="flex items-center justify-between gap-field">
-        <div>
-          <Label className="text-sm font-medium text-gray-900">
-            {t('contactEmailAddressesEditor.title', { defaultValue: 'Email addresses' })}
-          </Label>
-          <p className="text-xs text-gray-500">
-            {t('contactEmailAddressesEditor.description', { defaultValue: 'Add one or more email addresses and choose exactly one default.' })}
-          </p>
-        </div>
+      <div className={inForm ? "flex justify-end" : "flex items-center justify-between gap-field"}>
+        {!inForm && (
+          <div>
+            <Label className="text-sm font-medium text-gray-900">
+              {t('contactEmailAddressesEditor.title', { defaultValue: 'Email addresses' })}
+            </Label>
+            <p className="text-xs text-gray-500">
+              {t('contactEmailAddressesEditor.description', { defaultValue: 'Add one or more email addresses and choose exactly one default.' })}
+            </p>
+          </div>
+        )}
         <CreateButton
           id={`${id}-add`}
           type="button"
@@ -1220,7 +1225,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
 
       </div>
 
-      {displayedErrors.length > 0 && (
+      {!inForm && displayedErrors.length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
             <ul className="list-disc pl-5">
@@ -1232,6 +1237,17 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
         </Alert>
       )}
     </div>
+  );
+
+  if (!inForm) return editor;
+  return (
+    <FormField
+      label={t('contactEmailAddressesEditor.title', { defaultValue: 'Email addresses' })}
+      help={t('contactEmailAddressesEditor.description', { defaultValue: 'Add one or more email addresses and choose exactly one default.' })}
+      error={displayedErrors}
+    >
+      <FormFieldBoundary>{editor}</FormFieldBoundary>
+    </FormField>
   );
 };
 
