@@ -70,6 +70,7 @@ export function LicenseFormDialog({
   const [manufacturer, setManufacturer] = useState('');
   const [vendorId, setVendorId] = useState(NO_VENDOR);
   const [licensedToName, setLicensedToName] = useState('');
+  const [emailInvalid, setEmailInvalid] = useState(false);
   const [licensedToEmail, setLicensedToEmail] = useState('');
   const [purchaseDate, setPurchaseDate] = useState<Date | undefined>();
   const [orderNumber, setOrderNumber] = useState('');
@@ -97,6 +98,7 @@ export function LicenseFormDialog({
     setManufacturer(license?.manufacturer ?? '');
     setVendorId(license?.vendor_id ?? NO_VENDOR);
     setLicensedToName(license?.licensed_to_name ?? '');
+    setEmailInvalid(false);
     setLicensedToEmail(license?.licensed_to_email ?? '');
     setPurchaseDate(calendarDateToLocalDate(license?.purchase_date));
     setOrderNumber(license?.order_number ?? '');
@@ -142,18 +144,10 @@ export function LicenseFormDialog({
     setRevealedKey(result.product_key ?? '');
   };
 
+  const seatCount = Number(seats);
   const handleSubmit = async () => {
+    if (saving) return;
     const trimmedName = name.trim();
-    const seatCount = Number(seats);
-    if (!trimmedName) {
-      setError(t('licenses.form.errors.nameRequired', { defaultValue: 'Enter a license name.' }));
-      return;
-    }
-    if (!Number.isInteger(seatCount) || seatCount < 1) {
-      setError(t('licenses.form.errors.seatsInvalid', { defaultValue: 'Seats must be a whole number of at least 1.' }));
-      return;
-    }
-
     const payload: CreateSoftwareLicenseInput = {
       name: trimmedName,
       client_id: clientId,
@@ -227,10 +221,10 @@ export function LicenseFormDialog({
       footer={footer}
     >
       <DialogContent>
-        <Form id="license-form-dialog-form" onSubmit={() => void handleSubmit()}>
+        <Form id="license-form-dialog-form" onSubmit={handleSubmit} error={error}>
         <div className="grid grid-cols-1 gap-field md:grid-cols-2">
           <div className="md:col-span-2">
-            <FormField label={t('licenses.form.name', { defaultValue: 'License name' })} required error={String((name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+            <FormField label={t('licenses.form.name', { defaultValue: 'License name' })} required error={name.trim() ? null : t('licenses.form.errors.nameRequired', { defaultValue: 'Enter a license name.' })}>
               <Input
               id={`${id}-name`}
               value={name}
@@ -249,7 +243,9 @@ export function LicenseFormDialog({
               modal
             />
           </FormField>
-          <FormField label={t('licenses.form.seats', { defaultValue: 'Seats' })} required>
+          <FormField label={t('licenses.form.seats', { defaultValue: 'Seats' })} required
+            error={Number.isInteger(seatCount) && seatCount >= 1 ? null
+              : t('licenses.form.errors.seatsInvalid', { defaultValue: 'Seats must be a whole number of at least 1.' })}>
             <NumericInput
             id={`${id}-seats`}
             disabled={saving}
@@ -284,12 +280,16 @@ export function LicenseFormDialog({
             disabled={saving}
           />
           </FormField>
-          <FormField label={t('licenses.form.licensedToEmail', { defaultValue: 'Licensed to (email)' })}>
+          <FormField label={t('licenses.form.licensedToEmail', { defaultValue: 'Licensed to (email)' })}
+            error={emailInvalid ? t('common:messages.invalidEmail') : null}>
             <Input
             id={`${id}-licensed-to-email`}
             type="email"
             value={licensedToEmail}
-            onChange={(e) => setLicensedToEmail(e.target.value)}
+            onChange={(e) => {
+              setLicensedToEmail(e.target.value);
+              setEmailInvalid(e.target.validity.typeMismatch);
+            }}
             disabled={saving}
           />
           </FormField>
@@ -398,15 +398,6 @@ export function LicenseFormDialog({
             </FormField>
           </div>
 
-          {error ? (
-            <div
-              id={`${id}-error`}
-              role="alert"
-              className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))] md:col-span-2"
-            >
-              {error}
-            </div>
-          ) : null}
         </div>
         </Form>
       </DialogContent>

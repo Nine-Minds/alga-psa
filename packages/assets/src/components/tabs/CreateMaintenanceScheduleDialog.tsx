@@ -12,7 +12,6 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createMaintenanceSchedule, updateMaintenanceSchedule } from '../../actions/assetActions';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import { toCalendarDateString, toCalendarDisplayDate } from '@alga-psa/core';
@@ -150,46 +149,10 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
       )
     : null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const interval = parseInt(frequencyInterval, 10);
+  const handleSubmit = async () => {
+    if (isSubmitting || !nextMaintenance) return;
     setError(null);
-
-    if (!scheduleName.trim()) {
-      setError(t('createMaintenanceScheduleDialog.errors.scheduleNameRequired', {
-        defaultValue: 'Schedule name is required'
-      }));
-      return;
-    }
-
-    if (!maintenanceType) {
-      setError(t('createMaintenanceScheduleDialog.errors.maintenanceTypeRequired', {
-        defaultValue: 'Maintenance type is required'
-      }));
-      return;
-    }
-
-    if (!frequency) {
-      setError(t('createMaintenanceScheduleDialog.errors.frequencyRequired', {
-        defaultValue: 'Frequency is required'
-      }));
-      return;
-    }
-
-    if (!nextMaintenance) {
-      setError(t('createMaintenanceScheduleDialog.errors.nextMaintenanceRequired', {
-        defaultValue: 'Next maintenance date is required'
-      }));
-      return;
-    }
-
-    const interval = parseInt(frequencyInterval, 10);
-    if (isNaN(interval) || interval < 1) {
-      setError(t('createMaintenanceScheduleDialog.errors.frequencyIntervalMin', {
-        defaultValue: 'Frequency interval must be at least 1'
-      }));
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
@@ -262,14 +225,8 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
       footer={footer}
     >
       <DialogContent>
-        <Form id="maintenance-schedule-form" onSubmit={handleSubmit}>
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          <FormField label={t('createMaintenanceScheduleDialog.fields.scheduleName', { defaultValue: 'Schedule name' })} required error={String((scheduleName) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+        <Form id="maintenance-schedule-form" onSubmit={handleSubmit} error={error}>
+          <FormField label={t('createMaintenanceScheduleDialog.fields.scheduleName', { defaultValue: 'Schedule name' })} required error={scheduleName.trim() ? null : t('createMaintenanceScheduleDialog.errors.scheduleNameRequired', { defaultValue: 'Schedule name is required' })}>
             <Input
               id="schedule-name"
               value={scheduleName}
@@ -294,7 +251,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
 
           <FormField label={t('createMaintenanceScheduleDialog.fields.maintenanceType', {
                 defaultValue: 'Maintenance type'
-              })} required error={String((maintenanceType) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              })} required error={maintenanceType ? null : t('createMaintenanceScheduleDialog.errors.maintenanceTypeRequired', { defaultValue: 'Maintenance type is required' })}>
             <CustomSelect
               id="maintenance-type"
               options={maintenanceTypeOptions}
@@ -307,7 +264,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
           </FormField>
 
           <FormRow>
-            <FormField label={t('createMaintenanceScheduleDialog.fields.frequency', { defaultValue: 'Frequency' })} required error={String((frequency) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <FormField label={t('createMaintenanceScheduleDialog.fields.frequency', { defaultValue: 'Frequency' })} required error={frequency ? null : t('createMaintenanceScheduleDialog.errors.frequencyRequired', { defaultValue: 'Frequency is required' })}>
               <CustomSelect
                 id="frequency"
                 options={frequencyOptions}
@@ -319,7 +276,10 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               />
             </FormField>
 
-            <FormField label={t('createMaintenanceScheduleDialog.fields.interval', { defaultValue: 'Interval' })} required help={cadencePreview}>
+            <FormField label={t('createMaintenanceScheduleDialog.fields.interval', { defaultValue: 'Interval' })} required help={cadencePreview}
+              error={interval >= 1 ? null : t('createMaintenanceScheduleDialog.errors.frequencyIntervalMin', {
+                defaultValue: 'Frequency interval must be at least 1',
+              })}>
               <NumericInput
                 id="frequency-interval"
                 maxDecimals={0}
@@ -386,7 +346,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
 
           <FormField label={t('createMaintenanceScheduleDialog.fields.nextMaintenanceDate', {
                 defaultValue: 'Next maintenance date'
-              })} required error={String((nextMaintenance) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              })} required error={nextMaintenance ? null : t('createMaintenanceScheduleDialog.errors.nextMaintenanceRequired', { defaultValue: 'Next maintenance date is required' })}>
             <DatePicker
               id="next-maintenance"
               value={nextMaintenance}

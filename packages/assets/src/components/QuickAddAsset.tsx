@@ -348,7 +348,12 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
 
   const attributeErrors = Object.fromEntries(
     validateAttributesAgainstSchema(customTypeFields, formData.attributes, { requireAll: true })
-      .map((issue) => [issue.key, issue.message])
+      .map((issue) => {
+        const field = customTypeFields.find(({ key }) => key === issue.key)?.label ?? issue.key;
+        return [issue.key, issue.code === 'required'
+          ? t('common:errors.validation.required', { field, defaultValue: '{{field}} is required.' })
+          : t('common:errors.validation.invalidValue', { field, defaultValue: '{{field}} has an invalid value.' })];
+      })
   );
 
   const handleOwnershipChange = (nextOwnership: 'client' | 'msp') => {
