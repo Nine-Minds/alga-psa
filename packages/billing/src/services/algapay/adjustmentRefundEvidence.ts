@@ -40,6 +40,10 @@ export function compatibleRefundIdentity(left: RefundIdentity, right: RefundIden
     left[field] == null || right[field] == null || left[field] === right[field]);
 }
 
+export function sameRefundIdentity(left: RefundEvidence, right: RefundEvidence) {
+  return REFUND_IDENTITY_FIELDS.every(field => left[field] === right[field]);
+}
+
 export function acknowledgedRefundIdentity(payload: RefundCreateCommandPayload, requestId?: string | null): RefundIdentity {
   return {
     allocationId: payload.remote_allocation_id,
@@ -83,6 +87,7 @@ interface RefundHoldCandidate {
   strong: boolean;
   neverDispatched: boolean;
   mayReplayAcknowledgment: boolean;
+  compatibleIdentity: boolean;
 }
 
 /**
@@ -91,6 +96,7 @@ interface RefundHoldCandidate {
  */
 export async function findConflictingRefundScopes(
   trx: Knex.Transaction, tenant: string, connectionId: string, evidence: RefundEvidence,
+  { preserveDeferredReplayCandidates = false }: { preserveDeferredReplayCandidates?: boolean } = {},
 ) {
   const pay = algapayTables(trx, tenant);
   const ledger = algapayAdjustmentTables(trx, tenant);
@@ -172,6 +178,7 @@ export async function findConflictingRefundScopes(
         !parsed.data.remote_transaction_id && !parsed.data.remote_refund_id && !parsed.data.remote_allocation_id &&
         !parsed.data.remote_request_id && !parsed.data.remote_external_reference,
       mayReplayAcknowledgment: parsed.success && hasUnacknowledgedRefundDispatch(attempt, command, parsed.data),
+      compatibleIdentity: !parsed.success || compatibleRefundIdentity(acknowledgedRefundIdentity(parsed.data), evidence),
     });
   }
 
@@ -184,8 +191,14 @@ export async function findConflictingRefundScopes(
     const anchored = inScope.filter(candidate => candidate.strong);
     // Strong anchors can narrow the financial candidates within each held
     // settlement. They cannot cancel a surviving anchor on another settlement.
-    const possible = (anchored.some(candidate => !candidate.neverDispatched) ? anchored : inScope)
-      .filter(candidate => !candidate.neverDispatched);
+    const hasAnchor = anchored.some(candidate => !candidate.neverDispatched);
+    const possible = inScope.filter(candidate => !candidate.neverDispatched && (
+      !hasAnchor || candidate.strong ||
+      // A deferred reversal can mix remote IDs from two lost acknowledgments.
+      // Keep compatible original dispatches eligible for replay until their
+      // own acknowledgments have supplied the missing identities.
+      (preserveDeferredReplayCandidates && candidate.mayReplayAcknowledgment && candidate.compatibleIdentity)
+    ));
     const bound = owner?.settlement.transaction_id === scope.settlement.transaction_id ? owner : undefined;
     return {
       ...scope,
@@ -195,6 +208,7 @@ export async function findConflictingRefundScopes(
       // An unassigned review can close on a complete snapshot only when it
       // explicitly proves no effect for every financially possible command.
       possibleCommandIds: possible.map(candidate => candidate.commandId),
+      compatibleCommandIds: possible.filter(candidate => candidate.compatibleIdentity).map(candidate => candidate.commandId),
       neverDispatchedCommandIds: inScope.filter(candidate => candidate.neverDispatched).map(candidate => candidate.commandId),
       acknowledgmentReplayCommandIds: possible.filter(candidate => candidate.mayReplayAcknowledgment)
         .map(candidate => candidate.commandId),

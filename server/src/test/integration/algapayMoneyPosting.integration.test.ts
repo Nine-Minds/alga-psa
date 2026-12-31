@@ -3381,6 +3381,112 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await expectReconciledOrdinaryRefund(f, 3);
   }, 30_000);
 
+  it.each([false, true])('T019 preserves both outcomes from one pre-ack snapshot (success first %s)', async successFirst => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const refund = await beginRefundRecovery(f, true);
+    const { snapshot, apply } = failedRefundSnapshot(f, refund);
+    const failed = { ...snapshot.reversals[0], reversal_id: refund.refund_id };
+    const succeeded = { ...failed, status: 'succeeded' };
+    const reversals = successFirst ? [succeeded, failed] : [failed, succeeded];
+    await apply({ ...snapshot, reversals });
+    await apply({ ...snapshot, reversals });
+    expect(await f.effects()).toEqual([]);
+
+    await replayRefundAcknowledgment(f);
+    const open = () => db('algapay_reconciliation_discrepancies').where({
+      tenant: f.tenant, connection_id: f.connectionId, invoice_id: f.invoiceId, status: 'open',
+    });
+    expect(await open()).toMatchObject([{ dedupe_key: `refund_contradictory_success:${f.attempt.attempt_id}` }]);
+    await expectBalances(f, 40000, 10000, 0);
+    await expectRefundRecoveryHeld(f);
+    await apply({ ...snapshot, reversals });
+    expect(await open()).toHaveLength(1);
+    await closeContradictoryRefundReview(f);
+    await expectReconciledOrdinaryRefund(f, 3);
+  }, 30_000);
+
+  it.each(['event', 'snapshot'] as const)(
+    'T019 verifies pre-ack %s success after an incompatible failure',
+    async path => {
+      const f = await adjustmentFixture(50000, 10000, 'refund', true);
+      const refund = await beginRefundRecovery(f, true);
+      await f.deliver({ ...refund, allocation_id: 'wrong_allocation' }, 'failed');
+      await definitiveRefund(f, refund, path)();
+      expect(await f.effects()).toEqual([]);
+      await expectRefundRecoveryHeld(f);
+      await replayRefundAcknowledgment(f);
+      await expectReconciledOrdinaryRefund(f, 3);
+    }, 30_000,
+  );
+
+  it('T019 keeps a later incompatible failure held after replaying a pre-ack success snapshot', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const refund = await beginRefundRecovery(f, true);
+    const earlier = definitiveRefund(f, refund, 'snapshot');
+    await earlier();
+    host.clock.advance(10);
+    await f.deliver({ ...refund, allocation_id: 'wrong_allocation' }, 'failed');
+    await replayRefundAcknowledgment(f);
+    await expectBalances(f, 40000, 10000, 0);
+    const openIdentity = () => refundIdentityReviews(f)().where({ status: 'open' });
+    const held = await openIdentity();
+    expect(held).toHaveLength(1);
+    await earlier();
+    expect(await openIdentity()).toEqual(held);
+    await expectRefundRecoveryHeld(f);
+    await definitiveRefund(f, refund, 'snapshot')();
+    await expectReconciledOrdinaryRefund(f, 3);
+  }, 30_000);
+
+  it.each([false, true])('T019 recovers both cross-allocation acknowledgments (second first %s)', async secondFirst => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const other = await f.submitAdjustment();
+    const reserved = await f.submitAdjustment();
+    const second = () => f.cashCommands().where({ command_id: other.command.command_id });
+    const unsent = () => f.cashCommands().where({ command_id: reserved.command.command_id });
+    const later = new Date('2099-01-01');
+    await second().update({ next_attempt_at: later });
+    await unsent().update({ next_attempt_at: later });
+    const a = await beginRefundRecovery(f, true);
+    const firstRequest = refundRequests[0];
+    await f.commandQuery().update({ next_attempt_at: later });
+    await second().update({ next_attempt_at: host.clock.now() });
+    await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
+    expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ retried: 1 });
+    const secondRequest = refundRequests.at(-1);
+    const b = await f.providerRefund({ idempotencyKey: other.leg.leg_id, initiatorReference: other.leg.leg_id });
+    expect(await f.deliver({ ...a, allocation_id: b.allocation_id })).toMatchObject({ status: 'ignored' });
+    await second().update({ next_attempt_at: later });
+
+    const ordered = secondFirst
+      ? [{ query: second, request: secondRequest }, { query: f.commandQuery, request: firstRequest }]
+      : [{ query: f.commandQuery, request: firstRequest }, { query: second, request: secondRequest }];
+    for (const { query, request } of ordered) {
+      const before = refundRequests.length;
+      await query().update({ next_attempt_at: host.clock.now() });
+      expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+      expect(refundRequests.slice(before)).toEqual([request]);
+      expect(await f.payments()).toEqual([f.source]);
+    }
+    const openIdentity = () => refundIdentityReviews(f)().where({ status: 'open' });
+    expect(await openIdentity()).toHaveLength(1);
+    await unsent().update({ next_attempt_at: host.clock.now() });
+    const before = refundRequests.length;
+    expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ deferred: 1 });
+    expect(await unsent().first()).toMatchObject({ status: 'pending', attempt_count: 0 });
+    expect(refundRequests).toHaveLength(before);
+
+    const orderedProofs = secondFirst ? [a, b] : [b, a];
+    await definitiveRefund(f, orderedProofs[0], 'event')();
+    expect(await f.payments()).toHaveLength(2);
+    expect(await openIdentity()).toHaveLength(1);
+    await definitiveRefund(f, orderedProofs[1], 'event')();
+    expect(await openIdentity()).toEqual([]);
+    expect((await f.payments()).map(row => Number(row.amount)).sort((left, right) => left - right))
+      .toEqual([-10000, -10000, 50000]);
+    await expectBalances(f, 30000, 20000, 0);
+  }, 30_000);
+
   const mismatchFields = {
     allocation_id: 'wrong_allocation',
     request_id: 'wrong_request',

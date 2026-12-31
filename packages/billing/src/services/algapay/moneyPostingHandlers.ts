@@ -63,7 +63,7 @@ import {
 } from './adjustmentRefundConflict';
 import {
   acknowledgedRefundIdentity, compatibleRefundIdentity, correlateAdjustmentRefund, findConflictingRefundScopes,
-  type MatchedRefund, type RefundEvidence,
+  sameRefundIdentity, type MatchedRefund, type RefundEvidence,
 } from './adjustmentRefundEvidence';
 import { RefundCreateCommandPayloadSchema } from './refundHandlers';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
@@ -495,8 +495,7 @@ async function resolveVerifiedRefundIdentity(
         { ...evidence, refundId: match.refundId, snapshotReversalId: null })) return 'covered';
     // The provider cut can precede the journal write for an earlier archived
     // observation in this batch. Keep its sequence and provider-time floors.
-    if (snapshot && index < proofIndex && other.status === evidence.status &&
-      replay.archived.includes(observation)) return 'archived';
+    if (snapshot && replay.archived.includes(observation)) return 'archived';
   }
   const anchors = refundFinancialAnchors(evidence, match.refundId);
   const query = () => refundIdentityDiscrepancies(ctx.trx, ctx.tenant, ctx.connectionId)
@@ -2429,8 +2428,9 @@ function sameDeferredSuccessObservation(a: DeferredRefundSuccessObservation, b: 
   return Boolean(a.snapshotPosition && b.snapshotPosition &&
     a.snapshotPosition.highWaterSequence === b.snapshotPosition.highWaterSequence &&
     a.snapshotPosition.generatedAt === b.snapshotPosition.generatedAt &&
-    a.evidence.snapshotReversalId === b.evidence.snapshotReversalId &&
-    OPTIONAL_REFUND_IDENTITIES.every(key => a.evidence[key] === b.evidence[key]));
+    a.occurredAt === b.occurredAt && a.evidence.status === b.evidence.status &&
+    sameRefundIdentity(a.evidence, b.evidence) &&
+    a.evidence.reason === b.evidence.reason && a.evidence.failureReason === b.evidence.failureReason);
 }
 
 async function deferredSuccessEventSequence(
@@ -2455,8 +2455,6 @@ function snapshotCoversDeferredSuccess(
     generatedAt > Date.parse(observation.occurredAt) &&
     (!observation.snapshotPosition || generatedAt > Date.parse(observation.snapshotPosition.generatedAt));
 }
-
-const OPTIONAL_REFUND_IDENTITIES = ['requestId', 'externalReference', 'refundId', 'snapshotReversalId'] as const;
 
 async function postContradictoryRefund(
   ctx: MoneyExecutionContext, match: MatchedRefund, evidence: RefundEvidence, pendingEventId?: string | null,
@@ -3169,14 +3167,16 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
           retained.push(observation);
           continue;
         }
-        const scopes = await findConflictingRefundScopes(trx, ctx.tenant, ctx.connectionId, evidence);
-        if (scopes.some(scope => scope.possibleCommandIds.some(id => id !== ctx.command.command_id))) {
-          retained.push(observation);
-          continue;
-        }
+        const scopes = await findConflictingRefundScopes(trx, ctx.tenant, ctx.connectionId, evidence, {
+          preserveDeferredReplayCandidates: true,
+        });
         await recordRefundConflict(refundObservationContext(execution, observation), evidence, {
           deferred: true, deferredRefund: true, scopes,
         });
+        if (scopes.some(scope => scope.compatibleCommandIds.some(id => id !== ctx.command.command_id))) {
+          retained.push(observation);
+          continue;
+        }
         archived.push(observation);
         if (observation.eventId) {
           await tx.updateEventInboxStatus(ctx.tenant, ctx.connectionId, observation.eventId, 'quarantined', null);
@@ -3197,8 +3197,12 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
           updated_at: ctx.clock(),
         } as never);
       }
-      // Only the newly acknowledged transaction is eligible for local replay.
-      if (active && row.transaction_id === transactionId) ready.push({ active, observations, archived });
+      // A retained mismatch may still belong to a different original
+      // dispatch. Its journal entry fences fresh transport until verification.
+      if (active && row.transaction_id === transactionId &&
+        retained.every(observation => compatibleRefundIdentity(acknowledgment, observation.evidence))) {
+        ready.push({ active, observations, archived });
+      }
     }
     for (const { active: observation, observations, archived } of ready) {
       const replayContext = { ...execution, replayedRefundObservations: { observations, archived } };
