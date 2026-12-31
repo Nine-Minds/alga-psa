@@ -12,7 +12,7 @@ import path from 'node:path';
 import { NextRequest } from 'next/server';
 import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { runWithApiKeyUser } from '@alga-psa/auth';
@@ -576,6 +576,64 @@ describe('settings round trip', () => {
     const cleared = await api.updateSettings(A.admin, { default_tax_provider: null });
     expect(cleared.body.data).toMatchObject({ default_tax_provider: null, default_provider_tax_code: 'P0000000' });
     expect(await resolve(A.clientId)).toEqual({ providerId: null, source: 'none' });
+  });
+
+  describe('a client with no tax settings row', () => {
+    const rateId = uuidv4();
+    const taxState = async (clientId: string) => ({
+      settings: await db('client_tax_settings').where({ tenant: A.tenant, client_id: clientId })
+        .select('tax_provider_override', 'is_reverse_charge_applicable'),
+      rates: await db('client_tax_rates').where({ tenant: A.tenant, client_id: clientId })
+        .select('tax_rate_id', 'is_default', 'location_id'),
+      profiles: (await db('client_billing_profiles').where({ tenant: A.tenant, client_id: clientId })).length,
+    });
+
+    beforeEach(async () => {
+      await insert(A.tenant, 'tax_regions', { region_code: 'US-WA', region_name: 'Washington', is_active: true });
+      await insert(A.tenant, 'tax_rates', {
+        tax_rate_id: rateId, region_code: 'US-WA', tax_percentage: 9, description: 'WA', start_date: '2020-01-01', is_active: true,
+      });
+      await insert(A.tenant, 'tenant_settings', { default_tax_rate_id: rateId });
+    });
+
+    afterEach(async () => {
+      await db('tenant_settings').where({ tenant: A.tenant }).del();
+      for (const table of ['client_tax_rates', 'tax_rates', 'tax_regions']) await db(table).where({ tenant: A.tenant }).del();
+    });
+
+    it('gets its default tax along with the override, and only once', async () => {
+      const clientId = await seedClient(A.tenant);
+      expect(await taxState(clientId)).toEqual({ settings: [], rates: [], profiles: 0 });
+
+      expect((await api.setClient(A.admin, clientId, 'none')).status).toBe(200);
+      const rates = [{ tax_rate_id: rateId, is_default: true, location_id: null }];
+      expect(await taxState(clientId)).toEqual({
+        settings: [{ tax_provider_override: 'none', is_reverse_charge_applicable: false }], rates, profiles: 1,
+      });
+
+      await connect(A, ACCOUNT.A);
+      expect((await api.setClient(A.admin, clientId, 'avalara')).status).toBe(200);
+      expect(await taxState(clientId)).toMatchObject({ settings: [{ tax_provider_override: 'avalara' }], rates });
+    });
+
+    it('is refused with nothing saved when the default rate cannot be used', async () => {
+      await db('tax_rates').where({ tenant: A.tenant, tax_rate_id: rateId }).update({ is_active: false });
+      const clientId = await seedClient(A.tenant);
+
+      const refused = await api.setClient(A.admin, clientId, 'none');
+      expect(refused.status).toBe(422);
+      expect(refused.body.error.details).toEqual({ reason: 'invalid_default_tax_rate' });
+      expect(refused.body.error.message).toMatch(/nothing was saved.*Select a different default tax rate/);
+      const action = await asUser(A.admin, () => actions.setClientTaxProvider(clientId, 'none'));
+      expect(JSON.stringify(action)).toContain('nothing was saved');
+      expect(await taxState(clientId)).toEqual({ settings: [], rates: [], profiles: 0 });
+
+      // A client that already has a row is not affected by the tenant's rate.
+      await db('tax_rates').where({ tenant: A.tenant, tax_rate_id: rateId }).update({ is_active: true });
+      expect((await api.setClient(A.admin, clientId, 'none')).status).toBe(200);
+      await db('tax_rates').where({ tenant: A.tenant, tax_rate_id: rateId }).update({ is_active: false });
+      expect((await api.setClient(A.admin, clientId, null)).status).toBe(200);
+    });
   });
 
   it('keeps choices when credentials are cleared, and reports them', async () => {

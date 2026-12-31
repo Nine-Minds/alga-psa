@@ -146,7 +146,7 @@ export function registerTaxProviderRoutes(
     },
     {
       method: 'put', path: '/api/v1/clients/{id}/tax-provider', tags: ['Clients'], response: ClientProvider,
-      summary: 'Set client tax provider', description: 'Sets the client\'s override on its default billing profile.',
+      summary: 'Set client tax provider', description: 'Sets the client\'s override on its default billing profile. A client with no tax settings yet gets its default tax first; if the default tax rate cannot be used, answers 422 and saves nothing.',
       permissions: 'billing:update', rbac: ['billing', 'update'],
       request: { params: ClientParams, body: { schema: setClientTaxProviderSchema } },
     },

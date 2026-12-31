@@ -15,6 +15,7 @@ import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAut
 import { isFeatureFlagEnabled } from '@alga-psa/core/features';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
+import { initializeClientDefaultTax, InvalidDefaultTaxRateError } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { resolveEffectiveTaxProvider, type EffectiveTaxProvider } from '../lib/billing/resolveEffectiveTaxProvider';
@@ -43,7 +44,8 @@ export type TaxProviderSettingsErrorCode =
   | 'client_not_found'
   | 'location_not_found'
   | 'service_not_found'
-  | 'not_connected';
+  | 'not_connected'
+  | 'invalid_default_tax_rate';
 
 /** An expected refusal. `message` is safe to show; `status` is its HTTP status. */
 export class TaxProviderSettingsError extends Error {
@@ -384,16 +386,23 @@ export async function setClientTaxProvider(
       return;
     }
     const billingProfileId = await ensureClientDefaultBillingProfile(trx, tenant, clientId);
-    await db.table('client_tax_settings')
-      .insert({
-        tenant,
-        client_id: clientId,
-        billing_profile_id: billingProfileId,
-        is_reverse_charge_applicable: false,
-        tax_provider_override: value,
-      })
-      .onConflict(['tenant', 'client_id', 'billing_profile_id'])
-      .merge({ tax_provider_override: value });
+    const settings = () => db.table('client_tax_settings')
+      .where({ client_id: clientId, billing_profile_id: billingProfileId });
+    if (!(await settings().first('client_id'))) {
+      // Billing reads an existing row as "default tax is already set up", so a
+      // bare row here would leave the client without its default rate.
+      try {
+        await initializeClientDefaultTax(trx, tenant, clientId);
+      } catch (error) {
+        if (!(error instanceof InvalidDefaultTaxRateError)) throw error;
+        throw new TaxProviderSettingsError(
+          'invalid_default_tax_rate',
+          `This client's default tax could not be set up, so nothing was saved. ${error.message}`,
+          422,
+        );
+      }
+    }
+    await settings().update({ tax_provider_override: value });
   });
   return clientView(knex, tenant, clientId);
 }

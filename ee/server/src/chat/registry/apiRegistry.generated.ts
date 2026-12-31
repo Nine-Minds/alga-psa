@@ -49183,7 +49183,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "tags": [
       "Financial"
     ],
-    "approvalRequired": false,
+    "rbacResource": "billing",
+    "approvalRequired": true,
     "parameters": [
       {
         "name": "X-Alga-Act-As",
@@ -49455,7 +49456,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/clients/{id}/tax-provider",
     "displayName": "Set client tax provider",
     "summary": "Set client tax provider",
-    "description": "Sets the client's override on its default billing profile. Requires billing:update and the tax-provider-engine feature; answers 404 while the feature is off.",
+    "description": "Sets the client's override on its default billing profile. A client with no tax settings yet gets its default tax first; if the default tax rate cannot be used, answers 422 and saves nothing. Requires billing:update and the tax-provider-engine feature; answers 404 while the feature is off.",
     "tags": [
       "Clients"
     ],
@@ -49573,7 +49574,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "tags": [
       "Clients"
     ],
-    "approvalRequired": false,
+    "rbacResource": "billing",
+    "approvalRequired": true,
     "parameters": [
       {
         "name": "id",
@@ -49784,7 +49786,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "tags": [
       "Clients"
     ],
-    "approvalRequired": false,
+    "rbacResource": "billing",
+    "approvalRequired": true,
     "parameters": [
       {
         "name": "id",
