@@ -69924,7 +69924,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}",
     "displayName": "Update quote",
     "summary": "Update quote",
-    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It re-resolves the tax areas that belonged to the old client, clears line locations the new client does not own, and reports the outcome in tax_area_changes.",
+    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It is refused (400) while any line is sited at a location the new client does not own. It re-resolves the tax areas that belonged to the old client and reports the outcome in tax_area_changes.",
     "tags": [
       "Quotes & Contracts v1"
     ],

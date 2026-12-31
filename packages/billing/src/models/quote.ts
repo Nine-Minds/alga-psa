@@ -253,8 +253,7 @@ const Quote = {
       const existingQuote = await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId }).forUpdate().first();
       if (!existingQuote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
       // A client change on a quote releases the old client's line sites below, so they are not refused here.
-      const { patch, contentChanged } = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData,
-        { releasesLineSites: !existingQuote.is_template });
+      const { patch, contentChanged } = await prepareQuoteHeaderPatch(trx, tenant, existingQuote as IQuote, updateData);
       updateData = patch;
       if (updateData.status) assertQuoteLifecycleTransition(existingQuote as IQuote, updateData.status, options);
       const clientChanged = !existingQuote.is_template && isQuoteClientChange(existingQuote.client_id, updateData.client_id);

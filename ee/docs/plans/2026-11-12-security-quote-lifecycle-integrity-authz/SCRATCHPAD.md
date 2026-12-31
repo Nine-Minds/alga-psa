@@ -382,3 +382,10 @@ Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B
 - The editor asks the server for draft tax. A hidden price is left out of the request and every figure resting on it shows "Hidden". `calculateQuoteDraftTax` refuses client principals.
 - Main took AMP 2.14 to 2.16, so signed quote snapshots are AMP 2.17, stamped only when a decision holds snapshot content.
 - Main's public-link submit recomputes a sent quote's stored totals through the tax engine before the fingerprint check. Kept as main has it.
+
+## 2026-12-31: main's client-change tax release (#5257, #5258) and located lines
+
+- A header-only client change on a draft with located lines stays refused (PRD open question 2). Main's header write cleared those sites; this branch keeps the refusal.
+- `saveQuoteWithItems` clears kept sites first, then the header write releases and reports the old client's tax areas.
+- A header-only change on a draft with no foreign site releases and reports tax areas as on main. `cleared_locations` is therefore empty in the client-change activity.
+- The "Tax region after a client change" item above is resolved by main's release.

@@ -33,7 +33,6 @@ const lifecycleFields = new Set([
 
 export async function prepareQuoteHeaderPatch(
   trx: Knex.Transaction, tenant: string, existing: IQuote, input: Partial<IQuote>,
-  { releasesLineSites = false }: { releasesLineSites?: boolean } = {},
 ) {
   const { created_by: _createdBy, created_at: _createdAt, ...patch } = input;
   const contentChanged = Object.keys(patch).some((field) => !lifecycleFields.has(field));
@@ -43,13 +42,10 @@ export async function prepareQuoteHeaderPatch(
   }
   if (patch.client_id !== undefined && patch.client_id !== existing.client_id) {
     if (existing.opportunity_id) throw new Error('Unlink the opportunity before changing the quote client');
-    // A writer that does not clear the old client's sites itself must refuse to strand them.
-    if (!releasesLineSites) {
-      const locationIds = await tenantDb(trx, tenant).table('quote_items')
-        .where({ quote_id: existing.quote_id }).whereNotNull('location_id').distinct('location_id')
-        .pluck('location_id') as string[];
-      for (const id of locationIds) await assertQuoteItemLocation(trx, tenant, patch.client_id, id);
-    }
+    const locationIds = await tenantDb(trx, tenant).table('quote_items')
+      .where({ quote_id: existing.quote_id }).whereNotNull('location_id').distinct('location_id')
+      .pluck('location_id') as string[];
+    for (const id of locationIds) await assertQuoteItemLocation(trx, tenant, patch.client_id, id);
   }
   return { patch, contentChanged };
 }

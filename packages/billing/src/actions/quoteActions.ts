@@ -1411,15 +1411,15 @@ export const saveQuoteWithItems = withAuth(async (
     await QuoteItem.delete(trx, tenant, removedId);
   }
 
-  // The header write releases a quote's old-client sites and tax areas; each
-  // submitted site is then checked against the new client. A template's sites
-  // are cleared here so the header's location check passes.
+  // A header write refuses to strand a line at the old client's location, so
+  // kept sites are cleared first; each submitted site is then checked against
+  // the new client.
   const clientChanged = header.client_id !== undefined && header.client_id !== existingQuote.client_id;
   // The editor still holds the old client's areas, and must not write them back.
   const oldClientAreas = clientChanged && !existingQuote.is_template
     ? (await loadClientTaxAreas(trx, tenant, existingQuote.client_id)).areas
     : null;
-  if (clientChanged && existingQuote.is_template && keptIds.length > 0) {
+  if (clientChanged && keptIds.length > 0) {
     await tenantDb(trx, tenant).table('quote_items')
       .where({ quote_id: quoteId })
       .whereIn('quote_item_id', keptIds)
