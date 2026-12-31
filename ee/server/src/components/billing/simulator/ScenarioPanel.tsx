@@ -25,6 +25,7 @@ import { useFormatClientBillingCycleLabel } from "@alga-psa/billing/components/b
 import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { useCurrencyFormat } from "@alga-psa/ui/lib";
+import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import type {
   ScenarioCatalogService,
   ScenarioAdjustment,
@@ -139,7 +140,7 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
           setAmount(cents !== null ? cents / 100 : undefined);
           setEditing(true);
         }}
-        className="ml-auto rounded border border-dashed border-transparent px-1 py-px font-mono text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
+        className="ml-auto rounded border border-dashed border-transparent px-1 py-px tabular-nums text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
       >
         {cents !== null
           ? formatCurrency(cents / 100, currencyCode)
@@ -985,31 +986,33 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     </label>
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-toolbar text-[11px] text-[rgb(var(--color-text-600))]">
-                    <label>
-                      <input
-                        type="checkbox"
+                    <label className="flex items-center gap-toolbar">
+                      <Checkbox
+                        id={`scenario-proration-${line.key}`}
+                        size="sm"
                         checked={line.enable_proration}
                         onChange={(event) =>
                           updateLine(line.key, (draft) => {
                             draft.enable_proration = event.target.checked;
                           })
                         }
-                      />{" "}
+                      />
                       {t("contractSimulator.scenario.proration", {
                         defaultValue: "proration",
                       })}
                     </label>
                     {line.contract_line_type === "Hourly" && (
-                      <label>
-                        <input
-                          type="checkbox"
+                      <label className="flex items-center gap-toolbar">
+                        <Checkbox
+                          id={`scenario-overtime-${line.key}`}
+                          size="sm"
                           checked={line.enable_overtime}
                           onChange={(event) =>
                             updateLine(line.key, (draft) => {
                               draft.enable_overtime = event.target.checked;
                             })
                           }
-                        />{" "}
+                        />
                         {t("contractSimulator.scenario.overtime", {
                           defaultValue: "overtime",
                         })}
@@ -1544,9 +1547,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                 />
                               </label>
                             </div>
-                            <label className="text-[10px] text-[rgb(var(--color-text-600))]">
-                              <input
-                                type="checkbox"
+                            <label className="flex items-center gap-toolbar text-[10px] text-[rgb(var(--color-text-600))]">
+                              <Checkbox
+                                id={`scenario-tiered-pricing-${line.key}-${serviceIndex}`}
+                                size="sm"
                                 checked={config.enable_tiered_pricing}
                                 onChange={(event) =>
                                   updateService((draft) => {
@@ -1558,7 +1562,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                         event.target.checked;
                                   })
                                 }
-                              />{" "}
+                              />
                               {t("contractSimulator.scenario.tieredPricing", {
                                 defaultValue: "tiered pricing",
                               })}
@@ -1698,9 +1702,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                   })}
                               />
                             </label>
-                            <label className="text-[10px] text-[rgb(var(--color-text-600))]">
-                              <input
-                                type="checkbox"
+                            <label className="flex items-center gap-toolbar text-[10px] text-[rgb(var(--color-text-600))]">
+                              <Checkbox
+                                id={`scenario-rollover-${line.key}-${serviceIndex}`}
+                                size="sm"
                                 checked={config.allow_rollover}
                                 onChange={(event) =>
                                   updateService((draft) => {
@@ -1712,7 +1717,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                                         event.target.checked;
                                   })
                                 }
-                              />{" "}
+                              />
                               {t("contractSimulator.scenario.rollover", {
                                 defaultValue: "rollover",
                               })}
@@ -2276,9 +2281,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       ),
                     )}
                 />
-                <label className="text-[10px]">
-                  <input
-                    type="checkbox"
+                <label className="flex items-center gap-toolbar text-[10px]">
+                  <Checkbox
+                    id={`scenario-adjustment-one-time-${index}`}
+                    size="sm"
                     checked={Boolean(adjustment.one_time)}
                     onChange={(event) =>
                       onAdjustmentsChange(
@@ -2295,7 +2301,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         ),
                       )
                     }
-                  />{" "}
+                  />
                   {t("contractSimulator.scenario.oneTime", {
                     defaultValue: "one-time",
                   })}

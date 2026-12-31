@@ -129,11 +129,11 @@ export function MicrosoftAppRegistrationPicker({ onBound }: MicrosoftAppRegistra
     () => [
       {
         label: t('integrations.entra.setup.appRegistration.redirectUriLabel', { defaultValue: 'Redirect URI to add in Entra' }),
-        value: entraRedirectUri || t('integrations.microsoft.settings.guidance.unavailable', { defaultValue: 'Unavailable' }),
+        value: entraRedirectUri,
       },
       {
         label: t('integrations.entra.setup.appRegistration.scopesLabel', { defaultValue: 'Delegated scopes (admin consent required)' }),
-        value: entraScopes.join(', ') || t('integrations.microsoft.settings.guidance.unavailable', { defaultValue: 'Unavailable' }),
+        value: entraScopes.join(', '),
       },
     ],
     [entraRedirectUri, entraScopes, t]

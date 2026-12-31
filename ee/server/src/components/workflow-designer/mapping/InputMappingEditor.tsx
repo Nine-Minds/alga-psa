@@ -19,6 +19,7 @@ import {
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import type { TFunction } from 'i18next';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import type { InputMapping, MappingValue, Expr } from '@alga-psa/workflows/runtime';
 import {
   useWorkflowEntityTypeOptions,
@@ -799,9 +800,9 @@ export const MappingFieldEditor: React.FC<{
                   </p>
                 </div>
               </div>
-              <pre className="overflow-x-auto rounded bg-white/70 px-2 py-1 text-xs text-amber-900">
+              <CodeBlock>
                 {getDisplayValue(value)}
-              </pre>
+              </CodeBlock>
               <div className="flex gap-toolbar">
                 <Button
                   id={`${idPrefix}-replace-with-reference`}

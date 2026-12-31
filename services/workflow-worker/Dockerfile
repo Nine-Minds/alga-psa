@@ -106,6 +106,7 @@ RUN npm config set legacy-peer-deps true && PUPPETEER_SKIP_DOWNLOAD=true npm ins
 COPY ee/packages/workflows/ ./ee/packages/workflows/
 COPY ee/packages/avalara/ ./ee/packages/avalara/
 COPY ee/packages/salesbuildr/ ./ee/packages/salesbuildr/
+COPY ee/packages/email-conversations/ ./ee/packages/email-conversations/
 COPY ee/temporal-workflows/ ./ee/temporal-workflows/
 COPY ee/server/ ./ee/server/
 COPY shared/ ./shared/

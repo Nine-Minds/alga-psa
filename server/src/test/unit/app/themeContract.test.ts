@@ -336,6 +336,11 @@ describe('theme pair token blocks', () => {
     });
   });
 
+  it('keeps code and identifier hints in the product typeface', () => {
+    expect(block('.font-code::placeholder,\n.font-identifier::placeholder,\n.expression-editor-placeholder'))
+      .toContain('@apply font-sans');
+  });
+
   it('inverts high-contrast switch surfaces between off and on', () => {
     expect(css).toContain('html[data-theme-pair="high-contrast"] .switch-root {');
     expect(css).toContain('box-shadow: inset 0 0 0 2px rgb(var(--color-border-200));');
@@ -516,7 +521,7 @@ describe('picker surface contract', () => {
    * names no foreground token at all, so only the fill is measurable.
    */
   it('CountryPicker.tsx tints its country-code badges with a chip utility', () => {
-    const badges = read('CountryPicker.tsx').split('\n').filter((line) => line.includes('font-mono'));
+    const badges = read('CountryPicker.tsx').split('\n').filter((line) => line.includes('font-identifier'));
 
     expect(badges).toHaveLength(2);
     badges.forEach((line) => expect(line.trim()).toContain('chip-neutral'));

@@ -793,7 +793,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                       />
                     </TableCell>
                   )}
-                  <TableCell className="font-mono text-xs">
+                  <TableCell className="font-identifier text-xs">
                     <Link className="text-primary-600 hover:text-primary-700" href={`/msp/workflows/runs/${run.run_id}`}>
                       {run.run_id}
                     </Link>
@@ -834,7 +834,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                   <TableCell className="text-xs">
                     {run.source_payload_schema_ref ? (
                       <div className="flex flex-col gap-fact">
-                        <div className="font-mono text-[11px] text-gray-700 break-all">
+                        <div className="font-identifier text-[11px] text-gray-700 break-all">
                           {run.source_payload_schema_ref}
                         </div>
                         <div className="flex items-center gap-1">

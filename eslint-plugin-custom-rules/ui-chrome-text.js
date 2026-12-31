@@ -28,22 +28,33 @@ export const elementName = ({ openingElement: { name } }) => (name.type === "JSX
 export const attribute = (node, name) =>
   node.openingElement.attributes.find((item) => item.type === "JSXAttribute" && item.name.name === name);
 
-/** Whether an attribute value is `text`, or may be: `x ? "number" : "text"`. */
+/** A literal string, including a template with no substitutions. */
+export function staticString(node) {
+  if (node?.type === "Literal" && typeof node.value === "string") return node.value;
+  if (node?.type === "TemplateLiteral" && !node.expressions.length) return node.quasis[0].value.cooked;
+}
+
+/** HTML input types and modes are case-insensitive. Either possible branch counts. */
 export function canBe(value, text) {
   switch (value?.type) {
-    case "Literal":
-      return value.value === text;
     case "JSXExpressionContainer":
     case "TSAsExpression":
+    case "TSSatisfiesExpression":
       return canBe(value.expression, text);
     case "ConditionalExpression":
       return canBe(value.consequent, text) || canBe(value.alternate, text);
     case "LogicalExpression":
       return canBe(value.left, text) || canBe(value.right, text);
     default:
-      return false;
+      return staticString(value)?.toLowerCase() === text;
   }
 }
+
+/** Whether an attribute of an opening element is `text`, or may be. */
+export const attributeCanBe = (element, name, text) =>
+  element.attributes.some(
+    (item) => item.type === "JSXAttribute" && item.name.name === name && canBe(item.value, text),
+  );
 
 /** A node and everything under it, in source order. `skip(node)` leaves out a node with its children. */
 export function nodesIn(node, visitorKeys, skip = () => false) {
