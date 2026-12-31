@@ -2795,7 +2795,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
   }, 60_000);
 
-  it.each(['available', 'outage', 'orphan', 'orphan-without-organisation', 'orphan-replay'] as const)('T025 quarantines disputed attested owners (%s)', async identity => {
+  it.each([
+    'available', 'outage', 'orphan', 'orphan-without-organisation', 'orphan-replay', 'multiple-versions', 'orphan-multiple-versions',
+    'orphan-multiple-versions-with-unrelated',
+  ] as const)('T025 quarantines disputed attested owners (%s)', async identity => {
     const f = await reconciliationFixture('split');
     const [a, b] = f.operations;
     await f.run();
@@ -2807,6 +2810,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
     const orphan = identity.startsWith('orphan');
     const replay = identity === 'orphan-replay';
+    const multipleVersions = identity.includes('multiple-versions');
+    const preserveUnrelated = identity === 'orphan-multiple-versions-with-unrelated';
     const [mapped, attested] = orphan ? [a, b] : [b, a];
     const note = f.remote.get(mapped.algapay_effect_id!)!;
     const change = {
@@ -2900,6 +2905,19 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         expect((await ownerRow(attested)).pending_inbound).toHaveLength(2);
       }
     }
+    if (multipleVersions) {
+      changes = [{ ...change, syncToken: 'disputed-2' }];
+      fetchedAt = '2026-12-30T00:25:00.000Z';
+      // For the orphan case both versions must arrive before the mapping repair.
+      if (orphan) await mapping().update({ alga_entity_id: randomUUID() });
+      if (preserveUnrelated) changes.push({ ...change, syncToken: 'unrelated', adjustmentReference: randomUUID() });
+      expect(await cycle()).toMatchObject({ status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 } });
+      if (orphan) await mapping().update({ alga_entity_id: mapped.algapay_effect_id, metadata: originalMapping.metadata });
+      for (const owner of orphan ? [attested] : [a, b]) {
+        expect((await ownerRow(owner)).pending_inbound.map((issue: { version: string }) => issue.version))
+          .toEqual([change.syncToken, 'disputed-2']);
+      }
+    }
     await assertConflict(orphan && !replay);
     expect(await unrelated.rows().first()).toEqual(outside);
     expect(f.writes).toEqual(writes);
@@ -2921,7 +2939,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         ? { kind: 'unavailable' as const } : f.provider.lookup(request),
     };
     await f.run(db, oneSided);
-    if (replay) {
+    if (replay || multipleVersions) {
       for (const proof of ['stale', 'wrong-organisation', 'contradictory'] as const) {
         await Promise.all([f.run(db, {
           ...f.provider,
@@ -2936,7 +2954,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
             return f.provider.lookup(request);
           },
         }), f.run(db, oneSided)]);
-        await assertConflict(false);
+        await assertConflict(orphan && !replay);
         expect(f.writes).toEqual(writes);
       }
     }
@@ -2986,25 +3004,42 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await Promise.all([f.run(db, repairedProvider), f.run(db, repairedProvider)]);
     for (const operation of [a, b]) {
       expect(await f.state(operation)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
-      expect(await journal(operation)).toHaveLength(1);
+      const entries = await journal(operation);
+      expect(entries).toHaveLength(1);
+      if (multipleVersions && (!orphan || operation === attested)) {
+        expect(entries[0].evidence.inbound).toEqual(expect.arrayContaining(
+          [change.syncToken, 'disputed-2'].map(version => expect.objectContaining({
+            id: note.remoteId, version, reference: attested.algapay_effect_id,
+          })),
+        ));
+      }
     }
     expect(f.writes).toEqual([...writes, application.effect_id]);
     expect(await snapshot()).toEqual(before);
     expect(await unrelated.rows().first()).toEqual(outside);
     const pendingAfter = await Promise.all([a, b].map(async owner => (await ownerRow(owner)).pending_inbound));
     expect(pendingAfter).toEqual([[], []]);
+    expect(await filterAdjustmentEchoes(f.scope, [correctedChange])).toEqual([]);
     await Promise.all([f.run(db, repairedProvider), f.run(db, repairedProvider)]);
     expect(f.writes).toEqual([...writes, application.effect_id]);
+    for (const owner of [a, b]) expect(await journal(owner)).toHaveLength(1);
     const openAfter = await service.countOpen(f.scope.targetRealm);
-    expect(openAfter).toBe(0);
+    expect(openAfter).toBe(preserveUnrelated ? 1 : 0);
     if (orphan) expect(await inboundTask()).toMatchObject({
-      task_id: standalone.task_id, status: 'completed', context_data: {
+      task_id: standalone.task_id, status: preserveUnrelated ? 'pending' : 'completed', context_data: {
+        unresolved_observations: preserveUnrelated
+          ? [expect.objectContaining({ remote: expect.objectContaining({ version: 'unrelated' }) })] : [],
         remote: standalone.context_data.remote,
-        resolution_evidence: [expect.objectContaining({ mapped: { kind: 'found', record: corrected } })],
+        resolution_evidence: multipleVersions ? expect.arrayContaining(
+          [change.syncToken, 'disputed-2'].map(version => expect.objectContaining({
+            mapped: { kind: 'found', record: corrected },
+            observations: [expect.objectContaining({ remote: expect.objectContaining({ version }) })],
+          })),
+        ) : [expect.objectContaining({ mapped: { kind: 'found', record: corrected } })],
       },
     });
     captureReconciliationEvidence({
-      scenario: 'corrected operation owners', identity, recovered: ['A', 'B'], providerWrites: f.writes.length,
+      scenario: 'corrected operation owners', identity, disputedVersions: multipleVersions ? 2 : 1, recovered: ['A', 'B'], providerWrites: f.writes.length,
       openBefore, openAfter, standaloneStatus: orphan ? (await inboundTask()).status : null,
       pendingAfter: pendingAfter.map(issues => issues.length), localPostingUnchanged: true,
       localRowsBeforeAndAfter: { payments: before.payments.length, credits: before.credits.length,
@@ -3303,6 +3338,123 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.state(cash)).toMatchObject({ state: 'synced' });
     await f.run(db, provider);
     expect(attempts).toHaveLength(3);
+  }, 60_000);
+
+  it.each(['absent', 'accepted'] as const)('T025 verifies an updated mapped cash note with a refund %s', async refund => {
+    const f = await reconciliationFixture('split', 'xero');
+    const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
+    const cashRef = cash.algapay_effect_id!;
+    const refundRef = `cash-note-refund:${cashRef}`;
+    const cashRow = () => f.rows().where({ op_id: cash.op_id }).first();
+    const snapshot = async () => ({
+      invoice: await f.invoice(), payments: await f.payments(), credits: await f.credits(), commands: await f.cashCommands(),
+      allocations: await db('credit_allocations').where({ tenant: f.tenant }).orderBy('allocation_id'),
+      effects: await db('algapay_adjustment_effects').where({ tenant: f.tenant }).orderBy('effect_id'),
+    });
+    const before = await snapshot();
+    let lookupUnavailable = refund === 'absent';
+    const provider: AdjustmentAccountingProvider = {
+      ...f.provider,
+      lookup: async request => request.reference === refundRef && lookupUnavailable
+        ? { kind: 'unavailable' } : f.provider.lookup(request),
+      write: async (request, credit) => {
+        await f.provider.write(request, credit);
+        if (request.reference === refundRef && refund === 'accepted') {
+          lookupUnavailable = true;
+          throw new Error('Lost the response after the accounting refund was accepted');
+        }
+      },
+      observe: async request => {
+        const observed = await f.provider.observe(request);
+        if (!observed || request.binding.operationId !== cash.op_id ||
+          request.steps.some(step => step.step === 'cash_note_refund')) return observed;
+        return { ...observed, economics: { ...observed.economics, cashMovementMinor: 0, remainingCreditMinor: 10000 } };
+      },
+    };
+    await f.run(db, provider);
+    const note = f.remote.get(cashRef)!;
+    const noteMapping = () => f.ledger.findByAlgaId('algapay_adjustment_effect', cashRef, f.scope.targetRealm);
+    const originalMapping = await noteMapping();
+    expect(originalMapping).toMatchObject({ external_entity_id: note.remoteId, metadata: { syncToken: note.version } });
+    expect(await f.ledger.findByAlgaId('algapay_cash_note_refund', cashRef, f.scope.targetRealm)).toBeUndefined();
+    const updated = { ...note, version: 'updated-note' };
+    f.remote.set(cashRef, updated);
+    const change = { entityType: note.entityType, externalId: note.remoteId, deleted: false,
+      syncToken: updated.version, adjustmentReference: note.reference } satisfies AccountingExternalChange;
+    await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
+    const adapter = {
+      type: f.scope.adapterType, capabilities: () => ({ supportsChangePolling: true }),
+      fetchChanges: async () => ({ changes: [change], fetchedAt: '2026-12-30T00:10:00.000Z', truncated: false }),
+      adjustmentAccounting: async () => provider,
+    } as unknown as AccountingExportAdapter;
+    expect(await runAccountingSyncCycle({ ...f.scope, adapter, force: true })).toMatchObject({
+      status: 'succeeded', stats: { paymentsApplied: 0, paymentsReversed: 0 },
+    });
+    expect(await cashRow()).toMatchObject({
+      state: 'review', reason: 'accounting_lookup_unavailable',
+      pending_inbound: [{ id: note.remoteId, previouslyVerifiedVersion: note.version, version: updated.version }],
+    });
+    const originalWrites = [...f.writes];
+    expect(originalWrites.filter(ref => ref === refundRef)).toHaveLength(refund === 'accepted' ? 1 : 0);
+    expect(await snapshot()).toEqual(before);
+
+    lookupUnavailable = false;
+    if (refund === 'absent') {
+      for (const invalid of ['missing', 'binding', 'amount', 'reference'] as const) {
+        await f.run(db, {
+          ...provider,
+          observe: async request => {
+            const evidence = await provider.observe(request);
+            if (!evidence || request.binding.operationId !== cash.op_id) return evidence;
+            switch (invalid) {
+              case 'missing': return undefined;
+              case 'binding': return { ...evidence, binding: { ...evidence.binding, organisationId: 'foreign' } };
+              case 'amount': return { ...evidence, economics: { ...evidence.economics, effectMinor: 9999 } };
+              case 'reference': return { ...evidence, records: [{ ...updated, reference: refundRef }] };
+            }
+          },
+        });
+        expect(f.writes).toEqual(originalWrites);
+        expect(await cashRow()).toMatchObject({ state: 'review', reason: 'unverified_inbound_blocks_accounting_write',
+          pending_inbound: [{ version: updated.version }] });
+        expect(await noteMapping()).toEqual(originalMapping);
+      }
+    }
+
+    const exceptions = new WorkflowTaskSyncExceptionService(db, f.tenant);
+    const openBefore = await exceptions.countOpen(f.scope.targetRealm);
+    expect(openBefore).toBe(1);
+    const economics = f.observedAmounts.get(cash.op_id)!;
+    economics.cashMovementMinor = -9999;
+    await Promise.all([f.run(db, provider), f.run(db, provider)]);
+    expect(f.writes.filter(ref => ref === cashRef)).toHaveLength(1);
+    expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(1);
+    expect(await f.state(cash)).toMatchObject({ state: 'review', reason: 'accounting_economics_mismatch' });
+    expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(1);
+    if (refund === 'absent') expect(await db('algapay_accounting_evidence').where({
+      tenant: f.tenant, op_id: cash.op_id, kind: 'inbound_identity_verified',
+    })).toMatchObject([{ evidence: {
+      inbound: [{ version: updated.version }], records: [updated],
+      economics: { effectMinor: 10000, cashMovementMinor: 0, remainingCreditMinor: 10000 },
+    } }]);
+    economics.cashMovementMinor = -10000;
+    await Promise.all([f.run(db, provider), f.run(db, provider)]);
+    expect(await f.state(cash)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    expect(await cashRow()).toMatchObject({ pending_inbound: [] });
+    expect(await noteMapping()).toMatchObject({ id: originalMapping!.id, external_entity_id: note.remoteId,
+      metadata: { syncToken: updated.version } });
+    expect(await db('algapay_accounting_steps').where({ tenant: f.tenant, op_id: cash.op_id }).orderBy('step'))
+      .toMatchObject([{ step: 'cash_note_refund' }, { step: 'correction', remote_record: note }]);
+    expect(await snapshot()).toEqual(before);
+    const openAfter = await exceptions.countOpen(f.scope.targetRealm);
+    expect(openAfter).toBe(0);
+    captureReconciliationEvidence({
+      scenario: 'updated mapped cash note', refund, openBefore, openAfter,
+      cashNoteWrites: 1, cashRefundWrites: 1, verifiedNegativeControls: refund === 'absent'
+        ? ['missing', 'binding', 'amount', 'reference'] : [],
+      finalState: 'synced', mismatchState: 'review', localPostingUnchanged: true,
+      cashRetainedMinor: 40000, originalDueMinor: 0, futureCreditMinor: 5000,
+    });
   }, 60_000);
 
   it('T025 holds dependent writes when invoice and correction mappings disagree on the credit note', async () => {
