@@ -156,7 +156,9 @@
       "deleteSuccess": "Artikel endgültig gelöscht",
       "snapshotSyncFailed": "Snapshot-Synchronisierung fehlgeschlagen",
       "contentSaveSuccess": "Artikelinhalt gespeichert",
-      "contentSaveError": "Artikelinhalt konnte nicht gespeichert werden"
+      "contentSaveError": "Artikelinhalt konnte nicht gespeichert werden",
+      "contentConflict": "Eine neuere Version dieses Artikels wurde von jemand anderem gespeichert. Ihr Text bleibt im Editor erhalten und wurde nicht gespeichert.",
+      "contentNotSyncedYet": "Ihre letzten Änderungen sind noch nicht gespeichert. Versuchen Sie es erneut, sobald die Verbindung wiederhergestellt ist."
     },
     "badges": {
       "reviewOverdue": "Überprüfung überfällig"

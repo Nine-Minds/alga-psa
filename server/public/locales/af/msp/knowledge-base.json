@@ -156,7 +156,9 @@
       "deleteSuccess": "Die artikel is permanent geskrap.",
       "snapshotSyncFailed": "Sinchronisasie van momentopname het misluk",
       "contentSaveSuccess": "Die artikel se inhoud is gestoor.",
-      "contentSaveError": "Die artikel se inhoud kon nie gestoor word nie."
+      "contentSaveError": "Die artikel se inhoud kon nie gestoor word nie.",
+      "contentConflict": "Iemand anders het ’n nuwer weergawe van hierdie artikel gestoor. U teks word in die redigeerder behou en is nie gestoor nie.",
+      "contentNotSyncedYet": "U jongste veranderings is nog nie gestoor nie. Probeer weer sodra die verbinding herstel is."
     },
     "dialogs": {
       "delete": {

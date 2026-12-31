@@ -65,6 +65,28 @@ import {
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);
 
+// Longest Save waits for the live document to reach the server. Well inside
+// DOCUMENT_ROOM_RECONNECT_GRACE_MS, so a Save never outlasts the reconnect window.
+const COLLAB_SAVE_SYNC_TIMEOUT_MS = 5_000;
+
+// Thrown by flushContent so saveArticle can show a specific toast and still
+// abort before metadata is touched.
+class ContentConflictError extends Error {}
+class ContentNotSyncedError extends Error {}
+
+// Order-independent deep comparison of two stored block bodies (JSON values).
+const canonicalJson = (value: unknown): string =>
+  JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v
+  );
+
+// What the stored body looked like when the fallback editor was seeded after a
+// collab drop. `null` = no check needed (fallback chosen at page load);
+// `unknown` = it could not be fetched, so no later body write can be verified.
+type FallbackBaseline = { blockData: unknown } | 'unknown' | null;
+
 const STATUS_COLORS: Record<ArticleStatus, string> = {
   draft: 'bg-gray-100 text-gray-700',
   review: 'bg-yellow-100 text-yellow-700',
@@ -130,6 +152,8 @@ export default function KBArticleEditor({
   // server, so the next Save must write it even if the user types nothing more.
   const [fallbackSeed, setFallbackSeed] = useState<{ content: unknown; unsaved: boolean } | null>(null);
   const fallbackSeedUnsavedRef = useRef(false);
+  const fallbackBaselineRef = useRef<FallbackBaseline>(null);
+  const collabStatusRef = useRef<string>('connecting');
   const enteringFallbackRef = useRef(false);
   // True while the metadata form has unsaved edits. A ref (not state) so
   // loadArticle('refresh') can read it without becoming a dependency, which
@@ -249,24 +273,46 @@ export default function KBArticleEditor({
 
   const documentId = article?.document_id;
 
-  // Real loss of the collaborative connection: move to the fallback editor,
-  // seeded from what the user has in front of them.
+  // Stored body, or `undefined` when it cannot be read.
+  const fetchStoredBody = async (docId: string): Promise<{ blockData: unknown } | undefined> => {
+    try {
+      const stored = await getBlockContent(docId);
+      if (isDocumentActionError(stored)) return undefined;
+      return { blockData: stored ? stored.block_data : null };
+    } catch (error) {
+      console.error('[KBArticleEditor] Could not read the stored body', error);
+      return undefined;
+    }
+  };
+
+  // Real loss of the collaborative connection: move to the fallback editor.
+  // A live document is only trusted once it has synced; before that it may be
+  // empty (refused or dropped before the first sync) and must never be seeded
+  // or saved.
   const enterFallbackFromCollab = async (docId: string) => {
     if (enteringFallbackRef.current) return;
     enteringFallbackRef.current = true;
     try {
-      const live = collabEditorRef.current?.getJSON();
+      const handle = collabEditorRef.current;
+      const live = handle?.hasSynced() ? handle.getJSON() : null;
+      // Read at drop time: edits the server has not acknowledged, and the
+      // stored body as the baseline for the conflict check on a later Save.
+      const unsaved = live && handle ? handle.hasUnsyncedChanges() : false;
+      const baseline = await fetchStoredBody(docId);
       if (live) {
-        fallbackSeedUnsavedRef.current = true;
-        setFallbackSeed({ content: live, unsaved: true });
+        fallbackSeedUnsavedRef.current = unsaved;
+        fallbackBaselineRef.current = baseline ?? 'unknown';
+        setFallbackSeed({ content: live, unsaved });
         setIsFallbackMode(true);
         return;
       }
-      // No live editor to read: use the stored body as it is now. If that can't
-      // be had either, stay in the collaborative editor rather than show stale text.
-      const stored = await getBlockContent(docId);
-      if (isDocumentActionError(stored)) throw new Error(getErrorMessage(stored));
-      setFallbackSeed({ content: stored ? stored.block_data : null, unsaved: false });
+      // No synced live editor: use the stored body as it is now. If that can't
+      // be had, stay in the collaborative editor; flushContent refuses to write
+      // from it until it has synced.
+      if (!baseline) throw new Error('Stored body is unavailable');
+      fallbackSeedUnsavedRef.current = false;
+      fallbackBaselineRef.current = baseline;
+      setFallbackSeed({ content: baseline.blockData, unsaved: false });
       setIsFallbackMode(true);
     } catch (error) {
       console.error('[KBArticleEditor] Could not seed the fallback editor', error);
@@ -291,19 +337,54 @@ export default function KBArticleEditor({
       // the stored body with an empty one (failed parse) or the stale page-load
       // copy (collab disconnected into fallback).
       if ((controller.hasUnsavedChanges() || fallbackSeedUnsavedRef.current) && controller.loadedCleanly()) {
+        // After a collab drop, someone else may have autosaved newer text since
+        // the baseline was taken. Writing now would overwrite it, so refuse.
+        // Autosave lag can make this a false conflict; that is the safe side.
+        const baseline = fallbackBaselineRef.current;
+        if (baseline !== null) {
+          const current = await fetchStoredBody(docId);
+          if (
+            baseline === 'unknown' ||
+            !current ||
+            canonicalJson(current.blockData) !== canonicalJson(baseline.blockData)
+          ) {
+            throw new ContentConflictError('The stored article body changed since the connection was lost');
+          }
+        }
         await controller.save();
         fallbackSeedUnsavedRef.current = false;
+        if (baseline !== null) {
+          // The stored body is now what was just written.
+          fallbackBaselineRef.current = (await fetchStoredBody(docId)) ?? 'unknown';
+        }
       }
       return;
+    }
+
+    // An unsynced live document may be empty (refused, or dropped before the
+    // first sync). Neither a snapshot nor the editor JSON may be written from it.
+    const handle = collabEditorRef.current;
+    if (!handle) {
+      throw new Error('Editor is not ready');
+    }
+    if (!handle.hasSynced()) {
+      throw new Error('The collaborative document has not synced yet');
+    }
+    // Typing the server has not acknowledged (or a connection that is down)
+    // would be missing from the snapshot, which must not be reported as saved.
+    if (handle.hasUnsyncedChanges() || collabStatusRef.current !== 'connected') {
+      if (!(await handle.waitForSync(COLLAB_SAVE_SYNC_TIMEOUT_MS))) {
+        throw new ContentNotSyncedError('Latest changes have not reached the server yet');
+      }
     }
 
     // Live edits are autosaved server-side by the Hocuspocus persistence
     // extension (~2s debounce + on disconnect); this forces an immediate flush.
     const result = await syncCollabSnapshot(docId);
     if (!result || !('success' in result) || !result.success) {
-      // Fallback: write the client-side editor JSON directly.
+      // Fallback: write the client-side editor JSON directly (synced, checked above).
       // LEVERAGE: pattern editor-json-to-block-content — same getJSON -> updateBlockContent shape as DocumentEditor's persistContent and Documents.tsx's fallback save
-      const json = collabEditorRef.current?.getJSON();
+      const json = handle.getJSON();
       if (!json) {
         const message =
           result && 'message' in result && result.message
@@ -332,9 +413,23 @@ export default function KBArticleEditor({
         await flushContent(documentId);
       } catch (error) {
         console.error('[KBArticleEditor] Content save failed', error);
-        toast.error(
-          t('editor.feedback.contentSaveError', { defaultValue: 'Failed to save article content' })
-        );
+        if (error instanceof ContentConflictError) {
+          toast.error(
+            t('editor.feedback.contentConflict', {
+              defaultValue: 'A newer version of this article was saved by someone else. Your text is kept in the editor and has not been saved.',
+            })
+          );
+        } else if (error instanceof ContentNotSyncedError) {
+          toast.error(
+            t('editor.feedback.contentNotSyncedYet', {
+              defaultValue: 'Your latest changes are not saved yet. Try again once the connection is restored.',
+            })
+          );
+        } else {
+          toast.error(
+            t('editor.feedback.contentSaveError', { defaultValue: 'Failed to save article content' })
+          );
+        }
         return;
       }
 
@@ -600,6 +695,7 @@ export default function KBArticleEditor({
             initialContent={article.block_data ?? undefined}
             imageNamePrefix={article.slug}
             onConnectionStatusChange={(status) => {
+              collabStatusRef.current = status;
               if (status === 'connected') collabConnectedRef.current = true;
               // 'disconnected' before the first connect just means the provider
               // is waiting for a room token; a connection that never comes is

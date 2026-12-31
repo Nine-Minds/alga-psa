@@ -156,7 +156,9 @@
       "deleteSuccess": "Articolo eliminato definitivamente",
       "snapshotSyncFailed": "Sincronizzazione dello snapshot non riuscita",
       "contentSaveSuccess": "Contenuto dell'articolo salvato",
-      "contentSaveError": "Impossibile salvare il contenuto dell'articolo"
+      "contentSaveError": "Impossibile salvare il contenuto dell'articolo",
+      "contentConflict": "Un’altra persona ha salvato una versione più recente di questo articolo. Il testo è conservato nell’editor e non è stato salvato.",
+      "contentNotSyncedYet": "Le ultime modifiche non sono ancora state salvate. Riprova quando la connessione sarà ripristinata."
     },
     "badges": {
       "reviewOverdue": "Revisione scaduta"

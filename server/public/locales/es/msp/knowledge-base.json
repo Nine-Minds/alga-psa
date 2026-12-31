@@ -156,7 +156,9 @@
       "deleteSuccess": "Artículo eliminado permanentemente",
       "snapshotSyncFailed": "Error al sincronizar la instantánea",
       "contentSaveSuccess": "Contenido del artículo guardado",
-      "contentSaveError": "No se pudo guardar el contenido del artículo"
+      "contentSaveError": "No se pudo guardar el contenido del artículo",
+      "contentConflict": "Otra persona guardó una versión más reciente de este artículo. Su texto se conserva en el editor y no se ha guardado.",
+      "contentNotSyncedYet": "Sus últimos cambios aún no se han guardado. Inténtelo de nuevo cuando se restablezca la conexión."
     },
     "badges": {
       "reviewOverdue": "Revisión vencida"

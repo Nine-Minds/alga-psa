@@ -20,7 +20,7 @@ import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButt
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextEditor } from '@alga-psa/ui/editor';
-import { CollaborativeEditor } from './CollaborativeEditor';
+import { CollaborativeEditor, type CollaborativeEditorHandle } from './CollaborativeEditor';
 import FolderTreeView from './FolderTreeView';
 import FolderManager from './FolderManager';
 import DocumentListView from './DocumentListView';
@@ -184,7 +184,7 @@ const Documents = ({
   const [isFallbackMode, setIsFallbackMode] = useState(false);
   const collabStatusRef = useRef<CollabConnectionStatus>('connecting');
   const fallbackEditorRef = useRef<Editor | null>(null);
-  const collabEditorRef = useRef<{ getJSON: () => Record<string, unknown> | null } | null>(null);
+  const collabEditorRef = useRef<CollaborativeEditorHandle | null>(null);
   const [fallbackContent, setFallbackContent] = useState<Record<string, any> | null>(null);
   const [fallbackHasUnsavedChanges, setFallbackHasUnsavedChanges] = useState(false);
   const preCreatedDocIdRef = useRef<string | null>(null);

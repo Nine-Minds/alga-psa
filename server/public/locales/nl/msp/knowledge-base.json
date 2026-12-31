@@ -156,7 +156,9 @@
       "deleteSuccess": "Artikel permanent verwijderd",
       "snapshotSyncFailed": "Synchronisatie van momentopname mislukt",
       "contentSaveSuccess": "Inhoud van artikel opgeslagen",
-      "contentSaveError": "Kan inhoud van artikel niet opslaan"
+      "contentSaveError": "Kan inhoud van artikel niet opslaan",
+      "contentConflict": "Iemand anders heeft een nieuwere versie van dit artikel opgeslagen. Uw tekst blijft in de editor staan en is niet opgeslagen.",
+      "contentNotSyncedYet": "Uw laatste wijzigingen zijn nog niet opgeslagen. Probeer het opnieuw zodra de verbinding is hersteld."
     },
     "badges": {
       "reviewOverdue": "Beoordeling te laat"

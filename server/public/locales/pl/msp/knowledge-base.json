@@ -156,7 +156,9 @@
       "deleteSuccess": "Artykuł trwale usunięty",
       "snapshotSyncFailed": "Synchronizacja migawki nie powiodła się",
       "contentSaveSuccess": "Treść artykułu została zapisana",
-      "contentSaveError": "Nie udało się zapisać treści artykułu"
+      "contentSaveError": "Nie udało się zapisać treści artykułu",
+      "contentConflict": "Ktoś inny zapisał nowszą wersję tego artykułu. Twój tekst pozostaje w edytorze i nie został zapisany.",
+      "contentNotSyncedYet": "Ostatnie zmiany nie zostały jeszcze zapisane. Spróbuj ponownie po przywróceniu połączenia."
     },
     "badges": {
       "reviewOverdue": "Recenzja zaległa"

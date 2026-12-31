@@ -74,6 +74,21 @@ type PresenceUser = {
 
 export interface CollaborativeEditorHandle {
   getJSON: () => Record<string, unknown> | null;
+  /**
+   * True once this provider has completed its first `synced` (state true) for
+   * its document and room, and for the rest of that provider's life. Hocuspocus
+   * reports 'connected' on the first message even when that message is a
+   * refusal, so only this proves the live document holds the room's content
+   * rather than an empty, never-synced one.
+   */
+  hasSynced: () => boolean;
+  /** Reads the provider live: local edits the server has not acknowledged yet. */
+  hasUnsyncedChanges: () => boolean;
+  /**
+   * Resolves true once the provider is connected with no unsynced changes,
+   * false if that does not happen within timeoutMs.
+   */
+  waitForSync: (timeoutMs: number) => Promise<boolean>;
 }
 
 interface CollaborativeEditorProps {
@@ -182,6 +197,8 @@ export function CollaborativeEditor({
   const [emojiState, setEmojiState] = useState<EmojiSuggestionState>(null);
   const [mentionState, setMentionState] = useState<MentionSuggestionState>(null);
   const hasInitializedContent = useRef(false);
+  // Latched by the first `synced` (state true); reset per provider (see effect).
+  const hasSyncedRef = useRef(false);
   const initialContentRef = useRef(initialContent);
 
   // Parents commonly pass these as inline arrows, so their identity changes on
@@ -335,10 +352,34 @@ export function CollaborativeEditor({
   useEffect(() => {
     if (!editorRef) return;
     editorRef.current = editor && editorReady && !editor.isDestroyed
-      ? { getJSON: () => editor.getJSON() }
+      ? {
+          getJSON: () => editor.getJSON(),
+          hasSynced: () => hasSyncedRef.current,
+          hasUnsyncedChanges: () => provider.hasUnsyncedChanges,
+          waitForSync: (timeoutMs: number) =>
+            new Promise<boolean>((resolve) => {
+              const isSettled = () => provider.status === 'connected' && !provider.hasUnsyncedChanges;
+              if (isSettled()) {
+                resolve(true);
+                return;
+              }
+              const finish = (result: boolean) => {
+                clearTimeout(timer);
+                provider.off('status', check);
+                provider.off('unsyncedChanges', check);
+                resolve(result);
+              };
+              const check = () => {
+                if (isSettled()) finish(true);
+              };
+              const timer = setTimeout(() => finish(false), timeoutMs);
+              provider.on('status', check);
+              provider.on('unsyncedChanges', check);
+            }),
+        }
       : null;
     return () => { if (editorRef) editorRef.current = null; };
-  }, [editor, editorReady, editorRef]);
+  }, [editor, editorReady, editorRef, provider]);
 
   useEffect(() => {
     provider.awareness?.setLocalStateField('user', {
@@ -387,7 +428,11 @@ export function CollaborativeEditor({
       publishStatus(status);
     };
 
+    // A new provider (document or room changed) has not synced yet.
+    hasSyncedRef.current = false;
+
     const handleSynced = ({ state }: { state: boolean }) => {
+      if (state) hasSyncedRef.current = true;
       setIsSynced(state);
       onSyncStateChangeRef.current?.(state);
     };

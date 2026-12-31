@@ -99,6 +99,11 @@ const editorMocks = vi.hoisted(() => ({
   // getJSON() returns null (editor not ready / destroyed).
   noLiveJson: false,
   fallbackTyped: [] as unknown[],
+  // The live document's sync state, as the real handle reads it from the provider.
+  hasSynced: true,
+  hasUnsynced: false,
+  waitForSyncResult: true,
+  waitForSyncCalls: 0,
   // Lets a test drive the collab connection status after mount.
   emitCollabStatus: null as null | ((status: string) => void),
   // Statuses the collab editor reports on mount. The real provider starts
@@ -168,7 +173,17 @@ vi.mock('../CollaborativeEditor', async () => {
     CollaborativeEditor: ({ editorRef, onConnectionStatusChange }: any) => {
       React.useEffect(() => {
         editorMocks.mounts += 1;
-        if (editorRef) editorRef.current = { getJSON: () => (editorMocks.noLiveJson ? null : editorMocks.collabJson) };
+        if (editorRef) {
+          editorRef.current = {
+            getJSON: () => (editorMocks.noLiveJson ? null : editorMocks.collabJson),
+            hasSynced: () => editorMocks.hasSynced,
+            hasUnsyncedChanges: () => editorMocks.hasUnsynced,
+            waitForSync: async () => {
+              editorMocks.waitForSyncCalls += 1;
+              return editorMocks.waitForSyncResult;
+            },
+          };
+        }
         editorMocks.emitCollabStatus = (status) => onConnectionStatusChange?.(status);
         editorMocks.collabMountStatuses.forEach((status) => onConnectionStatusChange?.(status));
       }, []);
@@ -242,6 +257,10 @@ describe('KBArticleEditor', () => {
     editorMocks.fallbackInitial = undefined;
     editorMocks.fallbackTyped = [];
     editorMocks.noLiveJson = false;
+    editorMocks.hasSynced = true;
+    editorMocks.hasUnsynced = false;
+    editorMocks.waitForSyncResult = true;
+    editorMocks.waitForSyncCalls = 0;
     editorMocks.collabJson = { type: 'doc', content: [] };
     editorMocks.collabMountStatuses = ['disconnected', 'connected'];
   });
@@ -584,7 +603,10 @@ describe('KBArticleEditor', () => {
 
       beforeEach(async () => {
         const { getArticle } = await import('../../actions/kbArticleActions');
+        const { getBlockContent } = await import('../../actions/documentBlockContentActions');
         vi.mocked(getArticle).mockResolvedValue({ ...mockArticle, block_data: pageLoad } as any);
+        // A drop reads the stored body as its baseline; don't inherit an earlier test's mock.
+        vi.mocked(getBlockContent).mockReset().mockResolvedValue(null as any);
       });
       afterEach(async () => {
         const { getArticle } = await import('../../actions/kbArticleActions');
@@ -613,6 +635,8 @@ describe('KBArticleEditor', () => {
       it('a real drop followed by Save with no further typing still persists the unsynced collab content', async () => {
         const { updateBlockContent } = await import('../../actions/documentBlockContentActions');
         editorMocks.collabJson = { type: 'doc', content: [...pageLoad.content, collabPara] };
+        // The drop happened with edits the server had not acknowledged.
+        editorMocks.hasUnsynced = true;
 
         render(<KBArticleEditor {...collabProps} />);
         await screen.findByTestId('collab-editor');
@@ -668,6 +692,223 @@ describe('KBArticleEditor', () => {
         expect(screen.queryByTestId('document-editor')).toBeNull();
         act(() => editorMocks.emitCollabStatus!('disconnected'));
         await screen.findByTestId('document-editor');
+      });
+    });
+
+    describe('unsynced, conflicting and reconnecting saves (alga-2026-0003231)', () => {
+      const pageLoad = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'page-load body' }] }] };
+      const storedBody = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'stored' }] }] };
+      const coEditorBody = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'newer, by a co-editor' }] }] };
+      const collabPara = { type: 'paragraph', content: [{ type: 'text', text: 'typed in collab' }] };
+      const fallbackPara = { type: 'paragraph', content: [{ type: 'text', text: 'typed in fallback' }] };
+      const conflictMessage =
+        'A newer version of this article was saved by someone else. Your text is kept in the editor and has not been saved.';
+
+      beforeEach(async () => {
+        const { getArticle } = await import('../../actions/kbArticleActions');
+        const { getBlockContent } = await import('../../actions/documentBlockContentActions');
+        vi.mocked(getArticle).mockResolvedValue({ ...mockArticle, block_data: pageLoad } as any);
+        vi.mocked(getBlockContent).mockReset().mockResolvedValue({ block_data: storedBody } as any);
+      });
+      afterEach(async () => {
+        const { getArticle } = await import('../../actions/kbArticleActions');
+        vi.mocked(getArticle).mockResolvedValue(mockArticle as any);
+      });
+
+      const clickSave = () => fireEvent.click(document.getElementById('kb-editor-save')!);
+
+      it('collab, never synced (refusal): Save writes nothing and does not touch metadata', async () => {
+        const { updateArticle } = await import('../../actions/kbArticleActions');
+        const { updateBlockContent } = await import('../../actions/documentBlockContentActions');
+        const { syncCollabSnapshot } = await import('../../actions/collaborativeEditingActions');
+        editorMocks.hasSynced = false;
+        // The live document is empty and the snapshot is refused: the old
+        // fallback wrote that empty editor JSON over the article.
+        vi.mocked(syncCollabSnapshot).mockResolvedValue({ success: false, message: 'empty' } as any);
+
+        render(<KBArticleEditor {...collabProps} />);
+        await screen.findByTestId('collab-editor');
+        clickSave();
+
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to save article content'));
+        expect(updateBlockContent).not.toHaveBeenCalled();
+        expect(syncCollabSnapshot).not.toHaveBeenCalled();
+        expect(updateArticle).not.toHaveBeenCalled();
+        expect(toast.success).not.toHaveBeenCalled();
+      });
+
+      it('drop before the first sync: the fallback is seeded from the stored body, never the empty live document', async () => {
+        const { updateBlockContent } = await import('../../actions/documentBlockContentActions');
+        editorMocks.hasSynced = false;
+
+        render(<KBArticleEditor {...collabProps} />);
+        await screen.findByTestId('collab-editor');
+        act(() => editorMocks.emitCollabStatus!('disconnected'));
+        await screen.findByTestId('document-editor');
+        expect(editorMocks.fallbackInitial).toEqual(storedBody);
+
+        fireEvent.change(screen.getByDisplayValue('test-article'), { target: { value: 'new-slug' } });
+        clickSave();
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Article saved'));
+        expect(updateBlockContent).not.toHaveBeenCalled();
+      });
+
+      it('drop before the first sync and the stored body cannot be read: no editor is offered and Save writes nothing', async () => {
+        const { updateArticle } = await import('../../actions/kbArticleActions');
+        const { updateBlockContent, getBlockContent } = await import('../../actions/documentBlockContentActions');
+        const { syncCollabSnapshot } = await import('../../actions/collaborativeEditingActions');
+        editorMocks.hasSynced = false;
+        vi.mocked(getBlockContent).mockResolvedValue({ actionError: 'boom' } as any);
+        vi.mocked(syncCollabSnapshot).mockResolvedValue({ success: false, message: 'empty' } as any);
+
+        render(<KBArticleEditor {...collabProps} />);
+        await screen.findByTestId('collab-editor');
+        act(() => editorMocks.emitCollabStatus!('disconnected'));
+        await waitFor(() => expect(toast.error).toHaveBeenCalled());
+        expect(screen.queryByTestId('document-editor')).toBeNull();
+
+        clickSave();
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to save article content'));
+        expect(updateBlockContent).not.toHaveBeenCalled();
+        expect(updateArticle).not.toHaveBeenCalled();
+      });
+
+      it('drop with nothing unsynced, a co-editor saved newer text, then a metadata-only Save: no body write, metadata still saves', async () => {
+        const { updateArticle } = await import('../../actions/kbArticleActions');
+        const { updateBlockContent, getBlockContent } = await import('../../actions/documentBlockContentActions');
+        editorMocks.collabJson = storedBody;
+        editorMocks.hasUnsynced = false;
+
+        render(<KBArticleEditor {...collabProps} />);
+        await screen.findByTestId('collab-editor');
+        act(() => editorMocks.emitCollabStatus!('disconnected'));
+        await screen.findByTestId('document-editor');
+        // A co-editor's autosave lands after the drop.
+        vi.mocked(getBlockContent).mockResolvedValue({ block_data: coEditorBody } as any);
+
+        fireEvent.change(screen.getByDisplayValue('test-article'), { target: { value: 'new-slug' } });
+        clickSave();
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Article saved'));
+        expect(updateBlockContent).not.toHaveBeenCalled();
+        expect(updateArticle).toHaveBeenCalledWith('article-1', { slug: 'new-slug' });
+      });
+
+      describe('drop with unsynced typing', () => {
+        const dropWithUnsynced = async () => {
+          editorMocks.collabJson = { type: 'doc', content: [...storedBody.content, collabPara] };
+          editorMocks.hasUnsynced = true;
+          render(<KBArticleEditor {...collabProps} />);
+          await screen.findByTestId('collab-editor');
+          act(() => editorMocks.emitCollabStatus!('disconnected'));
+          await screen.findByTestId('document-editor');
+        };
+
+        it('unchanged baseline: the typing is stored, and a second Save is not a false conflict', async () => {
+          const { updateBlockContent, getBlockContent } = await import('../../actions/documentBlockContentActions');
+          // The store behaves like a store: a write changes what is read back.
+          vi.mocked(updateBlockContent).mockImplementation(async (_id: string, input: any) => {
+            vi.mocked(getBlockContent).mockResolvedValue({ block_data: JSON.parse(input.block_data) } as any);
+            return { success: true } as any;
+          });
+          await dropWithUnsynced();
+
+          clickSave();
+          await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Article saved'));
+          expect(updateBlockContent).toHaveBeenCalledTimes(1);
+          const written = JSON.parse(vi.mocked(updateBlockContent).mock.calls[0][1].block_data as string);
+          expect(written.content).toEqual([...storedBody.content, collabPara]);
+
+          editorMocks.fallbackTyped = [fallbackPara];
+          editorMocks.fallbackDirty = true;
+          await waitFor(() => expect((document.getElementById('kb-editor-save') as HTMLButtonElement).disabled).toBe(false));
+          clickSave();
+          await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+          expect(toast.error).not.toHaveBeenCalled();
+          expect(updateBlockContent).toHaveBeenCalledTimes(2);
+        });
+
+        it('changed baseline: conflict toast, no write, text kept in the editor, metadata not saved', async () => {
+          const { updateArticle } = await import('../../actions/kbArticleActions');
+          const { updateBlockContent, getBlockContent } = await import('../../actions/documentBlockContentActions');
+          await dropWithUnsynced();
+          const editorEl = screen.getByTestId('document-editor');
+          vi.mocked(getBlockContent).mockResolvedValue({ block_data: coEditorBody } as any);
+
+          fireEvent.change(screen.getByDisplayValue('test-article'), { target: { value: 'new-slug' } });
+          clickSave();
+          await waitFor(() => expect(toast.error).toHaveBeenCalledWith(conflictMessage));
+          expect(updateBlockContent).not.toHaveBeenCalled();
+          expect(updateArticle).not.toHaveBeenCalled();
+          expect(toast.success).not.toHaveBeenCalled();
+          expect(screen.getByTestId('document-editor')).toBe(editorEl);
+          expect(editorMocks.fallbackInitial).toEqual({ type: 'doc', content: [...storedBody.content, collabPara] });
+          expect(screen.getByDisplayValue('new-slug')).toBeInTheDocument();
+
+          // Still marked unsaved: it is still refused, not silently dropped.
+          await waitFor(() => expect((document.getElementById('kb-editor-save') as HTMLButtonElement).disabled).toBe(false));
+          clickSave();
+          await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+          expect(updateBlockContent).not.toHaveBeenCalled();
+        });
+
+        it('baseline could not be fetched: the text is kept but any body write is treated as a conflict', async () => {
+          const { updateBlockContent, getBlockContent } = await import('../../actions/documentBlockContentActions');
+          vi.mocked(getBlockContent).mockResolvedValue({ actionError: 'boom' } as any);
+          await dropWithUnsynced();
+          expect(editorMocks.fallbackInitial).toEqual({ type: 'doc', content: [...storedBody.content, collabPara] });
+
+          vi.mocked(getBlockContent).mockResolvedValue({ block_data: storedBody } as any);
+          clickSave();
+          await waitFor(() => expect(toast.error).toHaveBeenCalledWith(conflictMessage));
+          expect(updateBlockContent).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('Save while reconnecting', () => {
+        it('waitForSync resolving false: error toast, no "Article saved", no snapshot, no metadata', async () => {
+          const { updateArticle } = await import('../../actions/kbArticleActions');
+          const { syncCollabSnapshot } = await import('../../actions/collaborativeEditingActions');
+          editorMocks.waitForSyncResult = false;
+
+          render(<KBArticleEditor {...collabProps} />);
+          await screen.findByTestId('collab-editor');
+          act(() => editorMocks.emitCollabStatus!('reconnecting'));
+          fireEvent.change(screen.getByDisplayValue('test-article'), { target: { value: 'new-slug' } });
+          clickSave();
+
+          await waitFor(() =>
+            expect(toast.error).toHaveBeenCalledWith(
+              'Your latest changes are not saved yet. Try again once the connection is restored.'
+            )
+          );
+          expect(editorMocks.waitForSyncCalls).toBe(1);
+          expect(toast.success).not.toHaveBeenCalled();
+          expect(syncCollabSnapshot).not.toHaveBeenCalled();
+          expect(updateArticle).not.toHaveBeenCalled();
+        });
+
+        it('waitForSync resolving true: the snapshot and metadata are saved', async () => {
+          const { updateArticle } = await import('../../actions/kbArticleActions');
+          const { syncCollabSnapshot } = await import('../../actions/collaborativeEditingActions');
+          editorMocks.hasUnsynced = true;
+
+          render(<KBArticleEditor {...collabProps} />);
+          await screen.findByTestId('collab-editor');
+          clickSave();
+
+          await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Article saved'));
+          expect(editorMocks.waitForSyncCalls).toBe(1);
+          expect(syncCollabSnapshot).toHaveBeenCalledTimes(1);
+          expect(updateArticle).toHaveBeenCalledTimes(1);
+        });
+
+        it('connected with nothing unsynced does not wait', async () => {
+          render(<KBArticleEditor {...collabProps} />);
+          await screen.findByTestId('collab-editor');
+          clickSave();
+          await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Article saved'));
+          expect(editorMocks.waitForSyncCalls).toBe(0);
+        });
       });
     });
 

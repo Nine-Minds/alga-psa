@@ -156,7 +156,9 @@
       "deleteSuccess": "Artikeln har raderats permanent",
       "snapshotSyncFailed": "Synkroniseringen av ögonblicksbilden misslyckades",
       "contentSaveSuccess": "Artikelns innehåll har sparats",
-      "contentSaveError": "Det gick inte att spara artikelns innehåll"
+      "contentSaveError": "Det gick inte att spara artikelns innehåll",
+      "contentConflict": "Någon annan har sparat en nyare version av den här artikeln. Din text finns kvar i redigeraren och har inte sparats.",
+      "contentNotSyncedYet": "Dina senaste ändringar är inte sparade än. Försök igen när anslutningen har återställts."
     },
     "dialogs": {
       "delete": {
