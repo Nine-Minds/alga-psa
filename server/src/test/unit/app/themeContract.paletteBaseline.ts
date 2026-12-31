@@ -469,7 +469,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/projects/src/components/TaskComment.tsx', 9],
   ['packages/projects/src/components/TaskCommentThread.tsx', 11],
   ['packages/projects/src/components/TaskDependencies.tsx', 16],
-  ['packages/projects/src/components/TaskDocumentsSimple.tsx', 11],
+  ['packages/projects/src/components/TaskDocumentsSimple.tsx', 8],
   ['packages/projects/src/components/TaskForm.tsx', 27],
   ['packages/projects/src/components/TaskListView.tsx', 21],
   ['packages/projects/src/components/TaskStatusSelect.tsx', 5],
