@@ -6028,13 +6028,19 @@
       "empty": "Inga anslutna klienter.",
       "meta": "{{host}} · ansluten {{date}}",
       "disconnect": "Koppla från",
+      "serverUrl": {
+        "label": "MCP-serveradress",
+        "help": "Lägg till den här adressen i din AI-app för att ansluta den.",
+        "copied": "Adressen har kopierats",
+        "copyFailed": "Det gick inte att kopiera adressen."
+      },
       "errors": {
         "load": "Det gick inte att läsa in anslutningar.",
         "disconnect": "Det gick inte att koppla från."
       },
       "dialog": {
         "title": "Koppla från klient",
-        "message": "Koppla från ”{{name}}”? Den förlorar åtkomsten omedelbart och måste godkännas på nytt för att ansluta igen.",
+        "message": "Koppla från ”{{name}}”? Åtkomsten återkallas omedelbart och klientens händelseprenumerationer tas bort. Du måste godkänna klienten på nytt för att ansluta igen.",
         "confirm": "Koppla från",
         "cancel": "Avbryt"
       }
