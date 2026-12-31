@@ -12,14 +12,22 @@ import {
   submitPortalServiceRequest,
   resolveSubmissionVisibility,
   collectSubmissionValidationIssues,
-  toPortalFormView,
+  resolveLookupOptionsForFields,
+  type LookupOption,
+  toPortalFormViewWithEquipment,
+  applyEquipmentFlagToDetail,
   ServiceRequestSubmissionValidationError,
   type ServiceRequestPortalFormView,
 } from '../../../../lib/service-requests';
 import type { FormFieldIssue } from '../../../../lib/service-requests/formValidation';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getFieldElementKind } from '@alga-psa/ui/form-fields';
-import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from './clientSubmissionKey';
+import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from '../../../../components/service-requests/clientSubmissionKey';
+
+export type RequestServicePortalFormWithLookups = ServiceRequestPortalFormView & {
+  /** Server-resolved options for each lookup field, keyed by field key; `{}` when the form has none. */
+  lookupOptions: Record<string, LookupOption[]>;
+};
 
 function buildRequestServiceDefinitionRedirectUrl(
   definitionId: string,
@@ -64,6 +72,7 @@ function buildRequestServiceCatalogRedirectUrl(
  * first with the same wording; this path is what a bypassed or stale form falls back to, and it
  * must not answer a client user in English.
  */
+// LEVERAGE: pattern service-request-issue-message — same rendering as lib/service-requests/submissionIssueMessages.ts (this 'use server' file cannot export it); import that one here.
 async function describeSubmissionIssuesForRequester(
   issues: ReadonlyArray<FormFieldIssue>
 ): Promise<string> {
@@ -91,6 +100,7 @@ function requestServiceSubmitErrorMessage(error: unknown): string {
     return 'This request form is no longer available.';
   }
 
+  // Includes lookup refusals ("Invalid selection for "<field label>""), which name the field.
   if (error.message.startsWith('Submission validation failed:')) {
     return `Please fix the form: ${error.message.replace('Submission validation failed:', '').trim()}`;
   }
@@ -106,11 +116,17 @@ function requestServiceSubmitErrorMessage(error: unknown): string {
   return 'Unable to submit request. Please review the form and try again.';
 }
 
+/**
+ * The portal form for one definition the requester can see, plus the options for its lookup fields.
+ * Lookup options ride on this action on purpose: there is no general "list contacts" action, scope is
+ * derived from the session's client (never a parameter), and a definition that is not visible yields
+ * nothing at all. Forms without lookup fields get an empty map and no extra query.
+ */
 export const getRequestServiceDefinitionDetailAction = withAuth(async (
   currentUser: IUserWithRoles,
   { tenant }: AuthContext,
   definitionId: string
-): Promise<ServiceRequestPortalFormView | null> => {
+): Promise<RequestServicePortalFormWithLookups | null> => {
   if (!isClientUserType(currentUser.user_type)) {
     return null;
   }
@@ -118,17 +134,23 @@ export const getRequestServiceDefinitionDetailAction = withAuth(async (
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
     const clientId = await getAuthenticatedClientId(trx, currentUser.user_id, tenant);
+    const requester = { clientId, contactId: currentUser.contact_id ?? null };
     const detail = await getVisiblePublishedServiceRequestDefinitionDetail(
       trx,
-      {
-        tenant,
-        requesterUserId: currentUser.user_id,
-        clientId,
-        contactId: currentUser.contact_id ?? null,
-      },
+      { tenant, requesterUserId: currentUser.user_id, ...requester },
       definitionId
     );
-    return detail ? toPortalFormView(detail) : null;
+    if (!detail) {
+      return null;
+    }
+    const lookupOptions = await resolveLookupOptionsForFields(
+      trx,
+      tenant,
+      (detail.formSchema as { fields?: unknown } | null)?.fields,
+      requester
+    );
+    // S41: carries the requester's client's requestable equipment when the form has an Equipment field.
+    return { ...(await toPortalFormViewWithEquipment(trx, tenant, clientId, detail)), lookupOptions };
   });
 });
 
@@ -171,7 +193,7 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
   const { knex } = await createTenantKnex();
   const outcome = await withTransaction(knex, async (trx) => {
     const clientId = await getAuthenticatedClientId(trx, currentUser.user_id, tenant);
-    const detail = await getVisiblePublishedServiceRequestDefinitionDetail(
+    const loadedDetail = await getVisiblePublishedServiceRequestDefinitionDetail(
       trx,
       {
         tenant,
@@ -182,12 +204,14 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
       definitionId
     );
 
-    if (!detail) {
+    if (!loadedDetail) {
       return {
         status: 'error' as const,
         message: 'not_visible',
       };
     }
+    // With `asset-checkout` off a published Equipment field is not part of the form (S41).
+    const detail = await applyEquipmentFlagToDetail(tenant, loadedDetail);
 
     const fields = Array.isArray((detail.formSchema as any)?.fields)
       ? ((detail.formSchema as any).fields as any[])
@@ -299,6 +323,8 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
         tenant,
         definitionId,
         requesterUserId: currentUser.user_id,
+        // The requester filed this themselves: no separate submitter.
+        submittedByUserId: null,
         clientId,
         contactId: currentUser.contact_id ?? null,
         payload,

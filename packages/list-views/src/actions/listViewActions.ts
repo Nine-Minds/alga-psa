@@ -2,7 +2,7 @@
 
 import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
-import { withAuth, hasPermission } from '@alga-psa/auth';
+import { withAuth, hasPermission, checkMultiplePermissions } from '@alga-psa/auth';
 import logger from '@alga-psa/core/logger';
 import {
   actionError,
@@ -139,6 +139,25 @@ async function canReadList(user: IUser, definition: ListViewDefinition, trx: Kne
   return hasPermission(user, definition.readPermission.resource, definition.readPermission.action, trx);
 }
 
+/**
+ * canReadList plus loadCapabilities from one role/permission read instead of three. The
+ * checks are identical; a transaction serializes its queries, so three reads cost three round trips.
+ */
+async function loadListAccess(
+  user: IUser,
+  definition: ListViewDefinition,
+  trx: Knex.Transaction,
+): Promise<{ canRead: false } | { canRead: true; caps: Capabilities }> {
+  if (user.user_type !== 'internal') return { canRead: false };
+  const [read, share, manage] = await checkMultiplePermissions(user, [
+    { resource: definition.readPermission.resource, action: definition.readPermission.action },
+    { resource: 'list_view', action: 'share' },
+    { resource: 'list_view', action: 'manage' },
+  ], trx);
+  if (!read.granted) return { canRead: false };
+  return { canRead: true, caps: { canShare: share.granted, canManage: manage.granted } };
+}
+
 /** Resolves the lookups a stale document's migration needs; nothing is queried for current rows. */
 async function loadMigrationContext(
   trx: Knex.Transaction,
@@ -218,11 +237,11 @@ export const listListViews = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
-    if (!(await canReadList(user, definition, trx))) return cannotReadList();
+    const access = await loadListAccess(user, definition, trx);
+    if (!access.canRead) return cannotReadList();
+    const { caps } = access;
 
-    const caps = await loadCapabilities(user, trx);
-    const rows = await ListViewModel.listVisible(trx, tenant, definition.listKey, user.user_id);
-    const storedDefault = await ListViewModel.getDefaultViewId(trx, tenant, user.user_id, definition.listKey);
+    const { rows, storedDefault } = await ListViewModel.listVisibleWithDefault(trx, tenant, definition.listKey, user.user_id);
     // A default that has since become invisible (deleted, or made private by
     // someone else) simply stops being a default.
     const defaultViewId = storedDefault && rows.some((row) => row.view_id === storedDefault) ? storedDefault : null;

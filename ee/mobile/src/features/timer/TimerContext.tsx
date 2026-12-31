@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { createApiClient, type ApiClient } from "../../api";
+import { createApiClient, type ApiClient, type ApiError } from "../../api";
 import {
   discardStopwatch,
   getActiveStopwatch,
@@ -86,6 +86,28 @@ export function useTimerElapsedMs(): number | null {
 
   if (!session || (session.status !== "running" && session.status !== "paused")) return null;
   return activeMs(session.segments, Date.now() + offsetMs);
+}
+
+// Server stopwatch reasons (body.error.details.reason) with a clearer message than the generic one.
+const START_ERROR_KEYS: Record<string, string> = {
+  "msp/time-entry:errors.stopwatch.boardDisabled": "timer.errors.boardDisabled",
+  "msp/time-entry:errors.stopwatch.workItemNotFound": "timer.errors.workItemNotFound",
+};
+
+function errorReason(body: unknown): string | null {
+  const reason = (body as { error?: { details?: { reason?: unknown } } } | null)?.error?.details?.reason;
+  return typeof reason === "string" ? reason : null;
+}
+
+/** A 409 is also how the server refuses a disabled board; only this one means "a timer is already open". */
+function isOpenSessionConflict(body: unknown): boolean {
+  return getOpenSessionFromConflict(body) !== null || errorReason(body) === "open_session_exists";
+}
+
+export function startErrorKey(error: ApiError): string {
+  if (error.kind === "network" || error.kind === "timeout") return "timer.errors.offline";
+  const reason = "body" in error ? errorReason(error.body) : null;
+  return (reason && START_ERROR_KEYS[reason]) || "timer.errors.start";
 }
 
 function snapshotOf(session: StopwatchSession, offsetMs: number): RunningTimerSnapshot {
@@ -207,7 +229,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         if (!result.ok) {
           if (result.error.kind === "permission") {
             showToast({ message: t("timer.errors.permission"), tone: "error" });
-          } else if (result.error.kind === "http" && result.error.status === 409) {
+          } else if (result.error.kind === "http" && result.error.status === 409 && isOpenSessionConflict(result.error.body)) {
             // One open session per user: show the one that is blocking the start.
             const open = getOpenSessionFromConflict(result.error.body);
             if (open) {
@@ -218,7 +240,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
             }
             showToast({ message: t("timer.errors.alreadyOpen"), tone: "error" });
           } else {
-            showToast({ message: t("timer.errors.start"), tone: "error" });
+            showToast({ message: t(startErrorKey(result.error)), tone: "error" });
             await refresh();
           }
           return false;

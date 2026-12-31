@@ -1,6 +1,6 @@
 import logger from '@alga-psa/core/logger';
 import { EmailProviderError } from '@alga-psa/types';
-import type { RedisClientGetter, RedisClientLike } from '@alga-psa/email';
+import { reviveQueuedAttachmentParams, type RedisClientGetter, type RedisClientLike } from '@alga-psa/email';
 import { sendEventEmail, type SendEmailParams } from './sendEventEmail';
 
 interface EventEmailRetryEntry {
@@ -174,7 +174,10 @@ export class EventEmailRetryQueue {
 
       let entry: EventEmailRetryEntry;
       try {
-        entry = JSON.parse(raw) as EventEmailRetryEntry;
+        const parsed = JSON.parse(raw) as EventEmailRetryEntry;
+        // JSON.parse leaves attachment Buffers as `{type:'Buffer',data}`; restore them so an
+        // inline image survives the retry instead of breaking or corrupting the message.
+        entry = { ...parsed, params: reviveQueuedAttachmentParams(parsed.params) };
       } catch (error) {
         logger.warn('[EventEmailRetryQueue] Skipping malformed retry entry', {
           id,

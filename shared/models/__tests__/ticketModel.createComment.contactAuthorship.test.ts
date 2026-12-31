@@ -86,6 +86,7 @@ function createTrxHarness(options?: {
   return {
     trx,
     insertedComments,
+    threadInserts,
     ticketUpdates,
   };
 }
@@ -221,4 +222,44 @@ describe('TicketModel.createComment contact authorship', () => {
 
     expect(ticketUpdates).toHaveLength(0);
   });
+
+  it('an imported contact comment never mutates response_state, with or without a source date', async () => {
+    // Silence belongs to the import, not to the date it managed to keep: an
+    // importer whose source carries no comment dates — or whose date the model
+    // refused — must not flip the ticket to awaiting-response or publish
+    // TICKET_RESPONSE_STATE_CHANGED for historical traffic.
+    for (const historical of [undefined, { created_at: '2024-02-10T15:04:05.000Z' }]) {
+      const { trx, ticketUpdates } = createTrxHarness();
+
+      await TicketModel.createComment(
+        {
+          ticket_id: ticketId,
+          content: 'Imported client reply',
+          author_type: 'contact',
+          contact_id: contactId,
+          is_internal: false,
+          imported: true,
+          ...(historical ? { historical } : {}),
+        },
+        tenant,
+        trx
+      );
+
+      expect(ticketUpdates).toHaveLength(0);
+    }
+  });
+  it('persists distinct microsecond history on comments and threads without response-state changes', async () => {
+    const { trx, insertedComments, threadInserts, ticketUpdates } = createTrxHarness();
+    const dates = ['2024-02-10T15:04:05.123100Z', '2024-02-10T15:04:05.123900Z'];
+    for (const created_at of dates) {
+      const result = await TicketModel.createComment({ ticket_id: ticketId, content: 'History',
+        author_type: 'contact', contact_id: contactId, imported: true, historical: { created_at } }, tenant, trx);
+      expect(result.created_at).toBe(created_at);
+    }
+    expect(insertedComments.map(comment => comment.created_at)).toEqual(dates);
+    expect(threadInserts.map(thread => thread.created_at)).toEqual(dates);
+    expect(threadInserts.map(thread => thread.last_activity_at)).toEqual(dates);
+    expect(ticketUpdates).toEqual([]);
+  });
+
 });

@@ -50,6 +50,14 @@ describe('client portal feature settings actions', () => {
 
     await expect(getClientPortalFeatureSettings()).resolves.toEqual({
       appointmentsEnabled: true,
+      invitationValidityDays: 7,
+      reportsEnabled: true,
+      warrantyReportEnabled: true,
+      auditReportEnabled: true,
+      // The portal service summary is opt-in; its section switches default on.
+      serviceSummaryEnabled: false,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
     });
   });
 
@@ -66,6 +74,13 @@ describe('client portal feature settings actions', () => {
       appointmentsEnabled: false,
     })).resolves.toEqual({
       appointmentsEnabled: false,
+      invitationValidityDays: 7,
+      reportsEnabled: true,
+      warrantyReportEnabled: true,
+      auditReportEnabled: true,
+      serviceSummaryEnabled: false,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
     });
 
     expect(storedSettings).toEqual({
@@ -76,6 +91,82 @@ describe('client portal feature settings actions', () => {
       },
     });
     expect(mergeMock).toHaveBeenCalledOnce();
+  });
+
+  it('stores the invitation validity clamped to the allowed range', async () => {
+    const { updateClientPortalFeatureSettings } = await import(
+      './clientPortalFeatureSettingsActions'
+    );
+
+    await expect(updateClientPortalFeatureSettings({
+      invitationValidityDays: 14,
+    })).resolves.toEqual({
+      appointmentsEnabled: true,
+      invitationValidityDays: 14,
+      reportsEnabled: true,
+      warrantyReportEnabled: true,
+      auditReportEnabled: true,
+      serviceSummaryEnabled: false,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
+    });
+    expect(storedSettings).toEqual({ clientPortal: { invitationValidityDays: 14 } });
+
+    await expect(updateClientPortalFeatureSettings({
+      invitationValidityDays: 400,
+    })).resolves.toEqual({
+      appointmentsEnabled: true,
+      invitationValidityDays: 30,
+      reportsEnabled: true,
+      warrantyReportEnabled: true,
+      auditReportEnabled: true,
+      serviceSummaryEnabled: false,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
+    });
+    expect(storedSettings).toEqual({ clientPortal: { invitationValidityDays: 30 } });
+  });
+
+  it.each([
+    'reportsEnabled',
+    'warrantyReportEnabled',
+    'auditReportEnabled',
+    'serviceSummaryEnabled',
+  ] as const)('stores %s without moving any other report switch', async (key) => {
+    const { getClientPortalFeatureSettings, updateClientPortalFeatureSettings } = await import(
+      './clientPortalFeatureSettingsActions'
+    );
+    const before = await getClientPortalFeatureSettings();
+    const next = !before[key];
+
+    await expect(updateClientPortalFeatureSettings({ [key]: next }))
+      .resolves.toEqual({ ...before, [key]: next });
+    expect(storedSettings).toEqual({ clientPortal: { [key]: next } });
+  });
+
+  it('refuses a client portal admin, who holds settings:update by default', async () => {
+    // The portal report switches are the MSP's decision: a client:Admin must
+    // not be able to turn the report, or a section the MSP suppressed, back on.
+    currentUser = {
+      user_id: 'portal-admin-1',
+      user_type: 'client',
+      tenant: 'tenant-1',
+      contact_id: 'contact-1',
+    };
+    const { updateClientPortalFeatureSettings } = await import(
+      './clientPortalFeatureSettingsActions'
+    );
+
+    await expect(updateClientPortalFeatureSettings({
+      serviceSummaryEnabled: true,
+      serviceSummarySlaEnabled: true,
+      serviceSummaryHoursEnabled: true,
+    })).resolves.toEqual({
+      permissionError: 'Permission denied: client portal settings are managed by the MSP',
+      messageKey: 'client-portal:errors.access.settingsUpdate',
+    });
+    expect(mergeMock).not.toHaveBeenCalled();
+    expect(storedSettings).toEqual({});
   });
 
   it('requires settings:update permission', async () => {

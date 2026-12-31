@@ -1,47 +1,76 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import yaml from 'js-yaml';
 
-// The "Install Playwright system dependencies" step retries a bounded
-// `apt-get` so a stalled mirror self-heals, and carries a `timeout-minutes`
-// ceiling so it can never consume the whole job budget. Those two numbers are
-// written in different places and drifted apart: 3 attempts of 240s plus the
-// pauses between them came to 740s under a 720s ceiling, so the action killed
-// the step mid-attempt and the loop could never report its own failure. Both
-// browser editions then produced no runner.json and every downstream readiness
-// verdict failed. Keep the loop strictly inside the ceiling.
-const step = () => {
+// Exercise the real preparation script without invoking a package manager,
+// touching system locks, launching a browser or waiting for any deadline.
+function prepare(t, failures, launch = 0, policy = 0) {
+  const dir = mkdtempSync(join(tmpdir(), 'prepare-browser-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const fake = (name, body) => writeFileSync(join(dir, name), '#!/bin/bash\n' + body, { mode: 0o755 });
+  symlinkSync('/bin/bash', join(dir, 'bash'));
+  fake('sudo', 'exit 0');
+  fake('sleep', 'echo "pause $1" >> events');
+  fake('timeout', `
+    if [[ "$1" == --kill-after=* ]]; then shift; fi
+    echo "$2 $1" >> events
+    shift
+    exec "$@"
+  `);
+  fake('npx', `
+    [[ "$*" == "playwright install-deps chromium" ]] || exit 91
+    read -r count < attempts
+    echo "$((count+1))" > attempts
+    if ((count < FAILURES)); then exit 124; fi
+  `);
+  fake('node', 'exit "$LAUNCH"');
+  fake('xvfb-run', '[[ "$*" == "--auto-servernum npm run test:harness" ]] || exit 92; exit "$POLICY"');
+  writeFileSync(join(dir, 'attempts'), '0\n');
+  const output = join(dir, 'output');
+  writeFileSync(output, '');
+  const result = spawnSync('/bin/bash', [resolve('scripts/prepare-ci-browser.sh')], {
+    cwd: dir, encoding: 'utf8', timeout: 5000,
+    env: { PATH: dir, FAILURES: String(failures), LAUNCH: String(launch), POLICY: String(policy), GITHUB_OUTPUT: output },
+  });
+  assert.ifError(result.error);
+  const events = readFileSync(join(dir, 'events'), 'utf8').trim().split('\n');
+  const times = name => events.filter(row => row.startsWith(name + ' ')).map(row => Number(row.split(' ')[1]));
+  return { times, status: result.status, output: readFileSync(output, 'utf8') };
+}
+
+test('even a stalled mirror exhausts its retries before the hard ceiling', t => {
+  const { times, status, output } = prepare(t, 100);
+  assert.equal(status, 124);
+  assert.equal(output, '');
+  const [ceiling] = times('bash');
+  assert.ok(times('npx').length > 1);
+  assert.equal(times('pause').length, times('npx').length - 1);
+  const budget = [...times('npx'), ...times('pause')].reduce((a, b) => a + b, 0);
   const workflow = yaml.load(readFileSync('.github/workflows/e2e-fresh-install-tests.yaml', 'utf8'));
-  const job = workflow.jobs['production-browser'];
-  const found = job.steps.find(step => step.id === 'browser_system');
-  assert.ok(found, 'the production browser job still installs Playwright system dependencies');
-  return found;
-};
-
-test('the apt retry loop fits inside the step ceiling with headroom to report its own failure', () => {
-  const { run } = step();
-  const attempts = Number(run.match(/^\s*max_attempts=(\d+)$/m)[1]);
-  const perAttempt = Number(run.match(/^\s*until timeout (\d+) npx playwright install-deps/m)[1]);
-  const pause = Number(run.match(/^\s*sleep (\d+)$/m)[1]);
-  const ceiling = step()['timeout-minutes'] * 60;
-
-  const budget = attempts * perAttempt + (attempts - 1) * pause;
-  assert.ok(attempts > 1, 'a single attempt is not a retry');
-  assert.ok(
-    budget < ceiling,
-    `retry budget ${budget}s must stay under the ${ceiling}s ceiling so the loop, not the action, reports the failure`,
-  );
+  assert.ok(budget < ceiling);
+  assert.ok(ceiling < workflow.jobs['production-browser']['timeout-minutes'] * 30);
+  assert.deepEqual(times('node'), []);
+  assert.deepEqual(times('xvfb-run'), []);
 });
 
-test('the step keeps a hard ceiling well inside the job budget', () => {
-  const workflow = yaml.load(readFileSync('.github/workflows/e2e-fresh-install-tests.yaml', 'utf8'));
-  const job = workflow.jobs['production-browser'];
-  const ceiling = job.steps.find(step => step.id === 'browser_system')['timeout-minutes'];
+test('the last retry can recover and run both bounded browser checks', t => {
+  const { times, status, output } = prepare(t, 3);
+  assert.equal(status, 0);
+  assert.equal(output, 'browser_ready=true\n');
+  assert.deepEqual(times('node'), [120]);
+  assert.deepEqual(times('xvfb-run'), [420]);
+});
 
-  assert.ok(ceiling, 'the step keeps an explicit timeout-minutes ceiling');
-  assert.ok(
-    ceiling < job['timeout-minutes'] / 2,
-    `installing browser dependencies must not be able to claim half of the job's ${job['timeout-minutes']}-minute budget`,
-  );
+test('failed launch blocks journeys, failed diagnostics leave launch evidence intact', t => {
+  const failed = prepare(t, 0, 8);
+  assert.equal(failed.status, 8);
+  assert.equal(failed.output, '');
+  assert.deepEqual(failed.times('xvfb-run'), []);
+  const diagnostics = prepare(t, 0, 0, 9);
+  assert.equal(diagnostics.status, 9);
+  assert.equal(diagnostics.output, 'browser_ready=true\n');
 });

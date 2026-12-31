@@ -3,6 +3,7 @@
 import React from 'react';
 import type { PredicateGroup, PredicateNode, PredicateOperator } from '@alga-psa/predicates';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -122,8 +123,22 @@ export default function RmmAlertPredicateEditor({ value, fields, onChange, disab
       </div>;
     })}
     <div className="flex gap-2">
-      <Button id={`rmm-predicate-add-${path.join('-') || 'root'}`} type="button" variant="outline" onClick={()=>appendClause(path)} disabled={disabled}>{t('integrations.rmm.alertAutomation.predicate.add','Add condition')}</Button>
-      <Button id={`rmm-predicate-add-group-${path.join('-') || 'root'}`} type="button" variant="outline" onClick={()=>appendGroup(path)} disabled={disabled}>{t('integrations.rmm.alertAutomation.predicate.addGroup','Add group')}</Button>
+      <CreateButton
+        id={`rmm-predicate-add-${path.join('-') || 'root'}`}
+        type="button"
+        variant="outline"
+        onClick={()=>appendClause(path)}
+        disabled={disabled}
+        label={t('integrations.rmm.alertAutomation.predicate.add','Add condition')}
+      />
+      <CreateButton
+        id={`rmm-predicate-add-group-${path.join('-') || 'root'}`}
+        type="button"
+        variant="outline"
+        onClick={()=>appendGroup(path)}
+        disabled={disabled}
+        label={t('integrations.rmm.alertAutomation.predicate.addGroup','Add group')}
+      />
     </div>
   </fieldset>;
 

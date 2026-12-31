@@ -6,15 +6,16 @@
 import { Knex } from 'knex';
 import { BaseService, ListResult, ServiceContext, withTransaction, tenantDb, runWithTenant } from '@alga-psa/db';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { assertRecordCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { getContactAvatarUrl } from '@alga-psa/formatting/avatarUtils';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { deleteEntityImage, uploadEntityImage } from '@alga-psa/storage';
 import { ContactModel, deleteContactCascade } from '@alga-psa/shared/models/contactModel';
+import { createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
+import { listGroupsForContacts, type ContactGroupSummary } from '@alga-psa/shared/models/contactGroupMembership';
 import { getContactLocationsForContacts } from '@alga-psa/shared/models/contactLocation';
 import {
   CONTACT_LOCATION_CLIENT_MISMATCH,
@@ -26,7 +27,6 @@ import { IContact } from 'server/src/interfaces/contact.interfaces';
 import { publishNonCatalogWorkflowEvent, publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import {
   buildContactArchivedPayload,
-  buildContactCreatedPayload,
   buildContactUpdatedPayload,
 } from '@alga-psa/workflow-streams';
 import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
@@ -62,6 +62,20 @@ async function attachLocations<T extends IContact>(
   return contacts.map((contact) => ({
     ...contact,
     locations: byContact.get(contact.contact_name_id) ?? [],
+  }));
+}
+
+/** The links every contact response carries: `locations`, and `contact_groups` in one more batched read. */
+async function attachLinks<T extends IContact>(
+  conn: Knex,
+  tenant: string,
+  contacts: T[],
+): Promise<Array<T & { contact_groups: ContactGroupSummary[] }>> {
+  const withLocations = await attachLocations(conn, tenant, contacts);
+  const byContact = await listGroupsForContacts(conn, tenant, contacts);
+  return withLocations.map((contact) => ({
+    ...contact,
+    contact_groups: byContact.get(contact.contact_name_id) ?? [],
   }));
 }
 
@@ -133,6 +147,11 @@ function throwContactModelApiError(error: unknown): never {
     throw new ValidationError('Validation failed', [
       { path: ['locations'], message: error.message, code: CONTACT_LOCATION_CLIENT_MISMATCH },
     ]);
+  }
+
+  // The generic duplicate-email result maps like EMAIL_EXISTS (409), by its stable code rather than its text.
+  if (isContactEmailInUseError(error)) {
+    throw new ConflictError(error.message.replace(/^EMAIL_EXISTS:\s*/, ''));
   }
 
   const message = error.message;
@@ -257,7 +276,7 @@ export class ContactService extends BaseService<IContact> {
     ]);
 
     return {
-      data: (await attachLocations(knex, context.tenant, contactsWithAvatars as IContact[])).map((contact) => ({
+      data: (await attachLinks(knex, context.tenant, contactsWithAvatars as IContact[])).map((contact) => ({
         ...contact,
         display_tags: displayTags.get(displayTagKey('contact', contact.contact_name_id)) ?? [],
       })),
@@ -304,8 +323,8 @@ export class ContactService extends BaseService<IContact> {
       }
 
       const [hydrated] = await ContactModel.hydrateContactsWithPhoneNumbers([baseContact as any], context.tenant, trx);
-      const [withLocations] = await attachLocations(trx, context.tenant, [hydrated as IContact]);
-      return withLocations;
+      const [withLinks] = await attachLinks(trx, context.tenant, [hydrated as IContact]);
+      return withLinks;
     });
 
     if (!contact) {
@@ -331,15 +350,13 @@ export class ContactService extends BaseService<IContact> {
     const { knex } = await this.getKnex();
 
     const contact = await withTransaction(knex, async (trx) => {
-      // Same create gate as the contact actions: the candidate contact's client must be in the caller's scope.
-      await assertRecordCreateAllowed(trx, {
+      // The one contact create command: RBAC, record-create authorization on the candidate's client, the
+      // scope-projected duplicate check, the insert and the after-commit `contact.created` event. API-key
+      // contexts carry the loaded internal user, so `user_id` and `user_type` are always present.
+      const created = await createContactAs(trx, {
         tenant: context.tenant,
-        user: subjectFromServiceContext(context),
-        resourceType: 'contact',
-        record: { clientId: data.client_id ?? null },
-      }, 'contact');
-      const created = await ContactModel.createContact(
-        {
+        actor: subjectFromServiceContext(context),
+        input: {
           full_name: data.full_name ?? '',
           client_id: data.client_id ?? undefined,
           manager_contact_id: data.manager_contact_id ?? undefined,
@@ -354,9 +371,7 @@ export class ContactService extends BaseService<IContact> {
           is_inactive: data.is_inactive ?? false,
           work_arrangement: (data as { work_arrangement?: ContactWorkArrangement | null }).work_arrangement ?? undefined,
         },
-        context.tenant,
-        trx
-      );
+      });
 
       // Same transaction as the contact, so a cross-client location rolls the contact back too.
       const locations = (data as { locations?: ContactLocationInput[] }).locations;
@@ -372,39 +387,15 @@ export class ContactService extends BaseService<IContact> {
 
       const hydrated = await ContactModel.getContactById(created.contact_name_id, context.tenant, trx);
       if (!hydrated) return hydrated;
-      const [withLocations] = await attachLocations(trx, context.tenant, [hydrated]);
-      return withLocations;
+      const [withLinks] = await attachLinks(trx, context.tenant, [hydrated]);
+      return withLinks;
     }).catch(throwContactModelApiError);
 
     if (!contact) {
       throw new NotFoundError('Contact not found');
     }
 
-    const clientId = contact.client_id;
-    // Client-less contacts emit too: the webhook layer carries client_id only when present.
-    const occurredAt = contact.created_at ?? new Date().toISOString();
-    const actor = maybeUserActorFromContext(context);
-    await publishWorkflowEvent({
-      eventType: 'CONTACT_CREATED',
-      payload: buildContactCreatedPayload({
-        contactId: contact.contact_name_id,
-        clientId,
-        fullName: contact.full_name,
-        email: contact.email || undefined,
-        primaryEmailCanonicalType: contact.primary_email_canonical_type ?? null,
-        primaryEmailCustomTypeId: contact.primary_email_custom_type_id ?? null,
-        primaryEmailType: contact.primary_email_type ?? null,
-        additionalEmailAddresses: contact.additional_email_addresses ?? [],
-        phoneNumbers: contact.phone_numbers,
-        defaultPhoneNumber: contact.default_phone_number || undefined,
-        defaultPhoneType: contact.default_phone_type || undefined,
-        createdByUserId: typeof context.userId === 'string' ? context.userId : undefined,
-        createdAt: occurredAt,
-      }),
-      ctx: { tenantId: context.tenant, occurredAt, actor },
-      idempotencyKey: `contact_created:${contact.contact_name_id}`,
-    });
-
+    // `contact.created` is queued by the create command and publishes after this transaction commits.
     return contact;
   }
 
@@ -450,14 +441,17 @@ export class ContactService extends BaseService<IContact> {
 
       // ContactModel already dropped the links when the client changed; an explicit `locations`
       // then writes the new set, and an omitted one leaves whatever survived.
-      const updated = await ContactModel.updateContact(id, data, context.tenant, trx);
+      const updated = await ContactModel.updateContact(id, data, context.tenant, trx, {
+        actorUserId: typeof context.userId === 'string' ? context.userId : undefined,
+        source: 'rest_api',
+      });
       const locations = (data as { locations?: ContactLocationInput[] }).locations;
       if (locations !== undefined) {
         await replaceContactLocations(trx, context.tenant, id, locations, {
           createdBy: typeof context.userId === 'string' ? context.userId : null,
         });
       }
-      const [after] = await attachLocations(trx, context.tenant, [updated]);
+      const [after] = await attachLinks(trx, context.tenant, [updated]);
 
       if (data.tags) {
         await this.handleTags(id, data.tags, context, trx);
@@ -530,7 +524,7 @@ export class ContactService extends BaseService<IContact> {
         .orderBy('c.full_name', 'asc');
 
       const hydrated = await ContactModel.hydrateContactsWithPhoneNumbers(rows as any[], context.tenant, trx);
-      return attachLocations(trx, context.tenant, hydrated as IContact[]);
+      return attachLinks(trx, context.tenant, hydrated as IContact[]);
     });
 
     return Promise.all(
@@ -664,7 +658,7 @@ export class ContactService extends BaseService<IContact> {
 
     const hydratedContacts = await withTransaction(knex, async (trx) => {
       const hydrated = await ContactModel.hydrateContactsWithPhoneNumbers(contacts as any[], context.tenant, trx);
-      return attachLocations(trx, context.tenant, hydrated as IContact[]);
+      return attachLinks(trx, context.tenant, hydrated as IContact[]);
     });
 
     return Promise.all(

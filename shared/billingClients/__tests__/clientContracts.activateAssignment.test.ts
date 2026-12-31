@@ -1,6 +1,7 @@
+vi.mock('../billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
-import { activateClientContractAssignment, ContractAlreadyActiveScheduledError } from '../clientContracts';
+import { activateClientContractAssignment, updateClientContractAssignment, ContractAlreadyActiveScheduledError } from '../clientContracts';
 
 /**
  * "Set to Active" used to flip only client_contracts.is_active. The contract header stayed
@@ -86,6 +87,19 @@ function createMockTransaction(
 }
 
 describe('activateClientContractAssignment', () => {
+  it('blocks generic renewal activation while keeping the dedicated activation writer available', async () => {
+    const updateContract: PayloadMock = vi.fn();
+    const updateAssignment: PayloadMock = vi.fn();
+    const trx = createMockTransaction({
+      contract: { contract_id: 'contract-1', status: 'active', is_active: true, currency_code: 'USD', renewal_of_contract_id: 'source' },
+    }, { updateContract, updateAssignment });
+    await expect(updateClientContractAssignment(trx, 'tenant-1', 'client-contract-1', { is_active: true }))
+      .rejects.toMatchObject({ name: 'RenewalAssignmentActivationRequiredError' });
+    expect(updateAssignment).not.toHaveBeenCalled();
+    await activateClientContractAssignment(trx, 'tenant-1', 'client-contract-1');
+    expect(updateAssignment).toHaveBeenCalledWith(expect.objectContaining({ is_active: true }));
+  });
+
   it('promotes a draft contract header and its assignment to active', async () => {
     const updateContract: PayloadMock = vi.fn();
     const updateAssignment: PayloadMock = vi.fn();

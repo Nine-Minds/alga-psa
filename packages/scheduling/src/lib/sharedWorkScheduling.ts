@@ -12,6 +12,7 @@
  */
 import type { Knex } from 'knex';
 import { sharedWorkSeam } from '@alga-psa/shared/utils/sharedWorkSeam';
+import type { IScheduleEntry } from '@alga-psa/types';
 
 /** Authenticated home identity, supplied by an auth adapter and never by request bodies. */
 export type SharedWorkActor =
@@ -41,9 +42,12 @@ export type AppointmentMeetingProviderHandle = unknown;
 
 export interface SharedWorkSchedulingProvider {
   readSchedules(db: Knex, tenant: string, identify: SharedWorkIdentify, options: {
-    id?: string; start?: string; end?: string; userId?: string;
-    calendar?: { start: string; end: string; technicianIds?: string[] };
-  }): Promise<Hit<{ entries: any[] }>>;
+    id?: string; occurrenceStart?: string; start?: string; end?: string; userId?: string; afterEntryId?: string;
+    calendar?: { start: string; end: string; technicianIds?: string[]; calendarIds?: string[]; afterEntryId?: string };
+  }): Promise<Hit<{ entries: any[]; hasMore: boolean; nextCursor: string | null }>>;
+  canReadScheduleReminder(db: Knex.Transaction, tenant: string, userId: string,
+    source: Pick<IScheduleEntry, 'entry_id' | 'work_item_type' | 'work_item_id'>
+  ): Promise<Hit<{ allowed: boolean }>>;
   commandSchedule(db: Knex, tenant: string, input: ScheduleCommandInput, identify: SharedWorkIdentify,
     publish: ScheduleEventPublisher): Promise<Hit<{ entry: any | null }>>;
   readAppointmentRequests(db: Knex, tenant: string, identify: SharedWorkIdentify,

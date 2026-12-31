@@ -140,12 +140,12 @@ jobs:
         with:
           node-version: '20'
 
-      # Only the high-severity list is gated — components that render JSX with
-      # no i18n wiring at all. The partial list carries the scanner's residual
-      # false positives (brand names, enum-ish values) and stays advisory.
-      - name: Scan for components with no i18n wiring
+      # Page text and labels in any component are gated. The other shapes
+      # (option tables, fallbacks, returned values) also carry stored values
+      # and stay advisory.
+      - name: Scan components for hard-coded page text and labels
         run: |
-          node tools/i18n/ci-gate.mjs "Components with no i18n wiring" \
+          node tools/i18n/ci-gate.mjs "Hard-coded page text and labels" \
             node tools/i18n/find-untranslated-ui.cjs --fail-on-high
 
       - name: Report hardcoded-English findings
@@ -174,9 +174,7 @@ jobs:
           node-version: '20'
 
       # Glossary schema conformance, audit/export CLI behaviour and template
-      # parity. baseline.test.mjs is excluded: it ratchets counts the gates now
-      # hold at zero outright, against a baseline file that is no longer
-      # tracked. It stays available locally.
+      # parity.
       - name: Run tools/i18n test suite
         run: |
           node tools/i18n/ci-gate.mjs "Translation tooling tests" \

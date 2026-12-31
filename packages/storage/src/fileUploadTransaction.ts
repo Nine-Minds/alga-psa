@@ -30,6 +30,29 @@ export async function stageFileUpload(tenant: string, fileId: string, storagePat
   return true;
 }
 
+/**
+ * For a caller deleting the rows that own stored objects: records the objects in the same
+ * transaction, so `recoverFileUploads` removes them after the commit and retries until it can.
+ * `notBefore` holds an object back while its upload may still be running.
+ */
+export async function scheduleStoredObjectDeletion(
+  trx: Knex.Transaction,
+  tenant: string,
+  objects: ReadonlyArray<{ fileId: string; storagePath: string }>,
+  notBefore?: Date,
+): Promise<string | null> {
+  if (objects.length === 0) return null;
+  const db = tenantDb(trx, tenant);
+  const sessionId = randomUUID();
+  await db.table('file_upload_sessions').insert({ tenant, session_id: sessionId, expires_at: notBefore ?? trx.fn.now() });
+  for (let start = 0; start < objects.length; start += 500) {
+    await db.table('file_upload_session_files').insert(objects.slice(start, start + 500).map(({ fileId, storagePath }) => (
+      { tenant, session_id: sessionId, file_id: fileId, storage_path: storagePath })))
+      .onConflict(['tenant', 'file_id']).merge(['session_id', 'storage_path']);
+  }
+  return sessionId;
+}
+
 /** Keep existing storage/preview events, but only for files retained by a successful commit. */
 export function deferFileUploadEvents(fileId: string, publish: () => Promise<void>): boolean {
   const scope = uploads.getStore();
@@ -46,10 +69,13 @@ export function deferFileUploadEvents(fileId: string, publish: () => Promise<voi
 export async function withFileUploadTransaction<T>(
   knex: Knex,
   tenant: string,
-  run: (trx: Knex.Transaction) => Promise<{ value: T; fileIds: string[] }>
+  run: (trx: Knex.Transaction) => Promise<{ value: T; fileIds: string[] }>,
+  // The apply worker pins one session. Register object ownership durably on
+  // the application pool while the protected mutation holds that session.
+  registry: Knex = knex,
 ): Promise<T> {
   const sessionId = randomUUID();
-  const scope: UploadScope = { knex, tenant, sessionId, effects: [] };
+  const scope: UploadScope = { knex: registry, tenant, sessionId, effects: [] };
   let retainedFiles = new Set<string>();
   const sessions = () => tenantDb(knex, tenant).table('file_upload_sessions').where({ session_id: sessionId });
   await tenantDb(knex, tenant)

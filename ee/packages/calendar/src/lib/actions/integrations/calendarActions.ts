@@ -190,7 +190,6 @@ export async function initiateCalendarOAuthImpl(
       tenant,
       provider,
       secretProvider,
-      hosted: false,
       requestedRedirectUri,
       existingRedirectUri,
     });

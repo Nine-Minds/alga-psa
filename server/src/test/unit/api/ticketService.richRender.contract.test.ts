@@ -14,7 +14,7 @@ describe('TicketService rich render contract', () => {
     expect(source).toContain("import { renderTicketDescriptionHtml, renderTicketRichTextHtml } from './ticketRichRender';");
     expect(source).toContain('private withDescriptionHtml');
     expect(source).toContain('description_html: renderTicketDescriptionHtml(ticket.attributes)');
-    expect(source).toContain('...this.withDescriptionHtml(ticket as ITicketWithDetails)');
+    expect(source).toContain('...this.withDescriptionHtml(ticketFields as ITicketWithDetails)');
     expect(source).toContain('return this.withDescriptionHtml(ticket as ITicket);');
   });
 

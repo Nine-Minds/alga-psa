@@ -5,6 +5,7 @@
 
 // Export v2 models
 export { default as WorkflowDefinitionModelV2 } from './workflowDefinitionModelV2';
+export type { WorkflowDefinitionRecord } from './workflowDefinitionModelV2';
 export { default as WorkflowDefinitionVersionModelV2 } from './workflowDefinitionVersionModelV2';
 export { default as WorkflowRunModelV2 } from './workflowRunModelV2';
 export { default as WorkflowRunStepModelV2 } from './workflowRunStepModelV2';
@@ -23,6 +24,21 @@ export type {
   WorkflowScheduleStateRecord
 } from './workflowScheduleStateModel';
 export { default as WorkflowRunLogModelV2 } from './workflowRunLogModelV2';
+export {
+  evaluateWorkflowAutoPause,
+  computeAutoPauseDecision,
+  buildAutoPauseStatePatch,
+  resolveAutoPauseMinRuns,
+  resolveAutoPauseThreshold,
+  DEFAULT_AUTO_PAUSE_MIN_RUNS,
+  DEFAULT_AUTO_PAUSE_THRESHOLD
+} from './workflowAutoPause';
+export type {
+  AutoPauseDecision,
+  AutoPauseDetails,
+  AutoPauseStatePatch,
+  EvaluateWorkflowAutoPauseResult
+} from './workflowAutoPause';
 
 // Export task-related types and model
 export { default as WorkflowTaskModel } from './workflowTaskModel';

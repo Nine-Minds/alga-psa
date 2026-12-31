@@ -7,7 +7,7 @@ import { buildMicrosoftEmailProviderConfig } from './microsoftEmailProviderConfi
 import { enqueueUnifiedInboundEmailQueueJob } from './unifiedInboundEmailQueue';
 import { persistIngressPointer } from './inboundEmailProducer';
 import { getInboundDurableMode } from './inboundEmailDurableStore';
-import { getEmailWebhookBaseUrl } from './webhookBaseUrl';
+import { getEmailWebhookBaseUrl, getNonPublicWebhookUrlReason } from './webhookBaseUrl';
 import { classifyInboundAuthFailure } from './InboundEmailAuthFailurePolicy';
 import { randomBytes } from 'crypto';
 
@@ -514,17 +514,25 @@ export class EmailWebhookMaintenanceService {
    * Recreate a missing or expired subscription
    */
   private async recreateSubscription(adapter: MicrosoftGraphAdapter, config: EmailProviderConfig): Promise<RenewalResult> {
-    // We need the webhook URL. The config object should have it populated from the DB row.
-    // If not, we might need to regenerate it, but for now let's assume it's in the DB.
-    if (!config.webhook_notification_url) {
-        throw new Error('Cannot recreate subscription: webhook_notification_url is missing in config');
+    const nonPublicReason = getNonPublicWebhookUrlReason(config.webhook_notification_url);
+    if (nonPublicReason) {
+      logger.info('Microsoft webhook URL is not publicly reachable; using polling delivery', {
+        providerId: config.id,
+        tenant: config.tenant,
+        reason: nonPublicReason,
+      });
+      return this.enterPollingMode(config, nonPublicReason);
     }
 
-    // Validate URL before attempting registration
-    if (config.webhook_notification_url.includes('localhost') || !config.webhook_notification_url.startsWith('https://')) {
-      const msg = `Invalid webhook URL detected: ${config.webhook_notification_url}. Microsoft requires a public HTTPS endpoint. Check APPLICATION_URL env var.`;
-      logger.error(msg, { providerId: config.id, tenant: config.tenant });
-      return this.enterPollingMode(config, msg);
+    await adapter.connect();
+    if (adapter.isSharedOrDelegatedMailbox()) {
+      const reason = 'Shared or delegated mailbox uses polling delivery';
+      logger.info('Microsoft shared or delegated mailbox verified; using polling delivery', {
+        providerId: config.id,
+        tenant: config.tenant,
+        reason,
+      });
+      return this.enterPollingMode(config, reason);
     }
 
     logger.info(`Attempting to recreate subscription with URL: ${config.webhook_notification_url}`, { 
@@ -532,7 +540,7 @@ export class EmailWebhookMaintenanceService {
       tenant: config.tenant 
     });
 
-    const result = await adapter.initializeWebhook(config.webhook_notification_url);
+    const result = await adapter.initializeWebhook(config.webhook_notification_url!);
     
     if (!result.success) {
       if (result.errorKind === 'validation') {
@@ -561,17 +569,28 @@ export class EmailWebhookMaintenanceService {
     adapter: MicrosoftGraphAdapter,
     config: EmailProviderConfig
   ): Promise<RenewalResult> {
-    if (!config.webhook_notification_url ||
-        config.webhook_notification_url.includes('localhost') ||
-        !config.webhook_notification_url.startsWith('https://')) {
-      return this.enterPollingMode(
-        config,
-        'Microsoft webhook endpoint is not a public HTTPS URL',
-        true
-      );
+    const nonPublicReason = getNonPublicWebhookUrlReason(config.webhook_notification_url);
+    if (nonPublicReason) {
+      logger.info('Microsoft webhook URL is not publicly reachable during probe; staying in polling delivery', {
+        providerId: config.id,
+        tenant: config.tenant,
+        reason: nonPublicReason,
+      });
+      return this.enterPollingMode(config, nonPublicReason, true);
     }
 
-    const result = await adapter.initializeWebhook(config.webhook_notification_url);
+    await adapter.connect();
+    if (adapter.isSharedOrDelegatedMailbox()) {
+      const reason = 'Shared or delegated mailbox uses polling delivery';
+      logger.info('Microsoft shared or delegated mailbox verified during probe; staying in polling delivery', {
+        providerId: config.id,
+        tenant: config.tenant,
+        reason,
+      });
+      return this.enterPollingMode(config, reason, false);
+    }
+
+    const result = await adapter.initializeWebhook(config.webhook_notification_url!);
     if (result.success) {
       await this.recordWebhookDeliveryMode({
         providerId: config.id,

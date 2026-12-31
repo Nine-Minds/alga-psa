@@ -15,7 +15,7 @@ vi.mock('@alga-psa/integrations/components/email/EmailProviderConfiguration', ()
       {
         'data-testid': 'email-provider-config',
       },
-      'Email Provider Configuration'
+      'Email provider configuration'
     );
   }),
 }));
@@ -29,6 +29,6 @@ describe('EmailProviderConfigurationWrapper', () => {
     render(<EmailProviderConfigurationWrapper />);
 
     expect(screen.getByTestId('email-provider-config')).toBeInTheDocument();
-    expect(screen.getByText('Email Provider Configuration')).toBeInTheDocument();
+    expect(screen.getByText('Email provider configuration')).toBeInTheDocument();
   });
 });

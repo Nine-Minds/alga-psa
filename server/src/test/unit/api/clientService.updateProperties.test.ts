@@ -6,6 +6,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({ createClien
 const existingClient = {
   client_id: '11111111-1111-4111-8111-111111111111',
   client_name: 'Acme',
+  payment_terms: '30 days',
   url: 'https://acme.example',
   tax_id_number: null,
   is_inactive: false,
@@ -48,6 +49,7 @@ vi.mock('server/src/lib/eventBus/publishers', () => ({
 async function updateClient(data: Record<string, unknown>) {
   const { ClientService } = await import('../../../lib/api/services/ClientService');
   const service = new ClientService();
+  vi.spyOn(service as any, 'clientBillingWritable').mockResolvedValue(true);
   vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: { raw: (sql: string) => sql } });
   return service.update(existingClient.client_id, data as any, { tenant: 'tenant-1' } as any);
 }
@@ -55,6 +57,14 @@ async function updateClient(data: Record<string, unknown>) {
 describe('ClientService.update properties', () => {
   beforeEach(() => {
     updates.length = 0;
+  });
+
+  it('accepts unchanged legacy terms but rejects a different description before writing', async () => {
+    const { updateClientSchema } = await import('../../../lib/api/schemas/client');
+    await updateClient(updateClientSchema.parse({ payment_terms: '30 days', notes: 'New note' }));
+    expect(updates[0]).toMatchObject({ payment_terms: '30 days', notes: 'New note' });
+    await expect(updateClient(updateClientSchema.parse({ payment_terms: '15 days' }))).rejects.toThrow('payment terms');
+    expect(updates).toHaveLength(1);
   });
 
   it('merges provided properties into the existing JSONB properties', async () => {

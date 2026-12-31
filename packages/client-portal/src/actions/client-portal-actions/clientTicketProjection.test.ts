@@ -37,6 +37,15 @@ describe('client ticket response allowlists', () => {
     }
   });
 
+  it('names the contact group without its id', () => {
+    const shared = { ...row, contact_group_id: 'group-id', contact_group_name: 'Finance', shared_with_my_groups: true };
+    for (const project of [projectClientTicketList, projectClientTicketDetail]) {
+      expect(project(shared)).toMatchObject({ contact_group_name: 'Finance', shared_with_my_groups: true });
+      expect(project(shared)).not.toHaveProperty('contact_group_id');
+      expect(project(row)).toMatchObject({ contact_group_name: null, shared_with_my_groups: false });
+    }
+  });
+
   it('omits attributes from list responses entirely', () => {
     expect(projectClientTicketList(row)).not.toHaveProperty('attributes');
   });
@@ -53,4 +62,9 @@ describe('client ticket response allowlists', () => {
       attributes: null, has_original_email: false,
     });
   });
+});
+
+it('carries the public origin number through the portal allowlist without exposing raw links', () => {
+  expect(projectClientTicketList({ source_ticket_number: '10421', external_links: [{ metadata: 'private' }] })).toMatchObject({ source_ticket_number: '10421' });
+  expect(projectClientTicketList({ external_links: [{ metadata: 'private' }] })).not.toHaveProperty('external_links');
 });

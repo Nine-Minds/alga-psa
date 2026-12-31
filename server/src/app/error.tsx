@@ -20,7 +20,7 @@ export default function Error({
 
   return (
     <div style={{ padding: '50px', textAlign: 'center' }}>
-      <h1>{t('pages.errors.somethingWentWrong', { defaultValue: 'Something went wrong' })}</h1>
+      <h1>{t('pages.errors.somethingWentWrong', { defaultValue: 'Something went wrong!' })}</h1>
       <p>{error.message}</p>
       <button onClick={() => reset()}>
         {t('pages.actions.tryAgain', { defaultValue: 'Try again' })}

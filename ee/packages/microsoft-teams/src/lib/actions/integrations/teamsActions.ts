@@ -6,20 +6,22 @@ import { getMicrosoftProfileReadiness } from './providerReadiness';
 import { fetchMicrosoftGraphAppToken } from '../../graphAuth';
 import { getMicrosoftGraphBaseUrl } from '../../teams/microsoftEndpoints';
 import {
-  TEAMS_NOTIFICATION_CHANNEL_MODES,
-  type TeamsNotificationChannelMode,
-} from '../../notifications/teamsNotificationDelivery';
-import { isBotConnectorConfigured } from '../../teams/bot/teamsBotConnector';
+  evictProfileBotCredentials,
+  resolveTeamsBotConnectorStatus,
+  type TeamsBotConnectorStatus,
+} from '../../teams/bot/teamsBotCredentials';
 import { getTeamsAvailability } from '../../teams/teamsAvailability';
 import {
   TEAMS_ALLOWED_ACTIONS,
   TEAMS_CAPABILITIES,
   TEAMS_INSTALL_STATUSES,
   TEAMS_NOTIFICATION_CATEGORIES,
+  TEAMS_NOTIFICATION_CHANNEL_MODES,
   type TeamsAllowedAction,
   type TeamsCapability,
   type TeamsInstallStatus,
   type TeamsNotificationCategory,
+  type TeamsNotificationChannelMode,
 } from '../../teams/teamsShared';
 import type {
   TeamsIntegrationExecutionState,
@@ -66,6 +68,7 @@ type TeamsNotificationChannels = Partial<Record<TeamsNotificationCategory, Teams
 type TeamsIntegrationPayload = NonNullable<TeamsIntegrationStatusResponse['integration']> & {
   notificationChannels: TeamsNotificationChannels;
   botConnectorConfigured: boolean;
+  botCredentialSource: TeamsBotConnectorStatus['credentialSource'];
 };
 
 type TeamsIntegrationStatusResponseWithChannels = Omit<TeamsIntegrationStatusResponse, 'integration'> & {
@@ -84,7 +87,7 @@ const DEFAULT_EXECUTION_STATE: TeamsIntegrationExecutionStateWithChannels = {
   selectedProfileId: null,
   installStatus: 'not_configured',
   enabledCapabilities: ['personal_tab', 'personal_bot', 'message_extension', 'activity_notifications'],
-  allowedActions: ['assign_ticket', 'add_note', 'reply_to_contact', 'log_time', 'approval_response'],
+  allowedActions: [...TEAMS_ALLOWED_ACTIONS],
   appId: null,
   packageMetadata: null,
   defaultMeetingOrganizerUpn: null,
@@ -165,14 +168,31 @@ function normalizeNullableString(value: unknown): string | null {
 // a conscious admin decision.
 const TEAMS_CAPABILITIES_OPT_IN: readonly TeamsCapability[] = ['group_chat_bot', 'channel_bot', 'guest_ticket_submission'];
 
-function defaultTeamsIntegrationState() {
+// Notification categories that default to disabled for new tenants. `new_ticket`
+// remains opt-in until its settings toggle is exposed and admins consciously
+// choose to receive personal Teams alerts for every newly created ticket.
+const TEAMS_NOTIFICATION_CATEGORIES_OPT_IN: readonly TeamsNotificationCategory[] = ['new_ticket'];
+
+/**
+ * For callers that do not surface the bot-connector fields at all. Never
+ * returned to a settings surface — `getTeamsIntegrationStatusImpl` and the save
+ * path resolve the real status.
+ */
+const UNRESOLVED_BOT_CONNECTOR_STATUS: TeamsBotConnectorStatus = {
+  configured: false,
+  credentialSource: 'env',
+};
+
+function defaultTeamsIntegrationState(botConnector: TeamsBotConnectorStatus) {
   return {
     selectedProfileId: null,
     installStatus: 'not_configured' as TeamsInstallStatus,
     enabledCapabilities: TEAMS_CAPABILITIES.filter(
       (capability) => !TEAMS_CAPABILITIES_OPT_IN.includes(capability)
     ) as TeamsCapability[],
-    notificationCategories: [...TEAMS_NOTIFICATION_CATEGORIES] as TeamsNotificationCategory[],
+    notificationCategories: TEAMS_NOTIFICATION_CATEGORIES.filter(
+      (category) => !TEAMS_NOTIFICATION_CATEGORIES_OPT_IN.includes(category)
+    ) as TeamsNotificationCategory[],
     notificationChannels: {} as TeamsNotificationChannels,
     allowedActions: [...TEAMS_ALLOWED_ACTIONS] as TeamsAllowedAction[],
     appId: null as string | null,
@@ -184,13 +204,17 @@ function defaultTeamsIntegrationState() {
     sendMeetingInvites: true,
     downloadRecordings: false,
     exposeRecordingsInPortal: false,
-    botConnectorConfigured: isBotConnectorConfigured(),
+    botConnectorConfigured: botConnector.configured,
+    botCredentialSource: botConnector.credentialSource,
   };
 }
 
-function mapTeamsIntegrationRow(row?: TeamsIntegrationRow | null): TeamsIntegrationPayload {
+function mapTeamsIntegrationRow(
+  row: TeamsIntegrationRow | null | undefined,
+  botConnector: TeamsBotConnectorStatus
+): TeamsIntegrationPayload {
   if (!row) {
-    return defaultTeamsIntegrationState();
+    return defaultTeamsIntegrationState(botConnector);
   }
 
   return {
@@ -211,7 +235,8 @@ function mapTeamsIntegrationRow(row?: TeamsIntegrationRow | null): TeamsIntegrat
     sendMeetingInvites: row.send_meeting_invites !== false,
     downloadRecordings: Boolean(row.download_recordings),
     exposeRecordingsInPortal: Boolean(row.expose_recordings_in_portal),
-    botConnectorConfigured: isBotConnectorConfigured(),
+    botConnectorConfigured: botConnector.configured,
+    botCredentialSource: botConnector.credentialSource,
   };
 }
 
@@ -321,7 +346,13 @@ export async function getTeamsIntegrationStatusImpl(
     const row = await getTeamsIntegrationRow(knex, tenant);
     return {
       success: true,
-      integration: mapTeamsIntegrationRow(row),
+      // Read fresh: the admin may have just supplied the profile's client
+      // secret, and editing a Microsoft profile evicts nothing, so a cached
+      // "not configured" would keep the cannot-reply banner up for a minute.
+      integration: mapTeamsIntegrationRow(
+        row,
+        await resolveTeamsBotConnectorStatus(tenant, { fresh: true })
+      ),
     };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to load Teams integration settings' };
@@ -338,7 +369,12 @@ export async function getTeamsIntegrationExecutionStateImpl(
 
   const { knex } = await createTenantKnex();
   const row = await getTeamsIntegrationRow(knex, tenant);
-  const integration = mapTeamsIntegrationRow(row);
+  // The execution state carries none of the bot-connector fields, and this runs
+  // on every inbound activity, so the credential resolver is deliberately not
+  // consulted here: in profile mode that would be a profile row plus a
+  // tenant-secret read per activity for a value nobody reads. Senders resolve
+  // their own credentials and fail closed on their own.
+  const integration = mapTeamsIntegrationRow(row, UNRESOLVED_BOT_CONNECTOR_STATUS);
 
   return {
     selectedProfileId: integration.selectedProfileId,
@@ -424,9 +460,10 @@ export async function saveTeamsIntegrationSettingsImpl(
     const db = tenantDb(knex, tenant);
 
     const existing = await getTeamsIntegrationRow(knex, tenant);
+    const botConnector = await resolveTeamsBotConnectorStatus(tenant);
     const next = {
-      ...defaultTeamsIntegrationState(),
-      ...mapTeamsIntegrationRow(existing),
+      ...defaultTeamsIntegrationState(botConnector),
+      ...mapTeamsIntegrationRow(existing, botConnector),
     };
 
     const selectedProfileId = input.selectedProfileId === undefined ? next.selectedProfileId : input.selectedProfileId;
@@ -537,6 +574,10 @@ export async function saveTeamsIntegrationSettingsImpl(
       await db.table('teams_integrations').insert(row);
     }
 
+    // The selected profile may have changed, so any credentials cached from the
+    // previous one are stale.
+    evictProfileBotCredentials(tenant);
+
     // Provision the Online Meeting interaction type once the tenant activates Teams.
     if (installStatus === 'active') {
       await ensureOnlineMeetingInteractionType(knex, tenant, (user as any)?.user_id ?? null);
@@ -544,7 +585,12 @@ export async function saveTeamsIntegrationSettingsImpl(
 
     return {
       success: true,
-      integration: mapTeamsIntegrationRow(row),
+      // Re-resolved: saving may have changed which profile supplies the
+      // credentials, so the banner must reflect the row just written.
+      integration: mapTeamsIntegrationRow(
+        row,
+        await resolveTeamsBotConnectorStatus(tenant, { fresh: true })
+      ),
     };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to save Teams integration settings' };

@@ -29,7 +29,7 @@
     "ip-address": ">=10.3.1",
     "socket.io-parser": ">=4.2.7",
     "js-yaml": ">=4.3.2",
-    "jsondiffpatch": "^0.7.6",
+    "jsondiffpatch": "$jsondiffpatch",
     "qs": ">=6.16.0"
   }
 }

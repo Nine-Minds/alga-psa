@@ -4,7 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -18,6 +21,7 @@ import { mapWorkflowServerError } from './workflowServerErrors';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import toast from 'react-hot-toast';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import {
   getWorkflowSchemaAction,
   getLatestWorkflowRunAction,
@@ -43,6 +47,7 @@ import {
 } from './workflowRunDialogUtils';
 import {
   buildRecordFill,
+  fillableRecord,
   collectChangedPayloadPaths,
   isPayloadPathEdited,
   listRecordFillTargets,
@@ -146,7 +151,7 @@ const RUN_EVENT_KEY = (workflowId: string) => `workflow-run-event:${workflowId}`
 const SAMPLE_TEMPLATES: Array<{ id: string; label: string; payload: Record<string, unknown> }> = [
   {
     id: 'email',
-    label: 'Inbound Email',
+    label: 'Inbound email',
     payload: {
       emailData: {
         id: 'email_123',
@@ -162,7 +167,7 @@ const SAMPLE_TEMPLATES: Array<{ id: string; label: string; payload: Record<strin
   },
   {
     id: 'webhook',
-    label: 'Webhook Event',
+    label: 'Webhook event',
     payload: {
       eventId: 'evt_123',
       eventType: 'customer.created',
@@ -398,13 +403,14 @@ const normalizeSchemaType = (schema?: JsonSchema): string | undefined => {
   return schema.type;
 };
 
-const WORKFLOW_RUN_DIALOG_PICKER_FALLBACKS: Record<string, { resource: string; fixedValueHint?: string }> = {
-  ticketid: { resource: 'ticket', fixedValueHint: 'Search tickets by number or title' },
-  actorcontactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  contactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  createdbyuserid: { resource: 'user', fixedValueHint: 'Select User' },
-  actoruserid: { resource: 'user', fixedValueHint: 'Select User' },
-  clientid: { resource: 'client', fixedValueHint: 'Select Client' },
+// No hint text here: each picker has a translated placeholder of its own.
+const WORKFLOW_RUN_DIALOG_PICKER_FALLBACKS: Record<string, { resource: string }> = {
+  ticketid: { resource: 'ticket' },
+  actorcontactid: { resource: 'contact' },
+  contactid: { resource: 'contact' },
+  createdbyuserid: { resource: 'user' },
+  actoruserid: { resource: 'user' },
+  clientid: { resource: 'client' },
 };
 
 const resolveConcreteFieldSchema = (schema: JsonSchema, root: JsonSchema): JsonSchema => {
@@ -474,7 +480,6 @@ const resolveRunDialogPickerField = (
     nullable: Array.isArray(schema.type) ? schema.type.includes('null') : false,
     editor: {
       kind: 'picker',
-      fixedValueHint: fallback.fixedValueHint,
       picker: {
         resource: fallback.resource,
       },
@@ -654,7 +659,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
 
   // The form's own label for a payload field ("Ticket › Message"), so problems name what people see.
   const labelForPayloadPath = (path: Array<string | number>): string => {
-    if (!path.length) return t('runDialog.payload.payloadLabel', { defaultValue: 'Payload' });
+    if (!path.length) return t('runDialog.payload.payloadLabel', { defaultValue: 'payload' });
     return labelRunPayloadPath(
       path,
       (key, parentPath) => {
@@ -1126,7 +1131,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         ? t('runDialog.schema.selectedEventWarningPrefix', {
             defaultValue: 'Selected event ({{selectedEventType}}) may not match this workflow\'s trigger ({{triggerEventName}}). ',
             selectedEventType,
-            triggerEventName: triggerEventName ?? 'none',
+            triggerEventName: triggerEventName ?? t('runDialog.schema.noTriggerEvent', { defaultValue: 'none' }),
           })
         : '';
 
@@ -1314,7 +1319,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         reportPayloadIssues: true
       });
       if (!result?.runId) {
-        throw new Error('The server did not return a run id for the started run.');
+        throw new Error(t('runDialog.startFailure.missingRunId', {
+          defaultValue: 'The server did not return a run id for the started run.',
+        }));
       }
       if (result.payloadValidation) {
         // Say which fields to fix, and show each problem next to its field.
@@ -1411,7 +1418,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       );
       // Fields the pick promised to fill that this record has no value for, said next to the picker.
       const promised = listRecordFillTargets(source, pickedKey, siblings);
-      const available = buildRecordFill(record, pickedKey, siblings, {}, () => true, source.kindFields);
+      const available = buildRecordFill(fillableRecord(record, source), pickedKey, siblings, {}, () => true, source.kindFields);
       const missing = promised.filter((key) => available[key] === undefined);
       setRecordFillGaps((current) => ({
         ...current,
@@ -1426,7 +1433,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         if (currentValues[pickedKey] !== recordId) return prev;
         // Sample, template, and earlier record values may be replaced; values the user typed may not.
         const fill = buildRecordFill(
-          record,
+          fillableRecord(record, source),
           pickedKey,
           siblings,
           currentValues,
@@ -1507,7 +1514,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     const fieldKey = path[path.length - 1];
     const label = resolved.title ?? (typeof fieldKey === 'string'
       ? t(`runDialog.fieldLabels.${fieldKey}`, { defaultValue: humanizeRunDialogFieldLabel(fieldKey) })
-      : t('runDialog.payload.payloadLabel', { defaultValue: 'Payload' }));
+      : t('runDialog.payload.payloadLabel', { defaultValue: 'payload' }));
     const isRequired = typeof fieldKey === 'string' && requiredSet.has(fieldKey);
     const fieldPath = pathToString(path);
     if (isImplicitRunContextFieldPath(path)) {
@@ -1601,7 +1608,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                     <div className="text-xs font-medium text-gray-700">
                       {t('runDialog.form.mapEntriesTitle', { defaultValue: 'Map entries' })}
                     </div>
-                    <Button
+                    <CreateButton
                       id={`run-form-object-add-${fieldPath || 'root'}`}
                       variant="outline"
                       size="sm"
@@ -1627,9 +1634,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                           return setValueAtPath(prev, path, nextObject);
                         });
                       }}
-                    >
-                      {t('runDialog.actions.addField', { defaultValue: 'Add field' })}
-                    </Button>
+                      label={t('runDialog.actions.addField', { defaultValue: 'Add field' })}
+                    />
                   </div>
                   <div className="text-[11px] text-gray-500">
                     {t('runDialog.form.mapEntriesDescription', {
@@ -1697,7 +1703,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               </Button>
             </div>
           ))}
-          <Button
+          <CreateButton
             id={`run-form-array-add-${fieldPath || 'root'}`}
             variant="outline"
             size="sm"
@@ -1705,9 +1711,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
               updateFormValue((prev) => setValueAtPath(prev, path, next));
             }}
-          >
-            {t('runDialog.actions.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            label={t('runDialog.actions.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     }
@@ -1813,7 +1818,10 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       );
     }
 
-    const isNumeric = type === 'number' || type === 'integer';
+    // A nullable number (zod `.nullable()` -> anyOf [number, null]) has no direct type; read its
+    // non-null variant so the field is a number input and submits a number, not a string.
+    const concreteType = type ? undefined : normalizeSchemaType(resolveConcreteFieldSchema(resolved, rootSchema));
+    const isNumeric = type === 'number' || type === 'integer' || concreteType === 'number' || concreteType === 'integer';
     const dateFormat = !isNumeric ? getRunDialogDateFormat(resolveConcreteFieldSchema(resolved, rootSchema)) : null;
 
     if (dateFormat) {
@@ -1862,19 +1870,26 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       <div className="space-y-1">
         {commonHeader}
         <div className="flex items-center gap-2">
-          <Input
-            id={`run-form-${fieldPath}`}
-            type={isNumeric ? 'number' : 'text'}
-            value={value == null ? '' : String(value)}
-            placeholder={isSyntheticId
-              ? t('runDialog.payload.uuidPlaceholder', { defaultValue: 'An id (UUID), e.g. 3f2c1a5e-0b7d-4c1e-9a2f-6d8e4b1c7a90' })
-              : undefined}
-            onChange={(event) => {
-              const raw = event.target.value;
-              const parsed = raw === '' ? null : (isNumeric ? Number(raw) : raw);
-              updateFormValue((prev) => setValueAtPath(prev, path, parsed));
-            }}
-          />
+          {isNumeric ? (
+            <NumericInput
+              id={`run-form-${fieldPath}`}
+              maxDecimals={type === 'integer' || concreteType === 'integer' ? 0 : 20}
+              value={value == null ? undefined : Number(value)}
+              onChange={(next) => updateFormValue((prev) => setValueAtPath(prev, path, next ?? null))}
+            />
+          ) : (
+            <Input
+              id={`run-form-${fieldPath}`}
+              value={value == null ? '' : String(value)}
+              placeholder={isSyntheticId
+                ? t('runDialog.payload.uuidPlaceholder', { defaultValue: 'An id (UUID), e.g. 3f2c1a5e-0b7d-4c1e-9a2f-6d8e4b1c7a90' })
+                : undefined}
+              onChange={(event) => {
+                const next = event.target.value === '' ? null : event.target.value;
+                updateFormValue((prev) => setValueAtPath(prev, path, next));
+              }}
+            />
+          )}
           {isSyntheticId && (
             <Button
               id={`run-form-generate-id-${fieldPath}`}
@@ -1922,10 +1937,6 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     () => (activeSchema ? [] : SAMPLE_TEMPLATES.filter((template) => !eventTemplateIds.includes(template.id))),
     [activeSchema, eventTemplateIds]
   );
-  const segmentedButtonClass = (active: boolean) =>
-    active
-      ? 'border-[rgb(var(--color-primary-600))] bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))]'
-      : 'border-[rgb(var(--color-border-300))] bg-white text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]';
   const utilityButtonClass =
     'border-[rgb(var(--color-border-300))] bg-white text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]';
 
@@ -1933,7 +1944,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('runDialog.title', { defaultValue: 'Run Workflow' })}
+      title={t('runDialog.title', { defaultValue: 'Run workflow' })}
       className="max-w-4xl"
       footer={(
         <div className="space-y-3">
@@ -1987,7 +1998,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               ? t('runDialog.actions.starting', { defaultValue: 'Starting...' })
               : runStartFailure
                 ? t('runDialog.actions.tryAgain', { defaultValue: 'Try again' })
-                : t('runDialog.actions.startRun', { defaultValue: 'Start Run' })}
+                : t('runDialog.actions.startRun', { defaultValue: 'Start run' })}
           </Button>
           </div>
         </div>
@@ -2069,7 +2080,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             />
           </div>
 
-          <CollapsibleSection title={t('runDialog.sections.schemaAndEvents', { defaultValue: 'Schema & Events' })}>
+          <CollapsibleSection title={t('runDialog.sections.schemaAndEvents', { defaultValue: 'Schema & events' })}>
           <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-3 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -2092,15 +2103,21 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Input
-                id="run-dialog-event-search"
-                label={t('runDialog.eventCatalog.searchLabel', { defaultValue: 'Search events' })}
-                value={eventSearch}
-                onChange={(event) => setEventSearch(event.target.value)}
-                placeholder={t('runDialog.eventCatalog.searchPlaceholder', {
-                  defaultValue: 'Search by name, type, or category',
-                })}
-              />
+              <div>
+                <label htmlFor="run-dialog-event-search" className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  {t('runDialog.eventCatalog.searchLabel', { defaultValue: 'Search events' })}
+                </label>
+                <SearchInput
+                  id="run-dialog-event-search"
+                  value={eventSearch}
+                  onChange={(event) => setEventSearch(event.target.value)}
+                  onClear={() => setEventSearch('')}
+                  placeholder={t('runDialog.eventCatalog.searchPlaceholder', {
+                    defaultValue: 'Search by name, type, or category',
+                  })}
+                  className="w-full h-9 text-sm"
+                />
+              </div>
               <CustomSelect
                 id="run-dialog-event-type"
                 label={t('runDialog.eventCatalog.eventTypeLabel', { defaultValue: 'Event type' })}
@@ -2249,8 +2266,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                                   {t('runDialog.schema.typeMismatchLine', {
                                     defaultValue: '{{field}}: event {{eventType}} vs workflow {{payloadType}}',
                                     field: item.field,
-                                    eventType: item.eventType ?? 'unknown',
-                                    payloadType: item.payloadType ?? 'unknown',
+                                    eventType: item.eventType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' }),
+                                    payloadType: item.payloadType ?? t('inputMappingEditor.compatibility.unknownType', { defaultValue: 'unknown' }),
                                   })}
                                 </div>
                               ))}
@@ -2310,28 +2327,24 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              id="run-dialog-mode-json"
-              variant={mode === 'json' ? 'default' : 'outline'}
-              size="sm"
-              className={segmentedButtonClass(mode === 'json')}
-              onClick={() => setMode('json')}
-            >
-              {t('runDialog.actions.jsonEditor', { defaultValue: 'JSON Editor' })}
-            </Button>
-            <Button
-              id="run-dialog-mode-form"
-              variant={mode === 'form' ? 'default' : 'outline'}
-              size="sm"
-              className={segmentedButtonClass(mode === 'form')}
-              onClick={() => setMode('form')}
-            >
-              {t('runDialog.actions.formBuilder', { defaultValue: 'Form Builder' })}
-            </Button>
-          </div>
+          <ViewSwitcher<'json' | 'form'>
+            currentView={mode}
+            onChange={setMode}
+            options={[
+              {
+                value: 'json',
+                label: t('runDialog.actions.jsonEditor', { defaultValue: 'JSON editor' }),
+                id: 'run-dialog-mode-json',
+              },
+              {
+                value: 'form',
+                label: t('runDialog.actions.formBuilder', { defaultValue: 'Form builder' }),
+                id: 'run-dialog-mode-form',
+              },
+            ]}
+          />
 
-          <CollapsibleSection title={t('runDialog.sections.payloadTools', { defaultValue: 'Payload Tools' })} defaultCollapsed={true}>
+          <CollapsibleSection title={t('runDialog.sections.payloadTools', { defaultValue: 'Payload tools' })} defaultCollapsed={true}>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 id="run-dialog-reset-defaults"
@@ -2390,9 +2403,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   onClick={() => applyTemplate(template.payload, { markTouched: true })}
                 >
                   {template.id === 'email'
-                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound Email' })
+                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound email' })
                     : template.id === 'webhook'
-                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook Event' })
+                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook event' })
                       : template.label}
                 </Button>
               ))}
@@ -2413,9 +2426,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   onClick={() => applyTemplate(template.payload, { markTouched: true })}
                 >
                   {template.id === 'email'
-                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound Email' })
+                    ? t('runDialog.templates.emailTemplate', { defaultValue: 'Inbound email' })
                     : template.id === 'webhook'
-                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook Event' })
+                      ? t('runDialog.templates.webhookTemplate', { defaultValue: 'Webhook event' })
                       : template.label}
                 </Button>
               ))}
@@ -2473,7 +2486,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               </div>
               <div>
                 {t('runDialog.validation.summaryDescription', {
-                  defaultValue: 'Fix the fields below, switch to Form Builder, or use a sample payload button.',
+                  defaultValue: 'Fix the fields below, switch to Form builder, or use a sample payload button.',
                 })}
               </div>
               {displayedSchemaErrors.slice(0, 6).map((err, index) => (

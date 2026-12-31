@@ -3,7 +3,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
-import { createFixedPlanAssignment, createTestService } from '../../../test-utils/billingTestHelpers';
+import { ensureFixtureTenant } from '../../../test-utils/perSeatFixtures';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 
 let db: Knex;
@@ -62,34 +62,76 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(() => true),
 }));
 
+const templateOptions = { includeTemplateAssignments: true };
+
+async function createTemplate() {
+  const templateId = uuidv4();
+  await db('contract_templates').insert({
+    tenant: tenantId,
+    template_id: templateId,
+    template_name: `Assignment Template ${templateId}`,
+    currency_code: 'USD',
+  });
+  return templateId;
+}
+
+async function createClient(tenant: string) {
+  const clientId = uuidv4();
+  await db('clients').insert({
+    tenant,
+    client_id: clientId,
+    client_name: `Assignment Client ${clientId}`,
+  });
+  return clientId;
+}
+
+async function createContract(tenant: string, contractId = uuidv4()) {
+  await db('contracts').insert({
+    tenant,
+    contract_id: contractId,
+    contract_name: `Live Contract ${contractId}`,
+    currency_code: 'GBP',
+    status: 'active',
+    is_template: false,
+  });
+  return contractId;
+}
+
+async function createAssignment({
+  tenant = tenantId,
+  clientId,
+  contractId,
+  templateId,
+  startDate = '2025-01-01',
+  isActive = true,
+}: {
+  tenant?: string;
+  clientId: string;
+  contractId: string;
+  templateId?: string;
+  startDate?: string;
+  isActive?: boolean;
+}) {
+  const assignmentId = uuidv4();
+  await db('client_contracts').insert({
+    tenant,
+    client_id: clientId,
+    contract_id: contractId,
+    client_contract_id: assignmentId,
+    template_contract_id: templateId,
+    start_date: startDate,
+    is_active: isActive,
+    po_required: true,
+    po_number: 'PO-1',
+  });
+  return assignmentId;
+}
+
 describe('Contract assignment lookup post-drop integration', () => {
   beforeAll(async () => {
     process.env.APP_ENV = process.env.APP_ENV || 'test';
-    process.env.DB_USER_ADMIN = process.env.DB_USER_ADMIN || 'postgres';
-    process.env.DB_NAME_SERVER = process.env.DB_NAME_SERVER || 'test_database';
-    process.env.DB_HOST = process.env.DB_HOST || 'localhost';
-    process.env.DB_PORT = process.env.DB_PORT || '5432';
-    process.env.DB_PASSWORD_ADMIN = process.env.DB_PASSWORD_ADMIN || 'postpass123';
-    process.env.DB_USER_SERVER = process.env.DB_USER_SERVER || 'app_user';
-    process.env.DB_PASSWORD_SERVER = process.env.DB_PASSWORD_SERVER || 'postpass123';
-
-    db = await createTestDbConnection();
-    await db.migrate.latest();
-
-    const existing = await db('tenants').first<{ tenant: string }>('tenant');
-    if (existing?.tenant) {
-      tenantId = existing.tenant;
-    } else {
-      tenantId = uuidv4();
-      await db('tenants').insert({
-        tenant: tenantId,
-        client_name: 'Contract assignment post-drop tenant',
-        email: 'contract-assignment-post-drop@test.local',
-        created_at: db.fn.now(),
-        updated_at: db.fn.now(),
-      });
-    }
-
+    db = await createTestDbConnection({ runSeeds: false });
+    tenantId = await ensureFixtureTenant(db);
     userId = uuidv4();
 
     setupCommonMocks({
@@ -102,86 +144,119 @@ describe('Contract assignment lookup post-drop integration', () => {
       getContractAssignments: getContractAssignmentsAction,
       getContractSummary: getContractSummaryAction,
     } = await import('@alga-psa/billing/actions/contractActions'));
-  }, 120_000);
+  }, 180_000);
 
   afterAll(async () => {
     await db?.destroy();
   });
 
-  it('T112: contract assignment lookup rejects template IDs on instantiated paths while template detail summary path remains available', async () => {
-    const clientId = uuidv4();
-    await db('clients').insert({
-      tenant: tenantId,
-      client_id: clientId,
-      client_name: `Assignment Client ${clientId.slice(0, 8)}`,
-      billing_cycle: 'monthly',
-      is_tax_exempt: false,
-      created_at: db.fn.now(),
-      updated_at: db.fn.now(),
+  it('returns four linked live assignments for one client in start-date order, with matching totals', async () => {
+    const templateId = await createTemplate();
+    const clientId = await createClient(tenantId);
+    const assignments = [];
+    for (const startDate of ['2025-04-01', '2025-03-01', '2025-02-01', '2025-01-01']) {
+      const contractId = await createContract(tenantId);
+      const id = await createAssignment({ clientId, contractId, templateId, startDate });
+      assignments.unshift(expect.objectContaining({
+        client_contract_id: id,
+        client_id: clientId,
+        assignment_status: 'active',
+        currency_code: 'GBP',
+        po_number: 'PO-1',
+      }));
+    }
+
+    await createAssignment({ clientId, contractId: await createContract(tenantId) });
+
+    const otherTenant = await ensureFixtureTenant(db);
+    const otherClient = await createClient(otherTenant);
+    await createAssignment({
+      tenant: otherTenant,
+      clientId: otherClient,
+      contractId: await createContract(otherTenant, templateId),
+      templateId,
+    });
+    await createAssignment({
+      tenant: otherTenant,
+      clientId: otherClient,
+      contractId: await createContract(otherTenant),
+      templateId,
     });
 
-    const contextLike = { db, tenantId, clientId } as const;
-    const serviceId = await createTestService(contextLike as any, {
-      service_name: 'Template Split Service',
-      billing_method: 'fixed',
-      default_rate: 18500,
-      unit_of_measure: 'month',
+    expect(await getContractAssignmentsAction(templateId)).toEqual([]);
+    expect(await getContractSummaryAction(templateId)).toMatchObject({ totalClientAssignments: 0 });
+    expect(await getContractAssignmentsAction(templateId, templateOptions)).toEqual(assignments);
+    expect(await getContractSummaryAction(templateId, templateOptions)).toMatchObject({
+      totalClientAssignments: 4,
+      activeClientCount: 1,
+      poRequiredCount: 4,
+    });
+  });
+
+  it('counts direct and overlapping matches once and defaults to direct-only live reads', async () => {
+    const templateId = await createTemplate();
+    await createContract(tenantId, templateId);
+    const clientId = await createClient(tenantId);
+    const overlapId = await createAssignment({
+      clientId, contractId: templateId, templateId, startDate: '2025-02-01',
+    });
+    const assignment = (id: string) => expect.objectContaining({ client_contract_id: id });
+
+    expect(await getContractAssignmentsAction(templateId, templateOptions)).toEqual([assignment(overlapId)]);
+    expect(await getContractSummaryAction(templateId, templateOptions)).toMatchObject({
+      totalClientAssignments: 1,
+      activeClientCount: 1,
     });
 
-    const assignment = await createFixedPlanAssignment(contextLike as any, serviceId, {
-      clientId,
-      planName: 'Instantiated Contract Plan',
-      startDate: '2026-01-01',
-      endDate: null,
-      billingTiming: 'arrears',
-      cadenceOwner: 'client',
+    const directId = await createAssignment({ clientId, contractId: templateId });
+    const liveContractId = await createContract(tenantId);
+    const linkedId = await createAssignment({
+      clientId, contractId: liveContractId, templateId, startDate: '2025-03-01',
+    });
+    const inactiveId = await createAssignment({
+      clientId: await createClient(tenantId),
+      contractId: await createContract(tenantId),
+      templateId,
+      startDate: '2025-04-01',
+      isActive: false,
     });
 
-    const templateId = uuidv4();
-    await db('contract_templates').insert({
-      tenant: tenantId,
-      template_id: templateId,
-      template_name: 'Template Summary Contract',
-      currency_code: 'USD',
-      template_description: 'Template-only detail path for F084/T112',
-      default_billing_frequency: 'monthly',
-      template_status: 'active',
-      created_at: db.fn.now(),
-      updated_at: db.fn.now(),
+    expect(await getContractAssignmentsAction(templateId, templateOptions)).toEqual([
+      assignment(directId), assignment(overlapId), assignment(linkedId), assignment(inactiveId),
+    ]);
+    expect(await getContractSummaryAction(templateId, templateOptions)).toMatchObject({
+      totalClientAssignments: 4,
+      activeClientCount: 1,
     });
 
+    expect(await getContractAssignmentsAction(templateId)).toEqual([
+      assignment(directId), assignment(overlapId),
+    ]);
+    expect(await getContractSummaryAction(templateId)).toMatchObject({
+      totalClientAssignments: 2,
+      activeClientCount: 2,
+    });
+    expect(await getContractAssignmentsAction(liveContractId)).toEqual([assignment(linkedId)]);
+    expect(await getContractSummaryAction(liveContractId)).toMatchObject({ totalClientAssignments: 1 });
+  });
+
+  it('preserves template line counts and returns zero assignments for an unused template', async () => {
+    const templateId = await createTemplate();
     await db('contract_template_lines').insert({
       tenant: tenantId,
-      template_line_id: uuidv4(),
       template_id: templateId,
       template_line_name: 'Template Summary Line',
-      description: 'Template detail coverage line',
       billing_frequency: 'monthly',
       line_type: 'Fixed',
       is_active: true,
-      created_at: db.fn.now(),
-      updated_at: db.fn.now(),
     });
 
-    await db('client_contracts')
-      .where({
-        tenant: tenantId,
-        client_contract_id: assignment.clientContractId,
-      })
-      .update({
-        template_contract_id: templateId,
-        updated_at: db.fn.now(),
-      });
-
-    const instantiatedAssignments = await getContractAssignmentsAction(assignment.contractId);
-    expect(instantiatedAssignments.length).toBeGreaterThan(0);
-    expect(instantiatedAssignments.some((row) => row.client_contract_id === assignment.clientContractId)).toBe(true);
-
-    const templateAssignments = await getContractAssignmentsAction(templateId);
-    expect(templateAssignments).toEqual([]);
-
-    const templateSummary = await getContractSummaryAction(templateId);
-    expect(templateSummary.contractLineCount).toBe(1);
-    expect(templateSummary.totalClientAssignments).toBe(0);
-  }, 90_000);
+    expect(await getContractAssignmentsAction(templateId, templateOptions)).toEqual([]);
+    expect(await getContractSummaryAction(templateId, templateOptions)).toMatchObject({
+      contractLineCount: 1,
+      totalClientAssignments: 0,
+      activeClientCount: 0,
+      poRequiredCount: 0,
+    });
+  });
 });

@@ -195,6 +195,7 @@ describe('update and delete require read (T009)', () => {
 
     await expect(access(readOnly, 'read')).resolves.toMatchObject({ ticket_id: readOnly });
     await expect(access(readOnly, 'update')).rejects.toThrow(DENIED);
-    await expect(access(readOnly, 'delete')).rejects.toThrow(DENIED);
+    // The subject can read the ticket, so a refused delete is reported as a refused delete, not a hidden ticket.
+    await expect(access(readOnly, 'delete')).rejects.toThrow('Permission denied: Cannot delete ticket');
   });
 });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ISO8601String } from '@alga-psa/types';
-import { Temporal } from '@js-temporal/polyfill';
+import type { Temporal } from '@js-temporal/polyfill';
 
 // Basic validation utilities
 
@@ -40,8 +40,15 @@ export const iso8601Schema = z.string().refine((val): val is ISO8601String => {
   return iso8601Regex.test(val);
 }, "Invalid ISO8601 date string");
 
-// Schema for Temporal.PlainDate
-export const plainDateSchema = z.instanceof(Temporal.PlainDate);
+// Schema for Temporal.PlainDate (duck-typed via Symbol.toStringTag so client
+// bundles importing @alga-psa/core never pull in @js-temporal/polyfill).
+export const plainDateSchema = z.custom<Temporal.PlainDate>(
+  (value): value is Temporal.PlainDate =>
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { [Symbol.toStringTag]?: unknown })[Symbol.toStringTag] === 'Temporal.PlainDate',
+  'Expected Temporal.PlainDate',
+);
 
 // Common schema patterns
 export const tenantSchema = z.object({

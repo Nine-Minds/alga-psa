@@ -203,7 +203,14 @@ describe("contract simulator result components", () => {
     fireEvent.click(screen.getByText("Preview invoice layout"));
     fireEvent.click(screen.getByText("Preview issued invoice"));
     expect(screen.getAllByTestId("rendered-invoice")).toHaveLength(2);
+    // Both previews sit on the white paper sheet so dark mode stays readable.
+    for (const preview of screen.getAllByTestId("rendered-invoice")) {
+      expect(
+        preview.closest('[data-automation-id="paper-invoice-sheet"]'),
+      ).not.toBeNull();
+    }
     expect(screen.getByText(/Issued invoice INV-1/)).toBeInTheDocument();
+    expect(screen.getByText("Paid")).toBeInTheDocument();
     expect(screen.getByText(/Billed in arrears/)).toBeInTheDocument();
     expect(screen.getByText(/Aug 1, 2026 – Aug 31, 2026/)).toBeInTheDocument();
     fireEvent.click(screen.getByTitle("Show how this amount was computed"));
@@ -344,5 +351,25 @@ describe("contract simulator result components", () => {
     expect(
       screen.getByText(/Update the simulation to recalculate invoices/),
     ).toBeInTheDocument();
+
+    // A removed line is not billed, so it asks for no activity.
+    rerender(
+      <AssumptionsPanel
+        scenario={{
+          ...scenario,
+          lines: scenario.lines.map((line) => ({ ...line, is_active: false })),
+        }}
+        periodCount={2}
+        periodLabels={["Aug", "Sep"]}
+        onFlatChange={flat}
+        onOverrideChange={override}
+        onUseRecentAverages={recent}
+        onReplay={replay}
+        isPrefilling={false}
+        prefillError={null}
+        prefillFeedback={null}
+      />,
+    );
+    expect(screen.queryByText(/Remote support/)).toBeNull();
   });
 });

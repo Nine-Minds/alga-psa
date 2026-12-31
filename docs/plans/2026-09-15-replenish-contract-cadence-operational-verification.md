@@ -78,8 +78,9 @@ Coverage query (abridged; see the module for the exact SQL). It:
   an ineligible line never enters canonical sync (which would otherwise retire
   its mutable rows, including protected locked/edited/skipped periods);
 - clips the target, threshold and "today" comparisons to the assignment end via
-  `least(..., coalesce(assignment_end, ...))`, so a short assignment that ends
-  before the horizon is not reported as permanently short;
+  `least(..., coalesce(assignment_end_exclusive, ...))`, where the exclusive boundary
+  is the inclusive assignment end + 1 day, so a short assignment that ends before
+  the horizon is not reported as permanently short;
 - computes `coverage_floor_start = greatest(assignment_start, billed_floor_end)`
   and flags a **leading gap** when the first active row starts after that floor
   (the case a `lag()`-only interior scan misses when there is no billed
@@ -101,7 +102,8 @@ with params as (
 eligible as (
   select cl.tenant, cl.contract_line_id, cl.contract_line_name,
          cl.billing_frequency, cl.billing_timing,
-         cc.start_date as assignment_start, cc.end_date as assignment_end
+         cc.start_date as assignment_start, cc.end_date as assignment_end,
+         cc.end_date + 1 as assignment_end_exclusive
   from contract_lines cl
   join contracts ct on ct.tenant = cl.tenant and ct.contract_id = cl.contract_id
   join client_contracts cc on cc.tenant = cl.tenant and cc.contract_id = cl.contract_id
@@ -115,7 +117,7 @@ eligible as (
     )
     and cc.start_date is not null
     and cc.start_date <= p.as_of
-    and (cc.end_date is null or cc.end_date > p.as_of)
+    and (cc.end_date is null or cc.end_date >= p.as_of)
     and (p.tenant_filter is null or cl.tenant = p.tenant_filter)
 ),
 active as (
@@ -140,14 +142,14 @@ select
   e.assignment_start, e.assignment_end, e.billing_frequency, e.billing_timing,
   a.first_start, a.furthest_end, a.active_periods, b.billed_floor_end,
   greatest(e.assignment_start, coalesce(b.billed_floor_end, e.assignment_start)) as coverage_floor_start,
-  least(p.target_end, coalesce(e.assignment_end, p.target_end)) as effective_target_end,
-  least(p.threshold_end, coalesce(e.assignment_end, p.threshold_end)) as effective_threshold_end,
+  least(p.target_end, coalesce(e.assignment_end_exclusive, p.target_end)) as effective_target_end,
+  least(p.threshold_end, coalesce(e.assignment_end_exclusive, p.threshold_end)) as effective_threshold_end,
   (a.furthest_end is null
-     or a.furthest_end < least(p.as_of, coalesce(e.assignment_end, p.as_of))) as exhausted,
+     or a.furthest_end <= least(p.as_of, coalesce(e.assignment_end_exclusive, p.as_of))) as exhausted,
   (a.furthest_end is null
-     or a.furthest_end < least(p.threshold_end, coalesce(e.assignment_end, p.threshold_end))) as below_threshold,
+     or a.furthest_end < least(p.threshold_end, coalesce(e.assignment_end_exclusive, p.threshold_end))) as below_threshold,
   (a.furthest_end is not null
-     and a.furthest_end >= least(p.target_end, coalesce(e.assignment_end, p.target_end))) as meets_target,
+     and a.furthest_end >= least(p.target_end, coalesce(e.assignment_end_exclusive, p.target_end))) as meets_target,
   (a.first_start is null
      or a.first_start > greatest(e.assignment_start, coalesce(b.billed_floor_end, e.assignment_start))) as leading_gap
 from eligible e

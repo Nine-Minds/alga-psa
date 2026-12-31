@@ -19,7 +19,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-  const fallbackTitle = t('msp.assets.detail.fallbackTitle', { defaultValue: 'Asset Details' });
+  const fallbackTitle = t('msp.assets.detail.fallbackTitle', { defaultValue: 'Asset details' });
 
   try {
     const { asset_id } = await params;

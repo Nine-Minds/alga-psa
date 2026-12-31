@@ -176,7 +176,9 @@ Assets and tickets can be linked to each other (the same association surfaced in
 | `POST` | `/tickets/{id}/assets` | Link an asset to a ticket. Requires `asset_id`; accepts optional `relationship_type` (default `affected`) and `notes` |
 | `DELETE` | `/tickets/{id}/assets/{assetId}` | Remove the link between a ticket and an asset |
 
-**Permissions:** the asset-side routes require `asset:update` plus `ticket:read`; the ticket-side routes require `ticket:update` plus `asset:read`. In each case you need *update* on the resource whose links you are changing and *read* on the one you reference.
+**Permissions:** reading links from the asset side (`GET /assets/{id}/tickets`) requires `asset:read` plus `ticket:read`. Creating or removing a link from the asset side (`POST` and `DELETE /assets/{id}/tickets`) requires `asset:update` **and** `ticket:update`, because a link changes the ticket as well as the asset. Both record decisions are made inside the write transaction: the caller must be allowed to update this particular asset and this particular ticket under their client scope and authorization policies, with both rows locked. A ticket that does not exist and one the caller may not update both return `404`, so the response does not reveal whether the ticket exists. The ticket-side routes require `ticket:update` plus `asset:read`.
+
+**Asset documents.** `POST /assets/{id}/documents` requires `asset:update` and `document:update`, and the document itself must pass the shared document update policy in the same transaction as the asset check; a missing or refused document returns `404`. `GET /assets/{id}/documents` and the `documents` array in `GET /assets/{id}` pass every attached document through the document read policy: documents the caller cannot read are left out, and document fields the policy hides (file name, size, MIME type, upload time) are returned as `null`. Removing a document association still checks only the asset.
 
 #### Ticket Agents and Team Assignment
 
@@ -213,15 +215,22 @@ A ticket can have a watch list — users and external email addresses that recei
 
 #### Ticket → Project Links
 
-A support ticket is often blocked on, or related to, a project task — an upgrade scheduled for next week, a hardware procurement in flight. `GET /api/v1/tickets/{id}/project-links` returns all the project tasks the ticket is linked to, so an automation watching a ticket no longer has to scan every project to find its dependencies.
+A support ticket is often blocked on, or related to, a project task — an upgrade scheduled for next week, a hardware procurement in flight. Ticket → project-task links are a full REST resource (and therefore available through the MCP integration): an automation can list a ticket's linked tasks without scanning every project, and can create, change and remove links that were previously only editable in the web app. Because a link decides where the ticket's time bills, every write changes billing as well as the relationship.
 
 | Method | Path | Purpose |
 |--------|------|-------|
 | `GET` | `/tickets/{id}/project-links` | List the project tasks linked to this ticket |
+| `POST` | `/tickets/{id}/project-links` | Link the ticket to a project task. `task_id` is required; the phase and project are resolved from the task. Optional `phase_id` must be the task's own phase (otherwise `400`). Optional `bill_under_project` defaults to `true`. Returns `201` with the link, or `409` when the ticket is already linked to that task |
+| `PATCH` | `/tickets/{id}/project-links/{linkId}` | Change `bill_under_project`, the only mutable field |
+| `DELETE` | `/tickets/{id}/project-links/{linkId}` | Remove the link. The ticket and task are untouched; the ticket's time is no longer attributed to the project |
 
-Each row includes the project, phase, and task the link points to, the task's resolved status (custom mapping name, then project status, then standard status), an `is_closed` flag, and the last time the task changed. Links to projects the caller does not have `project:read` access to are silently omitted from the response.
+**Linking at ticket create:** `POST /tickets` accepts an optional `project_task: { task_id, bill_under_project }`. The link is written in the same transaction as the ticket, so a task that does not exist, or that the caller cannot read or update, refuses the whole create and writes no ticket. `project_task` is create-only; later changes go through the routes above.
 
-**Permissions:** requires `ticket:read` and `project:read`.
+**Billing is resolved, not requested:** `bill_under_project` asks for the ticket's uninvoiced time to bill as project work. The billing resolver adds two conditions: the project must belong to the ticket's own client, and the ticket must have exactly one such link (a ticket linked into two projects attributes its time to neither). Every link in the response carries `bills_as_project_time`, the effective outcome — the same answer the ticket page's billing badge shows. Read it rather than assuming `bill_under_project` settles the question.
+
+Each row includes the project, phase, and task the link points to, the task's resolved status (custom mapping name, then project status, then standard status), an `is_closed` flag, and the last time the task changed. Links to projects the caller does not have `project:read` access to are silently omitted from the response, and a `linkId` that belongs to another ticket returns `404`.
+
+**Permissions:** reading requires `ticket:read` and `project:read`. Creating, updating and deleting require `project:update` and `ticket:read`, and the project must be readable by the caller — the read decision is taken before anything is written, so a caller cannot end up with a link written and a `404` response. The inline `project_task` on ticket create also requires `project:update`; for act-as requests the permission must be held by both the effective user and the principal.
 
 #### Ticket Templates
 
@@ -307,11 +316,52 @@ When a company is acquired or multiple client records represent the same entity,
 | `POST` | `/clients/{id}/merge/preview` | Dry run: returns the merge plan and any blockers without committing |
 | `POST` | `/clients/{id}/merge` | Execute the merge; `{id}` is the **target** client that absorbs the source |
 
-The preview endpoint requires `client:update`; the execute endpoint requires `client:update` and `client:delete`. The execute endpoint is flagged `approvalRequired: true` in the AI/MCP tool registry so AI-driven callers prompt for human confirmation before proceeding. The preview endpoint is safe to call at any time; it identifies blockers (source already merged, tenant-default client, parent-link cycle, invalid contract cutover) and describes the full plan.
+The preview endpoint requires `client:update`; the execute endpoint requires `client:update` and `client:delete`. The execute endpoint is flagged `approvalRequired: true` in the AI/MCP tool registry so AI-driven callers prompt for human confirmation before proceeding. The preview endpoint is safe to call at any time; it identifies blockers (source already merged, tenant-default client, parent-link cycle, invalid contract cutover) and describes the full plan. `billingCycleChanges` lists the contract lines that will bill on another cycle at the target. Their rate per period stays the same, so what they charge per month changes.
 
 Supply `source_client_id` in the request body. Additional options control per-contract date treatment (`original` vs `cutover`), contact-to-billing-profile mapping, and whether existing portal access grants are pinned to the target profile.
 
 `billing_strategy` decides what happens to moving tickets, projects, assets, and RMM organization mappings that have no billing profile of their own. `source_profile` (the default) stamps them with the source's moved default billing profile; `target_default` leaves them unset so they inherit the target client's default profile.
+
+#### Billing Profiles
+
+A billing profile lets one client be billed as several sites, facilities or legal entities. Every client has exactly one default profile. Only a profile with `bills_separately: true` gets its own invoice; charges of every other profile are billed on the default profile's invoice.
+
+| Method | Path | Purpose |
+|--------|------|-------|
+| `GET` | `/clients/{id}/billing-profiles` | List the client's profiles, archived ones included |
+| `POST` | `/clients/{id}/billing-profiles` | Create a profile, optionally with all its settings |
+| `GET` | `/clients/{id}/billing-profiles/{profileId}` | Read one profile |
+| `PATCH`, `PUT` | `/clients/{id}/billing-profiles/{profileId}` | Rename, change settings, archive, restore or make default; only the sent fields change |
+| `DELETE` | `/clients/{id}/billing-profiles/{profileId}` | Delete an unused profile; `409` lists what uses it |
+
+A `null` setting inherits the client's value. Writes require `client:update`, plus `billing:update` when the body contains a billing setting. Without `billing:read` the billing settings are left out of every response.
+
+`billing_cycle` sets how often the lines on the profile's invoice are billed, so one contract can hold monthly and quarterly invoices. It applies to profiles that bill separately and to the default profile, and only to lines that follow the client's billing schedule. A line charges its rate once per period; the rate is not scaled to the length of the cycle. Changing the cycle keeps billed periods and rebuilds the unbilled ones.
+
+Point records at a profile with these fields; the profile must be an active one of the same client:
+
+| Field | On | Effect |
+|-------|----|--------|
+| `billing_profile_id` | Contract line | The line's charges go to this profile. `null`: the contract's profile, then the client's default |
+| `billing_profile_id` | Contract (`POST /contracts`) or its assignment | Used by every line without a profile of its own |
+| `default_billing_profile_id` | Client location | Pre-filled on new tickets and assets there; contract charges do not follow it |
+
+##### One client, one contract, several invoices
+
+1. Create the profiles: `POST /clients/{id}/billing-profiles` with `{"name": "North office", "bills_separately": true}`, once per invoice you want besides the default one.
+2. Assign each contract line: `PUT /contract-lines/{id}` with `{"billing_profile_id": "…"}`, or send the field when attaching the line. Lines without a profile stay on the default profile's invoice.
+3. Check the split: `GET /contracts/{contractId}/billing-trace` returns, for every active line, the profile its charges go to and the profile whose invoice carries them. This works while the contract is still a draft.
+4. Activate the contract: `PUT /contracts/{contractId}/assignments/{clientContractId}` with `{"is_active": true}`. Periods and amounts exist only from here on.
+5. List the invoices to create: `GET /invoices/billable-periods?client_id=…` returns one entry per profile and invoice window, each with its lines and `selector_inputs`. Approved time and usage outside a contract are included in the entry of the profile that invoices them, once the invoice window has ended by `to`.
+6. Post an entry's `selector_inputs` unchanged to `/invoices/preview`, then to `/invoices/generate`:
+
+```json
+{ "selector_inputs": [ /* from the billable-periods entry */ ] }
+```
+
+A selection that combines different billing profiles is refused with `400`. `meta.blocked_periods` of the billable-periods response lists periods missing from the billing schedule; they hold up the invoices of the same window until the schedule is rebuilt.
+
+Steps 3 and 5 require `billing:read`; previewing and generating require the invoice permissions.
 
 #### Billing Profile Contacts
 
@@ -323,6 +373,19 @@ After a merge, a target client may carry multiple billing profiles — one per a
 | `PUT` | `/clients/{id}/billing-profiles/{profileId}/contacts` | Replace the full contact list for a billing profile |
 
 A contact designated as a profile manager with `can_view_profile_tickets: true` gains read access to tickets attributed to that billing profile. Clients that have only one billing profile do not require profile contact management and behave exactly as before.
+
+#### Invoice Copy Recipients
+
+People who get a copy (Cc) of invoice emails and payment receipts, besides the billing recipient the invoice is addressed to. The client has one list; a billing profile can have its own, or ask for no copies.
+
+| Method | Path | Purpose |
+|--------|------|-------|
+| `GET` | `/clients/{id}/invoice-copy-recipients` | The client's own list |
+| `PUT` | `/clients/{id}/invoice-copy-recipients` | Replace the client's whole list |
+| `GET` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | The profile's own list and its `no_copies` switch |
+| `PUT` | `/clients/{id}/billing-profiles/{profileId}/invoice-copy-recipients` | Replace the profile's whole list and its `no_copies` switch |
+
+A profile with an empty list and `no_copies: false` uses the client's list. The lists are client billing data: reading requires both `client:read` and `billing:read`, and changing requires both `client:update` and `billing:update`; a caller missing either gets `403 FORBIDDEN`.
 
 #### Asset Procurement Fields
 
@@ -421,7 +484,21 @@ The request body is JSON. Identify the target entity with `entity_type` (`ticket
 - `{ "type": "url", "url": "https://…" }` — AlgaPSA downloads the file and streams it into storage
 - `{ "type": "base64", "content": "…" }` — base64-encoded content provided inline
 
-`file_name` and `mime_type` are optional. `POST /api/v1/documents` does not accept multipart; a multipart upload to a ticket goes through `POST /api/v1/tickets/{id}/documents`.
+`file_name` and `mime_type` are optional. `POST /api/v1/documents` does not accept multipart; a multipart upload to a ticket goes through `POST /api/v1/tickets/{id}/documents`, and to a project task through `POST /api/v1/projects/tasks/{taskId}/documents`.
+
+**Project task documents.** Project tasks have their own document routes, mirroring the ticket ones, so API-key clients such as the mobile app can list, upload and preview a task's files:
+
+| Method | Path | Purpose |
+|--------|------|-------|
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents` | List the documents attached to the task |
+| `POST` | `/api/v1/projects/tasks/{taskId}/documents` | Upload a file (`multipart/form-data`, `file` field) and attach it to the task |
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents/{documentId}` | Download the original file |
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents/{documentId}/thumbnail` | Thumbnail image variant |
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents/{documentId}/preview` | Preview-sized image variant |
+
+- Reading (list, download, thumbnail, preview) requires `project:read` and `document:read`; uploading requires `project:update` and `document:create`. Every route also requires record-level access to the task's parent project; a document that is not attached to the task returns `404`.
+- Uploads run through the shared `attachDocument` core (target `project_task`), so storage limits and document policies are the same as for other attachments. The route does not read `is_client_visible`: files uploaded here are always internal. Use `POST /api/v1/documents` with `is_client_visible: true` for a client-visible task document.
+- Listing and file metadata go through the shared document read authorization, and thumbnail/preview generation shares `documentVariant.ts` with the ticket document routes.
 
 **Client visibility:** documents attached through the API are internal-only by default. The optional boolean `is_client_visible` (default `false`) lets the caller make the document visible in the client portal. It is accepted in the `POST /api/v1/documents` JSON body, as a multipart form field on `POST /api/v1/tickets/{id}/documents` (the strings `true`/`false`; absent or empty means `false`), and on the `attach_file` MCP tool.
 
@@ -440,6 +517,8 @@ The request body is JSON. Identify the target entity with `entity_type` (`ticket
 
 Size errors name the limit that applied and point to the `url` source or the upload-session API (`/api/documents/uploads`) for larger files.
 
+Creating an upload session (`POST /api/documents/uploads`) sends file metadata only, so its JSON body is limited to 16 KiB. The body is read against the cap before it is parsed or any upload permission is checked: a declared or actual body over 16 KiB returns `413 PAYLOAD_TOO_LARGE` with `error.limit` (`16384`), and a malformed `Content-Length` or invalid JSON returns `400 INVALID_REQUEST`. A small body without `Content-Length` is accepted. Clients that pad the request with large unknown fields must drop them. File size limits and chunk uploads (`PUT /api/documents/uploads/:id`) are unchanged; see [file_storage_system.md](../architecture/file_storage_system.md).
+
 **Download host allowlist:** when using a `url` source, the hostname must appear in the tenant's **Allowed download hosts** list under **Settings → MCP Server → Allowed download hosts**. A URL on an unlisted host, including one reached through a redirect, is rejected with `400` and the error code `FETCH_HOST_NOT_ALLOWED`. The allowlist is not checked for `base64` sources.
 
 **Permissions:** requires `document:create` plus the write permission for the entity type being attached to (e.g. `ticket:update` for a ticket attachment).
@@ -447,15 +526,19 @@ Size errors name the limit that applied and point to the `url` source or the upl
 ### Enterprise Edition APIs
 - **Tenant Provisioning API:** Enables partner-driven tenant management. See [tenant_provisioning_api.md](tenant_provisioning_api.md) for details.
 - **Hudu Integration Status:** `GET /api/integrations/hudu` returns connection health for the tenant's Hudu integration: `status`, `baseUrl`, `connectedAt`, `lastSyncedAt`, and `passwordAccess` (whether the Hudu API key can reach the password endpoints). Connection setup, company mapping, and asset layout mapping are configured through the AlgaPSA UI at **Settings → Integrations → Hudu**, not via REST. Requires the `system_settings` read permission; available on EE deployments with the Hudu feature enabled. See [hudu.md](../integrations/hudu.md) for the full admin guide.
-- **Appliance Console API (EE only):** Manages on-premise appliance installations for Enterprise Edition deployments. Three endpoints are available under `/api/v1/appliance-installs/`:
+- **Appliance Console API (EE only):** Manages on-premise appliance installations. Nine Minds operators only: the `x-api-key` must belong to the master billing tenant, and the key's owner must hold the `system_settings` update permission. Anything else gets `403`. Endpoints under `/api/v1/appliance-installs`:
 
   | Method | Path | Purpose |
   |--------|------|--------|
-  | `GET` | `/api/v1/appliance-installs` | List appliance installs visible to the authenticated tenant |
-  | `GET` | `/api/v1/appliance-installs/{tenantId}` | Retrieve details for a specific appliance install by tenant ID |
-  | `POST` | `/api/v1/appliance-installs/access` | Log an access event for an appliance install |
+  | `GET`, `POST` | `/` | List appliance installs; create an appliance tenant |
+  | `GET`, `POST` | `/{tenantId}` | Retrieve one install; update it (`{ "__method": "PATCH", ... }`) |
+  | `GET` | `/{tenantId}/billing`, `/{tenantId}/audit` | Subscription state; operator action history |
+  | `POST` | `/{tenantId}/{action}` | `extend-pro`, `entitlement`, `status`, `revoke`, `pause-billing`, `resume-billing`, `airgap-key`, `reissue-install-code`, `reissue-activation-code` |
+  | `POST` | `/{tenantId}/appliances/{applianceId}/revoke` | Revoke one appliance's credential |
+  | `GET` | `/workflows/{workflowId}` | Poll an action started by one of the `POST`s above (they return `202`) |
+  | `POST` | `/access` | Log that an operator opened the console |
 
-  Community Edition deployments respond to all three endpoints with `501 Not Implemented` and the message `"Appliance console is only available in Enterprise Edition."` CORS preflight (`OPTIONS`) requests return `204 No Content` in both editions.
+  Community Edition deployments respond with `403` and the edition-gate body.
 
 ## 7. Development Guidelines
 

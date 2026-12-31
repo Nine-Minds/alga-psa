@@ -9,3 +9,6 @@ export function inboundSenderLabel(metadata: unknown): string | null {
   }
   return null;
 }
+
+// One rule for retained attribution, shared with the comment publication path.
+export { retainedCommentAuthorLabel } from '@shared/lib/tickets/retainedCommentAuthor';

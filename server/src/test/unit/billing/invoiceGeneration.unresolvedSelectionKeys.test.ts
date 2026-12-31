@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { calculateBillingForSelectionInputs } from '../../../../../packages/billing/src/actions/invoiceGeneration';
+import { calculateBillingForSelectionInputs } from '../../../../../packages/billing/src/lib/billing/calculateBillingForSelectionInputs';
 
 describe('invoice generation unresolved selection keys', () => {
   it('T008: unresolved schedule keys drive non-contract selection without relying on legacy key syntax', async () => {

@@ -2,7 +2,7 @@
 
 This section is the supported Ubuntu appliance documentation set.
 
-Ubuntu Server 24.04 LTS is the supported appliance OS path for v1. Talos appliance artifacts remain legacy/internal and are not the default customer install path.
+Ubuntu Server 24.04 LTS is the supported appliance OS path for v1.
 
 ## Documents
 

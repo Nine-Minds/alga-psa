@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import knexFactory, { type Knex } from 'knex';
-import { baseModule, FLAG_EXPECTATIONS } from './base';
+import { baseModule } from './base';
 import { l1aModule } from './L1a';
 import { notificationModule } from './notification';
 import { l9Module } from './L9';
@@ -132,8 +132,8 @@ async function main(): Promise<void> {
     });
     if (!ok) process.exitCode = 1;
     if (options.mode !== 'verify') console.log(`Co-managed fixtures ${options.mode === 'apply' ? 'applied' : 'removed'} ${options.only ? `layer ${options.only}` : `through ${options.through}`}.`);
-    console.log('Release flag (release-v2-0-feature) must be configured per tenant; it is not database state:');
-    for (const [tenant, state] of Object.entries(FLAG_EXPECTATIONS)) console.log(`  ${tenant}: ${state}`);
+    console.log('The co-managed capability needs no environment configuration: entitlement rows admit and participation rows serve.');
+    console.log('  FORCE_CAPABILITIES=co-managed:off closes it for the whole process.');
   } finally {
     await db.destroy();
   }

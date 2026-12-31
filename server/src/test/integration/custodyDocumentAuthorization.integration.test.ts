@@ -51,10 +51,13 @@ describe('asset-associated document authorization', () => {
     await db('permissions').insert({ tenant: world.tenant, permission_id: createPermissionId, resource: 'document', action: 'create', msp: true, client: false });
     const updatePermissionId = randomUUID();
     await db('permissions').insert({ tenant: world.tenant, permission_id: updatePermissionId, resource: 'document', action: 'update', msp: true, client: false });
+    const ticketUpdatePermissionId = randomUUID();
+    await db('permissions').insert({ tenant: world.tenant, permission_id: ticketUpdatePermissionId, resource: 'ticket', action: 'update', msp: true, client: false });
     await db('role_permissions').insert([
       { tenant: world.tenant, role_id: roleId, permission_id },
       { tenant: world.tenant, role_id: roleId, permission_id: createPermissionId },
       { tenant: world.tenant, role_id: roleId, permission_id: updatePermissionId },
+      { tenant: world.tenant, role_id: roleId, permission_id: ticketUpdatePermissionId },
     ]);
     const document_id = randomUUID();
     await db('documents').insert({ tenant: world.tenant, document_id, document_name: 'private condition', user_id: world.tech.user_id, created_by: world.tech.user_id, is_client_visible: false });
@@ -213,7 +216,7 @@ describe('asset-associated document authorization', () => {
     session.user = world.tech;
     const result = await createBlockDocument({
       document_name: 'Authorized association preflight',
-      user_id: randomUUID(),
+      user_id: world.tech.user_id,
       block_data: { type: 'doc', content: [] },
       entityId: world.tickets.a1,
       entityType: 'ticket',
@@ -229,7 +232,27 @@ describe('asset-associated document authorization', () => {
     expect(association).toMatchObject({ entity_id: world.tickets.a1, entity_type: 'ticket' });
   });
   it('preflights client relationships and asset access against real PostgreSQL records', async () => {
-    const clientViewer = { ...world.tech, user_type: 'client', clientId: world.clientA } as any;
+    // Parent-ticket authorization resolves the persisted user and portal RBAC.
+    // An internal technician relabeled as a client has neither portal access nor a contact.
+    const contactId = randomUUID();
+    const userId = randomUUID();
+    const roleId = randomUUID();
+    const permissionId = randomUUID();
+    await db('contacts').insert({ tenant: world.tenant, contact_name_id: contactId,
+      client_id: world.clientA, full_name: 'Document client viewer' });
+    const [clientUser] = await db('users').insert({
+      tenant: world.tenant, user_id: userId, username: `client.${userId}`,
+      email: `client.${userId}@example.com`, hashed_password: 'x',
+      first_name: 'Client', last_name: 'Viewer', user_type: 'client',
+      contact_id: contactId, is_inactive: false,
+    }).returning('*');
+    await db('roles').insert({ tenant: world.tenant, role_id: roleId,
+      role_name: 'Document client viewer', msp: false, client: true });
+    await db('permissions').insert({ tenant: world.tenant, permission_id: permissionId,
+      resource: 'ticket', action: 'read', msp: false, client: true });
+    await db('role_permissions').insert({ tenant: world.tenant, role_id: roleId, permission_id: permissionId });
+    await db('user_roles').insert({ tenant: world.tenant, user_id: userId, role_id: roleId });
+    const clientViewer = { ...clientUser, clientId: world.clientA };
     const authorize = (user: any, entityId: string, entityType: string) => db.transaction(trx =>
       canAuthorizeDocumentAssociation(trx, world.tenant, user, entityId, entityType));
 
@@ -283,6 +306,16 @@ describe('asset-associated document authorization', () => {
         entity_type: 'tenant', entity_id: world.tenant, is_entity_logo: true });
       session.user = null;
       expect((await call(world.logoFileId)).status).toBe(200);
+      const draft = { tenant: world.tenant, document_id: logo.document_id };
+      await db('comment_attachment_drafts').insert({
+        ...draft, entity_type: 'project_task', entity_id: randomUUID(), file_id: world.logoFileId,
+        created_by: world.tech.user_id, expires_at: new Date(Date.now() + 86400000),
+      });
+      try {
+        expect((await call(world.logoFileId)).status).toBe(401);
+      } finally {
+        await db('comment_attachment_drafts').where(draft).del();
+      }
       await db('document_associations').where({ tenant: world.tenant, document_id: logo.document_id, entity_type: 'tenant' }).del();
       await db('document_associations').insert({ tenant: world.tenant, document_id: doc.document_id,
         entity_type: 'tenant', entity_id: world.tenant, is_entity_logo: true });

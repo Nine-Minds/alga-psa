@@ -58,6 +58,9 @@ encryption:
 db:
   host: pgbouncer.msp.svc.cluster.local
   port: "6432"
+  # Same direct endpoint as alga-core; session locks must bypass PgBouncer.
+  adminHost: db.msp.svc.cluster.local
+  adminPort: "5432"
   serverDatabase: server
   user: app_user_pgbouncer
   serverPasswordSecret:

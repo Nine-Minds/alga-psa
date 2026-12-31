@@ -11,6 +11,7 @@ import {
   type DiagnosticsStepDefinition,
   type DiagnosticsStepStatus,
 } from '@alga-psa/shared/services/diagnostics';
+import type { ChatTicketCardPayload } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
 
 import {
   resolveTeamsRecipientLink,
@@ -22,13 +23,29 @@ import {
 import {
   getLatestTeamsConversationReferenceImpl,
 } from '../../teams/bot/teamsConversationReferences';
+import { sendBotActivity } from '../../teams/bot/teamsBotConnector';
 import {
-  isBotConnectorConfigured,
-  readBotCredentialsFromEnv,
-  sendBotActivity,
-} from '../../teams/bot/teamsBotConnector';
+  resolveBotCredentials,
+  teamsBotCredentialGuidance,
+  type BotCredentialSource,
+} from '../../teams/bot/teamsBotCredentials';
 import type { TeamsBotResponseActivity } from '../../teams/bot/teamsBotHandler';
+import { getTeamsAvailability } from '../../teams/teamsAvailability';
+import {
+  discoverTeamsChannels,
+  normalizeTeamsDisplayLabel,
+  type DiscoverTeamsChannelsResult,
+  type TeamsChannelDiscoveryRemediation,
+  type TeamsDiscoveredChannel,
+} from '../../teams/teamsChannelDiscovery';
 import { resolveTeamsRecordingsWebhookUrl } from '../../meetings/artifactSubscriptions';
+import {
+  RECORDING_CAPTURE_HEALTH_WINDOW_MS,
+  summarizeRecordingCaptureHealth,
+  type RecordingCaptureHealth,
+  type RecordingCaptureProblem,
+  type RecordingCaptureRow,
+} from '../../meetings/recordingCaptureHealth';
 
 type TeamsTestMessageSkipReason =
   | 'integration_inactive'
@@ -55,6 +72,33 @@ export type TeamsTestMessageResult =
       errorMessage: string;
       detail: string;
       deliveryId: string | null;
+    };
+
+export interface SendTeamsTestChannelCardInput {
+  channelId: string;
+  containerId?: string | null;
+  displayName?: string | null;
+}
+
+export type TeamsTestChannelCardResult =
+  | {
+      status: 'sent';
+      detail: string;
+      providerMessageId: string | null;
+    }
+  | {
+      status: 'skipped';
+      reason: string;
+      detail: string;
+      providerMessageId: null;
+    }
+  | {
+      status: 'failed';
+      detail: string;
+      providerMessageId: null;
+      errorCode: string;
+      errorMessage: string;
+      retryable: boolean;
     };
 
 interface TeamsIntegrationRow {
@@ -87,8 +131,47 @@ const MISSING_CONVERSATION_REFERENCE_DETAIL =
   'Open the AlgaPSA bot in Teams and send it any message first, then retry.';
 const LINK_MICROSOFT_ACCOUNT_RECOMMENDATION = 'Link your Microsoft account in your profile settings.';
 const MESSAGE_BOT_RECOMMENDATION = 'Open the AlgaPSA bot in Teams and send it any message first, then retry.';
-const BOT_ENV_RECOMMENDATION = 'Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.';
 const ACTIVATE_INTEGRATION_RECOMMENDATION = 'Activate the Teams integration in settings.';
+const BOT_PROFILE_MANIFEST_RECOMMENDATION =
+  'Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.';
+
+// Plain words for what Microsoft refuses. The settings page translates both
+// strings, by `data.reason` and by the exact recommendation text.
+const RECORDING_CAPTURE_PROBLEMS: Record<RecordingCaptureProblem, { detail: string; recommendation: string }> = {
+  transcript_access_disabled: {
+    detail: 'Microsoft refuses meeting transcripts because "Microsoft Graph access" is turned off in the Teams admin center. Recordings are still saved.',
+    recommendation: 'In the Teams admin center, open Meetings > Meeting settings > Transcript API access and turn on "Microsoft Graph access".',
+  },
+  speaker_attribution_disabled: {
+    detail: 'Meeting transcripts are saved without speaker names because "Include speaker attribution" is turned off in the Teams admin center.',
+    recommendation: 'In the Teams admin center, open Meetings > Meeting settings > Transcript API access, select Configure and turn on "Include speaker attribution".',
+  },
+  transcript_permission_denied: {
+    detail: 'Microsoft denies AlgaPSA access to meeting transcripts.',
+    recommendation: 'Grant admin consent for OnlineMeetingTranscript.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer.',
+  },
+  recording_permission_denied: {
+    detail: 'Microsoft denies AlgaPSA access to meeting recordings.',
+    recommendation: 'Grant admin consent for OnlineMeetingRecording.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer.',
+  },
+};
+
+async function getRecordingCaptureHealth(knex: any, tenant: string): Promise<RecordingCaptureHealth | null> {
+  const now = new Date();
+  const rows: RecordingCaptureRow[] = await tenantDb(knex, tenant).table('online_meetings')
+    .where({ provider: 'teams' })
+    // Cancelled and failed rows carry creation/cleanup codes, not a fetch result.
+    .whereIn('status', ['recording_pending', 'recording_ready', 'no_recording'])
+    .andWhere('last_fetch_at', '>=', new Date(now.getTime() - RECORDING_CAPTURE_HEALTH_WINDOW_MS))
+    .orderBy('last_fetch_at', 'desc')
+    .limit(200)
+    .select('error_code', 'last_fetch_at');
+  return summarizeRecordingCaptureHealth(rows, now);
+}
+
+function credentialSourceLabel(source: BotCredentialSource): string {
+  return source === 'profile' ? 'Microsoft profile' : 'environment';
+}
 
 export type TeamsDiagnosticsStatus = DiagnosticsStepStatus;
 
@@ -388,7 +471,9 @@ export async function sendTeamsTestMessageImpl(
     return skippedResult('capability_disabled', 'Enable the Teams personal bot capability before sending a test message.', delivery.deliveryId);
   }
 
-  if (!isBotConnectorConfigured()) {
+  // Fresh, like every admin-facing read: a profile edit evicts nothing, so a
+  // cached "nothing resolved" would skip a send the tenant can now make.
+  if (!(await resolveBotCredentials(tenant, { fresh: true }))) {
     const delivery = await recordTeamsTestDelivery({
       tenant,
       userId,
@@ -396,7 +481,7 @@ export async function sendTeamsTestMessageImpl(
       reason: 'bot_not_configured',
       retryable: false,
     });
-    return skippedResult('bot_not_configured', 'Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD.', delivery.deliveryId);
+    return skippedResult('bot_not_configured', teamsBotCredentialGuidance(), delivery.deliveryId);
   }
 
   const recipientLink = await resolveTeamsRecipientLink(tenant, userId);
@@ -430,6 +515,7 @@ export async function sendTeamsTestMessageImpl(
   const sentAt = new Date().toISOString();
   try {
     const result = await sendBotActivity({
+      tenant,
       serviceUrl: conversationReference.serviceUrl,
       conversationId: conversationReference.conversationId,
       activity: buildTeamsTestActivity({ tenant, userId }),
@@ -627,6 +713,17 @@ export async function runTeamsDiagnosticsImpl(
       };
     }
 
+    const captureHealth = await getRecordingCaptureHealth(knex, tenant);
+    if (captureHealth) {
+      const problem = RECORDING_CAPTURE_PROBLEMS[captureHealth.reason];
+      return {
+        status: 'warn',
+        detail: `${problem.detail} Meetings affected in the last 7 days: ${captureHealth.affectedMeetings}.`,
+        data: { recordingsAvailable: true, organizerUpn, organizerObjectId, ...captureHealth },
+        recommendations: [problem.recommendation],
+      };
+    }
+
     return {
       status: 'pass',
       detail: 'Recording capture prerequisites are configured in AlgaPSA. Confirm Microsoft Graph recording/transcript admin consent and Exchange mailbox scoping in Microsoft 365.',
@@ -674,14 +771,21 @@ export async function runTeamsDiagnosticsImpl(
   });
 
   defineStep('bot_connector', 'Bot connector credentials', async () => {
-    if (!isBotConnectorConfigured()) {
+    // Diagnostics exist to report the current state, so they never read the
+    // resolver's cache — nothing evicts it when the profile is edited.
+    const credentials = await resolveBotCredentials(tenant, { fresh: true });
+    if (!credentials) {
       return {
         status: 'fail',
         detail: 'Teams bot connector credentials are not configured.',
-        recommendations: [BOT_ENV_RECOMMENDATION],
+        recommendations: [teamsBotCredentialGuidance()],
       };
     }
-    return { status: 'pass', detail: 'Teams bot connector credentials are configured.' };
+    return {
+      status: 'pass',
+      detail: `Teams bot connector credentials are configured (source: ${credentialSourceLabel(credentials.source)}).`,
+      data: { credentialSource: credentials.source },
+    };
   });
 
   defineStep('bot_id_consistency', 'Manifest bot id matches runtime credentials', async () => {
@@ -702,16 +806,32 @@ export async function runTeamsDiagnosticsImpl(
       };
     }
 
-    const credentials = readBotCredentialsFromEnv();
+    const credentials = await resolveBotCredentials(tenant, { fresh: true });
     if (!credentials) {
       return {
         status: 'skip',
         detail: 'Bot connector credentials are required before the manifest bot id can be compared.',
-        recommendations: [BOT_ENV_RECOMMENDATION],
+        recommendations: [teamsBotCredentialGuidance()],
       };
     }
 
+    // In profile mode both ids originate from the selected profile, but they are
+    // captured at different moments: the manifest records the client id that was
+    // current when the package was generated, and the profile's client id can be
+    // edited (or the profile repointed) afterwards without regenerating it. The
+    // comparison is this step's whole purpose, so it runs in both modes.
     if (manifestBotId.toLowerCase() !== credentials.appId.toLowerCase()) {
+      if (credentials.source === 'profile') {
+        return {
+          status: 'fail',
+          detail:
+            `The generated manifest registers bot id ${manifestBotId}, but the Microsoft profile selected for Teams authenticates as ${credentials.appId}. ` +
+            'Teams addresses activities to the manifest bot id, and inbound verification only accepts tokens whose audience is a selected profile client id, so the bot will never reply. ' +
+            'Regenerate the Teams app package from the selected profile, or point the profile back at the app registration the package was generated for.',
+          data: { manifestBotId, runtimeBotAppId: credentials.appId, credentialSource: credentials.source },
+          recommendations: [BOT_PROFILE_MANIFEST_RECOMMENDATION],
+        };
+      }
       return {
         status: 'fail',
         detail:
@@ -727,8 +847,11 @@ export async function runTeamsDiagnosticsImpl(
 
     return {
       status: 'pass',
-      detail: 'The generated manifest bot id matches the runtime bot credentials.',
-      data: { manifestBotId },
+      detail:
+        credentials.source === 'profile'
+          ? 'The generated manifest bot id matches the Microsoft profile selected for Teams.'
+          : 'The generated manifest bot id matches the runtime bot credentials.',
+      data: { manifestBotId, runtimeBotAppId: credentials.appId, credentialSource: credentials.source },
     };
   });
 
@@ -923,5 +1046,144 @@ export async function runTeamsDiagnosticsImpl(
   };
 }
 
+const TEST_CHANNEL_CARD_NIL_TICKET_ID = '00000000-0000-0000-0000-000000000000';
+
+function mapTestChannelCardSkipDetail(reason: string): string {
+  switch (reason) {
+    case 'integration_inactive':
+      return 'Activate the Microsoft Teams integration before sending a test ticket card.';
+    case 'capability_disabled':
+      return 'Enable the Channel Bot capability in Microsoft Teams integration settings before sending a test ticket card.';
+    case 'missing_channel_id':
+      return 'Select a Microsoft Teams channel before sending a test ticket card.';
+    case 'duplicate_delivery':
+      return 'The test ticket card was skipped as a duplicate delivery.';
+    default:
+      return `Teams test ticket card skipped (${reason}).`;
+  }
+}
+
+export async function sendTeamsTestChannelCardImpl(
+  user: unknown,
+  { tenant }: { tenant: string },
+  input: SendTeamsTestChannelCardInput
+): Promise<TeamsTestChannelCardResult> {
+  await assertCanManageTeamsSettings(user as any);
+
+  const availability = await getTeamsAvailability({
+    tenantId: tenant,
+    userId: normalizeString((user as any)?.user_id),
+  });
+  if (availability.enabled === false) {
+    return {
+      status: 'skipped',
+      reason: availability.reason,
+      detail: availability.message,
+      providerMessageId: null,
+    };
+  }
+
+  const channelId = normalizeString(input?.channelId);
+  if (!channelId) {
+    return {
+      status: 'failed',
+      detail: 'Select a Microsoft Teams channel before sending a test ticket card.',
+      providerMessageId: null,
+      errorCode: 'invalid_channel_id',
+      errorMessage: 'A target Microsoft Teams channel ID is required.',
+      retryable: false,
+    };
+  }
+
+  const containerId = normalizeString(input?.containerId) || null;
+  const displayName = normalizeTeamsDisplayLabel(input?.displayName);
+
+  const {
+    MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+    microsoftTeamsChatChannelProvider,
+  } = await import('../../notifications/teamsChatChannelProvider');
+
+  const payload: ChatTicketCardPayload = {
+    eventKind: 'ticket_created',
+    tenantId: tenant,
+    ticket: {
+      ticketId: TEST_CHANNEL_CARD_NIL_TICKET_ID,
+      ticketNumber: 'TEST-0001',
+      title: 'AlgaPSA Teams channel test card',
+      statusName: 'New',
+      priorityName: 'Normal',
+      clientName: 'Diagnostic Test',
+      assignedTo: null,
+    },
+    destination: {
+      provider: MICROSOFT_TEAMS_CHAT_CHANNEL_PROVIDER_ID,
+      channelId,
+      containerId,
+      displayName,
+    },
+    dedupeKey: `teams-test-channel-card:${crypto.randomUUID()}`,
+  };
+
+  const delivery = await microsoftTeamsChatChannelProvider.sendTicketCard(payload);
+  if (delivery.status === 'delivered') {
+    return {
+      status: 'sent',
+      detail: displayName
+        ? `Teams test ticket card sent to ${displayName}.`
+        : 'Teams test ticket card sent.',
+      providerMessageId: delivery.providerMessageId ?? null,
+    };
+  }
+
+  if (delivery.status === 'skipped') {
+    return {
+      status: 'skipped',
+      reason: delivery.reason,
+      detail: mapTestChannelCardSkipDetail(delivery.reason),
+      providerMessageId: null,
+    };
+  }
+
+  return {
+    status: 'failed',
+    detail: delivery.errorMessage || 'Teams test ticket card failed.',
+    providerMessageId: null,
+    errorCode: delivery.errorCode,
+    errorMessage: delivery.errorMessage,
+    retryable: delivery.retryable,
+  };
+}
+
+export type {
+  DiscoverTeamsChannelsResult,
+  TeamsChannelDiscoveryRemediation,
+  TeamsDiscoveredChannel,
+};
+
+export async function listTeamsDiagnosticChannelsImpl(
+  user: unknown,
+  { tenant }: { tenant: string },
+  _input: Record<string, never> = {}
+): Promise<DiscoverTeamsChannelsResult> {
+  await assertCanManageTeamsSettings(user as any);
+
+  const availability = await getTeamsAvailability({
+    tenantId: tenant,
+    userId: normalizeString((user as any)?.user_id),
+  });
+  if (availability.enabled === false) {
+    return {
+      status: 'profile_not_ready',
+      channels: [],
+      remediation: null,
+      errorMessage: availability.message,
+    };
+  }
+
+  return discoverTeamsChannels({ tenantId: tenant });
+}
+
+export const listTeamsDiagnosticChannels = withAuth(listTeamsDiagnosticChannelsImpl);
 export const sendTeamsTestMessage = withAuth(sendTeamsTestMessageImpl);
+export const sendTeamsTestChannelCardAction = withAuth(sendTeamsTestChannelCardImpl);
 export const runTeamsDiagnostics = withAuth(runTeamsDiagnosticsImpl);

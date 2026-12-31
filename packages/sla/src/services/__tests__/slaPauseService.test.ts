@@ -745,6 +745,30 @@ describe('slaPauseService', () => {
       expect(result.is_now_paused).toBe(true);
     });
 
+    it.each([false, true])('replays a committed pause only when requested (%s)', async replayPausedState => {
+      const trx = createAdvancedMockTrx();
+      trx.setData('tickets', {
+        sla_policy_id: POLICY_ID,
+        sla_paused_at: '2026-04-28T22:00:00Z',
+        status_id: STATUS_ID,
+        response_state: 'awaiting_client',
+      });
+      const result = await syncPauseState(trx, TENANT_ID, TICKET_ID, USER_ID, { replayPausedState });
+      expect(result).toMatchObject({ success: true, was_paused: true, is_now_paused: true });
+      expect(result.backendActions).toEqual(replayPausedState
+        ? [{ kind: 'pause', ticketId: TICKET_ID, reason: 'awaiting_client' }]
+        : undefined);
+      expect(trx.getCalls().filter(call => call.method === 'insert' || call.method === 'update')).toEqual([]);
+    });
+
+    it('does not replay a pause when the ticket is active', async () => {
+      const trx = createAdvancedMockTrx();
+      trx.setData('tickets', { sla_policy_id: POLICY_ID, sla_paused_at: null, status_id: STATUS_ID });
+      const result = await syncPauseState(trx, TENANT_ID, TICKET_ID, USER_ID, { replayPausedState: true });
+      expect(result).toMatchObject({ success: true, was_paused: false, is_now_paused: false });
+      expect(result.backendActions).toBeUndefined();
+    });
+
     it('should return error if ticket not found', async () => {
       const trx = createAdvancedMockTrx();
       trx.setData('tickets', null);

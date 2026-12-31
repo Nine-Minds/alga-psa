@@ -116,13 +116,21 @@ export function productMembersRecurringTotalCents(members: ReadonlyArray<FixedLi
   }, 0);
 }
 
-export type CanonicalRecurringFrequency = 'weekly' | 'monthly' | 'quarterly' | 'semi-annually' | 'annually';
+export type CanonicalRecurringFrequency =
+  | 'weekly'
+  | 'bi-weekly'
+  | 'monthly'
+  | 'quarterly'
+  | 'semi-annually'
+  | 'annually';
 
 /**
  * Canonical cadence name. The one place stored cadence spellings are read:
  * `semi_annually` folds into `semi-annually`, and null and unknown cadences are
- * monthly (the storage default). {@link normalizeToMonthlyCents} and
- * {@link summarizeRecurringAmounts} both key off this.
+ * monthly (the storage default). Client billing cycles ('bi-weekly') are read
+ * here too, because a client-cadence line's effective frequency IS the client's
+ * cycle. {@link normalizeToMonthlyCents} and {@link summarizeRecurringAmounts}
+ * both key off this.
  */
 export function canonicalRecurringFrequency(
   billingFrequency: string | null | undefined,
@@ -130,6 +138,9 @@ export function canonicalRecurringFrequency(
   switch (billingFrequency) {
     case 'weekly':
       return 'weekly';
+    case 'bi-weekly':
+    case 'bi_weekly':
+      return 'bi-weekly';
     case 'quarterly':
       return 'quarterly';
     case 'semi-annually':
@@ -145,11 +156,15 @@ export function canonicalRecurringFrequency(
 /**
  * Cadence normalization used by every recurring-value read path (monthly
  * cents). Lives here so client and server code share one implementation.
+ * Weekly is 52/12 periods a month and bi-weekly 26/12 — the same count the
+ * client's billing schedule produces.
  */
 export function normalizeToMonthlyCents(amountCents: number, billingFrequency: string | null | undefined): number {
   switch (canonicalRecurringFrequency(billingFrequency)) {
     case 'weekly':
       return Math.round(amountCents * 4.33);
+    case 'bi-weekly':
+      return Math.round((amountCents * 26) / 12);
     case 'quarterly':
       return Math.round(amountCents / 3);
     case 'semi-annually':

@@ -1,0 +1,138 @@
+[
+  {
+    "id": "F001",
+    "description": "App address, webhook address and portal domain come from one resolver in packages/core that reads the existing settings in their existing order",
+    "implemented": true,
+    "prdRefs": [
+      "Change 1: addresses"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "In production, a missing address throws an error that names the settings to set. In development it is localhost",
+    "implemented": true,
+    "prdRefs": [
+      "Change 1: addresses"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "No runtime code compares with or falls back to algapsa.com, apart from a reviewed list",
+    "implemented": true,
+    "prdRefs": [
+      "Change 1: addresses"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "Extensions accept only the domain under EXT_DOMAIN_ROOT, passed in by the server page",
+    "implemented": true,
+    "prdRefs": [
+      "Change 1: addresses"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "Microsoft mail and calendar sign-in use the redirect address saved when sign-in started, with no hosted check",
+    "implemented": true,
+    "prdRefs": [
+      "Change 1: addresses"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "Reading a mailbox and building a custom portal link need no address setting, so email-service and workflow-worker run without one",
+    "implemented": true,
+    "prdRefs": [
+      "Change 1: addresses"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "API docs and generated SDKs show the address of the server that made them",
+    "implemented": true,
+    "prdRefs": [
+      "Change 1: addresses"
+    ]
+  },
+  {
+    "id": "F008",
+    "description": "The server chart accepts extraEnv",
+    "implemented": true,
+    "prdRefs": [
+      "Change 1: addresses"
+    ]
+  },
+  {
+    "id": "F009",
+    "description": "POSTHOG_HOST, POSTHOG_KEY and POSTHOG_UI_HOST choose the PostHog project at runtime. Unset, they give today's US project",
+    "implemented": true,
+    "prdRefs": [
+      "Change 2: PostHog"
+    ]
+  },
+  {
+    "id": "F010",
+    "description": "A PostHog host without its own key turns PostHog off, so one region's key is never sent to another",
+    "implemented": true,
+    "prdRefs": [
+      "Change 2: PostHog"
+    ]
+  },
+  {
+    "id": "F011",
+    "description": "Server events, flag checks and flag management use the same project",
+    "implemented": true,
+    "prdRefs": [
+      "Change 2: PostHog"
+    ]
+  },
+  {
+    "id": "F012",
+    "description": "The browser gets the project from the root layout, not from the built bundle",
+    "implemented": true,
+    "prdRefs": [
+      "Change 2: PostHog"
+    ]
+  },
+  {
+    "id": "F013",
+    "description": "The unused /ingest rewrites are gone",
+    "implemented": true,
+    "prdRefs": [
+      "Change 2: PostHog"
+    ]
+  },
+  {
+    "id": "F014",
+    "description": "VAULT_TOKEN_FILE is read for every Vault request, so a renewed token needs no restart. VAULT_TOKEN alone works as before",
+    "implemented": true,
+    "prdRefs": [
+      "Change 3: Vault tokens that expire"
+    ]
+  },
+  {
+    "id": "F015",
+    "description": "Tenant and app secrets, stored passwords and extension secrets all get the token from one function",
+    "implemented": true,
+    "prdRefs": [
+      "Change 3: Vault tokens that expire"
+    ]
+  },
+  {
+    "id": "F016",
+    "description": "A missing or empty token file is an error. Stored passwords never switch encryption, and extension secrets are never stored unencrypted or dropped",
+    "implemented": true,
+    "prdRefs": [
+      "Change 3: Vault tokens that expire"
+    ]
+  },
+  {
+    "id": "F017",
+    "description": "The server and email-service charts can have the Vault agent write its token to a file, off by default",
+    "implemented": true,
+    "prdRefs": [
+      "Change 3: Vault tokens that expire"
+    ]
+  }
+]

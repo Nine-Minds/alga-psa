@@ -100,6 +100,17 @@ const COPY = {
     cta: 'Ver no AlgaPSA',
     textIntro: 'Alerta de RMM ({{severity}}) em {{deviceName}}: {{message}}',
   },
+  af: {
+    subject: 'RMM-waarskuwing ({{severity}}): {{deviceName}}',
+    heading: 'RMM-waarskuwing',
+    intro: '’n Waarskuwing van {{provider}} het ’n reël geaktiveer wat u in kennis stel.',
+    severity: 'Ernstigheidsgraad',
+    device: 'Toestel',
+    message: 'Boodskap',
+    ticket: 'Ondersteuningskaartjie',
+    cta: 'Bekyk in AlgaPSA',
+    textIntro: 'RMM-waarskuwing ({{severity}}) op {{deviceName}}: {{message}}',
+  },
   sv: {
     subject: 'RMM-larm ({{severity}}): {{deviceName}}',
     heading: 'RMM-larm',

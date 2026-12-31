@@ -23,6 +23,7 @@ vi.mock('@alga-psa/core/capability', async importOriginal => ({
 import { EmulatorHost } from '../../../../../packages/emulators/host/src/index';
 import stripeEmulator, { deliverEvent } from '../../../../../packages/emulators/stripe/src/index';
 import { createClient, createUser } from '../../../../../server/test-utils/testDataFactory';
+import { insertBoundStripeCustomer } from '../../../../../server/test-utils/stripeCustomerFixtures';
 import { createIndependentPsaStripeClient } from '@ee/lib/stripe/coManagedIndependentEntitlement.js';
 import { handleCoManagedUpgradePaymentEvent, purchaseCoManagedIndependentPsa, retryCoManagedIndependentPayment } from '@ee/lib/stripe/coManagedUpgradeCheckout.js';
 import { createCoManagedPaymentHandlers } from '@ee/lib/stripe/coManagedPaymentEvents.js';
@@ -89,8 +90,11 @@ describe('independent upgrade composed real-path integration (CE+EE overlay)', (
 
   beforeAll(async () => {
     migrationsDir = buildMergedEeMigrationsDir();
-    db = await createTestDbConnection({ migrationsDir });
-    for (const table of ['tenant_workflow_schedule', 'stripe_subscriptions', 'portable_workspace_activations']) {
+    db = await createTestDbConnection({
+      databaseName: 'test_database_co_managed_l8b_composed',
+      migrationsDir,
+    });
+    for (const table of ['tenant_workflow_schedule', 'stripe_subscriptions', 'co_managed_upgrade_purchases']) {
       if (!await db.schema.hasTable(table)) throw new Error(`CM L8b full fixture is incomplete: missing ${table}`);
     }
     sink = http.createServer(async (req, res) => {
@@ -135,7 +139,7 @@ describe('independent upgrade composed real-path integration (CE+EE overlay)', (
     await createUser(db, tenant, { first_name: 'Grace', last_name: 'Technician' });
     const purchaseRequest = (operationId: string) => ({ operationId, quantity: 3, interval: 'month' as const });
     const customer = await stripe().customers.create({ email: customerEmail, name: 'Boundary Customer', metadata: { tenant_id: tenant } });
-    await db('stripe_customers').insert({ tenant, stripe_customer_external_id: customer.id, email: customerEmail,
+    await insertBoundStripeCustomer(db, { tenant, stripe_customer_external_id: customer.id, email: customerEmail,
       name: 'Boundary Customer', metadata: { tenant_id: tenant } });
     const begin = async (operationId: string) => {
       const result = await purchaseCoManagedIndependentPsa(db, actor, purchaseRequest(operationId), {

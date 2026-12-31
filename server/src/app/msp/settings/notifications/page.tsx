@@ -9,7 +9,7 @@ import { NotificationCategories } from "@alga-psa/notifications/components/setti
 import { InternalNotificationCategories } from "@alga-psa/notifications/components/settings/InternalNotificationCategories";
 import { CustomTabs } from "@alga-psa/ui/components/CustomTabs";
 import ViewSwitcher, { ViewSwitcherOption } from "@alga-psa/ui/components/ViewSwitcher";
-import { Card } from "@alga-psa/ui/components/Card";
+import { SettingsPageFrame } from "@alga-psa/ui/components/SettingsPageFrame";
 import { UnsavedChangesProvider, useUnsavedChanges } from "@alga-psa/ui";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { useProduct } from "@/context/ProductContext";
@@ -69,18 +69,17 @@ function NotificationsSettingsContent() {
   const [currentView, setCurrentView] = useState<NotificationView>(initialView);
   const [currentTab, setCurrentTab] = useState<string>(getInitialTab(initialView));
 
-  // Sync state when URL changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // view and tab first and the router reports the new URL later, so this must not
+  // run on those changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const newView = getInitialView();
     const newTab = getInitialTab(newView);
 
-    if (newView !== currentView) {
-      setCurrentView(newView);
-      setCurrentTab(newTab);
-    } else if (newTab !== currentTab) {
-      setCurrentTab(newTab);
-    }
-  }, [viewParam, tabParam, currentView, currentTab, isAlgaDesk]);
+    setCurrentView((view) => (view === newView ? view : newView));
+    setCurrentTab((tab) => (tab === newTab ? tab : newTab));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers read only these values
+  }, [viewParam, tabParam, isAlgaDesk]);
 
   // Update URL helper
   const updateURL = useCallback((view: NotificationView, tabId: string) => {
@@ -188,30 +187,25 @@ function NotificationsSettingsContent() {
   ];
 
   return (
-    <div className="container mx-auto p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('notifications.title')}</h1>
-          <p className="text-gray-600 text-sm mt-1">
-            {currentView === 'email'
-              ? t('notifications.tenantDescription.email')
-              : t('notifications.tenantDescription.internal')}
-          </p>
-        </div>
+    <SettingsPageFrame
+      title={t('notifications.title')}
+      subtitle={currentView === 'email'
+        ? t('notifications.tenantDescription.email')
+        : t('notifications.tenantDescription.internal')}
+      actions={
         <ViewSwitcher
           currentView={currentView}
           onChange={handleViewChange}
           options={viewOptions}
         />
-      </div>
-      <Card>
-        <CustomTabs
-          key={currentView}
-          tabs={currentView === 'email' ? emailTabs : internalTabs}
-          value={currentTab}
-          onTabChange={handleTabChange}
-        />
-      </Card>
-    </div>
+      }
+    >
+      <CustomTabs
+        key={currentView}
+        tabs={currentView === 'email' ? emailTabs : internalTabs}
+        value={currentTab}
+        onTabChange={handleTabChange}
+      />
+    </SettingsPageFrame>
   );
 }

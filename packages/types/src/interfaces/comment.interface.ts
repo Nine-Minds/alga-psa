@@ -1,7 +1,7 @@
 import { TenantEntity } from './index';
 import type { IExternalEntityLink } from './externalSystem.interfaces';
 
-export type CommentAuthorType = 'internal' | 'client' | 'contact' | 'system' | 'unknown';
+export type CommentAuthorType = 'internal' | 'client' | 'contact' | 'system' | 'unknown' | 'ai';
 export const COMMENT_RESPONSE_SOURCES = {
   CLIENT_PORTAL: 'client_portal',
   INBOUND_EMAIL: 'inbound_email',
@@ -14,12 +14,11 @@ export const COMMENT_RESPONSE_SOURCES = {
  * - Contact-only comments have `contact_id` and no `user_id`.
  * - Client-user comments can carry both IDs, preserving user identity while
  *   retaining contact linkage for display/notification fallbacks.
+ * - AI comments carry neither user nor contact identity.
  */
-export interface CommentAuthorship {
-  author_type: CommentAuthorType;
-  user_id?: string | null;
-  contact_id?: string | null;
-}
+export type CommentAuthorship =
+  | { author_type: Exclude<CommentAuthorType, 'ai'>; user_id?: string | null; contact_id?: string | null }
+  | { author_type: 'ai'; user_id?: null; contact_id?: null };
 
 export type CommentResponseSource =
   (typeof COMMENT_RESPONSE_SOURCES)[keyof typeof COMMENT_RESPONSE_SOURCES];
@@ -102,6 +101,8 @@ export interface IComment extends TenantEntity {
   deleted_at?: string | null;
   markdown_content?: string;
   metadata?: CommentMetadata | null;
+  /** Read-time hint for an authorized main-stream comment with published share files. */
+  has_published_share_files?: boolean;
   response_source?: CommentResponseSource;
   /** Client-visible comments may be withheld until their scheduled UTC instant. */
   publish_state?: 'published' | 'scheduled' | 'canceled';
@@ -114,6 +115,8 @@ export interface IComment extends TenantEntity {
   scheduled_response_event_id?: string | null;
   scheduled_previous_response_state?: string | null;
   scheduled_response_dispatched_at?: string | null;
+  /** Time logged together with this comment. Read-time, MSP readers with time entry access only; never a column. */
+  time_entries?: { entry_id: string; minutes: number }[];
   /** Structured references to external records attached to this comment. */
   external_links?: IExternalEntityLink[];
   /**

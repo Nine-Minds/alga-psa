@@ -46,14 +46,16 @@ export function clearCustomAuthHostCache(): void {
   hostCache.clear();
 }
 
-// LEVERAGE: pattern portal-domain-host-lookup — same "active portal domain by hostname" lookup as
-// server/src/lib/portal-domains/hostSurface.ts (resolveHostSurface); two copies (Edge via HTTP, Node via DB).
+// LEVERAGE: pattern portal-domain-host-lookup — this site now uses the shared resolveActivePortalDomain
+// (portalDomainTenant.ts); only server/src/lib/portal-domains/hostSurface.ts (Edge, via HTTP) remains a separate copy.
 async function defaultLookupSurface(hostname: string): Promise<CustomHostLookupResult | null> {
-  const { getAdminConnection } = await import('@alga-psa/db/admin');
-  const { getPortalDomainByHostname } = await import('../lib/PortalDomainModel');
-  const knex = await getAdminConnection();
-  const record = await getPortalDomainByHostname(knex, hostname);
-  return record && record.status === 'active' && record.tenant
+  const { resolveActivePortalDomain } = await import('../lib/portalDomainTenant');
+  // Trust only a host that is the domain's own `domain`, as the middleware's surface lookup
+  // does. The platform-issued canonical host resolves to the same record but is not a custom host.
+  const { portalDomainCandidates } = await import('../lib/portalDomainTenant');
+  const own = portalDomainCandidates(hostname);
+  const record = await resolveActivePortalDomain(hostname, (candidate) => own.includes(candidate.domain));
+  return record && record.tenant
     ? { surface: record.surface, tenant: record.tenant }
     : null;
 }
