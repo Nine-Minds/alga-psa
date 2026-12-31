@@ -8,9 +8,9 @@
  */
 
 /** Lists that support named views. Validated server-side against the registry. */
-export type ListViewKey = 'tickets' | 'projects' | 'clients' | 'contacts' | 'assets';
+export type ListViewKey = 'tickets' | 'projects' | 'clients' | 'contacts' | 'assets' | 'user_activities';
 
-export const LIST_VIEW_KEYS: readonly ListViewKey[] = ['tickets', 'projects', 'clients', 'contacts', 'assets'];
+export const LIST_VIEW_KEYS: readonly ListViewKey[] = ['tickets', 'projects', 'clients', 'contacts', 'assets', 'user_activities'];
 
 export type ListViewVisibility = 'private' | 'shared';
 
@@ -41,7 +41,7 @@ export interface ListColumn {
   label: string;
   /** Colour people gave the column, such as the status of a board column. A dot before the name. */
   color?: string;
-  /** Names the record: listed, but always shown and not moved. */
+  /** Names the record: listed and movable, but always shown. */
   required?: boolean;
   /** Keeps its end of the table and is not listed: the checkbox column, the row menu. */
   fixed?: 'first' | 'last';

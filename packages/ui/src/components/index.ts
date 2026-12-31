@@ -58,6 +58,7 @@ export * from './CustomTabs';
 export { default as CustomTabs } from './CustomTabs';
 export * from './DataTable';
 export * from './DataTablePreferences';
+export * from './HiddenColumnsToggle';
 export * from './TemplateTokenInput';
 export * from './DatePicker';
 export * from './DateRangePicker';

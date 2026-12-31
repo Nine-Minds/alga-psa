@@ -316,13 +316,17 @@ describe('the columns, density and defaults in ListViewMenu', () => {
     expect(listed('hidden')).toEqual(['created']);
   });
 
-  it('shows the column that names the record ticked and locked, with nothing to move it', () => {
+  it('moves the column that names the record, but never hides it', async () => {
+    const user = userEvent.setup();
     render(<List />);
     openMenu();
     const checkbox = document.getElementById('tickets-view-picker-column-title') as HTMLInputElement;
     expect([checkbox.checked, checkbox.disabled]).toEqual([true, true]);
-    expect(byId('tickets-view-picker-column-title-move')).toBeNull();
     expect(document.querySelector('[data-column-id="title"]')?.textContent).toContain('Always shown');
+
+    act(() => byId('tickets-view-picker-column-title-move')!.focus());
+    await user.keyboard('{ArrowDown}');
+    expect(order()).toEqual(['checkbox', 'status', 'title', 'due_date', 'client', 'actions']);
   });
 
   it('hides and shows a column by click and by Space, and keeps the focus on it', async () => {
@@ -351,11 +355,11 @@ describe('the columns, density and defaults in ListViewMenu', () => {
     await user.keyboard('{ArrowUp}');
     expect(order()).toEqual(['checkbox', 'title', 'due_date', 'status', 'client', 'actions']);
     expect(document.activeElement).toBe(handle());
-    expect(document.querySelector('[aria-live="polite"].sr-only')?.textContent).toBe('Due date, position 1 of 3');
+    expect(document.querySelector('[aria-live="polite"].sr-only')?.textContent).toBe('Due date, position 2 of 4');
 
-    await user.keyboard('{ArrowUp}');
-    expect(order()[2]).toBe('due_date');
-    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(order()).toEqual(['checkbox', 'due_date', 'title', 'status', 'client', 'actions']);
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
     expect(order()).toEqual(['checkbox', 'title', 'status', 'client', 'due_date', 'actions']);
   });
 

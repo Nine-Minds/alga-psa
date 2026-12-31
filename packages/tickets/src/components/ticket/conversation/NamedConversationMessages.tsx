@@ -12,6 +12,7 @@ import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketConversationViewMessage } from '../../../actions/ticketConversationActions';
+import { TicketMessageSharing } from './TicketMessageSharing';
 import { extractTicketRichTextPlainText } from '../../../lib/ticketRichText';
 import { useTicketDataSource } from '../TicketDataSourceContext';
 import { ConversationFileList } from './ConversationFileList';
@@ -23,6 +24,8 @@ const editsInProgress = new Map<string, string>();
 
 interface MessagesProps {
   id: string;
+  conversationId?: string;
+  readOnly?: boolean;
   messages: TicketConversationViewMessage[];
   userNames?: Record<string, string>;
   /** The viewer may write here: offers edit and delete of their own messages, and reactions. */
@@ -87,7 +90,7 @@ function ReplyParent({ elementId, parent, onJump }: {
   );
 }
 
-function Message({ id, message, parent, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
+function Message({ id, message, parent, conversationId, readOnly, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
   Omit<MessagesProps, 'messages'> & {
     message: TicketConversationViewMessage;
     /** Undefined when the message is not a reply. */
@@ -206,6 +209,9 @@ function Message({ id, message, parent, userNames, writable, onReply, searchMent
             </>
           )}
         </div>
+      )}
+      {conversationId && !editing && (
+        <TicketMessageSharing id={elementId} commentId={commentId} conversationId={conversationId} readOnly={readOnly} />
       )}
       {error && (
         <Alert variant="destructive">

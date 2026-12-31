@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Priorytet",
       "dueDate": "Termin",
+      "client": "Klient",
+      "assignee": "Osoba przypisana",
+      "boardOrProject": "Tablica / projekt",
+      "created": "Utworzono",
       "actions": "Akcje"
     },
     "values": {

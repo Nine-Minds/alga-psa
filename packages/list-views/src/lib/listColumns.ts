@@ -58,19 +58,19 @@ export function setListColumnShown(
   return { columnVisibility: { ...state.columnVisibility, [id]: shown }, columnOrder };
 }
 
-/** Moves a column to a place among the shown columns that can move. All others keep their place. */
+/** Moves a column to a place among the shown columns. Hidden and `fixed` ones keep their place. */
 export function moveListColumn(
   catalog: readonly ListColumn[],
   state: ListColumnState,
   id: string,
   to: number,
 ): ListColumnState {
-  const movable = splitListColumns(catalog, state).shown.filter(({ required }) => !required).map((column) => column.id);
-  const from = movable.indexOf(id);
-  if (from === -1 || to < 0 || to >= movable.length || from === to) return state;
-  const moved = [...movable];
+  const shown = splitListColumns(catalog, state).shown.map((column) => column.id);
+  const from = shown.indexOf(id);
+  if (from === -1 || to < 0 || to >= shown.length || from === to) return state;
+  const moved = [...shown];
   moved.splice(to, 0, ...moved.splice(from, 1));
-  const complete = [...state.columnOrder, ...movable.filter((key) => !state.columnOrder.includes(key))];
+  const complete = [...state.columnOrder, ...shown.filter((key) => !state.columnOrder.includes(key))];
   let next = 0;
-  return { ...state, columnOrder: complete.map((key) => (movable.includes(key) ? moved[next++] : key)) };
+  return { ...state, columnOrder: complete.map((key) => (shown.includes(key) ? moved[next++] : key)) };
 }

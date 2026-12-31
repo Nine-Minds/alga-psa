@@ -7,6 +7,7 @@ import {
 import { useSearchParams } from 'next/navigation';
 import type { Conversation, ConversationAttention } from '@alga-psa/conversations';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -18,6 +19,8 @@ import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource'
 import type { ConversationComposerHandle } from './conversation/composerTypes';
 import { conversationComposer } from './conversation/conversationComposers';
 import { ConversationFileList } from './conversation/ConversationFileList';
+import { TicketConversationShareDialog } from './conversation/TicketConversationShareDialog';
+import { useTicketConversationSharing } from './conversation/useTicketConversationSharing';
 import { ConversationMessageBody } from './conversation/ConversationMessageBody';
 import { NamedConversationMessages } from './conversation/NamedConversationMessages';
 import { NewTicketConversationDialog } from './NewTicketConversationDialog';
@@ -75,6 +78,7 @@ interface NavigatorProps {
 }
 
 export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer, children }: NavigatorProps) {
+  const { t } = useTranslation('features/tickets');
   const { namedConversations } = useTicketDataSource();
   const { resolved, admitted, enabled } = useCapability('ticket-conversations');
   const open = Boolean(namedConversations && ticketId && resolved && (admitted || enabled));
@@ -117,8 +121,24 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
   const focus = useMemo(() => focusedId ? { commentId: focusedId } : null, [focusedId]);
   const hidden = conversationId !== null || (mainAnchor !== null && !focus);
 
+  const [listed, setListed] = useState<{ ticketId: string; rows: Conversation[] } | null>(null);
+  const onRowsChanged = useCallback((rows: Conversation[]) => setListed({ ticketId, rows }), [ticketId]);
+  useLayoutEffect(() => {
+    if (!open) setListed(null);
+  }, [open]);
+  const share = useTicketConversationSharing({
+    ticketId, api: namedConversations, admitted: open && admitted, readOnly,
+    rows: listed?.ticketId === ticketId ? listed.rows : [],
+    locationKey: JSON.stringify(target), mainSelected: !hidden, select: onSelect,
+    ticketLabel: t('navigator.ticket'),
+  });
+  const { dialog, consumption } = share;
+
   return (
-    <>
+    <TicketConversationViewContext.Provider value={{
+      hidden, managesAnchors: open || Boolean(isInDrawer), focus,
+      sharing: share.view, prefill: share.prefill, shareDialogOpen: Boolean(dialog),
+    }}>
       {open && namedConversations && (
         <ConversationSurface
           key={ticketId}
@@ -130,25 +150,42 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
           isInDrawer={Boolean(isInDrawer)}
           target={target}
           onSelect={onSelect}
+          onRowsChanged={onRowsChanged}
+          preparedVersion={share.preparedVersion}
         />
       )}
       {mainAnchor !== null && !focus && (
         <DestinationStatus id={id} status={main.status} onRetry={main.retry} onReturn={() => onSelect(null)} />
       )}
       {/* Keep the layout's editor, reply state and handlers mounted across selections. */}
-      <TicketConversationViewContext.Provider value={{ hidden, managesAnchors: open || Boolean(isInDrawer), focus }}>
-        <div hidden={hidden} className={hidden ? 'hidden' : 'contents'}>
-          {children}
+      {consumption && consumption.state !== 'pending' && (
+        <div className="flex flex-wrap items-center gap-toolbar">
+          <Alert variant="destructive">
+            <AlertDescription>
+            {consumption.state === 'conflict'
+              ? t(consumption.fileCount > 0 ? 'sharing.consumeConflictFiles' : 'sharing.consumeConflict')
+              : t(consumption.fileCount > 0 ? 'sharing.consumeFailedFiles' : 'sharing.consumeFailed')}
+            </AlertDescription>
+          </Alert>
+          {consumption.state === 'failed' && (
+            <Button id={`${id}-retry-draft-consumption`} type="button" variant="outline" onClick={share.retryConsumption}>
+              {t(consumption.fileCount > 0 ? 'sharing.retryFilePublication' : 'sharing.retryConsumption')}
+            </Button>
+          )}
         </div>
-      </TicketConversationViewContext.Provider>
-    </>
+      )}
+      <div hidden={hidden} className={hidden ? 'hidden' : 'contents'}>
+        {children}
+      </div>
+      {dialog && <TicketConversationShareDialog id={`${id}-share-dialog`} ticketId={ticketId} {...dialog} />}
+    </TicketConversationViewContext.Provider>
   );
 }
 
 type AttentionChange = Pick<ConversationAttention, 'follow'> | Pick<ConversationAttention, 'status'>;
 type SelectDestination = (conversationId: string | null, commentId?: string | null) => void;
 
-function ConversationSurface({ id, ticketId, namedConversations, canStart, readOnly, isInDrawer, target, onSelect }: {
+function ConversationSurface({ id, ticketId, namedConversations, canStart, readOnly, isInDrawer, target, onSelect, onRowsChanged, preparedVersion }: {
   id: string;
   ticketId: string;
   namedConversations: TicketNamedConversationMethods;
@@ -157,9 +194,12 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
   isInDrawer: boolean;
   target: TicketConversationLocation;
   onSelect: SelectDestination;
+  onRowsChanged: (rows: Conversation[]) => void;
+  preparedVersion: number;
 }) {
   const { t } = useTranslation('features/tickets');
   const [rows, setRows] = useState<Conversation[]>([]);
+  useLayoutEffect(() => onRowsChanged(rows), [onRowsChanged, rows]);
   const [listStatus, setListStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [refresh, setRefresh] = useState(0);
   const [audiences, setAudiences] = useState<Conversation['audience'][]>([]);
@@ -192,7 +232,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
       // Keep the last confirmed state. The next successful read or write refreshes it.
     });
     return () => { active = false; };
-  }, [namedConversations, ticketId, rows, attentionVersion]);
+  }, [namedConversations, ticketId, rows, attentionVersion, preparedVersion]);
 
   const changeAttention = async (conversationId: string, change: AttentionChange) => {
     if (pending.current.has(conversationId)) return;
@@ -603,6 +643,8 @@ function ConversationDestination({
         <NamedConversationMessages
           id={id}
           messages={view.messages}
+          conversationId={conversationId}
+          readOnly={readOnly}
           userNames={view.userNames}
           writable={writable && view.messagesEditable === true}
           onReply={Composer ? (messageId) => composer.current?.replyTo(messageId) : undefined}

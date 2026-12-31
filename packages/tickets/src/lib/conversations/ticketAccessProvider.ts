@@ -62,7 +62,7 @@ export async function getNativeTicketReadAccess(
  * A ticket shared between tenants is unsupported for named conversations.
  * Foreign users get that result only for tickets shared with their tenant.
  */
-export const nativeTicketConversationAccess: ConversationAccessProvider = async (db, owner, actor) => {
+export const nativeTicketConversationAccess: ConversationAccessProvider = async (db, owner, actor, options) => {
   const ticketRow = await loadTicketRecord(db, owner);
   if (!ticketRow) return DENIED;
   const share = { tenant: owner.tenant, ticketId: owner.ownerId, boardId: ticketRow.board_id };
@@ -77,5 +77,5 @@ export const nativeTicketConversationAccess: ConversationAccessProvider = async 
 
   const reader = await access.readAudience();
   if (!reader) return DENIED;
-  return { status: 'allowed', reader, ownerClientId: ticketRow.client_id, canWrite: await access.canUpdate() };
+  return { status: 'allowed', reader, ownerClientId: ticketRow.client_id, canWrite: !options?.readOnly && await access.canUpdate() };
 };

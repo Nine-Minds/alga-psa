@@ -1229,8 +1229,8 @@ Left as it is:
 
 - Finalized invoices at 390 px scroll sideways: the list shares its row with the invoice preview
   (operator, 2026-12-28).
-- The task lists of projects, project templates and the client portal are not `DataTable`s and keep
-  their own hidden-columns row.
+- The task lists of project templates and the client portal are not `DataTable`s and keep their own
+  hidden-columns row. The task list of a project got the button in the header row on 2026-12-30.
 - Extension iframes use the table of `packages/ui-kit`.
 
 ### Tables: column widths
@@ -2275,6 +2275,26 @@ By the operator on 2026-12-29 and 2026-12-30:
 Pictures of the chosen option are in Mission Control:
 `~/Library/Application Support/mission-control/cards/10f92dc5-3f4a-4b0e-9b92-5e05ba30f260-artifacts/option-3-reference/`.
 
+### Decided for User activities
+
+By the operator on 2026-12-30, for the card that gave this screen saved views and columns:
+
+- What a visit opens with: a link, then filters left changed, then "My start view", then the page as
+  it was left. The rule is in
+  [A list that remembers its filters](../ui/design_guidelines.md#a-list-that-remembers-its-filters).
+- Saved views need the permission to read the user schedule. A role without it keeps the page and
+  the columns.
+- Client, Assignee, "Board / project" and Created can be added and start hidden. Client and Created
+  can be sorted.
+- The client filter takes several clients: "client picker there should accept multiple selection
+  (already works on tickets list)".
+- Items without a client are hidden while a client is chosen, marketing reminders included.
+- Columns and sort without a saved view last until the page is left.
+- The start view is called "My start view", as in every list: "let's use shared button".
+- On every list the column that names the record moves like the others, but still can't be hidden:
+  "let's allow to reorder the title column, just not allow to hide it. some users want client
+  column to be first".
+
 ### Audit of view controls
 
 "Before" is `main` on 2026-12-30.
@@ -2286,6 +2306,7 @@ Pictures of the chosen option are in Mission Control:
 | Contacts (`Contacts`) | Same as clients | Saved view | Views, columns |
 | Assets (`AssetDashboardClient`) | "Columns" without reordering, then view picker | Saved view | Views, columns |
 | Projects list (`Projects`) | View picker | Saved view | Views |
+| User activities (`ActivitiesTableFilters`) | None | Saved view; last applied view: `activitiesAppliedListView` | Views; columns in the flat table, not in the groups or the cards |
 | Project page, Kanban (`ProjectDetail`) | Loose zoom, pin header and sticky status names | `project_kanban_zoom_level`, `project_header_pinned`, `project_kanban_sticky_status_names` | Column width, display |
 | Project page, List | Loose spacing and pin header | `project_list_density_level`, `project_header_pinned` | Density, display |
 | Project page, Timeline (`ProjectGanttView`) | Loose pin header; scale and "Display options" in the chart toolbar | `project_gantt_settings`, `project_header_pinned` | Scale, display |
@@ -2297,11 +2318,13 @@ Pictures of the chosen option are in Mission Control:
 The timeline's scale and display options moved too. Otherwise its toolbar would keep a second view
 button beside the shared one. "Today", the legend and export act on the chart and stay there.
 
+The task list of a project gets no column checkboxes (operator, 2026-12-30): width decides which
+columns show. It has the hidden-columns button of the shared table instead of its own row.
+
 ### Open for the list view control
 
 | Question | Proposal |
 |---|---|
-| Task list of a project: `TaskListView` hides columns by width and has "Show all" | Choose its columns in the panel, without moving it to `DataTable` |
 | Project templates show the same loose controls | Give the template editor the project page's panel |
 
 Long tables people work in daily that have neither saved views nor a choice of columns:
@@ -2309,7 +2332,7 @@ Long tables people work in daily that have neither saved views nor a choice of c
 | Area | Lists |
 |---|---|
 | Billing | `QuotesTab`, `DraftsTab`, `FinalizedTab`, `AutomaticInvoices`, `ClientContractsTab`, `ContractLinesOverview`, `CreditsTable`, `ServiceCatalogManager`, `ProductsManager` |
-| Time and activities | `TimePeriodList`, `ManagerApprovalDashboard`, `ActivitiesDataTable` (the next card), `OverallInteractionsFeed` |
+| Time and activities | `TimePeriodList`, `ManagerApprovalDashboard`, `OverallInteractionsFeed` |
 | Inventory and assets | `PurchaseOrdersManager`, `SalesOrdersManager`, `CheckoutLedger`, `LicensesList` |
 | Tickets on a record | `MspClientTickets`, `MspContactTickets` |
 | Administration | `EmailLogsClient`, `WorkflowRunList` |
@@ -2348,7 +2371,8 @@ counted.
 - **Board settings, "Saved view" box:** the same words as in the panel. The help text names the view
   button and "Save as this board's default" instead of the "View" menu, and the button says "Reset this
   board to the default for everyone".
-- **Tickets:** columns also move by keyboard. Title is listed as always shown.
+- **Tickets:** columns also move by keyboard. Title is listed as always shown,
+  and it can be moved.
 - **Clients and contacts:** a handle replaces the up and down buttons.
 - **Assets:** columns can be moved. The checkbox, name and row menu always show. The panel uses the
   names in the table's header, so they are translated.

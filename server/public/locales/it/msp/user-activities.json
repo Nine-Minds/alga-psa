@@ -22,6 +22,10 @@
       "status": "Stato",
       "priority": "Priorità",
       "dueDate": "Data di scadenza",
+      "client": "Cliente",
+      "assignee": "Assegnatario",
+      "boardOrProject": "Bacheca / progetto",
+      "created": "Creato",
       "actions": "Azioni"
     },
     "values": {
