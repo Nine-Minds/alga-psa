@@ -279,7 +279,9 @@
     "bucketOverlay": {
       "recommendHours": "Consiglia un sacco di ore",
       "recommendUsage": "Consiglia il pacchetto ore da consumare"
-    }
+    },
+    "settingsDescription": "Scegli come fatturare questo servizio.",
+    "pricingDescription": "Imposta le tariffe e i limiti per questo metodo di fatturazione."
   },
   "hourlyConfig": {
     "fields": {

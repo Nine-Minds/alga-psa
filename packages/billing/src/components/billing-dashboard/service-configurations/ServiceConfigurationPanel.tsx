@@ -16,10 +16,9 @@ import {
   IUserTypeRate
 } from '@alga-psa/types';
 import { IService, IContractLineFixedConfig } from '@alga-psa/types';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
-import { DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { FormSection } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Switch } from '@alga-psa/ui/components/Switch';
 import { BucketOverlayFields } from '../contracts/BucketOverlayFields';
 import type { BucketOverlayInput } from '@alga-psa/billing/actions/bucketOverlayActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -38,12 +37,7 @@ interface ServiceConfigurationPanelProps {
   onPlanFixedConfigChange?: (updates: Partial<IContractLineFixedConfig>) => void;
   onRateTiersChange?: (tiers: IContractLineServiceRateTier[]) => void;
   onUserTypeRatesChange?: (rates: IUserTypeRate[]) => void;
-  onSave?: () => void;
-  onCancel?: () => void;
-  className?: string;
   disabled?: boolean;
-  error?: string | null;
-  isSubmitting?: boolean;
   contractLineBillingFrequency?: string;
   // Bucket overlay props
   bucketOverlay?: BucketOverlayInput | null;
@@ -64,12 +58,7 @@ export function ServiceConfigurationPanel({
   onPlanFixedConfigChange = () => {},
   onRateTiersChange,
   onUserTypeRatesChange,
-  onSave,
-  onCancel,
-  className = '',
   disabled = false,
-  error = null,
-  isSubmitting = false,
   contractLineBillingFrequency,
   bucketOverlay,
   onBucketOverlayChange
@@ -94,7 +83,7 @@ export function ServiceConfigurationPanel({
   // Update local state when props change
   useEffect(() => {
     setConfigurationType(configuration.configuration_type || 'Fixed');
-    
+
     if (typeConfig) {
       switch (configuration.configuration_type) {
         case 'Fixed':
@@ -120,7 +109,7 @@ export function ServiceConfigurationPanel({
   const handleTypeChange = (type: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket') => {
     setConfigurationType(type);
     onConfigurationChange({ configuration_type: type });
-    
+
     // Reset type-specific config when changing types
     switch (type) {
       case 'Fixed':
@@ -162,133 +151,115 @@ export function ServiceConfigurationPanel({
     onTypeConfigChange('Bucket', updatedConfig);
   };
 
+  const pricingTitle = {
+    Fixed: t('fixedConfig.title', { defaultValue: 'Fixed price configuration' }),
+    Hourly: t('hourlyConfig.title', { defaultValue: 'Hourly rate configuration' }),
+    Usage: t('usageConfig.title', { defaultValue: 'Usage-based configuration' }),
+    Bucket: t('bucketConfig.title', { defaultValue: 'Bucket hours configuration' }),
+  }[configurationType];
+
   return (
-    <div className={`space-y-field ${className}`}>
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      
-      <BaseServiceConfigPanel
-        configuration={configuration}
-        service={service}
-        effectiveMode={effectiveMode || configurationType}
-        defaultSource={defaultSource}
-        onConfigurationChange={handleConfigurationChange}
-        onTypeChange={handleTypeChange}
-        showTypeSelector={true}
-        disabled={disabled}
-      />
-      
-      {configurationType === 'Fixed' && (
-        <FixedServiceConfigPanel
-          configuration={fixedConfig}
-          planFixedConfig={planFixedConfig}
-          quantity={configuration.quantity ?? null}
-          isProduct={service?.item_kind === 'product'}
-          onConfigurationChange={handleFixedConfigChange}
-          onPlanFixedConfigChange={onPlanFixedConfigChange}
+    <>
+      <FormSection
+        title={t('serviceConfig.title', { defaultValue: 'Service configuration' })}
+        description={t('serviceConfig.settingsDescription')}
+      >
+        <BaseServiceConfigPanel
+          configuration={configuration}
+          service={service}
+          effectiveMode={effectiveMode || configurationType}
+          defaultSource={defaultSource}
+          onConfigurationChange={handleConfigurationChange}
+          onTypeChange={handleTypeChange}
+          showTypeSelector={true}
           disabled={disabled}
         />
-      )}
-      
-      {configurationType === 'Hourly' && (
-        <HourlyServiceConfigPanel
-          configuration={hourlyConfig}
-          userTypeRates={userTypeRates}
-          onConfigurationChange={handleHourlyConfigChange}
-          onUserTypeRatesChange={onUserTypeRatesChange}
-          disabled={disabled}
-        />
-      )}
-      
-      {configurationType === 'Usage' && (
-        <UsageServiceConfigPanel
-          configuration={usageConfig}
-          rateTiers={rateTiers}
-          onConfigurationChange={handleUsageConfigChange}
-          onRateTiersChange={onRateTiersChange}
-          disabled={disabled}
-        />
-      )}
-      
-      {configurationType === 'Bucket' && (
-        <BucketServiceConfigPanel
-          configuration={bucketConfig}
-          onConfigurationChange={handleBucketConfigChange}
-          disabled={disabled}
-          contractLineBillingFrequency={contractLineBillingFrequency}
-        />
-      )}
-
-      {/* Bucket Overlay Section - Only for Hourly and Usage types */}
-      {(configurationType === 'Hourly' || configurationType === 'Usage') && onBucketOverlayChange && (
-        <div className="space-y-field pt-block border-t border-dashed border-gray-200">
-          <SwitchWithLabel
-            label={configurationType === 'Hourly'
-              ? t('serviceConfig.bucketOverlay.recommendHours', {
-                  defaultValue: 'Recommend bucket of hours',
-                })
-              : t('serviceConfig.bucketOverlay.recommendUsage', {
-                  defaultValue: 'Recommend bucket of consumption',
-                })}
-            checked={Boolean(bucketOverlay)}
-            onCheckedChange={(checked) => {
-              if (checked) {
-                onBucketOverlayChange({
-                  total_minutes: undefined,
-                  overage_rate: undefined,
-                  allow_rollover: false,
-                  billing_period: contractLineBillingFrequency as 'weekly' | 'monthly' || 'monthly'
-                });
-              } else {
-                onBucketOverlayChange(null);
-              }
-            }}
+      </FormSection>
+      <FormSection title={pricingTitle} description={t('serviceConfig.pricingDescription')}>
+        {configurationType === 'Fixed' && (
+          <FixedServiceConfigPanel
+            configuration={fixedConfig}
+            planFixedConfig={planFixedConfig}
+            quantity={configuration.quantity ?? null}
+            isProduct={service?.item_kind === 'product'}
+            onConfigurationChange={handleFixedConfigChange}
+            onPlanFixedConfigChange={onPlanFixedConfigChange}
+            disabled={disabled}
           />
-          {bucketOverlay && (
-            <BucketOverlayFields
-              mode={configurationType === 'Hourly' ? 'hours' : 'usage'}
-              value={bucketOverlay}
-              onChange={(overlay) => onBucketOverlayChange(overlay)}
-              unitLabel={configurationType === 'Usage' ? service?.unit_of_measure : undefined}
-              automationId={`service-config-bucket-overlay`}
-              billingFrequency={contractLineBillingFrequency || 'monthly'}
-            />
-          )}
-        </div>
-      )}
+        )}
 
-      {(onSave || onCancel) && (
-        <DialogFooter>
-          {onCancel && (
-            <Button
-              id="cancel-service-config-button"
-              type="button"
-              variant="outline"
-              onClick={onCancel}
-              disabled={isSubmitting}
-            >
-              {t('serviceConfig.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-          )}
-          {onSave && (
-            <Button
-              id="save-service-config-button"
-              type="button"
-              onClick={onSave}
-              disabled={disabled || isSubmitting}
-            >
-              {isSubmitting
-                ? t('common:actions.saving')
-                : t('serviceConfig.actions.save', {
-                    defaultValue: 'Save configuration',
+        {configurationType === 'Hourly' && (
+          <HourlyServiceConfigPanel
+            configuration={hourlyConfig}
+            userTypeRates={userTypeRates}
+            onConfigurationChange={handleHourlyConfigChange}
+            onUserTypeRatesChange={onUserTypeRatesChange}
+            disabled={disabled}
+          />
+        )}
+
+        {configurationType === 'Usage' && (
+          <UsageServiceConfigPanel
+            configuration={usageConfig}
+            rateTiers={rateTiers}
+            onConfigurationChange={handleUsageConfigChange}
+            onRateTiersChange={onRateTiersChange}
+            disabled={disabled}
+          />
+        )}
+
+        {configurationType === 'Bucket' && (
+          <BucketServiceConfigPanel
+            configuration={bucketConfig}
+            onConfigurationChange={handleBucketConfigChange}
+            disabled={disabled}
+            contractLineBillingFrequency={contractLineBillingFrequency}
+          />
+        )}
+
+        {/* Bucket Overlay Section - Only for Hourly and Usage types */}
+        {(configurationType === 'Hourly' || configurationType === 'Usage') && onBucketOverlayChange && (
+          <div className="space-y-field pt-block border-t border-dashed border-gray-200">
+            <FormField
+              layout="inline"
+              label={configurationType === 'Hourly'
+                ? t('serviceConfig.bucketOverlay.recommendHours', {
+                    defaultValue: 'Recommend bucket of hours',
+                  })
+                : t('serviceConfig.bucketOverlay.recommendUsage', {
+                    defaultValue: 'Recommend bucket of consumption',
                   })}
-            </Button>
-          )}
-        </DialogFooter>
-      )}
-    </div>
+            >
+              <Switch
+                id="service-config-bucket-enabled"
+                checked={Boolean(bucketOverlay)}
+                onCheckedChange={(checked) => {
+                  if (checked) {
+                    onBucketOverlayChange({
+                      total_minutes: undefined,
+                      overage_rate: undefined,
+                      allow_rollover: false,
+                      billing_period: contractLineBillingFrequency as 'weekly' | 'monthly' || 'monthly'
+                    });
+                  } else {
+                    onBucketOverlayChange(null);
+                  }
+                }}
+              />
+            </FormField>
+            {bucketOverlay && (
+              <BucketOverlayFields
+                mode={configurationType === 'Hourly' ? 'hours' : 'usage'}
+                value={bucketOverlay}
+                onChange={(overlay) => onBucketOverlayChange(overlay)}
+                unitLabel={configurationType === 'Usage' ? service?.unit_of_measure : undefined}
+                automationId={`service-config-bucket-overlay`}
+                billingFrequency={contractLineBillingFrequency || 'monthly'}
+              />
+            )}
+          </div>
+        )}
+      </FormSection>
+    </>
   );
 }

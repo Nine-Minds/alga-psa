@@ -279,7 +279,9 @@
     "bucketOverlay": {
       "recommendHours": "Recomendar bolsa de horas",
       "recommendUsage": "Recomendar bolsa de horas para consumo"
-    }
+    },
+    "settingsDescription": "Elija cómo facturar este servicio.",
+    "pricingDescription": "Defina las tarifas y los límites de este método de facturación."
   },
   "hourlyConfig": {
     "fields": {

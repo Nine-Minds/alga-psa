@@ -279,7 +279,9 @@
     "bucketOverlay": {
       "recommendHours": "Beveel uren aan",
       "recommendUsage": "Verbruiksbundel aanbevelen"
-    }
+    },
+    "settingsDescription": "Kies hoe u deze dienst wilt factureren.",
+    "pricingDescription": "Stel de tarieven en limieten voor deze factureringsmethode in."
   },
   "hourlyConfig": {
     "fields": {

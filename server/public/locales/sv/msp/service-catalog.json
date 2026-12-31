@@ -279,7 +279,9 @@
     "actions": {
       "cancel": "Avbryt",
       "save": "Spara konfiguration"
-    }
+    },
+    "settingsDescription": "Välj hur tjänsten ska faktureras.",
+    "pricingDescription": "Ange priser och gränser för den här faktureringsmetoden."
   },
   "fixedConfig": {
     "title": "Konfiguration för fast pris",

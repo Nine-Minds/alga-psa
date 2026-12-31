@@ -279,7 +279,9 @@
     "bucketOverlay": {
       "recommendHours": "Zalecaj pakiet godzin",
       "recommendUsage": "Zalecaj pakiet godzin rozliczany według zużycia"
-    }
+    },
+    "settingsDescription": "Wybierz sposób rozliczania tej usługi.",
+    "pricingDescription": "Ustaw stawki i limity dla tej metody rozliczania."
   },
   "hourlyConfig": {
     "fields": {

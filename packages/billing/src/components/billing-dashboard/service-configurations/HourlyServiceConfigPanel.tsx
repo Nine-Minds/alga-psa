@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
-import { Card } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -165,138 +164,133 @@ export function HourlyServiceConfigPanel({
   ];
 
   return (
-    <Card className={`p-card ${className}`}>
-      <div className="space-y-head">
-        <h3 className="text-md font-medium">
-          {t('hourlyConfig.title', { defaultValue: 'Hourly rate configuration' })}
-        </h3>
-        <div className="grid gap-field">
-          <FormRow>
-            <FormField
-              label={t('hourlyConfig.fields.minimumBillableTime.label', {
-                defaultValue: 'Minimum billable time (minutes)',
-              })}
-              help={t('hourlyConfig.fields.minimumBillableTime.help', {
-                defaultValue: 'Minimum time to bill (e.g., 15 minutes)',
-              })}
-              error={validationErrors.minimumBillableTime}
-            >
-              <NumericInput
-                id="minimum-billable-time"
-                disabled={disabled}
-                maxDecimals={0}
-                min={0}
-                value={minimumBillableTime || undefined}
-                onChange={handleMinimumBillableTimeChange}
-              />
-            </FormField>
-            <FormField
-              label={t('hourlyConfig.fields.roundUpToNearest.label', {
-                defaultValue: 'Round up to nearest (minutes)',
-              })}
-              help={t('hourlyConfig.fields.roundUpToNearest.help', {
-                defaultValue: 'Round time entries up to nearest increment',
-              })}
-              error={validationErrors.roundUpToNearest}
-            >
-              <NumericInput
-                id="round-up-to-nearest"
-                disabled={disabled}
-                maxDecimals={0}
-                min={0}
-                value={roundUpToNearest || undefined}
-                onChange={handleRoundUpToNearestChange}
-              />
-            </FormField>
-          </FormRow>
+    <div className={`space-y-field ${className}`}>
+      <div className="grid gap-field">
+        <FormRow>
+          <FormField
+            label={t('hourlyConfig.fields.minimumBillableTime.label', {
+              defaultValue: 'Minimum billable time (minutes)',
+            })}
+            help={t('hourlyConfig.fields.minimumBillableTime.help', {
+              defaultValue: 'Minimum time to bill (e.g., 15 minutes)',
+            })}
+            error={validationErrors.minimumBillableTime}
+          >
+            <NumericInput
+              id="minimum-billable-time"
+              disabled={disabled}
+              maxDecimals={0}
+              min={0}
+              value={minimumBillableTime || undefined}
+              onChange={handleMinimumBillableTimeChange}
+            />
+          </FormField>
+          <FormField
+            label={t('hourlyConfig.fields.roundUpToNearest.label', {
+              defaultValue: 'Round up to nearest (minutes)',
+            })}
+            help={t('hourlyConfig.fields.roundUpToNearest.help', {
+              defaultValue: 'Round time entries up to nearest increment',
+            })}
+            error={validationErrors.roundUpToNearest}
+          >
+            <NumericInput
+              id="round-up-to-nearest"
+              disabled={disabled}
+              maxDecimals={0}
+              min={0}
+              value={roundUpToNearest || undefined}
+              onChange={handleRoundUpToNearestChange}
+            />
+          </FormField>
+        </FormRow>
 
-          {/* User Type Rates Section */}
-          {onUserTypeRatesChange && (
-            <div className="border p-tile rounded-md bg-muted">
-              <h4 className="font-medium mb-head">
-                {t('hourlyConfig.userTypeRates.title', {
-                  defaultValue: 'User type rates',
-                })}
-              </h4>
-              
-              {userTypeRates.length > 0 && (
-                <div className="mb-block">
-                  <div className="grid grid-cols-3 gap-2 font-medium text-sm mb-1">
-                    <div>
-                      {t('hourlyConfig.userTypeRates.headers.userType', {
-                        defaultValue: 'User type',
-                      })}
-                    </div>
-                    <div>
-                      {t('hourlyConfig.userTypeRates.headers.rate', {
-                        defaultValue: 'Rate',
-                      })}
-                    </div>
-                    <div></div>
-                  </div>
-                  {userTypeRates.map((item, index) => (
-                    <div key={index} className="grid grid-cols-3 gap-2 items-center mb-1">
-                      <div>{userTypeOptions.find(opt => opt.value === item.user_type)?.label || item.user_type}</div>
-                      <div>{money(Number(item.rate))}</div>
-                      <Button
-                        type="button"
-                        onClick={() => handleRemoveUserTypeRate(index)}
-                        variant="ghost"
-                        size="sm"
-                        id={`remove-user-type-rate-${index}`}
-                        disabled={disabled}
-                        className="text-red-600 hover:text-red-800 p-0 h-control w-control"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              
-              <div className="grid grid-cols-3 gap-field items-end">
-                <FormField
-                  label={t('hourlyConfig.fields.newUserType.label', {
-                    defaultValue: 'User type',
-                  })}
-                >
-                  <CustomSelect
-                    id="new-user-type"
-                    options={userTypeOptions}
-                    onValueChange={setNewUserType}
-                    value={newUserType}
-                    placeholder={t('hourlyConfig.fields.newUserType.placeholder', {
-                      defaultValue: 'Select user type',
+        {/* User Type Rates Section */}
+        {onUserTypeRatesChange && (
+          <div className="border p-tile rounded-md bg-muted">
+            <p className="font-medium mb-head">
+              {t('hourlyConfig.userTypeRates.title', {
+                defaultValue: 'User type rates',
+              })}
+            </p>
+
+            {userTypeRates.length > 0 && (
+              <div className="mb-block">
+                <div className="grid grid-cols-3 gap-2 font-medium text-sm mb-1">
+                  <div>
+                    {t('hourlyConfig.userTypeRates.headers.userType', {
+                      defaultValue: 'User type',
                     })}
-                    disabled={disabled}
-                  />
-                </FormField>
-                <FormField
-                  label={t('hourlyConfig.fields.newUserTypeRate.label', {
-                    defaultValue: 'Rate',
-                  })}
-                  error={validationErrors.newUserTypeRate}
-                >
-                  <CurrencyInput
-                    id="new-user-type-rate"
-                    disabled={disabled}
-                    min={0}
-                    value={newUserTypeRate === undefined ? undefined : newUserTypeRate / 100}
-                    onChange={(rate) => setNewUserTypeRate(rate === undefined ? undefined : Math.round(rate * 100))}
-                  />
-                </FormField>
-                <CreateButton
-                  type="button"
-                  onClick={handleAddUserTypeRate}
-                  id="add-user-type-rate"
-                  disabled={disabled || !newUserType || newUserTypeRate === undefined || newUserTypeRate < 0}
-                  label={t('hourlyConfig.userTypeRates.actions.addRate', { defaultValue: 'Add rate' })}
-                />
+                  </div>
+                  <div>
+                    {t('hourlyConfig.userTypeRates.headers.rate', {
+                      defaultValue: 'Rate',
+                    })}
+                  </div>
+                  <div></div>
+                </div>
+                {userTypeRates.map((item, index) => (
+                  <div key={index} className="grid grid-cols-3 gap-2 items-center mb-1">
+                    <div>{userTypeOptions.find(opt => opt.value === item.user_type)?.label || item.user_type}</div>
+                    <div>{money(Number(item.rate))}</div>
+                    <Button
+                      type="button"
+                      onClick={() => handleRemoveUserTypeRate(index)}
+                      variant="ghost"
+                      size="sm"
+                      id={`remove-user-type-rate-${index}`}
+                      disabled={disabled}
+                      className="text-red-600 hover:text-red-800 p-0 h-control w-control"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
               </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-field items-end">
+              <FormField
+                label={t('hourlyConfig.fields.newUserType.label', {
+                  defaultValue: 'User type',
+                })}
+              >
+                <CustomSelect
+                  id="new-user-type"
+                  options={userTypeOptions}
+                  onValueChange={setNewUserType}
+                  value={newUserType}
+                  placeholder={t('hourlyConfig.fields.newUserType.placeholder', {
+                    defaultValue: 'Select user type',
+                  })}
+                  disabled={disabled}
+                />
+              </FormField>
+              <FormField
+                label={t('hourlyConfig.fields.newUserTypeRate.label', {
+                  defaultValue: 'Rate',
+                })}
+                error={validationErrors.newUserTypeRate}
+              >
+                <CurrencyInput
+                  id="new-user-type-rate"
+                  disabled={disabled}
+                  min={0}
+                  value={newUserTypeRate === undefined ? undefined : newUserTypeRate / 100}
+                  onChange={(rate) => setNewUserTypeRate(rate === undefined ? undefined : Math.round(rate * 100))}
+                />
+              </FormField>
+              <CreateButton
+                type="button"
+                onClick={handleAddUserTypeRate}
+                id="add-user-type-rate"
+                disabled={disabled || !newUserType || newUserTypeRate === undefined || newUserTypeRate < 0}
+                label={t('hourlyConfig.userTypeRates.actions.addRate', { defaultValue: 'Add rate' })}
+              />
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
-    </Card>
+    </div>
   );
 }

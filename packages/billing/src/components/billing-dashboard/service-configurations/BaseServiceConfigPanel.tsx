@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
-import { Card } from '@alga-psa/ui/components/Card';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -103,113 +102,108 @@ export function BaseServiceConfigPanel({
   };
 
   return (
-    <Card className={`p-card ${className}`}>
-      <div className="space-y-field">
-        <div className="flex justify-between items-center">
-          <h3 className="text-md font-medium">
-            {t('serviceConfig.title', { defaultValue: 'Service configuration' })}
-          </h3>
-          {service && (
-            <div className="text-sm text-muted-foreground">
-              {t('serviceConfig.serviceLabel', { defaultValue: 'Service' })}:{' '}
-              <span className="font-medium">{service.service_name}</span>
-            </div>
-          )}
-        </div>
-
-        <div className="grid gap-2 sm:grid-cols-2 text-sm text-muted-foreground">
-          <p>
-            {t('serviceConfig.effectiveModeLabel', { defaultValue: 'Effective mode' })}:{' '}
-            <span className="font-medium text-foreground">
-              {formatModeLabel(effectiveMode || configuration.configuration_type || 'Fixed')}
-            </span>
-          </p>
-          <p>
-            {t('serviceConfig.defaultSourceLabel', { defaultValue: 'Default source' })}:{' '}
-            <span className="font-medium text-foreground">
-              {formatDefaultSource(defaultSource || 'none')}
-            </span>
-          </p>
-        </div>
-        
-        {error && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+    <div className={`space-y-field ${className}`}>
+      <div className="flex justify-between items-center">
+        {service && (
+          <div className="text-sm text-muted-foreground">
+            {t('serviceConfig.serviceLabel', { defaultValue: 'Service' })}:{' '}
+            <span className="font-medium">{service.service_name}</span>
+          </div>
         )}
-        
-        {showTypeSelector && onTypeChange && (
-          <FormField
-            label={t('serviceConfig.fields.configurationType', {
-              defaultValue: 'Configuration type',
-            })}
-          >
-            <ConfigurationTypeSelector
-              value={configuration.configuration_type || 'Fixed'}
-              onChange={handleTypeChange}
-              disabled={disabled}
-              showWarningOnChange={!!configuration.config_id}
-            />
-          </FormField>
-        )}
-        
-        <div className={`grid gap-field ${configuration.configuration_type !== 'Hourly' && configuration.configuration_type !== 'Usage' ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          {/* Quantity - only shown for Fixed-style allocations. Hourly bills
-              time entries and Usage bills recorded usage_tracking records, so
-              neither consumes a configured quantity; showing one here would
-              present a number billing ignores. */}
-          {configuration.configuration_type !== 'Hourly' && configuration.configuration_type !== 'Usage' && (
-            <FormField
-              label={t('serviceConfig.fields.quantity.label', { defaultValue: 'Quantity' })}
-              help={t('serviceConfig.fields.quantity.help', {
-                defaultValue: 'Number of units of this service',
-              })}
-              error={validationErrors.quantity}
-            >
-              <NumericInput
-                id="service-quantity"
-                disabled={disabled}
-                maxDecimals={0}
-                min={0}
-                value={configuration.quantity}
-                onChange={(quantity) => onConfigurationChange({ quantity })}
-              />
-            </FormField>
-          )}
-
-          <FormField
-            label={t('serviceConfig.fields.customRate.label', {
-              defaultValue: 'Custom rate',
-            })}
-            help={service?.default_rate != null
-              ? t('serviceConfig.fields.customRate.helpUseDefault', {
-                rate: service.default_rate.toFixed(2),
-                defaultValue: 'Leave blank to use default rate ({{rate}})',
-              })
-              : t('serviceConfig.fields.customRate.helpCustom', {
-                defaultValue: 'Custom rate for this service',
-              })}
-            error={validationErrors.custom_rate}
-          >
-            <CurrencyInput
-              id="service-custom-rate"
-              placeholder={
-                service?.default_rate != null
-                  ? t('serviceConfig.fields.customRate.placeholderDefault', {
-                    rate: service.default_rate.toFixed(2),
-                    defaultValue: 'Default: {{rate}}',
-                  })
-                  : undefined
-              } // Display default as decimal
-              disabled={disabled}
-              min={0}
-              value={configuration.custom_rate}
-              onChange={(rate) => onConfigurationChange({ custom_rate: rate ?? null })}
-            />
-          </FormField>
-        </div>
       </div>
-    </Card>
+
+      <div className="grid gap-2 sm:grid-cols-2 text-sm text-muted-foreground">
+        <p>
+          {t('serviceConfig.effectiveModeLabel', { defaultValue: 'Effective mode' })}:{' '}
+          <span className="font-medium text-foreground">
+            {formatModeLabel(effectiveMode || configuration.configuration_type || 'Fixed')}
+          </span>
+        </p>
+        <p>
+          {t('serviceConfig.defaultSourceLabel', { defaultValue: 'Default source' })}:{' '}
+          <span className="font-medium text-foreground">
+            {formatDefaultSource(defaultSource || 'none')}
+          </span>
+        </p>
+      </div>
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {showTypeSelector && onTypeChange && (
+        <FormField
+          label={t('serviceConfig.fields.configurationType', {
+            defaultValue: 'Configuration type',
+          })}
+        >
+          <ConfigurationTypeSelector
+            value={configuration.configuration_type || 'Fixed'}
+            onChange={handleTypeChange}
+            disabled={disabled}
+            showWarningOnChange={!!configuration.config_id}
+          />
+        </FormField>
+      )}
+
+      <div className={`grid gap-field ${configuration.configuration_type !== 'Hourly' && configuration.configuration_type !== 'Usage' ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        {/* Quantity - only shown for Fixed-style allocations. Hourly bills
+            time entries and Usage bills recorded usage_tracking records, so
+            neither consumes a configured quantity; showing one here would
+            present a number billing ignores. */}
+        {configuration.configuration_type !== 'Hourly' && configuration.configuration_type !== 'Usage' && (
+          <FormField
+            label={t('serviceConfig.fields.quantity.label', { defaultValue: 'Quantity' })}
+            help={t('serviceConfig.fields.quantity.help', {
+              defaultValue: 'Number of units of this service',
+            })}
+            error={validationErrors.quantity}
+          >
+            <NumericInput
+              id="service-quantity"
+              disabled={disabled}
+              maxDecimals={0}
+              min={0}
+              value={configuration.quantity}
+              onChange={(quantity) => onConfigurationChange({ quantity })}
+            />
+          </FormField>
+        )}
+
+        <FormField
+          label={t('serviceConfig.fields.customRate.label', {
+            defaultValue: 'Custom rate',
+          })}
+          help={service?.default_rate != null
+            ? t('serviceConfig.fields.customRate.helpUseDefault', {
+              rate: service.default_rate.toFixed(2),
+              defaultValue: 'Leave blank to use default rate ({{rate}})',
+            })
+            : t('serviceConfig.fields.customRate.helpCustom', {
+              defaultValue: 'Custom rate for this service',
+            })}
+          error={validationErrors.custom_rate}
+        >
+          <CurrencyInput
+            id="service-custom-rate"
+            placeholder={
+              service?.default_rate != null
+                ? t('serviceConfig.fields.customRate.placeholderDefault', {
+                  rate: service.default_rate.toFixed(2),
+                  defaultValue: 'Default: {{rate}}',
+                })
+                : undefined
+            } // Display default as decimal
+            disabled={disabled}
+            min={0}
+            value={configuration.custom_rate}
+            onChange={(rate) => onConfigurationChange({ custom_rate: rate ?? null })}
+          />
+        </FormField>
+      </div>
+    </div>
   );
 }

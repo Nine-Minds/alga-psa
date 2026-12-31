@@ -279,7 +279,9 @@
     "actions": {
       "cancel": "Kanselleer",
       "save": "Stoor opstelling"
-    }
+    },
+    "settingsDescription": "Kies hoe om hierdie diens te faktureer.",
+    "pricingDescription": "Stel die tariewe en perke vir hierdie faktuurmetode in."
   },
   "fixedConfig": {
     "title": "Opstelling vir vaste pryse",

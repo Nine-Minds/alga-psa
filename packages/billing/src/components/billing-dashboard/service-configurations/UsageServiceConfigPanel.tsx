@@ -16,6 +16,7 @@ import { FormField } from '@alga-psa/ui/components/FormField';
 import { AlertCircle } from 'lucide-react';
 import { IContractLineServiceUsageConfig, IContractLineServiceRateTier } from '@alga-psa/types';
 import type { UsageMeasurementMode } from '@alga-psa/types';
+import { useInForm } from '@alga-psa/ui/components/FormContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface UsageServiceConfigPanelProps {
@@ -49,6 +50,7 @@ export function UsageServiceConfigPanel({
   className = '',
   disabled = false
 }: UsageServiceConfigPanelProps) {
+  const inForm = useInForm();
   const { t } = useTranslation('msp/service-catalog');
   const [unitOfMeasure, setUnitOfMeasure] = useState(configuration.unit_of_measure ?? '');
   const [unitCode, setUnitCode] = useState(configuration.unit_code ?? '');
@@ -267,9 +269,11 @@ export function UsageServiceConfigPanel({
   return (
     <Card className={`p-card ${className}`}>
       <div className="space-y-field">
-        <h3 className="text-md font-medium">
-          {t('usageConfig.title', { defaultValue: 'Usage-based configuration' })}
-        </h3>
+        {!inForm && (
+          <h3 className="text-md font-medium">
+            {t('usageConfig.title', { defaultValue: 'Usage-based configuration' })}
+          </h3>
+        )}
         <p
           className="text-sm text-muted-foreground"
           data-testid="usage-config-record-driven-note"
@@ -388,9 +392,9 @@ export function UsageServiceConfigPanel({
           {enableTieredPricing && (
             <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))]">
               <div className="mb-head flex justify-between items-center">
-                <h4 className="font-medium">
+                <p className="font-medium">
                   {t('usageConfig.tiers.title', { defaultValue: 'Pricing tiers' })}
-                </h4>
+                </p>
                 <CreateButton
                   id={`${idPrefix}add-tier-button`}
                   type="button"

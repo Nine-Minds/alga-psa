@@ -83,11 +83,12 @@ vi.mock('@alga-psa/ui/components/providers/TenantProvider', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, title, children }: any) =>
+  Dialog: ({ isOpen, title, children, footer }: any) =>
     isOpen ? (
       <div role="dialog">
         <h1>{title}</h1>
         {children}
+        {footer}
       </div>
     ) : null,
   DialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

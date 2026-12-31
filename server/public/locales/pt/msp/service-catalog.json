@@ -279,7 +279,9 @@
     "actions": {
       "cancel": "Cancelar",
       "save": "Salvar configuração"
-    }
+    },
+    "settingsDescription": "Escolha como faturar este serviço.",
+    "pricingDescription": "Defina os preços e limites deste método de faturação."
   },
   "fixedConfig": {
     "title": "Configuração de preço fixo",

@@ -279,7 +279,9 @@
     "bucketOverlay": {
       "recommendHours": "Stundenkontingent empfehlen",
       "recommendUsage": "Verbrauchskontingent empfehlen"
-    }
+    },
+    "settingsDescription": "Wählen Sie, wie diese Leistung abgerechnet wird.",
+    "pricingDescription": "Legen Sie Preise und Grenzen für diese Abrechnungsart fest."
   },
   "hourlyConfig": {
     "fields": {
