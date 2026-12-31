@@ -3438,7 +3438,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await expectReconciledOrdinaryRefund(f, 3);
   }, 30_000);
 
-  it.each([false, true])('T019 recovers both cross-allocation acknowledgments (second first %s)', async secondFirst => {
+  const overlappingRefunds = (['cross-allocation', 'unknown allocation', 'unknown transaction'] as const)
+    .flatMap(mismatch => [false, true].flatMap(secondFirst =>
+      (['event', 'snapshot'] as const).map(path => ({ mismatch, secondFirst, path }))));
+
+  it.each(overlappingRefunds)('T019 recovers two lost acknowledgments with $mismatch by $path (second first $secondFirst)', async ({
+    mismatch, secondFirst, path,
+  }) => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const other = await f.submitAdjustment();
     const reserved = await f.submitAdjustment();
@@ -3455,7 +3461,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ retried: 1 });
     const secondRequest = refundRequests.at(-1);
     const b = await f.providerRefund({ idempotencyKey: other.leg.leg_id, initiatorReference: other.leg.leg_id });
-    expect(await f.deliver({ ...a, allocation_id: b.allocation_id })).toMatchObject({ status: 'ignored' });
+    const reported = mismatch === 'unknown transaction'
+      ? { ...a, transaction_id: 'unknown_transaction' }
+      : { ...a, allocation_id: mismatch === 'cross-allocation' ? b.allocation_id : 'unknown_allocation' };
+    expect(await f.deliver(reported)).toMatchObject({ status: 'ignored' });
     await second().update({ next_attempt_at: later });
 
     const ordered = secondFirst
@@ -3476,12 +3485,35 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await unsent().first()).toMatchObject({ status: 'pending', attempt_count: 0 });
     expect(refundRequests).toHaveLength(before);
 
-    const orderedProofs = secondFirst ? [a, b] : [b, a];
-    await definitiveRefund(f, orderedProofs[0], 'event')();
+    const archived = () => db('algapay_transaction_identities').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: reported.transaction_id,
+    }).first('metadata');
+    const { metadata } = await archived();
+    expect(metadata.deferred_refund).toBeUndefined();
+    expect(metadata.archived_deferred_refunds).toMatchObject([{
+      evidence: { transactionId: reported.transaction_id, allocationId: reported.allocation_id },
+    }]);
+
+    // With an unrelated ID only A is anchored if B was already acknowledged.
+    const orderedProofs = secondFirst && mismatch === 'cross-allocation' ? [a, b] : [b, a];
+    const firstProof = definitiveRefund(f, orderedProofs[0], path);
+    await firstProof();
     expect(await f.payments()).toHaveLength(2);
     expect(await openIdentity()).toHaveLength(1);
-    await definitiveRefund(f, orderedProofs[1], 'event')();
+    const lastProof = definitiveRefund(f, orderedProofs[1], path);
+    await lastProof();
     expect(await openIdentity()).toEqual([]);
+    await firstProof();
+    await lastProof();
+    expect(await openIdentity()).toEqual([]);
+    expect((await archived()).metadata.archived_deferred_refunds).toEqual(metadata.archived_deferred_refunds);
+    expect(refundRequests).toHaveLength(before);
+    for (const attempt of [f.attempt, other.attempt]) {
+      const effects = await f.ledger.effects().findMany({ attempt_id: attempt.attempt_id });
+      expect(effects.map(effect => [effect.effect_kind, Number(effect.amount_minor)]).sort()).toEqual([
+        ['cash_reversal', 10000], ['consumed_adjustment', 10000],
+      ]);
+    }
     expect((await f.payments()).map(row => Number(row.amount)).sort((left, right) => left - right))
       .toEqual([-10000, -10000, 50000]);
     await expectBalances(f, 30000, 20000, 0);

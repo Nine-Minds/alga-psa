@@ -3173,10 +3173,10 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
         await recordRefundConflict(refundObservationContext(execution, observation), evidence, {
           deferred: true, deferredRefund: true, scopes,
         });
-        if (scopes.some(scope => scope.compatibleCommandIds.some(id => id !== ctx.command.command_id))) {
-          retained.push(observation);
-          continue;
-        }
+        // The journal keeps every possible dispatch on hold and permits its
+        // own acknowledgment replay. Sharing a unique remote ID but disagreeing
+        // with its owner disqualifies this observation from active matching,
+        // even while another dispatch has no remote IDs to compare yet.
         archived.push(observation);
         if (observation.eventId) {
           await tx.updateEventInboxStatus(ctx.tenant, ctx.connectionId, observation.eventId, 'quarantined', null);
@@ -3197,10 +3197,7 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
           updated_at: ctx.clock(),
         } as never);
       }
-      // A retained mismatch may still belong to a different original
-      // dispatch. Its journal entry fences fresh transport until verification.
-      if (active && row.transaction_id === transactionId &&
-        retained.every(observation => compatibleRefundIdentity(acknowledgment, observation.evidence))) {
+      if (active && row.transaction_id === transactionId) {
         ready.push({ active, observations, archived });
       }
     }

@@ -208,7 +208,6 @@ export async function findConflictingRefundScopes(
       // An unassigned review can close on a complete snapshot only when it
       // explicitly proves no effect for every financially possible command.
       possibleCommandIds: possible.map(candidate => candidate.commandId),
-      compatibleCommandIds: possible.filter(candidate => candidate.compatibleIdentity).map(candidate => candidate.commandId),
       neverDispatchedCommandIds: inScope.filter(candidate => candidate.neverDispatched).map(candidate => candidate.commandId),
       acknowledgmentReplayCommandIds: possible.filter(candidate => candidate.mayReplayAcknowledgment)
         .map(candidate => candidate.commandId),
