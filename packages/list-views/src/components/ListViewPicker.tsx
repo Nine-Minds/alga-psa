@@ -88,7 +88,7 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
           type="button"
           id={`${id}-apply-${section}-view-button`}
           data-view-id={view.view_id}
-          className="flex min-w-0 flex-1 items-center gap-2 px-1 py-1.5 text-left text-sm"
+          className="flex min-w-0 flex-1 items-center gap-toolbar px-1 py-1.5 text-left text-sm"
           onClick={() => {
             controller.applyView(view.view_id);
             setOpen(false);
@@ -254,7 +254,7 @@ export function ListViewPicker<F>({ id, controller, className }: ListViewPickerP
             <button
               type="button"
               id={`${id}-apply-default-view-button`}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-[rgb(var(--color-border-100))]"
+              className="flex w-full items-center gap-toolbar rounded-md px-2 py-1.5 text-left text-sm hover:bg-[rgb(var(--color-border-100))]"
               onClick={() => {
                 controller.applyView(null);
                 setOpen(false);

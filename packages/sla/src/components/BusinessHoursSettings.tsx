@@ -721,7 +721,7 @@ export function BusinessHoursSettings() {
         id="schedule-dialog"
         maxWidth="max-w-2xl"
       >
-        <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto px-1 -mx-1">
+        <div className="space-y-field py-4 max-h-[70vh] overflow-y-auto px-1 -mx-1">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -729,7 +729,7 @@ export function BusinessHoursSettings() {
           )}
 
           {/* Schedule Name */}
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="schedule-name-field">{t('sla.businessHours.fields.scheduleName', { defaultValue: 'Schedule name *' })}</Label>
             <Input
               id="schedule-name-field"
@@ -741,7 +741,7 @@ export function BusinessHoursSettings() {
           </div>
 
           {/* Timezone */}
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label>{t('sla.businessHours.fields.timezone', { defaultValue: 'Timezone *' })}</Label>
             <TimezonePicker
               value={scheduleFormData.timezone}
@@ -750,7 +750,7 @@ export function BusinessHoursSettings() {
           </div>
 
           {/* Is 24/7 */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               id="schedule-is-24x7-field"
               checked={scheduleFormData.is_24x7}
@@ -761,7 +761,7 @@ export function BusinessHoursSettings() {
           </div>
 
           {/* Is Default */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               id="schedule-is-default-field"
               checked={scheduleFormData.is_default}
@@ -773,7 +773,7 @@ export function BusinessHoursSettings() {
 
           {/* Daily hours grid */}
           {!scheduleFormData.is_24x7 && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label>{t('sla.businessHours.dailyHours', { defaultValue: 'Daily hours' })}</Label>
               <div className="border border-border rounded-lg overflow-hidden">
                 <div className="bg-muted px-3 py-2 grid gap-2 text-xs font-medium text-muted-foreground border-b" style={{ gridTemplateColumns: '80px 50px 1fr 1fr' }}>
@@ -820,7 +820,7 @@ export function BusinessHoursSettings() {
           )}
 
           {/* Dialog actions */}
-          <div className="flex justify-end gap-2 pt-4 border-t">
+          <div className="flex justify-end gap-toolbar pt-field border-t">
             <Button
               variant="outline"
               onClick={handleCloseScheduleDialog}
@@ -849,9 +849,9 @@ export function BusinessHoursSettings() {
         title={t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
         id="holiday-dialog"
       >
-        <div className="space-y-4 py-4">
+        <div className="space-y-field py-4">
           {/* Holiday Name */}
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="holiday-name-field">{t('sla.businessHours.fields.holidayName', { defaultValue: 'Holiday name *' })}</Label>
             <Input
               id="holiday-name-field"
@@ -863,7 +863,7 @@ export function BusinessHoursSettings() {
           </div>
 
           {/* Holiday Date */}
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="holiday-date-field">{t('sla.businessHours.fields.holidayDate', { defaultValue: 'Date *' })}</Label>
             <DatePicker
               id="holiday-date-field"
@@ -878,7 +878,7 @@ export function BusinessHoursSettings() {
           </div>
 
           {/* Is Recurring */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Checkbox
               id="holiday-is-recurring-field"
               checked={holidayFormData.is_recurring}
@@ -892,7 +892,7 @@ export function BusinessHoursSettings() {
           </div>
 
           {/* Dialog actions */}
-          <div className="flex justify-end gap-2 pt-4 border-t">
+          <div className="flex justify-end gap-toolbar pt-field border-t">
             <Button
               variant="outline"
               onClick={handleCloseHolidayDialog}

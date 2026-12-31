@@ -14,8 +14,8 @@ export default function AccountPage() {
   const { t } = useTranslation('msp/account');
 
   return (
-    <div className="container max-w-4xl mx-auto py-8">
-      <PageHeader className="mb-6" title={t('page.title')} />
+    <div>
+      <PageHeader className="mb-page-head" title={t('page.title')} />
       <AccountManagement />
     </div>
   );

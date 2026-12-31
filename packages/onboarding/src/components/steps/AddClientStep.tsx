@@ -100,8 +100,8 @@ export function AddClientStep({ data, updateData }: StepProps) {
   }, [data.clientPhone, hasInteractedWithPhone, t]);
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
+    <div className="space-y-field">
+      <div className="space-y-title">
         <h2 className="text-xl font-semibold">
           {t('addClientStep.header.title', {
             defaultValue: 'Add your first client'
@@ -132,8 +132,8 @@ export function AddClientStep({ data, updateData }: StepProps) {
         </Alert>
       )}
 
-      <div className="space-y-4">
-        <div className="space-y-2">
+      <div className="space-y-field">
+        <div className="space-y-label">
           <Label htmlFor="clientName">
             {t('addClientStep.fields.clientName.label', {
               defaultValue: 'Client name'
@@ -155,7 +155,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="clientEmail">
             {t('addClientStep.fields.clientEmail.label', {
               defaultValue: 'Client email'
@@ -186,7 +186,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
           )}
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="clientPhone">
             {t('addClientStep.fields.clientPhone.label', {
               defaultValue: 'Phone number'
@@ -216,7 +216,7 @@ export function AddClientStep({ data, updateData }: StepProps) {
           )}
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="clientUrl">
             {t('addClientStep.fields.website.label', {
               defaultValue: 'Website'

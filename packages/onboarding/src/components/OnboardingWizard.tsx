@@ -620,13 +620,13 @@ export function OnboardingWizard({
         onStepClick={handleStepClick}
       />
 
-      <div className="mt-8 mb-4">
+      <div className="mt-block mb-block">
         {renderStep()}
       </div>
 
       {debugMode && (
-        <div className="mt-4 p-4 bg-gray-100 rounded text-xs">
-          <p className="font-bold mb-2">
+        <div className="mt-block p-tile bg-gray-100 rounded text-xs">
+          <p className="font-bold mb-head">
             {t('onboardingWizard.debug.title', {
               defaultValue: 'Debug info:'
             })}
@@ -668,7 +668,7 @@ export function OnboardingWizard({
       )}
 
       {errors[currentOriginalStepIndex] && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription className="whitespace-pre-line">{errors[currentOriginalStepIndex]}</AlertDescription>
         </Alert>
       )}
@@ -679,13 +679,13 @@ export function OnboardingWizard({
     return (
       <div className="min-h-screen bg-white">
         <div className="mx-auto max-w-5xl px-4 py-8">
-          <div className="mb-8">
+          <div className="mb-block">
             <h1 className="text-3xl font-bold text-gray-900">
               {t(isAlgaDesk ? 'onboardingWizard.shell.algadeskTitle' : 'onboardingWizard.shell.title', {
                 defaultValue: isAlgaDesk ? 'Set up AlgaDesk' : 'Setup your system'
               })}
             </h1>
-            <p className="mt-2 text-lg text-gray-600">
+            <p className="mt-title text-lg text-gray-600">
               {t(isAlgaDesk ? 'onboardingWizard.shell.algadeskDescription' : 'onboardingWizard.shell.description', {
                 defaultValue: isAlgaDesk
                   ? 'Configure your help desk workspace, clients, and ticketing defaults.'
@@ -693,9 +693,9 @@ export function OnboardingWizard({
               })}
             </p>
           </div>
-          <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-6">
+          <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-card">
             {wizardBody}
-            <div className="mt-8 pt-6 border-t">{wizardNavigation}</div>
+            <div className="mt-block pt-block border-t">{wizardNavigation}</div>
           </div>
         </div>
       </div>

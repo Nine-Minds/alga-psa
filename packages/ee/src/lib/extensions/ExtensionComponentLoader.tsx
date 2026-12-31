@@ -11,7 +11,7 @@ export const ExtensionComponentLoader: React.FC<any> = () => {
 function CommunityEditionFallback({ translationKey, defaultValue }: { translationKey: string; defaultValue: string }) {
   const { t } = useTranslation('msp/extensions');
 
-  return <div className="text-center py-8 text-gray-500">{t(translationKey, { defaultValue })}</div>;
+  return <div className="text-center py-empty text-gray-500">{t(translationKey, { defaultValue })}</div>;
 }
 
 // Export stub for DynamicExtensionsComponent to match EE interface

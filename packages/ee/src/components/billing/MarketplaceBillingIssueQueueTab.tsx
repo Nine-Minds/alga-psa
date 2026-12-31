@@ -14,7 +14,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
   const { t } = useTranslation('msp/billing');
 
   return (
-    <div className="py-8 text-center text-muted-foreground" id="marketplace-issues-ce-placeholder">
+    <div className="py-empty text-center text-muted-foreground" id="marketplace-issues-ce-placeholder">
       <p className="text-lg font-medium">
         {t('marketplaceIssues.proFeature.title', {
           defaultValue: 'Enterprise Edition feature',

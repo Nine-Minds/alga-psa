@@ -8,7 +8,7 @@ export default async function ExtensionSettingsPage() {
   const { t } = await getServerTranslation(undefined, 'msp/extensions');
 
   return (
-    <div className="p-6">
+    <div>
       <PageHeader
         title={t('settingsPage.title', { defaultValue: 'Extension settings' })}
         subtitle={t('settingsPage.description', {

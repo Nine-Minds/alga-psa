@@ -12,9 +12,9 @@ export default async function Page({ params }: any) {
   const { t } = await getServerTranslation(undefined, 'msp/extensions');
   const { id } = await params;
   return (
-    <div className="p-6">
-      <PageHeader title={t('unavailable.title')} subtitle={t('unavailable.description')} />
-      <p className="mt-4 text-xs text-gray-500">{t('unavailable.requestedId', { id })}</p>
+    <div>
+      <PageHeader className="mb-page-head" title={t('unavailable.title')} subtitle={t('unavailable.description')} />
+      <p className="text-xs text-gray-500">{t('unavailable.requestedId', { id })}</p>
     </div>
   );
 }

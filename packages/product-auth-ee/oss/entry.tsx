@@ -11,7 +11,7 @@ export const PolicyManagement: React.FC = () => {
   return (
     <div className="flex items-center justify-center h-64">
       <div className="text-center">
-        <h2 className="text-xl font-semibold mb-2">{t('policyManagement.proFeature.title')}</h2>
+        <h2 className="text-xl font-semibold mb-title">{t('policyManagement.proFeature.title')}</h2>
         <p className="text-gray-600">
           {t('policyManagement.proFeature.description')}
         </p>

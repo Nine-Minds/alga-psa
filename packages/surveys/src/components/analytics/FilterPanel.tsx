@@ -78,7 +78,7 @@ export default function FilterPanel({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+    <div className="grid grid-cols-1 gap-field md:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
       <CustomSelect
         label={t('analytics.filters.labels.customerSegment', { defaultValue: 'Customer segment' })}
         value={segment}
@@ -106,7 +106,7 @@ export default function FilterPanel({
           {t('analytics.filters.actions.calendar', { defaultValue: 'Coming soon' })}
         </Button>
       </div>
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-toolbar">
         <Button id="reset-filters" variant="outline" onClick={handleReset}>
           <XCircle className="mr-2 h-4 w-4" />
           {t('analytics.filters.actions.reset', { defaultValue: 'Reset' })}

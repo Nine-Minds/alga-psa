@@ -74,7 +74,7 @@ const SelectionChips = ({ items, getLabel, onRemove, removeLabel, emptyLabel }: 
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-toolbar">
       {items.map((id) => {
         const label = getLabel(id);
         return (
@@ -578,7 +578,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
 
   if (isReferenceLoading && !referenceData) {
     return (
-      <div className="flex justify-center py-12">
+      <div className="flex justify-center py-empty">
         <LoadingIndicator layout="stacked" text={loadingText} />
       </div>
     );
@@ -588,11 +588,11 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
     isSubmitting || templateMissing || !formState.templateId || (!referenceData && !referenceDataError);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-field">
       {referenceErrorMessage && (
         <Alert variant="destructive">
           <AlertDescription>{referenceErrorMessage}</AlertDescription>
-          <div className="mt-3 flex justify-end">
+          <div className="mt-block flex justify-end">
             <Button
               id="reload-reference-data"
               type="button"
@@ -612,7 +612,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-field md:grid-cols-2">
         <CustomSelect
           id={`${formInstanceId}-template`}
           options={templateOptions}
@@ -646,9 +646,9 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         />
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-field">
         {formState.triggerType === 'ticket_closed' && (
-          <div className="space-y-2">
+          <div className="space-y-label">
             <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-board-picker`}>
               {t('settings.triggerForm.labels.boardIds', { defaultValue: 'Boards' })}
             </label>
@@ -733,7 +733,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         )}
       </div>
 
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-field md:flex-row md:items-center md:justify-between">
         <Switch
           id={`${formInstanceId}-enabled`}
           checked={formState.enabled}
@@ -743,7 +743,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
           })}
         />
 
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+        <div className="flex flex-col gap-toolbar md:flex-row md:items-center">
           {trigger && (
             <Button
               id={`${formInstanceId}-delete`}
@@ -755,7 +755,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
               {t('settings.triggerForm.actions.delete', { defaultValue: 'Delete trigger' })}
             </Button>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Button
               id={`${formInstanceId}-cancel`}
               type="button"

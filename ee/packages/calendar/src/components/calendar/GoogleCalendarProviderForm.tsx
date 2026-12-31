@@ -238,7 +238,7 @@ export function GoogleCalendarProviderForm({
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-block">
       {/* Basic Configuration */}
       <Card>
         <CardHeader>
@@ -247,9 +247,9 @@ export function GoogleCalendarProviderForm({
             {t('calendar.providers.google.config.description', { defaultValue: 'Connect your Google Calendar to sync schedule entries' })}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
+        <CardContent className="space-y-field">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="google-provider-name-input">{t('calendar.providers.google.fields.providerName', { defaultValue: 'Provider name *' })}</Label>
               <Input
                 id="google-provider-name-input"
@@ -262,7 +262,7 @@ export function GoogleCalendarProviderForm({
               )}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="google-calendar-id-input">{t('calendar.providers.google.fields.calendarId', { defaultValue: 'Calendar ID *' })}</Label>
               <Input
                 id="google-calendar-id-input"
@@ -277,7 +277,7 @@ export function GoogleCalendarProviderForm({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="google-sync-direction-select">{t('calendar.providers.google.fields.syncDirection', { defaultValue: 'Sync direction *' })}</Label>
             <CustomSelect
               id="google-sync-direction-select"
@@ -294,7 +294,7 @@ export function GoogleCalendarProviderForm({
             )}
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="google-provider-active-switch"
               checked={form.watch('isActive')}
@@ -314,7 +314,7 @@ export function GoogleCalendarProviderForm({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {!googleConfigReady && (
               <Alert variant="destructive">
                 <AlertDescription>
@@ -344,12 +344,12 @@ export function GoogleCalendarProviderForm({
                 </AlertDescription>
               </Alert>
             )}
-            <div className={`p-4 rounded-lg transition-colors ${
+            <div className={`p-tile rounded-lg transition-colors ${
               oauthStatus === 'success' ? 'bg-success/10 border-2 border-success/30' : 'bg-muted/50'
             }`}>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
+                  <div className="flex items-center gap-toolbar">
                     <h4 className="font-medium">{t('calendar.providers.common.oauth.status', { defaultValue: 'Connection status' })}</h4>
                     <Badge
                       id="google-oauth-status-badge"
@@ -409,7 +409,7 @@ export function GoogleCalendarProviderForm({
       )}
 
       {/* Form Actions */}
-      <div className="flex justify-end space-x-2">
+      <div className="flex justify-end space-x-toolbar">
         {onCancel && (
           <Button id="google-provider-cancel-button" type="button" variant="outline" onClick={onCancel}>
             {t('calendar.providers.common.actions.cancel', { defaultValue: 'Cancel' })}

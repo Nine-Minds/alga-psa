@@ -216,7 +216,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
 
       if (changes) {
         return (
-          <div className="space-y-3">
+          <div className="space-y-block">
             {/* Message */}
             {notification.message && (
               <p className="text-gray-700">
@@ -225,12 +225,12 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
             )}
 
             {/* Change details */}
-            <div className="bg-gray-50 border border-gray-200 rounded-md p-4 space-y-3">
-              <h4 className="text-sm font-semibold text-gray-900 mb-2">{t('notifications.detail.changes')}</h4>
+            <div className="bg-gray-50 border border-gray-200 rounded-md p-tile space-y-block">
+              <h4 className="text-sm font-semibold text-gray-900 mb-head">{t('notifications.detail.changes')}</h4>
 
               {/* Status change */}
               {changes.status && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <span className="text-sm text-gray-600 min-w-24">{t('notifications.detail.status')}</span>
                   <span className="font-medium text-gray-900">{changes.status.old}</span>
                   <ArrowRight className="w-4 h-4 text-gray-400" />
@@ -240,7 +240,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
 
               {/* Priority change */}
               {changes.priority && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <span className="text-sm text-gray-600 min-w-24">{t('notifications.detail.priority')}</span>
                   {renderPriority(changes.priority.old, changes.priority.oldColor)}
                   <ArrowRight className="w-4 h-4 text-gray-400" />
@@ -250,7 +250,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
 
               {/* Assignment change */}
               {changes.assigned_to && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <span className="text-sm text-gray-600 min-w-24">{t('notifications.detail.assignedTo')}</span>
                   <span className="font-medium text-gray-900">{changes.assigned_to.old}</span>
                   <ArrowRight className="w-4 h-4 text-gray-400" />
@@ -274,12 +274,12 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
       // Check for priority in assigned notification
       if (data.priority && notification.title.includes('Assigned')) {
         return (
-          <div className="space-y-3">
+          <div className="space-y-block">
             <p className="text-gray-700">
               {notification.message}
             </p>
-            <div className="bg-gray-50 border border-gray-200 rounded-md p-4">
-              <div className="flex items-center gap-2">
+            <div className="bg-gray-50 border border-gray-200 rounded-md p-tile">
+              <div className="flex items-center gap-toolbar">
                 <span className="text-sm text-gray-600">{t('notifications.detail.priority')}</span>
                 {renderPriority(data.priority, data.priorityColor)}
               </div>
@@ -319,8 +319,8 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
       {/* Header */}
       <div className="flex-shrink-0 border-b border-gray-200">
         <div className="px-6 py-4">
-          <div className="flex items-start justify-between mb-4">
-            <div className={`flex items-center gap-3 p-3 rounded-lg ${style.bgColor} border ${style.borderColor}`}>
+          <div className="flex items-start justify-between mb-head">
+            <div className={`flex items-center gap-toolbar p-tile rounded-lg ${style.bgColor} border ${style.borderColor}`}>
               <div className={style.iconColor}>
                 {style.icon}
               </div>
@@ -349,7 +349,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
           </div>
 
           {/* Metadata row */}
-          <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
+          <div className="flex flex-wrap items-center gap-toolbar text-sm text-gray-600">
             {notification.category && (
               <div className="flex items-center gap-1.5">
                 <Tag className="h-4 w-4" />
@@ -373,7 +373,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto">
-        <div className="px-6 py-6 space-y-4">
+        <div className="px-6 py-6 space-y-block">
           {/* Main content */}
           <div className="prose max-w-none">
             {renderRichContent()}
@@ -383,8 +383,8 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
           {hasCommentPreview && (
             <div className={`border-l-4 ${
               isInternalComment ? 'border-warning/50 bg-warning/10' : 'border-primary/50 bg-primary/10'
-            } p-4 rounded-r-md`}>
-              <div className="flex items-start gap-2 mb-2">
+            } p-tile rounded-r-md`}>
+              <div className="flex items-start gap-toolbar mb-head">
                 {notification.metadata?.commentAuthor && (
                   <span className="text-sm font-medium text-gray-700">
                     {t('notifications.detail.commentBy', { author: notification.metadata.commentAuthor })}
@@ -419,8 +419,8 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
       </div>
 
       {/* Footer with action buttons */}
-      <div className="flex-shrink-0 border-t border-gray-200 bg-gray-50 px-6 py-4">
-        <div className="flex items-center justify-between gap-3">
+      <div className="flex-shrink-0 border-t border-gray-200 bg-gray-50 px-tile-x py-tile-y">
+        <div className="flex items-center justify-between gap-toolbar">
           <div className="text-sm text-gray-600">
             {notification.isRead && notification.readAt && (
               <span>
@@ -428,7 +428,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {onClose && (
               <Button
                 id="close-notification-button"
@@ -442,7 +442,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
               <Button
                 id="view-related-entity-button"
                 onClick={handleNavigateToEntity}
-                className="gap-2 bg-primary-600 hover:bg-primary-700 text-white"
+                className="gap-toolbar bg-primary-600 hover:bg-primary-700 text-white"
                 size="lg"
               >
                 {notification.link.includes('/msp/documents') ? t('notifications.detail.actions.openDocument') :

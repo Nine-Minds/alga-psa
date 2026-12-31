@@ -11,7 +11,7 @@ export default async function Page() {
   const { t } = await getServerTranslation(undefined, 'msp/extensions');
 
   return (
-    <div className="p-6">
+    <div>
       <PageHeader title={t('detailsPage.unavailable.title')} subtitle={t('detailsPage.unavailable.description')} />
     </div>
   );

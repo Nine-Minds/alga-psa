@@ -292,7 +292,7 @@ export function MicrosoftCalendarProviderForm({
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-block">
       {/* Basic Configuration */}
       <Card>
         <CardHeader>
@@ -301,9 +301,9 @@ export function MicrosoftCalendarProviderForm({
             {t('calendar.providers.microsoft.config.description', { defaultValue: 'Connect your Microsoft Outlook Calendar to sync schedule entries' })}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
+        <CardContent className="space-y-field">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="microsoft-provider-name-input">{t('calendar.providers.microsoft.fields.providerName', { defaultValue: 'Provider name *' })}</Label>
               <Input
                 id="microsoft-provider-name-input"
@@ -316,7 +316,7 @@ export function MicrosoftCalendarProviderForm({
               )}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="microsoft-calendar-id-input">{t('calendar.providers.microsoft.fields.calendarId', { defaultValue: 'Calendar ID *' })}</Label>
               <Input
                 id="microsoft-calendar-id-input"
@@ -331,7 +331,7 @@ export function MicrosoftCalendarProviderForm({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="microsoft-sync-direction-select">{t('calendar.providers.microsoft.fields.syncDirection', { defaultValue: 'Sync direction *' })}</Label>
             <CustomSelect
               id="microsoft-sync-direction-select"
@@ -348,7 +348,7 @@ export function MicrosoftCalendarProviderForm({
             )}
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="microsoft-provider-active-switch"
               checked={form.watch('isActive')}
@@ -368,7 +368,7 @@ export function MicrosoftCalendarProviderForm({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             {pendingAdminConsent && (
               <Alert id="microsoft-calendar-admin-consent-pending">
                 <AlertDescription>
@@ -419,13 +419,13 @@ export function MicrosoftCalendarProviderForm({
                 </AlertDescription>
               </Alert>
             )}
-            <div id="microsoft-calendar-setup-guidance" className="space-y-3 rounded-lg border p-4">
+            <div id="microsoft-calendar-setup-guidance" className="space-y-field rounded-lg border p-tile">
               <div className="font-medium">{t('calendar.providers.microsoft.setup.title', { defaultValue: 'Before you connect' })}</div>
               <p className="text-sm text-muted-foreground">
                 {t('calendar.providers.microsoft.setup.intro', { defaultValue: 'In your Microsoft Entra app registration, add this redirect URI and grant these delegated permissions.' })}
               </p>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
+              <div className="space-y-fact">
+                <div className="flex items-center justify-between gap-toolbar">
                   <Label>{t('calendar.providers.microsoft.setup.redirectUri', { defaultValue: 'Redirect URI' })}</Label>
                   <Button
                     id="microsoft-calendar-redirect-uri-copy"
@@ -442,9 +442,9 @@ export function MicrosoftCalendarProviderForm({
                   {redirectUri || t('calendar.providers.microsoft.setup.unavailable', { defaultValue: 'Unavailable' })}
                 </div>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label>{t('calendar.providers.microsoft.setup.permissions', { defaultValue: 'Delegated permissions (Microsoft Graph)' })}</Label>
-                <ul id="microsoft-calendar-scopes" className="space-y-1 rounded-md bg-muted/40 p-2 font-mono text-xs">
+                <ul id="microsoft-calendar-scopes" className="space-y-fact rounded-md bg-muted/40 p-2 font-mono text-xs">
                   {MICROSOFT_CALENDAR_OAUTH_SCOPES.map((scope) => (
                     <li key={scope}>{scope.replace('https://graph.microsoft.com/', '')}</li>
                   ))}
@@ -464,12 +464,12 @@ export function MicrosoftCalendarProviderForm({
                 {t('calendar.providers.microsoft.setup.openProviders', { defaultValue: 'Open Microsoft provider settings' })}
               </Button>
             </div>
-            <div className={`p-4 rounded-lg transition-colors ${
+            <div className={`p-tile rounded-lg transition-colors ${
               oauthStatus === 'success' ? 'bg-success/10 border-2 border-success/30' : 'bg-muted/50'
             }`}>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
+                  <div className="flex items-center gap-toolbar">
                     <h4 className="font-medium">{t('calendar.providers.common.oauth.status', { defaultValue: 'Connection status' })}</h4>
                     <Badge
                       id="microsoft-oauth-status-badge"
@@ -529,7 +529,7 @@ export function MicrosoftCalendarProviderForm({
       )}
 
       {/* Form Actions */}
-      <div className="flex justify-end space-x-2">
+      <div className="flex justify-end space-x-toolbar">
         {onCancel && (
           <Button id="microsoft-provider-cancel-button" type="button" variant="outline" onClick={onCancel}>
             {t('calendar.providers.common.actions.cancel', { defaultValue: 'Cancel' })}

@@ -17,7 +17,7 @@ export default function ResponsesList({ responses }: ResponsesListProps) {
 
   return (
     <Card className="border-border-200 shadow-sm">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="text-base font-semibold text-text-900">
           {t('dashboard.responsesList.title', { defaultValue: 'Recent responses' })}
         </CardTitle>
@@ -38,7 +38,7 @@ export function ResponsesTable({ responses }: ResponsesListProps) {
   const { formatDate } = useFormatters();
 
   return responses.length === 0 ? (
-    <div className="flex h-40 flex-col items-center justify-center gap-3 rounded-lg bg-gradient-to-br from-primary-500/5 to-transparent p-6">
+    <div className="flex h-40 flex-col items-center justify-center gap-block rounded-lg bg-gradient-to-br from-primary-500/5 to-transparent p-tile">
       <div className="rounded-full bg-primary-500/15 p-3">
         <MessageCircle className="h-6 w-6 text-primary-500" />
       </div>

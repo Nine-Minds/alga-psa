@@ -232,8 +232,8 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
 
   return (
     <>
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="space-y-2">
+    <form onSubmit={handleSubmit} className="space-y-field">
+      <div className="space-y-label">
         <label
           className="text-sm font-medium text-[rgb(var(--color-text-700))]"
           htmlFor={`${formInstanceId}-name`}
@@ -250,8 +250,8 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
 
       {/* The question, its marks, the comment box and the thank-you message are
           the form's own, arranged in the designer rather than here. */}
-      <div className="flex flex-col gap-2 rounded-lg border border-[rgb(var(--color-border-200))] p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] p-tile sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-fact">
           <p className="text-sm font-medium text-[rgb(var(--color-text-800))]">
             {t('settings.templateForm.form.title', { defaultValue: 'Response form' })}
           </p>
@@ -295,8 +295,8 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
         )}
       </div>
 
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-field md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-field">
           <Switch
             id={`${formInstanceId}-default`}
             checked={formState.isDefault}
@@ -315,7 +315,7 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
           />
         </div>
 
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+        <div className="flex flex-col gap-toolbar md:flex-row md:items-center">
           {template && (
             <Button
               id={`${formInstanceId}-delete`}
@@ -327,7 +327,7 @@ export function TemplateForm({ template, onSuccess, onDeleteSuccess, onCancel }:
               {t('settings.templateForm.actions.delete', { defaultValue: 'Delete template' })}
             </Button>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Button
               id={`${formInstanceId}-cancel`}
               type="button"

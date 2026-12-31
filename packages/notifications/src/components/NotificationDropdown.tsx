@@ -99,8 +99,8 @@ export function NotificationDropdown({
   return (
     <div className="flex flex-col max-h-[600px]">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[rgb(var(--color-border-200))]">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between px-tile-x py-list-row border-b border-[rgb(var(--color-border-200))]">
+        <div className="flex items-center gap-toolbar">
           <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{t('notifications.title', { defaultValue: 'Notifications' })}</h3>
           {!isConnected && (
             <span className="flex items-center gap-1 text-xs text-yellow-600" title={t('notifications.reconnectingToServer', { defaultValue: 'Reconnecting to server...' })}>
@@ -108,7 +108,7 @@ export function NotificationDropdown({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
@@ -137,9 +137,9 @@ export function NotificationDropdown({
 
       {/* Status bar */}
       {(error || unreadCount > 0) && (
-        <div className="px-4 py-2 bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))]">
+        <div className="px-tile-x py-2 bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))]">
           {error ? (
-            <div className="flex items-center gap-2 text-sm text-red-600">
+            <div className="flex items-center gap-toolbar text-sm text-red-600">
               <AlertCircle className="w-4 h-4" />
               <span>{error}</span>
             </div>
@@ -154,12 +154,12 @@ export function NotificationDropdown({
       {/* Notifications list */}
       <div className="flex-1 overflow-y-auto">
         {isLoading && notifications.length === 0 ? (
-          <div className="flex items-center justify-center py-8">
+          <div className="flex items-center justify-center py-empty">
             <Spinner size="md" className="text-[rgb(var(--color-text-400))]" />
           </div>
         ) : notifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-            <BellIcon className="w-12 h-12 text-[rgb(var(--color-text-300))] mb-3" />
+          <div className="flex flex-col items-center justify-center py-empty px-4 text-center">
+            <BellIcon className="w-12 h-12 text-[rgb(var(--color-text-300))] mb-head" />
             <p className="text-sm text-[rgb(var(--color-text-500))] font-medium">{t('notifications.emptyTitle', { defaultValue: 'No notifications' })}</p>
             <p className="text-xs text-[rgb(var(--color-text-400))] mt-1">{t('notifications.emptyDescription', { defaultValue: "You're all caught up!" })}</p>
           </div>
@@ -187,7 +187,7 @@ export function NotificationDropdown({
                 {/* "Needs attention" (high) pinned on top */}
                 {high.length > 0 && (
                   <div>
-                    <div className="px-4 py-1.5 bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))]">
+                    <div className="px-tile-x py-1.5 bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))]">
                       <span className="text-xs font-semibold uppercase tracking-wide text-rose-700">
                         {t('notifications.needsAttention', { defaultValue: 'Needs attention ({{count}})', count: high.length })}
                       </span>
