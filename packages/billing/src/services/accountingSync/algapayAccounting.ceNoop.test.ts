@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { prepareAdjustmentAccounting, queueAdjustmentAccounting } from './algapayAccounting';
+import { filterAdjustmentEchoes, planAdjustmentSync, prepareAdjustmentAccounting, queueAdjustmentAccounting } from './algapayAccounting';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -10,4 +10,8 @@ it.each(['community', 'ee'])('leaves a CE build inert with EDITION=%s', async ed
   const posting = new Proxy({}, { get: forbidden }) as Parameters<typeof queueAdjustmentAccounting>[1];
   await expect(prepareAdjustmentAccounting('tenant')).resolves.toBeUndefined();
   await expect(queueAdjustmentAccounting(trx, posting, undefined)).resolves.toEqual({ status: 'not_configured' });
+  const scope = { knex: trx, tenantId: 'tenant', adapterType: 'xero', targetRealm: 'realm' };
+  const changes = [{ entityType: 'Payment' as const, externalId: 'payment', deleted: false, syncToken: '1' }];
+  await expect(planAdjustmentSync(scope)).resolves.toBeUndefined();
+  await expect(filterAdjustmentEchoes(scope, changes)).resolves.toBe(changes);
 });

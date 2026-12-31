@@ -33,6 +33,7 @@
     },
     "setup": {
       "title": "Installatie-instructies",
+      "description": "Wat u bij Microsoft of Google voorbereidt voordat u hier een postvak toevoegt.",
       "microsoft": {
         "title": "Microsoft 365-installatie",
         "ownApp": "Breng uw eigen Microsoft-app mee – registreer deze in Azure AD (Microsoft Entra ID), verleen e-mailmachtigingen en verbind deze met uw Microsoft 365-postvak.",
@@ -71,48 +72,26 @@
   },
   "selector": {
     "header": {
-      "title": "Kies uw e-mailprovider",
-      "description": "Selecteer de e-mailservice die u wilt gebruiken voor de verwerking van inkomende e-mail. U kunt meerdere e-mailproviders per account configureren."
+      "title": "Kies uw e-mailprovider"
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Google Workspace/Gmail-integratie",
-        "features": {
-          "accounts": "✓ Gmail- en Google Workspace-accounts",
-          "filtering": "✓ Op labels gebaseerde e-mailfiltering",
-          "processing": "✓ Realtime e-mailverwerking",
-          "authentication": "✓ Automatische OAuth-authenticatie"
-        },
-        "action": "Gmail instellen"
+        "description": "Google Workspace/Gmail-integratie"
       },
       "microsoft": {
         "title": "Microsoft365",
-        "description": "Microsoft 365 / Outlook-integratie",
-        "features": {
-          "accounts": "✓ Microsoft 365- en Outlook-accounts",
-          "filtering": "✓ Op mappen gebaseerde e-mailfiltering",
-          "processing": "✓ Realtime e-mailverwerking",
-          "authentication": "✓ Azure AD OAuth-integratie"
-        },
-        "action": "Microsoft 365 instellen"
+        "description": "Microsoft 365 / Outlook-integratie"
       },
       "imap": {
         "title": "IMAP",
-        "description": "Aangepaste IMAP-serverintegratie",
-        "features": {
-          "accounts": "✓ Elke IMAP-compatibele mailbox",
-          "filtering": "✓ Op mappen gebaseerde e-mailfiltering",
-          "authentication": "✓ OAuth2 of wachtwoordverificatie",
-          "listener": "✓ Realtime IDLE-luisteraar"
-        },
-        "action": "IMAP instellen"
+        "description": "Aangepaste IMAP-serverintegratie"
       }
     },
+    "help": "Kies de provider die uw organisatie al gebruikt. Gebruikt u Google Workspace, kies dan Gmail; gebruikt u Microsoft 365, kies dan Microsoft 365. U kunt dit later wijzigen door uw e-mailprovider te verwijderen en opnieuw te configureren.",
     "actions": {
-      "cancel": "Annuleren"
-    },
-    "help": "Kies de provider die uw organisatie al gebruikt. Gebruikt u Google Workspace, kies dan Gmail; gebruikt u Microsoft 365, kies dan Microsoft 365. U kunt dit later wijzigen door uw e-mailprovider te verwijderen en opnieuw te configureren."
+      "setUp": "Instellen"
+    }
   },
   "wizard": {
     "title": {
@@ -278,7 +257,8 @@
     },
     "microsoft": {
       "hostedOauth": {
-        "sectionTitle": "Microsoft 365 verbinden"
+        "sectionTitle": "Microsoft 365 verbinden",
+        "sectionDescription": "Meld u aan met Microsoft om AlgaPSA toegang te geven tot dit postvak."
       },
       "validation": {
         "providerNameRequired": "Configuratienaam is verplicht",
@@ -887,6 +867,7 @@
         "saved": "Verzendmailbox bijgewerkt."
       },
       "diagnosticsButton": "Diagnose voor uitgaande e-mail uitvoeren",
+      "diagnosticsDescription": "Controleer de opgeslagen uitgaande instellingen stap voor stap. U kunt ook een testbericht verzenden.",
       "saveSettings": "Uitgaande instellingen opslaan",
       "discardChanges": "Wijzigingen verwerpen",
       "unsaved": "Niet-opgeslagen wijzigingen",
@@ -1076,7 +1057,8 @@
         "order": "• Regels worden van boven naar beneden uitgevoerd op nieuwe inkomende e-mail; de eerste overeenkomende regel is van toepassing.",
         "replies": "• Antwoorden op bestaande tickets worden altijd opmerkingen — regels raken ze nooit aan."
       },
-      "title": "Hoe het werkt"
+      "title": "Hoe het werkt",
+      "description": "Wat de regels met een e-mail doen en wat ze ongemoeid laten."
     },
     "loading": "Inkomende regels laden...",
     "menu": {

@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Standaard belastingtarief",
-      "tooltip": "Kies het tarief dat nieuwe klanten, producten en diensten overnemen.",
-      "description": "Stel het tarief in voor nieuwe klanten en catalogusitems. Bestaande records blijven ongewijzigd.",
+      "description": "Kies het tarief dat nieuwe klanten, producten en diensten overnemen. Bestaande records blijven ongewijzigd.",
       "loading": "Standaardtarief laden...",
       "empty": "Maak een actief tarief voordat u een standaard kiest.",
       "invalid": "Het ingestelde standaardtarief is niet meer actief of geldig. Kies een ander tarief.",
@@ -239,9 +238,6 @@
         "none": "Geen tenantstandaard"
       },
       "help": "Zonder standaard blijven nieuwe catalogusitems onbelast en gebruiken klanten het oudste actieve tarief, indien aanwezig.",
-      "actions": {
-        "save": "Standaard opslaan"
-      },
       "toast": {
         "saved": "Standaardtarief opgeslagen."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Bron van belastingberekening",
-      "tooltip": "Kies of belastingen worden berekend door AlgaPSA of worden gedelegeerd aan uw externe boekhoudsysteem",
-      "description": "Configureer hoe belastingbedragen voor facturen worden berekend.",
+      "description": "Kies of belastingen op facturen worden berekend door AlgaPSA of door uw externe boekhoudsysteem.",
       "fields": {
         "defaultMethod": {
           "label": "Standaard belastingberekeningsmethode"
@@ -308,10 +303,6 @@
         "warning": "Belangrijk: facturen voor klanten die externe belasting gebruiken, kunnen pas worden gefinaliseerd nadat hun belasting is teruggeïmporteerd uit uw boekhoudsysteem. Dit vereist een gekoppelde boekhoudintegratie (QuickBooks of Xero) en het eerst exporteren van de factuur daarheen. Zonder dat blijven deze facturen vastzitten in Concept — schakel een afzonderlijke factuur terug naar interne belasting om deze in Alga te finaliseren."
       },
       "loading": "Instellingen laden...",
-      "actions": {
-        "cancel": "Annuleren",
-        "save": "Instellingen opslaan"
-      },
       "toast": {
         "saved": "Belastingbroninstellingen zijn succesvol opgeslagen."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Belastingregio's en tarieven",
+      "description": "De plaatsen waar u belasting rekent en de tarieven die daar gelden.",
       "loading": "Regio's laden...",
       "fields": {
         "code": {
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Progressieve belastingschijven",
-      "tooltip": "Definieer progressieve belastingschijven waarbij verschillende tarieven van toepassing zijn op verschillende delen van het bedrag. Elke schijf is alleen van toepassing op het bedrag binnen zijn bereik.",
+      "help": "Definieer progressieve belastingschijven waarbij verschillende tarieven van toepassing zijn op verschillende delen van het bedrag. Elke schijf is alleen van toepassing op het bedrag binnen zijn bereik.",
       "loading": "Beugels laden...",
       "empty": "Er zijn geen belastingschijven gedefinieerd. Voeg haakjes toe om progressieve belastingheffing te gebruiken.",
       "noLimit": "Geen limiet",
@@ -437,7 +429,7 @@
       "issueOverlap": "Overlapping tussen haakjes bij {{at}}",
       "preview": {
         "title": "Berekeningsvoorbeeld",
-        "amount": "Hoeveelheid:",
+        "amount": "Bedrag",
         "taxable": "{{amount}} belastbaar = {{tax}}",
         "totalTax": "Totale belasting:",
         "effective": "Effectief: {{rate}}%"
@@ -489,7 +481,7 @@
     },
     "components": {
       "title": "Belastingcomponenten",
-      "tooltip": "Componenten worden in volgorde toegepast. Samengestelde componenten berekenen de belasting over het basisbedrag plus eerdere belastingen.",
+      "help": "Componenten worden in volgorde toegepast. Samengestelde componenten berekenen de belasting over het basisbedrag plus eerdere belastingen.",
       "loading": "Componenten laden...",
       "empty": "Geen belastingcomponenten gedefinieerd. Voeg componenten toe om een ​​samengestelde belasting te creëren.",
       "preview": {
@@ -562,7 +554,7 @@
     "holidays": {
       "title": "Belastingvrijstellingen",
       "titleWithName": "Belastingvrijstellingen voor {{name}}",
-      "tooltip": "Belastingvrijstellingen zijn tijdelijke perioden waarin deze belasting niet wordt toegepast. Gebruik ze voor promoties, seizoensvrijstellingen of door de overheid verplichte belastingvrijstellingen.",
+      "help": "Belastingvrijstellingen zijn tijdelijke perioden waarin deze belasting niet wordt toegepast. Gebruik ze voor promoties, seizoensvrijstellingen of door de overheid verplichte belastingvrijstellingen.",
       "loading": "Feestdagen laden...",
       "empty": "Geen belastingvrijstellingen gedefinieerd. Voeg feestdagen toe om deze belasting tijdelijk vrij te stellen tijdens specifieke periodes.",
       "summary": {
@@ -1517,6 +1509,8 @@
       "reset": "Opnieuw beginnen",
       "default": "standaard",
       "done": "Import voltooid",
+      "doneWithFailures": "Import voltooid met fouten. Geslaagd: {{succeeded}}. Mislukt: {{failed}}.",
+      "noneImported": "Import mislukt. Er zijn geen klanten geïmporteerd. Mislukt: {{failed}}.",
       "methodAttest": "De klant heeft terugkerende betalingen met deze betaalmethode gemachtigd",
       "alreadyEnrolled": "Al ingeschreven",
       "scaRisk": "SCA-risico: geen bewijs dat de kaart is opgeslagen voor gebruik zonder sessie",
@@ -1587,7 +1581,8 @@
       "warnings": {
         "no-payment-methods": "De klant heeft geen betaalmethoden",
         "customer-currency-mismatch": "De valuta van de Stripe-klant wijkt af van de factureringsvaluta",
-        "no-importable-method": "Geen betaalmethoden komen in aanmerking voor import"
+        "no-importable-method": "Geen betaalmethoden komen in aanmerking voor import",
+        "no-billing-email": "Geen factuur-e-mailadres gevonden. Betaallinks mislukken totdat u er een toevoegt."
       },
       "resultStatus": {
         "imported": "Geïmporteerd",
@@ -1705,9 +1700,6 @@
       "paymentLinkExpiration": {
         "label": "Vervaldatum betaallink",
         "description": "Hoe lang de betaallink in factuurmails werkt (1 uur tot 30 dagen). Elke klik opent een nieuwe beveiligde betaalpagina zolang de factuur openstaat."
-      },
-      "actions": {
-        "save": "Instellingen opslaan"
       },
       "autopay": {
         "label": "Automatische betaling toestaan",

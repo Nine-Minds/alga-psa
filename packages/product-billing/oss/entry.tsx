@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { FEATURE_MINIMUM_TIER, TIER_FEATURES } from '@alga-psa/types';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -73,28 +74,24 @@ export const BillingReports = () => {
 export const PaymentSettings = () => {
   const { t } = useTranslation('msp/billing');
   return (
-    <div className="text-center py-8 text-muted-foreground">
-      <p className="text-lg font-medium">{t('proFeature.title', { defaultValue: 'Pro feature' })}</p>
-      <p className="mt-2 text-sm">
-        {t('proFeature.paymentProviders', {
-          defaultValue: 'Payment provider integration (Stripe) is available in AlgaPSA Pro.',
-        })}
-      </p>
-    </div>
+    <EmptyState
+      title={t('proFeature.title', { defaultValue: 'Pro feature' })}
+      description={t('proFeature.paymentProviders', {
+        defaultValue: 'Payment provider integration (Stripe) is available in AlgaPSA Pro.',
+      })}
+    />
   );
 };
 
 export const StripeConnectionSettings: React.FC = () => {
   const { t } = useTranslation('msp/billing');
   return (
-    <div className="text-center py-8 text-muted-foreground">
-      <p className="text-lg font-medium">{t('proFeature.title', { defaultValue: 'Pro feature' })}</p>
-      <p className="mt-2 text-sm">
-        {t('proFeature.stripe', {
-          defaultValue: 'Stripe payment integration is available in AlgaPSA Pro.',
-        })}
-      </p>
-    </div>
+    <EmptyState
+      title={t('proFeature.title', { defaultValue: 'Pro feature' })}
+      description={t('proFeature.stripe', {
+        defaultValue: 'Stripe payment integration is available in AlgaPSA Pro.',
+      })}
+    />
   );
 };
 
@@ -121,14 +118,12 @@ export const ContractDraftSimulator = () => {
 export const PaymentSettingsConfig = () => {
   const { t } = useTranslation('msp/billing');
   return (
-    <div className="text-center py-8 text-muted-foreground">
-      <p className="text-lg font-medium">{t('proFeature.title', { defaultValue: 'Pro feature' })}</p>
-      <p className="mt-2 text-sm">
-        {t('proFeature.paymentSettings', {
-          defaultValue: 'Payment settings configuration is available in AlgaPSA Pro.',
-        })}
-      </p>
-    </div>
+    <EmptyState
+      title={t('proFeature.title', { defaultValue: 'Pro feature' })}
+      description={t('proFeature.paymentSettings', {
+        defaultValue: 'Payment settings configuration is available in AlgaPSA Pro.',
+      })}
+    />
   );
 };
 

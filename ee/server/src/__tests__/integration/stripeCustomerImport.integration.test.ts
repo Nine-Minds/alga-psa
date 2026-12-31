@@ -602,6 +602,62 @@ describe('Stripe import review list (server actions, DB integration)', () => {
     });
   });
 
+  it('reports where there is no billing email, by id only', async () => {
+    await world([stripeCustomer('cus_a', 'Acme')], async ({ trx, tenant, clientId, profileId }) => {
+      const withEmail = randomUUID(); const bare = randomUUID(); const retired = randomUUID();
+      await trx('clients').insert([
+        { tenant, client_id: withEmail, client_name: 'Has Email', billing_email: 'ap@has.test' },
+        // No profiles at all.
+        { tenant, client_id: bare, client_name: 'Bare' },
+        { tenant, client_id: retired, client_name: 'Retired', billing_email: 'ap@retired.test' },
+      ]);
+      const [inherits, ownOnBare, ownOnEmail, inactive] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+      await trx('client_billing_profiles').insert([
+        { tenant, billing_profile_id: inherits, client_id: withEmail, name: 'Inherits', is_default: true },
+        { tenant, billing_profile_id: ownOnEmail, client_id: withEmail, name: 'Own', is_default: false, billing_email: 'own@has.test' },
+        { tenant, billing_profile_id: ownOnBare, client_id: clientId, name: 'Own', is_default: false, billing_email: 'own@acme.test' },
+        { tenant, billing_profile_id: inactive, client_id: retired, name: 'Old', is_default: true, is_active: false },
+      ]);
+
+      // Acme has no email of its own: its default profile is a gap, the profile with an email is not.
+      const gaps = (await getStripeImportReviewAction()).data!.billingEmailGaps;
+      expect(gaps.billingProfileIds).toEqual([profileId]);
+      expect([...gaps.clientIds].sort()).toEqual([clientId, bare].sort());
+      expect(JSON.stringify(gaps)).not.toContain('@');
+
+      // Every active profile has its own email, so the client itself still has to be looked at.
+      await trx('client_billing_profiles').where({ tenant, billing_profile_id: profileId }).update({ billing_email: 'default@acme.test' });
+      const after = (await getStripeImportReviewAction()).data!.billingEmailGaps;
+      expect(after.billingProfileIds).toEqual([]);
+      expect([...after.clientIds].sort()).toEqual([clientId, bare].sort());
+    });
+  });
+
+  it('does not treat a billing email edited after the review as a change, and returns fresh gaps', async () => {
+    await world([stripeCustomer('cus_a', 'Acme')], async ({ trx, tenant, clientId, profileId }) => {
+      const { review, submit } = await screen({ cus_a: to(clientId, profileId) });
+      expect(review.billingEmailGaps).toEqual({ billingProfileIds: [profileId], clientIds: [clientId] });
+      await trx('clients').where({ tenant, client_id: clientId }).update({ billing_email: 'ap@acme.test' });
+
+      const { data } = await executeStripeImportAction({ rows: submit });
+      expect(data!.results).toMatchObject([{ status: 'imported' }]);
+      expect(data!.billingEmailGaps).toEqual({ billingProfileIds: [], clientIds: [] });
+    });
+  });
+
+  it('still returns the import results when the billing email check fails afterwards', async () => {
+    await world([stripeCustomer('cus_a', 'Acme')], async ({ clientId, profileId }) => {
+      const { submit } = await screen({ cus_a: to(clientId, profileId) });
+      const check = vi.spyOn(StripeCustomerImportService.prototype, 'billingEmailGaps').mockRejectedValue(new Error('lookup failed'));
+      try {
+        const response = await executeStripeImportAction({ rows: submit });
+        expect(check).toHaveBeenCalled();
+        expect(response).toMatchObject({ success: true, data: { results: [{ status: 'imported' }] } });
+        expect(response.data!.billingEmailGaps).toBeUndefined();
+      } finally { check.mockRestore(); }
+    });
+  });
+
   it('refuses client and billing profile ids from another tenant, writing nothing anywhere', async () => {
     const customers = [stripeCustomer('cus_x', 'X'), stripeCustomer('cus_y', 'Y')];
     await world(customers, async ({ trx, tenant, events }) => {

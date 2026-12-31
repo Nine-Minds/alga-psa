@@ -9,7 +9,7 @@ import { writeViewParam } from './useListViews';
 
 /**
  * How a list on `useListController` opened: its address, and the saved views the page loaded for it.
- * Read once, since the list and the picker move on from there. Give `views` to `useListViews` as
+ * Read once, since the list and the view menu move on from there. Give `views` to `useListViews` as
  * `initial`, with `ownsUrl` and `urlHasExplicitState: hasFilters`.
  */
 export function useOpenedListViews<F>(loaded: LoadedListViews<F> | undefined, params: object, options: ListAddressOptions = {}) {

@@ -134,8 +134,7 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.item', 'Item'),
       dataIndex: 'item_name',
-      width: '220px',
-      minWidth: '160px',
+      kind: 'name',
       sortable: false,
       render: (_: unknown, row) => (
         <div className="min-w-0">
@@ -149,6 +148,7 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.kind', 'Type'),
       dataIndex: 'item_kind',
+      kind: 'text',
       keep: 5,
       sortable: false,
       render: (_: unknown, row) => itemKindLabel(row.item_kind, t),
@@ -156,14 +156,14 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.quantity', 'Qty'),
       dataIndex: 'quantity',
+      kind: 'number',
       keep: 4,
-      width: '72px',
-      minWidth: '64px',
       sortable: false,
     },
     {
       title: t('checkouts.columns.heldBy', 'Held by'),
       dataIndex: 'holder_name',
+      kind: 'person',
       keep: 3,
       sortable: false,
       render: (_: unknown, row) => holderLabel(row, t),
@@ -171,6 +171,7 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.checkedOut', 'Checked out'),
       dataIndex: 'checked_out_at',
+      kind: 'date',
       keep: 6,
       sortable: false,
       render: (value: string | null) => formatDay(value),
@@ -178,6 +179,7 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.expectedBack', 'Expected back'),
       dataIndex: 'expected_checkin_at',
+      kind: 'date',
       keep: 2,
       sortable: false,
       render: (value: string | null) => formatDay(value),
@@ -185,6 +187,7 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.checkedIn', 'Returned'),
       dataIndex: 'checked_in_at',
+      kind: 'date',
       keep: 7,
       sortable: false,
       render: (value: string | null) => formatDay(value),
@@ -192,10 +195,8 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.status', 'Status'),
       dataIndex: 'state',
+      kind: 'status',
       keep: 1,
-      // Room for the state badge and the acceptance badge side by side; the table does not wrap cells.
-      width: '240px',
-      minWidth: '220px',
       sortable: false,
       render: (_: unknown, row) => (
         <div className="flex flex-wrap items-center gap-1">

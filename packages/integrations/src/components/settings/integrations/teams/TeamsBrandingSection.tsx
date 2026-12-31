@@ -13,7 +13,7 @@ import {
   SettingsSwitchField,
 } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { ImageIcon, RotateCcw, Save, Upload } from 'lucide-react';
+import { ImageIcon, RotateCcw, Upload } from 'lucide-react';
 import {
   getTeamsBrandingSettings,
   previewTeamsBrandingIcon,
@@ -308,9 +308,11 @@ export function TeamsBrandingSection({
             colorMode="solid"
           />
           {fieldErrors.accentColor ? (
-            <p role="alert" className="mt-help text-sm text-destructive">
-              {t('integrations.teams.settings.branding.errors.color', { defaultValue: 'Enter a color as #RRGGBB.' })}
-            </p>
+            <Alert variant="destructive" className="mt-help">
+              <AlertDescription>
+                {t('integrations.teams.settings.branding.errors.color', { defaultValue: 'Enter a color as #RRGGBB.' })}
+              </AlertDescription>
+            </Alert>
           ) : null}
         </SettingsField>
 
@@ -358,9 +360,9 @@ export function TeamsBrandingSection({
             ) : null}
           </SettingsRow>
           {fieldErrors.icon ? (
-            <p id="teams-branding-icon-error" role="alert" className="mt-help text-sm text-destructive">
-              {iconErrorMessage(fieldErrors.icon)}
-            </p>
+            <Alert id="teams-branding-icon-error" variant="destructive" className="mt-help">
+              <AlertDescription>{iconErrorMessage(fieldErrors.icon)}</AlertDescription>
+            </Alert>
           ) : null}
         </SettingsField>
 
@@ -481,16 +483,17 @@ export function TeamsBrandingSection({
             </Alert>
           ) : null}
 
-          <Button
-            id="teams-branding-save"
-            onClick={() => void handleSave()}
-            disabled={busy !== null || !settings.configured || !dirty || !valid}
-          >
-            <Save className="mr-2 h-4 w-4" />
-            {busy === 'save'
-              ? t('common:actions.saving')
-              : t('integrations.teams.settings.branding.save', { defaultValue: 'Save branding' })}
-          </Button>
+          <SettingsRow>
+            <Button
+              id="teams-branding-save"
+              onClick={() => void handleSave()}
+              disabled={busy !== null || !settings.configured || !dirty || !valid}
+            >
+              {busy === 'save'
+                ? t('common:actions.saving')
+                : t('integrations.teams.settings.branding.save', { defaultValue: 'Save branding' })}
+            </Button>
+          </SettingsRow>
         </>
       ) : null}
     </SettingsSection>

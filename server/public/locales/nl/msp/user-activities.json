@@ -22,6 +22,10 @@
       "status": "Status",
       "priority": "Prioriteit",
       "dueDate": "Vervaldatum",
+      "client": "Klant",
+      "assignee": "Toegewezen aan",
+      "boardOrProject": "Bord / project",
+      "created": "Aangemaakt",
       "actions": "Acties"
     },
     "values": {

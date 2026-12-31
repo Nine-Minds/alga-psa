@@ -289,6 +289,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.schedule', { defaultValue: 'Schedule' }),
       dataIndex: 'name',
+      kind: 'name',
       render: (_value, record) => (
         <div className="flex flex-col gap-1">
           <div className="font-medium text-[rgb(var(--color-text-900))]">{record.name}</div>
@@ -304,6 +305,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.workflow', { defaultValue: 'Workflow' }),
       dataIndex: 'workflow_name',
+      kind: 'text',
       keep: 3,
       render: (_value, record) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
@@ -314,6 +316,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.triggerType', { defaultValue: 'Trigger type' }),
       dataIndex: 'trigger_type',
+      kind: 'status',
       keep: 4,
       render: (_value, record) => (
         <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
@@ -333,6 +336,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.nextFire', { defaultValue: 'Next fire / run at' }),
       dataIndex: 'next_fire_at',
+      kind: 'date',
       keep: 2,
       render: (_value, record) => (
         <div className="flex flex-col gap-1 text-sm text-[rgb(var(--color-text-700))]">
@@ -353,6 +357,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.lastFire', { defaultValue: 'Last fire' }),
       dataIndex: 'last_fire_at',
+      kind: 'date',
       keep: 5,
       render: (_value, record) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
@@ -363,6 +368,7 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
       render: (_value, record) => (
         <Badge variant={getScheduleStatusVariant(record)}>{getScheduleStatusLabel(record, t)}</Badge>
@@ -371,9 +377,10 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.lastError', { defaultValue: 'Last error' }),
       dataIndex: 'last_error',
+      kind: 'longText',
       keep: 6,
       render: (_value, record) => (
-        <div className="max-w-[280px] text-sm text-[rgb(var(--color-text-600))]">
+        <div className="text-sm text-[rgb(var(--color-text-600))]">
           {record.last_error ? (
             <span className="line-clamp-2">{record.last_error}</span>
           ) : (
@@ -388,7 +395,7 @@ export default function Schedules({
       title: t('schedules.table.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
       keep: 'always',
-      width: '72px',
+      kind: 'actions',
       render: (_value, record) => (
         <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
           <DropdownMenu.Root>

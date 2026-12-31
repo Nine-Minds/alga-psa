@@ -356,14 +356,14 @@ const demoRows: DemoRow[] = [
 ];
 
 const demoColumns: ColumnDefinition<DemoRow>[] = [
-  { title: 'Ticket', dataIndex: 'id', width: '20%' },
-  { title: 'Title', dataIndex: 'title', keep: 1 },
-  { title: 'Client', dataIndex: 'client', keep: 3, width: '22%' },
+  { title: 'Ticket', dataIndex: 'id', kind: 'identifier' },
+  { title: 'Title', dataIndex: 'title', kind: 'name', keep: 1 },
+  { title: 'Client', dataIndex: 'client', kind: 'text', keep: 3 },
   {
     title: 'Status',
     dataIndex: 'status',
+    kind: 'status',
     keep: 2,
-    width: '16%',
     render: (value: string) => <Badge variant="default">{value}</Badge>,
   },
 ];
@@ -374,20 +374,49 @@ const narrowRows = [
 ];
 
 const narrowColumns: ColumnDefinition<(typeof narrowRows)[number]>[] = [
-  { title: 'Service', dataIndex: 'service' },
-  { title: 'Kind', dataIndex: 'kind', keep: 1 },
-  { title: 'Target', dataIndex: 'target', keep: 2 },
+  { title: 'Service', dataIndex: 'service', kind: 'name' },
+  { title: 'Kind', dataIndex: 'kind', kind: 'text', keep: 1 },
+  { title: 'Target', dataIndex: 'target', kind: 'text', keep: 2 },
   {
     title: 'Ignore',
     dataIndex: 'ignored',
+    kind: 'selection',
     keep: 'always',
-    width: '72px',
-    minWidth: '72px',
     render: (value: boolean, row) => (
       <Checkbox id={`sizes-ignore-${row.service}`} checked={value} onChange={() => {}} aria-label={`Ignore ${row.service}`} />
     ),
   },
-  { title: 'Status', dataIndex: 'status', keep: 3 },
+  { title: 'Status', dataIndex: 'status', kind: 'status', keep: 3 },
+];
+
+/** One column of each kind: the width comes from the content, inside the limits of the kind. */
+interface KindRow {
+  id: string; name: string; note: string; group: string; code: string; owner: string;
+  status: string; due: string; amount: string; label: string; plan: string;
+}
+const kindRows: KindRow[] = [
+  { id: 'k1', name: 'Quarterly server maintenance', note: 'Patch the hosts, then check the backups of the last week.', group: 'Servers', code: 'TIC-1041', owner: 'Priya Shah', status: 'Open', due: 'Jan 14, 2027', amount: '$1,250.00', label: 'Urgent', plan: 'one' },
+  { id: 'k2', name: 'New laptop', note: 'Same model as before.', group: 'Hardware', code: 'TIC-1042', owner: 'Marcus Reed', status: 'Waiting on client', due: 'Feb 2, 2027', amount: '$980.00', label: 'Order', plan: 'two' },
+];
+const kindColumns: ColumnDefinition<KindRow>[] = [
+  { title: '', dataIndex: 'id', id: 'pick', kind: 'selection', keep: 'always', sortable: false, render: (_v, row) => <Checkbox id={`kind-pick-${row.id}`} aria-label={row.name} containerClassName="mb-0" /> },
+  { title: 'Name', dataIndex: 'name', kind: 'name', keep: 'always' },
+  { title: 'Long text', dataIndex: 'note', kind: 'longText', keep: 9 },
+  { title: 'Text', dataIndex: 'group', kind: 'text', keep: 8 },
+  { title: 'Identifier', dataIndex: 'code', kind: 'identifier', keep: 7 },
+  { title: 'Person', dataIndex: 'owner', kind: 'person', keep: 3 },
+  { title: 'Status', dataIndex: 'status', kind: 'status', keep: 1, render: (v) => <Badge variant="info">{v}</Badge> },
+  { title: 'Date', dataIndex: 'due', kind: 'date', keep: 2 },
+  { title: 'Number', dataIndex: 'amount', kind: 'number', keep: 4 },
+  { title: 'Tags', dataIndex: 'label', kind: 'tags', keep: 6, render: (v) => <Badge variant="secondary">{v}</Badge> },
+  {
+    title: 'Control', dataIndex: 'plan', kind: 'control', keep: 5, sortable: false,
+    render: (v, row) => <CustomSelect id={`kind-plan-${row.id}`} value={v} onValueChange={() => {}} options={[{ value: 'one', label: 'Option one' }, { value: 'two', label: 'Option two' }]} />,
+  },
+  {
+    title: 'Actions', dataIndex: 'id', kind: 'actions', keep: 'always', sortable: false,
+    render: (_v, row) => <Button id={`kind-menu-${row.id}`} variant="ghost" className="h-8 w-8 p-0" aria-label={`Open menu for ${row.name}`}><MoreVertical className="h-4 w-4" /></Button>,
+  },
 ];
 
 const sidebarItems = [
@@ -1519,6 +1548,11 @@ export default function ComponentShowcasePage() {
             pagination={false}
             rowClassName={(r) => (r.state === 'selected' ? 'bg-[rgb(var(--color-table-selected))]' : '')}
           />
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
+            One column of each <code>kind</code>. Each is as wide as its content, inside the limits of its
+            kind; text takes the spare room and narrows first, and the table ends where its columns end.
+          </p>
+          <DataTable id="uikit-column-kinds" data={kindRows} columns={kindColumns} pagination={false} />
         </Section>
 
         {/* Everything below exists so the theming work can be inspected in one

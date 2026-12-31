@@ -652,17 +652,20 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
     {
       title: t('availabilitySettings.userHours.configuredUsers.columns.userName', { defaultValue: 'User name' }),
       dataIndex: 'first_name' as any,
+      kind: 'name',
       render: (_, user: Omit<IUser, 'tenant'>) => `${user.first_name} ${user.last_name}`
     },
     {
       title: t('availabilitySettings.userHours.configuredUsers.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'user_id' as any,
+      kind: 'status',
       render: () => <Badge variant="default">{t('availabilitySettings.userHours.configuredUsers.status.configured', { defaultValue: 'Configured' })}</Badge>
     },
     {
       title: t('availabilitySettings.common.columns.action', { defaultValue: 'Action' }),
       id: 'actions',
       dataIndex: 'user_id' as any,
+      kind: 'actions',
       sortable: false,
       render: (_, user: Omit<IUser, 'tenant'>) => (
         <div className="flex items-center gap-1">
@@ -701,10 +704,12 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name' as any,
+      kind: 'name',
     },
     {
       title: t('availabilitySettings.serviceRules.configuredServices.columns.duration', { defaultValue: 'Duration (min)' }),
       dataIndex: 'service_id' as any,
+      kind: 'number',
       keep: 1,
       render: (_, service: IService) => serviceSettings[service.service_id]?.config_json?.default_duration || '-'
     },
@@ -712,6 +717,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       title: t('availabilitySettings.serviceRules.configuredServices.columns.withoutContract', { defaultValue: 'Without contract' }),
       id: 'without_contract',
       dataIndex: 'service_id' as any,
+      kind: 'status',
       keep: 2,
       sortable: false,
       render: (_, service: IService) => serviceSettings[service.service_id]?.allow_without_contract ? t('availabilitySettings.common.yes', { defaultValue: 'Yes' }) : t('availabilitySettings.common.no', { defaultValue: 'No' })
@@ -720,6 +726,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       title: t('availabilitySettings.serviceRules.configuredServices.columns.maxPerDay', { defaultValue: 'Max per day' }),
       id: 'max_per_day',
       dataIndex: 'service_id' as any,
+      kind: 'number',
       keep: 3,
       sortable: false,
       render: (_, service: IService) => serviceSettings[service.service_id]?.max_appointments_per_day || t('availabilitySettings.serviceRules.common.noLimit', { defaultValue: 'No limit' })
@@ -728,6 +735,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       title: t('availabilitySettings.common.columns.action', { defaultValue: 'Action' }),
       id: 'actions',
       dataIndex: 'service_id' as any,
+      kind: 'actions',
       sortable: false,
       render: (_, service: IService) => canManageSystemSettings ? (
         <div className="flex items-center gap-1">

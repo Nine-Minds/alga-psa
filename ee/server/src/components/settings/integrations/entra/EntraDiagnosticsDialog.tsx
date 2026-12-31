@@ -19,6 +19,7 @@ import {
 } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -401,7 +402,7 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'clientName',
-      width: '150px',
+      kind: 'name',
       cellClassName: 'whitespace-normal',
       render: (_v, record) =>
         record.clientName ||
@@ -410,8 +411,8 @@ export function EntraDiagnosticsDialog({
     {
       title: t('integrations.entra.diagnostics.clients.columns.tenant', { defaultValue: 'Tenant' }),
       dataIndex: 'entraTenantDisplayName',
+      kind: 'text',
       keep: 3,
-      width: '160px',
       cellClassName: 'whitespace-normal',
       render: (_v, record) =>
         record.entraTenantDisplayName ||
@@ -421,7 +422,7 @@ export function EntraDiagnosticsDialog({
       title: t('integrations.entra.diagnostics.clients.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'overallStatus',
       keep: 1,
-      width: '92px',
+      kind: 'status',
       render: (value, record) => (
         <span className="flex flex-col gap-1">
           <Badge variant={statusVariant(value as any)}>{t(`integrations.entra.diagnostics.statuses.${value}`, { defaultValue: String(value) })}</Badge>
@@ -433,7 +434,7 @@ export function EntraDiagnosticsDialog({
       title: t('integrations.entra.diagnostics.clients.columns.remedy', { defaultValue: 'Remedy' }),
       dataIndex: 'remedy',
       keep: 2,
-      width: '230px',
+      kind: 'longText',
       cellClassName: 'whitespace-normal',
       render: (value) => <span className="text-sm text-muted-foreground">{value || ''}</span>,
     },
@@ -441,7 +442,7 @@ export function EntraDiagnosticsDialog({
       title: t('integrations.entra.diagnostics.clients.columns.details', { defaultValue: 'Details' }),
       dataIndex: 'clientId',
       keep: 'always',
-      width: '80px',
+      kind: 'actions',
       render: (_value, record) => (
         <Button id={`entra-diag-expand-${record.clientId}`} variant="ghost" size="sm"
           aria-expanded={expandedClients.has(record.clientId)}
@@ -702,7 +703,7 @@ export function EntraDiagnosticsDialog({
               ))}
             </div>
 
-            <div className="space-y-2 rounded border p-3" id="entra-diag-clients">
+            <Card className="space-y-2 p-3" id="entra-diag-clients">
               <div className="flex items-center justify-between">
                 <div className="text-sm font-medium">
                   {t('integrations.entra.diagnostics.clients.title', {
@@ -891,7 +892,7 @@ export function EntraDiagnosticsDialog({
                   ) : null}
                 />
               )}
-            </div>
+            </Card>
           </div>
         )}
       </DialogContent>

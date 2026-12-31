@@ -1572,6 +1572,8 @@
     "changeCard": "Use this card for auto-pay",
     "title": "Auto-pay · {{profile}}",
     "active": "Enabled",
+    "notCollecting": "Auto-pay is not collecting: {{method}} needs new authorization. The client must add it again in the client portal and choose it for auto-pay.",
+    "notCollectingCard": "Auto-pay is not collecting: {{method}} can't be charged. The client must add this card again or use another one in the client portal, then choose it for auto-pay.",
     "authorization": "Authorized by {{user}} on {{date}} ({{source}})",
     "attestation": "Client has authorized recurring charges",
     "enable": "Enable auto-pay",
@@ -2188,6 +2190,7 @@
     "cardOnFileLabel": "Saved card on file",
     "cardOnFileHint": "Saved cards are managed by the client in the client portal.",
     "noCardOnFile": "No card on file",
+    "cardOnFileStopped": "This card can't be charged. The client must add this card again or use another one in the client portal.",
     "cardType": {
       "card": "Card",
       "bankAccount": "Bank account"

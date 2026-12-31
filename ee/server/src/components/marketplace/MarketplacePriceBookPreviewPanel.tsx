@@ -178,12 +178,13 @@ export default function MarketplacePriceBookPreviewPanel({
         title: t('priceBooks.import.preview.columns.row', { defaultValue: 'Row' }),
         dataIndex: 'sourceRow' as const,
         keep: 6,
-        width: '64px',
+        kind: 'number',
         render: (_: unknown, row) => row.sourceRow,
       },
       {
         title: t('priceBooks.import.marketplace.columns.product', { defaultValue: 'Product' }),
         dataIndex: 'productName',
+        kind: 'name',
         keep: 'always',
         render: (_: unknown, row) => (
           <div>
@@ -201,6 +202,7 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: t('priceBooks.import.marketplace.columns.offer', { defaultValue: 'Supplier offer' }),
         dataIndex: 'offerName',
+        kind: 'text',
         keep: 3,
         render: (_: unknown, row) => (
           <div className="text-xs">
@@ -216,6 +218,7 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: wholesaleTitle,
         dataIndex: 'wholesaleCost',
+        kind: 'number',
         keep: 2,
         render: (_: unknown, row) =>
           row.wholesaleCost
@@ -225,6 +228,7 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: msrpTitle,
         dataIndex: 'suggestedRetail',
+        kind: 'status',
         keep: 4,
         render: (_: unknown, row) =>
           row.suggestedRetail
@@ -238,6 +242,7 @@ export default function MarketplacePriceBookPreviewPanel({
           defaultValue: 'MSP sell price (catalogue)',
         }),
         dataIndex: 'sellPrices',
+        kind: 'number',
         keep: 1,
         sortable: false,
         render: (_: unknown, row) =>
@@ -260,6 +265,7 @@ export default function MarketplacePriceBookPreviewPanel({
           defaultValue: 'Source of authority',
         }),
         dataIndex: 'selectedAuthorityPolicy',
+        kind: 'control',
         keep: 5,
         sortable: false,
         render: (_: unknown, row) => (

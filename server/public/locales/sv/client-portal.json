@@ -618,6 +618,7 @@
         "update": "Uppdatera eller förnya medgivandet",
         "usdOnly": "Automatisk betalning kräver fakturering i USD"
       },
+      "cardStopped": "Kan inte debiteras. Lägg till kortet igen eller använd ett annat.",
       "loadError": "Det gick inte att läsa in faktureringsuppgifterna",
       "addPaymentError": "Det gick inte att lägga till betalningsmetoden",
       "removePaymentError": "Det gick inte att ta bort betalningsmetoden",
@@ -656,6 +657,8 @@
         "profileUnavailable": "Inställningar för betalningsmetod och automatisk betalning är inte tillgängliga för den här faktureringsprofilen.",
         "cardFallback": "Kort",
         "enrolled": "Automatisk betalning är aktiverad.",
+        "notCollecting": "Automatisk betalning drar inga pengar: {{method}} behöver ett nytt medgivande. Lägg till betalningsmetoden igen och välj den sedan för automatisk betalning.",
+        "notCollectingCard": "Automatisk betalning drar inga pengar: {{method}} kan inte debiteras. Lägg till kortet igen eller använd ett annat och välj det sedan för automatisk betalning.",
         "disable": "Stäng av automatisk betalning",
         "consent": "Jag godkänner återkommande debiteringar på det här kortet för fastställda fakturor.",
         "enable": "Aktivera automatisk betalning",

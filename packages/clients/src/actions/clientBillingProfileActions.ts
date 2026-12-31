@@ -579,6 +579,7 @@ export interface ClientBillingProfileCardOnFile {
   last4: string | null;
   exp_month: string | null;
   exp_year: string | null;
+  status: string;
 }
 
 /**
@@ -617,6 +618,7 @@ export const getClientBillingProfileCardOnFile = withAuth(async (
         last4: card.last4,
         exp_month: card.exp_month,
         exp_year: card.exp_year,
+        status: card.status,
       };
     });
   } catch (error) {

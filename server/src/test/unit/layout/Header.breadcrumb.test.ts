@@ -132,6 +132,14 @@ describe('getBreadcrumbTrailByPath', () => {
       .toEqual([{ name: 'Clients', href: '/msp/clients' }, { name: 'Emerald City' }]);
   });
 
+  it('keeps the number of the open record apart from its name', () => {
+    expect(getBreadcrumbTrailByPath('/msp/tickets/ticket-1', translate, undefined, { record: 'Printer is down', number: 'TIC001047', title: 'Printer' }).at(-1))
+      .toEqual({ name: 'Printer is down', number: 'TIC001047' });
+    // A number without its record belongs to nothing on screen.
+    expect(getBreadcrumbTrailByPath('/msp/tickets/ticket-1', translate, undefined, { number: 'TIC001047', title: 'Printer' }).at(-1))
+      .toEqual({ name: 'Printer' });
+  });
+
   it('links the list when the record opens on the list\'s own URL', () => {
     // The Knowledge base opens an article at ?article=, so the path is the list's.
     expect(getBreadcrumbTrailByPath('/msp/knowledge-base', translate, undefined, { record: 'VPN setup' }))

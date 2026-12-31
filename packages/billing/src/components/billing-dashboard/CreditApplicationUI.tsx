@@ -7,7 +7,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import { ICreditTracking } from '@alga-psa/types';
+import { type ColumnDefinition, ICreditTracking } from '@alga-psa/types';
 import CreditExpirationBadge from '@alga-psa/ui/components/CreditExpirationBadge';
 import { formatDateOnly } from '@alga-psa/core';
 import { listClientCredits, applyCreditToInvoice, getResolvedCreditDrawdownPolicy } from '@alga-psa/billing/actions/creditActions';
@@ -199,22 +199,25 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
   };
 
   // Define columns for the DataTable
-  const columns = [
+  const columns: ColumnDefinition<ICreditTracking>[] = [
     {
       title: t('columns.amountAvailable', { defaultValue: 'Amount available' }),
       dataIndex: 'remaining_amount',
+      kind: 'number',
       render: (value: number, record: ICreditTracking) =>
         money(protectedListing ? wholeMinorUnits(value) : value, record.currency_code || currencyCode)
     },
     {
       title: t('columns.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      kind: 'date',
       keep: 2,
       render: (value: string) => formatDateOnly(new Date(value))
     },
     {
       title: t('columns.expiration', { defaultValue: 'Expiration' }),
       dataIndex: 'expiration_date',
+      kind: 'status',
       keep: 1,
       render: (value: string | undefined, record: ICreditTracking) => (
         <div className="flex items-center">
@@ -236,6 +239,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
     {
       title: t('columns.select', { defaultValue: 'Select' }),
       dataIndex: 'credit_id',
+      kind: 'actions' as const,
       keep: 'always' as const,
       render: (value: string, record: ICreditTracking) => (
         <Button

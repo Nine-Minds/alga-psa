@@ -2643,7 +2643,11 @@
       "title": "Simulation notes",
       "scheduleWithoutFixedFee": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. A pricing schedule replaces a fixed fee, and this line has none to replace — its services bill per unit or are products priced individually.",
       "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate.",
-      "missingPrice": "{{serviceName}} has no {{currencyCode}} price for {{period}}, so it is omitted there. Add a catalog or service rate to include it.",
+      "missingPrice": "{{serviceName}} has no {{currencyCode}} price for {{period}}, so it is omitted there and the total is incomplete. Add a catalog or service rate to include it.",
+      "missingHourlyRate": "{{serviceName}} has no {{currencyCode}} hourly rate, so its hours are omitted. Add a catalog or service rate to include it.",
+      "missingUsageRate": "{{serviceName}} has no {{currencyCode}} usage rate, so its activity is omitted. Add a catalog or service rate to include it.",
+      "missingProductPrice": "{{serviceName}} has no {{currencyCode}} product price. Add a catalog or service rate to include it.",
+      "missingLicensePrice": "{{serviceName}} has no {{currencyCode}} license price. Add a catalog or service rate to include it.",
       "unnamedLine": "Contract line"
     },
     "explanation": {

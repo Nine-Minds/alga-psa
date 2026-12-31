@@ -105,24 +105,27 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
 
   const columns = useMemo<ColumnDefinition<TicketTemplateListItem>[]>(() => {
     const cols: ColumnDefinition<TicketTemplateListItem>[] = [
-      { title: t('templates.list.columns.name', 'Name'), dataIndex: 'name' },
-      { title: t('templates.list.columns.title', 'Ticket title'), dataIndex: 'title', keep: 2 },
+      { title: t('templates.list.columns.name', 'Name'), dataIndex: 'name', kind: 'name' },
+      { title: t('templates.list.columns.title', 'Ticket title'), dataIndex: 'title', kind: 'text', keep: 2 },
       {
         title: t('templates.list.columns.client', 'Client'),
         dataIndex: 'client_name',
+        kind: 'text',
         keep: 3,
         render: (value: string | null) => value || t('templates.list.allClients', 'All clients'),
       },
       {
         title: t('templates.list.columns.board', 'Board'),
         dataIndex: 'board_name',
+        kind: 'text',
         keep: 4,
         render: (value: string | null) => value || '—',
       },
-      { title: t('templates.list.columns.checklist', 'Checklist items'), dataIndex: 'checklist_count', keep: 5 },
+      { title: t('templates.list.columns.checklist', 'Checklist items'), dataIndex: 'checklist_count', kind: 'number', keep: 5 },
       {
         title: t('templates.list.columns.status', 'Status'),
         dataIndex: 'is_active',
+        kind: 'status',
         keep: 1,
         render: (value: boolean, record: TicketTemplateListItem) => (
           <div className="flex flex-wrap gap-1">
@@ -136,13 +139,13 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
           </div>
         ),
       },
-      { title: t('templates.list.columns.schedules', 'Schedules'), dataIndex: 'schedule_count', keep: 6 },
+      { title: t('templates.list.columns.schedules', 'Schedules'), dataIndex: 'schedule_count', kind: 'number', keep: 6 },
     ];
     if (canCreateTicket || permissions.update || permissions.delete) {
       cols.push({
         title: <span className="sr-only">{t('actions.rowActions', 'Actions')}</span>,
         dataIndex: 'actions',
-        width: '4%',
+        kind: 'actions',
         sortable: false,
         render: (_value: unknown, record: TicketTemplateListItem) => (
           <div

@@ -20,6 +20,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import TicketingDashboard from './TicketingDashboard';
 import { TicketsRouteProvider } from './TicketsRouteProvider';
 import { TagProvider } from '@alga-psa/tags/context';
+import type { TicketListViewFilters } from '@alga-psa/list-views';
+import type { ListViewsController } from '@alga-psa/list-views/hooks';
+import { resolveTicketViewSettings } from '../lib/ticketViewSettings';
 
 const h = vi.hoisted(() => {
   const NullComponent = () => null;
@@ -59,6 +62,9 @@ const lookups = vi.hoisted(() => ({
   })),
 }));
 
+vi.mock('@alga-psa/list-views/components', () => ({
+  ListViewMenu: ({ controller }: { controller: { currentSearch: string } }) => <span data-testid="picker-search">{controller.currentSearch}</span>,
+}));
 vi.mock('../actions/board-actions/boardActions', h.autoMock({
   getBoardListStats: lookups.getBoardListStats,
   getBoardIdentities: lookups.getBoardIdentities,
@@ -175,7 +181,6 @@ vi.mock('./CategoryPicker', h.autoMock());
 vi.mock('./BoardFilterPicker', h.autoMock({ NO_BOARD_VALUE: '__no_board__' }));
 vi.mock('./BoardTabStrip', h.autoMock());
 vi.mock('./BoardHeader', h.autoMock());
-vi.mock('./TicketViewMenu', h.autoMock());
 vi.mock('./QuickAddCategory', h.autoMock());
 vi.mock('./ticket/TicketNotificationSuppressionControl', h.autoMock());
 vi.mock('@alga-psa/ui/components/PrintOptionsDialog', () => {
@@ -307,7 +312,9 @@ describe('TicketingDashboard view picker search text', () => {
     const update = renderDashboard(true, {
       smartSearchAvailable: true,
       onFilterChange,
-      renderListViewPicker: (searchText) => <span data-testid="picker-search">{searchText}</span>,
+      listViews: {} as ListViewsController<TicketListViewFilters>,
+      viewPresentation: resolveTicketViewSettings({}),
+      onViewPresentationChange: vi.fn(),
     });
     const input = screen.getByRole('textbox') as HTMLInputElement;
 

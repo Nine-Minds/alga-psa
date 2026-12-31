@@ -519,7 +519,7 @@ export default function WorkflowList({
       dataIndex: 'workflow_id',
       keep: 'always',
       sortable: false,
-      width: '40px',
+      kind: 'selection',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <button
           onClick={(e) => {
@@ -540,6 +540,7 @@ export default function WorkflowList({
       title: t('automation.workflowList.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
       keep: 'always',
+      kind: 'name',
       sortable: true,
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <Link
@@ -574,7 +575,7 @@ export default function WorkflowList({
       dataIndex: 'status',
       keep: 1,
       sortable: true,
-      width: '120px',
+      kind: 'status',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <div className="flex flex-wrap items-center gap-1">
           <Badge variant={getStatusBadgeVariant(record.status, record.is_paused)}>
@@ -599,9 +600,9 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.version', { defaultValue: 'Version' }),
       dataIndex: 'draft_version',
+      kind: 'status',
       keep: 4,
       sortable: false,
-      width: '100px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <div className="flex flex-col gap-0.5">
           <span className="text-sm text-[rgb(var(--color-text-700))]">
@@ -625,9 +626,9 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.trigger', { defaultValue: 'Trigger' }),
       dataIndex: 'trigger',
+      kind: 'text',
       keep: 2,
       sortable: false,
-      width: '120px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <div className="flex items-center gap-2">
           {getTriggerIcon(record.trigger)}
@@ -642,7 +643,7 @@ export default function WorkflowList({
       dataIndex: 'updated_at',
       keep: 3,
       sortable: true,
-      width: '150px',
+      kind: 'date',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
         <div className="flex items-center gap-1.5 text-sm text-[rgb(var(--color-text-500))]">
           <Clock className="w-3.5 h-3.5" />
@@ -655,8 +656,8 @@ export default function WorkflowList({
       // Must not share a dataIndex with another column: DataTable keys columns (and finds their
       // render functions) by dataIndex, so reusing 'workflow_id' rendered the selection checkbox here.
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
-      width: '80px',
       render: (value: unknown, record: WorkflowDefinitionListItem) => {
         const canRun = Boolean(onRunWorkflow) && record.published_version != null;
         return (

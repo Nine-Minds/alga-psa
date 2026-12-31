@@ -2619,7 +2619,11 @@
       "title": "Notes de simulation",
       "scheduleWithoutFixedFee": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. Un calendrier tarifaire remplace un forfait, et cette ligne n'en a aucun : ses services sont facturés à l'unité ou sont des produits tarifés individuellement.",
       "scheduleWithoutService": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. La ligne n'a aucun service sur lequel facturer le forfait, donc rien n'est facturé à ce tarif.",
-      "missingPrice": "{{serviceName}} n'a aucun prix en {{currencyCode}} pour la période {{period}} et en est donc exclu. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingPrice": "{{serviceName}} n'a aucun prix en {{currencyCode}} pour la période {{period}} et en est donc exclu : le total est incomplet. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingHourlyRate": "{{serviceName}} n'a aucun tarif horaire en {{currencyCode}} : ses heures sont donc exclues. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingUsageRate": "{{serviceName}} n'a aucun tarif d'utilisation en {{currencyCode}} : son activité est donc exclue. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingProductPrice": "{{serviceName}} n'a aucun prix de produit en {{currencyCode}}. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingLicensePrice": "{{serviceName}} n'a aucun prix de licence en {{currencyCode}}. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
       "unnamedLine": "Ligne de contrat"
     },
     "emptyScenario": {

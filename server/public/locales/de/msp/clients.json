@@ -1572,6 +1572,8 @@
     "changeCard": "Diese Karte für die automatische Zahlung verwenden",
     "title": "Automatische Zahlung · {{profile}}",
     "active": "Aktiviert",
+    "notCollecting": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} benötigt eine neue Autorisierung. Der Kunde muss diese Zahlungsmethode im Kundenportal erneut hinzufügen und für die automatische Zahlung auswählen.",
+    "notCollectingCard": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} kann nicht belastet werden. Der Kunde muss diese Karte im Kundenportal erneut hinzufügen oder eine andere verwenden und sie dann für die automatische Zahlung auswählen.",
     "authorization": "Autorisiert von {{user}} am {{date}} ({{source}})",
     "attestation": "Der Kunde hat wiederkehrende Belastungen autorisiert",
     "enable": "Automatische Zahlung aktivieren",
@@ -2188,6 +2190,7 @@
     "cardOnFileLabel": "Hinterlegte Karte",
     "cardOnFileHint": "Hinterlegte Karten werden vom Kunden im Kundenportal verwaltet.",
     "noCardOnFile": "Keine Karte hinterlegt",
+    "cardOnFileStopped": "Diese Karte kann nicht belastet werden. Der Kunde muss diese Karte im Kundenportal erneut hinzufügen oder eine andere verwenden.",
     "cardType": {
       "card": "Karte",
       "bankAccount": "Bankkonto"

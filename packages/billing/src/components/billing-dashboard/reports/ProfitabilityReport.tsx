@@ -222,30 +222,35 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.revenue', { defaultValue: 'Revenue' }),
       dataIndex: 'revenue',
+      kind: 'number',
       keep: 2,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.laborCost', { defaultValue: 'Labor cost' }),
       dataIndex: 'laborCost',
+      kind: 'number',
       keep: 4,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.materialCost', { defaultValue: 'Material cost' }),
       dataIndex: 'materialCost',
+      kind: 'number',
       keep: 5,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.margin', { defaultValue: 'Margin' }),
       dataIndex: 'margin',
+      kind: 'number',
       keep: 1,
       render: (value: number) => formatCents(value),
     },
     {
       title: t('contractReports.profitability.table.marginPct', { defaultValue: 'Margin %' }),
       dataIndex: 'marginPct',
+      kind: 'status',
       keep: 3,
       render: (value: number | null) => (
         <Badge variant={ratioBadgeVariant(value)}>{formatPercent(value)}</Badge>
@@ -254,12 +259,14 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.hours', { defaultValue: 'Hours' }),
       dataIndex: 'totalMinutes',
+      kind: 'number',
       keep: 6,
       render: (value: number) => formatHours(value),
     },
     {
       title: t('contractReports.profitability.table.ehr', { defaultValue: 'EHR' }),
       dataIndex: 'effectiveHourlyRate',
+      kind: 'number',
       keep: 7,
       render: (value: number | null) => formatRate(value),
     },
@@ -268,6 +275,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const clientColumns: ColumnDefinition<ClientProfitabilityRow>[] = metricColumns<ClientProfitabilityRow>({
     title: t('contractReports.profitability.table.client', { defaultValue: 'Client' }),
     dataIndex: 'clientName',
+    kind: 'name',
     render: (value: string, record: ClientProfitabilityRow) => (
       <div className="flex items-center gap-2">
         <span className="font-medium">{value}</span>
@@ -286,6 +294,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const agreementColumns: ColumnDefinition<AgreementProfitabilityRow>[] = metricColumns<AgreementProfitabilityRow>({
     title: t('contractReports.profitability.table.agreement', { defaultValue: 'Agreement' }),
     dataIndex: 'contractName',
+    kind: 'name',
     render: (_value: string, record: AgreementProfitabilityRow) => (
       <div className="flex items-center gap-2">
         <Button
@@ -327,6 +336,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const ticketColumns: ColumnDefinition<TicketProfitabilityRow>[] = metricColumns<TicketProfitabilityRow>({
     title: t('contractReports.profitability.table.ticket', { defaultValue: 'Ticket' }),
     dataIndex: 'title',
+    kind: 'name',
     render: (_value: string | null, record: TicketProfitabilityRow) => (
       <div className="flex flex-col">
         <span className="font-medium">{ticketLabel(record, t)}</span>
@@ -345,6 +355,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.profitability.table.attribution', { defaultValue: 'Attribution' }),
       dataIndex: 'attribution',
+      kind: 'status',
       keep: 8,
       render: (value: TicketProfitabilityRow['attribution'], record: TicketProfitabilityRow) => (
         <div className="flex items-center gap-2">

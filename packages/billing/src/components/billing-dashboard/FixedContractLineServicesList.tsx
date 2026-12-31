@@ -325,6 +325,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
     {
       title: t('contractLineServices.table.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (_value, record) => (
         <div className="flex items-center gap-2">
           <span>{record.service_name}</span>
@@ -346,17 +347,20 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
     {
       title: t('contractLineServices.table.category', { defaultValue: 'Category' }),
       dataIndex: 'service_category',
+      kind: 'text',
       keep: 4, // Now displays the name
     },
     {
       title: t('contractLineServices.table.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
+      kind: 'text',
       keep: 3,
       render: (value) => getBillingMethodLabel(value),
     },
     {
       title: t('contractLineServices.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      kind: 'number',
       keep: 1,
       render: (value) => value ?? 1, // Display quantity, default to 1 if null/undefined
     },
@@ -378,6 +382,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
         </Tooltip>
       ),
       dataIndex: 'default_rate',
+      kind: 'number',
       keep: 2,
       render: (_value, record) => {
         if (record.item_kind === 'product') {
@@ -408,6 +413,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
     {
       title: t('contractLineServices.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      kind: 'actions',
       keep: 'always',
       render: (value, record) => (
         <DropdownMenu>

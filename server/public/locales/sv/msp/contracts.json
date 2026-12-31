@@ -2643,7 +2643,11 @@
       "title": "Simuleringsanteckningar",
       "scheduleWithoutFixedFee": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Ett prisschema ersätter en fast avgift, och den här raden har ingen – dess tjänster faktureras per enhet eller är produkter med individuellt pris.",
       "scheduleWithoutService": "{{period}}: den schemalagda taxan {{rate}} ändrade ingenting på {{line}}. Raden har ingen tjänst att fakturera avgiften på, så ingenting faktureras till den taxan.",
-      "missingPrice": "{{serviceName}} saknar pris i {{currencyCode}} för perioden {{period}} och utelämnas därför där. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingPrice": "{{serviceName}} saknar pris i {{currencyCode}} för perioden {{period}} och utelämnas därför där, så totalen är ofullständig. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingHourlyRate": "{{serviceName}} saknar timtaxa i {{currencyCode}}, så dess timmar utelämnas. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingUsageRate": "{{serviceName}} saknar förbrukningstaxa i {{currencyCode}}, så dess aktivitet utelämnas. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingProductPrice": "{{serviceName}} saknar produktpris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
+      "missingLicensePrice": "{{serviceName}} saknar licenspris i {{currencyCode}}. Lägg till en katalog- eller tjänstetaxa för att ta med den.",
       "unnamedLine": "Avtalsrad"
     },
     "explanation": {

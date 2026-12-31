@@ -2138,6 +2138,7 @@
     "cardOnFileLabel": "Carte enregistrée",
     "cardOnFileHint": "Le client gère les cartes enregistrées dans le portail client.",
     "noCardOnFile": "Aucune carte enregistrée",
+    "cardOnFileStopped": "Cette carte ne peut pas être débitée. Le client doit ajouter à nouveau cette carte ou en utiliser une autre dans le portail client.",
     "cardType": {
       "card": "Carte",
       "bankAccount": "Compte bancaire"
@@ -2439,6 +2440,8 @@
     "changeCard": "Utiliser cette carte pour le prélèvement automatique",
     "title": "Prélèvement automatique · {{profile}}",
     "active": "Activé",
+    "notCollecting": "Le prélèvement automatique n'encaisse rien : {{method}} nécessite une nouvelle autorisation. Le client doit ajouter à nouveau ce moyen de paiement dans le portail client et le choisir pour le prélèvement automatique.",
+    "notCollectingCard": "Le prélèvement automatique n'encaisse rien : {{method}} ne peut pas être débitée. Le client doit ajouter à nouveau cette carte ou en utiliser une autre dans le portail client, puis la choisir pour le prélèvement automatique.",
     "authorization": "Autorisé par {{user}} le {{date}} ({{source}})",
     "attestation": "Le client a autorisé des débits récurrents",
     "enable": "Activer le prélèvement automatique",

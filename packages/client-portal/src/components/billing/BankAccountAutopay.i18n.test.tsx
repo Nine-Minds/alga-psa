@@ -103,10 +103,34 @@ describe('bank-account auto-pay text in German', () => {
     expectNoMissingKeys();
   });
 
+  it('warns on the row of a stopped card', async () => {
+    renderPaymentMethods(
+      { methods: [{ ...card, status: 'requires_update' }] },
+      [{ id: 'card-a', billingProfileId: 'profile-1', type: 'credit_card', last4: '4242', expMonth: '12', expYear: '2030', isDefault: true }],
+    );
+
+    expect(await screen.findByText('Kann nicht belastet werden. Fügen Sie diese Karte erneut hinzu oder verwenden Sie eine andere.')).toBeInTheDocument();
+    expectNoMissingKeys();
+  });
+
   it('asks for an eligible payment method when none can be charged', async () => {
     renderPaymentMethods({});
 
     expect(await screen.findByText('Fügen Sie eine geeignete Zahlungsmethode hinzu, um die automatische Zahlung zu aktivieren.')).toBeInTheDocument();
+    expectNoMissingKeys();
+  });
+
+  it.each([
+    ['bank account', bank, 'Die automatische Zahlung zieht derzeit nichts ein: US-Bankkonto •••• 4321 benötigt eine neue Autorisierung. Fügen Sie diese Zahlungsmethode erneut hinzu und wählen Sie sie dann für die automatische Zahlung aus.'],
+    ['card', card, 'Die automatische Zahlung zieht derzeit nichts ein: Visa •••• 4242 kann nicht belastet werden. Fügen Sie diese Karte erneut hinzu oder verwenden Sie eine andere und wählen Sie sie dann für die automatische Zahlung aus.'],
+  ])('says auto-pay is not collecting for a parked %s', async (_name, method, expected) => {
+    renderPaymentMethods({
+      enrollment: { is_enabled: true, payment_method_id: method.payment_method_id },
+      methods: [{ ...method, status: 'requires_update' }],
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(expected);
+    expect(screen.queryByText('Die automatische Zahlung ist aktiviert.')).not.toBeInTheDocument();
     expectNoMissingKeys();
   });
 

@@ -17,6 +17,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import {
   clientFilter,
@@ -340,7 +341,7 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
-      width: '26%',
+      kind: 'name',
       sortable: false,
       render: (value, interaction) => (
         <div className="flex min-w-0 items-start gap-2.5">
@@ -373,8 +374,8 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status_name',
+      kind: 'status',
       keep: 5,
-      width: '12%',
       sortable: false,
       render: (_value, interaction) => (
         <InteractionStatusPill name={interaction.status_name} isClosed={interaction.is_status_closed} />
@@ -383,8 +384,8 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       keep: 1,
-      width: '15%',
       sortable: false,
       render: (_value, interaction) => {
         const client = interaction.client_id ? clientsById[interaction.client_id] : undefined;
@@ -413,8 +414,8 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.contact', { defaultValue: 'Contact' }),
       dataIndex: 'contact_name',
+      kind: 'person',
       keep: 3,
-      width: '15%',
       sortable: false,
       render: (_value, interaction) => {
         const contact = interaction.contact_name_id ? contactsById.get(interaction.contact_name_id) : undefined;
@@ -445,8 +446,8 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.user', { defaultValue: 'User' }),
       dataIndex: 'user_name',
+      kind: 'person',
       keep: 4,
-      width: '14%',
       sortable: false,
       render: (_value, interaction) => {
         const user = usersById.get(interaction.user_id);
@@ -476,8 +477,8 @@ export default function OverallInteractionsFeed({
     {
       title: t('interactions.overall.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'interaction_date',
+      kind: 'date',
       keep: 2,
-      width: '14%',
       sortable: false,
       render: (value) => {
         if (!value) return <span className="text-[rgb(var(--color-text-400))]">—</span>;
@@ -502,8 +503,8 @@ export default function OverallInteractionsFeed({
   );
 
   return (
-    <section className="overflow-hidden rounded-lg bg-[rgb(var(--color-card))] shadow" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent interactions' })}>
-      <div className="border-b border-[rgb(var(--color-border-200))] p-4">
+    <ListCard role="region" className="overflow-hidden" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent interactions' })}>
+      <div className="border-b border-[rgb(var(--color-border-200))] p-4" data-list-toolbar>
         <ListFilterToolbar
           controller={list}
           end={
@@ -567,6 +568,6 @@ export default function OverallInteractionsFeed({
           refreshInteractions();
         }}
       />
-    </section>
+    </ListCard>
   );
 }

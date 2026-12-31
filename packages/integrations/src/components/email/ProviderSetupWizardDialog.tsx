@@ -90,7 +90,7 @@ export function ProviderSetupWizardDialog({ isOpen, onClose, onComplete, tenant,
     >
       <DialogContent>
         {step === 'select' && (
-          <EmailProviderSelector onProviderSelected={handleProviderSelected} hideHeader />
+          <EmailProviderSelector onProviderSelected={handleProviderSelected} />
         )}
 
         {step === 'setup' && providerType === 'microsoft' && (

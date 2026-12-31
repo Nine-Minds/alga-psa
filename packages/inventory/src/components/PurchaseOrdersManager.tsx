@@ -511,11 +511,13 @@ export function PurchaseOrdersManager({
       // weight so it out-ranks the data around it.
       title: t('purchaseOrders.columns.poNumber', 'PO number'),
       dataIndex: 'po_number',
+      kind: 'identifier',
       render: (v: any) => <span className="font-medium text-gray-900">{v}</span>,
     },
     {
       title: t('purchaseOrders.columns.vendor', 'Vendor'),
       dataIndex: 'vendor_id',
+      kind: 'text',
       keep: 1,
       // Server-joined name first; the client-side vendors lookup is only a fallback
       // (it loads async, which used to flash raw UUIDs).
@@ -526,6 +528,7 @@ export function PurchaseOrdersManager({
       // in the PO's own currency (which is why there's no separate constant "Currency" column).
       title: t('purchaseOrders.columns.amount', 'Amount'),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 3,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-medium text-gray-900`,
@@ -534,6 +537,7 @@ export function PurchaseOrdersManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
       render: (v: any) => (
         <Badge variant={statusVariant(v)} size="sm">
@@ -545,6 +549,7 @@ export function PurchaseOrdersManager({
       // The magnitude the "Partially received" badge omits: how much of the order has landed.
       title: t('purchaseOrders.columns.received', 'Received'),
       dataIndex: 'qty_received',
+      kind: 'number',
       keep: 4,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
@@ -556,18 +561,20 @@ export function PurchaseOrdersManager({
       // "When is it arriving" — the question an open PO exists to answer.
       title: t('purchaseOrders.columns.expected', 'Expected'),
       dataIndex: 'expected_date',
+      kind: 'date',
       keep: 5,
       render: (v: any) => formatDate(v) || t('common.emptyValue', '—'),
     },
     {
-      // Width matches the sibling managers (RMA/SO) so the labels never clip to
+      // Wide enough for the row buttons in every language, so the labels never clip to
       // "Submi"/"Receiv". Only the actions that actually apply to a row's status are
       // rendered — Submit on drafts, Receive on receivable POs, Cancel until terminal —
       // instead of painting all three on every row and greying the inapplicable ones.
       title: t('common.actions', 'Actions'),
       dataIndex: 'po_id',
+      kind: 'actions',
       keep: 'always',
-      width: '230px',
+      minWidth: '380px',
       render: (_: any, rec: IPurchaseOrder) => {
         const canSubmit = rec.status === 'draft';
         const canReceive = RECEIVABLE_STATUSES.has(rec.status);

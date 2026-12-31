@@ -206,7 +206,6 @@ vi.mock('./CategoryPicker', h.autoMock());
 vi.mock('./BoardFilterPicker', h.autoMock());
 vi.mock('./BoardTabStrip', h.autoMock());
 vi.mock('./BoardHeader', h.autoMock());
-vi.mock('./TicketViewMenu', h.autoMock());
 vi.mock('./QuickAddCategory', h.autoMock());
 vi.mock('./ticket/TicketNotificationSuppressionControl', h.autoMock());
 vi.mock('@alga-psa/ui/components/PrintOptionsDialog', () => {

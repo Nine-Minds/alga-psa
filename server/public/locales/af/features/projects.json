@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Soek take...",
     "caseSensitive": "Hooflettersensitief",
     "wholeWord": "Hele woord",
-    "spacing": {
-      "compact": "Kompak",
-      "spacious": "Ruim",
-      "decrease": "Verklein spasiëring in lys",
-      "increase": "Vergroot spasiëring in lys",
-      "reset": "Stel spasiëring in lys terug"
-    },
     "selectPhaseToViewKanban": "Kies of skep ’n fase om die Kanbanbord te bekyk.",
     "selectPhaseToAddCard": "Kies ’n fase voordat u ’n kaart byvoeg.",
     "selectPhaseToAddTask": "Kies ’n fase voordat u ’n taak byvoeg.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} voltooi",
     "selectedPhaseCompletionHelp": "Wys die persentasie voltooide take slegs vir die gekose fase “{{phaseName}}”.",
     "showStickyStatusNames": "Wys vasgespelde statusname",
-    "hideStickyStatusNames": "Versteek vasgespelde statusname",
     "pinHeader": "Speld opskrif bo vas",
-    "unpinHeader": "Maak opskrif los",
-    "showHideColumns": "Wys of versteek kolomme",
-    "columns": "Kolomme",
-    "showAll": "Wys alles",
-    "noColumns": "Geen kolomme beskikbaar nie",
     "allColumnsHidden": "Alle kolomme is versteek.",
     "allColumnsHiddenHint": "Wys een of meer kolomme om u take te sien.",
     "showAllColumns": "Wys alle kolomme",
@@ -2010,7 +1997,6 @@
     "zoomMonth": "Maand",
     "today": "Vandag",
     "dragHint": "Sleep ’n balk om die taak te herskeduleer of sleep die kante om die tydsduur te verander.",
-    "displayOptions": "Vertoonopsies",
     "showBlocking": "Blokkerende skakels",
     "showBlockingHint": "Pyltjies tussen take wat in volgorde voltooi moet word",
     "showRelated": "Verwante skakels",
@@ -2112,6 +2098,7 @@
     "cancel": "Kanselleer"
   },
   "kanbanZoom": {
+    "label": "Kolomwydte",
     "compact": {
       "label": "Kompak"
     },

@@ -1,27 +1,31 @@
 'use client';
 
-import { lazy, Suspense, useCallback, useState, type RefObject } from 'react';
+import { useCallback, useMemo, useState, type RefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
-import { formatBytes } from '@alga-psa/core/formatters';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ReactionDisplay } from '@alga-psa/ui/components/ReactionDisplay';
 import { useRegisterUnsavedChanges } from '@alga-psa/ui/context';
+import { TextEditor } from '@alga-psa/ui/editor';
 import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketConversationViewMessage } from '../../../actions/ticketConversationActions';
+import { TicketMessageSharing } from './TicketMessageSharing';
 import { extractTicketRichTextPlainText } from '../../../lib/ticketRichText';
 import { useTicketDataSource } from '../TicketDataSourceContext';
-
-// Only an edit needs the editor, so reading messages does not load it.
-const TextEditor = lazy(() => import('@alga-psa/ui/editor').then((module) => ({ default: module.TextEditor })));
+import { ConversationFileList } from './ConversationFileList';
+import { ticketConversationMessageAnchorId } from '../ticketConversationLocation';
+import { ConversationMessageBody } from './ConversationMessageBody';
 
 /** Edits in progress, so switching conversations and back does not lose one. */
 const editsInProgress = new Map<string, string>();
 
 interface MessagesProps {
   id: string;
+  conversationId?: string;
+  readOnly?: boolean;
   messages: TicketConversationViewMessage[];
   userNames?: Record<string, string>;
   /** The viewer may write here: offers edit and delete of their own messages, and reactions. */
@@ -37,16 +41,61 @@ interface MessagesProps {
   anchor?: RefObject<HTMLLIElement | null>;
 }
 
+const EXCERPT_LENGTH = 120;
+
 export function NamedConversationMessages({ messages, ...props }: MessagesProps) {
+  const byId = useMemo(() => new Map(messages.map((message) => [message.comment_id, message])), [messages]);
   return (
     <ol className="divide-y divide-border">
-      {messages.map((message) => <Message key={message.comment_id} message={message} {...props} />)}
+      {messages.map((message) => (
+        <Message key={message.comment_id} message={message}
+          parent={message.parent_comment_id ? byId.get(message.parent_comment_id) ?? null : undefined} {...props} />
+      ))}
     </ol>
   );
 }
 
-function Message({ id, message, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
-  Omit<MessagesProps, 'messages'> & { message: TicketConversationViewMessage }) {
+/** Scrolls to and focuses a message without a hash link, which the navigator would read as a destination. */
+function jumpToMessage(anchorId: string) {
+  const target = document.getElementById(anchorId);
+  if (!target) return;
+  if (!target.hasAttribute('tabindex')) {
+    target.tabIndex = -1;
+    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+  }
+  target.scrollIntoView?.({ block: 'center' });
+  target.focus({ preventScroll: true });
+}
+
+/** What a reply answers. `parent` is null when that message is no longer in the conversation. */
+function ReplyParent({ elementId, parent, onJump }: {
+  elementId: string;
+  parent: TicketConversationViewMessage | null;
+  onJump: (commentId: string) => void;
+}) {
+  const { t } = useTranslation('features/tickets');
+  if (!parent) return <p className="text-xs text-muted-foreground">{t('navigator.messages.replyParentUnavailable')}</p>;
+
+  const label = t('navigator.messages.replyingTo', { name: parent.authorName || t('navigator.messages.unknownAuthor') });
+  const text = Array.from(extractTicketRichTextPlainText(parent.note ?? parent.markdown_content).replace(/\s+/g, ' ').trim());
+  const excerpt = text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).join('')}…` : text.join('')
+    || (parent.files?.length ? t('navigator.messages.replyAttachmentOnly') : '');
+  return (
+    <Button id={`${elementId}-parent`} label={label} type="button" variant="link" size="sm"
+      className="w-full min-w-0 flex-col items-start border-s-2 border-border px-2 text-start text-xs"
+      onClick={() => onJump(parent.comment_id)}>
+      <span className="max-w-full break-words">{label}</span>
+      <span className="max-w-full truncate font-normal text-muted-foreground">{excerpt}</span>
+    </Button>
+  );
+}
+
+function Message({ id, message, parent, conversationId, readOnly, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
+  Omit<MessagesProps, 'messages'> & {
+    message: TicketConversationViewMessage;
+    /** Undefined when the message is not a reply. */
+    parent?: TicketConversationViewMessage | null;
+  }) {
   const { t } = useTranslation('features/tickets');
   const { formatDate } = useFormatters();
   const { comments } = useTicketDataSource();
@@ -96,26 +145,28 @@ function Message({ id, message, userNames, writable, onReply, searchMentions, on
   const focused = commentId === focusedId;
 
   return (
-    <li id={`${isInDrawer ? `${id}-` : ''}comment-${commentId}`} ref={focused ? anchor : undefined}
+    <li id={ticketConversationMessageAnchorId(id, commentId, isInDrawer)} ref={focused ? anchor : undefined}
       tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-      className={`space-y-line py-list-row ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
+      className={`space-y-line py-list-row focus:-mx-1 focus:rounded focus:px-1 focus:outline-none focus:ring-2 focus:ring-primary ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
       <div className="flex flex-wrap items-baseline gap-toolbar">
-        <span className="text-sm font-medium">{message.authorName || t('navigator.messages.unknownAuthor')}</span>
+        <span className="text-sm font-medium">{message.author_type === 'ai' ? t('navigator.messages.aiAuthor') : message.authorName || t('navigator.messages.unknownAuthor')}</span>
         <time className="text-xs text-muted-foreground" dateTime={message.created_at}>
           {formatDate(message.created_at, { dateStyle: 'medium', timeStyle: 'short' })}
         </time>
       </div>
+      {parent !== undefined && (
+        <ReplyParent elementId={elementId} parent={parent}
+          onJump={(parentId) => jumpToMessage(ticketConversationMessageAnchorId(id, parentId, isInDrawer))} />
+      )}
       {editing ? (
         <div className="space-y-line">
-          <Suspense fallback={null}>
-            <TextEditor
-              id={`${elementId}-editor`}
-              initialContent={draft || undefined}
-              onContentChange={onEditChange}
-              searchMentions={searchMentions}
-              allowEveryoneMention={false}
-            />
-          </Suspense>
+          <TextEditor
+            id={`${elementId}-editor`}
+            initialContent={draft || undefined}
+            onContentChange={onEditChange}
+            searchMentions={searchMentions}
+            allowEveryoneMention={false}
+          />
           <div className="flex flex-wrap gap-toolbar">
             <Button id={`${elementId}-save`} type="button" disabled={pending || !draft}
               onClick={() => void run('edit', () => comments.updateComment(commentId, { note: draft! }), stopEditing)}>
@@ -127,21 +178,10 @@ function Message({ id, message, userNames, writable, onReply, searchMentions, on
           </div>
         </div>
       ) : (
-        <p className="whitespace-pre-wrap break-words text-sm">{extractTicketRichTextPlainText(body)}</p>
+        <ConversationMessageBody content={body} />
       )}
 
-      {message.files && message.files.length > 0 && (
-        <ul className="space-y-line">
-          {message.files.map((file) => (
-            <li key={file.fileId}>
-              <a id={`${elementId}-file-${file.fileId}`} className="break-all text-sm text-[rgb(var(--badge-info-text))] underline"
-                href={`/api/conversation-files/${file.fileId}`} download={file.fileName}>
-                {file.fileName} ({formatBytes(file.size)})
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ConversationFileList id={elementId} files={message.files} />
 
       {writable ? (
         <ReactionDisplay id={elementId} reactions={reactions} userNames={userNames} onToggle={react} onAdd={react} />
@@ -170,7 +210,14 @@ function Message({ id, message, userNames, writable, onReply, searchMentions, on
           )}
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-destructive">{t(`navigator.messages.${error}Failed`)}</p>}
+      {conversationId && !editing && (
+        <TicketMessageSharing id={elementId} commentId={commentId} conversationId={conversationId} readOnly={readOnly} />
+      )}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{t(`navigator.messages.${error}Failed`)}</AlertDescription>
+        </Alert>
+      )}
       <ConfirmationDialog
         id={`${elementId}-delete-dialog`}
         isOpen={confirming}

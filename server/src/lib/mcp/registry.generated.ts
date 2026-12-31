@@ -62803,7 +62803,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "string",
                   "null"
                 ],
-                "description": "Repository, server or workspace, for systems whose URL template needs one."
+                "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
               },
               "url": {
                 "type": [
@@ -63114,7 +63114,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "string",
                   "null"
                 ],
-                "description": "Repository, server or workspace, for systems whose URL template needs one."
+                "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
               },
               "url": {
                 "type": [
@@ -66543,7 +66543,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/{id}/external-links",
     "displayName": "Add Ticket External Link",
     "summary": "Add an external link to a ticket",
-    "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record is rejected. Provide an http(s) url when the system has no URL template. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
+    "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record (same system, realm and external_id) is rejected with 409 duplicate_external_link. Provide an http(s) url when the system has no URL template. When realm is omitted and the url is a recognised address of the same external_id, realm is read from the url. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
     "tags": [
       "Work Management v1"
     ],
@@ -66597,7 +66597,8 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "description": "Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent."
         },
         "url": {
           "type": [
@@ -67202,7 +67203,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/tickets/by-external-link",
     "displayName": "Find Ticket By External Link",
     "summary": "Find a ticket by its external record",
-    "description": "Returns the ticket and matching link for a system/external_id pair, with an optional external_parent_id for comment-level records. Returns 404 when no ticket carries the external record. Use this as the dedupe check before creating a ticket from an external source.",
+    "description": "Returns the ticket and matching link for a system/external_id pair, with an optional external_parent_id for comment-level records and an optional realm for the site (Jira host, owner/repo). Returns 404 when no ticket carries the external record, and 409 ambiguous_external_link when realm is omitted and the record is linked to different tickets on different sites: repeat the call with realm instead of picking one. Use this as the dedupe check before creating a ticket from an external source.",
     "tags": [
       "Work Management v1"
     ],
@@ -67239,6 +67240,16 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "schema": {
           "type": "string",
           "description": "Ticket-level external id, for comment-level records."
+        }
+      },
+      {
+        "name": "realm",
+        "in": "query",
+        "required": false,
+        "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.",
+        "schema": {
+          "type": "string",
+          "description": "Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names."
         }
       }
     ],
@@ -69921,7 +69932,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}",
     "displayName": "Update quote",
     "summary": "Update quote",
-    "description": "Updates quote UUID via ApiQuoteController.update().",
+    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It re-resolves the tax areas that belonged to the old client, clears line locations the new client does not own, and reports the outcome in tax_area_changes.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -70072,22 +70083,70 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
           "type": "object",
+          "properties": {
+            "tax_area_changes": {
+              "type": "object",
+              "properties": {
+                "changed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "quote_item_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "to": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "quote_item_id",
+                      "from",
+                      "to"
+                    ]
+                  }
+                },
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "quote_item_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "tax_region": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "quote_item_id",
+                      "tax_region"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "changed",
+                "kept"
+              ],
+              "description": "Present only when client_id changed on a draft quote. changed: lines whose tax area was one of the old client's and was replaced. kept: lines whose own tax area was left as it was. To override either, update the line's tax_region; null means automatic. Values the caller may not see are null."
+            }
+          },
           "additionalProperties": {}
         }
       },
@@ -70697,6 +70756,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ],
           "maxLength": 50,
           "description": "Item kind, e.g. product or service. Falls back to the catalog value."
+        },
+        "catalog_description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000,
+          "description": "Product description printed under the line. Send it only to change it on a catalog-backed line (service_id set and unchanged); omitted means unchanged, and custom, discount and deleted-product lines ignore it. Writing the product's current catalog text resets the line to match the product."
         }
       },
       "required": [
@@ -70704,7 +70771,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "quantity",
         "unit_price"
       ],
-      "description": "Quote item body for POST /quotes/{id}/items. PUT /quotes/{id}/items/{itemId} takes any subset of the same fields. catalog_description is a server-captured snapshot and is ignored if sent."
+      "description": "Quote item body for POST /quotes/{id}/items. PUT /quotes/{id}/items/{itemId} takes any subset of the same fields. catalog_description is described on its own field. The server derives catalog_description_edited; it is never accepted."
     },
     "responseBodySchema": {
       "type": "object",
@@ -70957,6 +71024,14 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           ],
           "maxLength": 50,
           "description": "Item kind, e.g. product or service. Falls back to the catalog value."
+        },
+        "catalog_description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000,
+          "description": "Product description printed under the line. Send it only to change it on a catalog-backed line (service_id set and unchanged); omitted means unchanged, and custom, discount and deleted-product lines ignore it. Writing the product's current catalog text resets the line to match the product."
         }
       },
       "required": [
@@ -70964,7 +71039,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "quantity",
         "unit_price"
       ],
-      "description": "Quote item body for POST /quotes/{id}/items. PUT /quotes/{id}/items/{itemId} takes any subset of the same fields. catalog_description is a server-captured snapshot and is ignored if sent."
+      "description": "Quote item body for POST /quotes/{id}/items. PUT /quotes/{id}/items/{itemId} takes any subset of the same fields. catalog_description is described on its own field. The server derives catalog_description_edited; it is never accepted."
     },
     "responseBodySchema": {
       "type": "object",

@@ -618,6 +618,7 @@
         "update": "Autorisierung aktualisieren oder erneuern",
         "usdOnly": "Die automatische Zahlung erfordert eine Abrechnung in USD"
       },
+      "cardStopped": "Kann nicht belastet werden. Fügen Sie diese Karte erneut hinzu oder verwenden Sie eine andere.",
       "loadError": "Abrechnungsdaten konnten nicht geladen werden",
       "addPaymentError": "Zahlungsmethode konnte nicht hinzugefügt werden",
       "removePaymentError": "Zahlungsmethode konnte nicht entfernt werden",
@@ -656,6 +657,8 @@
         "profileUnavailable": "Zahlungsmethoden und Einstellungen für die automatische Zahlung sind für dieses Abrechnungsprofil nicht verfügbar.",
         "cardFallback": "Karte",
         "enrolled": "Die automatische Zahlung ist aktiviert.",
+        "notCollecting": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} benötigt eine neue Autorisierung. Fügen Sie diese Zahlungsmethode erneut hinzu und wählen Sie sie dann für die automatische Zahlung aus.",
+        "notCollectingCard": "Die automatische Zahlung zieht derzeit nichts ein: {{method}} kann nicht belastet werden. Fügen Sie diese Karte erneut hinzu oder verwenden Sie eine andere und wählen Sie sie dann für die automatische Zahlung aus.",
         "disable": "Automatische Zahlung deaktivieren",
         "consent": "Ich autorisiere wiederkehrende Belastungen dieser Karte für abgeschlossene Rechnungen.",
         "enable": "Automatische Zahlung aktivieren",

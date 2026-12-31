@@ -2619,7 +2619,11 @@
       "title": "Simulatienotities",
       "scheduleWithoutFixedFee": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. Een prijsschema vervangt een vast bedrag, en deze lijn heeft er geen: de services worden per eenheid gefactureerd of zijn afzonderlijk geprijsde producten.",
       "scheduleWithoutService": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. De lijn heeft geen service om het vaste bedrag op te factureren, dus er wordt niets tegen dat tarief gefactureerd.",
-      "missingPrice": "{{serviceName}} heeft geen prijs in {{currencyCode}} voor de periode {{period}} en wordt daar daarom weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingPrice": "{{serviceName}} heeft geen prijs in {{currencyCode}} voor de periode {{period}} en wordt daar daarom weggelaten, waardoor het totaal onvolledig is. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingHourlyRate": "{{serviceName}} heeft geen uurtarief in {{currencyCode}}, daarom worden de uren weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingUsageRate": "{{serviceName}} heeft geen verbruikstarief in {{currencyCode}}, daarom wordt de activiteit weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingProductPrice": "{{serviceName}} heeft geen productprijs in {{currencyCode}}. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingLicensePrice": "{{serviceName}} heeft geen licentieprijs in {{currencyCode}}. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
       "unnamedLine": "Contractregel"
     },
     "emptyScenario": {

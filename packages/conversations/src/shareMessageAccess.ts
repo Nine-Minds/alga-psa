@@ -36,7 +36,8 @@ export async function readShareMessage(db: Db, actor: ConversationActor, owner: 
   if (!isShareTicket(actor, owner) || !isConversationUuid(commentId)) return null;
   if (!await isTicketConversationsOpen(owner.tenant, 'serve') &&
       !await isTicketConversationsOpen(owner.tenant, 'start')) return null;
-  const access = await resolveConversationAccess(owner, actor, { db });
+  // A published message's audience is independent of the reader's ability to update its ticket.
+  const access = await resolveConversationAccess(owner, actor, { db, readOnly: true });
   if (access.status !== 'allowed') return null;
 
   const scoped = tenantDb(db, owner.tenant);
@@ -59,7 +60,7 @@ export async function readShareMessage(db: Db, actor: ConversationActor, owner: 
     { tenant: owner.tenant, clientId: access.ownerClientId }, access.reader)) return null;
 
   if (row.conversation_id !== null) {
-    const conversation = await getConversation(db, actor, owner, row.conversation_id);
+    const conversation = await getConversation(db, actor, owner, row.conversation_id, { readOnly: true });
     if (!conversation || conversation.audience !== row.collaboration_audience) return null;
   }
   return row;
