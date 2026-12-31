@@ -340,7 +340,7 @@ Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B
 
 - `orderedQuoteImportService`: main's `optionPermissions` also serves `orderedQuotePermissions`, so the `billing:read` requirement for `draft_contract` and `sales_order` moved into it. `authorizeQuote` still runs before each step; the steps take main's `mapping.metadata` signatures.
 - `opportunityActions`: main's `createOpportunityInTransaction` plus this branch's `changeQuoteOpportunity`.
-- The quote migrations are now `20261229000000_require_one_live_quote_access_link` and `20261229000100_add_quote_decision_snapshots` (the old stamps collided with main's conversation migrations; a first choice of 09:00 was later than the CI clock, which the ESLint migration rule rejects). The card database's two `knex_migrations` rows (ids 1629, 1630) were renamed to match.
+- The quote migrations are now `20261230120000_require_one_live_quote_access_link` and `20261230120100_add_quote_decision_snapshots` (renamed again on 2026-12-31, see below; on 2026-12-29 the old stamps collided with main's conversation migrations; a first choice of 09:00 was later than the CI clock, which the ESLint migration rule rejects). The card database's two `knex_migrations` rows (ids 1629, 1630) were renamed to match.
 - Salesbuildr `applyInbound` needs no change. A `forbidden` refusal, also one after acceptance committed, parks the order as `attention/forbidden`; a retry continues the saved import. `QuoteAuthorizationRulesUnavailableError` marks the order `failed/internal`, which the next sync offers again.
 - Generated OpenAPI, registry and pseudo-locale files regenerate with no difference. Quote create and update do not offer `opportunity_id`.
 
@@ -374,3 +374,11 @@ Draft line of 10000 minor units. Client A and its site are US-NY (10%), client B
 - Fixed: two client-portal/migration ESLint errors, two intentional OpenAPI removals declared in `artifact-drift-allow.json`, `createQuoteActionAuthorizer` registered in the read-coverage contract (17 quote actions), and the quote migration test now runs without `QUOTE_MIGRATION_TEST_URL`.
 - **Closed (2026-12-29):** workspace transfer carries signed quote snapshots as AMP 2.14. Contract: the package holds the content and signing hash unchanged; export and import verify them; import rewrites an explicit list of ids and file links, then rehashes. The destination hash is therefore not the signing hash. Paths are listed in `docs/reference/amp/spec.md` and `packages/jobs/src/lib/migrations/quoteSnapshot.ts`; coverage is `server/src/lib/migrations/ampWorkspaceQuoteSnapshot.db.test.ts`. A field added to the snapshot that names a record must be added to those paths.
 - Not from this branch: `clients` `Contacts.serverPaging` timed out once; `Server unit shard 4` hung in checkout and ran no tests.
+
+## 2026-12-31: merge of main 54e31f1ad3
+
+- Migrations renamed to `20261230120000_require_one_live_quote_access_link` and `20261230120100_add_quote_decision_snapshots`, after main's newest (`20261230100100`). The card database's `knex_migrations` rows 1629 and 1630 were renamed to match.
+- Main moved quote row tax into `shared/billingClients/quoteRowTax.ts`. The client-scoped location lookup and `resolveQuoteItemTaxRegion` live there now.
+- The editor asks the server for draft tax. A hidden price is left out of the request and every figure resting on it shows "Hidden". `calculateQuoteDraftTax` refuses client principals.
+- Main took AMP 2.14 to 2.16, so signed quote snapshots are AMP 2.17, stamped only when a decision holds snapshot content.
+- Main's public-link submit recomputes a sent quote's stored totals through the tax engine before the fingerprint check. Kept as main has it.

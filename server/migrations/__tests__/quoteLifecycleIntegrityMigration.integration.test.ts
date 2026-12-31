@@ -5,8 +5,8 @@ import { knex, type Knex } from 'knex';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../test-utils/dbConfig';
 
 const require = createRequire(import.meta.url);
-const linkMigration = require('../20261229000000_require_one_live_quote_access_link.cjs');
-const snapshotMigration = require('../20261229000100_add_quote_decision_snapshots.cjs');
+const linkMigration = require('../20261230120000_require_one_live_quote_access_link.cjs');
+const snapshotMigration = require('../20261230120100_add_quote_decision_snapshots.cjs');
 
 // Runs against the test database, or against QUOTE_MIGRATION_TEST_URL (for example a Citus one).
 // The random schema contains only the tables under test and keeps these migrations away from

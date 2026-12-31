@@ -875,6 +875,68 @@ describe('API quote contract gaps (alga-2026-0002902)', () => {
       expect((await quoteRow(fixture, id)).status).toBe('accepted');
     });
 
+    describe('line writes after draft', () => {
+      // The draft case runs the same requests with the same permissions, so a
+      // refusal below can only come from the quote's status.
+      it.each([
+        ['draft', 200],
+        ['sent', 409],
+        ['accepted', 409],
+      ] as const)('on a %s quote, PUT, POST, reorder and DELETE answer %i', async (status, expected) => {
+        const fixture = await createFixture();
+        const { payload } = await createQuote(fixture, {
+          client_id: fixture.clientId, title: 'Frozen lines',
+          items: [
+            { description: 'First line', quantity: 2, unit_price: 2500 },
+            { description: 'Second line', quantity: 1, unit_price: 1000 },
+          ],
+        });
+        const id = payload.data.quote_id;
+        await setQuoteStatus(fixture, id, status);
+
+        const stored = async () => ({
+          quote: await tenantTable(fixture.tenantId, 'quotes').where({ quote_id: id })
+            .first('subtotal', 'discount_total', 'tax', 'total_amount'),
+          items: await tenantTable(fixture.tenantId, 'quote_items').where({ quote_id: id }).orderBy('display_order')
+            .select('quote_item_id', 'description', 'quantity', 'unit_price', 'total_price', 'tax_amount', 'display_order'),
+        });
+        const before = await stored();
+        const [first, second] = before.items.map((item: { quote_item_id: string }) => item.quote_item_id);
+        const controller = controllerFor(fixture);
+        const url = `/api/v1/quotes/${id}/items`;
+        const put = (body: Record<string, unknown>) => controller.updateItem()(
+          buildRequest(`${url}/${first}`, 'PUT', body, { id, itemId: first }),
+        );
+
+        for (const body of [{ unit_price: 9900 }, { description: 'Rewritten' }]) {
+          expect((await put(body)).status, Object.keys(body)[0]).toBe(expected);
+          if (expected === 409) expect(await stored()).toEqual(before);
+        }
+
+        const added = await controller.addItem()(
+          buildRequest(url, 'POST', { description: 'Extra', quantity: 1, unit_price: 500 }, { id }),
+        );
+        expect(added.status).toBe(expected === 200 ? 201 : expected);
+        const reordered = await controller.reorderItems()(
+          buildRequest(`${url}/reorder`, 'PUT', { item_ids: [second, first] }, { id }),
+        );
+        expect(reordered.status).toBe(expected);
+        const removed = await controller.deleteItem()(
+          buildRequest(`${url}/${second}`, 'DELETE', undefined, { id, itemId: second }),
+        );
+        expect(removed.status).toBe(expected === 200 ? 204 : expected);
+
+        const after = await stored();
+        if (expected === 409) {
+          expect(after).toEqual(before);
+        } else {
+          expect(after.items[0]).toMatchObject({ description: 'Rewritten' });
+          expect(Number(after.items[0].unit_price)).toBe(9900);
+          expect(Number(after.quote.subtotal)).not.toBe(Number(before.quote.subtotal));
+        }
+      });
+    });
+
     it('T003 refuses to change a quote client while its items refer to the old client', async () => {
       const fixture = await createFixture();
       const { payload } = await createQuote(fixture, {
