@@ -1440,7 +1440,8 @@
       "jobNotFound": "Job not found",
       "quoteInvalidState": "Quote is not in a valid state for this action",
       "rejectionCommentRequired": "A rejection comment is required",
-      "emailSendFailed": "Failed to start email sending"
+      "emailSendFailed": "Failed to start email sending",
+      "creditRequestInvalid": "That request is not valid."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket not found or access denied",

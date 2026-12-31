@@ -27,6 +27,8 @@ import { listDeployableStatusSlugs } from '@alga-psa/assets/lib/assetStatusRegis
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 import { hasClientProjectReadPermission } from './clientProjectPermissions';
 import { hasClientBillingReadPermission } from './clientBillingPermissions';
+import { restrictToInvoiceScope } from '@alga-psa/shared/billingClients/portalInvoiceScope';
+import { resolveFlaggedPortalInvoiceScope } from '@alga-psa/billing/lib/portalInvoiceScope';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
 
@@ -427,6 +429,8 @@ export const getRecentActivity = withAuth(async (
           ]);
         scopedDb.tenantJoin(invoicesQuery, 'invoice_charges as ic', 'inv.invoice_id', 'ic.invoice_id', { type: 'left' });
         scopedDb.tenantJoin(invoicesQuery, 'invoice_charge_details as iid', 'ic.item_id', 'iid.item_id', { type: 'left' });
+        const profileScope = await resolveFlaggedPortalInvoiceScope(trx, tenant, user);
+        if (profileScope) restrictToInvoiceScope(invoicesQuery, profileScope, 'inv.billing_profile_id');
         invoices = await invoicesQuery
           .whereNotNull('inv.finalized_at')
           .where({

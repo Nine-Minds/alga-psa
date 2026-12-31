@@ -1,0 +1,262 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { History, Wallet } from 'lucide-react';
+import { Badge } from '@alga-psa/ui/components/Badge';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Card } from '@alga-psa/ui/components/Card';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import Pagination from '@alga-psa/ui/components/Pagination';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import type {
+  ClientCreditBalance,
+  ClientCreditEventPage,
+  ClientCreditOverview,
+} from '@alga-psa/shared/billingClients/clientCreditProjection';
+import ClientCreditEventList, { InvoiceRefs, type CreditFormatters } from './ClientCreditEventList';
+
+const PAGE_SIZE = 10;
+
+function Balance({
+  balance,
+  showProfileName,
+  formatCurrency,
+  formatDate,
+}: CreditFormatters & { balance: ClientCreditBalance; showProfileName: boolean }) {
+  const { t } = useTranslation('features/billing');
+  const money = (amount: number) => formatCurrency(amount, balance.currencyCode);
+  const heading = showProfileName && balance.billingProfileName
+    ? `${balance.billingProfileName} · ${balance.currencyCode}`
+    : balance.currencyCode;
+
+  return (
+    <div className="border-t border-gray-100 pt-3">
+      <h4 className="text-sm font-medium">{heading}</h4>
+      {balance.refundCredits.length > 0 && (
+        <div className="mt-2">
+          <p className="text-xs font-medium text-gray-700">
+            {t('credits.client.refundCredit', 'Refund credit (never expires)')}
+          </p>
+          <p className="text-2xl font-semibold">{money(balance.refundAvailableMinor)}</p>
+          {balance.refundHeldMinor > 0 && (
+            <p className="text-sm text-gray-500">
+              {t('credits.client.held', {
+                amount: money(balance.refundHeldMinor),
+                defaultValue: '{{amount}} on hold, not available to use right now',
+              })}
+            </p>
+          )}
+          <ul className="mt-1 space-y-1">
+            {balance.refundCredits.map((credit) => (
+              <li key={credit.creditId} className="text-sm text-gray-500">
+                <span className="flex justify-between gap-2">
+                  <span>{money(credit.remainingMinor)}</span>
+                  {credit.held && <Badge variant="secondary">{t('credits.client.onHold', 'On hold')}</Badge>}
+                </span>
+                <InvoiceRefs label={t('credits.client.fromInvoice', 'From invoice')} refs={credit.sourceInvoices} />
+                <InvoiceRefs
+                  label={t('credits.client.creditNote', 'Credit note')}
+                  refs={credit.creditNote ? [credit.creditNote] : []}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {balance.ordinaryCredits.length > 0 && (
+        <div className="mt-2">
+          <p className="text-xs font-medium text-gray-700">
+            {t('credits.availableCredit', 'Available credit')}
+          </p>
+          <p className="text-2xl font-semibold">{money(balance.ordinaryAvailableMinor)}</p>
+          <ul className="mt-1 space-y-1">
+            {balance.ordinaryCredits.map((credit) => (
+              <li key={credit.creditId} className="text-sm text-gray-500">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate">{credit.description || t('credits.credit', 'Credit')}</span>
+                  <span className="inline-flex shrink-0 items-center gap-2">
+                    {money(credit.remainingMinor)}
+                    {credit.expirationDate && (
+                      <Badge variant="secondary">
+                        {t('credits.expires', { date: formatDate(credit.expirationDate), defaultValue: 'Expires {{date}}' })}
+                      </Badge>
+                    )}
+                  </span>
+                </span>
+                <InvoiceRefs label={t('credits.client.fromInvoice', 'From invoice')} refs={credit.sourceInvoices} />
+                <InvoiceRefs
+                  label={t('credits.client.creditNote', 'Credit note')}
+                  refs={credit.creditNote ? [credit.creditNote] : []}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Read-only refund and credit card shown while `alga-pay` is on. */
+export default function ClientCreditCard({ formatCurrency, formatDate }: CreditFormatters) {
+  const { t } = useTranslation('features/billing');
+  const [overview, setOverview] = useState<ClientCreditOverview | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [history, setHistory] = useState<ClientCreditEventPage | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { getClientRefundCreditOverview } = await import(
+          '../../actions/client-portal-actions/clientCreditActions'
+        );
+        const result = await getClientRefundCreditOverview();
+        if (cancelled) return;
+        if ('balances' in result) setOverview(result);
+        else setUnavailable(true);
+      } catch (error) {
+        console.error('Error loading credit overview:', error);
+        if (!cancelled) setUnavailable(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isHistoryOpen) return;
+    let cancelled = false;
+    setHistory(null);
+    setHistoryFailed(false);
+    (async () => {
+      try {
+        const { getClientRefundCreditHistory } = await import(
+          '../../actions/client-portal-actions/clientCreditActions'
+        );
+        const result = await getClientRefundCreditHistory({ page, pageSize: PAGE_SIZE });
+        if (cancelled) return;
+        if ('events' in result) setHistory(result);
+        else setHistoryFailed(true);
+      } catch (error) {
+        console.error('Error loading refund and credit history:', error);
+        if (!cancelled) setHistoryFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isHistoryOpen, page]);
+
+  if (unavailable) return null;
+
+  return (
+    <Card id="client-credit-card" className="p-6">
+      <div className="flex items-start justify-between">
+        <h3 className="text-sm font-medium text-gray-500">
+          {overview?.hasRefundRecords
+            ? t('credits.client.title', 'Credit and refunds')
+            : t('credits.credit', 'Credit')}
+        </h3>
+        <Wallet className="h-5 w-5 text-gray-400" aria-hidden="true" />
+      </div>
+      {!overview ? (
+        <>
+          <Skeleton className="mt-2 h-8 w-3/4" />
+          <Skeleton className="mt-1 h-4 w-1/2" />
+        </>
+      ) : (
+        <div className="mt-2 space-y-3">
+          <p className="text-sm text-gray-500">
+            {overview.autoApplyEnabled
+              ? t('credits.client.policyAutomatic', 'Credit is used automatically on eligible invoices.')
+              : t('credits.client.policyStaff', "Your provider's staff apply your credit to invoices.")}
+          </p>
+          {overview.repaymentsDue.length > 0 && (
+            <div id="client-credit-repayments-due" className="rounded-md bg-slate-50 p-3">
+              <p className="text-sm font-medium">{t('credits.client.repaymentDue', 'Repayment due')}</p>
+              {overview.repaymentsDue.map((repayment) => (
+                <div key={repayment.invoice.invoiceId} className="flex items-center justify-between gap-2">
+                  <InvoiceRefs label={t('credits.client.fromInvoice', 'From invoice')} refs={[repayment.invoice]} />
+                  <span className="text-sm font-semibold">
+                    {formatCurrency(repayment.amountDueMinor, repayment.currencyCode)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          {overview.balances.length === 0 ? (
+            <p className="text-lg text-gray-500">{t('credits.client.none', 'No available credit')}</p>
+          ) : (
+            overview.balances.map((balance) => (
+              <Balance
+                key={`${balance.billingProfileId}:${balance.currencyCode}`}
+                balance={balance}
+                showProfileName={overview.showProfileNames}
+                formatCurrency={formatCurrency}
+                formatDate={formatDate}
+              />
+            ))
+          )}
+          <Button
+            id="client-credit-view-history-button"
+            className="w-full"
+            variant="outline"
+            onClick={() => {
+              setPage(1);
+              setIsHistoryOpen(true);
+            }}
+          >
+            <History className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t('credits.history.viewHistory', 'View history')}
+          </Button>
+        </div>
+      )}
+
+      <Dialog
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+        title={t('credits.history.title', 'Credit history')}
+        id="client-credit-history-dialog"
+      >
+        <DialogContent>
+          <div aria-live="polite">
+            {historyFailed ? (
+              <p role="alert" className="py-4 text-sm text-gray-500">
+                {t('credits.client.historyFailed', 'Credit history could not be loaded.')}
+              </p>
+            ) : !history ? (
+              <Skeleton className="h-24 w-full" />
+            ) : history.total === 0 ? (
+              <p className="py-8 text-center text-sm text-gray-500">
+                {t('credits.history.empty', 'No credit activity yet')}
+              </p>
+            ) : (
+              <ClientCreditEventList
+                events={history.events}
+                showProfileNames={overview?.showProfileNames}
+                formatCurrency={formatCurrency}
+                formatDate={formatDate}
+              />
+            )}
+          </div>
+          {history && history.total > PAGE_SIZE && (
+            <Pagination
+              id="client-credit-history-pagination"
+              totalItems={history.total}
+              itemsPerPage={PAGE_SIZE}
+              currentPage={page}
+              onPageChange={setPage}
+              showItemsPerPage={false}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}

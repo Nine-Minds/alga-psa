@@ -581,6 +581,42 @@
       "transferred": "Transferido",
       "transaction": "Actividad de crédito",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Crédito y reembolsos",
+      "policyAutomatic": "El crédito se usa automáticamente en las facturas aptas.",
+      "policyStaff": "El personal de su proveedor aplica su crédito a las facturas.",
+      "refundCredit": "Crédito por reembolso (no caduca)",
+      "neverExpires": "No caduca",
+      "includesNeverExpires": "Incluye {{amount}} de crédito que no caduca",
+      "held": "{{amount}} retenido, no disponible por ahora",
+      "onHold": "Retenido",
+      "none": "No hay crédito disponible",
+      "repaymentDue": "Devolución de pago pendiente",
+      "amountDue": "Importe pendiente ahora: {{amount}}",
+      "remaining": "Quedan {{amount}}",
+      "remainingHeld": "Quedan {{amount}}, retenidos",
+      "fromInvoice": "De la factura",
+      "usedOnInvoice": "Usado en la factura",
+      "restoredFromInvoice": "Restituido desde la factura",
+      "creditNote": "Nota de crédito",
+      "invoiceHistory": "Reembolsos y crédito de esta factura",
+      "historyFailed": "No se pudo cargar el historial de crédito.",
+      "method": {
+        "card": "tarjeta original",
+        "bankAccount": "cuenta bancaria original",
+        "original": "método de pago original"
+      },
+      "event": {
+        "cashReturned": "Devuelto a: {{method}}",
+        "repayment": "Devolución de pago: reembolsado a {{method}}",
+        "cashInProgress": "Reembolso en curso: {{method}}",
+        "cashNotCompleted": "Reembolso no completado: {{method}}",
+        "refundCreditIssued": "Crédito por reembolso emitido",
+        "creditIssued": "Crédito emitido",
+        "creditApplied": "Crédito usado",
+        "creditRestored": "Crédito restituido"
+      }
     }
   },
   "dashboard": {

@@ -11,7 +11,7 @@ import type { InvoiceViewModel } from '@alga-psa/types';
 import type { ClientBucketUsageResult, ClientQuoteListItem } from '@alga-psa/client-portal/actions';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import PlanDetailsDialog from './PlanDetailsDialog';
-import CreditsSummaryCard from './CreditsSummaryCard';
+import PortalCreditCard from './PortalCreditCard';
 import HourBlocksCard from './HourBlocksCard';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getRecurringServicePeriodSummary } from './recurringServicePeriodSummary';
@@ -253,7 +253,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           {planCard}
           {invoiceCard}
           {quotesCard}
-          <CreditsSummaryCard formatCurrency={formatCurrency} formatDate={formatDate} />
+          <PortalCreditCard formatCurrency={formatCurrency} formatDate={formatDate} />
           <HourBlocksCard />
         </div>
 

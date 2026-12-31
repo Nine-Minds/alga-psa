@@ -581,6 +581,42 @@
       "transferred": "Transféré",
       "transaction": "Activité de crédit",
       "balance": "solde {{amount}}"
+    },
+    "client": {
+      "title": "Avoirs et remboursements",
+      "policyAutomatic": "L’avoir est utilisé automatiquement sur les factures éligibles.",
+      "policyStaff": "Le personnel de votre prestataire impute votre avoir sur les factures.",
+      "refundCredit": "Avoir de remboursement (n’expire jamais)",
+      "neverExpires": "N’expire jamais",
+      "includesNeverExpires": "Comprend {{amount}} d’avoir qui n’expire jamais",
+      "held": "{{amount}} bloqué, non disponible pour le moment",
+      "onHold": "Bloqué",
+      "none": "Aucun avoir disponible",
+      "repaymentDue": "Remboursement à régler",
+      "amountDue": "Montant désormais dû : {{amount}}",
+      "remaining": "{{amount}} restant",
+      "remainingHeld": "{{amount}} restant, bloqué",
+      "fromInvoice": "Issu de la facture",
+      "usedOnInvoice": "Utilisé sur la facture",
+      "restoredFromInvoice": "Rétabli depuis la facture",
+      "creditNote": "Note de crédit",
+      "invoiceHistory": "Remboursements et avoirs de cette facture",
+      "historyFailed": "Impossible de charger l’historique des avoirs.",
+      "method": {
+        "card": "carte d’origine",
+        "bankAccount": "compte bancaire d’origine",
+        "original": "moyen de paiement d’origine"
+      },
+      "event": {
+        "cashReturned": "Remboursé sur : {{method}}",
+        "repayment": "Paiement à refaire : remboursé sur {{method}}",
+        "cashInProgress": "Remboursement en cours : {{method}}",
+        "cashNotCompleted": "Remboursement non abouti : {{method}}",
+        "refundCreditIssued": "Avoir de remboursement émis",
+        "creditIssued": "Avoir émis",
+        "creditApplied": "Avoir utilisé",
+        "creditRestored": "Avoir rétabli"
+      }
     }
   },
   "dashboard": {

@@ -1425,7 +1425,8 @@
       "jobNotFound": "Tarefa não encontrada",
       "quoteInvalidState": "A cotação não está em um estado válido para esta ação",
       "rejectionCommentRequired": "É necessário um comentário de recusa",
-      "emailSendFailed": "Não foi possível iniciar o envio do e-mail"
+      "emailSendFailed": "Não foi possível iniciar o envio do e-mail",
+      "creditRequestInvalid": "Essa solicitação não é válida."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket não encontrado ou acesso negado",

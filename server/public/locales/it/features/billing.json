@@ -581,6 +581,42 @@
       "transferred": "Trasferito",
       "transaction": "Attività di credito",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Credito e rimborsi",
+      "policyAutomatic": "Il credito viene usato automaticamente sulle fatture idonee.",
+      "policyStaff": "Il personale del fornitore applica il credito alle fatture.",
+      "refundCredit": "Credito da rimborso (non scade mai)",
+      "neverExpires": "Non scade mai",
+      "includesNeverExpires": "Include {{amount}} di credito che non scade mai",
+      "held": "{{amount}} in sospeso, non disponibile al momento",
+      "onHold": "In sospeso",
+      "none": "Nessun credito disponibile",
+      "repaymentDue": "Restituzione dovuta",
+      "amountDue": "Importo ora dovuto: {{amount}}",
+      "remaining": "{{amount}} rimanenti",
+      "remainingHeld": "{{amount}} rimanenti, in sospeso",
+      "fromInvoice": "Dalla fattura",
+      "usedOnInvoice": "Usato sulla fattura",
+      "restoredFromInvoice": "Ripristinato dalla fattura",
+      "creditNote": "Nota di credito",
+      "invoiceHistory": "Rimborsi e credito di questa fattura",
+      "historyFailed": "Impossibile caricare la cronologia del credito.",
+      "method": {
+        "card": "carta originale",
+        "bankAccount": "conto bancario originale",
+        "original": "metodo di pagamento originale"
+      },
+      "event": {
+        "cashReturned": "Rimborsato su: {{method}}",
+        "repayment": "Restituzione: rimborsato su {{method}}",
+        "cashInProgress": "Rimborso in corso: {{method}}",
+        "cashNotCompleted": "Rimborso non completato: {{method}}",
+        "refundCreditIssued": "Credito da rimborso emesso",
+        "creditIssued": "Credito emesso",
+        "creditApplied": "Credito utilizzato",
+        "creditRestored": "Credito ripristinato"
+      }
     }
   },
   "dashboard": {

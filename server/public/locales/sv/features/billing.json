@@ -581,6 +581,42 @@
       "transferred": "Överfört",
       "transaction": "Krediteringstransaktion",
       "balance": "saldo {{amount}}"
+    },
+    "client": {
+      "title": "Tillgodo och återbetalningar",
+      "policyAutomatic": "Tillgodo används automatiskt på fakturor som uppfyller villkoren.",
+      "policyStaff": "Din leverantörs personal tillämpar ditt tillgodo på fakturor.",
+      "refundCredit": "Återbetalningstillgodo (förfaller aldrig)",
+      "neverExpires": "Förfaller aldrig",
+      "includesNeverExpires": "Inkluderar {{amount}} i tillgodo som aldrig förfaller",
+      "held": "{{amount}} spärrat, kan inte användas just nu",
+      "onHold": "Spärrat",
+      "none": "Inget tillgängligt tillgodo",
+      "repaymentDue": "Återbetalning att betala",
+      "amountDue": "Belopp att betala nu: {{amount}}",
+      "remaining": "{{amount}} återstår",
+      "remainingHeld": "{{amount}} återstår, spärrat",
+      "fromInvoice": "Från faktura",
+      "usedOnInvoice": "Använt på faktura",
+      "restoredFromInvoice": "Återfört från faktura",
+      "creditNote": "Kreditnota",
+      "invoiceHistory": "Återbetalningar och tillgodo för den här fakturan",
+      "historyFailed": "Det gick inte att läsa in tillgodohistoriken.",
+      "method": {
+        "card": "ursprungliga kortet",
+        "bankAccount": "ursprungliga bankkontot",
+        "original": "ursprungliga betalningssättet"
+      },
+      "event": {
+        "cashReturned": "Återbetalat till: {{method}}",
+        "repayment": "Ny betalning: återbetalat till {{method}}",
+        "cashInProgress": "Återbetalning pågår: {{method}}",
+        "cashNotCompleted": "Återbetalningen slutfördes inte: {{method}}",
+        "refundCreditIssued": "Återbetalningstillgodo utfärdat",
+        "creditIssued": "Tillgodo utfärdat",
+        "creditApplied": "Tillgodo använt",
+        "creditRestored": "Tillgodo återfört"
+      }
     }
   },
   "dashboard": {

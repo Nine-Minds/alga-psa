@@ -55,6 +55,14 @@ import {
   hasClientBillingReadPermission as hasBillingPermission,
 } from './clientBillingPermissions';
 import { getPermittedBillingProfileIds } from './clientBillingProfileAccess';
+import { restrictToInvoiceScope } from '@alga-psa/shared/billingClients/portalInvoiceScope';
+import { isPortalAlgaPayEnabled, resolveFlaggedPortalInvoiceScope } from '@alga-psa/billing/lib/portalInvoiceScope';
+import {
+  getScopedOrdinaryCredit,
+  listScopedClientCreditLedger,
+  listScopedClientCredits,
+  loadClientCreditScope,
+} from '@alga-psa/billing/lib/clientCreditView';
 import { selectJobArtifactFileId } from './jobArtifact';
 import {
   projectClientQuoteDetail,
@@ -200,13 +208,15 @@ async function validateClientInvoiceAccess(
     return permissionError('Unauthorized to access invoice data', 'client-portal:errors.access.invoiceData');
   }
 
-  const invoiceCheck = await tenantDb(trx, tenant).table('invoices')
+  const invoiceQuery = tenantDb(trx, tenant).table('invoices')
     .where({
       invoice_id: invoiceId,
       client_id: clientId,
     })
-    .whereNot('status', 'draft')
-    .first();
+    .whereNot('status', 'draft');
+  const scope = await resolveFlaggedPortalInvoiceScope(trx, tenant, user);
+  if (scope) restrictToInvoiceScope(invoiceQuery, scope, 'billing_profile_id');
+  const invoiceCheck = await invoiceQuery.first();
 
   if (!invoiceCheck) {
     return actionError('Invoice not found or access denied', 'client-portal:errors.billing.invoiceNotFound');
@@ -357,6 +367,15 @@ export const getClientCreditSummary = withAuth(async (user, { tenant }): Promise
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
+      if (await isPortalAlgaPayEnabled(tenant, user.user_id)) {
+        const scope = await loadClientCreditScope(trx, tenant, clientId,
+          await getPermittedBillingProfileIds(trx, tenant, user, clientId));
+        return {
+          available_credit: await getScopedOrdinaryCredit(trx, tenant, scope),
+          credits: await listScopedClientCredits(trx, tenant, scope, 50),
+        };
+      }
+
       const db = tenantDb(trx, tenant);
       const [availableCredit, credits] = await Promise.all([
         getAvailableCredit(trx, tenant, clientId),
@@ -439,6 +458,12 @@ export const getClientCreditHistory = withAuth(async (user, { tenant }): Promise
       const hasAccess = await hasBillingPermission(trx, user, tenant);
       if (!hasAccess) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
+      }
+
+      if (await isPortalAlgaPayEnabled(tenant, user.user_id)) {
+        const scope = await loadClientCreditScope(trx, tenant, clientId,
+          await getPermittedBillingProfileIds(trx, tenant, user, clientId));
+        return listScopedClientCreditLedger(trx, tenant, scope, 20);
       }
 
       const db = tenantDb(trx, tenant);

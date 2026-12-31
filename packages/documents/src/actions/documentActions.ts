@@ -77,6 +77,7 @@ import {
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { authorizeDocumentsForAction, loadAuthorizedDocumentById } from '@shared/lib/documentAccess';
 import { applyDocumentProductReadScope } from '@shared/lib/documentProductReadScope';
+import { isHiddenInvoiceDocument } from '@shared/lib/invoiceDocumentAuthorization';
 import { getContactAvatarUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { authorizeAssetAssociationWrite } from '../lib/assetAssociationAuthorization';
 
@@ -1680,6 +1681,10 @@ export const downloadDocument = withAuth(async (user, { tenant }, documentIdOrFi
           authorizeAndRedactDocuments(trx, tenant, user, [document as IDocument])
         );
         if (!authorizedDocument) {
+          // Another profile's invoice file answers like a document that does not exist.
+          if (await isHiddenInvoiceDocument(knex, tenant, user, document.document_id)) {
+            throw new Error('Document not found or has no associated file');
+          }
           return permissionError('Permission denied: Cannot read documents', 'documents:errors.permissions.read');
         }
 
