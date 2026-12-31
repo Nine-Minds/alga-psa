@@ -1609,7 +1609,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     // The emulator's normal refund creation path only produces success.
     const snapshot = {
       snapshot_id: 'confirmed_failure_snapshot', generated_at: new Date(host.clock.now().getTime() + 1).toISOString(),
-      high_water_cursor: 'failure_cursor', high_water_sequence: 9003, open_payment_requests: [], transactions: [],
+      high_water_cursor: 'failure_cursor', high_water_sequence: syntheticSequence, open_payment_requests: [], transactions: [],
       page_count: 1,
       reversals: [{
         kind: 'refund' as const, reversal_id: 'confirmed_failure_reversal', transaction_id: failure.transaction_id,
@@ -1666,7 +1666,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await independent.deliver(independentFailure, 'failed')).toMatchObject({ status: 'applied' });
     const independentReview = await deliverConflictingRefund(independent, independentFailure, 'transaction');
     const independentRow = failedRefundSnapshot(independent, independentFailure).snapshot.reversals[0];
-    const mixed = { ...snapshot, reversals: [...(successFirst ? [success, failed] : [failed, success]), independentRow] };
+    const mixed = { ...snapshot, high_water_sequence: syntheticSequence,
+      reversals: [...(successFirst ? [success, failed] : [failed, success]), independentRow] };
     const reconciliationTime = new Date(Math.max(detectedAt.getTime(), host.clock.now().getTime()));
     mixed.generated_at = new Date(reconciliationTime.getTime() + 1).toISOString();
     const reviews = () => db('algapay_reconciliation_discrepancies').where({
@@ -1701,6 +1702,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect.soft(await f.credits()).toEqual(retainedCredit);
 
     const later = { ...snapshot, snapshot_id: 'later_failure_snapshot',
+      high_water_sequence: mixed.high_water_sequence,
       generated_at: new Date(Date.parse(mixed.generated_at) + 1000).toISOString() };
     await apply(later);
     expect(await reviews()).toMatchObject([{ status: 'resolved' }]);
@@ -1776,6 +1778,120 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       { action: 'detected' }, { action: 'refund_identity_verified' },
       { action: 'detected' }, { action: 'refund_identity_verified' },
     ] }]);
+  }, 30_000);
+
+  it.each([
+    { recurrence: 'event', work: 'cash' },
+    { recurrence: 'event', work: 'credit' },
+    { recurrence: 'newer mixed snapshot', work: 'cash' },
+    { recurrence: 'newer mixed snapshot', work: 'credit' },
+  ] as const)('T019 preserves a reopened hold after $recurrence for $work', async ({ recurrence, work }) => {
+    const f = await adjustmentFixture(50000, 10000, 'split', true);
+    const failure = failedRefund(f);
+    await f.ack(failure);
+    expect(await f.deliver(failure, 'failed')).toMatchObject({ status: 'applied' });
+    await runAdjustmentCreditWorker(db, f.tenant);
+    const retainedCredit = await f.credits();
+    expect(retainedCredit.map(row => Number(row.remaining_amount))).toEqual([5000]);
+
+    const { snapshot, apply } = failedRefundSnapshot(f, failure);
+    const [failed] = snapshot.reversals;
+    const success = { ...failed, reversal_id: 'conflicting_success', allocation_id: 'conflicting_allocation', status: 'succeeded' };
+    const now = host.clock.now().getTime();
+    const mixed = { ...snapshot, snapshot_id: 'first_mixed', generated_at: new Date(now + 60_000).toISOString(),
+      reversals: [success, failed] };
+    const resolvedBy = {
+      ...snapshot, snapshot_id: 'first_resolution', generated_at: new Date(now + 61_000).toISOString(),
+      // The event may reach the inbox after a snapshot at its sequence has been applied.
+      high_water_sequence: snapshot.high_water_sequence + 1,
+    };
+    await apply(mixed, vi.fn());
+    await apply(resolvedBy);
+    const reviews = () => db('algapay_reconciliation_discrepancies').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: failure.transaction_id,
+      original_transaction_id: failure.original_transaction_id,
+    });
+    const [resolved] = await reviews();
+    expect(resolved).toMatchObject({ status: 'resolved' });
+    await apply(mixed, vi.fn());
+    expect(await reviews()).toEqual([resolved]);
+
+    const converted = work === 'credit' ? await convert(f) : null;
+    if (work === 'cash') expect(await retry(f)).toMatchObject({ kind: 'retry_accepted' });
+    const claim = converted ? await claimAdjustmentCreditWork(db, f.tenant) : undefined;
+    if (converted) {
+      expect(converted).toMatchObject({ kind: 'conversion_accepted' });
+      expect(claim).toBeDefined();
+    }
+
+    const renewed = {
+      ...mixed, snapshot_id: 'renewed_mixed', high_water_cursor: 'renewed_cursor',
+      high_water_sequence: resolvedBy.high_water_sequence + 1,
+      generated_at: work === 'cash' ? resolvedBy.generated_at : new Date(now + 62_000).toISOString(),
+      reversals: [failed, success],
+    };
+    if (recurrence === 'event') {
+      expect(await f.deliver({ ...failure, transaction_id: 'distinct_later_success' }))
+        .toMatchObject({ status: 'quarantined', discrepancyCode: 'refund_identity_conflict' });
+    } else {
+      await apply(renewed, vi.fn());
+    }
+    const [reopened] = await reviews();
+    expect.soft(reopened).toMatchObject({
+      discrepancy_id: resolved.discrepancy_id, status: 'open', resolved_at: null,
+      history: [...resolved.history, expect.objectContaining({ action: 'detected' })],
+    });
+
+    await apply(resolvedBy);
+    // A clock lead cannot make a snapshot that excludes the renewed evidence authoritative.
+    await apply({ ...resolvedBy, snapshot_id: 'new_clock_old_watermark',
+      high_water_sequence: snapshot.high_water_sequence, generated_at: new Date(now + 63_000).toISOString() });
+    if (recurrence !== 'event') await apply(renewed, vi.fn());
+    expect.soft(await reviews()).toEqual([reopened]);
+    for (const recover of [retry, convert, release]) {
+      expect.soft(await recover(f)).toMatchObject({ code: 'source_unavailable' });
+    }
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registerAlgaPayMoneyPostingHandlers(registry);
+    registerAlgaPayRefundHandlers(registry);
+    const restarted = makeMoneyEngine({ registry });
+    const blockedDispatch = await restarted.dispatchOutbox(f.tenant, f.connectionId);
+    if (work === 'cash') expect.soft(blockedDispatch).toMatchObject({ deferred: 1, succeeded: 0 });
+    expect.soft(refundRequests).toHaveLength(0);
+    if (claim && converted?.kind === 'conversion_accepted') {
+      expect.soft(await fulfillAdjustmentCreditWork(db, claim)).toBe('unowned');
+      await f.ledger.attempts().update({ attempt_id: converted.attemptId }, { lease_expires_at: new Date(0) });
+      expect.soft(await claimAdjustmentCreditWork(db, f.tenant)).toBeUndefined();
+    }
+    expect.soft(await f.payments()).toEqual([f.source]);
+    expect.soft(await f.effects()).toEqual([]);
+    expect.soft(await f.credits()).toEqual(retainedCredit);
+    await recordRecoveryEvidence(f, 'reopened snapshot hold', 'after stale replay and compensation checks', { recurrence, work });
+
+    const fresh = {
+      ...resolvedBy, snapshot_id: 'second_resolution', high_water_cursor: renewed.high_water_cursor,
+      high_water_sequence: renewed.high_water_sequence, generated_at: new Date(now + 64_000).toISOString(),
+    };
+    await apply(fresh);
+    const [recovered] = await reviews();
+    expect(recovered).toMatchObject({
+      discrepancy_id: resolved.discrepancy_id, status: 'resolved',
+      history: [...reopened.history, expect.objectContaining({ action: 'refund_identity_verified' })],
+    });
+    await apply(fresh);
+    if (recurrence !== 'event') await apply(renewed, vi.fn());
+    expect(await reviews()).toEqual([recovered]);
+    if (converted) {
+      await runAdjustmentCreditWorker(db, f.tenant);
+      expect((await f.credits()).map(row => Number(row.remaining_amount)).sort((a, b) => a - b)).toEqual([5000, 10000]);
+      expect(refundRequests).toHaveLength(0);
+    } else {
+      host.clock.advance(1_000);
+      expect(await restarted.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+      expect(refundRequests).toHaveLength(1);
+      expect(await f.payments()).toEqual([f.source]);
+    }
+    await recordRecoveryEvidence(f, 'reopened snapshot hold', 'after fresh matched failure and recovery', { recurrence, work });
   }, 30_000);
 
   async function dispatchCashRetry(f: AdjustmentFixture, original: Refund) {
