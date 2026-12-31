@@ -889,6 +889,58 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
     },
   );
 
+  it.each(['submission', 'receipt lookup'] as const)(
+    'keeps a definitive rejection when the dialog closes during the %s',
+    async phase => {
+      const fixture = await mount({ surface });
+      const { page, calls, acceptedSubmissions } = fixture;
+      const submissions = () => calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+      try {
+        const dialog = await open(page);
+        const button = (name: string) => dialog.getByRole('button', { name, exact: true });
+        await fillCustom(page, 'refund', 100);
+        await button('Preview adjustment').click();
+        await browserExpect(button('Confirm adjustment')).toBeEnabled();
+        fixture.restrictToCredit();
+
+        const heldAction = phase === 'submission' ? 'submit' : 'read';
+        const release = phase === 'submission' ? fixture.holdSubmit() : fixture.holdRead();
+        const receipt = page.waitForResponse(response => response.url().endsWith('/action/read'));
+        try {
+          await button('Confirm adjustment').click();
+          await expect.poll(() => calls.filter(call => call.action === heldAction).length).toBe(1);
+          await page.keyboard.press('Escape');
+          await browserExpect(dialog).toBeHidden();
+        } finally {
+          release();
+        }
+        expect(await (await receipt).json()).toEqual({ kind: 'rejected', code: 'permission_denied' });
+
+        const [refund] = submissions();
+        expect(refund).toMatchObject({ mode: 'refund', cash: 10000 });
+        expect(acceptedSubmissions).toHaveLength(0);
+        await expect.poll(() => page.evaluate(key => Object.keys(localStorage).some(
+          location => location.endsWith(`:${key}`) && localStorage.getItem(location) === `rejected:${key}`,
+        ), refund.submissionKey)).toBe(true);
+
+        await page.reload();
+        await open(page);
+        await browserExpect(dialog.getByRole('alert')).toContainText('Ask a billing administrator');
+        await button('Re-enter adjustment details').click();
+        await fillCustom(page, 'credit', 25);
+        await button('Preview adjustment').click();
+        await button('Confirm adjustment').click();
+        await browserExpect(dialog.getByRole('status')).toContainText('Issue account credit · USD 25.00');
+
+        const [, credit] = submissions();
+        expect(submissions()).toEqual([refund, credit]);
+        expect(credit).toMatchObject({ mode: 'credit', cash: 0, futureCredit: 2500 });
+        expect(credit.submissionKey).not.toBe(refund.submissionKey);
+        expect(acceptedSubmissions).toMatchObject([credit]);
+      } finally { await fixture.close(); }
+    },
+  );
+
   it('keeps the refund key after a stale quote is reconfirmed and the retry times out', async () => {
     const fixture = await mount({ surface, behavior: ['stale', 'timeout'] });
     const { page, calls, acceptedSubmissions } = fixture;

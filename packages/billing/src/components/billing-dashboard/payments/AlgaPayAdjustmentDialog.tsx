@@ -19,8 +19,7 @@ import {
 } from './algaPayAdjustmentAdmission';
 import { useAdjustmentReceipts, type AdjustmentReceipts } from './algaPayAdjustmentReceipts';
 import {
-  activeAdjustment, adjustmentSlot, recordRejectedAdjustment, retireRejectedAdjustment, saveActiveAdjustment,
-  startAdjustmentAttempt, submissionDraftLocation,
+  activeAdjustment, adjustmentSlot, retireRejectedAdjustment, saveActiveAdjustment, submissionDraftLocation,
 } from './algaPayAdjustmentLocators';
 import { formatAlgaPayTimestamp, resolveAlgaPayActionError } from './algaPayFormatting';
 
@@ -409,19 +408,12 @@ function AdjustmentAllocation({
         || !matchesActiveRoute(active) || (active.mode && active.mode !== payload.mode)
         || getRetry(key)?.payload.mode !== payload.mode
         || submissionIssue(payload)) return;
-      // Only a fresh key or a previously settled rejection can be classified
-      // as rejected. A retry of an uncertain request could find a late acceptance.
-      const canRecordRejection = !retry || active.rejected;
-      let attempt: ReturnType<typeof startAdjustmentAttempt>;
-      try {
-        attempt = startAdjustmentAttempt(active);
-      } catch {
-        setMessage(t(`${namespace}.storageUnavailable`));
+      const outcome = await receipts.submit(payload, active, retry, matchesSettlement, onAccepted(key));
+      if (outcome.kind === 'superseded') return;
+      if (outcome.kind === 'storageUnavailable') {
+        if (!signal.aborted) setMessage(t(`${namespace}.storageUnavailable`));
         return;
       }
-      if (!attempt) return;
-      const outcome = await receipts.submit(payload, matchesSettlement, onAccepted(key));
-      if (outcome.kind === 'superseded') return;
       if (outcome.kind === 'rejected' && getActionErrorMessageKey(outcome.result) === `msp/billing:${namespace}.disabled`) {
         admission.close();
         // The store can finish the scoped lookup even if the dialog is dismissed.
@@ -443,7 +435,6 @@ function AdjustmentAllocation({
       }
       const error = resolveAlgaPayActionError(outcome.result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`));
       if (outcome.kind === 'stale') {
-        if (canRecordRejection) recordRejectedAdjustment(attempt);
         await refreshRecovery(payload, error);
         return;
       }
@@ -451,12 +442,6 @@ function AdjustmentAllocation({
       if (errorKey === 'msp/billing:payments.adjustments.submissionConflict') conflicted.current = true;
       const result = await checkReceipt(key, false, outcome.recovery);
       if (result === 'authorized' || signal.aborted) return;
-      if (canRecordRejection && result === 'denied' && !receipts.idFor(key) && errorKey
-        && !['submissionFailed', 'submissionConflict', 'sourceUnavailable'].some(code => errorKey.endsWith(`.${code}`))) {
-        recordRejectedAdjustment(attempt);
-      }
-      // Revalidate the saved payload against current discovery without retiring
-      // its locator. A delayed acceptance can still be recovered under this key.
       await admission.refresh(signal);
       if (!signal.aborted) setMessage(error);
     } finally {

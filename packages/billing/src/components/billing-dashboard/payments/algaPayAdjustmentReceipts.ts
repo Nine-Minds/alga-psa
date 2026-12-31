@@ -1,8 +1,11 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { readAlgaPayAdjustmentAction, submitAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
-import { retireCompletedAdjustment } from './algaPayAdjustmentLocators';
+import {
+  recordRejectedAdjustment, retireCompletedAdjustment, startAdjustmentAttempt, type activeAdjustment,
+} from './algaPayAdjustmentLocators';
 import type { AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
 
 type ReceiptRead =
@@ -16,7 +19,7 @@ function sameSettlement(left: AdjustmentReceipt['source'], right: AdjustmentRece
     && left.billingProfileId === right.billingProfileId;
 }
 
-/** One memory-only receipt store for an invoice entry or a Collections payment row. */
+/** Owns submissions and in-memory receipts for an invoice entry or a Collections payment row. */
 export function createAdjustmentReceipts(invoiceId: string, transactionReference?: string) {
   const listeners = new Set<() => void>();
   const ids = new Map<string, string>();
@@ -168,14 +171,27 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
     },
     async submit(
       payload: Parameters<typeof submitAlgaPayAdjustmentAction>[0],
+      locator: NonNullable<ReturnType<typeof activeAdjustment>>,
+      retry: boolean,
       matches: (receipt: AdjustmentReceipt) => boolean,
       onAccepted: () => void,
     ) {
       const submissionScope = scope;
       const inScope = () => active && submissionScope === scope;
-      if (!inScope()) return { kind: 'superseded' } as const;
-
       const key = payload.submissionKey;
+      if (!inScope() || locator.key !== key) return { kind: 'superseded' } as const;
+
+      // An uncertain request may already have been accepted. A rejection of a
+      // later retry cannot make that original request safe to replace.
+      const canRecordRejection = !retry || locator.rejected;
+      let attempt: ReturnType<typeof startAdjustmentAttempt>;
+      try {
+        attempt = startAdjustmentAttempt(locator);
+      } catch {
+        return { kind: 'storageUnavailable' } as const;
+      }
+      if (!attempt) return { kind: 'superseded' } as const;
+
       watchAcceptance(key, matches, onAccepted);
       let result: Awaited<ReturnType<typeof submitAlgaPayAdjustmentAction>>;
       try {
@@ -193,10 +209,23 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
         return { kind: 'reserved', result, recovery: read(key, matches) } as const;
       }
 
-      if ('messageKey' in result && result.messageKey === 'msp/billing:payments.adjustments.staleQuote') {
+      const errorKey = getActionErrorMessageKey(result);
+      if (errorKey === 'msp/billing:payments.adjustments.staleQuote') {
+        if (canRecordRejection) recordRejectedAdjustment(attempt);
         return { kind: 'stale', result } as const;
       }
-      return { kind: 'rejected', result, recovery: read(key, matches) } as const;
+
+      // The store can finish recovery after the dialog closes. A denied read
+      // alone is ambiguous, so keep the key active for uncertain outcomes.
+      const recovery = read(key, matches).then(receipt => {
+        if (inScope() && canRecordRejection && receipt.kind === 'denied' && !ids.has(key) && errorKey
+          && !['disabled', 'submissionFailed', 'submissionConflict', 'sourceUnavailable']
+            .some(code => errorKey.endsWith(`.${code}`))) {
+          recordRejectedAdjustment(attempt);
+        }
+        return receipt;
+      });
+      return { kind: 'rejected', result, recovery } as const;
     },
   };
 }
