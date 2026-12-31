@@ -110,10 +110,6 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
 /** The name an admin knows an uncarried billing column by. The database suite fails when a column has none. */
 export const BILLING_DETAIL_OF: Readonly<Record<string, BillingDetail>> = {
   refund_origin_leg_id: 'refund_origin',
-  // Tax provider columns, empty until a provider can be chosen. Carry them before that.
-  tax_provider: 'tax_provider',
-  tax_provider_override: 'tax_provider',
-  provider_tax_code: 'tax_provider',
 };
 
 /** Columns of a carried billing record that have no AMP field, are not left behind on purpose and are not an acceptable detail. */

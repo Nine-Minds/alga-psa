@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { generateUUID } from '@alga-psa/core';
 import type { ConversationComposerModeProps } from '@alga-psa/tickets/components/ticket/conversation/composerTypes';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -151,7 +152,9 @@ function DestinationMode({
         value={question} onChange={(event) => setQuestion(event.target.value)} disabled={pending || retry} rows={3}
         maxLength={4096} required />
       {tooLong && (
-        <p role="alert" className="text-sm text-destructive">{t('navigator.askAi.tooLong')}</p>
+        <Alert variant="destructive">
+          <AlertDescription>{t('navigator.askAi.tooLong')}</AlertDescription>
+        </Alert>
       )}
       <p role="status" className="text-sm text-muted-foreground">
         {pending ? t('navigator.askAi.pending') : status && t(`navigator.askAi.${status}`)}

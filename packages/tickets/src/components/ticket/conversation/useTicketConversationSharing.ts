@@ -147,6 +147,12 @@ export function useTicketConversationSharing({
     } : undefined;
 
   const close = useCallback(() => setSource(null), []);
+  const onPrepared = (conversationId: string | null, navigate = true) => {
+    if (currentTicket.current !== ticketId || readScope.current?.sharing !== sharing) return;
+    setPreparedVersion((value) => value + 1);
+    if (conversationId === null) invalidateDraft();
+    if (navigate) select(conversationId);
+  };
   return {
     view: readDetails && {
       ticketId, hasNamedConversations, readDetails, select, destinations,
@@ -159,11 +165,10 @@ export function useTicketConversationSharing({
       onClose: close,
       onPrepared: (conversationId: string | null) => {
         close();
-        setPreparedVersion((value) => value + 1);
-        if (conversationId === null) invalidateDraft();
-        select(conversationId);
+        onPrepared(conversationId);
       },
     } : null,
+    onPrepared,
     prefill,
     preparedVersion,
     consumption: activeConsumption,

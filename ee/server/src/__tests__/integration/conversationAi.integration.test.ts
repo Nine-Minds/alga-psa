@@ -25,7 +25,10 @@ import { createTestDbConnection } from '../../../../../server/test-utils/dbConfi
 import { runConversationAi } from '../../lib/conversationAi/run';
 import type { ConversationAiGenerate } from '../../lib/conversationAi/provider';
 import { synthesizeConversation, type SynthesizeConversationInput } from '../../lib/conversationAi/synthesize';
-import { getAskAiComposerSources, submitAskAiComposerQuestion } from '../../lib/conversationAi/actions';
+import {
+  canSynthesizeTicketConversation, getAskAiComposerSources, submitAskAiComposerQuestion,
+  submitTicketConversationSynthesis,
+} from '../../lib/conversationAi/actions';
 import { viewTicketConversation } from '@alga-psa/tickets/lib/conversations/conversationView';
 import { readTicketConversationActivity } from '@alga-psa/tickets/lib/conversations/ticketConversationActivity';
 import type { ConversationAiOutput } from '../../lib/conversationAi/context';
@@ -629,6 +632,60 @@ describe('T028 Ask AI', () => {
         operationId: randomUUID(), question: REQUEST, sourceConversationIds: [sharedId],
       })).toEqual({ status: 'unavailable' });
     });
+    await expectNoPublication();
+  });
+
+  it.each(['flag off', 'kill switch', 'below Pro', 'AI disabled', 'provider unavailable', 'read only'])(
+    'T028 hides synthesis and rejects new runs with %s', async (condition) => {
+      await enableComposer();
+      const { ticketId, sharedId, privateId, staff } = fixture;
+      if (condition === 'flag off') vi.stubEnv('FEATURE_FLAG_TENANTS__TICKET_CONVERSATIONS', '');
+      if (condition === 'kill switch') vi.stubEnv('FORCE_CAPABILITIES', 'ticket-conversations:off');
+      if (condition === 'below Pro') await scoped('tenants').update({ plan: 'essentials' });
+      if (condition === 'AI disabled') await scoped('tenant_settings').update({ settings: '{}' });
+      if (condition === 'provider unavailable') vi.stubEnv('DEBUG', 'true');
+      if (condition === 'read only') {
+        await scoped('role_permissions').whereIn('permission_id',
+          scoped('permissions').where({ resource: 'ticket', action: 'update' }).select('permission_id'),
+        ).delete();
+      }
+      expect(await canSynthesizeTicketConversation(ticketId, sharedId)).toBe(false);
+      expect(await submitTicketConversationSynthesis(ticketId, {
+        sourceConversationId: sharedId, output: named(privateId), expectedDraftRevision: 0,
+      })).toEqual({ status: 'unavailable' });
+      expect(await readDrafts()).toEqual([]);
+      expect(complete).not.toHaveBeenCalled();
+      if (condition === 'flag off') expect(await readTicketConversation(app, staff, owner(), sharedId)).not.toBeNull();
+    },
+  );
+
+  it('T028 admits authenticated synthesis and prepares only a private destination draft', async () => {
+    await enableComposer();
+    const create = localProvider();
+    const { ticketId, sharedId, privateId, staff, tenant } = fixture;
+    const request = { sourceConversationId: sharedId, output: named(privateId), expectedDraftRevision: 0 };
+    expect(await canSynthesizeTicketConversation(ticketId, sharedId)).toBe(true);
+    expect(await canSynthesizeTicketConversation(ticketId, randomUUID())).toBe(false);
+    await runWithApiKeyUser({ user_id: staff.userId, tenant } as IUserWithRoles, async () => {
+      expect(await canSynthesizeTicketConversation(ticketId, sharedId)).toBe(false);
+      expect(await submitTicketConversationSynthesis(ticketId, request)).toEqual({ status: 'unavailable' });
+    });
+    expect(await submitTicketConversationSynthesis(ticketId, { ...request, confirmedReplacementRevision: 1 }))
+      .toEqual({ status: 'refused' });
+    expect(await submitTicketConversationSynthesis(ticketId, { ...request, output: { kind: 'ticket_stream' } }))
+      .toEqual({ status: 'refused' });
+    expect(await submitTicketConversationSynthesis(ticketId, request)).toMatchObject({ status: 'succeeded', draftRevision: 1 });
+    expect(await readDrafts()).toMatchObject([{ author_id: staff.userId, conversation_id: privateId, content: ANSWER }]);
+    expect(create).toHaveBeenCalledTimes(1);
+    await expectNoPublication();
+
+    expect(await canSynthesizeTicketConversation(ticketId, null)).toBe(true);
+    expect(await submitTicketConversationSynthesis(ticketId, {
+      sourceConversationId: null, output: { kind: 'ticket_stream' }, expectedDraftRevision: 0,
+    })).toMatchObject({ status: 'succeeded', draftRevision: 1 });
+    expect(await readDrafts()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ conversation_id: null, author_id: staff.userId, content: ANSWER }),
+    ]));
     await expectNoPublication();
   });
 
