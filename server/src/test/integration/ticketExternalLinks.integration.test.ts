@@ -556,6 +556,20 @@ describe('ticket external system links', () => {
     expect(systems.some((system) => system.key === key)).toBe(false);
   });
 
+  it('link events carry the address a custom system gives the link', async () => {
+    const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
+    expectActionSuccess(
+      await upsertTenantExternalSystem({ key, label: 'Vendor Portal', url_template: 'https://vendor.example/{external_id}' }),
+    );
+    const ticketId = await insertTicket(db, fixture);
+    const link = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, system: key, external_id: 'CASE-1' }));
+    expectActionSuccess(await removeExternalLink(link.link_id));
+    expect(publishWorkflowEventMock.mock.calls.map(([event]: any[]) => [event.eventType, event.payload.url])).toEqual([
+      ['TICKET_EXTERNAL_LINK_ADDED', 'https://vendor.example/CASE-1'],
+      ['TICKET_EXTERNAL_LINK_REMOVED', 'https://vendor.example/CASE-1'],
+    ]);
+  });
+
   it('T306: deleting a ticket cascades its external links', async () => {
     const ticketId = await insertTicket(db, fixture);
     // Insert the link directly: the FK cascade is what is under test, and going

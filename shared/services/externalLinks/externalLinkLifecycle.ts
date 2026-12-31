@@ -1,8 +1,9 @@
 import type { Knex } from 'knex';
-import { registerAfterCommit } from '@alga-psa/db';
+import { getConnection, registerAfterCommit } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
   TICKET_LINK_ENTITY_TYPES,
+  isCustomExternalSystemKey,
   resolveExternalSystem,
   type ExternalEntityLinkEntityType,
   type IExternalEntityLink,
@@ -144,18 +145,30 @@ export async function publishExternalLinkChange(
     ? { workflowRunId: actor.runId, workflowLineage: [...actor.lineage, actor.workflowId] }
     : undefined;
   try {
+    const systems = await loadLinkEventSystems(tenant, row);
     if (isTicketLinkType(row.entity_type)) {
       const eventType = `TICKET_EXTERNAL_LINK_${change}` as const;
-      await publishWorkflowEvent({ eventType, payload: buildTicketExternalLinkPayload(eventType, row, userId, provenance), ctx });
+      await publishWorkflowEvent({ eventType, payload: buildTicketExternalLinkPayload(eventType, row, systems, userId, provenance), ctx });
     } else if (row.entity_type === 'project') {
       const eventType = `PROJECT_EXTERNAL_LINK_${change}` as const;
-      await publishWorkflowEvent({ eventType, payload: buildProjectExternalLinkPayload(eventType, row, userId, provenance), ctx });
+      await publishWorkflowEvent({ eventType, payload: buildProjectExternalLinkPayload(eventType, row, systems, userId, provenance), ctx });
     } else {
       const eventType = `PROJECT_TASK_EXTERNAL_LINK_${change}` as const;
-      await publishWorkflowEvent({ eventType, payload: buildProjectTaskExternalLinkPayload(eventType, row, userId, provenance), ctx });
+      await publishWorkflowEvent({ eventType, payload: buildProjectTaskExternalLinkPayload(eventType, row, systems, userId, provenance), ctx });
     }
   } catch (error) {
     console.error('[externalLinks] failed to publish event', { change, linkId: row.link_id, entityType: row.entity_type, error });
+  }
+}
+
+/** Only a custom system's address pattern lives in the database. A failed read costs the event its address, not its delivery. */
+async function loadLinkEventSystems(tenant: string, row: IExternalEntityLink): Promise<ITenantExternalSystem[]> {
+  if (!isCustomExternalSystemKey(row.system)) return [];
+  try {
+    return await loadTenantExternalSystems(await getConnection(tenant), tenant);
+  } catch (error) {
+    console.error('[externalLinks] failed to load external systems for event', { linkId: row.link_id, system: row.system, error });
+    return [];
   }
 }
 

@@ -60,7 +60,7 @@ function required<T>(value: T | null | undefined, what: string): T {
 const LINK_EVENTS = 'shared/services/externalLinks/externalLinkLifecycle.ts#publishExternalLinkChange';
 const ticketLink = (change: ExternalLinkChange) => {
   const build = (provenance?: { workflowRunId: string; workflowLineage: string[] }) => () =>
-    buildTicketExternalLinkPayload(`TICKET_EXTERNAL_LINK_${change}`, ticketExternalLink, IDS.user, provenance);
+    buildTicketExternalLinkPayload(`TICKET_EXTERNAL_LINK_${change}`, ticketExternalLink, [], IDS.user, provenance);
   return {
     status: 'covered' as const,
     cases: [

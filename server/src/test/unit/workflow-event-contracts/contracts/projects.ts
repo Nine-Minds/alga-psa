@@ -53,14 +53,14 @@ type ProjectEventType =
 const projectLink = (change: ExternalLinkChange) => ({
   status: 'covered' as const,
   cases: [
-    { site: LINK_EVENTS, build: () => buildProjectExternalLinkPayload(`PROJECT_EXTERNAL_LINK_${change}`, projectExternalLink, IDS.user) },
+    { site: LINK_EVENTS, build: () => buildProjectExternalLinkPayload(`PROJECT_EXTERNAL_LINK_${change}`, projectExternalLink, [], IDS.user) },
   ] as [EmitterCase],
 });
 const taskLink = (change: ExternalLinkChange) => ({
   status: 'covered' as const,
   cases: [
-    { site: LINK_EVENTS, build: () => buildProjectTaskExternalLinkPayload(`PROJECT_TASK_EXTERNAL_LINK_${change}`, taskExternalLink, IDS.user) },
-    { site: LINK_EVENTS, build: () => buildProjectTaskExternalLinkPayload(`PROJECT_TASK_EXTERNAL_LINK_${change}`, taskCommentExternalLink, null) },
+    { site: LINK_EVENTS, build: () => buildProjectTaskExternalLinkPayload(`PROJECT_TASK_EXTERNAL_LINK_${change}`, taskExternalLink, [], IDS.user) },
+    { site: LINK_EVENTS, build: () => buildProjectTaskExternalLinkPayload(`PROJECT_TASK_EXTERNAL_LINK_${change}`, taskCommentExternalLink, [], null) },
   ] as [EmitterCase, ...EmitterCase[]],
 });
 

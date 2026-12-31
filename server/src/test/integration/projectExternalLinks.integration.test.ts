@@ -46,7 +46,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 
 import { registerBuiltinRuleResolver, unregisterBuiltinRuleResolver } from '@alga-psa/authorization/kernel/builtinRuleResolvers';
-import { BaseService, runWithTenant, withTransaction } from '@alga-psa/db';
+import { BaseService, getConnection, runWithTenant, withTransaction } from '@alga-psa/db';
 import { deleteProjectTasks } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import {
   addProjectExternalLink,
@@ -176,6 +176,24 @@ describe('project and task external links', () => {
       linkId: added.link_id, projectId: world.projectId, realm: SITE, url: href, externalStatus: 'Done', externalUpdatedAt: '2026-12-31T08:00:00.000Z',
     });
     expect(events[1].ctx.actor).toEqual({ actorType: 'USER', actorUserId: world.alice });
+  });
+
+  it('announces the address a custom system gives a link, as the link itself shows it', async () => {
+    await db('tenant_external_systems').insert({
+      tenant: world.tenant, key: 'custom:acme', label: 'Acme', url_template: 'https://acme.example/i/{external_id}',
+    });
+    const link = ok(await addTaskExternalLink({ task_id: taskId, system: 'custom:acme', external_id: '77' }));
+    expect(link.display.href).toBe('https://acme.example/i/77');
+    ok(await updateProjectExternalLink(link.link_id, { external_status: 'Done' }));
+    ok(await removeProjectExternalLink(link.link_id));
+    expect(events.map((event) => [event.eventType, event.payload.url])).toEqual(
+      ['ADDED', 'UPDATED', 'REMOVED'].map((change) => [`PROJECT_TASK_EXTERNAL_LINK_${change}`, link.display.href]),
+    );
+
+    // An address that cannot be read is left out; the change is still announced.
+    vi.mocked(getConnection).mockRejectedValueOnce(new Error('Off with their heads'));
+    ok(await addTaskExternalLink({ task_id: taskId, system: 'custom:acme', external_id: '78' }));
+    expect(events.at(-1)).toMatchObject({ eventType: 'PROJECT_TASK_EXTERNAL_LINK_ADDED', payload: { externalId: '78', url: null } });
   });
 
   it('keeps the rules of links and answers with a code', async () => {

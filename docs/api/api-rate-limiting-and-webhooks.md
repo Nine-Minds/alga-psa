@@ -190,8 +190,8 @@ for tickets, projects and project tasks:
 ```
 
 - `entity_type` is `ticket`, `comment`, `project`, `project_task` or `project_task_comment`, and `entity_id` is that record.
-- `url` is the stored address, or the one the system's URL pattern gives. It is `null` when there is neither. For a
-  custom system it is always the stored address.
+- `url` is the stored address, or the one the system's URL pattern gives, custom systems included. It is `null` when
+  there is neither.
 - On `.removed`, `external_link` describes the link as it was.
 - Deleting a ticket, a project or a task removes its links without a `.removed` event. A project task that is deleted sends
   `project.task.deleted`.
