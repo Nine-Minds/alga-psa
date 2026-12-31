@@ -1,6 +1,7 @@
 import { tenantDb } from '@alga-psa/db';
 import { getConnection } from '@/lib/db/db';
 import type { WebhookRecord } from '@/lib/webhooks/webhookModel';
+import { clientHost } from '../oauth/clients';
 
 export interface McpSubscriptionOwnerNames {
   ownerName: string | null;
@@ -12,14 +13,6 @@ type OwnedRow = Pick<WebhookRecord, 'webhookId' | 'ownerKind' | 'ownerUserId' | 
 
 const uniqueIds = (values: Array<string | null | undefined>): string[] =>
   [...new Set(values.filter((value): value is string => Boolean(value)))];
-
-function hostOf(clientId: string): string {
-  try {
-    return new URL(clientId).host;
-  } catch {
-    return clientId;
-  }
-}
 
 /** Display names per webhook id, for people who look at subscriptions. Rows of the tenant itself are left out. */
 export async function describeMcpSubscriptionOwners(
@@ -58,7 +51,7 @@ export async function describeMcpSubscriptionOwners(
   const agentNames = new Map<string, string>(agents.map((row: any) => [row.agent_id, row.name]));
   const connectionNames = new Map<string, string | null>([
     ...keys.map((row: any) => [row.api_key_id, row.description] as const),
-    ...grants.map((row: any) => [row.grant_id, clientNames.get(row.client_id) || hostOf(row.client_id)] as const),
+    ...grants.map((row: any) => [row.grant_id, clientNames.get(row.client_id) || clientHost(row.client_id)] as const),
   ]);
 
   return Object.fromEntries(owned.map((row) => {

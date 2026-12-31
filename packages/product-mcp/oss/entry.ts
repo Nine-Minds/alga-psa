@@ -149,6 +149,25 @@ export async function revokeGrant(_params: { tenant: string; userId: string; gra
   return 0;
 }
 
+export interface TenantMcpConnection {
+  grantId: string;
+  ownerUserId: string;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  ownerInactive: boolean;
+  clientId: string;
+  clientName: string | null;
+  clientHost: string;
+  connectedAt: string;
+  lastActiveAt: string | null;
+}
+export async function listTenantConnections(_tenant: string): Promise<TenantMcpConnection[]> {
+  return [];
+}
+export async function adminRevokeGrant(_params: { tenant: string; grantId: string; actorUserId: string }): Promise<boolean> {
+  return false;
+}
+
 /** CE has no MCP connections, so no owner may receive events. */
 export async function checkMcpEventOwnerAccess(
   _request: unknown,
