@@ -126,9 +126,9 @@ export function createAvataxTaxProvider(client: AvataxClient, companyCode: strin
     calculate: (input) => classified(true, async () => toCalculation(input, await saveDraft(input), true)),
 
     commit: ({ documentCode }) => classified(true, async () => {
-      const documents = await live(documentCode);
-      if (documents.some(({ transaction }) => transaction.status === 'Committed')) return;
-      await client.commit(companyCode, documentCode, documents[0].type);
+      // A committed return must not hide an uncommitted sales draft under the same code.
+      const draft = (await live(documentCode)).find(({ transaction }) => transaction.status !== 'Committed');
+      if (draft) await client.commit(companyCode, documentCode, draft.type);
     }),
 
     reopen: ({ documentCode }) => classified(true, async () => {
