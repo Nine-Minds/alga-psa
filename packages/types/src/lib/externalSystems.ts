@@ -76,13 +76,27 @@ export function isValidExternalUrl(value: unknown): boolean {
   return typeof value === 'string' && safeExternalUrl(value) !== null;
 }
 
+/** Without an entity type a link is an item link (ticket, task or comment level). */
+type LinkLevel = Partial<Pick<IExternalEntityLink, 'entity_type'>>;
+
+/** The addresses of a link's level, the rendered one first. A project is not an item, so neither borrows the other's. */
+function urlTemplatesFor(definition: ExternalSystemDefinition | null, link: LinkLevel): {
+  rendered: string | undefined;
+  recognised: string[];
+} {
+  const isProject = link.entity_type === 'project';
+  const rendered = isProject ? definition?.projectUrlTemplate : definition?.urlTemplate;
+  const alternates = isProject ? [] : definition?.alternateUrlTemplates ?? [];
+  return { rendered, recognised: [...(rendered ? [rendered] : []), ...alternates] };
+}
+
 export function renderExternalLinkUrl(
   definition: ExternalSystemDefinition | null,
-  link: Pick<IExternalEntityLink, 'external_id' | 'realm' | 'url'>,
+  link: Pick<IExternalEntityLink, 'external_id' | 'realm' | 'url'> & LinkLevel,
 ): string | null {
   const explicit = safeExternalUrl(link.url);
   if (explicit) return explicit;
-  const template = definition?.urlTemplate;
+  const template = urlTemplatesFor(definition, link).rendered;
   if (!template) return null;
   const realm = link.realm?.trim();
   if (template.includes('{realm}') && !realm) return null;
@@ -98,12 +112,12 @@ export function renderExternalLinkUrl(
  */
 export function externalRealmFromUrl(
   definition: ExternalSystemDefinition | null,
-  link: Pick<IExternalEntityLink, 'external_id' | 'url'>,
+  link: Pick<IExternalEntityLink, 'external_id' | 'url'> & LinkLevel,
 ): string | null {
   const externalId = link.external_id.trim();
   const address = comparableAddress(safeExternalUrl(link.url));
-  if (!definition?.urlTemplate || !externalId || !address) return null;
-  for (const template of [definition.urlTemplate, ...(definition.alternateUrlTemplates ?? [])]) {
+  if (!definition || !externalId || !address) return null;
+  for (const template of urlTemplatesFor(definition, link).recognised) {
     const realm = realmPattern(template, externalId)?.exec(address)?.[1].trim();
     if (!realm) continue;
     const segments = realm.split('/');
@@ -120,7 +134,7 @@ export function externalRealmFromUrl(
  */
 export function externalLinkSite(
   definition: ExternalSystemDefinition | null,
-  link: Pick<IExternalEntityLink, 'external_id' | 'realm' | 'url'>,
+  link: Pick<IExternalEntityLink, 'external_id' | 'realm' | 'url'> & LinkLevel,
 ): string | null {
   return link.realm?.trim() || externalRealmFromUrl(definition, link);
 }
@@ -128,14 +142,19 @@ export function externalLinkSite(
 /** Lowercase and alphanumeric, so URL parsing leaves them as they are even in the host. */
 const REALM_TOKEN = 'x0realm0x';
 const EXTERNAL_ID_TOKEN = 'x0externalid0x';
+const ANY_SEGMENT_TOKEN = 'x0any0x';
 
 function realmPattern(template: string, externalId: string): RegExp | null {
   const address = comparableAddress(
-    template.replaceAll('{realm}', REALM_TOKEN).replaceAll('{external_id}', EXTERNAL_ID_TOKEN),
+    template
+      .replaceAll('{realm}', REALM_TOKEN)
+      .replaceAll('{external_id}', EXTERNAL_ID_TOKEN)
+      .replaceAll('{any}', ANY_SEGMENT_TOKEN),
   );
   if (!address?.includes(REALM_TOKEN) || !address.includes(EXTERNAL_ID_TOKEN)) return null;
   const [before, ...after] = address.split(REALM_TOKEN);
-  const literal = (text: string) => escapeRegExp(text.replaceAll(EXTERNAL_ID_TOKEN, () => externalId));
+  const literal = (text: string) =>
+    escapeRegExp(text.replaceAll(EXTERNAL_ID_TOKEN, () => externalId)).replaceAll(ANY_SEGMENT_TOKEN, '[^/]+');
   // A realm may span segments (`owner/repo`) only where it fills whole ones, not inside `{realm}.slack.com`.
   const fillsSegments = before.endsWith('/') && (after[0] === '' || after[0].startsWith('/'));
   return new RegExp(`^${literal(before)}(${fillsSegments ? '.+' : '[^/]+'})${after.map(literal).join('\\1')}$`);
