@@ -667,7 +667,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                             <div className="md:text-right">
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.pricing.sellingPrice', { defaultValue: 'Selling price' })}</span>
                               <span className="block tabular-nums text-[rgb(var(--color-text-800))]">{money(component.default_rate)} {t('kits.pricing.each', { defaultValue: 'each' })}</span>
-                              <span className="block text-xs text-[rgb(var(--color-text-500))]">{money(component.extended_price)} {t('kits.pricing.extended', { defaultValue: 'extended' })}</span>
+                              <span className="block tabular-nums text-xs text-[rgb(var(--color-text-500))]">{money(component.extended_price)} {t('kits.pricing.extended', { defaultValue: 'extended' })}</span>
                             </div>
                             <div className="col-span-2 text-right md:col-span-1">
                               <Button id={`remove-component-${component.component_service_id}`} variant="ghost" size="sm" onClick={() => setPendingRemove(component)}>

@@ -309,36 +309,31 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
               </div>
             </div>
           </div>
-          <div className="space-y-fact rounded border border-[rgb(var(--color-border-200))] p-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-block gap-y-fact rounded border border-[rgb(var(--color-border-200))] p-2 text-[11px]">
             {pairReplayLines(actualInvoice.lines, period.lines).map(
-              ({ key, service_name, actual, simulated, delta }) => {
-              return (
-                <div
-                  key={key}
-                  className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-block text-[11px]"
-                >
+              ({ key, service_name, actual, simulated, delta }) => (
+                <React.Fragment key={key}>
                   <span className="truncate text-[rgb(var(--color-text-700))]">
                     {service_name}
                   </span>
-                  <span className="tabular-nums text-[rgb(var(--color-text-500))]">
+                  <span className="text-right tabular-nums text-[rgb(var(--color-text-500))]">
                     {money(actual)}{" "}
                     {t("contractSimulator.replay.issued", {
                       defaultValue: "issued",
                     })}
                   </span>
-                  <span className="tabular-nums text-[rgb(var(--color-text-500))]">
+                  <span className="text-right tabular-nums text-[rgb(var(--color-text-500))]">
                     {money(simulated)}{" "}
                     {t("contractSimulator.replay.projected", {
                       defaultValue: "simulated",
                     })}
                   </span>
-                  <span className="tabular-nums text-[rgb(var(--color-primary-600))]">
+                  <span className="text-right tabular-nums text-[rgb(var(--color-primary-600))]">
                     {delta >= 0 ? "+" : "−"}
                     {money(Math.abs(delta))}
                   </span>
-                </div>
-              );
-              },
+                </React.Fragment>
+              ),
             )}
           </div>
           {template && (
