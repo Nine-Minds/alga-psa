@@ -15,6 +15,8 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import {
@@ -731,11 +733,11 @@ export default function ContractItemMarketplacePanel({
             <Label htmlFor={`contract-binding-start-${idScope}`}>
               {t('marketplaceBinding.quantitySection.effectiveStart', { defaultValue: 'Effective start' })}
             </Label>
-            <Input
+            <DatePicker
               id={`contract-binding-start-${idScope}`}
-              type="date"
-              value={bindingEffectiveStart}
-              onChange={(e) => setBindingEffectiveStart(e.target.value)}
+              clearable
+              value={dateFromString(bindingEffectiveStart)}
+              onChange={(date) => setBindingEffectiveStart(dateToString(date))}
               disabled={disabled || busy}
             />
           </div>
@@ -746,11 +748,11 @@ export default function ContractItemMarketplacePanel({
                 defaultValue: 'Effective end (optional)',
               })}
             </Label>
-            <Input
+            <DatePicker
               id={`contract-binding-end-${idScope}`}
-              type="date"
-              value={bindingEffectiveEnd}
-              onChange={(e) => setBindingEffectiveEnd(e.target.value)}
+              clearable
+              value={dateFromString(bindingEffectiveEnd)}
+              onChange={(date) => setBindingEffectiveEnd(dateToString(date))}
               disabled={disabled || busy}
             />
           </div>
@@ -992,12 +994,13 @@ export default function ContractItemMarketplacePanel({
                   defaultValue: 'First eligible period start',
                 })}
               </Label>
-              <Input
+              <DatePicker
                 id={`contract-preview-start-${idScope}`}
-                type="date"
-                value={periodStart}
-                onChange={(e) => {
-                  setPeriodStart(e.target.value);
+                clearable
+                className="w-short-control max-w-full"
+                value={dateFromString(periodStart)}
+                onChange={(date) => {
+                  setPeriodStart(dateToString(date));
                   setPreview(null);
                 }}
                 disabled={busy}
@@ -1007,12 +1010,13 @@ export default function ContractItemMarketplacePanel({
               <Label htmlFor={`contract-preview-end-${idScope}`}>
                 {t('marketplaceBinding.previewSection.periodEnd', { defaultValue: 'Period end' })}
               </Label>
-              <Input
+              <DatePicker
                 id={`contract-preview-end-${idScope}`}
-                type="date"
-                value={periodEnd}
-                onChange={(e) => {
-                  setPeriodEnd(e.target.value);
+                clearable
+                className="w-short-control max-w-full"
+                value={dateFromString(periodEnd)}
+                onChange={(date) => {
+                  setPeriodEnd(dateToString(date));
                   setPreview(null);
                 }}
                 disabled={busy}

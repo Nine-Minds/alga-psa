@@ -15,6 +15,8 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import {
@@ -758,17 +760,18 @@ export default function ProductMarketplacePanel({
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-toolbar">
-          <div className="flex items-end gap-toolbar">
+          <div className="flex flex-wrap items-end gap-toolbar">
             <div>
               <Label htmlFor="product-marketplace-publish-date">
                 {t('marketplace.product.policy.effectiveDate', { defaultValue: 'Publication effective date' })}
               </Label>
-              <Input
+              <DatePicker
                 id="product-marketplace-publish-date"
-                type="date"
-                value={publishEffectiveDate}
-                onChange={(e) => {
-                  setPublishEffectiveDate(e.target.value);
+                clearable
+                className="w-short-control max-w-full"
+                value={dateFromString(publishEffectiveDate)}
+                onChange={(date) => {
+                  setPublishEffectiveDate(dateToString(date));
                   setCatalogPreview(null);
                 }}
               />
@@ -1115,11 +1118,11 @@ export default function ProductMarketplacePanel({
                 <Label htmlFor="product-manual-cost-effective-start">
                   {t('marketplace.product.manualCost.effectiveDate', { defaultValue: 'Effective start' })}
                 </Label>
-                <Input
+                <DatePicker
                   id="product-manual-cost-effective-start"
-                  type="date"
-                  value={manualEffectiveStart}
-                  onChange={(e) => setManualEffectiveStart(e.target.value)}
+                  clearable
+                  value={dateFromString(manualEffectiveStart)}
+                  onChange={(date) => setManualEffectiveStart(dateToString(date))}
                   required
                 />
               </div>
