@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
 import { resolveConnectedAccountingIntegration } from './connectedAccountingIntegration';
 
 /**
@@ -16,13 +17,14 @@ export function isNumberPendingExternal(invoice: { invoice_number_source?: strin
 /**
  * Decide the numbering mode a finalized invoice records (alga-2026-0002746).
  *
- * A source that is already resolved or settled is kept. `external`: once the
- * accounting system has numbered the invoice, that number is permanent, so
- * re-finalizing after an unfinalize never downgrades it. `pending_external`: a
- * draft whose delegated-tax export already went to Xero without a number (the
- * Xero adapter resolves it with this same function before that first export), so
- * finalize must not re-decide it from a setting that may have changed since.
- * Both are checked first, before any setting or integration lookup.
+ * `external` is kept: once the accounting system has numbered the invoice, that
+ * number is permanent, so re-finalizing after an unfinalize never downgrades it.
+ * `pending_external` is kept only while a live Xero invoice mapping exists, i.e.
+ * Xero really has the invoice and owes its number. A draft marked
+ * `pending_external` ahead of a delegated-tax export that never reached Xero has
+ * no mapping, so it is decided afresh from the current setting (the mark is
+ * stale and must not hold the invoice for a number that may never come). Both
+ * checks come before any setting or integration lookup.
  *
  * `pending_external` only when the invoice type exports to Xero (not a
  * prepayment, not a credit note) and the connected integration resolves to a
@@ -37,11 +39,20 @@ export function isNumberPendingExternal(invoice: { invoice_number_source?: strin
 export async function resolveInitialInvoiceNumberSource(
   trx: Knex | Knex.Transaction,
   tenant: string,
-  invoice: { invoice_type?: string | null; is_prepayment?: boolean | null; invoice_number_source?: string | null },
+  invoice: { invoice_id?: string | null; invoice_type?: string | null; is_prepayment?: boolean | null; invoice_number_source?: string | null },
   handlingKind: string | null | undefined
 ): Promise<InvoiceNumberSource> {
-  if (invoice.invoice_number_source === 'external' || invoice.invoice_number_source === 'pending_external') {
-    return invoice.invoice_number_source;
+  if (invoice.invoice_number_source === 'external') {
+    return 'external';
+  }
+  if (invoice.invoice_number_source === 'pending_external' && invoice.invoice_id) {
+    const mapping = await tenantDb(trx, tenant).table('tenant_external_entity_mappings')
+      .where({ integration_type: 'xero', alga_entity_type: 'invoice', alga_entity_id: invoice.invoice_id })
+      .whereNull('deleted_at')
+      .first('id');
+    if (mapping) {
+      return 'pending_external';
+    }
   }
 
   if (

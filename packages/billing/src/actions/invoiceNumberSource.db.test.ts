@@ -120,7 +120,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  for (const table of ['audit_logs', 'invoice_charges', 'invoices', 'users', 'clients', 'tenant_settings']) {
+  for (const table of ['audit_logs', 'tenant_external_entity_mappings', 'invoice_charges', 'invoices', 'users', 'clients', 'tenant_settings']) {
     await db(table).where({ tenant }).delete().catch(() => undefined);
   }
   await db('tenants').where({ tenant }).delete().catch(() => undefined);
@@ -232,12 +232,30 @@ describe('invoice_number_source at finalize / unfinalize', () => {
 
   // A draft whose tax is delegated is exported before finalize; the Xero adapter
   // records the number source it resolved on the draft first.
-  it('finalize keeps a draft already resolved to pending_external, even if the setting was turned off since, and defers autopay', async () => {
+  it('finalize keeps pending_external for a draft Xero already holds (live mapping), even if the setting was turned off since, and defers autopay', async () => {
     const invoiceId = await seedDraft('PRE-PENDING', { invoice_number_source: 'pending_external', tax_source: 'pending_external' });
+    await db('tenant_external_entity_mappings').insert({
+      id: uuidv4(), tenant, integration_type: 'xero', alga_entity_type: 'invoice',
+      alga_entity_id: invoiceId, external_entity_id: 'xero-held', external_realm_id: XERO_CONNECTION,
+    });
     await setRealms([]);
     await finalize(invoiceId);
     expect(await sourceOf(invoiceId)).toBe('pending_external');
     expect(autopaySpy).not.toHaveBeenCalled();
+  });
+
+  it('a stale pending mark with no Xero mapping (delivery failed before create) is re-decided: setting turned off gives alga and autopay runs', async () => {
+    const invoiceId = await seedDraft('STALE-OFF', { invoice_number_source: 'pending_external', tax_source: 'pending_external' });
+    await setRealms([]);
+    await finalize(invoiceId);
+    expect(await sourceOf(invoiceId)).toBe('alga');
+    expect(autopaySpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('a stale pending mark with no mapping stays pending_external when the setting is still on', async () => {
+    const invoiceId = await seedDraft('STALE-ON', { invoice_number_source: 'pending_external', tax_source: 'pending_external' });
+    await finalize(invoiceId);
+    expect(await sourceOf(invoiceId)).toBe('pending_external');
   });
 
   it('finalize keeps a draft whose Xero number was already written back as external, and starts autopay', async () => {

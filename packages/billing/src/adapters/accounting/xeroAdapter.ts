@@ -1460,23 +1460,25 @@ export class XeroAdapter implements AccountingExportAdapter {
     invoice: DbInvoice
   ): Promise<DbInvoice> {
     const source = invoice.invoice_number_source ?? 'alga';
-    if (invoice.finalized_at || invoice.tax_source !== 'pending_external' || source !== 'alga') {
+    if (invoice.finalized_at || invoice.tax_source !== 'pending_external' || source === 'external') {
       return invoice;
     }
+    // Called only for an invoice with no Xero mapping, so a stored pending mark
+    // is a leftover of an earlier attempt that never reached Xero: decide again.
     const resolved = await resolveInitialInvoiceNumberSource(
       knex,
       tenantId,
       invoice,
       classifyInvoiceCreditHandling({ ...invoice, total_amount: Number(invoice.total_amount ?? 0) })
     );
-    if (resolved !== 'pending_external') {
+    if (resolved === source || (resolved === 'external')) {
       return invoice;
     }
     const updated = await tenantDb(knex, tenantId).table('invoices')
-      .where({ invoice_id: invoice.invoice_id, invoice_number_source: 'alga' })
+      .where({ invoice_id: invoice.invoice_id, invoice_number_source: source })
       .whereNull('finalized_at')
-      .update({ invoice_number_source: 'pending_external', updated_at: knex.fn.now() });
-    return updated ? { ...invoice, invoice_number_source: 'pending_external' } : invoice;
+      .update({ invoice_number_source: resolved, updated_at: knex.fn.now() });
+    return updated ? { ...invoice, invoice_number_source: resolved } : invoice;
   }
 
   private async loadInvoices(

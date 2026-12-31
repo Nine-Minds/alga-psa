@@ -1430,7 +1430,9 @@ export async function finalizeInvoiceWithKnex(
         status: derivedStatus,
         finalized_at: finalizedAtValue,
         updated_at: toISODate(Temporal.Now.plainDateISO()),
-        ...(invoiceNumberSource === 'pending_external' ? { invoice_number_source: invoiceNumberSource } : {}),
+        // Written when it differs from the stored value: a stale pending mark on a draft
+        // that never reached Xero is reset to what the current setting decides.
+        ...(invoiceNumberSource !== (invoice.invoice_number_source ?? 'alga') ? { invoice_number_source: invoiceNumberSource } : {}),
         ...identityUpdates
       });
 
