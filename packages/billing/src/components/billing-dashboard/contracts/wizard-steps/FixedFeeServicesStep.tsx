@@ -61,9 +61,9 @@ export function FixedFeeServicesStep({ data, updateData }: FixedFeeServicesStepP
 
   return (
     <ReflectionContainer id="fixed-fee-services-step">
-      <div className="space-y-6">
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-2">
+      <div className="space-y-field">
+        <div className="mb-block">
+          <h3 className="text-lg font-semibold mb-title">
             {t('wizardFixed.heading', { defaultValue: 'Fixed fee services' })}
           </h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -73,7 +73,7 @@ export function FixedFeeServicesStep({ data, updateData }: FixedFeeServicesStepP
           </p>
         </div>
 
-        <div className="p-4 bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md">
+        <div className="p-tile bg-[rgb(var(--color-accent-50))] border border-[rgb(var(--color-accent-200))] rounded-md">
           <p className="text-sm text-[rgb(var(--color-accent-800))]">
             <strong>{t('wizardFixed.explainer.title', { defaultValue: 'What are fixed fee services?' })}</strong>{' '}
             {t('wizardFixed.explainer.description', {
@@ -104,7 +104,7 @@ export function FixedFeeServicesStep({ data, updateData }: FixedFeeServicesStepP
         />
 
         {lines.length === 0 && (
-          <div className="p-4 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-[rgb(var(--color-text-500))] text-center">
               {t('wizardFixed.emptyState', {
                 defaultValue: 'No fixed fee services added yet. Click “Add service” above or “Skip” to move on.',

@@ -67,7 +67,7 @@ export function PresetTypeRouter({ presetId, back }: PresetTypeRouterProps) {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center p-8">
+      <div className="flex justify-center items-center p-empty">
         <LoadingIndicator
           spinnerProps={{ size: 'sm' }}
           text={t('router.preset.loading', { defaultValue: 'Loading contract line preset...' })}
@@ -78,7 +78,7 @@ export function PresetTypeRouter({ presetId, back }: PresetTypeRouterProps) {
 
   if (error) {
     return (
-      <div className="m-4 flex items-start gap-3">
+      <div className="flex items-start gap-block">
         {back}
         <Alert variant="destructive" className="min-w-0 flex-1">
           <AlertCircle className="h-4 w-4" />
@@ -97,7 +97,7 @@ export function PresetTypeRouter({ presetId, back }: PresetTypeRouterProps) {
       return <UsagePresetConfiguration presetId={presetId} back={back} />;
     default:
       return (
-        <div className="m-4 flex items-start gap-3">
+        <div className="flex items-start gap-block">
           {back}
           <Alert variant="destructive" className="min-w-0 flex-1">
             <AlertCircle className="h-4 w-4" />

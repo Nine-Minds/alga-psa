@@ -115,7 +115,7 @@ export function TaxDelegationBanner({
       <AlertTitle>
         {t('tax.delegation.banner.title', { defaultValue: 'Let {{provider}} calculate tax?', provider: label })}
       </AlertTitle>
-      <AlertDescription className="space-y-3">
+      <AlertDescription className="space-y-block">
         <p>
           {t('tax.delegation.banner.description', {
             defaultValue:
@@ -123,7 +123,7 @@ export function TaxDelegationBanner({
             provider: label,
           })}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-toolbar">
           <Button
             id="tax-delegation-banner-enable"
             size="sm"

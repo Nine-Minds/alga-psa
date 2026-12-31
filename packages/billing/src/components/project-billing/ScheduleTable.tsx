@@ -381,19 +381,19 @@ export default function ScheduleTable({
       <table className="w-full border-collapse">
         <thead>
           <tr className="bg-[rgb(var(--color-border-100))] text-left text-[11px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
-            <th className="px-3.5 py-2.5" style={{ width: '34%' }}>{t('billing.schedule.milestone', 'Milestone')}</th>
-            <th className="px-3.5 py-2.5">{t('billing.schedule.trigger', 'Trigger')}</th>
-            <th className="px-3.5 py-2.5 text-right">%</th>
-            <th className="px-3.5 py-2.5 text-right">{t('billing.schedule.amount', 'Amount')}</th>
-            <th className="px-3.5 py-2.5">{t('billing.schedule.status', 'Status')}</th>
-            <th className="px-3.5 py-2.5">{t('billing.schedule.invoice', 'Invoice')}</th>
-            <th className="px-3.5 py-2.5" />
+            <th className="px-3.5 py-list-row" style={{ width: '34%' }}>{t('billing.schedule.milestone', 'Milestone')}</th>
+            <th className="px-3.5 py-list-row">{t('billing.schedule.trigger', 'Trigger')}</th>
+            <th className="px-3.5 py-list-row text-right">%</th>
+            <th className="px-3.5 py-list-row text-right">{t('billing.schedule.amount', 'Amount')}</th>
+            <th className="px-3.5 py-list-row">{t('billing.schedule.status', 'Status')}</th>
+            <th className="px-3.5 py-list-row">{t('billing.schedule.invoice', 'Invoice')}</th>
+            <th className="px-3.5 py-list-row" />
           </tr>
         </thead>
         <tbody>
           {entries.length === 0 ? (
             <tr>
-              <td colSpan={7} className="px-3.5 py-8 text-center text-sm text-[rgb(var(--color-text-500))]">
+              <td colSpan={7} className="px-3.5 py-list-row text-center text-sm text-[rgb(var(--color-text-500))]">
                 {t('billing.schedule.empty', 'No milestones or deposits yet.')}
               </td>
             </tr>
@@ -409,8 +409,8 @@ export default function ScheduleTable({
                     highlighted ? 'bg-amber-50 dark:bg-amber-500/10' : entry.status === 'ready' ? 'bg-amber-50/40 dark:bg-amber-500/5' : ''
                   }`}
                 >
-                  <td className={`px-3.5 py-3 ${isDeposit ? 'border-l-2 border-l-blue-400' : ''}`}>
-                    <div className="flex items-center gap-2">
+                  <td className={`px-3.5 py-list-row ${isDeposit ? 'border-l-2 border-l-blue-400' : ''}`}>
+                    <div className="flex items-center gap-toolbar">
                       <span className="font-semibold text-[rgb(var(--color-text-900))]">{entry.description}</span>
                       {isDeposit && (
                         <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
@@ -420,8 +420,8 @@ export default function ScheduleTable({
                     </div>
                     <div className="mt-0.5 text-[11.5px] text-[rgb(var(--color-text-500))]">{renderSubLine(entry)}</div>
                   </td>
-                  <td className="px-3.5 py-3 text-[rgb(var(--color-text-700))]">{renderTriggerCell(entry)}</td>
-                  <td className="px-3.5 py-3 text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                  <td className="px-3.5 py-list-row text-[rgb(var(--color-text-700))]">{renderTriggerCell(entry)}</td>
+                  <td className="px-3.5 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
                     {getEntryDisplayPercentage(entry, config.total_price) != null ? (
                       <span className="inline-flex items-center justify-end gap-1">
                         {Number(getEntryDisplayPercentage(entry, config.total_price)!.toFixed(2))}%
@@ -436,10 +436,10 @@ export default function ScheduleTable({
                       </span>
                     ) : '—'}
                   </td>
-                  <td className="px-3.5 py-3 text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                  <td className="px-3.5 py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                     {money(entry.computed_amount, currency ?? undefined)}
                   </td>
-                  <td className="px-3.5 py-3">
+                  <td className="px-3.5 py-list-row">
                     <span className="inline-flex items-center gap-1.5">
                       <StatusChip status={entry.status} />
                       {isPhaseBillingOverdue(entry, today) && (
@@ -458,7 +458,7 @@ export default function ScheduleTable({
                       )}
                     </span>
                   </td>
-                  <td className="px-3.5 py-3">
+                  <td className="px-3.5 py-list-row">
                     {entry.invoice_number && entry.invoice_id ? (
                       <button
                         id={`billing-invoice-link-${entry.schedule_entry_id}`}
@@ -473,7 +473,7 @@ export default function ScheduleTable({
                       <span className="text-[rgb(var(--color-text-400))]">—</span>
                     )}
                   </td>
-                  <td className="px-3.5 py-3">{renderActions(entry)}</td>
+                  <td className="px-3.5 py-list-row">{renderActions(entry)}</td>
                 </tr>
               );
             })
@@ -481,11 +481,11 @@ export default function ScheduleTable({
         </tbody>
         <tfoot>
           <tr className="border-t border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-100))] text-[12px]">
-            <td colSpan={3} className={`px-3.5 py-2.5 font-semibold ${allocationTone}`}>{allocationMessage}</td>
-            <td className="px-3.5 py-2.5 text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+            <td colSpan={3} className={`px-3.5 py-list-row font-semibold ${allocationTone}`}>{allocationMessage}</td>
+            <td className="px-3.5 py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
               {money(allocation.total, currency ?? undefined)}
             </td>
-            <td colSpan={3} className="px-3.5 py-2.5 text-right">
+            <td colSpan={3} className="px-3.5 py-list-row text-right">
               {canManage && allocation.delta > 0 && (
                 <Button
                   id="billing-recalculate-project-total"
@@ -524,7 +524,7 @@ export default function ScheduleTable({
           id="billing-recalculate-project-total-dialog"
           title={t('billing.schedule.recalculateTitle', 'Recalculate project total')}
           footer={(
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-toolbar">
               <Button id="billing-recalculate-total-cancel" variant="outline" onClick={() => setRecalculateOpen(false)} disabled={recalculating}>
                 {t('common:actions.cancel', 'Cancel')}
               </Button>
@@ -535,7 +535,7 @@ export default function ScheduleTable({
           )}
         >
           <DialogContent>
-            <dl className="grid grid-cols-2 gap-3 text-sm">
+            <dl className="grid grid-cols-2 gap-block text-sm">
               <dt className="text-[rgb(var(--color-text-500))]">{t('billing.schedule.currentProjectTotal', 'Current project total')}</dt>
               <dd className="text-right font-medium">{money(allocation.total, currency ?? undefined)}</dd>
               <dt className="text-[rgb(var(--color-text-500))]">{t('billing.schedule.currentScheduleSum', 'Current schedule sum')}</dt>
@@ -543,7 +543,7 @@ export default function ScheduleTable({
               <dt className="text-[rgb(var(--color-text-500))]">{t('billing.schedule.resultingProjectTotal', 'Resulting project total')}</dt>
               <dd className="text-right font-semibold">{money(allocation.sum, currency ?? undefined)}</dd>
             </dl>
-            <p className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+            <p className="mt-block rounded-md bg-amber-50 p-tile text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
               {t('billing.schedule.recalculateWarning', 'Editable percentage entries will become fixed-dollar entries so the displayed amounts do not move.')}
             </p>
           </DialogContent>

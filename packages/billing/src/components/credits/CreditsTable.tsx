@@ -147,7 +147,7 @@ function createColumns(
         }
 
         return (
-          <div className="flex space-x-2">
+          <div className="flex space-x-toolbar">
             <Button variant="outline" size="sm" id={`edit-credit-${value}`} onClick={(e) => { e.stopPropagation(); handlers.onEdit(record); }}>
               {t('actions.edit', { defaultValue: 'Edit' })}
             </Button>

@@ -742,7 +742,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
             : t('usage.dialog.addTitle', { defaultValue: 'Add usage record' })}
           disableFocusTrap
           footer={(
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-toolbar">
               <Button
                 id="cancel-usage-button"
                 variant="outline"
@@ -764,7 +764,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
           )}
         >
           <DialogContent>
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div>
                 <Label htmlFor="client-select">{t('usage.dialog.fields.client', { defaultValue: 'Client' })}</Label>
                 <ClientPicker
@@ -873,7 +873,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   />
 
                   {eligibleContractLines.length > 1 && (
-                    <div className="mt-1 text-xs text-muted-foreground">
+                    <div className="mt-help text-xs text-muted-foreground">
                       <span className="flex items-center">
                         <AlertTriangle className="h-3 w-3 text-amber-500 mr-1" />
                         {t('usage.contractLineGuidance.wrongContractLineWarning', { defaultValue: 'Selecting the wrong contract line may result in incorrect billing' })}

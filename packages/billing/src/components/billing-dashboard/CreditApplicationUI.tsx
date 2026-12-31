@@ -281,7 +281,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
             {t('application.noCreditsAvailable', { defaultValue: 'No credits available for this client' })}
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div className="flex justify-between text-sm">
               <span className="font-medium">
                 {t('application.totalAvailableCredit', { defaultValue: 'Total available credit:' })}
@@ -299,7 +299,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
               </div>
             )}
             
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="credit-select">
                 {t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })}
               </Label>
@@ -316,7 +316,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
               />
             </div>
             
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="amount-input">
                 {t('application.amountToApply', { defaultValue: 'Amount to apply' })}
               </Label>

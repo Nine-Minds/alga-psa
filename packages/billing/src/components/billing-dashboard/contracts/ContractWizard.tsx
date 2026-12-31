@@ -1750,8 +1750,8 @@ export function ContractWizard({
           // Simulation of a template-derived draft is deferred: the simulator
           // consumes the flat per-type payload, which template mode no longer builds.
           return (
-            <div className="space-y-6">
-              <div className="space-y-1">
+            <div className="space-y-field">
+              <div className="space-y-title">
                 <h3 className="text-base font-semibold">
                   {wizardData.contract_name}
                 </h3>
@@ -1787,7 +1787,7 @@ export function ContractWizard({
           );
         }
         return (
-          <div className="space-y-6">
+          <div className="space-y-block">
             <ReviewContractStep data={effectiveWizardData} />
             <ContractDiscountsPanel
               discounts={wizardData.discounts ?? []}
@@ -1796,7 +1796,7 @@ export function ContractWizard({
             />
             <section
               aria-labelledby="draft-simulation-heading"
-              className="space-y-3 border-t pt-6"
+              className="space-y-block border-t pt-block"
             >
               <h3
                 id="draft-simulation-heading"
@@ -1882,9 +1882,9 @@ export function ContractWizard({
         disableFocusTrap
         footer={wizardFooter}
       >
-        <div className="flex flex-col h-full">
+        <div>
           {!createdContract && (
-            <div className="flex-shrink-0 px-6 pt-6">
+            <div className="mb-block">
               <WizardProgress
                 steps={stepLabels as unknown as string[]}
                 currentStep={currentStep}
@@ -1894,8 +1894,8 @@ export function ContractWizard({
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto px-6 py-6">
-            <div className="mb-4">
+          <div>
+            <div className="mb-block">
               {createdContract ? (
                 <ContractCreatedConfirmation data={createdContract} />
               ) : (
@@ -1907,7 +1907,7 @@ export function ContractWizard({
               <ClientCadenceCycleUnavailableNotice automationId="contract-wizard-client-cycle-unavailable" />
             )}
             {errors[currentStep] && (
-              <div className="mb-4 p-3 bg-[rgb(var(--color-destructive)/0.1)] border border-[rgb(var(--color-destructive)/0.3)] rounded-md">
+              <div className="mb-block p-tile bg-[rgb(var(--color-destructive)/0.1)] border border-[rgb(var(--color-destructive)/0.3)] rounded-md">
                 <p className="text-[rgb(var(--color-destructive))] text-sm">
                   {errors[currentStep]}
                 </p>

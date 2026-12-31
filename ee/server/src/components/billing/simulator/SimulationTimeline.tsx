@@ -105,12 +105,12 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
 
   return (
     <section>
-      <h3 className="mb-2 text-xs font-semibold text-[rgb(var(--color-text-600))]">
+      <h3 className="mb-head text-xs font-semibold text-[rgb(var(--color-text-600))]">
         {t("contractSimulator.timeline.title", {
           defaultValue: "Simulated invoice periods",
         })}
       </h3>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-block">
         {periods.map((period) => {
           const selected = selectedIndex === period.index;
           const deltas = deltaLabels(period);
@@ -136,7 +136,7 @@ const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
               <div className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {period.label}
               </div>
-              <div className="mt-0.5 text-[11px] text-[rgb(var(--color-text-400))]">
+              <div className="mt-title text-[11px] text-[rgb(var(--color-text-400))]">
                 {dateRange(period)}
               </div>
               <div className="mt-2.5 font-mono text-lg font-medium text-[rgb(var(--color-text-900))]">

@@ -240,7 +240,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
             <Button
               id={`pricing-schedule-actions-${value}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
               disabled={isReadOnly}
             >
@@ -303,14 +303,14 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
         {isLoading ? (
           <LoadingIndicator
             layout="stacked"
-            className="py-10 text-muted-foreground"
+            className="py-empty text-muted-foreground"
             spinnerProps={{ size: 'md' }}
             text={t('pricingSchedules.list.loading', { defaultValue: 'Loading pricing schedules' })}
           />
         ) : (
           <>
             {schedules.length === 0 ? (
-              <div className="text-center py-8">
+              <div className="text-center py-empty">
                 <Calendar className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
                 <p className="text-muted-foreground mb-head">
                   {t('pricingSchedules.list.empty.noPricingSchedules', { defaultValue: 'No pricing schedules yet' })}

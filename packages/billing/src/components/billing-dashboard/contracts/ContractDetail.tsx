@@ -103,7 +103,7 @@ function ContractSimulatorSkeleton() {
     <BentoTile id="contract-simulator-loading">
       <LoadingIndicator
         layout="stacked"
-        className="py-8"
+        className="py-empty"
         text={t('contractDetail.simulatorLoading', { defaultValue: 'Loading simulator...' })}
         spinnerProps={{ size: 'sm' }}
       />
@@ -898,7 +898,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
 
   const handleOpenClientDrawer = async (clientId: string) => {
     openDrawer(
-      <div className="p-4 text-sm text-gray-600">{t('contractDetail.clientDrawer.loading', { defaultValue: 'Loading…' })}</div>,
+      <div className="text-sm text-gray-600">{t('contractDetail.clientDrawer.loading', { defaultValue: 'Loading…' })}</div>,
       undefined,
       undefined,
       '900px'
@@ -906,18 +906,18 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
     try {
       const clientData = await getClientByIdForBilling(clientId);
       if (isReturnedActionError(clientData)) {
-        replaceDrawer(<div className="p-4 text-sm text-gray-600">{getErrorMessage(clientData)}</div>);
+        replaceDrawer(<div className="text-sm text-gray-600">{getErrorMessage(clientData)}</div>);
         return;
       }
       if (!clientData) {
-        replaceDrawer(<div className="p-4 text-sm text-gray-600">{t('contractDetail.clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>);
+        replaceDrawer(<div className="text-sm text-gray-600">{t('contractDetail.clientDrawer.notFound', { defaultValue: 'Client not found.' })}</div>);
         return;
       }
       replaceDrawer(
         renderClientDetails
           ? renderClientDetails({ id: 'contract-client-details', client: clientData })
           : (
-              <div className="p-4 space-y-3">
+              <div className="space-y-head">
                 <div className="text-lg font-semibold">{clientData.client_name}</div>
                 <Button
                   id="contract-open-client"
@@ -934,7 +934,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
       );
     } catch (error) {
       console.error('Error fetching client details:', error);
-      replaceDrawer(<div className="p-4 text-sm text-red-600">{t('contractDetail.clientDrawer.loadFailed', { defaultValue: 'Failed to load client details.' })}</div>);
+      replaceDrawer(<div className="text-sm text-red-600">{t('contractDetail.clientDrawer.loadFailed', { defaultValue: 'Failed to load client details.' })}</div>);
     }
   };
 
@@ -1275,7 +1275,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
 
     if (!defaultTemplateId) {
       openDrawer(
-        <div className="p-4 text-sm text-red-600">
+        <div className="text-sm text-red-600">
           {t('contractDetail.invoices.noTemplatesAvailable', {
             defaultValue: 'No invoice templates are available for preview.',
           })}
@@ -2733,7 +2733,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                   />
                 </div>
               ) : contractInvoices.length === 0 ? (
-                <div className="py-10 text-center text-sm text-muted-foreground">
+                <div className="py-empty text-center text-sm text-muted-foreground">
                   {t('contractDetail.invoices.empty', {
                     defaultValue: 'No invoices found for this contract.',
                   })}

@@ -103,7 +103,7 @@ export function ContractDiscountsPanel({
   return (
     <section
       aria-labelledby="contract-wizard-discounts-heading"
-      className="space-y-3 border-t pt-6"
+      className="space-y-field border-t pt-block"
     >
       <h3 id="contract-wizard-discounts-heading" className="text-base font-semibold">
         {t('contractDiscounts.title', { defaultValue: 'Discounts' })}
@@ -118,14 +118,14 @@ export function ContractDiscountsPanel({
       {discounts.map((discount) => (
         <div
           key={discount.draft_key}
-          className="flex items-center justify-between gap-3 border-b pb-2 text-sm"
+          className="flex items-center justify-between gap-toolbar border-b pb-2 text-sm"
         >
           <span>
             {discount.discount_name} · {formatValue(discount)} ·{' '}
             {discount.start_date}
             {discount.end_date ? ` → ${discount.end_date}` : ''}
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button
               id={`edit-wizard-discount-${discount.draft_key}-button`}
               type="button"
@@ -148,7 +148,7 @@ export function ContractDiscountsPanel({
         </div>
       ))}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-field md:grid-cols-2">
         <Input
           id="wizard-discount-name"
           label={t('contractDiscounts.fields.name', { defaultValue: 'Name' })}
@@ -161,7 +161,7 @@ export function ContractDiscountsPanel({
         <div>
           <label
             htmlFor="wizard-discount-kind"
-            className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+            className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
           >
             {t('contractDiscounts.fields.type', { defaultValue: 'Type' })}
           </label>
@@ -222,7 +222,7 @@ export function ContractDiscountsPanel({
         </Alert>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex gap-toolbar">
         {editingKey && (
           <Button
             id="cancel-wizard-discount-edit-button"

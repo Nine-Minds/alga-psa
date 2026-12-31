@@ -1238,7 +1238,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               onClose={() => setDelegateTaxDialogOpen(false)}
               title={t('invoicePreview.delegateTaxDialog.title', { defaultValue: 'Use accounting system tax' })}
             >
-              <div className="space-y-4 p-4">
+              <div className="space-y-block">
                 <p className="text-sm text-muted-foreground">
                   {t('invoicePreview.delegateTaxDialog.description', {
                     defaultValue:
@@ -1250,7 +1250,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <AlertDescription className="text-sm">{delegateTaxError}</AlertDescription>
                   </Alert>
                 )}
-                <div className="flex gap-2 justify-end">
+                <div className="flex gap-toolbar justify-end">
                   <Button
                     id="delegate-tax-cancel-button"
                     variant="outline"
@@ -1279,7 +1279,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
               onClose={() => setVoidDialogOpen(false)}
               title={t('invoicePreview.voidDialog.title', { defaultValue: 'Void invoice' })}
             >
-              <div className="space-y-4 p-4">
+              <div className="space-y-field">
                 <p className="text-sm text-muted-foreground">
                   {t('invoicePreview.voidDialog.description', {
                     defaultValue: 'Voiding this invoice is permanent. Please provide a reason.',
@@ -1300,8 +1300,8 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     must not — so unlinking is offered explicitly, to the same
                     admin-level capability that may change remote records. */}
                 {isInvoiceMappedToAccounting && accountingCapabilities.remoteMutate && (
-                  <div className="space-y-2 rounded border border-border p-3">
-                    <label htmlFor="void-invoice-alga-only" className="flex items-start gap-2 text-sm">
+                  <div className="space-y-2 rounded border border-border p-tile">
+                    <label htmlFor="void-invoice-alga-only" className="flex items-start gap-toolbar text-sm">
                       <input
                         id="void-invoice-alga-only"
                         type="checkbox"
@@ -1332,7 +1332,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                     <AlertDescription className="text-sm">{voidError}</AlertDescription>
                   </Alert>
                 )}
-                <div className="flex gap-2 justify-end">
+                <div className="flex gap-toolbar justify-end">
                   <Button
                     id="void-invoice-cancel-button"
                     variant="outline"

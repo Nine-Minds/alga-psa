@@ -56,15 +56,15 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
 }) => {
   const { t } = useTranslation('msp/invoicing');
   return (
-    <div className="flex items-center justify-between border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-4 py-2">
-      <div className="flex items-center gap-3">
+    <div className="flex items-center justify-between border-b border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-tile-x py-2">
+      <div className="flex items-center gap-field">
         <Button id="designer-toolbar-undo" variant="outline" size="sm" onClick={onUndo}>
           {t('designer.toolbar.undo', { defaultValue: 'Undo' })}
         </Button>
         <Button id="designer-toolbar-redo" variant="outline" size="sm" onClick={onRedo}>
           {t('designer.toolbar.redo', { defaultValue: 'Redo' })}
         </Button>
-        <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+        <div className="flex items-center gap-toolbar text-sm text-slate-600 dark:text-slate-400">
           <Switch id="snap-toggle" checked={snapToGrid} onCheckedChange={onToggleSnap} />
           <label htmlFor="snap-toggle">{t('designer.toolbar.snap', { defaultValue: 'Snap' })}</label>
           <NumericInput
@@ -79,16 +79,16 @@ export const DesignerToolbar: React.FC<DesignerToolbarProps> = ({
             }}
           />
         </div>
-        <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+        <div className="flex items-center gap-toolbar text-sm text-slate-600 dark:text-slate-400">
           <Switch id="guides-toggle" checked={showGuides} onCheckedChange={onToggleGuides} />
           <label htmlFor="guides-toggle">{t('designer.toolbar.guides', { defaultValue: 'Guides' })}</label>
         </div>
-        <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+        <div className="flex items-center gap-toolbar text-sm text-slate-600 dark:text-slate-400">
           <Switch id="rulers-toggle" checked={showRulers} onCheckedChange={onToggleRulers} />
           <label htmlFor="rulers-toggle">{t('designer.toolbar.rulers', { defaultValue: 'Rulers' })}</label>
         </div>
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-toolbar">
         <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 min-w-[160px]">
           <span>{t('designer.toolbar.zoom', { defaultValue: 'Zoom' })}</span>
           <Button

@@ -112,7 +112,7 @@ export function BillingTimingField({
         ]}
       />
       {!hideHelp && (
-        <p className="text-xs text-muted-foreground mt-1">
+        <p className="text-xs text-muted-foreground mt-help">
           {t('billingTimingField.fixedHelp', {
             defaultValue: 'Fixed lines can bill in advance or in arrears.',
           })}

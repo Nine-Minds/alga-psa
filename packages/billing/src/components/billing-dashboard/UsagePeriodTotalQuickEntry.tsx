@@ -80,7 +80,7 @@ export const UsagePeriodTotalQuickEntry: React.FC<{
   };
 
   return (
-    <li key={entryId} className="flex flex-wrap items-center gap-2" data-testid={`period-total-entry-${entryId}`}>
+    <li key={entryId} className="flex flex-wrap items-center gap-toolbar" data-testid={`period-total-entry-${entryId}`}>
       <span>
         {existing
           ? t('periodTotal.correct', {

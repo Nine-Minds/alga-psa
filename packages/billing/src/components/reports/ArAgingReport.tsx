@@ -74,11 +74,11 @@ function ClientAgingRow({
   return (
     <>
       <tr className="cursor-pointer hover:bg-[rgb(var(--color-border-50))]" onClick={onToggle}>
-        <td className="px-4 py-3">
+        <td className="px-tile-x py-list-row">
           <button
             type="button"
             id={`ar-aging-client-${client.clientId}-${client.currencyCode}`}
-            className="flex items-center gap-2 text-left"
+            className="flex items-center gap-toolbar text-left"
             aria-expanded={expanded}
             onClick={(event) => {
               event.stopPropagation();
@@ -94,11 +94,11 @@ function ClientAgingRow({
           </button>
         </td>
         {AR_AGING_BUCKET_KEYS.map((bucket) => (
-          <td key={bucket} className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">
+          <td key={bucket} className="whitespace-nowrap px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
             {money(client.buckets[bucket], client.currencyCode)}
           </td>
         ))}
-        <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
+        <td className="whitespace-nowrap px-3 py-list-row text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
           {money(client.total, client.currencyCode)}
         </td>
       </tr>
@@ -108,16 +108,16 @@ function ClientAgingRow({
             <table className="min-w-full text-sm">
               <thead>
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium text-[rgb(var(--color-text-500))]">
+                  <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
                     {t('arAging.detail.invoice', { defaultValue: 'Invoice' })}
                   </th>
-                  <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-500))]">
+                  <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
                     {t('arAging.detail.dueDate', { defaultValue: 'Due' })}
                   </th>
-                  <th className="px-3 py-2 text-left font-medium text-[rgb(var(--color-text-500))]">
+                  <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
                     {t('arAging.detail.bucket', { defaultValue: 'Age' })}
                   </th>
-                  <th className="px-3 py-2 text-right font-medium text-[rgb(var(--color-text-500))]">
+                  <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">
                     {t('arAging.detail.balance', { defaultValue: 'Balance' })}
                   </th>
                 </tr>
@@ -125,7 +125,7 @@ function ClientAgingRow({
               <tbody>
                 {client.invoices.map((invoice) => (
                   <tr key={invoice.invoiceId}>
-                    <td className="px-4 py-2">
+                    <td className="px-tile-x py-list-row">
                       <Link
                         id={`ar-aging-invoice-${invoice.invoiceId}`}
                         href={`/msp/invoices/${invoice.invoiceId}`}
@@ -134,15 +134,15 @@ function ClientAgingRow({
                         {invoice.invoiceNumber || invoice.invoiceId}
                       </Link>
                     </td>
-                    <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">
+                    <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
                       {invoice.dueDate
                         ? formatDay(invoice.dueDate)
                         : t('arAging.detail.noDueDate', { defaultValue: 'No due date' })}
                     </td>
-                    <td className="px-3 py-2 text-[rgb(var(--color-text-700))]">
+                    <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
                       {t(BUCKET_LABELS[invoice.bucket].key, { defaultValue: BUCKET_LABELS[invoice.bucket].defaultValue })}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                    <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
                       {money(invoice.balance, client.currencyCode)}
                     </td>
                   </tr>
@@ -173,22 +173,22 @@ function CurrencySection({
 }) {
   return (
     <section aria-label={`${section.currencyCode} ${t('arAging.title', { defaultValue: 'AR aging' })}`}>
-      <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+      <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-900))]">
         {t('arAging.table.currencyHeading', { defaultValue: 'Currency' })}: {section.currencyCode}
       </h3>
       <div className="overflow-x-auto rounded-md border border-[rgb(var(--color-border-200))]">
         <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm" id={`ar-aging-table-${section.currencyCode}`}>
           <thead className="bg-[rgb(var(--color-border-100))]">
             <tr>
-              <th className="px-4 py-3 text-left font-medium text-[rgb(var(--color-text-600))]">
+              <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">
                 {t('arAging.table.client', { defaultValue: 'Client' })}
               </th>
               {AR_AGING_BUCKET_KEYS.map((bucket) => (
-                <th key={bucket} className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">
+                <th key={bucket} className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
                   {t(BUCKET_LABELS[bucket].key, { defaultValue: BUCKET_LABELS[bucket].defaultValue })}
                 </th>
               ))}
-              <th className="px-3 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">
+              <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
                 {t('arAging.table.total', { defaultValue: 'Total outstanding' })}
               </th>
             </tr>
@@ -209,15 +209,15 @@ function CurrencySection({
               );
             })}
             <tr className="bg-[rgb(var(--color-border-100))]">
-              <td className="px-4 py-3 font-semibold text-[rgb(var(--color-text-900))]">
+              <td className="px-tile-x py-list-row font-semibold text-[rgb(var(--color-text-900))]">
                 {t('arAging.table.totalsRow', { defaultValue: 'Total ({{currency}})', currency: section.currencyCode })}
               </td>
               {AR_AGING_BUCKET_KEYS.map((bucket) => (
-                <td key={bucket} className="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
+                <td key={bucket} className="whitespace-nowrap px-3 py-list-row text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
                   {money(section.totals[bucket], section.currencyCode)}
                 </td>
               ))}
-              <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+              <td className="whitespace-nowrap px-3 py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                 {money(section.total, section.currencyCode)}
               </td>
             </tr>
@@ -361,8 +361,8 @@ export default function ArAgingReport() {
   const emptyMessage = t('arAging.empty', { defaultValue: 'No outstanding balances as of this date.' });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+    <div className="space-y-field">
+      <div className="flex flex-col gap-field md:flex-row md:items-end md:justify-between">
         <p className="max-w-3xl text-sm text-[rgb(var(--color-text-500))]">
           {t('arAging.description', {
             defaultValue:
@@ -383,12 +383,12 @@ export default function ArAgingReport() {
           {error}
         </p>
       ) : !report ? (
-        <div className="space-y-4">
-          <Skeleton className="h-10" />
+        <div className="space-y-block">
+          <Skeleton className="h-control" />
           <Skeleton className="h-72" />
         </div>
       ) : report.sections.length === 0 ? (
-        <p className="rounded-md border border-[rgb(var(--color-border-200))] px-4 py-6 text-sm text-[rgb(var(--color-text-500))]">
+        <p className="rounded-md border border-[rgb(var(--color-border-200))] px-tile-x py-tile-y text-sm text-[rgb(var(--color-text-500))]">
           {emptyMessage}
         </p>
       ) : (

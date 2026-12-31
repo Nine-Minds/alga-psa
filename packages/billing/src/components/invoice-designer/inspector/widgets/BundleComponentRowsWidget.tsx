@@ -142,7 +142,7 @@ export const BundleComponentRowsWidget: React.FC<Props> = ({ node }) => {
   ];
 
   return (
-    <div className="space-y-3" data-testid="bundle-component-rows">
+    <div className="space-y-field" data-testid="bundle-component-rows">
       <CustomSelect
         id="bundle-component-rows-preset"
         value={preset}
@@ -160,7 +160,7 @@ export const BundleComponentRowsWidget: React.FC<Props> = ({ node }) => {
       )}
       {enabled && current && columns.length > 0 && (
         <>
-          <fieldset className="space-y-1" data-testid="bundle-blank-columns">
+          <fieldset className="space-y-fact" data-testid="bundle-blank-columns">
             <legend className="text-xs font-medium">
               {t('designer.bundleRows.blankOnBundle', { defaultValue: 'Blank on the bundle row' })}
             </legend>
@@ -174,12 +174,12 @@ export const BundleComponentRowsWidget: React.FC<Props> = ({ node }) => {
               />
             ))}
           </fieldset>
-          <fieldset className="space-y-1" data-testid="bundle-cell-map">
+          <fieldset className="space-y-fact" data-testid="bundle-cell-map">
             <legend className="text-xs font-medium">
               {t('designer.bundleRows.componentCells', { defaultValue: 'Component row cells' })}
             </legend>
             {columns.map((column) => (
-              <div key={column.id} className="flex items-center gap-2">
+              <div key={column.id} className="flex items-center gap-toolbar">
                 <span className="w-24 shrink-0 truncate text-xs">{column.header || column.id}</span>
                 <CustomSelect
                   id={`bundle-cell-${column.id}`}

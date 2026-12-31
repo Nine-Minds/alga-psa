@@ -110,8 +110,8 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
   const unitRateCents = configuration.base_rate == null ? null : Number(configuration.base_rate);
 
   return (
-    <Card className={`p-4 ${className}`}>
-      <div className="space-y-4">
+    <Card className={`p-card ${className}`}>
+      <div className="space-y-field">
         <h3 className="text-md font-medium">
           {t('fixedConfig.title', { defaultValue: 'Fixed price configuration' })}
         </h3>
@@ -154,7 +154,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
         </div>
 
         {pricingBasis === 'unit' && (
-          <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))] space-y-2">
+          <div className="pl-6 border-l-2 border-[rgb(var(--color-border-200))] space-y-label">
             <Label htmlFor={`${idPrefix}fixed-service-unit-rate`}>
               {t('fixedConfig.fields.unitRate.label', { defaultValue: 'Unit rate' })}
             </Label>
@@ -194,7 +194,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
         )}
 
         {!hideProration && (
-        <div className="flex items-center space-x-2 pt-2">
+        <div className="flex items-center space-x-toolbar pt-2">
           <Switch
             id={`${idPrefix}fixed-service-enable-proration`}
             checked={enableProration}
@@ -227,7 +227,7 @@ export function FixedServiceConfigPanel(props: FixedServiceConfigPanelProps) {
               className="w-full"
               disabled={disabled}
             />
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="text-sm text-muted-foreground mt-help">
               {t('fixedConfig.fields.billingCycleAlignment.help', {
                 defaultValue:
                   'Controls how partial-period coverage is calculated when the recurring fee needs to scale to less than a full service period.',

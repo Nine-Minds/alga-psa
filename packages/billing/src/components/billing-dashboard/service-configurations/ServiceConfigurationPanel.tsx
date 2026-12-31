@@ -162,7 +162,7 @@ export function ServiceConfigurationPanel({
   };
 
   return (
-    <div className={`space-y-4 ${className}`}>
+    <div className={`space-y-field ${className}`}>
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -223,7 +223,7 @@ export function ServiceConfigurationPanel({
 
       {/* Bucket Overlay Section - Only for Hourly and Usage types */}
       {(configurationType === 'Hourly' || configurationType === 'Usage') && onBucketOverlayChange && (
-        <div className="space-y-3 pt-4 border-t border-dashed border-gray-200">
+        <div className="space-y-field pt-block border-t border-dashed border-gray-200">
           <SwitchWithLabel
             label={configurationType === 'Hourly'
               ? t('serviceConfig.bucketOverlay.recommendHours', {
@@ -260,7 +260,7 @@ export function ServiceConfigurationPanel({
       )}
 
       {(onSave || onCancel) && (
-        <div className="flex justify-end space-x-2 mt-4">
+        <div className="flex justify-end space-x-toolbar mt-block">
           {onCancel && (
             <Button
               id="cancel-service-config-button"

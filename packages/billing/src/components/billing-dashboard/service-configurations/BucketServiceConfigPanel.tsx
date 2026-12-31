@@ -91,13 +91,13 @@ export function BucketServiceConfigPanel({
   };
 
   return (
-    <Card className={`p-4 ${className}`}>
-      <div className="space-y-4">
+    <Card className={`p-card ${className}`}>
+      <div className="space-y-head">
         <h3 className="text-md font-medium">
           {t('bucketConfig.title', { defaultValue: 'Bucket hours configuration' })}
         </h3>
         
-        <div className="grid gap-4">
+        <div className="grid gap-field">
           <div>
             <Label htmlFor="bucket-total-minutes">
               {t('bucketConfig.fields.totalMinutes.label', { defaultValue: 'Total minutes' })}
@@ -112,7 +112,7 @@ export function BucketServiceConfigPanel({
               onChange={handleTotalMinutesChange}
             />
               {validationErrors.totalMinutes ? (
-                <p className="text-sm text-red-500 mt-1">{validationErrors.totalMinutes}</p>
+                <p className="text-sm text-red-500 mt-help">{validationErrors.totalMinutes}</p>
               ) : (
                 <p className="text-sm text-muted-foreground mt-1">
                 {t('bucketConfig.fields.totalMinutes.help', {
@@ -173,7 +173,7 @@ export function BucketServiceConfigPanel({
               onChange={handleOverageRateChange}
             />
               {validationErrors.overageRate ? (
-                <p className="text-sm text-red-500 mt-1">{validationErrors.overageRate}</p>
+                <p className="text-sm text-red-500 mt-help">{validationErrors.overageRate}</p>
               ) : (
                 <p className="text-sm text-muted-foreground mt-1">
                 {t('bucketConfig.fields.overageRate.help', {
@@ -183,7 +183,7 @@ export function BucketServiceConfigPanel({
             )}
           </div>
 
-          <div className="flex items-center space-x-2 pt-2">
+          <div className="flex items-center space-x-toolbar pt-2">
             <Switch
               id="bucket-allow-rollover"
               checked={allowRollover}

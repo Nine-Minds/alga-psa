@@ -1443,7 +1443,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       <BentoTile id="contract-lines-tile">
         <LoadingIndicator
           layout="stacked"
-          className="py-6 text-muted-foreground"
+          className="py-empty text-muted-foreground"
           spinnerProps={{ size: 'md' }}
           text={t('contractLines.loading.contractLines', { defaultValue: 'Loading contract lines' })}
         />
@@ -1528,7 +1528,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         )}
 
         {contractLines.length === 0 && pendingLocationIds.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
+          <div className="text-center py-empty text-muted-foreground">
             <p>{t('contractLines.empty.noneAdded', { defaultValue: 'No contract lines added yet.' })}</p>
             <p className="text-sm mt-help">
               {t('contractLines.empty.selectAbove', { defaultValue: 'Select a contract line above to get started.' })}
@@ -1878,7 +1878,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                   {isExpanded && (
                     <div className="p-card bg-card border-t">
                       {isLoadingServices ? (
-                        <div className="flex items-center justify-center py-8 text-muted-foreground">
+                        <div className="flex items-center justify-center py-empty text-muted-foreground">
                           <LoadingIndicator
                             layout="inline"
                             spinnerProps={{ size: 'sm' }}
@@ -2371,7 +2371,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                               )}
                             </div>
                             {services.filter(s => s.configuration.configuration_type !== 'Bucket').length === 0 ? (
-                              <div className="text-center py-8 text-muted-foreground bg-muted rounded-lg border border-[rgb(var(--color-border-200))]">
+                              <div className="text-center py-empty text-muted-foreground bg-muted rounded-lg border border-[rgb(var(--color-border-200))]">
                                 <p className="text-sm">
                                   {t('contractLines.services.empty', {
                                     defaultValue: 'No services configured for this contract line.',

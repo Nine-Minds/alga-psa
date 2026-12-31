@@ -555,7 +555,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
 
   return (
     <section className="overflow-hidden rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
-      <div className="flex items-center gap-2 border-b border-[rgb(var(--color-border-200))] px-4 py-3">
+      <div className="flex items-center gap-toolbar border-b border-[rgb(var(--color-border-200))] px-tile-x py-tile-y">
         <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {t("contractSimulator.scenario.title", {
             defaultValue: "Contract changes",
@@ -623,14 +623,14 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                   type="button"
                   aria-expanded={false}
                   onClick={() => toggleLine(line.key)}
-                  className="flex w-full items-start gap-2 rounded-md bg-[rgb(var(--color-background))] px-2.5 py-2 text-left hover:bg-[rgb(var(--color-primary-50))]"
+                  className="flex w-full items-start gap-toolbar rounded-md bg-[rgb(var(--color-background))] px-2.5 py-2 text-left hover:bg-[rgb(var(--color-primary-50))]"
                 >
                   <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-[rgb(var(--color-text-500))]" />
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-xs font-semibold text-[rgb(var(--color-text-800))]">
                       {line.contract_line_name}
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-[rgb(var(--color-text-500))]">
+                    <span className="mt-title block text-[11px] text-[rgb(var(--color-text-500))]">
                       {t("contractSimulator.scenario.lineSummary", {
                         defaultValue:
                           "{{type}} · {{frequency}} · {{timing}} · {{services}}",
@@ -981,7 +981,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       </select>
                     </label>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-[rgb(var(--color-text-600))]">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-toolbar text-[11px] text-[rgb(var(--color-text-600))]">
                     <label>
                       <input
                         type="checkbox"
@@ -1373,7 +1373,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </label>
                           )}
                           {service.item_kind === "product" && (
-                            <label className="flex flex-col gap-1 text-[11px] text-[rgb(var(--color-text-500))]">
+                            <label className="flex flex-col gap-fact text-[11px] text-[rgb(var(--color-text-500))]">
                               {t(
                                 "contractSimulator.scenario.fields.serviceQuantity",
                                 { defaultValue: "License or product quantity" },
@@ -1783,7 +1783,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
       </div>
 
       <details className="border-t border-[rgb(var(--color-border-200))]">
-        <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-[rgb(var(--color-text-700))]">
+        <summary className="cursor-pointer px-tile-x py-list-row text-xs font-semibold text-[rgb(var(--color-text-700))]">
           {t("contractSimulator.scenario.advancedChanges", {
             defaultValue: "Advanced contract changes",
           })}
@@ -1833,7 +1833,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                 })}
               />
             </div>
-            {eligibleScheduleLines.length === 0 && <p className="mt-2 text-xs">
+            {eligibleScheduleLines.length === 0 && <p className="mt-help text-xs">
               {t("pricingSchedules.dialog.empty.noEligibleLines", { defaultValue: "This contract has no fixed-fee line, so a pricing schedule has nothing to reprice." })}
             </p>}
             {hasUnitPricedLines && <p className="mt-2 text-xs">
@@ -1867,7 +1867,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                     )}
                     {eligibleScheduleLines.map((line) => <option key={line.key} value={line.key}>{line.contract_line_name}</option>)}
                   </select>
-                  {!schedule.contract_line_key && <p role="status" className="mt-1 text-xs text-warning">
+                  {!schedule.contract_line_key && <p role="status" className="mt-help text-xs text-warning">
                     {activeScheduleLineCount > 1 && schedule.custom_rate != null
                       ? t("pricingSchedules.dialog.notices.wholeContractEffect", {
                           defaultValue: "Whole contract: fallback fee of {{amount}} per active fixed-fee line per billing period ({{count}} lines). Line-specific schedules take precedence.",
@@ -1996,7 +1996,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               />
             </div>
             {discounts.length > 0 && (
-              <div className="mt-2 grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
+              <div className="mt-help grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
                 <span>{t("contractSimulator.scenario.columns.name", { defaultValue: "Name" })}</span>
                 <span>{t("contractSimulator.scenario.columns.type", { defaultValue: "Type" })}</span>
                 <span>{t("contractSimulator.scenario.columns.value", { defaultValue: "Value" })}</span>
@@ -2195,7 +2195,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
               />
             </div>
             {adjustments.length > 0 && (
-              <div className="mt-2 grid grid-cols-[1.4fr_0.8fr_0.8fr_auto_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
+              <div className="mt-help grid grid-cols-[1.4fr_0.8fr_0.8fr_auto_auto] gap-1 text-[9px] text-[rgb(var(--color-text-400))]">
                 <span>{t("contractSimulator.scenario.columns.description", { defaultValue: "Description" })}</span>
                 <span>{t("contractSimulator.scenario.columns.amount", { defaultValue: "Amount" })}</span>
                 <span>{t("contractSimulator.scenario.columns.billingPeriod", { defaultValue: "Billing period" })}</span>

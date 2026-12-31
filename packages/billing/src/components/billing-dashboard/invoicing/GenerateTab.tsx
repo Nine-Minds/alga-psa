@@ -142,13 +142,13 @@ const GenerateTab: React.FC<GenerateTabProps> = ({
           invoice type renders its own elevated surface, so the content rests
           directly on the page background — one level of elevation, not three. */}
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {salesOrderLoadFailed && (
-        <Alert variant="warning" className="mb-4">
+        <Alert variant="warning" className="mb-block">
           <AlertDescription>{t('generateTab.messages.salesOrderSourcesUnavailable', {
             defaultValue: 'Sales order sources could not be loaded. You can still enter manual invoice items.',
           })}</AlertDescription>
