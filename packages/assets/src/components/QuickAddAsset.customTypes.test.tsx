@@ -394,6 +394,28 @@ describe('QuickAddAsset custom asset types', () => {
     expect(mockCreateAsset.mock.calls[0][0].contact_name_id).toBe(CONTACT_ID);
   });
 
+  it('links malformed custom URLs on blur and Save and accepts an absolute URL', async () => {
+    const user = userEvent.setup();
+    mockGetAssetTypes.mockResolvedValue(REGISTRY.map((entry: any) => entry.slug === 'cloud_account'
+      ? { ...entry, fields_schema: [{ key: 'portal', label: 'Portal', kind: 'url' }] }
+      : entry));
+    const { typeSelect } = await renderQuickAdd();
+    await user.type(screen.getByLabelText('asset-name-input'), 'Acme Cloud');
+    await user.type(screen.getByLabelText('asset-tag-input'), 'CA-003');
+    await user.selectOptions(typeSelect, 'cloud_account');
+    const url = await screen.findByLabelText('quick-add-asset-field-portal');
+    await user.type(url, 'invalid');
+    await user.tab();
+    expect(await screen.findByText('Portal has an invalid value.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(mockCreateAsset).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Portal' })).toBeTruthy();
+    await user.clear(url);
+    await user.type(url, 'https://example.org');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
+  });
+
   it('renders and submits additional fields alongside built-in workstation fields', async () => {
     const user = userEvent.setup();
     mockGetAssetTypes.mockResolvedValue(REGISTRY.map((entry: any) => entry.slug === 'workstation'

@@ -99,11 +99,6 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
   ),
 }));
 
-vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ id, children, role }: any) => <div id={id} role={role}>{children}</div>,
-  AlertDescription: ({ children }: any) => <span>{children}</span>,
-}));
-
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
   ClientPicker: ({ id, selectedClientId, onSelect, disabled, knownClients = [] }: any) => (
     <select
@@ -190,9 +185,9 @@ describe('QuickAddAsset MSP ownership binding (F087)', () => {
       expect(lockedPicker).not.toBeNull();
       expect(lockedPicker).toBeDisabled();
       expect(lockedPicker.value).toBe(OWN_CLIENT_ID);
-      expect(document.getElementById('quick-add-asset-msp-client-hint')).toHaveTextContent(
+      expect(screen.getByText(
         'MSP-owned assets belong to your own company (Nine Minds MSP).'
-      );
+      )).not.toBeVisible();
       expect(mockPreviewAssetNumber).toHaveBeenCalledWith(OWN_CLIENT_ID);
       expect(mockGetLocations).toHaveBeenCalledWith(OWN_CLIENT_ID);
       expect(mockGetContacts).toHaveBeenCalledWith(OWN_CLIENT_ID);
@@ -236,8 +231,10 @@ describe('QuickAddAsset MSP ownership binding (F087)', () => {
 
     fireEvent.change(document.getElementById('asset-ownership-select')!, { target: { value: 'msp' } });
 
-    const errorEl = await screen.findByRole('alert');
-    expect(errorEl).toHaveAttribute('id', 'quick-add-asset-msp-client-error');
-    expect(errorEl).toHaveTextContent(/No default company is configured/i);
+    await waitFor(() => expect(mockGetTenantOwnClient).toHaveBeenCalled());
+    fireEvent.submit(document.getElementById('quick-add-asset-form')!);
+    expect(await screen.findAllByText(/No default company is configured/i)).toHaveLength(1);
+    expect(screen.getByText(/No default company is configured/i).closest('[data-field-error]')).toBeTruthy();
+    expect(mockCreateAsset).not.toHaveBeenCalled();
   });
 });

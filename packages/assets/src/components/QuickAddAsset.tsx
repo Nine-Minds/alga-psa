@@ -35,7 +35,6 @@ import {
   getTenantOwnClientForAssets,
   getVendorOptionsForAssets,
 } from '../actions/clientLookupActions';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -356,6 +355,16 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
       })
   );
 
+  // Form disables native validation. Like an input of type URL, allow any absolute URL.
+  for (const field of customTypeFields) {
+    const value = formData.attributes[field.key];
+    if (field.kind === 'url' && typeof value === 'string' && value.trim() && !URL.canParse(value)) {
+      attributeErrors[field.key] = t('common:errors.validation.invalidValue', {
+        field: field.label, defaultValue: '{{field}} has an invalid value.',
+      });
+    }
+  }
+
   const handleOwnershipChange = (nextOwnership: 'client' | 'msp') => {
     if (nextOwnership === formData.ownership) return;
     setFormData((prev) => ({
@@ -371,7 +380,10 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     setError(null);
   };
 
+  const saving = React.useRef(false);
   const handleSubmit = async () => {
+    if (saving.current || (isMspOwned && tenantOwnClientLoading)) return;
+    saving.current = true;
     setIsSubmitting(true);
     setError(null);
 
@@ -517,6 +529,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         ? error.message
         : t('quickAddAsset.errors.createFailed', { defaultValue: 'Failed to create asset' }));
     } finally {
+      saving.current = false;
       setIsSubmitting(false);
     }
   };
@@ -747,43 +760,32 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         <DialogContent>
           <Form id="quick-add-asset-form" onSubmit={handleSubmit} error={error}>
             {isMspOwned ? (
-              <div>
-                <FormField label={t('quickAddAsset.fields.clientRequired', { defaultValue: 'Client' })} required
-                  error={tenantOwnClientError || (!effectiveClientId ? t('common:form.missing.selectClient') : null)}>
-                  <ClientPicker
-                    {...withDataAutomationId({ id: 'client-picker' })}
-                    selectedClientId={tenantOwnClient?.client_id ?? null}
-                    knownClients={
-                      tenantOwnClient
-                        ? [{ client_id: tenantOwnClient.client_id, client_name: tenantOwnClient.client_name }]
-                        : undefined
-                    }
-                    onSelect={() => undefined}
-                    placeholder={
-                      tenantOwnClientLoading
-                        ? t('assetForm.placeholders.loadingOwnCompany', { defaultValue: 'Loading your company…' })
-                        : t('assetForm.placeholders.selectClient', { defaultValue: 'Select client' })
-                    }
-                    disabled={true}
-                  />
-                </FormField>
-                {tenantOwnClientError ? (
-                  <Alert id="quick-add-asset-msp-client-error" variant="destructive" className="mt-2" role="alert">
-                    <AlertDescription>{tenantOwnClientError}</AlertDescription>
-                  </Alert>
-                ) : (
-                  <p id="quick-add-asset-msp-client-hint" className="mt-1.5 text-xs text-[rgb(var(--color-text-600))]">
-                    {tenantOwnClientLoading
+              <FormField
+                label={t('quickAddAsset.fields.clientRequired', { defaultValue: 'Client' })}
+                required
+                error={tenantOwnClientError || (!tenantOwnClientLoading && !effectiveClientId ? t('common:form.missing.selectClient') : null)}
+                help={tenantOwnClient && !tenantOwnClientLoading && t('assetForm.help.mspOwnedClient', {
+                  defaultValue: 'MSP-owned assets belong to your own company ({{companyName}}).',
+                  companyName: tenantOwnClient.client_name || t('assetForm.ownership.msp', { defaultValue: 'MSP-owned' }),
+                })}
+              >
+                <ClientPicker
+                  {...withDataAutomationId({ id: 'client-picker' })}
+                  selectedClientId={tenantOwnClient?.client_id ?? null}
+                  knownClients={
+                    tenantOwnClient
+                      ? [{ client_id: tenantOwnClient.client_id, client_name: tenantOwnClient.client_name }]
+                      : undefined
+                  }
+                  onSelect={() => undefined}
+                  placeholder={
+                    tenantOwnClientLoading
                       ? t('assetForm.placeholders.loadingOwnCompany', { defaultValue: 'Loading your company…' })
-                      : t('assetForm.help.mspOwnedClient', {
-                          defaultValue: 'MSP-owned assets belong to your own company ({{companyName}}).',
-                          companyName:
-                            tenantOwnClient?.client_name ||
-                            t('assetForm.ownership.msp', { defaultValue: 'MSP-owned' }),
-                        })}
-                  </p>
-                )}
-              </div>
+                      : t('assetForm.placeholders.selectClient', { defaultValue: 'Select client' })
+                  }
+                  disabled={true}
+                />
+              </FormField>
             ) : !clientId && (
               <div>
                 <FormField label={t('quickAddAsset.fields.clientRequired')} required
@@ -894,7 +896,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
                 error={!automaticTag && !formData.asset_tag.trim() ? t('common:form.missing.enterValue') : null}>
               {automaticTag ? <p className="text-sm" aria-live="polite">
                 {tagPreview ?? t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })}
-                <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{t('quickAddAsset.fields.previewNotReserved', { defaultValue: 'Preview only; assigned on save' })}</span>
+                <span className="ml-head text-xs text-[rgb(var(--color-text-500))]">{t('quickAddAsset.fields.previewNotReserved', { defaultValue: 'Preview only; assigned on save' })}</span>
               </p> : <Input
                 {...withDataAutomationId({ id: 'asset-tag-input' })}
                 value={formData.asset_tag}
