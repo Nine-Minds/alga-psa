@@ -12,14 +12,23 @@ vi.mock('react-hot-toast', () => ({ toast }));
 vi.mock('@/lib/actions/mcpSubscriptionActions', () => ({ listOwnMcpSubscriptions }));
 vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { ...(await importOriginal<any>()), useTranslation: () => ({ t }) };
+  const actual = await importOriginal<any>();
+  // English defaults, or the real locale strings inside an I18nProvider.
+  return {
+    ...actual,
+    useTranslation: (namespace: string) => (actual.useOptionalI18n() ? actual.useTranslation(namespace) : { t }),
+  };
 });
 
+import { DateFormatProvider } from '@alga-psa/ui/lib/dateFormat/useDateFormat';
+import { I18nProvider } from '@alga-psa/ui/lib/i18n/client';
+import deCommon from '../../../../public/locales/de/common.json';
+import deSettings from '../../../../public/locales/de/msp/settings.json';
 import ConnectedClientsCard from './ConnectedClientsCard';
 
 const serverUrl = 'https://psa.example.com/api/mcp';
 
-describe('ConnectedClientsCard server address', () => {
+describe('ConnectedClientsCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listOwnMcpSubscriptions.mockResolvedValue([]);
@@ -48,6 +57,34 @@ describe('ConnectedClientsCard server address', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Copy' }));
     expect(copyTextToClipboard).toHaveBeenCalledWith(serverUrl);
     await waitFor(() => expect(toast[kind]).toHaveBeenCalledWith(message));
+  });
+
+  it("writes the connection date in the app's language and date format, not the browser's", async () => {
+    const connection = {
+      grantId: 'grant-1',
+      clientName: 'My client',
+      clientId: 'https://client.example.org/id',
+      consentedAt: '2026-04-03T12:00:00.000Z',
+    };
+    // The provider also asks for locale files; the strings here come from the preloaded ones.
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      url === '/api/v1/mcp/connections'
+        ? Response.json({ data: [connection], serverUrl })
+        : new Response(null, { status: 404 }));
+    render(
+      <I18nProvider
+        initialLocale="de"
+        portal="msp"
+        namespaces={['common', 'msp/settings']}
+        preloadedResources={{ common: deCommon, 'msp/settings': deSettings }}
+        renderFromSeed
+      >
+        <DateFormatProvider countryCode="DE">
+          <ConnectedClientsCard />
+        </DateFormatProvider>
+      </I18nProvider>,
+    );
+    expect(await screen.findByText('client.example.org · verbunden am 03.04.2026')).toBeInTheDocument();
   });
 
   it('shows the error and no address when loading fails', async () => {

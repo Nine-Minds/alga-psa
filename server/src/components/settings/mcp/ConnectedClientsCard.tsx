@@ -6,7 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import McpOwnSubscriptions from './McpOwnSubscriptions';
 
 interface Connection {
@@ -41,6 +41,7 @@ function hostOf(url: string): string {
 export default function ConnectedClientsCard() {
   const [subscriptionsVersion, setSubscriptionsVersion] = useState(0);
   const { t } = useTranslation('msp/settings');
+  const { formatDate } = useFormatters();
   const [connections, setConnections] = useState<Connection[]>([]);
   const [serverUrl, setServerUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -139,7 +140,7 @@ export default function ConnectedClientsCard() {
                   {t('mcpServer.connectedClients.meta', {
                     defaultValue: '{{host}} · connected {{date}}',
                     host: hostOf(c.clientId),
-                    date: new Date(c.consentedAt).toLocaleDateString(),
+                    date: formatDate(c.consentedAt),
                   })}
                 </div>
               </div>
