@@ -198,49 +198,22 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
     setDialogMode('version');
   };
 
-  const validateAndSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const usesPercentage = draft.pricingMode === 'markup' || draft.pricingMode === 'target_margin';
+  const rateDecimal = usesPercentage ? percentInputToRateDecimal(draft.ratePercent) : null;
+  const rateError = !usesPercentage ? null
+    : rateDecimal === null
+      ? t('marketplace.policies.errors.nonNegativeRate', { defaultValue: 'Enter a non-negative percentage rate.' })
+      : draft.pricingMode === 'target_margin' && Number(rateDecimal) >= 1
+        ? t('marketplace.policies.errors.marginBelow100', { defaultValue: 'Target gross margin must be strictly below 100%.' })
+        : null;
+  const invalidFixedAmount = draft.fixedAmount === undefined || draft.fixedAmount < 0 || !Number.isFinite(draft.fixedAmount);
+
+  const validateAndSubmit = async () => {
+    if (saving) return;
     setValidationError(null);
-
-    if (dialogMode === 'create' && !draft.displayName.trim()) {
-      setValidationError(t('marketplace.policies.errors.nameRequired', { defaultValue: 'Policy name is required.' }));
-      return;
-    }
-
-    let rateDecimal: string | null = null;
-    let fixedUnitPrice: string | null = null;
-
-    if (draft.pricingMode === 'markup' || draft.pricingMode === 'target_margin') {
-      const parsed = percentInputToRateDecimal(draft.ratePercent);
-      if (parsed === null) {
-        setValidationError(
-          t('marketplace.policies.errors.nonNegativeRate', {
-            defaultValue: 'Enter a non-negative percentage rate.',
-          })
-        );
-        return;
-      }
-      if (draft.pricingMode === 'target_margin' && Number(parsed) >= 1) {
-        setValidationError(
-          t('marketplace.policies.errors.marginBelow100', {
-            defaultValue: 'Target gross margin must be strictly below 100%.',
-          })
-        );
-        return;
-      }
-      rateDecimal = parsed;
-    } else if (draft.pricingMode === 'fixed_rate') {
-      if (draft.fixedAmount === undefined || draft.fixedAmount < 0 || !Number.isFinite(draft.fixedAmount)) {
-        setValidationError(
-          t('marketplace.policies.errors.fixedAmountRequired', {
-            defaultValue: 'Enter a non-negative fixed unit price.',
-          })
-        );
-        return;
-      }
-      const digits = format.fractionDigits(draft.currencyCode);
-      fixedUnitPrice = draft.fixedAmount.toFixed(digits);
-    }
+    const fixedUnitPrice = draft.pricingMode === 'fixed_rate' && draft.fixedAmount !== undefined
+      ? draft.fixedAmount.toFixed(format.fractionDigits(draft.currencyCode))
+      : null;
 
     setSaving(true);
     try {
@@ -537,16 +510,10 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         footer={dialogFooter}
       >
         <DialogContent>
-          <Form id="marketplace-policy-form" onSubmit={validateAndSubmit}>
-            {validationError && (
-              <Alert id="marketplace-policy-form-error" variant="destructive">
-                <AlertDescription>{validationError}</AlertDescription>
-              </Alert>
-            )}
-
+          <Form id="marketplace-policy-form" onSubmit={validateAndSubmit} error={validationError}>
             {dialogMode === 'create' && (
               <>
-                <FormField label={t('marketplace.policies.fields.name', { defaultValue: 'Policy name' })} required error={String((draft.displayName) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+                <FormField label={t('marketplace.policies.fields.name', { defaultValue: 'Policy name' })} required error={draft.displayName.trim() ? null : t('marketplace.policies.errors.nameRequired', { defaultValue: 'Policy name is required.' })}>
                   <Input
                     id="marketplace-policy-name"
                     value={draft.displayName}
@@ -598,19 +565,17 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               </FormField>
             </div>
 
-            {(draft.pricingMode === 'markup' || draft.pricingMode === 'target_margin') && (
+            {usesPercentage && (
               <FormField label={draft.pricingMode === 'target_margin'
                     ? t('marketplace.policies.fields.targetMarginPercent', {
                         defaultValue: 'Target gross margin (%) — strictly below 100%',
                       })
                     : t('marketplace.policies.fields.markupPercent', {
                         defaultValue: 'Markup percentage (%) — non-negative',
-                      })} required>
+                      })} required error={rateError}>
                 <NumericInput
                   id="marketplace-policy-rate-percent"
                   maxDecimals={4}
-                  min={0}
-                  max={draft.pricingMode === 'target_margin' ? 99.9999 : undefined}
                   value={textToNumber(draft.ratePercent)}
                   onChange={(value) => setDraft({ ...draft, ratePercent: numberToText(value) })}
                 />
@@ -618,7 +583,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
             )}
 
             {draft.pricingMode === 'fixed_rate' && (
-              <FormField label={t('marketplace.policies.fields.fixedPrice', { defaultValue: 'Fixed unit sell price' })} required error={String((draft.fixedAmount) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <FormField label={t('marketplace.policies.fields.fixedPrice', { defaultValue: 'Fixed unit sell price' })} required error={invalidFixedAmount
+                ? t('marketplace.policies.errors.fixedAmountRequired', { defaultValue: 'Enter a non-negative fixed unit price.' })
+                : null}>
                 <CurrencyInput
                   id="marketplace-policy-fixed-price"
                   value={draft.fixedAmount}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ConversationDraft } from '@alga-psa/conversations';
@@ -151,7 +152,7 @@ function SynthesisDialog({
   }
 
   async function generate() {
-    if (!chosen || inFlight.current) return;
+    if (!chosen || inFlight.current || status === 'unavailable') return;
     inFlight.current = true;
     setPending(true);
     setPhase('reading');
@@ -223,9 +224,9 @@ function SynthesisDialog({
     <Dialog id={id} isOpen onClose={close} title={t('synthesis.action')}
       footer={<FormActions id={id} mode="create" saveId={`${id}-generate`}
         saveLabel={t(confirmation?.draft.payload ? 'synthesis.replaceAndGenerate' : 'synthesis.generate')}
-        saveDisabled={!chosen || Boolean(phase) || status === 'unavailable'}
+        saveDisabled={Boolean(phase) || status === 'unavailable'}
         onCancel={phase === 'generating' ? undefined : close}
-        onSave={() => void generate()}>
+        form={`${id}-form`}>
         {phase === 'generating' && (
           <Button id={`${id}-close-progress`} type="button" variant="outline" onClick={close}>
             {t('common:actions.close', 'Close')}
@@ -233,9 +234,9 @@ function SynthesisDialog({
         )}
       </FormActions>}>
       <DialogContent>
-        <div className="space-y-3">
+        <Form id={`${id}-form`} onSubmit={generate}>
           <DialogDescription className="break-words">{t('synthesis.description', { source: sourceName })}</DialogDescription>
-          <FormField label={t('sharing.destination')}>
+          <FormField label={t('sharing.destination')} required error={chosen ? null : t('sharing.chooseDestination')}>
             <CustomSelect id={`${id}-destination`} value={destination} disabled={Boolean(phase) || status === 'unavailable'} placeholder={t('sharing.chooseDestination')}
             options={destinations} onValueChange={(value) => {
               setDestination(value);
@@ -248,9 +249,9 @@ function SynthesisDialog({
             <AlertDescription>{t(`synthesis.${status}`)}</AlertDescription>
           </Alert>}
           {confirmation?.draft.payload && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <p role="status">{t('synthesis.replaceMessage')}</p>
-              <div id={`${id}-saved-draft`} className="max-h-48 overflow-auto rounded border p-2"
+              <div id={`${id}-saved-draft`} className="max-h-48 overflow-auto rounded border p-tile"
                 role="region" tabIndex={0} aria-label={t('synthesis.savedDraft')}>
                 {confirmation.draft.contentFormat === 'plain-text' || chosen?.conversationId === null
                   ? <p className="whitespace-pre-wrap break-words">{confirmation.draft.payload.content}</p>
@@ -260,7 +261,7 @@ function SynthesisDialog({
               {confirmation.draft.payload.parentCommentId && <p>{t('synthesis.replaceReply')}</p>}
             </div>
           )}
-        </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

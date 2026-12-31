@@ -191,7 +191,10 @@ it('requires a destination, shows progress, and opens the saved editable named d
   synthesize.mockReturnValueOnce(pending.promise);
   render(view({ drawer: false }));
   await open();
-  expect(button('Generate draft').disabled).toBe(true);
+  expect(button('Generate draft').disabled).toBe(false);
+  fireEvent.click(button('Generate draft'));
+  expect(document.querySelector('[data-field-link]')?.textContent).toBe('Destination');
+  expect(synthesize).not.toHaveBeenCalled();
   expect(screen.queryByRole('option', { name: /View only/ })).toBeNull();
   expect(screen.getByRole('option', { name: /Investigation.*Your organization/ })).toBeTruthy();
   destination(second);
