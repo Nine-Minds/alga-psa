@@ -7,6 +7,7 @@ import {
   entityIdSchema,
   ticketRecurrenceSchema,
   updatedFieldsSchema,
+  externalLinkEventFields,
   uuidSchema,
   writeOriginField,
 } from './commonEventPayloadSchemas';
@@ -71,15 +72,8 @@ export type TicketCreatedEventPayload = z.infer<typeof ticketCreatedEventPayload
 
 export const ticketExternalLinkEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,
-  linkId: uuidSchema('Link ID'),
   entityType: z.enum(['ticket', 'comment']),
-  entityId: z.string().min(1),
-  system: z.string().min(1),
-  externalId: z.string().min(1),
-  externalParentId: z.string().nullable().optional(),
-  realm: z.string().nullable().optional()
-    .describe('Site the external record belongs to (for example a repository); part of its identity'),
-  relationship: z.enum(['origin', 'mirror', 'reference']),
+  ...externalLinkEventFields,
   userId: userIdSchema.optional(),
 }).describe('Payload for ticket external link events (ADDED/UPDATED/REMOVED)');
 

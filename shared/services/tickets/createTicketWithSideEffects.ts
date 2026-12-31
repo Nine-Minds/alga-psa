@@ -17,10 +17,8 @@ import {
   TICKET_ACTIVITY_SOURCE,
   writeTicketActivity,
 } from '../../lib/ticketActivity';
-import {
-  persistExternalLinksForCreate,
-  publishExternalLinkEvent,
-} from './externalLinkPersistence';
+import { queueExternalLinkEvent } from '../externalLinks/externalLinkLifecycle';
+import { persistExternalLinksForCreate } from './externalLinkPersistence';
 import { TicketModelEventPublisher } from './ticketModelEventPublisher';
 import { addTicketResourceCore, type TicketAdditionalAgentEvent } from './ticketResourceCore';
 import { assignTeamToTicketCore } from './teamAssignmentCore';
@@ -169,13 +167,7 @@ export async function applyCreatedFromTemplateEffects(
     })),
     args.actor,
   );
-  for (const row of insertedLinks) {
-    registerAfterCommit(
-      trx,
-      () => publishExternalLinkEvent('TICKET_EXTERNAL_LINK_ADDED', tenant, row, actorUserId),
-      `TICKET_EXTERNAL_LINK_ADDED ticket=${args.ticketId} link=${row.link_id}`,
-    );
-  }
+  for (const row of insertedLinks) queueExternalLinkEvent(trx, 'ADDED', tenant, row, args.actor);
   await writeTicketActivity(trx, {
     tenant,
     ticketId: args.ticketId,

@@ -2618,6 +2618,9 @@
     "errors": {
       "ticketNotFound": "Ticket introuvable",
       "commentNotFound": "Commentaire introuvable sur ce ticket",
+      "projectNotFound": "Projet introuvable",
+      "taskNotFound": "Tâche introuvable",
+      "taskCommentNotFound": "Commentaire introuvable sur cette tâche",
       "linkNotFound": "Lien externe introuvable",
       "systemNotFound": "Système externe inconnu",
       "externalIdRequired": "L'ID externe est obligatoire",

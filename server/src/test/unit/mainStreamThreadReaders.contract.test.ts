@@ -385,7 +385,7 @@ const EXEMPT_READERS: Allowance[] = [
     WRITE_PATH),
   allow('shared/models/ticketModel.ts', 'createComment', 2, 0,
     WRITE_PATH),
-  allow('shared/services/tickets/externalLinkPersistence.ts', 'prepareExternalLink', 1, 0,
+  allow('shared/services/externalLinks/externalLinkPersistence.ts', 'resolveLinkOwner', 1, 0,
     WRITE_PATH),
   allow('shared/lib/notificationAudience.ts', 'resolveInboundReplyAudience', 2, 0,
     INBOUND),

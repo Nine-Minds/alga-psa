@@ -2618,6 +2618,9 @@
     "errors": {
       "ticketNotFound": "Ticket not found",
       "commentNotFound": "Comment not found on this ticket",
+      "projectNotFound": "Project not found",
+      "taskNotFound": "Task not found",
+      "taskCommentNotFound": "Comment not found on this task",
       "linkNotFound": "External link not found",
       "systemNotFound": "Unknown external system",
       "externalIdRequired": "External ID is required",

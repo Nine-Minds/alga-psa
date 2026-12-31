@@ -222,8 +222,8 @@ describe('ticket external system links', () => {
       ]);
       expect(audits.every((a) => a.actor_user_id === fixture.userId && a.occurred_at && a.source === 'external_link')).toBe(true);
     }
-    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
-    expect(publishEventMock.mock.calls.every((call: any[]) => /^TICKET_EXTERNAL_LINK_/.test(call[0].eventType))).toBe(true);
+    expect(publishEventMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock.mock.calls.every((call: any[]) => /^TICKET_EXTERNAL_LINK_/.test(call[0].eventType))).toBe(true);
   });
 
   it('explicit dedicated creates can share; malformed values and comment sharing fail; inline/import links stay private', async () => {
@@ -336,8 +336,8 @@ describe('ticket external system links', () => {
     );
     expect(updated.external_status).toBe('closed');
 
-    expect(publishEventMock).toHaveBeenCalled();
-    const eventTypes = publishEventMock.mock.calls.map((call: any[]) => call[0].eventType);
+    expect(publishWorkflowEventMock).toHaveBeenCalled();
+    const eventTypes = publishWorkflowEventMock.mock.calls.map((call: any[]) => call[0].eventType);
     expect(eventTypes).toContain('TICKET_EXTERNAL_LINK_ADDED');
     expect(eventTypes).toContain('TICKET_EXTERNAL_LINK_UPDATED');
 
@@ -345,7 +345,7 @@ describe('ticket external system links', () => {
     const after = expectActionSuccess(await getTicketExternalLinks(ticketId));
     expect(after).toHaveLength(0);
 
-    const removeEventTypes = publishEventMock.mock.calls.map((call: any[]) => call[0].eventType);
+    const removeEventTypes = publishWorkflowEventMock.mock.calls.map((call: any[]) => call[0].eventType);
     expect(removeEventTypes).toContain('TICKET_EXTERNAL_LINK_REMOVED');
   });
 
@@ -618,7 +618,7 @@ describe('ticket external system links', () => {
     const ticketId = await insertTicket(db, fixture);
     const externalId = `history-${uuidv4()}`;
     const link = (realm?: string) => ({ system: 'github', external_id: externalId, ...(realm ? { realm } : { url: 'https://example.com/42' }) });
-    publishEventMock.mockClear();
+    publishWorkflowEventMock.mockClear();
 
     const one = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, ...link('acme/one') }));
     await db.transaction((trx) => persistExternalLinksForCreate(trx, fixture.tenantId, ticketId,
@@ -632,7 +632,7 @@ describe('ticket external system links', () => {
       'ADDED acme/one', 'ADDED acme/two', 'ADDED null', 'REMOVED acme/one', 'UPDATED acme/one',
     ]);
 
-    const events = publishEventMock.mock.calls.map((call: any[]) => call[0]);
+    const events = publishWorkflowEventMock.mock.calls.map((call: any[]) => call[0]);
     expect(events.map((event) => [event.eventType, event.payload.linkId, event.payload.realm])).toEqual([
       ['TICKET_EXTERNAL_LINK_ADDED', one.link_id, 'acme/one'],
       ['TICKET_EXTERNAL_LINK_ADDED', bare.link_id, null],
@@ -863,7 +863,7 @@ describe('ticket external system links', () => {
       .table('external_entity_links')
       .whereIn('external_id', ['svc-o1', 'svc-o2']);
     expect(links).toHaveLength(0);
-    const linkEvents = publishEventMock.mock.calls.filter(
+    const linkEvents = publishWorkflowEventMock.mock.calls.filter(
       (call: any[]) => call[0].eventType === 'TICKET_EXTERNAL_LINK_ADDED',
     );
     expect(linkEvents).toHaveLength(0);
@@ -903,7 +903,7 @@ describe('ticket external system links', () => {
     );
     expect(created.ticket_id).toBeTruthy();
     expect(
-      publishEventMock.mock.calls.some((call: any[]) => call[0].eventType === 'TICKET_EXTERNAL_LINK_ADDED'),
+      publishWorkflowEventMock.mock.calls.some((call: any[]) => call[0].eventType === 'TICKET_EXTERNAL_LINK_ADDED'),
     ).toBe(true);
     const createdEvent = publishWorkflowEventMock.mock.calls.find(
       (call: any[]) => call[0].eventType === 'TICKET_CREATED',
@@ -990,7 +990,7 @@ describe('ticket external system links', () => {
       .where({ ticket_id: ticketId, event_type: 'TICKET_EXTERNAL_LINK_ADDED' });
     expect(audits).toHaveLength(0);
     expect(
-      publishEventMock.mock.calls.some((call: any[]) => call[0].eventType === 'TICKET_EXTERNAL_LINK_ADDED'),
+      publishWorkflowEventMock.mock.calls.some((call: any[]) => call[0].eventType === 'TICKET_EXTERNAL_LINK_ADDED'),
     ).toBe(false);
   });
 

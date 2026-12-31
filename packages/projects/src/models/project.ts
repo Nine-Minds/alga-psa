@@ -17,6 +17,7 @@ import { coManagedHiddenColumns, coManagedProjectFamilyMask, CO_MANAGED_PROJECT_
 import { releaseStagingForProject, releaseStagingForTasks } from '@alga-psa/inventory/lib';
 import { addPhase, generateNextWbsCode, getByIdRecord, getPhaseById, getPhases } from './projectStructure';
 import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
+import { moveTaskLinksToProject } from '@alga-psa/shared/services/externalLinks/externalLinkPersistence';
 import { deleteProjectTasks, remapProjectTaskStatuses, updateProjectTask, type ProjectTaskActor } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 
 /**
@@ -514,6 +515,13 @@ const ProjectModel = {
 
       if (!updatedPhase) {
         throw new Error(`Phase ${phaseId} not found in tenant ${tenant}`);
+      }
+
+      if (phaseData.project_id) {
+        const taskIds: string[] = await tenantScopedTable(knexOrTrx, 'project_tasks', tenant)
+          .where('phase_id', phaseId)
+          .pluck('task_id');
+        await moveTaskLinksToProject(knexOrTrx, tenant, taskIds, phaseData.project_id);
       }
 
       return updatedPhase;

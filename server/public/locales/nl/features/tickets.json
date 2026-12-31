@@ -2618,6 +2618,9 @@
     "errors": {
       "ticketNotFound": "Ticket niet gevonden",
       "commentNotFound": "Opmerking niet gevonden op dit ticket",
+      "projectNotFound": "Project niet gevonden",
+      "taskNotFound": "Taak niet gevonden",
+      "taskCommentNotFound": "Opmerking niet gevonden bij deze taak",
       "linkNotFound": "Externe koppeling niet gevonden",
       "systemNotFound": "Onbekend extern systeem",
       "externalIdRequired": "Externe ID is vereist",
