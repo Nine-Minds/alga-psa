@@ -2628,6 +2628,8 @@
       "externalIdPlaceholder": "bv. 42 of 1234567890",
       "realm": "Domein",
       "sourceSystem": "Bronsysteem",
+      "workspace": "Werkruimte",
+      "organization": "Organisatie",
       "url": "URL",
       "urlOptional": "Optionele overschrijving",
       "urlRequired": "https://...",

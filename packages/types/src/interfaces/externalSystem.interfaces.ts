@@ -157,6 +157,7 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     projectUrlTemplate: 'https://app.asana.com/1/{realm}/project/{external_id}',
     realmPathSegments: 1,
     realmLabel: 'Workspace',
+    realmLabelKey: 'externalLinks.fields.workspace',
     originCategory: 'other',
   },
   {
@@ -168,6 +169,7 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     alternateUrlTemplates: ['https://linear.app/{realm}/issue/{external_id}/{any}'],
     realmPathSegments: 1,
     realmLabel: 'Workspace',
+    realmLabelKey: 'externalLinks.fields.workspace',
     originCategory: 'other',
   },
   {
@@ -180,6 +182,7 @@ export const BUILT_IN_EXTERNAL_SYSTEMS: readonly ExternalSystemDefinition[] = [
     projectUrlTemplate: 'https://dev.azure.com/{realm}/{external_id}',
     realmPathSegments: 1,
     realmLabel: 'Organization',
+    realmLabelKey: 'externalLinks.fields.organization',
     originCategory: 'other',
   },
   {

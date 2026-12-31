@@ -2490,6 +2490,8 @@
       "externalIdPlaceholder": "t.ex. 42 eller 1234567890",
       "realm": "Realm",
       "sourceSystem": "Källsystem",
+      "workspace": "Arbetsyta",
+      "organization": "Organisation",
       "url": "URL",
       "urlOptional": "Valfri åsidosättning",
       "urlRequired": "https://...",

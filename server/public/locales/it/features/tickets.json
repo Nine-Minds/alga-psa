@@ -2628,6 +2628,8 @@
       "externalIdPlaceholder": "ad es. 42 o 1234567890",
       "realm": "Ambito",
       "sourceSystem": "Sistema di origine",
+      "workspace": "Area di lavoro",
+      "organization": "Organizzazione",
       "url": "URL",
       "urlOptional": "Sostituzione facoltativa",
       "urlRequired": "https://...",
