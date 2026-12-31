@@ -359,6 +359,8 @@ export default defineConfig({
       { find: /^@alga-psa\/ee-microsoft-teams\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/microsoft-teams/src/$1') },
       { find: /^@alga-psa\/ee-threecx$/, replacement: path.resolve(__dirname, '../ee/packages/threecx/src/index.ts') },
       { find: /^@alga-psa\/ee-threecx\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/threecx/src/$1') },
+      { find: /^@alga-psa\/ee-avalara$/, replacement: path.resolve(__dirname, '../ee/packages/avalara/src/index.ts') },
+      { find: /^@alga-psa\/ee-avalara\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/avalara/src/$1') },
       { find: /^@alga-psa\/ee-salesbuildr$/, replacement: path.resolve(__dirname, '../ee/packages/salesbuildr/src/index.ts') },
       { find: /^@alga-psa\/ee-salesbuildr\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/salesbuildr/src/$1') },
       { find: /^@alga-psa\/ee-yeastar$/, replacement: path.resolve(__dirname, '../ee/packages/yeastar/src/index.ts') },
