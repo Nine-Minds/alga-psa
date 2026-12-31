@@ -4813,7 +4813,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       });
     }, 60_000);
 
-  it.each(['overlap', 'ambiguous acceptance', 'unexplained balance', 'pending peer draw'] as const)(
+  it.each(['overlap', 'ambiguous acceptance', 'unexplained balance', 'pending peer draw', 'uncertain peer draw'] as const)(
     'T025 verifies invoice-wide outstanding draws (%s)', async scenario => {
       const f = await reconciliationFixture('split', 'qbo', 2000);
       const first = f.operations.find(op => op.operation === 'algapay_spendable_credit')!;
@@ -4864,6 +4864,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       const initialWrites = [...f.writes];
       const reads: number[] = [];
       let uncertain: string | undefined;
+      let declinePeerBeforeAcceptance = scenario === 'uncertain peer draw';
       const provider: AdjustmentAccountingProvider = {
         ...f.provider,
         lookup: async request => request.reference === uncertain
@@ -4884,6 +4885,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         },
         write: async (request, evidence) => {
           if (request.step !== 'credit_application') return f.provider.write(request, evidence);
+          if (declinePeerBeforeAcceptance && request.reference === effects[1].effect_id) {
+            uncertain = request.reference;
+            throw new Error('Fixture lost response before provider acceptance');
+          }
           f.writes.push(request.reference);
           if (evidence?.invoiceVersion !== String(invoiceOpenMinor)) throw new Error('Stale invoice precondition');
           receipts.push([invoiceOpenMinor, request.amountMinor!]);
@@ -4917,8 +4922,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         invoiceOpenMinor = actual;
         uncertain = undefined;
       }
-      if (scenario === 'pending peer draw') {
-        uncertain = effects[1].effect_id;
+      if (scenario === 'pending peer draw' || scenario === 'uncertain peer draw') {
+        if (scenario === 'pending peer draw') uncertain = effects[1].effect_id;
         await f.run(db, provider);
         expect(receipts).toEqual([[50000, 2000]]);
         const mismatch = {
@@ -4936,6 +4941,42 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
           },
         });
         captureReconciliationEvidence({ scenario, expectedMinor: 45000, observedMinor: 48000, outstandingMinor: 3000 });
+
+        // An unrelated provider adjustment makes the balances agree while the draw remains unverified.
+        invoiceOpenMinor = 45000;
+        await f.run(db, provider);
+        expect(receipts).toEqual([[50000, 2000]]);
+        expect(f.remote.has(effects[1].effect_id)).toBe(false);
+        const masked = {
+          state: 'review', reason: 'accounting_peer_credit_unverified', evidence: {
+            differences: [],
+            observed: { economics: { openReceivablesMinor: { 'shared-invoice': 45000 } } },
+            expected: { economics: { openReceivablesMinor: { 'shared-invoice': 45000 } } },
+          },
+        };
+        expect(await f.rows().where({ op_id: first.op_id }).first()).toMatchObject(masked);
+        expect(await f.state(first)).toMatchObject(masked);
+        expect(await db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
+          .whereRaw("context_data->>'entity_id' = ?", [first.op_id]).first()).toMatchObject({
+          context_data: {
+            ownerAction: 'complete_outstanding_accounting_draw',
+            outstandingDraws: [{
+              invoiceId: 'shared-invoice', reference: effects[1].effect_id, outstandingMinor: '3000',
+              uncertain: scenario === 'uncertain peer draw', expected: 45000, observed: 45000,
+            }],
+          },
+        });
+
+        // Legacy workers could already have persisted a synced row with these equal balances.
+        const firstRow = f.rows().where({ op_id: first.op_id });
+        const { evidence } = await firstRow.clone().first();
+        const { peerCreditActivity: _peers, ...legacyExpected } = evidence.expected;
+        await firstRow.clone().update({ state: 'synced', reason: null, evidence: { ...evidence, expected: legacyExpected } });
+        expect(await f.state(first)).toMatchObject(masked);
+
+        // Remove the unrelated provider adjustment before permitting the real draw.
+        invoiceOpenMinor = 48000;
+        declinePeerBeforeAcceptance = false;
         uncertain = undefined;
       }
       await concurrentlyRepair(f, provider);

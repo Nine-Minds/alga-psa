@@ -28,6 +28,16 @@ export const adjustmentStepMappings = {
 } as const;
 const STEP_MAPPING_TYPES: string[] = Object.values(adjustmentStepMappings);
 
+export function usableAdjustmentMapping(mapping: ExternalEntityMappingRow, record: AdjustmentAccountingRemoteRecord) {
+  return mapping.integration_type === record.binding.adapterType &&
+    mapping.external_realm_id === record.binding.targetRealm &&
+    mapping.metadata?.organisationId === record.binding.organisationId &&
+    mapping.metadata?.entityType === record.entityType &&
+    (!mapping.metadata?.adjustmentReference || mapping.metadata.adjustmentReference === record.reference) &&
+    mapping.external_entity_id === record.remoteId && !mapping.deleted_at && mapping.metadata?.deleted !== true &&
+    !['drift', 'reversed', 'unlinked', 'voided', 'external_voided'].includes(mapping.sync_status ?? '');
+}
+
 export type AdjustmentOwnershipClaim = {
   operationId: string;
   step: AdjustmentAccountingStep;

@@ -6,7 +6,8 @@ import type {
   AccountingSyncOperation, AdjustmentSyncWork,
 } from '@alga-psa/billing/services/accountingSync/accountingSync.types';
 import { AdjustmentQuoteError, minor, sumMinor } from '@alga-psa/billing/services/algapay/adjustmentQuoteCalculation';
-import { adjustmentStepMappings } from './adjustmentDelivery';
+import type { ExternalEntityMappingRow } from '@alga-psa/billing/services/accountingSync/syncMappingLedger';
+import { adjustmentStepMappings, usableAdjustmentMapping } from './adjustmentDelivery';
 
 function exactMinor(value: unknown): number {
   return minor(value, 'reconciliation', Number.MIN_SAFE_INTEGER);
@@ -14,10 +15,13 @@ function exactMinor(value: unknown): number {
 
 type PeerCreditStep = {
   operationId: string;
+  invoiceId: string;
+  step: 'credit_application' | 'credit_restoration';
   reference: string;
   remoteId: string | null;
   deltaMinor: number;
   lastAttempt: string | null;
+  uncertain: boolean;
 };
 
 /** Other spendable credits can contribute to the same invoice's receivable. */
@@ -63,32 +67,42 @@ async function peerCreditSteps(
     });
 
     for (const { step, reference, deltaMinor } of work) {
+      const activity = { operationId: draw.op_id, invoiceId: remoteInvoiceId, step, reference };
+      const mappings = () => db.table<ExternalEntityMappingRow>('tenant_external_entity_mappings').where({
+        alga_entity_type: adjustmentStepMappings[step], alga_entity_id: draw.effect_id,
+      });
       const saved = await db.table('algapay_accounting_steps').where({ op_id: draw.op_id, step, reference }).first();
       if (saved) {
         const record: AdjustmentAccountingRemoteRecord = saved.remote_record;
-        if (saved.effect_id !== draw.effect_id || saved.adapter_type !== operation.adapter_type ||
-          saved.organisation_id !== operation.target_organisation_id || saved.prerequisite_ids.invoice !== remoteInvoiceId ||
-          record.binding.targetRealm !== draw.target_realm || record.remoteId !== saved.remote_id) return;
-        steps.push({ operationId: draw.op_id, reference, remoteId: saved.remote_id, deltaMinor: 0, lastAttempt: null });
+        const links = await mappings();
+        const verified = saved.effect_id === draw.effect_id && saved.adapter_type === operation.adapter_type &&
+          saved.organisation_id === operation.target_organisation_id && saved.prerequisite_ids.invoice === remoteInvoiceId &&
+          record.binding.tenantId === operation.tenant && record.binding.operationId === draw.op_id &&
+          record.binding.targetRealm === draw.target_realm && record.binding.organisationId === operation.target_organisation_id &&
+          record.binding.adapterType === operation.adapter_type && record.remoteId === saved.remote_id &&
+          record.step === step && record.reference === reference && record.effectId === draw.effect_id &&
+          links.length === 1 && usableAdjustmentMapping(links[0], record);
+        steps.push({
+          ...activity, remoteId: verified ? saved.remote_id : null, deltaMinor: verified ? 0 : deltaMinor,
+          lastAttempt: null, uncertain: !verified,
+        });
         continue;
       }
-      // An unresolved intent can already have changed the invoice. Its owning
-      // worker must recover by reference before another draw can use this balance.
+      // An unresolved intent can already have changed the invoice. Record
+      // that uncertainty independently of the balance used for delivery.
       const journal = db.table('algapay_accounting_evidence').where({ op_id: draw.op_id })
         .whereRaw("evidence->>'step' = ? AND evidence->>'reference' = ?", [step, reference]);
       const attempt = await journal.clone().where({ kind: 'write_started' })
         .orderBy('created_at', 'desc').orderBy('event_id').first('event_id', conn.raw('created_at::text AS started_at'));
-      if (attempt) {
-        const lookup = await journal.clone().where({ kind: 'lookup' }).where('created_at', '>', attempt.started_at)
-          .orderBy('created_at', 'desc').orderBy('event_id').first('evidence');
-        if (lookup?.evidence.outcome !== 'absent') return;
-      }
-      const mapping = await db.table('tenant_external_entity_mappings').where({
-        alga_entity_type: adjustmentStepMappings[step], alga_entity_id: draw.effect_id, integration_type: operation.adapter_type,
-      }).where(builder => builder.where({ external_realm_id: draw.target_realm })
-        .orWhereRaw("metadata->>'organisationId' = ?", [operation.target_organisation_id])).first('id');
-      if (mapping) return;
-      steps.push({ operationId: draw.op_id, reference, remoteId: null, deltaMinor, lastAttempt: attempt?.event_id ?? null });
+      const lookup = attempt && await journal.clone().where({ kind: 'lookup' }).where('created_at', '>', attempt.started_at)
+        .orderBy('created_at', 'desc').orderBy('event_id').first('evidence');
+      const mapping = await mappings().where({ integration_type: operation.adapter_type })
+        .where(builder => builder.where({ external_realm_id: draw.target_realm })
+          .orWhereRaw("metadata->>'organisationId' = ?", [operation.target_organisation_id])).first('id');
+      steps.push({
+        ...activity, remoteId: null, deltaMinor, lastAttempt: attempt?.event_id ?? null,
+        uncertain: Boolean(mapping || (attempt && lookup?.evidence.outcome !== 'absent')),
+      });
     }
   }
   return steps;
@@ -169,19 +183,20 @@ async function readEconomics(
     if (!invoice) return;
     const totalAmount = exactMinor(invoice.total_amount);
     if (invoiceId === source.invoiceId) sourceInvoiceMinor = totalAmount;
-    // Restoring credit from a voided or unfinalized invoice does not make
-    // that invoice collectible again.
-    if (['draft', 'cancelled', 'void'].includes(invoice.status)) {
+    // Keep completion evidence for final reconciliation even when the invoice
+    // is noncollectible. Delivery only adjusts balances it can prove.
+    const collectible = !['draft', 'cancelled', 'void'].includes(invoice.status);
+    const peers = !pending || collectible ? await peerCreditSteps(conn, operation, invoiceId, remoteId, currency) : [];
+    if (!peers || (pending && peers.some(step => step.uncertain))) return;
+    peerCreditActivity.push(...peers);
+    if (!collectible) {
       receivables.push([remoteId, 0]);
       continue;
     }
-    const peers = pending ? await peerCreditSteps(conn, operation, invoiceId, remoteId, currency) : [];
-    if (!peers) return;
-    peerCreditActivity.push(...peers);
     const paymentSum = await db.table('invoice_payments').where({ invoice_id: invoiceId }).sum({ amount: 'amount' }).first();
     receivables.push([remoteId, Math.max(0, sumMinor([
       totalAmount, -exactMinor(invoice.credit_applied ?? 0), -exactMinor(paymentSum?.amount ?? 0),
-      receivableDeltas.get(invoiceId) ?? 0, ...peers.map(step => step.deltaMinor),
+      receivableDeltas.get(invoiceId) ?? 0, ...(pending ? peers.map(step => step.deltaMinor) : []),
     ]))]);
   }
 

@@ -13,7 +13,7 @@ import {
 import { WorkflowTaskSyncExceptionService } from '@alga-psa/billing/services/accountingSync/syncExceptionService';
 import type { ExternalEntityMappingRow } from '@alga-psa/billing/services/accountingSync/syncMappingLedger';
 import {
-  adjustmentStepMappings, destinationRealms, ownershipDispute, planDelivery, referenceStep,
+  adjustmentStepMappings, destinationRealms, ownershipDispute, planDelivery, referenceStep, usableAdjustmentMapping,
   type AdjustmentOwnershipDispute, type ConnectionReader, type DeliveryWork,
   type InboundAdjustmentReview, type InboundWriteLookup,
 } from './adjustmentDelivery';
@@ -573,16 +573,6 @@ function stepKey(step: Pick<AdjustmentSyncWork, 'step' | 'reference'>) {
   return { step: step.step, reference: step.reference };
 }
 
-function usableMapping(mapping: ExternalEntityMappingRow, record: AdjustmentAccountingRemoteRecord) {
-  return mapping.integration_type === record.binding.adapterType &&
-    mapping.external_realm_id === record.binding.targetRealm &&
-    mapping.metadata?.organisationId === record.binding.organisationId &&
-    mapping.metadata?.entityType === record.entityType &&
-    (!mapping.metadata?.adjustmentReference || mapping.metadata.adjustmentReference === record.reference) &&
-    mapping.external_entity_id === record.remoteId && !mapping.deleted_at && mapping.metadata?.deleted !== true &&
-    !['drift', 'reversed', 'unlinked', 'voided', 'external_voided'].includes(mapping.sync_status ?? '');
-}
-
 function stepMappings(conn: Knex, request: AdjustmentAccountingStepRequest) {
   return tenantDb(conn, request.binding.tenantId).table<ExternalEntityMappingRow>('tenant_external_entity_mappings')
     .where({ alga_entity_type: adjustmentStepMappings[request.step], alga_entity_id: request.effectId });
@@ -595,7 +585,7 @@ async function persistRecord(
   const ctx = context(trx, op);
   const mapType = adjustmentStepMappings[record.step];
   const mappings = await stepMappings(trx, request).forUpdate();
-  if (mappings.length > 1 || mappings.some(mapping => !usableMapping(mapping, record))) return false;
+  if (mappings.length > 1 || mappings.some(mapping => !usableAdjustmentMapping(mapping, record))) return false;
   const metadata = {
     organisationId: record.binding.organisationId, entityType: record.entityType,
     adjustmentReference: record.reference, syncToken: record.version,
@@ -629,7 +619,7 @@ async function updateEchoVersions(trx: Knex.Transaction, records: AdjustmentAcco
   for (const record of records) {
     const query = stepMappings(trx, { ...record, source: {}, prerequisiteIds: {} });
     const mapping = await query.clone().forUpdate().first();
-    if (!mapping || !usableMapping(mapping, record)) throw new Error('Accounting step mapping changed during verification');
+    if (!mapping || !usableAdjustmentMapping(mapping, record)) throw new Error('Accounting step mapping changed during verification');
     if (mapping.metadata?.syncToken !== record.version) {
       await query.where({ id: mapping.id }).update({
         metadata: { ...mapping.metadata, syncToken: record.version, adjustmentReference: record.reference },
@@ -662,7 +652,7 @@ type Outcome = {
   state: ReconciliationState;
   reason: string | null;
   evidence?: Verification;
-  outstandingDraws?: { invoiceId: string; outstandingMinor: string; expected: number; observed: number }[];
+  outstandingDraws?: ReturnType<typeof outstandingPeerDraws>;
   creditApplication?: {
     reference: string;
     creditNoteId: string;
@@ -895,7 +885,7 @@ async function recordsFor(
     const query = stepMappings(conn, request);
     const mappings = await (lockMappings ? query.forUpdate() : query);
     if (!recordMatches(record, request) || !matchesLinkedCreditNote(record, step.linkedCreditNoteId) ||
-      mappings.length !== 1 || !usableMapping(mappings[0], record) ||
+      mappings.length !== 1 || !usableAdjustmentMapping(mappings[0], record) ||
       !isDeepStrictEqual(row.prerequisite_ids, request.prerequisiteIds)) return;
     records.push(record);
   }
@@ -1036,7 +1026,7 @@ export async function prepareInboundWriteLookup(
       const echoes = changes.filter(change => change.externalId === record.remoteId && change.entityType === record.entityType);
       if (!echoes.length) continue;
       const records = await recordsFor(scope.knex, op, binding, work);
-      if (!records || (await stepMappings(scope.knex, request)).some(mapping => !usableMapping(mapping, record))) throw hold();
+      if (!records || (await stepMappings(scope.knex, request)).some(mapping => !usableAdjustmentMapping(mapping, record))) throw hold();
       const completed = [...records.filter(saved => saved.reference !== record.reference || saved.step !== record.step), record];
       const verified = await verify(scope.knex, op, provider, binding, work, completed, outstandingSteps(work, completed));
       if (!verified?.observed.records.some(observed => sameRemote(observed, record) &&
@@ -1146,6 +1136,14 @@ async function recoverDisputedSteps(
   }
 }
 
+function outstandingPeerDraws(expected: Expected | undefined, observed: AdjustmentAccountingObservation | undefined) {
+  return expected?.peerCreditActivity?.flatMap(({ invoiceId, remoteId, deltaMinor, ...step }) => remoteId ? [] : [{
+    ...step, invoiceId, outstandingMinor: String(Math.abs(deltaMinor)),
+    expected: expected.economics.openReceivablesMinor[invoiceId],
+    observed: observed?.economics.openReceivablesMinor?.[invoiceId] ?? null,
+  }]) ?? [];
+}
+
 async function processOperation(
   scope: AdjustmentSyncScope, op: AccountingSyncOperation, token: string,
   reader: ConnectionReader, provider: AdjustmentAccountingProvider | undefined,
@@ -1179,14 +1177,9 @@ async function processOperation(
   if (!proof) return { outcome: { state: 'review', reason: 'provider_evidence_unavailable_or_conflicting' } };
   const { evidence } = proof;
   const recheckScope = await prepareRecheck();
-  const delivery = evidence.differences.length ? await readStageEconomics(scope.knex, op, work, []) : undefined;
-  const outstandingDraws = delivery && evidence.differences.flatMap(diff => {
-    const prefix = 'openReceivablesMinor.';
-    const invoiceId = diff.field.slice(prefix.length);
-    return diff.field.startsWith(prefix) && typeof diff.expected === 'number' && typeof diff.observed === 'number' &&
-      diff.observed > diff.expected && diff.deltaMinor && delivery.economics.openReceivablesMinor[invoiceId] === diff.observed
-      ? [{ invoiceId, outstandingMinor: diff.deltaMinor, expected: diff.expected, observed: diff.observed }] : [];
-  });
+  const outstandingDraws = outstandingPeerDraws(evidence.expected, evidence.observed);
+  const reason = evidence.differences.length ? 'accounting_economics_mismatch'
+    : outstandingDraws.length ? 'accounting_peer_credit_unverified' : null;
   return {
     final: {
       proof, records,
@@ -1194,8 +1187,7 @@ async function processOperation(
         isDeepStrictEqual(evidence.expected, await readExpectedEconomics(trx, op, work)),
     },
     outcome: {
-      state: evidence.differences.length ? 'review' : 'synced',
-      reason: evidence.differences.length ? 'accounting_economics_mismatch' : null, evidence, outstandingDraws,
+      state: reason ? 'review' : 'synced', reason, evidence, outstandingDraws,
     },
   };
 }
@@ -1231,7 +1223,7 @@ async function readOwnershipProof(
   if (result.kind === 'found') {
     const record = result.record;
     if (local.step.state !== 'ready' || !recordMatches(record, local.request) || !matchesLinkedCreditNote(record, local.step.linkedCreditNoteId) ||
-      (local.saved && !sameRemote(record, local.saved)) || local.mappings.some(mapping => !usableMapping(mapping, record))) return;
+      (local.saved && !sameRemote(record, local.saved)) || local.mappings.some(mapping => !usableAdjustmentMapping(mapping, record))) return;
     const disputedIdentity = record.remoteId === issue.id && record.entityType === issue.type;
     if (role === 'mapped' ? !disputedIdentity : disputedIdentity) return;
   } else if (role !== 'reference' || result.kind !== 'absent' || !identityMatches(result, local.request) ||
@@ -1380,7 +1372,7 @@ async function resolveOwnershipDisputes(
       .where(builder => builder.whereRaw("metadata->>'entityType' IS NULL OR metadata->>'entityType' = ?", [corrected.entityType]));
     const rows = await (lock ? query.forUpdate() : query);
     return rows.length === 1 && rows[0].alga_entity_type === adjustmentStepMappings[corrected.step] &&
-      rows[0].alga_entity_id === corrected.effectId && usableMapping(rows[0], corrected);
+      rows[0].alga_entity_id === corrected.effectId && usableAdjustmentMapping(rows[0], corrected);
   };
   if (mappingDispute && !await exclusiveMapping(scope.knex, false)) return false;
   const isCorrection = (pending: InboundIssue) => !pending.deleted && pending.version === corrected.version &&
@@ -1648,6 +1640,9 @@ export async function reconcileAdjustmentOperations(
       const { outcome, final } = result;
       await owned(scope.knex, operation, token, async (trx, row) => {
         const { evidence } = outcome;
+        const drawDetail = outcome.outstandingDraws?.length ? {
+          ownerAction: 'complete_outstanding_accounting_draw', outstandingDraws: outcome.outstandingDraws,
+        } : undefined;
         const ctx = context(trx, operation);
         if (final) {
           if (!await final.recheck(trx)) {
@@ -1659,13 +1654,15 @@ export async function reconcileAdjustmentOperations(
           const pending = await clearVerifiedObservations(trx, operation, row, final.proof);
           if (pending.length && (final.proof.unconfirmedIdentity.length || !final.proof.evidence.differences.length)) {
             await publish(trx, operation, row, 'review', 'provider_observation_not_confirmed', evidence,
-              row.manual_resolution, { pendingInbound: pending });
+              row.manual_resolution, { pendingInbound: pending, ...drawDetail });
             return;
           }
         }
         if (outcome.creditApplication) {
           await publish(trx, operation, row, 'review', outcome.reason, row.evidence, row.manual_resolution,
             { creditApplication: outcome.creditApplication });
+        } else if (drawDetail) {
+          await publish(trx, operation, row, 'review', outcome.reason, evidence, row.manual_resolution, drawDetail);
         } else if (row.manual_resolution) {
           const unchanged = evidence && isDeepStrictEqual(evidence, row.manual_resolution.verification);
           await publish(trx, operation, row, unchanged ? 'manually_reconciled' : 'review',
@@ -1673,9 +1670,7 @@ export async function reconcileAdjustmentOperations(
         } else {
           if (outcome.state === 'synced' && evidence) await updateEchoVersions(trx, evidence.observed.records);
           await publish(trx, operation, row, outcome.state, outcome.reason, evidence, row.manual_resolution,
-            outcome.outstandingDraws?.length ? {
-              ownerAction: 'complete_outstanding_accounting_draw', outstandingDraws: outcome.outstandingDraws,
-            } : outcome.reason === 'unverified_inbound_blocks_accounting_write' ? { pendingInbound: row.pending_inbound } : undefined);
+            outcome.reason === 'unverified_inbound_blocks_accounting_write' ? { pendingInbound: row.pending_inbound } : undefined);
         }
       }, final?.records);
     }
@@ -1706,7 +1701,8 @@ export async function closeAdjustmentReconciliation(params: {
   const records = await recordsFor(scope.knex, operation, binding, work);
   if (!records) return false;
   const evidence = await verify(scope.knex, operation, provider, binding, work, records, [], 'final', reference);
-  if (!evidence || evidence.differences.some(diff => diff.observed === null || diff.field === 'currency')) return false;
+  if (!evidence || outstandingPeerDraws(evidence.expected, evidence.observed).length ||
+    evidence.differences.some(diff => diff.observed === null || diff.field === 'currency')) return false;
   const recheck = await prepareDeliveryRecheck(scope, operation, reader, provider, binding, work, records);
   if (!await params.admission()) return false;
   return scope.knex.transaction(async trx => {
@@ -1756,11 +1752,13 @@ export async function readAdjustmentReconciliation(knex: Knex, op: AccountingSyn
       return { ...row, state: 'review', reason: 'accounting_scope_or_economics_changed' };
     }
     const expected = await readExpectedEconomics(knex, op, work);
-    if (!isDeepStrictEqual(row.evidence?.expected, expected)) {
-      const observed = row.evidence?.observed as AdjustmentAccountingObservation | undefined;
+    const observed = row.evidence?.observed as AdjustmentAccountingObservation | undefined;
+    const outstandingDraws = outstandingPeerDraws(expected, observed);
+    if (outstandingDraws.length || !isDeepStrictEqual(row.evidence?.expected, expected)) {
       const evidence = expected && observed
         ? { expected, observed, differences: compareEconomics(expected.economics, observed.economics) } : row.evidence;
-      return { ...row, state: 'review', reason: 'accounting_scope_or_economics_changed', evidence };
+      const reason = outstandingDraws.length ? 'accounting_peer_credit_unverified' : 'accounting_scope_or_economics_changed';
+      return { ...row, state: 'review', reason, evidence };
     }
   }
   return row;
