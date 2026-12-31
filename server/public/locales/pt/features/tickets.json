@@ -743,13 +743,6 @@
       "selectAllMatching_few": "Selecione todos os tickets {{count}} que correspondem aos seus filtros",
       "selectAllMatching_many": "Selecione todos os tickets {{count}} que correspondem aos seus filtros"
     },
-    "spacing": {
-      "compact": "Compactar",
-      "spacious": "Espaçoso",
-      "decrease": "Diminuir o espaçamento da lista de tickets",
-      "increase": "Aumentar o espaçamento da lista de tickets",
-      "reset": "Redefinir o espaçamento da lista de tickets"
-    },
     "print": {
       "action": "Imprimir",
       "selectedAction_one": "Imprimir selecionado ({{count}})",
@@ -811,16 +804,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Exibição",
-      "columns": "Colunas",
-      "density": "Densidade",
-      "saveBoardDefault": "Salvar como visualização padrão deste quadro",
-      "saveTenantDefault": "Salvar como visualização padrão para todos",
-      "resetToTenant": "Redefinir para o padrão do locatário",
-      "unsavedChanges": "Esta visualização difere do padrão salvo",
       "saved": "Visualização padrão salva",
       "saveFailed": "Falha ao salvar a visualização padrão",
-      "reset": "Redefinir para o padrão do locatário",
+      "reset": "Este quadro agora usa o padrão para todos",
       "resetFailed": "Falha ao redefinir a visualização"
     },
     "allMatchingSelected_few": "Todos os tickets {{count}} que correspondem aos seus filtros são selecionados.",
@@ -2626,6 +2612,7 @@
       "invalidEntityType": "Tipo de entidade inválido",
       "originExists": "Esta entidade já tem um link de origem",
       "duplicateExternalLink": "Esse registro externo já está vinculado",
+      "ambiguousExternalLink": "Esse registro externo existe em mais de um site; especifique o domínio",
       "systemInUse": "Este sistema externo está em uso por links existentes",
       "systemInUseCount": "Este sistema externo está em uso por {{count}} link(s)",
       "invalidSystemKey": "As chaves de sistemas personalizados devem corresponder a custom:<slug> usando letras minúsculas, dígitos ou sublinhados",
@@ -3753,6 +3740,25 @@
     "readFailed": "Esta conversa está indisponível.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Perguntar à IA",
+      "audience": "A pergunta e a resposta ficarão visíveis para {{audience}}.",
+      "sources": "Conversas de origem",
+      "sourceCreated": "Criada em {{date}}",
+      "sourceOccurrence": "Fonte {{number}}",
+      "noSources": "Não há conversas disponíveis como fonte.",
+      "question": "Pergunta",
+      "tooLong": "Encurte a pergunta.",
+      "pending": "Gerando uma resposta…",
+      "running": "A resposta ainda está sendo gerada.",
+      "unconfirmed": "Não foi possível confirmar a solicitação. Verifique o status da resposta.",
+      "refused": "Não foi possível responder à pergunta com as conversas selecionadas.",
+      "conflict": "A solicitação entra em conflito com outra anterior. Tente novamente.",
+      "failed": "A IA não conseguiu gerar uma resposta. Tente novamente.",
+      "discarded": "Não foi possível publicar a resposta. Tente novamente com as conversas atuais.",
+      "succeeded": "A pergunta e a resposta foram publicadas.",
+      "check": "Verificar status da resposta"
+    },
     "composer": {
       "loading": "Carregando seu rascunho…",
       "loadFailed": "Não foi possível carregar seu rascunho. O texto salvo não foi alterado.",
@@ -3796,8 +3802,12 @@
       "general": "Não deu certo. Seu texto foi mantido; tente novamente."
     },
     "messages": {
+      "aiAuthor": "IA",
       "unknownAuthor": "Usuário desconhecido",
       "reply": "Responder",
+      "replyingTo": "Respondendo a {{name}}",
+      "replyParentUnavailable": "Respondendo a uma mensagem que não está mais disponível.",
+      "replyAttachmentOnly": "Anexo",
       "edit": "Editar",
       "delete": "Excluir",
       "editFailed": "Não foi possível salvar a alteração. Se você mencionou alguém, verifique se essa pessoa pode ler esta conversa.",

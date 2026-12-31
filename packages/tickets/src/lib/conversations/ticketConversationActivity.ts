@@ -1,9 +1,11 @@
+import type { CommentAuthorType } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isConversationUuid, isTicketConversationsOpen, resolveConversationAccess,
   type ConversationActor, type ConversationOwnerRef } from '@alga-psa/conversations/server';
 import { commentAudienceVisibleSql, mainStreamThreadSql } from '@alga-psa/shared/lib/commentAudience';
 import { isReplyTokenMarker } from '../commentNoise';
+import { messageFiles, type TicketConversationFile } from './conversationView';
 import { getNativeTicketReadAccess } from './ticketAccessProvider';
 import './registerTicketConversationAccess';
 
@@ -11,9 +13,12 @@ export interface TicketConversationActivityEntry {
   commentId: string;
   conversationId: string | null;
   conversationName: string | null;
+  authorType?: CommentAuthorType;
   note: string | null;
   markdownContent: string | null;
   createdAt: string;
+  /** Protected files of a named message. Main-stream messages list none here. */
+  files?: TicketConversationFile[];
 }
 
 /**
@@ -77,12 +82,15 @@ export async function readTicketConversationActivity(
 
   const rows: Array<Omit<TicketConversationActivityEntry, 'createdAt'> & { createdAt: Date }> = await messages
     .select('message.comment_id as commentId', 'message.note', 'message.markdown_content as markdownContent',
-      'message.created_at as createdAt')
+      'message.created_at as createdAt', 'message.author_type as authorType')
     .orderBy('message.created_at')
     .orderBy('message.comment_id');
   // The native stream suppresses inbound reply-token markers. They are mail
   // routing metadata and have no message to open in the source stream.
-  return rows
-    .filter((row) => row.conversationId !== null || !isReplyTokenMarker(row.note ?? row.markdownContent))
-    .map((row) => ({ ...row, createdAt: new Date(row.createdAt).toISOString() }));
+  const readable = rows.filter((row) => row.conversationId !== null || !isReplyTokenMarker(row.note ?? row.markdownContent));
+  const files = await messageFiles(db, owner.tenant, readable.flatMap((row) => (
+    row.conversationId === null ? [] : [{ commentId: row.commentId, conversationId: row.conversationId }])));
+  return readable.map((row) => ({
+    ...row, createdAt: new Date(row.createdAt).toISOString(), files: files.get(row.commentId) ?? [],
+  }));
 }

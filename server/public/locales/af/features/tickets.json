@@ -743,13 +743,6 @@
       "selectAllMatching_few": "Kies al {{count}} ondersteuningskaartjies wat aan u filters voldoen",
       "selectAllMatching_many": "Kies al {{count}} ondersteuningskaartjies wat aan u filters voldoen"
     },
-    "spacing": {
-      "compact": "Kompak",
-      "spacious": "Ruim",
-      "decrease": "Verminder die spasiëring in die lys ondersteuningskaartjies",
-      "increase": "Vergroot die spasiëring in die lys ondersteuningskaartjies",
-      "reset": "Stel die spasiëring in die lys ondersteuningskaartjies terug"
-    },
     "print": {
       "action": "Druk",
       "selectedAction_one": "Druk seleksie ({{count}})",
@@ -811,16 +804,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Aansig",
-      "columns": "Kolomme",
-      "density": "Spasiëring",
-      "saveBoardDefault": "Stoor as verstekaansig vir hierdie bord",
-      "saveTenantDefault": "Stoor as verstekaansig vir almal",
-      "resetToTenant": "Stel terug na huurderverstek",
-      "unsavedChanges": "Hierdie aansig verskil van die gestoorde verstekaansig.",
       "saved": "Die verstekaansig is gestoor.",
       "saveFailed": "Kon nie die verstekaansig stoor nie.",
-      "reset": "Die aansig is na die huurderverstek teruggestel.",
+      "reset": "Hierdie bord gebruik nou die verstek vir almal",
       "resetFailed": "Kon nie die aansig terugstel nie."
     },
     "allMatchingSelected_few": "Al {{count}} ondersteuningskaartjies wat aan u filters voldoen, is gekies.",
@@ -2626,6 +2612,7 @@
       "invalidEntityType": "Ongeldige entiteitstipe",
       "originExists": "Hierdie entiteit het reeds ’n oorsprongskakel.",
       "duplicateExternalLink": "Daardie eksterne rekord is reeds gekoppel.",
+      "ambiguousExternalLink": "Daardie eksterne rekord bestaan op meer as een webwerf; spesifiseer die domein",
       "systemInUse": "Bestaande skakels gebruik hierdie eksterne stelsel.",
       "systemInUseCount": "Aantal skakels wat hierdie eksterne stelsel gebruik: {{count}}",
       "invalidSystemKey": "Pasgemaakte stelselsleutels moet die formaat custom:<slug> volg en kleinletters, syfers of onderstrepingstekens gebruik.",
@@ -3751,6 +3738,25 @@
     "readFailed": "Hierdie gesprek is nie beskikbaar nie.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Vra KI",
+      "audience": "Die vraag en antwoord is sigbaar vir {{audience}}.",
+      "sources": "Brongesprekke",
+      "sourceCreated": "Geskep op {{date}}",
+      "sourceOccurrence": "Bron {{number}}",
+      "noSources": "Geen gesprekke is as bronne beskikbaar nie.",
+      "question": "Vraag",
+      "tooLong": "Verkort die vraag.",
+      "pending": "Antwoord word gegenereer…",
+      "running": "Die antwoord word nog gegenereer.",
+      "unconfirmed": "Die versoek kon nie bevestig word nie. Gaan die antwoordstatus na.",
+      "refused": "Die gekose gesprekke kon nie hierdie vraag beantwoord nie.",
+      "conflict": "Hierdie versoek bots met ’n vorige versoek. Probeer weer.",
+      "failed": "KI kon nie ’n antwoord genereer nie. Probeer weer.",
+      "discarded": "Die antwoord kon nie geplaas word nie. Probeer weer met die huidige gesprekke.",
+      "succeeded": "Die vraag en antwoord is geplaas.",
+      "check": "Gaan antwoordstatus na"
+    },
     "composer": {
       "loading": "U konsep word gelaai…",
       "loadFailed": "Kon nie u konsep laai nie. Die gestoorde teks is onveranderd.",
@@ -3794,8 +3800,12 @@
       "general": "Dit het nie gewerk nie. U teks is behou; probeer weer."
     },
     "messages": {
+      "aiAuthor": "KI",
       "unknownAuthor": "Onbekende gebruiker",
       "reply": "Antwoord",
+      "replyingTo": "Antwoord aan {{name}}",
+      "replyParentUnavailable": "Antwoord op 'n boodskap wat nie meer beskikbaar is nie.",
+      "replyAttachmentOnly": "Aanhangsel",
       "edit": "Wysig",
       "delete": "Skrap",
       "editFailed": "Kon nie die verandering stoor nie. As u iemand genoem het, gaan na dat daardie persoon hierdie gesprek kan lees.",

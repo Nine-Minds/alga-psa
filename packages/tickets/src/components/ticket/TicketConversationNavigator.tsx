@@ -15,9 +15,10 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketConversationViewDetail } from '../../actions/ticketConversationActions';
 import type { TicketConversationActivityEntry } from '../../lib/conversations/ticketConversationActivity';
 import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
-import { extractTicketRichTextPlainText } from '../../lib/ticketRichText';
 import type { ConversationComposerHandle } from './conversation/composerTypes';
 import { conversationComposer } from './conversation/conversationComposers';
+import { ConversationFileList } from './conversation/ConversationFileList';
+import { ConversationMessageBody } from './conversation/ConversationMessageBody';
 import { NamedConversationMessages } from './conversation/NamedConversationMessages';
 import { NewTicketConversationDialog } from './NewTicketConversationDialog';
 import { useTicketDataSource } from './TicketDataSourceContext';
@@ -25,7 +26,7 @@ import { useTicketDataSource } from './TicketDataSourceContext';
 import { TicketConversationViewContext } from './TicketConversationViewContext';
 import {
   ALL_ACTIVITY, readTicketConversationLocation, TICKET_STREAM, ticketConversationHref,
-  type TicketConversationLocation,
+  ticketConversationMessageAnchorId, type TicketConversationLocation,
 } from './ticketConversationLocation';
 
 const TICKET = 'ticket';
@@ -58,6 +59,11 @@ function kindLabel(t: Translate, kind: string) {
 
 function audienceLabel(t: Translate, audience: Conversation['audience']) {
   return audience === 'organization_private' ? t('navigator.privateAudience') : t('navigator.sharedAudience');
+}
+
+function composerAudienceLabel(t: Translate, kind?: Conversation['kind'], audience?: Conversation['audience']) {
+  if (kind === 'internal' && audience !== undefined) return audienceLabel(t, audience);
+  return undefined;
 }
 
 interface NavigatorProps {
@@ -614,6 +620,7 @@ function ConversationDestination({
             id={`${id}-composer`}
             ticketId={ticketId}
             conversationId={conversationId}
+            audienceLabel={composerAudienceLabel(t, conversation?.kind, conversation?.audience)}
             api={namedConversations}
             messages={view.messages}
             maxFileBytes={view.maxFileBytes ?? 0}
@@ -641,16 +648,16 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
       {entries.map((message) => {
         const focused = message.commentId === commentId;
         return (
-          <li key={message.commentId} id={`${isInDrawer ? `${id}-` : ''}comment-${message.commentId}`} ref={focused ? anchor : undefined}
+          <li key={message.commentId} id={ticketConversationMessageAnchorId(id, message.commentId, isInDrawer)} ref={focused ? anchor : undefined}
             tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-            className={`space-y-line py-list-row ${focused ? 'rounded ring-2 ring-primary' : ''}`}>
+            className={`space-y-line py-list-row ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
             <p className="break-words text-sm font-medium">{message.conversationName ?? t('navigator.ticket')}</p>
             <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>
               {formatDate(message.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
             </time>
-            <p className="whitespace-pre-wrap break-words text-sm">
-              {extractTicketRichTextPlainText(message.note ?? message.markdownContent)}
-            </p>
+            {message.authorType === 'ai' && <p className="text-sm font-medium">{t('navigator.messages.aiAuthor')}</p>}
+            <ConversationMessageBody content={message.note ?? message.markdownContent} />
+            <ConversationFileList id={`${id}-activity-${message.commentId}`} files={message.files} />
             <Button id={`${id}-reply-${message.commentId}`} type="button" variant="ghost" size="sm"
               onClick={() => onSelect(message.conversationId, message.commentId)}>
               {t('navigator.reply')}

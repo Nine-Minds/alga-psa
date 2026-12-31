@@ -745,13 +745,6 @@
       "selectAllMatching_few": "Zaznacz wszystkie {{count}} zgłoszenia spełniające filtry",
       "selectAllMatching_many": "Zaznacz wszystkie {{count}} zgłoszeń spełniających filtry"
     },
-    "spacing": {
-      "compact": "Kompaktowo",
-      "spacious": "Przestronnie",
-      "decrease": "Zmniejsz odstępy na liście zgłoszeń",
-      "increase": "Zwiększ odstępy na liście zgłoszeń",
-      "reset": "Resetuj odstępy na liście zgłoszeń"
-    },
     "print": {
       "action": "Drukuj",
       "selectedAction_one": "Drukuj zaznaczone ({{count}})",
@@ -813,16 +806,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Widok",
-      "columns": "Kolumny",
-      "density": "Gęstość",
-      "saveBoardDefault": "Zapisz jako domyślny widok tej tablicy",
-      "saveTenantDefault": "Zapisz jako domyślny widok dla wszystkich",
-      "resetToTenant": "Przywróć domyślny widok organizacji",
-      "unsavedChanges": "Ten widok różni się od zapisanego widoku domyślnego",
       "saved": "Zapisano domyślny widok",
       "saveFailed": "Nie udało się zapisać domyślnego widoku",
-      "reset": "Przywróć domyślny widok organizacji",
+      "reset": "Ta tablica używa teraz widoku domyślnego dla wszystkich",
       "resetFailed": "Nie udało się zresetować widoku"
     },
     "allMatchingSelected_few": "Zaznaczono wszystkie {{count}} zgłoszenia spełniające filtry.",
@@ -2636,6 +2622,7 @@
       "invalidEntityType": "Nieprawidłowy typ encji",
       "originExists": "Ta encja ma już łącze źródłowe",
       "duplicateExternalLink": "Ten rekord zewnętrzny jest już połączony",
+      "ambiguousExternalLink": "Ten rekord zewnętrzny istnieje w więcej niż jednej witrynie; określ obszar",
       "systemInUse": "Ten system zewnętrzny jest używany przez istniejące łącza",
       "systemInUseCount": "Ten system zewnętrzny jest używany przez {{count}} łącze/łączy",
       "invalidSystemKey": "Klucze systemów niestandardowych muszą być zgodne z custom:<slug> przy użyciu małych liter, cyfr lub podkreśleń",
@@ -3777,6 +3764,25 @@
     "readFailed": "Ta rozmowa jest niedostępna.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Zapytaj AI",
+      "audience": "Pytanie i odpowiedź zobaczą odbiorcy z grupy „{{audience}}”.",
+      "sources": "Rozmowy źródłowe",
+      "sourceCreated": "Utworzono {{date}}",
+      "sourceOccurrence": "Źródło {{number}}",
+      "noSources": "Brak rozmów dostępnych jako źródła.",
+      "question": "Pytanie",
+      "tooLong": "Skróć pytanie.",
+      "pending": "Generowanie odpowiedzi…",
+      "running": "Odpowiedź jest nadal generowana.",
+      "unconfirmed": "Nie udało się potwierdzić żądania. Sprawdź stan odpowiedzi.",
+      "refused": "Nie udało się odpowiedzieć na pytanie na podstawie wybranych rozmów.",
+      "conflict": "To żądanie jest sprzeczne z wcześniejszym. Spróbuj ponownie.",
+      "failed": "AI nie udało się wygenerować odpowiedzi. Spróbuj ponownie.",
+      "discarded": "Nie udało się opublikować odpowiedzi. Spróbuj ponownie z aktualnymi rozmowami.",
+      "succeeded": "Opublikowano pytanie i odpowiedź.",
+      "check": "Sprawdź stan odpowiedzi"
+    },
     "composer": {
       "loading": "Wczytywanie wersji roboczej…",
       "loadFailed": "Nie udało się wczytać wersji roboczej. Zapisany tekst nie uległ zmianie.",
@@ -3820,8 +3826,12 @@
       "general": "Operacja się nie powiodła. Tekst został zachowany; spróbuj ponownie."
     },
     "messages": {
+      "aiAuthor": "AI",
       "unknownAuthor": "Nieznany użytkownik",
       "reply": "Odpowiedz",
+      "replyingTo": "Odpowiedź do: {{name}}",
+      "replyParentUnavailable": "Odpowiedź na wiadomość, która nie jest już dostępna.",
+      "replyAttachmentOnly": "Załącznik",
       "edit": "Edytuj",
       "delete": "Usuń",
       "editFailed": "Nie udało się zapisać zmiany. Jeśli wspomniano kogoś, sprawdź, czy ta osoba może czytać tę rozmowę.",

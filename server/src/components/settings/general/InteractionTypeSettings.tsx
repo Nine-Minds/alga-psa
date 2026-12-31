@@ -187,7 +187,7 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.name'),
       dataIndex: 'type_name',
-      minWidth: '220px',
+      kind: 'name',
       render: (value: string, record: IInteractionType) => (
         <div className="flex items-center space-x-2">
           <InteractionIcon icon={record.icon} typeName={record.type_name} />
@@ -198,9 +198,8 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.order'),
       dataIndex: 'display_order',
+      kind: 'number',
       keep: 1,
-      width: '10%',
-      minWidth: '110px',
       render: (value: number) => (
         <span className="text-gray-600">{value || 0}</span>
       ),
@@ -208,9 +207,8 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.actions'),
       dataIndex: 'type_id',
+      kind: 'actions',
       keep: 'always',
-      width: '10%',
-      minWidth: '90px',
       render: (_: any, record: IInteractionType) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

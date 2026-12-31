@@ -703,13 +703,6 @@
       "selectAllMatching_one": "Markera {{count}} ärende som matchar dina filter",
       "selectAllMatching_other": "Markera alla {{count}} ärenden som matchar dina filter"
     },
-    "spacing": {
-      "compact": "Kompakt",
-      "spacious": "Luftig",
-      "decrease": "Minska avståndet i ärendelistan",
-      "increase": "Öka avståndet i ärendelistan",
-      "reset": "Återställ avståndet i ärendelistan"
-    },
     "print": {
       "action": "Skriv ut",
       "selectedAction_one": "Skriv ut markerat ({{count}})",
@@ -765,16 +758,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Vy",
-      "columns": "Kolumner",
-      "density": "Täthet",
-      "saveBoardDefault": "Spara som standardvy för den här tavlan",
-      "saveTenantDefault": "Spara som standardvy för alla",
-      "resetToTenant": "Återställ till organisationens standardinställning",
-      "unsavedChanges": "Den här vyn skiljer sig från den sparade standardvyn",
       "saved": "Standardvyn har sparats",
       "saveFailed": "Det gick inte att spara standardvyn",
-      "reset": "Återställ till organisationens standardinställning",
+      "reset": "Den här tavlan använder nu standard för alla",
       "resetFailed": "Det gick inte att återställa vyn"
     },
     "responsibility": {
@@ -2488,6 +2474,7 @@
       "invalidEntityType": "Ogiltig entitetstyp",
       "originExists": "Den här entiteten har redan en ursprungslänk",
       "duplicateExternalLink": "Den externa posten är redan länkad",
+      "ambiguousExternalLink": "Den externa posten finns på mer än en webbplats; ange realm",
       "systemInUse": "Det här externa systemet används av befintliga länkar",
       "systemInUseCount": "Länkar som använder det här externa systemet: {{count}}",
       "invalidSystemKey": "Anpassade systemnycklar måste följa formatet custom:<slug> med gemener, siffror eller understreck",
@@ -3613,6 +3600,25 @@
     "readFailed": "Den här konversationen är inte tillgänglig.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Fråga AI",
+      "audience": "Frågan och svaret är synliga för {{audience}}.",
+      "sources": "Källkonversationer",
+      "sourceCreated": "Skapad {{date}}",
+      "sourceOccurrence": "Källa {{number}}",
+      "noSources": "Det finns inga konversationer som kan användas som källor.",
+      "question": "Fråga",
+      "tooLong": "Korta ned frågan.",
+      "pending": "Genererar ett svar…",
+      "running": "Svaret genereras fortfarande.",
+      "unconfirmed": "Begäran kunde inte bekräftas. Kontrollera svarsstatusen.",
+      "refused": "Frågan kunde inte besvaras med de valda konversationerna.",
+      "conflict": "Begäran står i konflikt med en tidigare begäran. Försök igen.",
+      "failed": "AI kunde inte generera ett svar. Försök igen.",
+      "discarded": "Svaret kunde inte publiceras. Försök igen med de aktuella konversationerna.",
+      "succeeded": "Frågan och svaret har publicerats.",
+      "check": "Kontrollera svarsstatus"
+    },
     "composer": {
       "loading": "Läser in ditt utkast…",
       "loadFailed": "Ditt utkast kunde inte läsas in. Den sparade texten är oförändrad.",
@@ -3656,8 +3662,12 @@
       "general": "Det gick inte. Din text har behållits; försök igen."
     },
     "messages": {
+      "aiAuthor": "AI",
       "unknownAuthor": "Okänd användare",
       "reply": "Svara",
+      "replyingTo": "Svar till {{name}}",
+      "replyParentUnavailable": "Svar på ett meddelande som inte längre är tillgängligt.",
+      "replyAttachmentOnly": "Bilaga",
       "edit": "Redigera",
       "delete": "Ta bort",
       "editFailed": "Ändringen kunde inte sparas. Om du nämnde någon, kontrollera att personen kan läsa konversationen.",

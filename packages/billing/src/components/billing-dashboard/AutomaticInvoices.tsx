@@ -2679,10 +2679,6 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             )}
           </div>
 
-          {/* LEVERAGE: friction datatable-column-sizing — column proportions here are coaxed via
-              per-column dataIndex tricks (select/tags → compact ids) + mixed px/% widths because
-              DataTable's auto-fit overrides plain widths; a first-class "column width spec" on
-              DataTable would remove this dance. */}
           {isPeriodsLoading ? (
             <BillingTableSkeleton columns={6} />
           ) : (
@@ -2704,7 +2700,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   </div>
                 ),
                 dataIndex: 'select',
-                width: '48px',
+                kind: 'selection',
                 sortable: false,
                 headerClassName: 'px-2 text-center',
                 cellClassName: 'px-2 text-center align-top',
@@ -2757,7 +2753,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               {
                 title: t('automaticInvoices.ready.columns.group', { defaultValue: 'Client / group' }),
                 dataIndex: 'title',
-                width: '34%',
+                kind: 'name',
                 sortable: false,
                 headerClassName: 'text-2xs uppercase tracking-wide',
                 cellClassName: 'align-top',
@@ -2940,7 +2936,10 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 title: t('automaticInvoices.ready.columns.status', { defaultValue: 'Status' }),
                 dataIndex: 'status',
                 keep: 1,
-                width: '120px',
+                kind: 'status',
+                // A row not yet due can hold "Generate month-end invoice", and a button cannot end in "…":
+                // wide enough for it in every language. Fixed, so turning the page moves no column.
+                minWidth: '325px',
                 sortable: false,
                 headerClassName: 'text-2xs uppercase tracking-wide',
                 cellClassName: 'align-top',
@@ -2986,7 +2985,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 title: t('automaticInvoices.ready.columns.servicePeriod', { defaultValue: 'Service period' }),
                 dataIndex: 'servicePeriod',
                 keep: 3,
-                width: '128px',
+                kind: 'text',
                 sortable: false,
                 headerClassName: 'text-2xs uppercase tracking-wide',
                 cellClassName: 'align-top',
@@ -3006,7 +3005,10 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 title: t('automaticInvoices.ready.columns.amount', { defaultValue: 'Amount' }),
                 dataIndex: 'amount',
                 keep: 2,
-                width: '150px',
+                // An amount, or a phrase while it is not known: too long for the number kind.
+                kind: 'text',
+                // The amount itself is never cut.
+                minWidth: '150px',
                 sortable: false,
                 headerClassName: 'text-2xs uppercase tracking-wide text-right',
                 cellClassName: 'align-top text-right',
@@ -3066,6 +3068,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               {
                 title: t('automaticInvoices.history.columns.client', { defaultValue: 'Client' }),
                 dataIndex: 'clientName',
+                kind: 'name',
                 render: (value, record: InvoicedPeriod) => (
                   <ClientNameCell
                     clientName={value as string | null | undefined}
@@ -3079,6 +3082,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Assignment scope',
                 }),
                 dataIndex: 'assignmentSummary',
+                kind: 'text',
                 keep: 4,
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="space-y-1">
@@ -3098,6 +3102,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Cadence source',
                 }),
                 dataIndex: 'cadenceSource',
+                kind: 'status',
                 keep: 5,
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="space-y-1">
@@ -3119,6 +3124,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Service period',
                 }),
                 dataIndex: 'servicePeriodLabel',
+                kind: 'text',
                 keep: 2,
               },
               {
@@ -3126,6 +3132,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Invoice window',
                 }),
                 dataIndex: 'invoiceWindowLabel',
+                kind: 'text',
                 keep: 3,
               },
               {
@@ -3133,6 +3140,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Invoice',
                 }),
                 dataIndex: 'invoiceNumber',
+                kind: 'identifier',
                 keep: 1,
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="space-y-1">
@@ -3150,6 +3158,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   defaultValue: 'Actions',
                 }),
                 dataIndex: 'invoiceId',
+                kind: 'actions',
                 keep: 'always',
                 render: (_: unknown, record: InvoicedPeriod) => (
                   <div className="flex justify-center">

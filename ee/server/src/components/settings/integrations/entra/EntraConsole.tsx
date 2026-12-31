@@ -712,21 +712,12 @@ export function EntraConsole({
           ? 'success'
           : 'default';
 
-  /**
-   * One row per client in the last run, worst first.
-   *
-   * Counts take pixel widths: they hold one or two digits at any viewport, and
-   * an explicit pixel width is also the one thing that bypasses DataTable's
-   * natural-width floor — with percentages the header labels alone were wide
-   * enough to push three columns into the "3 columns hidden" state in the right
-   * column of a setting group. The client name takes whatever is left, which is
-   * the column that actually benefits from more room.
-   */
+  /** One row per client in the last run, worst first. */
   const lastRunColumns: ColumnDefinition<EntraSyncRunTenantResult>[] = [
     {
       title: t('integrations.entra.console.lastRun.columns.client'),
       dataIndex: 'managedTenantId',
-      minWidth: '180px',
+      kind: 'name',
       render: (_value, result) => (
         <div className="min-w-0">
           <span className="font-medium">{resultClientName(result)}</span>
@@ -750,7 +741,7 @@ export function EntraConsole({
       title: t('integrations.entra.console.lastRun.columns.result'),
       dataIndex: 'status',
       keep: 1,
-      width: '112px',
+      kind: 'status',
       render: (_value, result) => {
         const outcome = entraRunResultOutcome(result);
         return (
@@ -772,7 +763,7 @@ export function EntraConsole({
       title: t('integrations.entra.console.lastRun.columns.linked'),
       dataIndex: 'linked',
       keep: 2,
-      width: '72px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -780,7 +771,7 @@ export function EntraConsole({
       title: t('integrations.entra.console.lastRun.columns.created'),
       dataIndex: 'created',
       keep: 3,
-      width: '78px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -788,7 +779,7 @@ export function EntraConsole({
       title: t('integrations.entra.console.lastRun.columns.updated'),
       dataIndex: 'updated',
       keep: 4,
-      width: '84px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -796,7 +787,7 @@ export function EntraConsole({
       title: t('integrations.entra.console.lastRun.columns.inactivated'),
       dataIndex: 'inactivated',
       keep: 5,
-      width: '110px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },

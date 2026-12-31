@@ -120,13 +120,13 @@ describe('Contact column', () => {
       t: (_key: string, fallback: string) => fallback,
     } as any);
     expect(columns.map((column) => column.dataIndex)).not.toContain('contact_group_name');
-    expect(TOGGLEABLE_TICKET_COLUMNS.map((column) => column.key)).not.toContain('contact_group');
+    expect(TOGGLEABLE_TICKET_COLUMNS.map((column) => column.id)).not.toContain('contact_group');
     // Print and export still list it.
-    expect(TICKET_COLUMNS.map((column) => column.key)).toContain('contact_group');
+    expect(TICKET_COLUMNS.map((column) => column.id)).toContain('contact_group');
   });
 
   it('is visible by default in the column catalog', () => {
-    expect(TICKET_COLUMNS.find((column) => column.key === 'contact')?.defaultVisible).toBe(true);
+    expect(TICKET_COLUMNS.find((column) => column.id === 'contact')?.hiddenByDefault).toBe(false);
   });
 });
 

@@ -175,6 +175,7 @@ const BILLING_DETAIL_LABELS = {
   billing_layout: 'chosen layout',
   contract_template: 'source contract template',
   refund_origin: 'link to the online refund',
+  tax_provider: 'details of the external tax calculation service',
   prepaid_origin: 'link to the prepaid hours purchase',
   pricing_snapshot: 'stored price calculation',
   adjustment_source: 'link to the adjusted charge',

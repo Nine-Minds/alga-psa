@@ -13,7 +13,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { MoreVertical, Info } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -34,7 +34,8 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Tooltip } from '@alga-psa/ui/components/Tooltip';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { SettingsPart, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 
@@ -268,22 +269,25 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
       title: t('common.columns.sequence', { defaultValue: 'Seq' }),
       dataIndex: 'sequence',
       keep: 4,
-      width: '60px',
+      kind: 'number',
     },
     {
       title: t('common.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      kind: 'name',
       keep: 'always',
     },
     {
       title: t('common.columns.rate', { defaultValue: 'Rate' }),
       dataIndex: 'rate',
+      kind: 'number',
       keep: 1,
       render: (value: number) => `${value}%`,
     },
     {
       title: t('tax.components.fields.compound.label', { defaultValue: 'Compound tax' }),
       dataIndex: 'is_compound',
+      kind: 'status',
       keep: 2,
       render: (value: boolean) => (
         <Badge variant={value ? 'default' : 'outline'}>
@@ -296,6 +300,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
     {
       title: t('common.columns.dateRange', { defaultValue: 'Date range' }),
       dataIndex: 'start_date',
+      kind: 'text',
       keep: 3,
       render: (_: any, component: ITaxComponent) => {
         if (!component.start_date && !component.end_date) {
@@ -313,7 +318,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
-      width: '80px',
+      kind: 'actions',
       render: (_: any, component: ITaxComponent) => {
         if (isReadOnly) return null;
         return (
@@ -361,45 +366,29 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
   ];
 
   return (
-    <div className="space-y-4" id="tax-component-editor">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h4 className="text-sm font-medium">
-            {t('tax.components.title', { defaultValue: 'Tax components' })}
-          </h4>
-          <Tooltip content={t('tax.components.tooltip', {
-            defaultValue: 'Components are applied in sequence order. Compound components calculate tax on the base amount plus previous taxes.'
-          })}>
-            <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-          </Tooltip>
-        </div>
-        {!isReadOnly && (
-          <CreateButton
-            size="sm"
-            onClick={() => handleOpenDialog()}
-            id="add-tax-component-button"
-            disabled={isSubmitting}
-            label={t('tax.components.actions.add', { defaultValue: 'Add component' })}
+    <div className="space-y-field" id="tax-component-editor">
+      <SettingsPart
+        title={t('tax.components.title', { defaultValue: 'Tax components' })}
+        help={t('tax.components.help', {
+          defaultValue: 'Components are applied in sequence order. Compound components calculate tax on the base amount plus previous taxes.'
+        })}
+      >
+        {isLoading && (
+          <LoadingIndicator
+            spinnerProps={{ size: 'sm' }}
+            text={t('tax.components.loading', { defaultValue: 'Loading components...' })}
           />
         )}
-      </div>
 
-      {isLoading && (
-        <div className="text-center p-4 text-muted-foreground">
-          {t('tax.components.loading', { defaultValue: 'Loading components...' })}
-        </div>
-      )}
+        {!isLoading && components.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            {t('tax.components.empty', {
+              defaultValue: 'No tax components defined. Add components to create a composite tax.'
+            })}
+          </p>
+        )}
 
-      {!isLoading && components.length === 0 && (
-        <div className="text-center p-4 text-muted-foreground border border-dashed rounded-lg">
-          {t('tax.components.empty', {
-            defaultValue: 'No tax components defined. Add components to create a composite tax.'
-          })}
-        </div>
-      )}
-
-      {!isLoading && components.length > 0 && (
-        <>
+        {!isLoading && components.length > 0 && (
           <DataTable
             id="tax-components-table"
             columns={columns}
@@ -411,40 +400,51 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             pageSize={pageSize}
             onItemsPerPageChange={handlePageSizeChange}
           />
+        )}
 
-          {/* Tax Calculation Preview */}
-          <div className="bg-muted/50 rounded-lg p-4 mt-4">
-            <h5 className="text-sm font-medium mb-2">
-              {t('tax.components.preview.title', {
-                amount: money(Math.round(calculatePreview.baseAmount * 100)),
-                defaultValue: 'Calculation preview ({{amount}} base)'
-              })}
-            </h5>
-            <div className="space-y-1 text-sm">
-              {calculatePreview.breakdown.map((item, index) => (
-                <div key={index} className="flex justify-between">
-                  <span>
-                    {item.name} ({item.rate}%{item.isCompound
-                      ? t('tax.components.preview.compoundSuffix', { defaultValue: ', compound' })
-                      : ''}):
-                  </span>
-                  <span>{money(Math.round(item.tax * 100))}</span>
-                </div>
-              ))}
-              <div className="border-t pt-1 mt-1 flex justify-between font-medium">
-                <span>{t('tax.components.preview.totalTax', { defaultValue: 'Total tax:' })}</span>
+        {!isReadOnly && (
+          <SettingsRow>
+            <CreateButton
+              onClick={() => handleOpenDialog()}
+              id="add-tax-component-button"
+              disabled={isSubmitting}
+              label={t('tax.components.actions.add', { defaultValue: 'Add component' })}
+            />
+          </SettingsRow>
+        )}
+      </SettingsPart>
+
+      {!isLoading && components.length > 0 && (
+        <SettingsPart
+          title={t('tax.components.preview.title', {
+            amount: money(Math.round(calculatePreview.baseAmount * 100)),
+            defaultValue: 'Calculation preview ({{amount}} base)'
+          })}
+        >
+          <div className="space-y-fact text-sm">
+            {calculatePreview.breakdown.map((item, index) => (
+              <div key={index} className="flex justify-between">
                 <span>
-                  {money(Math.round(calculatePreview.totalTax * 100))} (
-                  {t('tax.components.preview.effective', {
-                    rate: calculatePreview.effectiveRate.toFixed(2),
-                    defaultValue: 'Effective: {{rate}}%'
-                  })}
-                  )
+                  {item.name} ({item.rate}%{item.isCompound
+                    ? t('tax.components.preview.compoundSuffix', { defaultValue: ', compound' })
+                    : ''}):
                 </span>
+                <span>{money(Math.round(item.tax * 100))}</span>
               </div>
+            ))}
+            <div className="flex justify-between border-t border-border pt-fact font-medium">
+              <span>{t('tax.components.preview.totalTax', { defaultValue: 'Total tax:' })}</span>
+              <span>
+                {money(Math.round(calculatePreview.totalTax * 100))} (
+                {t('tax.components.preview.effective', {
+                  rate: calculatePreview.effectiveRate.toFixed(2),
+                  defaultValue: 'Effective: {{rate}}%'
+                })}
+                )
+              </span>
             </div>
           </div>
-        </>
+        </SettingsPart>
       )}
 
       {/* Add/Edit Dialog */}

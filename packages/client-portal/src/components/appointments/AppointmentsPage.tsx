@@ -178,7 +178,7 @@ export default function AppointmentsPage() {
     {
       title: t('table.service'),
       dataIndex: 'service_name',
-      width: '25%',
+      kind: 'name',
       render: (value: string, record: AppointmentRequest) => (
         <div
           className="font-medium cursor-pointer hover:text-[rgb(var(--color-primary-600))]"
@@ -191,8 +191,8 @@ export default function AppointmentsPage() {
     {
       title: t('table.dateTime'),
       dataIndex: 'requested_date',
+      kind: 'date',
       keep: 1,
-      width: '20%',
       render: (value: unknown, record: AppointmentRequest) => {
         const dt = toBrowserDate(value, record.requested_time, record.requester_timezone);
         const display = dt
@@ -219,15 +219,15 @@ export default function AppointmentsPage() {
     {
       title: t('table.status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
-      width: '15%',
       render: (value: AppointmentRequest['status']) => getStatusBadge(value)
     },
     {
       title: t('table.technician'),
       dataIndex: 'preferred_assigned_user_name',
+      kind: 'person',
       keep: 3,
-      width: '20%',
       render: (value: string) => (
         <div className="text-sm">
           {value || <span className="text-gray-400">{t('table.notAssigned')}</span>}
@@ -237,8 +237,8 @@ export default function AppointmentsPage() {
     {
       title: t('table.actions'),
       dataIndex: 'appointment_request_id',
+      kind: 'actions',
       keep: 'always',
-      width: '10%',
       render: (value: string, record: AppointmentRequest) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -333,8 +333,9 @@ export default function AppointmentsPage() {
           </>
         }
       />
-      <ListCard>
-        <div className="border-b border-gray-200 px-list-x pt-list-y">
+      {/* The calendar takes the whole width; only the table ends its card. */}
+      <ListCard data-list-card={viewMode === 'calendar' ? undefined : ''}>
+        <div className="border-b border-gray-200 px-list-x pt-list-y" data-list-toolbar>
           {/* Filter Tabs */}
           <div className="flex gap-toolbar">
             {STATUS_TABS.map((status) => (

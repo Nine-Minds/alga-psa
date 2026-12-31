@@ -10,7 +10,6 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  padding: 1rem;
   position: relative;
   overflow: visible;
 }
@@ -37,9 +36,7 @@
   display: flex;
   flex: 1;
   overflow: visible;
-  gap: 1rem;
-  margin-bottom: 8px;
-  padding-bottom: 8px;
+  gap: var(--ui-space-block);
   min-height: 0; /* Allow flex children to shrink */
 }
 
@@ -64,11 +61,12 @@
 
 /* Phases panel container with toggle */
 .phasesContainer {
+  --phases-height: calc(100dvh - var(--ui-topbar-height) - var(--ui-space-page-top) - var(--ui-space-page-edge));
   position: sticky;
-  top: 1rem;
+  top: var(--ui-space-page-top);
   align-self: flex-start;
-  height: calc(100dvh - 2rem);
-  max-height: calc(100dvh - 2rem);
+  height: var(--phases-height);
+  max-height: var(--phases-height);
   min-height: 0;
   display: flex;
   flex-direction: row;
@@ -77,8 +75,7 @@
 
 @supports not (height: 100dvh) {
   .phasesContainer {
-    height: calc(100vh - 2rem);
-    max-height: calc(100vh - 2rem);
+    --phases-height: calc(100vh - var(--ui-topbar-height) - var(--ui-space-page-top) - var(--ui-space-page-edge));
   }
 }
 
@@ -110,7 +107,7 @@
 .phasesContainerCollapsed .phasesPanelToggle {
   /* Switch from absolute to sticky so the button stays visible on scroll */
   position: sticky;
-  top: 1rem;
+  top: var(--ui-space-page-top);
   right: auto;
   margin-left: auto;
   transform: translateX(12px);
@@ -133,7 +130,7 @@
 /* Fixed header section */
 .phasesPanelHeader {
   flex-shrink: 0;
-  padding: 1rem;
+  padding: var(--ui-space-card-y) var(--ui-space-card-x);
   border-bottom: 1px solid rgb(var(--color-border-100));
 }
 
@@ -145,7 +142,7 @@
   overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 0.5rem 1rem 1rem 1rem;
+  padding: var(--ui-space-head) var(--ui-space-card-x) var(--ui-space-card-y);
   margin: 0;
   list-style: none;
   display: flex;
@@ -232,8 +229,8 @@
   background-color: rgb(var(--color-card));
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem 0.125rem;
-  margin-bottom: 0.25rem;
+  padding: var(--ui-space-head) var(--ui-space-block) var(--ui-space-title);
+  margin-bottom: var(--ui-space-group-label);
 }
 
 .kanbanHeaderPinned {
@@ -249,8 +246,8 @@
   background-color: rgb(var(--color-card));
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem 0.25rem;
-  margin-bottom: 0.25rem;
+  padding: var(--ui-space-head) var(--ui-space-block) var(--ui-space-label);
+  margin-bottom: var(--ui-space-group-label);
 }
 
 .kanbanStatusStripScroller {

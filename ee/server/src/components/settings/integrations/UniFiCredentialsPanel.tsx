@@ -188,29 +188,29 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.label', { defaultValue: 'Key' }),
       dataIndex: 'label',
-      minWidth: '130px',
+      kind: 'name',
       render: (_v, item) => <span className="font-medium">{item.label}</span>,
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'mode',
+      kind: 'text',
       keep: 3,
-      minWidth: '130px',
       render: (_v, item) => modeLabel(item.mode),
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
-      minWidth: '110px',
       sortable: false,
       render: (_v, item) => statusBadge(item.status),
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.consoles', { defaultValue: 'Consoles reached' }),
       dataIndex: 'consoles',
+      kind: 'text',
       keep: 4,
-      minWidth: '180px',
       sortable: false,
       render: (_v, item) =>
         item.consoles.length > 0 ? (
@@ -224,16 +224,16 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.lastError', { defaultValue: 'Last error' }),
       dataIndex: 'lastError',
+      kind: 'longText',
       keep: 2,
-      minWidth: '160px',
       sortable: false,
       render: (_v, item) => item.lastError ?? <span className="text-muted-foreground">—</span>,
     },
     {
       title: t('integrations.rmm.unifi.credentials.columns.lastChecked', { defaultValue: 'Last checked' }),
       dataIndex: 'lastCheckedAt',
+      kind: 'date',
       keep: 5,
-      minWidth: '160px',
       sortable: false,
       render: (_v, item) =>
         item.lastCheckedAt ? (
@@ -245,9 +245,9 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
     {
       title: t('integrations.rmm.unifi.credentials.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'credentialId',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
-      width: '1%',
       render: (_v, item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

@@ -41,9 +41,11 @@ import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import type { ClientCoManagedSlots } from '../../context/ClientCrossFeatureContext';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { PrintButton } from '@alga-psa/ui/components/PrintButton';
+import { PrintButton, usePrintAction } from '@alga-psa/ui/components/PrintButton';
+import { PageActions, RecordHeading, RecordPage, type PageAction } from '@alga-psa/ui/components/RecordPage';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
-import { ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { ClipboardPlus, ExternalLink, Merge, Pencil, Printer, RefreshCw, Trash2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { IInteraction } from '@alga-psa/types';
@@ -187,7 +189,7 @@ const TextDetailItem: React.FC<{
   };
   
   return (
-    <div className="space-y-2" {...automationIdProps}>
+    <div className="space-y-label" {...automationIdProps}>
       <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">{label}</label>
       <Input
         id={automationId ? `${automationId}-input` : undefined}
@@ -208,7 +210,7 @@ const TextDetailItem: React.FC<{
         }`}
       />
       {error && (
-        <span className="text-xs text-red-600 mt-1">{error}</span>
+        <span className="text-xs text-red-600">{error}</span>
       )}
     </div>
   );
@@ -316,6 +318,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     client_type: client.client_type || 'company',
   }));
   useRecordCrumb(editedClient.client_name);
+  const { triggerPrint, isPreparing: isPreparingPrint } = usePrintAction();
   // `client` is a prop and does not advance after this component saves. Keep
   // the comparison baseline current so a later save is compared to last save.
   const savedClientRef = useRef(client);
@@ -1687,36 +1690,34 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'tickets',
       label: t('clientDetails.tickets', { defaultValue: 'Tickets' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-          <ClientTicketsTabContent
-            hasOptions={ticketFormOptions !== null}
-            loadOptions={loadTicketFormOptions}
-            loadingLabel={t('clientDetails.loadingTicketFilters', { defaultValue: 'Loading ticket filters...' })}
-          >
-          {ticketFormOptions ? (
-            renderClientTickets({
-              clientId: client.client_id,
-              clientName: client.client_name,
-              initialBoards: ticketFormOptions.boardOptions,
-              initialStatuses: ticketFormOptions.statusOptions,
-              initialPriorities: ticketFormOptions.priorityOptions,
-              initialCategories: ticketFormOptions.categories,
-              initialCategoryAliases: ticketFormOptions.categoryAliases,
-              initialTags: ticketFormOptions.tags || [],
-              initialUsers: ticketFormOptions.users || [],
-            })
-          ) : null}
-          </ClientTicketsTabContent>
-        </div>
+        <ClientTicketsTabContent
+          hasOptions={ticketFormOptions !== null}
+          loadOptions={loadTicketFormOptions}
+          loadingLabel={t('clientDetails.loadingTicketFilters', { defaultValue: 'Loading ticket filters...' })}
+        >
+        {ticketFormOptions ? (
+          renderClientTickets({
+            clientId: client.client_id,
+            clientName: client.client_name,
+            initialBoards: ticketFormOptions.boardOptions,
+            initialStatuses: ticketFormOptions.statusOptions,
+            initialPriorities: ticketFormOptions.priorityOptions,
+            initialCategories: ticketFormOptions.categories,
+            initialCategoryAliases: ticketFormOptions.categoryAliases,
+            initialTags: ticketFormOptions.tags || [],
+            initialUsers: ticketFormOptions.users || [],
+          })
+        ) : null}
+        </ClientTicketsTabContent>
       )
     },
     ...(renderClientRecurringTickets ? [{
       id: 'recurring-tickets',
       label: t('clientDetails.recurringTickets', { defaultValue: 'Recurring tickets' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <Card className="p-card">
           {renderClientRecurringTickets({ clientId: client.client_id })}
-        </div>
+        </Card>
       ),
     }] : []),
     {
@@ -1744,11 +1745,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     ...((shouldRenderPsaOnlyClientSurfaces && renderClientAudits && clientAuditsTab.visible) ? [{
       id: 'audits',
       label: t('clientDetails.audits', { defaultValue: 'Audits' }),
-      content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-          {renderClientAudits({ clientId: client.client_id })}
-        </div>
-      ),
+      content: renderClientAudits({ clientId: client.client_id }),
     }] : []),
     // Service summary focus view: the client-facing report the MSP prints and
     // hands over. PSA-only, injected by the composition layer (the report lives
@@ -1757,7 +1754,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'service-summary',
       label: t('clientDetails.serviceSummary', { defaultValue: 'Service summary' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-white p-card rounded-lg shadow-sm">
           {renderClientServiceSummary({ clientId: client.client_id, clientName: client.client_name })}
         </div>
       ),
@@ -1773,7 +1770,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'opportunities',
       label: t('clientDetails.opportunities', { defaultValue: 'Opportunities' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
           {renderClientOpportunities({ clientId: client.client_id, clientName: client.client_name, clientLifecycleStatus: client.lifecycle_status ?? null })}
         </div>
       ),
@@ -1787,7 +1784,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'billing',
       label: t('clientDetails.billing', { defaultValue: 'Billing' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
           <RequestOnMount onMount={requestContacts} />
           {contactsLoaded ? (
             <BillingConfiguration
@@ -1805,7 +1802,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'billing-dashboard',
       label: t('clientDetails.billingDashboard', { defaultValue: 'Billing dashboard' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm space-y-6">
+        <div className="space-y-block">
           <ClientContractLineDashboard clientId={client.client_id} />
           {renderHourBlocksSection?.({
             clientId: client.client_id,
@@ -1818,30 +1815,26 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       ? [{
           id: 'marketplace-allocations',
           label: t('clientDetails.marketplaceAllocations', { defaultValue: 'Subscriptions & allocations' }),
-          content: (
-            <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-              {renderClientMarketplaceAllocations({ clientId: client.client_id })}
-            </div>
-          ),
+          content: renderClientMarketplaceAllocations({ clientId: client.client_id }),
         }]
       : []),
     {
       id: 'contacts',
       label: t('clientDetails.contacts', { defaultValue: 'Contacts' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <Card className="p-card">
           <ClientContactsList
             clientId={client.client_id}
             client={client}
           />
-        </div>
+        </Card>
       )
     },
     {
       id: 'contact-groups',
       label: t('clientDetails.contactGroupsTab', { defaultValue: 'Contact groups' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
           <ClientContactGroupsTab
             clientId={client.client_id}
             revision={contactGroupsRevision}
@@ -1855,7 +1848,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       label: t('clientDetails.documents', { defaultValue: 'Documents' }),
       content: (
         shouldRenderPsaOnlyClientSurfaces ? (
-          <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+          <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
             <RequestOnMount onMount={requestDocuments} />
             {currentUser && (documentsProp !== undefined || lazyDocuments !== null || !commandCenterMode) ? renderDocuments({
                 id: `${id}-documents`,
@@ -1885,7 +1878,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'tax-settings',
       label: t('clientDetails.taxSettings', { defaultValue: 'Tax settings' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
           <Suspense fallback={<div>{t('clientDetails.loadingTaxSettings', { defaultValue: 'Loading tax settings...' })}</div>}>
             <TaxSettingsForm clientId={client.client_id} />
           </Suspense>
@@ -1896,8 +1889,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'additional-info',
       label: t('clientDetails.additionalInfo', { defaultValue: 'Additional info' }),
       content: (
-        <div className="space-y-6 bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-          <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-block bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+          <div className="grid grid-cols-2 gap-field">
             <FieldContainer
               label={t('clientDetails.lifecycleStatus', { defaultValue: 'Lifecycle' })}
               fieldType="select"
@@ -1933,11 +1926,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               onEdit={(value) => handleFieldChange('properties.payment_terms', value)}
               automationId="payment-terms-field"
             />
-            <div className="space-y-2" data-automation-id="parent-client-field">
+            <div className="space-y-label" data-automation-id="parent-client-field">
               <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
                 {t('clientDetails.parentClient', { defaultValue: 'Parent client' })}
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <ClientPicker
                   id="parent-client-picker"
                   searchClients={searchClientsForPicker}
@@ -2005,9 +1998,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             </FieldContainer>
           </div>
           
-          <DrawerFooter className="items-center gap-4">
+          <DrawerFooter className="items-center gap-toolbar">
             {hasAttemptedSubmit && Object.keys(fieldErrors).some(key => fieldErrors[key]) && (
-              <span role="alert" className="text-sm text-red-600 mr-2">
+              <span role="alert" className="text-sm text-red-600">
                 {t('clientDetails.requiredFields', { defaultValue: 'Please fill in all required fields' })}
               </span>
             )}
@@ -2026,7 +2019,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'notes',
       label: t('clientDetails.notes', { defaultValue: 'Notes' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
           <ClientNotesPanel
             clientId={editedClient.client_id}
             legacyNotes={editedClient.notes}
@@ -2038,7 +2031,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'interactions',
       label: t('clientDetails.interactions', { defaultValue: 'Interactions' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
           <InteractionsFeed
             entityId={client.client_id}
             entityType="client"
@@ -2057,7 +2050,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'hudu',
       label: t('clientDetails.huduTab', { defaultValue: 'Hudu' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
           <HuduClientTab clientId={client.client_id} />
         </div>
       )
@@ -2066,7 +2059,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'credentials',
       label: t('clientDetails.huduPasswordsTab', { defaultValue: 'Passwords' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
           <ClientCredentialsTab clientId={client.client_id} />
         </div>
       )
@@ -2074,7 +2067,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'hudu-passwords',
       label: t('clientDetails.huduPasswordsTab', { defaultValue: 'Passwords' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
           <HuduClientPasswordsTab clientId={client.client_id} />
         </div>
       )
@@ -2168,13 +2161,95 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return baseTabContent.filter((tab) => !excludedTabs.has(tab.id));
   }, [baseTabContent, isAlgaDeskMode]);
 
+  const renderLogo = (size: 'sm' | 'md') => (
+    <EntityImageUpload
+      entityType="client"
+      entityId={editedClient.client_id}
+      entityName={editedClient.client_name}
+      imageUrl={editedClient.logoUrl ?? null}
+      wideImageUrl={editedClient.logoWideUrl ?? null}
+      uploadAction={uploadClientLogo}
+      deleteAction={deleteClientLogo}
+      recropAction={recropClientLogo}
+      canModify={canUpdateClient}
+      cropWideToSquare
+      previewShape="auto"
+      onImageChange={async (newLogoUrl, newWideUrl) => {
+        setEditedClient(prev => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            logoUrl: newLogoUrl,
+            logoWideUrl: newWideUrl ?? null,
+          };
+        });
+
+        // If logo was deleted (newLogoUrl is null), refresh client data to ensure consistency
+        if (newLogoUrl === null) {
+          await refreshClientData();
+        }
+      }}
+      size={size}
+    />
+  );
+
+  const renderRecordHeading = () => {
+    const secondary: PageAction[] = [
+      { id: `${id}-delete-client-button`, label: t('common.actions.delete', { defaultValue: 'Delete' }), icon: Trash2, onSelect: handleDeleteClient, destructive: true },
+      {
+        id: `${id}-merge-client-button`,
+        label: t('clientDetails.mergeClient', { defaultValue: 'Merge' }),
+        title: t('clientDetails.mergeClientHelp', { defaultValue: 'Absorb another client into this one as a billing profile' }),
+        icon: Merge,
+        onSelect: () => setIsMergeDialogOpen(true),
+      },
+      { id: `${id}-print-button`, label: t('common:actions.print', { defaultValue: 'Print' }), icon: Printer, onSelect: () => void triggerPrint(), disabled: isPreparingPrint },
+    ];
+    if (submitServiceRequestHref) {
+      secondary.push({ id: `${id}-submit-service-request-button`, label: t('clientDetails.submitServiceRequest', { defaultValue: 'Submit service request' }), icon: ClipboardPlus, onSelect: () => router.push(submitServiceRequestHref) });
+    }
+    if (showEntraSyncAction) {
+      secondary.push({ id: `${id}-sync-entra-now-button`, label: t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' }), icon: RefreshCw, onSelect: handleSyncEntraNow, disabled: isSyncingEntra });
+    }
+    return (
+      <RecordHeading
+        back={<BackNav href="/msp/clients" backTo="clients" />}
+        media={<div className="flex h-control shrink-0 items-center">{renderLogo('sm')}</div>}
+        title={editedClient.client_name}
+        badges={
+          <Badge variant={editedClient.is_inactive ? 'default-muted' : 'success'}>
+            {editedClient.is_inactive
+              ? t('common.states.inactive', { defaultValue: 'Inactive' })
+              : t('common.states.active', { defaultValue: 'Active' })}
+          </Badge>
+        }
+        subtitle={showEntraSyncAction && entraSyncStatus ? (
+          <span id={`${id}-sync-entra-status`} title={entraSyncRunId || undefined}>{entraSyncStatus}</span>
+        ) : null}
+        actions={
+          <PageActions
+            id={`${id}-actions`}
+            secondary={secondary}
+            primary={canUpdateClient ? (
+              <Button id={`${id}-edit-details-button`} type="button" onClick={handleOpenDetails}>
+                <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+                {t('clientDetails.editDetails', { defaultValue: 'Edit details' })}
+              </Button>
+            ) : null}
+          />
+        }
+      />
+    );
+  };
+
   // The app-owned co-managed integration supplies the stable `co-managed`
   // tab only (the header carries no co-managed UI) once capability admission and client read authority resolve.
   // Until then (and when unavailable) the ordinary client renders unchanged.
   const renderClientBody = (coManagedSlots: ClientCoManagedSlots | null) => {
     const clientTabs = coManagedSlots?.tab ? [...tabContent, coManagedSlots.tab] : tabContent;
-    return (
-    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client details' })}>
+    const body = (
+    <>
+      {commandCenterMode ? renderRecordHeading() : (
       <div className="mb-4 pt-1 flex flex-col gap-2.5">
         {isInDrawer && (
           <div className="mr-8 flex justify-end" data-print-hide>
@@ -2200,35 +2275,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </div>
             )}
             <div className="flex items-center shrink-0">
-              <EntityImageUpload
-                entityType="client"
-                entityId={editedClient.client_id}
-                entityName={editedClient.client_name}
-                imageUrl={editedClient.logoUrl ?? null}
-                wideImageUrl={editedClient.logoWideUrl ?? null}
-                uploadAction={uploadClientLogo}
-                deleteAction={deleteClientLogo}
-                recropAction={recropClientLogo}
-                canModify={canUpdateClient}
-                cropWideToSquare
-                previewShape="auto"
-                onImageChange={async (newLogoUrl, newWideUrl) => {
-                  setEditedClient(prev => {
-                    if (!prev) return prev;
-                    return {
-                      ...prev,
-                      logoUrl: newLogoUrl,
-                      logoWideUrl: newWideUrl ?? null,
-                    };
-                  });
-
-                  // If logo was deleted (newLogoUrl is null), refresh client data to ensure consistency
-                  if (newLogoUrl === null) {
-                    await refreshClientData();
-                  }
-                }}
-                size="md"
-              />
+              {renderLogo('md')}
             </div>
 
             <div
@@ -2336,6 +2383,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* Content Area */}
       <div data-print-region data-print-title={editedClient.client_name}>
@@ -2558,6 +2606,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           isConfirming={false}
         />
       </div>
+    </>
+    );
+    return (
+    <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client details' })}>
+      {commandCenterMode ? <RecordPage>{body}</RecordPage> : body}
     </ReflectionContainer>
     );
   };
@@ -2593,7 +2646,7 @@ const FieldContainer: React.FC<{
   }, true, automationId);
 
   return (
-    <div className="space-y-2" {...automationIdProps}>
+    <div className="space-y-label" {...automationIdProps}>
       {children}
     </div>
   );

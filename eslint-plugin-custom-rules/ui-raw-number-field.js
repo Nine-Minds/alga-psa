@@ -1,3 +1,5 @@
+import { canBe } from "./ui-chrome-text.js";
+
 const CONVERSIONS = new Set(["Number", "parseInt", "parseFloat"]);
 
 function isNumberConversion({ callee }) {
@@ -7,23 +9,6 @@ function isNumberConversion({ callee }) {
     callee.object.name === "Number" &&
     ["parseInt", "parseFloat"].includes(callee.property.name)
   );
-}
-
-/** Whether an attribute value is `text`, or may be: `x ? "number" : "text"`. */
-function canBe(value, text) {
-  switch (value?.type) {
-    case "Literal":
-      return value.value === text;
-    case "JSXExpressionContainer":
-    case "TSAsExpression":
-      return canBe(value.expression, text);
-    case "ConditionalExpression":
-      return canBe(value.consequent, text) || canBe(value.alternate, text);
-    case "LogicalExpression":
-      return canBe(value.left, text) || canBe(value.right, text);
-    default:
-      return false;
-  }
 }
 
 function hasAttribute(element, name, text) {
