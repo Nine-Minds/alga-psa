@@ -3613,7 +3613,8 @@
       "entries": {
         "all": "Toutes les entrées",
         "activity": "Activité uniquement",
-        "comments": "Commentaires uniquement"
+        "comments": "Commentaires uniquement",
+        "sla": "SLA uniquement"
       },
       "entryType": "Type",
       "eventType": "Événement",
@@ -3876,6 +3877,42 @@
       "reactFailed": "Impossible de mettre à jour la réaction.",
       "deleteTitle": "Supprimer ce message ?",
       "deleteMessage": "Le message et ses fichiers seront supprimés."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA de réponse",
+      "resolution": "SLA de résolution",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Résultat",
+      "at": "Terminé",
+      "dueAt": "Échéance"
+    },
+    "value": {
+      "none": "Non défini",
+      "met": "Respecté",
+      "breached": "Non respecté"
+    },
+    "actor": {
+      "engine": "Surveillance des SLA",
+      "unknownUser": "Un utilisateur"
+    },
+    "correction": {
+      "title": "{{actor}} a corrigé le {{phase}}",
+      "change": "{{field}} : {{from}} → {{to}}",
+      "reason": "Motif : {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}} : alerte de dépassement envoyée",
+      "warning": "{{phase}} : avertissement envoyé à {{percent}} %",
+      "generic": "{{phase}} : alerte envoyée"
+    },
+    "outcome": {
+      "met": "{{phase}} : enregistré comme respecté",
+      "breached": "{{phase}} : enregistré comme non respecté",
+      "recorded": "{{phase}} : résultat enregistré"
     }
   }
 }
