@@ -496,7 +496,7 @@ describe('MSP submit service request on behalf of a client contact', () => {
       asUser(f, f.technicianId);
 
       const outcome = await submitForm(definitionId, f);
-      expect(outcome).toMatchObject({ status: 'success', replayed: false });
+      expect(outcome).toMatchObject({ status: 'success', replayed: false, executionStatus: 'succeeded' });
 
       expect(await countRows(f.tenant, 'service_request_submissions')).toBe(1);
       const submission = await t(f.tenant, 'service_request_submissions').first();
@@ -504,6 +504,24 @@ describe('MSP submit service request on behalf of a client contact', () => {
       expect(submission.requester_user_id).toBe(f.portalUserId);
       expect(await countRows(f.tenant, 'tickets')).toBe(1);
       expect((outcome as any).ticketId).toBeTruthy();
+    });
+
+    it('reports executionStatus failed (still a saved success) when execution fails', async () => {
+      const f = await createFixture();
+      await seedDefaultRoles(f);
+      await assignDefaultRole(f, f.technicianId, 'Technician');
+      const definitionId = await createDefinition(f);
+      // A provider nobody registered: execution settles as failed, the submission stays saved.
+      await t(f.tenant, 'service_request_definition_versions')
+        .where({ definition_id: definitionId })
+        .update({ execution_provider: 'provider-that-is-not-registered' });
+      asUser(f, f.technicianId);
+
+      const outcome = await submitForm(definitionId, f);
+
+      expect(outcome).toMatchObject({ status: 'success', executionStatus: 'failed' });
+      const submission = await t(f.tenant, 'service_request_submissions').first();
+      expect(submission.execution_status).toBe('failed');
     });
 
     describe('lookup fields on the on-behalf path (alga-2026-0003314)', () => {
