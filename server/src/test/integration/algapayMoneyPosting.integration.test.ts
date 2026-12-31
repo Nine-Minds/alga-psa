@@ -4561,7 +4561,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
     }, 60_000);
 
-  it('T025 repairs a same-owner orphan with a genuinely edited cash note', async () => {
+  it.each([
+    { scenario: 'edited note', liveVersion: '2', syncToken: '2' },
+    { scenario: 'tokenless poll of an unchanged note', liveVersion: '1', syncToken: undefined },
+  ])('T025 repairs a same-owner orphan ($scenario)', async ({ liveVersion, syncToken }) => {
     const f = await reconciliationFixture('split', 'xero');
     const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
     const ref = cash.algapay_effect_id!;
@@ -4575,11 +4578,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       tenant: f.tenant, integration_type: f.scope.adapterType, external_entity_id: note.remoteId,
     });
     expect(await mapping().update({ alga_entity_id: orphan })).toBe(1);
-    const edited = { ...note, version: '2' };
-    const change = { entityType: note.entityType, externalId: note.remoteId, adjustmentReference: ref,
-      deleted: false, syncToken: edited.version };
-    f.remote.set(ref, edited);
-    await filterAdjustmentEchoes(f.scope, [change]);
+    const liveNote = { ...note, version: liveVersion };
+    f.remote.set(ref, liveNote);
+    await filterAdjustmentEchoes(f.scope, [{
+      entityType: note.entityType, externalId: note.remoteId, adjustmentReference: ref,
+      deleted: false, ...(syncToken !== undefined ? { syncToken } : {}),
+    }]);
     expect(await mapping().update({ alga_entity_id: ref })).toBe(1);
     const exceptions = new WorkflowTaskSyncExceptionService(db, f.tenant);
     const row = () => f.rows().where({ op_id: cash.op_id }).first();
@@ -4612,9 +4616,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     };
     for (fault of ['unavailable', 'deleted', 'reference', 'link', 'amount', 'refund absence'] as const) {
       if (fault === 'deleted') f.remote.delete(ref);
-      else f.remote.set(ref, fault === 'reference' ? { ...edited, reference: randomUUID() } : edited);
+      else f.remote.set(ref, fault === 'reference' ? { ...liveNote, reference: randomUUID() } : liveNote);
       await f.run(db, provider);
-      expect(await row()).toMatchObject({ state: 'review', pending_inbound: [{ version: '2', reference: ref }] });
+      expect(await row()).toMatchObject({ state: 'review', pending_inbound: [{ version: syncToken ?? null, reference: ref }] });
       expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(2);
       expect(f.writes).toEqual(writes);
     }
@@ -4623,8 +4627,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(overlappingReads).toBe(2);
     expect(await row()).toMatchObject({ state: 'synced', pending_inbound: [], evidence: { differences: [] } });
     expect(await tasks()).toMatchObject([{ status: 'completed', context_data: {
-      unresolved_observations: [], resolution_evidence: [{ observations: [{ remote: { version: '2', reference: ref } }] }],
+      unresolved_observations: [], resolution_evidence: [{ observations: [{ remote: { version: syncToken ?? null, reference: ref } }] }],
     } }]);
+    expect(await db('workflow_tasks').where({ tenant: f.tenant })
+      .whereRaw("context_data->>'entity_id' = ?", [cash.op_id])).toMatchObject([{ status: 'completed' }]);
     expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(0);
     expect(f.writes).toEqual([...writes, refund]);
     expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);

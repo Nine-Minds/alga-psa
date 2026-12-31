@@ -1440,11 +1440,11 @@ async function resolveOwnershipDisputes(
       return observedAfterClaim && history.some(entry => entry.kind === 'inbound_ownership_disputed' &&
         (entry.evidence.inbound as InboundIssue[]).some(pending => isDeepStrictEqual(pending, disputed)));
     };
-    // Local mapping damage does not make a correct provider attestation
-    // stale. The exclusive restored mapping, durable identity and live
-    // economic proof establish ownership together.
+    // The exclusive restored mapping, durable identity and live economic
+    // proof establish ownership even when a non-deletion poll omitted its token.
     const repairedOrphan = (disputed: InboundIssue) => sameClaim && !disputed.deleted &&
-      disputed.version === corrected.version && disputed.ownershipConflict?.mappedOperationIds.length === 0 &&
+      (disputed.version === null || disputed.version === corrected.version) &&
+      disputed.ownershipConflict?.mappedOperationIds.length === 0 &&
       inboundIdentityMatches({ ...disputed, identityConflict: false }, corrected);
     const isMappingClaim = (disputed: InboundIssue) => disputed.ownershipConflict?.source === 'external_mapping';
     const candidates = issues.filter(disputed => {
