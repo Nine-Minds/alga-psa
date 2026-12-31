@@ -95,9 +95,11 @@ class WorkspaceApplier implements EntityApplier {
       }
       // A historical null must not become today's default on a transfer. Several typed references can share one column.
       // A field that a package of its minor could not have yet keeps the default of the database.
+      // So does a NOT NULL column the package holds no value for: a null there would be refused.
       if (value == null) {
         const later = added || AMP_210_COLUMNS[this.entityType]?.includes(column);
-        if (transfer && (later ? column in payload && info[nativeColumn]?.nullable : billing)) native[nativeColumn] ??= null;
+        const nullable = info[nativeColumn]?.nullable !== false;
+        if (transfer && (later ? column in payload && info[nativeColumn]?.nullable : billing && nullable)) native[nativeColumn] ??= null;
         continue;
       }
       if (field.kind === 'reference') {

@@ -50,6 +50,8 @@ export {
   AMP_213_COLUMNS,
   AMP_215_COLUMNS,
   AMP_216_COLUMNS,
+  AMP_217_COLUMNS,
+  AMP_QUOTE_DESCRIPTION_EDITED_VERSION,
   parseFormatVersion,
   tablesRequiringAmp23,
   tablesRequiringAmp27,
@@ -68,6 +70,7 @@ export {
   tablesRequiringAmp214,
   columnsRequiringAmp215,
   columnsRequiringAmp216,
+  columnsRequiringAmp217,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';
