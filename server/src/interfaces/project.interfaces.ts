@@ -24,18 +24,18 @@ export const DEFAULT_CLIENT_PORTAL_CONFIG: IClientPortalConfig = {
 };
 
 export const CONFIGURABLE_TASK_FIELDS = [
-  { key: 'task_name', label: 'Task Name', required: true },
+  { key: 'task_name', label: 'Task name', required: true },
   { key: 'description', label: 'Description', required: false },
-  { key: 'due_date', label: 'Due Date', required: false },
+  { key: 'due_date', label: 'Due date', required: false },
   { key: 'status', label: 'Status', required: false },
-  { key: 'assigned_to', label: 'Assigned To', required: false },
-  { key: 'estimated_hours', label: 'Estimated Hours', required: false },
-  { key: 'actual_hours', label: 'Actual Hours', required: false },
+  { key: 'assigned_to', label: 'Assigned to', required: false },
+  { key: 'estimated_hours', label: 'Estimated hours', required: false },
+  { key: 'actual_hours', label: 'Actual hours', required: false },
   { key: 'priority', label: 'Priority', required: false },
   { key: 'checklist_progress', label: 'Checklist', required: false },
   { key: 'services', label: 'Services', required: false },
   { key: 'dependencies', label: 'Dependencies', required: false },
-  { key: 'document_uploads', label: 'Document Uploads', required: false }
+  { key: 'document_uploads', label: 'Document uploads', required: false }
 ];
 
 export interface IProjectStatusMapping extends TenantEntity {

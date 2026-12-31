@@ -4,6 +4,7 @@ import { createTenantKnex } from 'server/src/lib/db';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { getConnection } from '@/lib/db/db';
 import { StorageProviderFactory, FileStoreModel } from '@alga-psa/storage';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { ApiKeyServiceForApi } from 'server/src/lib/services/apiKeyServiceForApi';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
@@ -62,12 +63,14 @@ export async function GET(
           })
           .first();
 
-        const commentAttachment = await tenantScopedAdminDb.table('ticket_comment_attachments').where({ document_id: documentRecord.document_id }).first();
-        const assetAssociation = await tenantScopedAdminDb.table('document_associations')
-          .where({ document_id: documentRecord.document_id, entity_type: 'asset' }).first();
-        if (tenantLogoAssoc && !commentAttachment && !assetAssociation) {
-          isTenantLogo = true;
-          // Public access granted for tenant logo
+        if (tenantLogoAssoc) {
+          const documentId = documentRecord.document_id;
+          const [ticketAttachment, scopedAttachment, assetAssociation] = await Promise.all([
+            tenantScopedAdminDb.table('ticket_comment_attachments').where({ document_id: documentId }).first('document_id'),
+            tenantScopedAdminDb.table('comment_attachment_drafts').where({ document_id: documentId }).first('document_id'),
+            tenantScopedAdminDb.table('document_associations').where({ document_id: documentId, entity_type: 'asset' }).first('document_id'),
+          ]);
+          isTenantLogo = !ticketAttachment && !scopedAttachment && !assetAssociation;
         }
       }
     }
@@ -136,7 +139,8 @@ export async function GET(
       }
     }
 
-    if (!fileRecord) {
+    // An export or migration file is never a document, whatever row names it.
+    if (!fileRecord || isProductArtifact(fileRecord)) {
       return new NextResponse('File not found', { status: 404 });
     }
 

@@ -1,10 +1,12 @@
 import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
 import type { BillingCycleType, ISO8601String } from '@alga-psa/types';
 import {
   normalizeAnchorSettingsForCycle,
   validateAnchorSettingsForCycle,
   type BillingCycleAnchorSettingsInput,
 } from './billingCycleAnchors';
+import { refreshClientCadenceLineFrequencies } from './clientCadenceLineFrequency';
 import { regenerateClientCadenceServicePeriodsForScheduleChange } from './clientCadenceScheduleRegeneration';
 import { updateClientBillingSchedule as updateClientBillingScheduleShared } from './billingSchedule';
 
@@ -24,12 +26,19 @@ export type ApplyClientCadenceChangeInput = {
  *   2. client_billing_settings anchor  — day-of-week / day-of-month / reference
  *   3. client_billing_cycles windows   — what the due-work gap detector reads
  *   4. recurring_service_periods       — regenerated to match the new cadence
+ *   5. contract_lines.billing_frequency — re-labelled on the lines that agreed
+ *      with the OLD cycle (see `refreshClientCadenceLineFrequencies`)
  *
  * The shared `updateClientBillingSchedule` owns 1-3 (including history bootstrap
- * and retiring superseded windows); this wrapper adds 4. Every cadence mutation
- * must go through here. When a write path updated the scalar/windows without
- * re-materializing, the ledger drifted and the invoicing screen stranded the
- * client in an unexplained "repair required" state.
+ * and retiring superseded windows); this wrapper adds 4 and 5. Every cadence
+ * mutation must go through here. When a write path updated the scalar/windows
+ * without re-materializing, the ledger drifted and the invoicing screen stranded
+ * the client in an unexplained "repair required" state.
+ *
+ * A client-cadence line's rate is per CLIENT billing period and does not scale,
+ * so a cycle change changes what every such line bills per month. Lines whose
+ * stored frequency already disagreed with the client's cycle are left untouched
+ * on purpose: see `refreshClientCadenceLineFrequencies`.
  *
  * Billed and invoice-linked periods are preserved: the regeneration only
  * supersedes unbilled rows (see `legacyBilledThroughEnd` in
@@ -46,6 +55,12 @@ export async function applyClientCadenceChange(
   validateAnchorSettingsForCycle(input.billingCycle, input.anchor);
   const normalized = normalizeAnchorSettingsForCycle(input.billingCycle, input.anchor);
 
+  // Read BEFORE the schedule write: the frequency refresh below needs to know
+  // which lines agreed with the cycle the client is leaving.
+  const previousCycleRow = await tenantDb(trx, tenant).table('clients')
+    .where({ client_id: input.clientId })
+    .first('billing_cycle') as { billing_cycle?: string | null } | undefined;
+
   // Scalar + anchor + client_billing_cycles windows (and history bootstrap when
   // a start date is supplied).
   await updateClientBillingScheduleShared(trx, tenant, input);
@@ -56,5 +71,14 @@ export async function applyClientCadenceChange(
     clientId: input.clientId,
     billingCycle: input.billingCycle,
     anchor: normalized,
+  });
+
+  // Same transaction as the regeneration: a client-cadence line that stated the
+  // old cycle now states the new one. Legacy mismatches keep their frequency.
+  await refreshClientCadenceLineFrequencies(trx, {
+    tenant,
+    clientId: input.clientId,
+    previousBillingCycle: previousCycleRow?.billing_cycle ?? null,
+    nextBillingCycle: input.billingCycle,
   });
 }

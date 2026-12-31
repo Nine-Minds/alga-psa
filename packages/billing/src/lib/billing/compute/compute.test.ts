@@ -860,6 +860,30 @@ describe("computeUsageBasedCharges", () => {
 });
 
 describe("computeBucketCharges", () => {
+  it("settles preserved monthly allowances independently inside a client quarter", () => {
+    const result = computeBucketCharges({
+      billingPeriod: { startDate: "2026-07-01", endDate: "2026-10-01" },
+      clientContractLine: line({ contract_line_type: "Hourly" }),
+      client: CLIENT,
+      timing: timing({
+        servicePeriodRecordId: "period-quarter",
+        servicePeriodStart: "2026-07-01", servicePeriodEnd: "2026-09-30",
+        servicePeriodStartExclusive: "2026-07-01", servicePeriodEndExclusive: "2026-10-01",
+      }),
+      config: { config_id: "pool", service_id: "service", service_name: "Hours", total_minutes: 600, overage_rate: 15000 },
+      usageRecords: [
+        { period_start: "2026-07-01", period_end: "2026-07-31", minutes_used: 300 },
+        { period_start: "2026-08-01", period_end: "2026-08-31", minutes_used: 660 },
+      ],
+      contractCurrency: "USD",
+    }, TEN_PERCENT_PORTS);
+    // July's unused allowance must not erase August's overage.
+    expect(result.charges).toEqual([expect.objectContaining({
+      servicePeriodRecordId: "period-quarter", total: 15000,
+      servicePeriodStart: "2026-08-01", servicePeriodEnd: "2026-08-31",
+    })]);
+  });
+
   it("carries selected period identity and refuses to claim unrelated bucket usage", () => {
     const input = {
       billingPeriod: PERIOD,
@@ -876,6 +900,10 @@ describe("computeBucketCharges", () => {
     expect(() => computeBucketCharges({
       ...input,
       usageRecords: [{ period_start: "2026-07-01", period_end: "2026-07-31", minutes_used: 660 }],
+    }, TEN_PERCENT_PORTS)).toThrow("does not match the selected recurring service period");
+    expect(() => computeBucketCharges({
+      ...input,
+      usageRecords: [{ period_start: "2026-07-01", period_end: "2026-09-01", minutes_used: 660 }],
     }, TEN_PERCENT_PORTS)).toThrow("does not match the selected recurring service period");
   });
 

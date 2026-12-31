@@ -89,14 +89,22 @@ describe('buildWorkflowDraftFromTicket', () => {
     expect(createInput(build(blueprint(), { ...NONE, customFields: true }))).toHaveProperty('custom_fields');
   });
 
-  it('uses a team primary when only a team is assigned', () => {
-    const input = createInput(build(blueprint({ assigned_to: null, assigned_team_id: U(20) })));
-    expect(input.assignment.primary).toEqual({ type: 'team', id: U(20) });
+  it.each([null, U(9)])('preserves the stored principal %s when a team is also assigned', assignedTo => {
+    const input = createInput(build(blueprint({ assigned_to: assignedTo, assigned_team_id: U(20) })));
+    expect(input.assignment.primary).toEqual(assignedTo
+      ? { type: 'user', id: assignedTo }
+      : { type: 'team', id: U(20) });
+    expect(input.assignment.additional_user_ids).toEqual([U(10)]);
   });
 
   it('omits assignment when there is no primary (additional agents need one)', () => {
     const input = createInput(build(blueprint({ assigned_to: null, assigned_team_id: null })));
     expect(input).not.toHaveProperty('assignment');
+  });
+
+  it('shares the created ticket with the source ticket\'s contact group', () => {
+    expect(createInput(build(blueprint({ contact_group: { id: U(13), name: 'Approvers' } }))).contact_group_id).toBe(U(13));
+    expect(createInput(build(blueprint({ contact_group: null })))).not.toHaveProperty('contact_group_id');
   });
 
   it('omits empty optional values', () => {

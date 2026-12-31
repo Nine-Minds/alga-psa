@@ -15,14 +15,17 @@ import {
   getInteractionsForEntity,
 } from '@alga-psa/clients/actions';
 import { getClientById } from '@alga-psa/clients/actions';
-import { getContactPortalPermissions } from '@alga-psa/auth/actions';
+import { checkCurrentUserPermission, getContactPortalPermissions } from '@alga-psa/auth/actions';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 import { AIChatContextBoundary } from '@product/chat/context';
 import { ContactMarketingGate } from '@/components/marketing/ContactMarketingGate';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getCurrentTenantProduct } from '@/lib/productAccess';
+import { currentUserCanSubmitOnBehalf } from '@/lib/service-requests/mspSubmitAccess';
+import { buildMspSubmitServiceRequestHref } from '@/lib/service-requests/mspSubmitRoute';
 import type { Metadata } from 'next';
 
 const getCachedContact = cache((id: string) => getContactByContactNameId(id));
@@ -38,7 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     console.error('[generateMetadata] Failed to fetch contact title:', error);
   }
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.contacts.detail.fallbackTitle', { defaultValue: 'Contact Details' }) };
+  return { title: t('msp.contacts.detail.fallbackTitle', { defaultValue: 'Contact details' }) };
 }
 
 interface ContactDetailPageProps {
@@ -64,14 +67,14 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
     const currentUser = await getCurrentUser();
     if (!currentUser) {
       return (
-        <div className="p-6">
+        <RecordPage>
           <Alert variant="destructive">
             <AlertDescription>
               <p className="font-semibold">{t('status.error')}</p>
               <p>{t('pages.errors.userNotAuthenticated')}</p>
             </AlertDescription>
           </Alert>
-        </div>
+        </RecordPage>
       );
     }
 
@@ -81,9 +84,10 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
       return notFound();
     }
 
-    const [contactClient, permissions, documentsResponse, interactions, tags, stats, ticketsSummary, relatedWork, portalSummary] = await Promise.all([
+    const [contactClient, permissions, canUpdateContact, documentsResponse, interactions, tags, stats, ticketsSummary, relatedWork, portalSummary] = await Promise.all([
       contact.client_id ? settledValue(getClientById(contact.client_id), null) : Promise.resolve(null),
       getContactPortalPermissions(),
+      settledValue(checkCurrentUserPermission('contact', 'update'), false),
       isAlgaDesk ? Promise.resolve([]) : settledValue(getDocumentsByEntity(id, 'contact'), [] as any),
       settledValue(getInteractionsForEntity(id, 'contact'), []),
       settledValue(findTagsByEntityIds([id], 'contact'), []),
@@ -104,6 +108,8 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
       console.error('[contact-bento] Optional tag fetch failed:', tags);
     }
 
+    const canSubmitServiceRequest = await currentUserCanSubmitOnBehalf();
+
     return (
       <AIChatContextBoundary
         value={{
@@ -118,7 +124,7 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
           },
         }}
       >
-        <div className="p-6">
+        <RecordPage>
           <ContactBentoLayout
             contact={contact}
             clientName={contactClient?.client_name ?? null}
@@ -142,28 +148,34 @@ const ContactDetailPage = async ({ params }: ContactDetailPageProps) => {
                   }
                 : {}),
             })}
+            submitServiceRequestHref={
+              canSubmitServiceRequest && contact.client_id
+                ? buildMspSubmitServiceRequestHref({ clientId: contact.client_id, contactId: contact.contact_name_id })
+                : undefined
+            }
             assetsSlot={
               isAlgaDesk ? null : <ContactAssetsSection contactId={contact.contact_name_id} />
             }
             userId={currentUser.user_id}
             userPermissions={permissions}
+            canUpdateContact={canUpdateContact}
           />
           {/* Marketing-module surface; self-gates on the marketing-module flag. */}
           <ContactMarketingGate contactId={id} />
-        </div>
+        </RecordPage>
       </AIChatContextBoundary>
     );
   } catch (error) {
     console.error(`Error fetching data for contact with id ${id}:`, error);
     return (
-      <div className="p-6">
+      <RecordPage>
         <Alert variant="destructive">
           <AlertDescription>
             <p className="font-semibold">{t('pages.errors.contactLoadError', { defaultValue: 'Error loading contact' })}</p>
             <p>{error instanceof Error ? error.message : t('pages.errors.unknownError', { defaultValue: 'Unknown error occurred' })}</p>
           </AlertDescription>
         </Alert>
-      </div>
+      </RecordPage>
     );
   }
 };

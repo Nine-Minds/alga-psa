@@ -119,29 +119,32 @@ async function installExtension(extensionPath) {
       return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
     }
 
-    // Generate fallback UUIDs (only used if creating new entries)
-    const fallbackRegistryId = generateUuidV5(`${manifest.publisher || 'local-dev'}/${manifest.name}`, namespace);
-    const fallbackVersionId = generateUuidV5(`${manifest.publisher || 'local-dev'}/${manifest.name}/${manifest.version}`, namespace);
-    const fallbackBundleId = generateUuidV5(`${manifest.publisher || 'local-dev'}/${manifest.name}/${manifest.version}/${contentHash}`, namespace);
-    const fallbackInstallId = generateUuidV5(`${TENANT_ID}/${manifest.publisher || 'local-dev'}/${manifest.name}`, namespace);
+    // Generate fallback UUIDs (only used if creating new entries). Entries belong to a tenant, so the tenant is part of each seed.
+    const publisher = manifest.publisher || 'local-dev';
+    const entrySeed = `${TENANT_ID}/${publisher}/${manifest.name}`;
+    const fallbackRegistryId = generateUuidV5(`registry/${entrySeed}`, namespace);
+    const fallbackVersionId = generateUuidV5(`${entrySeed}/${manifest.version}`, namespace);
+    const fallbackBundleId = generateUuidV5(`${entrySeed}/${manifest.version}/${contentHash}`, namespace);
+    const fallbackInstallId = generateUuidV5(entrySeed, namespace);
 
     await client.query('BEGIN');
 
     // Insert into extension_registry - capture actual ID from DB
     const registryResult = await client.query(`
-      INSERT INTO extension_registry (id, publisher, name, display_name, description)
-      VALUES ($1, $2, $3, $4, $5)
-      ON CONFLICT (publisher, name) DO UPDATE
+      INSERT INTO extension_registry (id, publisher, name, display_name, description, owner_tenant_id)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      ON CONFLICT (owner_tenant_id, publisher, name) WHERE owner_tenant_id IS NOT NULL DO UPDATE
       SET display_name = EXCLUDED.display_name,
           description = EXCLUDED.description,
           updated_at = NOW()
       RETURNING id
     `, [
       fallbackRegistryId,
-      manifest.publisher || 'local-dev',
+      publisher,
       manifest.name,
       manifest.displayName || manifest.name,
       manifest.description || '',
+      TENANT_ID,
     ]);
     const registryId = registryResult.rows[0].id;
     console.log(`✅ Registry entry created/updated: ${registryId}`);

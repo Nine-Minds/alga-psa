@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
+import { deleteConversationFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
   conn: Knex | Knex.Transaction,
@@ -21,15 +22,27 @@ function tenantScopedTable<Row extends object = Record<string, unknown>>(
  * how `ticket_audit_logs` ended up blocking deletes.
  *
  * Callers are responsible for the final `tickets` delete (and any event/analytics
- * side effects) after this resolves.
+ * side effects) after this resolves, and for calling the returned function once the transaction has
+ * committed: it removes stored objects whose rows were deleted here. The objects are recorded in this
+ * transaction, so a removal that fails or never runs is retried by maintenance.
  */
 export async function deleteTicketChildRecords(
   trx: Knex.Transaction,
   ticketId: string,
   tenant: string,
   ticket: { ticket_number?: string | null }
-): Promise<void> {
+): Promise<(knex: Knex) => Promise<void>> {
   await deleteEntityTags(trx, ticketId, 'ticket');
+
+  await tenantScopedTable(trx, 'conversation_lineage', tenant).where({ ticket_id: ticketId }).delete();
+
+  for (const table of [
+    'conversation_message_events', 'conversation_message_publications', 'conversation_participants', 'conversation_drafts',
+  ]) {
+    await tenantScopedTable(trx, table, tenant)
+      .where({ owner_type: 'ticket', owner_id: ticketId })
+      .delete();
+  }
 
   // Delete comment reactions before comments (CitusDB doesn't support ON DELETE CASCADE)
   const commentIds = await tenantScopedTable(trx, 'comments', tenant)
@@ -57,6 +70,24 @@ export async function deleteTicketChildRecords(
 
   await tenantScopedTable(trx, 'comments', tenant)
     .where({ ticket_id: ticketId })
+    .delete();
+
+  // Named conversations. `conversations` has no foreign key to tickets, so nothing else
+  // removes these rows. Their threads go first: comment_threads -> conversations is
+  // NO ACTION, and the ticket's own cascade would only reach the threads later.
+  // Main-stream threads (conversation_id IS NULL) are left to that cascade.
+  await tenantScopedTable(trx, 'comment_threads', tenant)
+    .where({ ticket_id: ticketId })
+    .whereNotNull('conversation_id')
+    .delete();
+  const conversationIds: string[] = await tenantScopedTable(trx, 'conversations', tenant)
+    .where({ owner_type: 'ticket', owner_id: ticketId })
+    // Held so that an upload in flight cannot reserve a file row behind this delete.
+    .forUpdate()
+    .pluck('conversation_id');
+  const storedFileRemovals = await deleteConversationFileRows(trx, tenant, conversationIds, ticketId);
+  await tenantScopedTable(trx, 'conversations', tenant)
+    .where({ owner_type: 'ticket', owner_id: ticketId })
     .delete();
 
   await tenantScopedTable(trx, 'ticket_resources', tenant)
@@ -99,6 +130,12 @@ export async function deleteTicketChildRecords(
     .where({ ticket_id: ticketId })
     .update({ ticket_id: null, updated_at: new Date().toISOString() });
 
+  // Detach service request submissions the same way: created_ticket_id has no FK, and a
+  // dangling link leaves the requester a "View ticket" link in the portal that 404s.
+  await tenantScopedTable(trx, 'service_request_submissions', tenant)
+    .where({ created_ticket_id: ticketId })
+    .update({ created_ticket_id: null, updated_at: new Date().toISOString() });
+
   // Delete ticket activity/audit log rows (CitusDB doesn't support ON DELETE
   // CASCADE). Unlike sla_audit_log, ticket_audit_logs.ticket_id is NOT NULL
   // and its FK has no ON DELETE action, so the rows must be removed before the
@@ -106,4 +143,6 @@ export async function deleteTicketChildRecords(
   await tenantScopedTable(trx, 'ticket_audit_logs', tenant)
     .where({ ticket_id: ticketId })
     .delete();
+
+  return (knex) => removeDeletedConversationFiles(knex, tenant, storedFileRemovals);
 }

@@ -28,6 +28,8 @@ export interface JobHandlerConfig<T extends Record<string, unknown> = Record<str
   retry?: JobRetryConfig;
   /** Optional timeout in milliseconds (default: 300000 = 5 minutes) */
   timeoutMs?: number;
+  /** Temporal workflow budget across activity attempts; does not change pg-boss expiry. */
+  workflowExecutionTimeoutMs?: number;
 }
 
 /**

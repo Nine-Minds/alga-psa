@@ -21,12 +21,12 @@ type PermissionCategory = 'storage' | 'ui' | 'data' | 'api' | 'system' | 'other'
 const CATEGORY_ORDER: PermissionCategory[] = ['storage', 'ui', 'data', 'api', 'system', 'other'];
 
 const CATEGORY_HEADING_FALLBACKS: Record<PermissionCategory, string> = {
-  storage: 'Storage Permissions',
-  ui: 'UI Permissions',
-  data: 'Data Permissions',
-  api: 'API Permissions',
-  system: 'System Permissions',
-  other: 'Other Permissions',
+  storage: 'Storage permissions',
+  ui: 'UI permissions',
+  data: 'Data permissions',
+  api: 'API permissions',
+  system: 'System permissions',
+  other: 'Other permissions',
 };
 
 // Categorize permissions for display
@@ -174,15 +174,15 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
   
   // Full display mode
   return (
-    <div className="space-y-4">
+    <div className="space-y-field">
       {categorizedPermissions.map(([category, categoryPermissions]) => (
         <div key={category}>
-          <h4 className="text-sm font-medium text-gray-700 mb-2">
+          <h4 className="mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t(`permissions.categoryHeadings.${category}`, {
               defaultValue: CATEGORY_HEADING_FALLBACKS[category],
             })}
           </h4>
-          <ul className="space-y-2">
+          <ul className="space-y-fact">
             {categoryPermissions.map((permission) => {
               const severity = getPermissionSeverity(permission);
               return (
@@ -191,7 +191,7 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
                     {getSeverityIcon(severity)}
                     {permission}
                   </span>
-                  <span className="ml-2 text-xs text-gray-500">
+                  <span className="ml-2 text-xs text-muted-foreground">
                     {severity === 'low' &&
                       t('permissions.access.low', { defaultValue: 'Read-only access' })}
                     {severity === 'medium' &&
@@ -206,7 +206,7 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
         </div>
       ))}
       
-      <div className="text-xs text-gray-500 mt-2">
+      <div className="text-xs text-muted-foreground">
         <p>
           <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-medium bg-success/15 text-success mr-1">
             <CheckCircleIcon className="h-3 w-3 mr-0.5" />{' '}

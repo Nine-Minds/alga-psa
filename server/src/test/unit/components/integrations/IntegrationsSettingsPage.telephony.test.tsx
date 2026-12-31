@@ -120,7 +120,7 @@ vi.mock('@alga-psa/integrations/components/settings/integrations/MicrosoftIntegr
 
 vi.mock('@alga-psa/integrations/components/settings/integrations/MspSsoLoginDomainsSettings', () => ({
   __esModule: true,
-  MspSsoLoginDomainsSettings: () => <div data-testid="msp-sso-domains-stub">MSP SSO Login Domains</div>,
+  MspSsoLoginDomainsSettings: () => <div data-testid="msp-sso-domains-stub">MSP SSO login domains</div>,
 }));
 
 vi.mock('@alga-psa/integrations/components', () => ({
@@ -207,9 +207,10 @@ describe('IntegrationsSettingsPage communication sub-navigation', () => {
 
     const { container } = await renderPage();
 
-    expect(screen.getByText('Inbound Email')).toBeInTheDocument();
+    expect(screen.getByText('Inbound email')).toBeInTheDocument();
     expect(screen.getByText('Microsoft Teams')).toBeInTheDocument();
-    expect(screen.getByText('Telephony')).toBeInTheDocument();
+    // The hidden sub-section has the same name in its own heading once it has loaded.
+    expect(screen.getByText('Telephony', { selector: 'button *, button' })).toBeInTheDocument();
 
     // Email is the landing sub-section; the others stay mounted but hidden so
     // switching back does not refetch.
@@ -236,7 +237,7 @@ describe('IntegrationsSettingsPage communication sub-navigation', () => {
     fireEvent.click(screen.getByText('Telephony', { selector: 'button *, button' }));
 
     expect(container.querySelector('#integration-subsection-communication-telephony')).not.toHaveAttribute('hidden');
-    expect(screen.getByTestId('telephony-integration-settings-shell')).toBeInTheDocument();
+    expect(await screen.findByTestId('telephony-integration-settings-shell')).toBeInTheDocument();
   });
 
   it('T005: CE lands on Inbound Email and never mounts the telephony settings', async () => {
@@ -244,7 +245,7 @@ describe('IntegrationsSettingsPage communication sub-navigation', () => {
 
     const { container } = await renderPage();
 
-    expect(screen.getByText('Inbound Email')).toBeInTheDocument();
+    expect(screen.getByText('Inbound email')).toBeInTheDocument();
     expect(container.querySelector('#integration-subsection-communication-email')).not.toHaveAttribute('hidden');
 
     expect(screen.queryByTestId('telephony-integration-settings-shell')).not.toBeInTheDocument();

@@ -2,19 +2,23 @@ import { NextResponse } from 'next/server';
 import type { JWTPayload } from 'jose';
 import { verifyTeamsBotRequest } from './teamsBotJwtVerifier';
 import { isTrustedServiceUrl } from './teamsBotConnector';
+import { teamsBotCredentialGuidance } from './teamsBotCredentials';
 
 /**
  * Shared inbound verification for every Teams surface (bot messages, message
  * extension, quick actions). All three receive Bot Framework activities and
  * must satisfy the same contract:
  *
- * 1. A valid Bot Framework JWT (issuer + audience = TEAMS_BOT_APP_ID).
+ * 1. A valid Bot Framework JWT (issuer + audience = the resolved bot app id).
  * 2. Fail closed when bot credentials are unconfigured (403, never process).
  * 3. The activity serviceUrl must be a trusted Bot Framework host and match
  *    the token's serviceurl claim when present.
  * 4. Identity fields in the body (from.aadObjectId, channelData.tenant.id)
  *    must agree with the verified token claims (oid, tid) when both exist;
  *    verified claims are the source of truth.
+ * 5. When credentials come from a tenant's Microsoft profile, the PSA tenant
+ *    the activity resolves to must be one of the tenants that selected the
+ *    profile the token was issued for.
  */
 
 export interface TeamsInboundIdentityShape {
@@ -37,6 +41,13 @@ export interface TeamsVerifiedInboundIdentity {
   microsoftTenantId: string | null;
   /** Activity serviceUrl (already checked against the trust list). */
   serviceUrl: string | null;
+  /**
+   * PSA tenants this token's audience is valid for, or null when the deployment
+   * authenticates with a single environment-configured bot identity (no
+   * per-tenant restriction to apply). Tenant resolution must stay inside this
+   * set so a token minted for one tenant's bot cannot act in another.
+   */
+  allowedPsaTenants: string[] | null;
   payload: JWTPayload;
 }
 
@@ -63,7 +74,8 @@ function identitiesDiffer(a: string | null, b: string | null): boolean {
 
 export function checkTeamsActivityAgainstClaims(
   payload: JWTPayload,
-  activity: TeamsInboundIdentityShape
+  activity: TeamsInboundIdentityShape,
+  allowedPsaTenants: string[] | null = null
 ): TeamsInboundVerification {
   const activityServiceUrl = normalizeOptionalString(activity.serviceUrl);
   const claimServiceUrl = claimString(payload, 'serviceurl');
@@ -98,6 +110,7 @@ export function checkTeamsActivityAgainstClaims(
       microsoftUserId: claimObjectId || bodyObjectId || null,
       microsoftTenantId: claimTenantId || bodyTenantId || null,
       serviceUrl: activityServiceUrl || claimServiceUrl || null,
+      allowedPsaTenants,
       payload,
     },
   };
@@ -114,14 +127,22 @@ export async function verifyTeamsInboundActivity(params: {
   if (verification.status === 'rejected') {
     return { status: 'rejected', reason: verification.reason };
   }
-  return checkTeamsActivityAgainstClaims(verification.payload, params.activity);
+  return checkTeamsActivityAgainstClaims(
+    verification.payload,
+    params.activity,
+    verification.allowedPsaTenants
+  );
 }
 
 export type TeamsInboundSurface = 'bot' | 'message_extension' | 'quick_actions';
 
-const UNCONFIGURED_MESSAGE =
-  'Teams bot connector credentials are not configured, so inbound Teams requests are rejected. ' +
-  'Configure TEAMS_BOT_APP_ID, TEAMS_BOT_APP_TENANT_ID, and TEAMS_BOT_APP_PASSWORD, then retry.';
+function unconfiguredMessage(): string {
+  return (
+    'Teams bot connector credentials are not configured, so inbound Teams requests are rejected. ' +
+    teamsBotCredentialGuidance() +
+    ' Then retry.'
+  );
+}
 
 function unauthorizedResponse(): NextResponse {
   return NextResponse.json(
@@ -165,7 +186,7 @@ export async function authenticateTeamsInboundRequest<TActivity extends TeamsInb
     return {
       ok: false,
       response: NextResponse.json(
-        { error: 'bot_connector_not_configured', message: UNCONFIGURED_MESSAGE },
+        { error: 'bot_connector_not_configured', message: unconfiguredMessage() },
         { status: 403 }
       ),
     };
@@ -192,7 +213,11 @@ export async function authenticateTeamsInboundRequest<TActivity extends TeamsInb
     };
   }
 
-  const consistency = checkTeamsActivityAgainstClaims(verification.payload, activity);
+  const consistency = checkTeamsActivityAgainstClaims(
+    verification.payload,
+    activity,
+    verification.allowedPsaTenants
+  );
   if (consistency.status !== 'verified') {
     const reason = consistency.status === 'rejected' ? consistency.reason : consistency.status;
     console.warn(`[teams-${surface}] rejected inbound request`, { reason });

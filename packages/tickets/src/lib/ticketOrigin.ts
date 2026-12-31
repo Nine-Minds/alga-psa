@@ -2,6 +2,8 @@ import { TICKET_ORIGINS, type TicketOriginDisplay } from '@alga-psa/types';
 import { findBuiltInExternalSystem } from './externalSystems';
 
 export const TICKET_ORIGIN_OTHER = 'other' as const;
+/** A ticket brought across by a migration import; set by its origin link. */
+export const TICKET_ORIGIN_IMPORT = 'import' as const;
 export type ResolvedTicketOrigin = TicketOriginDisplay;
 
 export interface TicketOriginResolverInput {
@@ -15,7 +17,7 @@ export interface TicketOriginResolverInput {
   origin_link_system?: string | null;
 }
 
-const SOURCE_HINT_TO_ORIGIN: Readonly<Record<string, Exclude<ResolvedTicketOrigin, 'other'>>> = {
+const SOURCE_HINT_TO_ORIGIN: Readonly<Record<string, Exclude<ResolvedTicketOrigin, 'other' | 'import'>>> = {
   api: TICKET_ORIGINS.API,
   client_portal: TICKET_ORIGINS.CLIENT_PORTAL,
   email: TICKET_ORIGINS.INBOUND_EMAIL,
@@ -83,12 +85,17 @@ function normalizeStoredOrigin(origin: unknown): ResolvedTicketOrigin | null {
     return TICKET_ORIGINS.RECURRING;
   }
 
+  // An already-resolved origin can come back through here.
+  if (normalized === TICKET_ORIGIN_IMPORT) {
+    return TICKET_ORIGIN_IMPORT;
+  }
+
   return TICKET_ORIGIN_OTHER;
 }
 
 function mapSourceHintToOrigin(
   sourceHint: string | null
-): Exclude<ResolvedTicketOrigin, 'other'> | null {
+): Exclude<ResolvedTicketOrigin, 'other' | 'import'> | null {
   if (!sourceHint) {
     return null;
   }

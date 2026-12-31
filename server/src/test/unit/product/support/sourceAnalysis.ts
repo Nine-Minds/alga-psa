@@ -71,103 +71,229 @@ export function classMember(expression: ts.PropertyAccessExpression): ts.ClassEl
   return parent?.members.find((m) => m.name?.getText() === expression.name.text);
 }
 
+type DeclarationCandidate =
+  | { order: number; kind: 'node'; node: ts.Node; availableFrom?: number }
+  | { order: number; kind: 'import'; specifier: string; imported: string; declaration: ts.ImportDeclaration }
+  | { order: number; kind: 'export'; specifier: string; imported: string }
+  | { order: number; kind: 'export-all'; specifier: string };
+
+interface ScopeDeclarations {
+  byName: Map<string, DeclarationCandidate[]>;
+  exportAll: DeclarationCandidate[];
+  lookups: Map<string, DeclarationCandidate[]>;
+}
+
+interface PackageManifest {
+  exports?: Record<string, string | { types?: string; import?: string }>;
+}
+
 /**
  * A program is a lazily-parsed set of source files. `virtualFiles` overlays real files, which is how the
  * fixture tests run the analysis on synthetic sources without writing them anywhere the real walk looks.
  */
 export class Program {
   private cache = new Map<string, ts.SourceFile>();
+  private textCache = new Map<string, string>();
+  private fileCache = new Map<string, boolean>();
+  private pathExistsCache = new Map<string, boolean>();
+  private importedSourceCache = new Map<string, ts.SourceFile | null>();
+  private packageRootCache = new Map<string, string | null>();
+  private packageManifestCache = new Map<string, PackageManifest>();
+  private scopeDeclarations = new WeakMap<ts.SourceFile | ts.Block, ScopeDeclarations>();
+  private declarationCache = new WeakMap<ts.Node, Map<string, ts.Node | null>>();
+  private importedAliases = new WeakMap<ts.SourceFile, ReadonlyMap<string, string>>();
   constructor(private readonly virtualFiles: Readonly<Record<string, string>> = {}) {}
 
   isFile(file: string): boolean {
-    return file in this.virtualFiles || (fs.existsSync(file) && fs.statSync(file).isFile());
+    const cached = this.fileCache.get(file);
+    if (cached !== undefined) return cached;
+    const exists = file in this.virtualFiles || (fs.existsSync(file) && fs.statSync(file).isFile());
+    this.fileCache.set(file, exists);
+    return exists;
+  }
+
+  text(file: string): string {
+    const cached = this.textCache.get(file);
+    if (cached !== undefined) return cached;
+    const content = this.virtualFiles[file] ?? fs.readFileSync(file, 'utf8');
+    this.textCache.set(file, content);
+    return content;
+  }
+
+  private exists(file: string): boolean {
+    const cached = this.pathExistsCache.get(file);
+    if (cached !== undefined) return cached;
+    const exists = file in this.virtualFiles || fs.existsSync(file);
+    this.pathExistsCache.set(file, exists);
+    return exists;
   }
 
   source(file: string, text?: string): ts.SourceFile {
     const cached = this.cache.get(file);
     if (cached && text === undefined) return cached;
-    const content = text ?? this.virtualFiles[file] ?? fs.readFileSync(file, 'utf8');
+    const content = text ?? this.text(file);
+    if (text !== undefined) this.textCache.set(file, text);
     const tree = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     this.cache.set(file, tree);
     return tree;
   }
 
   importedSource(specifier: string, from: ts.SourceFile): ts.SourceFile | undefined {
+    const cacheKey = `${from.fileName}\u0000${specifier}`;
+    const cached = this.importedSourceCache.get(cacheKey);
+    if (cached !== undefined) return cached ?? undefined;
     let target: string;
     if (specifier.startsWith('.')) target = path.resolve(path.dirname(from.fileName), specifier);
     else if (specifier.startsWith('@alga-psa/')) {
       const [pkg, ...rest] = specifier.slice('@alga-psa/'.length).split('/');
-      const base = [path.join(repositoryRoot, 'packages', pkg), path.join(repositoryRoot, 'ee/packages', pkg), path.join(repositoryRoot, pkg)].find((p) => fs.existsSync(path.join(p, 'package.json')));
-      if (!base) return;
-      const manifest = JSON.parse(fs.readFileSync(path.join(base, 'package.json'), 'utf8'));
+      let base = this.packageRootCache.get(pkg);
+      if (base === undefined) {
+        base = [path.join(repositoryRoot, 'packages', pkg), path.join(repositoryRoot, 'ee/packages', pkg), path.join(repositoryRoot, pkg)].find((p) => this.exists(path.join(p, 'package.json'))) ?? null;
+        this.packageRootCache.set(pkg, base);
+      }
+      if (!base) {
+        this.importedSourceCache.set(cacheKey, null);
+        return;
+      }
+      let manifest = this.packageManifestCache.get(base);
+      if (!manifest) {
+        manifest = JSON.parse(fs.readFileSync(path.join(base, 'package.json'), 'utf8')) as PackageManifest;
+        this.packageManifestCache.set(base, manifest);
+      }
       const entry = manifest.exports?.[rest.length ? `./${rest.join('/')}` : '.'];
       const source = typeof entry === 'string' ? entry : entry?.types ?? entry?.import;
       target = source ? path.resolve(base, source) : path.join(base, 'src', ...rest);
       if (target.includes('/dist/')) target = target.replace('/dist/', '/src/').replace(/\.js$/, '.ts');
-      if (![target, `${target}.ts`, path.join(target, 'index.ts')].some((p) => fs.existsSync(p))) target = path.join(base, fs.existsSync(path.join(base, 'src')) ? 'src' : '', ...rest);
+      if (![target, `${target}.ts`, path.join(target, 'index.ts')].some((p) => this.exists(p))) target = path.join(base, this.exists(path.join(base, 'src')) ? 'src' : '', ...rest);
     } else if (specifier.startsWith('@shared/')) target = path.join(repositoryRoot, 'shared', specifier.slice(8));
     else if (specifier.startsWith('@/')) target = path.join(serverRoot, 'src', specifier.slice(2));
-    else return;
+    else {
+      this.importedSourceCache.set(cacheKey, null);
+      return;
+    }
     const file = [target, `${target}.ts`, `${target}.tsx`, path.join(target, 'index.ts')].find((p) => this.isFile(p));
-    return file ? this.source(file) : undefined;
+    const source = file ? this.source(file) : undefined;
+    this.importedSourceCache.set(cacheKey, source ?? null);
+    return source;
+  }
+
+  /** The exported name behind a renamed import at this call site. */
+  importedName(callee: ts.Identifier): string | undefined {
+    const source = callee.getSourceFile();
+    let aliases = this.importedAliases.get(source);
+    if (!aliases) {
+      const found = new Map<string, string>();
+      for (const item of source.statements) {
+        const bindings = ts.isImportDeclaration(item) ? item.importClause?.namedBindings : undefined;
+        if (!bindings || !ts.isNamedImports(bindings)) continue;
+        for (const element of bindings.elements) {
+          if (element.propertyName) found.set(element.name.text, element.propertyName.text);
+        }
+      }
+      aliases = found;
+      this.importedAliases.set(source, aliases);
+    }
+    return aliases.get(callee.text);
+  }
+
+  private declarationsIn(scope: ts.SourceFile | ts.Block): ScopeDeclarations {
+    const cached = this.scopeDeclarations.get(scope);
+    if (cached) return cached;
+    const declarations: ScopeDeclarations = { byName: new Map(), exportAll: [], lookups: new Map() };
+    const add = (name: string, candidate: DeclarationCandidate) => {
+      const candidates = declarations.byName.get(name) ?? [];
+      candidates.push(candidate);
+      declarations.byName.set(name, candidates);
+    };
+    scope.statements.forEach((item, order) => {
+      if (ts.isVariableStatement(item)) {
+        for (const variable of item.declarationList.declarations) {
+          if (ts.isIdentifier(variable.name)) add(variable.name.text, { order, kind: 'node', node: variable, availableFrom: item.pos });
+        }
+      } else if ((ts.isFunctionDeclaration(item) || ts.isClassDeclaration(item)) && item.name) {
+        add(item.name.text, { order, kind: 'node', node: item });
+      } else if (ts.isImportDeclaration(item) && ts.isStringLiteral(item.moduleSpecifier)) {
+        const clause = item.importClause;
+        if (clause?.name) add(clause.name.text, { order, kind: 'import', specifier: item.moduleSpecifier.text, imported: 'default', declaration: item });
+        const bindings = clause?.namedBindings;
+        if (bindings && ts.isNamedImports(bindings)) {
+          for (const element of bindings.elements) add(element.name.text, { order, kind: 'import', specifier: item.moduleSpecifier.text, imported: element.propertyName?.text ?? element.name.text, declaration: item });
+        } else if (bindings && ts.isNamespaceImport(bindings)) {
+          add(bindings.name.text, { order, kind: 'node', node: item });
+        }
+      } else if (ts.isExportDeclaration(item) && item.moduleSpecifier && ts.isStringLiteral(item.moduleSpecifier)) {
+        if (!item.exportClause) declarations.exportAll.push({ order, kind: 'export-all', specifier: item.moduleSpecifier.text });
+        else if (ts.isNamedExports(item.exportClause)) {
+          for (const element of item.exportClause.elements) add(element.name.text, { order, kind: 'export', specifier: item.moduleSpecifier.text, imported: element.propertyName?.text ?? element.name.text });
+        }
+      }
+    });
+    this.scopeDeclarations.set(scope, declarations);
+    return declarations;
+  }
+
+  private declarationCandidates(scope: ts.SourceFile | ts.Block, name: string): DeclarationCandidate[] {
+    const declarations = this.declarationsIn(scope);
+    const cached = declarations.lookups.get(name);
+    if (cached) return cached;
+    const candidates = [...(declarations.byName.get(name) ?? []), ...declarations.exportAll].sort((a, b) => b.order - a.order);
+    declarations.lookups.set(name, candidates);
+    return candidates;
   }
 
   /** The declaration `name` refers to at `at`: a parameter, variable, function, class, or one of those behind an import. */
   declaration(name: string, at: ts.Node, seen = new Set<string>()): ts.Node | undefined {
+    const mayCache = seen.size === 0;
+    if (mayCache) {
+      const cached = this.declarationCache.get(at)?.get(name);
+      if (cached !== undefined) return cached ?? undefined;
+    }
+    const remember = (found: ts.Node | undefined): ts.Node | undefined => {
+      if (mayCache) {
+        const entries = this.declarationCache.get(at) ?? new Map<string, ts.Node | null>();
+        entries.set(name, found ?? null);
+        this.declarationCache.set(at, entries);
+      }
+      return found;
+    };
     let scope: ts.Node | undefined = at;
     while (scope) {
       if (ts.isFunctionLike(scope)) {
         const parameter = scope.parameters.find((p) => ts.isIdentifier(p.name) && p.name.text === name);
-        if (parameter) return parameter;
+        if (parameter) return remember(parameter);
       }
       if (ts.isBlock(scope) || ts.isSourceFile(scope)) {
-        for (const item of [...scope.statements].reverse()) {
-          if (ts.isVariableStatement(item) && item.pos <= at.pos) {
-            const variable = item.declarationList.declarations.find((d) => ts.isIdentifier(d.name) && d.name.text === name);
-            if (variable) return variable;
-          }
-          if ((ts.isFunctionDeclaration(item) || ts.isClassDeclaration(item)) && item.name?.text === name) return item;
-          if (ts.isImportDeclaration(item) && ts.isStringLiteral(item.moduleSpecifier)) {
-            const clause = item.importClause;
-            const imports = clause?.namedBindings;
-            const specifier = item.moduleSpecifier.text;
-            let imported: string | undefined;
-            if (clause?.name?.text === name) imported = 'default';
-            else if (imports && ts.isNamedImports(imports)) {
-              const element = imports.elements.find((e) => e.name.text === name);
-              if (element) imported = element.propertyName?.text ?? name;
-            } else if (imports && ts.isNamespaceImport(imports) && imports.name.text === name) return item;
-            if (imported) {
-              const module = this.importedSource(specifier, item.getSourceFile());
-              const key = `${module?.fileName}:${imported}`;
-              if (!module || seen.has(key)) return;
-              seen.add(key);
-              return imported === 'default' ? this.defaultExport(module, seen) : this.declaration(imported, module.endOfFileToken, seen);
-            }
-          }
-          if (ts.isExportDeclaration(item) && !item.exportClause && item.moduleSpecifier && ts.isStringLiteral(item.moduleSpecifier)) {
-            const module = this.importedSource(item.moduleSpecifier.text, item.getSourceFile());
+        for (const candidate of this.declarationCandidates(scope, name)) {
+          if (candidate.kind === 'node') {
+            if (candidate.availableFrom === undefined || candidate.availableFrom <= at.pos) return remember(candidate.node);
+          } else if (candidate.kind === 'import') {
+            const module = this.importedSource(candidate.specifier, candidate.declaration.getSourceFile());
+            const key = `${module?.fileName}:${candidate.imported}`;
+            if (!module || seen.has(key)) return remember(undefined);
+            seen.add(key);
+            const found = candidate.imported === 'default' ? this.defaultExport(module, seen) : this.declaration(candidate.imported, module.endOfFileToken, seen);
+            return remember(found);
+          } else if (candidate.kind === 'export-all') {
+            const module = this.importedSource(candidate.specifier, scope.getSourceFile());
             const key = `${module?.fileName}:${name}`;
             if (module && !seen.has(key)) {
               seen.add(key);
               const found = this.declaration(name, module.endOfFileToken, seen);
-              if (found) return found;
+              if (found) return remember(found);
             }
-          }
-          // Re-exported factories are common package entry points.
-          if (ts.isExportDeclaration(item) && item.moduleSpecifier && ts.isStringLiteral(item.moduleSpecifier) && item.exportClause && ts.isNamedExports(item.exportClause)) {
-            const exported = item.exportClause.elements.find((e) => e.name.text === name);
-            const module = exported && this.importedSource(item.moduleSpecifier.text, item.getSourceFile());
+          } else {
+            const module = this.importedSource(candidate.specifier, scope.getSourceFile());
             const key = `${module?.fileName}:${name}`;
-            if (module && exported && !seen.has(key)) {
+            if (module && !seen.has(key)) {
               seen.add(key);
-              return this.declaration(exported.propertyName?.text ?? name, module.endOfFileToken, seen);
+              return remember(this.declaration(candidate.imported, module.endOfFileToken, seen));
             }
           }
         }
       }
       scope = scope.parent;
     }
+    return remember(undefined);
   }
 
   private defaultExport(module: ts.SourceFile, seen: Set<string>): ts.Node | undefined {
@@ -182,7 +308,7 @@ export class Program {
 // Entries: exported server actions and REST handlers
 // ---------------------------------------------------------------------------------------------
 
-export type EntryKind = 'server-action' | 'controller-method' | 'route-handler';
+export type EntryKind = 'server-action' | 'controller-method' | 'route-handler' | 'library-function';
 
 /** A body the analysis can walk, with the class context `this` resolves against. */
 export interface Unit {
@@ -230,21 +356,60 @@ function exportedValues(tree: ts.SourceFile): Array<{ name: string; node: ts.Nod
 }
 
 const isFunctionValue = (node: ts.Node) => ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isCallExpression(node);
+const isRouteEntryFile = (normalized: string) => /(^|\/)app\/api\/.*\/route\.tsx?$/.test(normalized);
+const isControllerEntryFile = (normalized: string) => /\/api\/controllers\/[^/]*Controller\.tsx?$/.test(normalized);
 
-export function findEntries(tree: ts.SourceFile, file: string): Entry[] {
+function mightHaveUseServerDirective(text: string, languageVariant: ts.LanguageVariant): boolean {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, languageVariant, text);
+  let token = scanner.scan();
+  while (token === ts.SyntaxKind.StringLiteral) {
+    const directive = scanner.getTokenValue();
+    const literalEnd = scanner.getTextPos();
+    const next = scanner.scan();
+    if (directive === 'use server') return true;
+    if (next === ts.SyntaxKind.SemicolonToken) {
+      token = scanner.scan();
+      continue;
+    }
+    if (next === ts.SyntaxKind.EndOfFileToken) return false;
+    const separatedByLine = /[\r\n\u2028\u2029]/.test(text.slice(literalEnd, scanner.getTokenPos()));
+    if (separatedByLine && next === ts.SyntaxKind.StringLiteral) {
+      token = next;
+      continue;
+    }
+    // A non-directive token ends the prologue. Same-line syntax can be malformed or parser-recovered;
+    // parse that rare ambiguity so the prefilter cannot exclude something the existing AST pass accepted.
+    return !separatedByLine;
+  }
+  return false;
+}
+
+/**
+ * A cheap, lossless entry-file prefilter. Helpers do not need to pass this gate: imports are still parsed
+ * lazily when the call graph reaches them. The scanner decodes escaped literals and walks the complete
+ * directive prologue; ambiguous parser-recovery cases fall through to the AST pass.
+ */
+export function canContainEntries(program: Program, file: string, includeLibraryExports = false): boolean {
+  if (includeLibraryExports) return true;
+  const normalized = file.split(path.sep).join('/');
+  if (isRouteEntryFile(normalized) || isControllerEntryFile(normalized)) return true;
+  return mightHaveUseServerDirective(program.text(file), file.endsWith('.tsx') ? ts.LanguageVariant.JSX : ts.LanguageVariant.Standard);
+}
+
+export function findEntries(tree: ts.SourceFile, file: string, includeLibraryExports = false): Entry[] {
   const entries: Entry[] = [];
   const normalized = file.split(path.sep).join('/');
-  if (hasUseServer(tree)) {
+  if (hasUseServer(tree) || includeLibraryExports) {
     for (const { name, node } of exportedValues(tree)) {
-      if (isFunctionValue(node)) entries.push({ file, export: name, kind: 'server-action', unit: { node } });
+      if (isFunctionValue(node)) entries.push({ file, export: name, kind: hasUseServer(tree) ? 'server-action' : 'library-function', unit: { node } });
     }
   }
-  if (/(^|\/)app\/api\/.*\/route\.tsx?$/.test(normalized)) {
+  if (isRouteEntryFile(normalized)) {
     for (const { name, node } of exportedValues(tree)) {
       if (HTTP_METHODS.has(name)) entries.push({ file, export: name, kind: 'route-handler', unit: { node } });
     }
   }
-  if (/\/api\/controllers\/[^/]*Controller\.tsx?$/.test(normalized)) {
+  if (isControllerEntryFile(normalized)) {
     for (const statement of tree.statements) {
       if (!ts.isClassDeclaration(statement) || !isExported(statement) || !statement.name) continue;
       for (const member of statement.members) {
@@ -455,14 +620,6 @@ export function createAnalyzer(options: AnalyzerOptions) {
     }
   };
 
-  const importedName = (callee: ts.Identifier): string | undefined => {
-    for (const item of callee.getSourceFile().statements) {
-      const bindings = ts.isImportDeclaration(item) ? item.importClause?.namedBindings : undefined;
-      const element = bindings && ts.isNamedImports(bindings) ? bindings.elements.find((e) => e.name.text === callee.text && e.propertyName) : undefined;
-      if (element) return element.propertyName!.text;
-    }
-  };
-
   const unitName = (unit: Unit): string => {
     const node = unit.node;
     const owner = unit.ownerClass?.name?.text;
@@ -494,7 +651,7 @@ export function createAnalyzer(options: AnalyzerOptions) {
         if (ts.isIdentifier(callee)) {
           facts.callees.add(callee.text);
           // `import { getClientIdFromPortalUser as getClientIdFromUser }`: the contracts name the exported function.
-          const original = importedName(callee);
+          const original = program.importedName(callee);
           if (original) facts.callees.add(original);
         } else if (ts.isPropertyAccessExpression(callee)) facts.callees.add(callee.name.text);
         if (ts.isCallExpression(node)) {

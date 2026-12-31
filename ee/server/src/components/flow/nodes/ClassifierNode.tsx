@@ -120,6 +120,7 @@ const ClassifierNode = ({ data, id }: NodeProps<ClassifierNodeData>) => {
       <Handle type="target" position={Position.Left} style={styles.handle} />
       <div style={styles.title}>{nodeData.label}</div>
       <div style={styles.field}>
+        {/* i18n-literal: unused screen */}
         <label htmlFor="source" style={styles.label}>Source:</label>
         <InputFieldSelector
           value={nodeData.source || { template: '', type: { value: '' } }}
@@ -128,11 +129,13 @@ const ClassifierNode = ({ data, id }: NodeProps<ClassifierNodeData>) => {
         />
       </div>
       <div style={styles.field}>
+        {/* i18n-literal: unused screen */}
         <label style={styles.label}>Classifications:</label>
         {nodeData.classifications.map((classification, index) => (
           <div key={index} style={styles.classificationItem}>
             <span>{classification.template}</span>
             <button onClick={() => handleRemoveClassification(index)} style={styles.removeButton}>
+              {/* i18n-literal: unused screen */}
               Remove
             </button>
           </div>
@@ -146,6 +149,7 @@ const ClassifierNode = ({ data, id }: NodeProps<ClassifierNodeData>) => {
             placeholder={t('flow.nodes.classifier.newClassification')}
           />
           <button onClick={handleAddClassification} style={styles.addButton}>
+            {/* i18n-literal: unused screen */}
             Add
           </button>
         </div>

@@ -5,7 +5,9 @@ import { OpportunityService } from '../services/OpportunityService';
 import {
   completeOpportunityActionApiSchema,
   completeOpportunityStepApiSchema,
+  amendOpportunityDeclarationApiSchema,
   correctOpportunityEvidenceApiSchema,
+  opportunityDeclarationCheckpointParamSchema,
   createOpportunityApiSchema,
   declaredOpportunityEvidenceApiSchema,
   loseOpportunityApiSchema,
@@ -17,7 +19,7 @@ import {
   snoozeOpportunitySuggestionApiSchema,
   winOpportunityApiSchema,
 } from '../schemas/opportunitySchemas';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import {
   ValidationError,
   createPaginatedResponse,
@@ -59,7 +61,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
           const query = this.validateQuery(apiRequest, opportunityListQuerySchema);
           const result = await this.opportunityService.list(query, apiRequest.context);
@@ -84,7 +86,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
           const queue = await this.opportunityService.getWorkQueue(apiRequest.context);
           return createSuccessResponse(queue);
@@ -99,7 +101,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
           const id = await this.extractIdFromPath(apiRequest);
           const timeline = await this.opportunityService.listTimeline(id, apiRequest.context);
@@ -115,7 +117,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
           const id = await this.extractIdFromPath(apiRequest);
           const steps = await this.opportunityService.listSteps(id, apiRequest.context);
@@ -131,7 +133,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const stepId = await this.extractNestedUuid(apiRequest, 'stepId');
@@ -149,7 +151,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
           const query = this.validateQuery(apiRequest, opportunitySuggestionListQuerySchema);
           const suggestions = await this.opportunityService.listSuggestions(
@@ -168,7 +170,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, acceptOpportunitySuggestionApiSchema);
@@ -185,7 +187,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const suggestion = await this.opportunityService.dismissSuggestion(id, apiRequest.context);
@@ -201,7 +203,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, snoozeOpportunitySuggestionApiSchema);
@@ -222,7 +224,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, winOpportunityApiSchema);
@@ -239,7 +241,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, loseOpportunityApiSchema);
@@ -256,7 +258,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, setOpportunityStageApiSchema);
@@ -273,7 +275,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, completeOpportunityActionApiSchema);
@@ -290,7 +292,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, declaredOpportunityEvidenceApiSchema);
@@ -307,7 +309,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
           const id = await this.extractIdFromPath(apiRequest);
           const evidence = await this.opportunityService.listEvidence(id, apiRequest.context);
@@ -323,7 +325,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const evidenceId = await this.extractNestedUuid(apiRequest, 'evidenceId');
@@ -337,11 +339,31 @@ export class ApiOpportunityController extends ApiBaseController {
     };
   }
 
+  amendDeclaration() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req);
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, 'update');
+          const id = await this.extractIdFromPath(apiRequest);
+          const params = await (req as any).params;
+          const parsed = opportunityDeclarationCheckpointParamSchema.safeParse({ checkpoint: params?.checkpoint });
+          if (!parsed.success) throw new ValidationError('Invalid checkpoint');
+          const data = await this.validateData(apiRequest, amendOpportunityDeclarationApiSchema);
+          const opportunity = await this.opportunityService.amendDeclaration(id, parsed.data.checkpoint, data, apiRequest.context);
+          return createSuccessResponse(opportunity);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
   linkQuote() {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const quoteId = await this.extractNestedUuid(apiRequest, 'quoteId');
@@ -358,7 +380,7 @@ export class ApiOpportunityController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const quoteId = await this.extractNestedUuid(apiRequest, 'quoteId');

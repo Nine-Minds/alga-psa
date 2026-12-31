@@ -167,6 +167,21 @@ Ticket statuses in AlgaPSA are owned by a board. This changes how ticket status 
 - Delete, including `Contact -> Delete`, returns a non-empty success object containing `success`, `id`, and `deleted`.
 - Continue On Fail is supported with item-level error objects containing `error.code`, `error.message`, and `error.details` when available.
 
+## Reacting to AlgaPSA Webhooks Without Loops
+
+This package has no trigger node. To start a workflow when a ticket or project task changes, point an AlgaPSA webhook at n8n's built-in `Webhook` node. If the same workflow also writes to AlgaPSA, its own changes come back as new deliveries. The `origin` field of ticket and project task deliveries lets you stop there:
+
+- `data.origin.kind` says which door the change came through, for example `ui`, `api_key`, `workflow` or `inbound_email`. `data.origin` is `null` when that is unknown.
+- `data.origin.id` identifies it further. For `api_key` it is the id of the API key, not the key itself. For a key that belongs to a service principal, `kind` is `service_principal` and `id` is that principal.
+
+To skip the workflow's own changes:
+
+1. Give n8n an API key of its own, so that nothing else writes with it.
+2. Change a ticket through the AlgaPSA node once and note `data.origin.id` in the delivery it causes.
+3. Add an `If` node after the `Webhook` node that continues only when `{{ $json.body.data.origin?.id }}` is not equal to that id.
+
+The kinds and their ids are listed under "Change Origin" in the AlgaPSA webhook documentation (`docs/api/api-rate-limiting-and-webhooks.md`).
+
 ## Example Workflows
 
 Four minimal importable examples are included:

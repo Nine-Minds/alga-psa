@@ -25,6 +25,12 @@ import {
   type MaintenanceHistoryItem,
   type MaintenanceSchedule,
 } from "../api/assets";
+import { checkinCheckout, listOpenAssetCheckouts, type Checkout, type CheckoutHolderKind } from "../api/checkouts";
+import { lookupInventoryCode } from "../api/inventory";
+import type { ApiError } from "../api/types";
+import { AuditScanner } from "../features/assets/audit/AuditScanner";
+import { classifyScannedCode } from "../features/inventory/scanRouting";
+import { useCapabilities } from "../capabilities/CapabilitiesContext";
 import { appendNoteBlock, blockDataToText } from "../features/assets/blockNote";
 import { useInventoryApi } from "../features/inventory/hooks/useInventoryApi";
 import { usePullToRefresh } from "../hooks/usePullToRefresh";
@@ -71,6 +77,80 @@ function maintenanceDueBadge(
   return null;
 }
 
+type TFn = (key: string, fallback: string) => string;
+
+/**
+ * Date-only due dates are stored as midnight UTC. Formatting the full ISO string would
+ * shift the day west of UTC, so hand formatDateShort the bare calendar date instead.
+ * Mirrors web isDateOnlyExpectedCheckin.
+ */
+function formatDueBack(value: string): string {
+  const parsed = new Date(value);
+  const dateOnly =
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.getUTCHours() === 0 &&
+    parsed.getUTCMinutes() === 0 &&
+    parsed.getUTCSeconds() === 0 &&
+    parsed.getUTCMilliseconds() === 0;
+  return formatDateShort(dateOnly ? value.trim().slice(0, 10) : value);
+}
+
+/**
+ * The check-in failure toast. Server error text is never shown: it can carry record ids
+ * (a 409 reads `Checkout "<uuid>" is not open`). Network/timeout text is the client's own.
+ */
+function checkinErrorMessage(error: ApiError, t: TFn): string {
+  if (error.kind === "permission" || (error.kind === "http" && error.status === 404)) {
+    return t("holder.checkinDenied", "You can't check this device in.");
+  }
+  if (error.kind === "http" && error.status === 409) {
+    return t("holder.alreadyCheckedIn", "This device was already checked in.");
+  }
+  if ((error.kind === "network" || error.kind === "timeout") && error.message) return error.message;
+  return t("holder.checkinFailed", "Couldn't check the device in");
+}
+
+function holderKindLabel(kind: CheckoutHolderKind, t: TFn): string {
+  switch (kind) {
+    case "contact":
+      return t("holder.kind.contact", "Contact");
+    case "user":
+      return t("holder.kind.user", "Technician");
+    case "location":
+      return t("holder.kind.location", "Location");
+    case "client":
+      return t("holder.kind.client", "Client");
+    case "asset":
+      return t("holder.kind.asset", "Device");
+    default:
+      return "";
+  }
+}
+
+/** Never a raw id: the name when the server sent one, otherwise just the kind. */
+function holderText(checkout: Checkout, t: TFn): string {
+  const kind = holderKindLabel(checkout.holder_kind, t);
+  const name = checkout.holder_name?.trim();
+  if (name) return kind ? `${name} (${kind})` : name;
+  return kind;
+}
+
+function acceptanceBadge(
+  state: Checkout["acceptance_state"] | undefined,
+  t: TFn,
+): { label: string; tone: BadgeTone } | null {
+  switch (state) {
+    case "pending":
+      return { label: t("holder.acceptance.pending", "Acceptance pending"), tone: "warning" };
+    case "accepted":
+      return { label: t("holder.acceptance.accepted", "Accepted"), tone: "success" };
+    case "declined":
+      return { label: t("holder.acceptance.declined", "Declined"), tone: "danger" };
+    default:
+      return null;
+  }
+}
+
 function FieldRow({ label, value, testID }: { label: string; value: string; testID?: string }) {
   const theme = useTheme();
   return (
@@ -98,8 +178,17 @@ export function AssetDetailScreen({ route, navigation }: Props) {
   const theme = useTheme();
   const { t } = useTranslation("assets");
   const { t: tInventory } = useTranslation("inventory");
-  const { client, apiKey } = useInventoryApi();
+  const { client, apiKey, baseUrl } = useInventoryApi();
   const { showToast } = useToast();
+  const { features } = useCapabilities();
+
+  // The open ledger checkout. `undefined` = not loaded or the read failed (older server, no permission): the
+  // screen then keeps today's "Assigned to" line and offers no check-in. `null` = loaded, nobody holds it.
+  const [checkout, setCheckout] = useState<Checkout | null | undefined>(undefined);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [checkingIn, setCheckingIn] = useState(false);
+  const checkingInRef = useRef(false);
 
   const [asset, setAsset] = useState<AssetDetail | null>(null);
   const [maintenance, setMaintenance] = useState<MaintenanceSchedule[]>([]);
@@ -125,13 +214,14 @@ export function AssetDetailScreen({ route, navigation }: Props) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    const [assetResult, maintResult, historyResult, ticketsResult, softwareResult, notesResult] = await Promise.all([
+    const [assetResult, maintResult, historyResult, ticketsResult, softwareResult, notesResult, checkoutResult] = await Promise.all([
       getAsset(client, { apiKey, assetId, signal: controller.signal }),
       getAssetMaintenance(client, { apiKey, assetId, signal: controller.signal }),
       getAssetHistory(client, { apiKey, assetId, signal: controller.signal }),
       getAssetTickets(client, { apiKey, assetId, signal: controller.signal }),
       getAssetSoftware(client, { apiKey, assetId, signal: controller.signal }),
       getAssetNotes(client, { apiKey, assetId, signal: controller.signal }),
+      listOpenAssetCheckouts(client, { apiKey, assetId, signal: controller.signal }),
     ]);
     if (controller.signal.aborted) return;
     if (!assetResult.ok) {
@@ -157,8 +247,64 @@ export function AssetDetailScreen({ route, navigation }: Props) {
     setSoftware(softwareResult.ok ? softwareResult.data.data : []);
     setNotesBlockData(notesResult.ok ? notesResult.data.data.blockData : null);
     setNotesLoaded(notesResult.ok);
+    setCheckout(
+      checkoutResult.ok
+        ? (checkoutResult.data.data ?? []).find((row) => row.state === "open" && !row.checked_in_at) ?? null
+        : undefined,
+    );
     setStatus("ready");
   }, [client, apiKey, assetId]);
+
+  /** True only when the scanned code identifies THIS asset (tag, serial, its record URL, or the server lookup). */
+  const scanMatchesAsset = useCallback(
+    async (raw: string): Promise<boolean> => {
+      if (!asset) return false;
+      const code = raw.trim();
+      if (!code) return false;
+      const classified = classifyScannedCode(code, baseUrl);
+      if (classified.kind === "foreign-record") return false;
+      if (classified.kind === "record") {
+        return classified.target.entityType === "asset" && classified.target.id === assetId;
+      }
+      const same = (candidate: unknown) =>
+        typeof candidate === "string" && candidate.trim() !== "" && candidate.trim().toLowerCase() === code.toLowerCase();
+      if (same(asset.asset_tag) || same(asset.serial_number)) return true;
+      if (!client || !apiKey) return false;
+      const lookup = await lookupInventoryCode(client, { apiKey, code });
+      return lookup.ok && lookup.data.data.type === "asset" && lookup.data.data.asset.asset_id === assetId;
+    },
+    [asset, assetId, baseUrl, client, apiKey],
+  );
+
+  const handleCheckinScan = useCallback(
+    async (code: string) => {
+      if (checkingInRef.current || !client || !apiKey || !checkout) return;
+      checkingInRef.current = true;
+      setCheckingIn(true);
+      setScanError(null);
+      try {
+        if (!(await scanMatchesAsset(code))) {
+          setScanError(t("holder.scanMismatch", "That code doesn't match this device. Nothing was checked in."));
+          return;
+        }
+        const result = await checkinCheckout(client, { apiKey, checkoutId: checkout.checkout_id });
+        if (result.ok) {
+          setScanOpen(false);
+          showToast({ tone: "success", message: t("holder.checkedIn", "Device checked in") });
+          await fetchAll();
+        } else {
+          setScanOpen(false);
+          showToast({ tone: "error", message: checkinErrorMessage(result.error, t) });
+          // The ledger may have moved on (someone else checked it in): show what is true now.
+          if (result.error.kind !== "network" && result.error.kind !== "timeout") await fetchAll();
+        }
+      } finally {
+        checkingInRef.current = false;
+        setCheckingIn(false);
+      }
+    },
+    [client, apiKey, checkout, scanMatchesAsset, showToast, t, fetchAll],
+  );
 
   const submitMaintenanceDone = useCallback(async () => {
     if (!client || !apiKey || !recordSchedule) return;
@@ -280,18 +426,52 @@ export function AssetDetailScreen({ route, navigation }: Props) {
             {asset.asset_type ? <FieldRow label={t("identity.type", "Type")} value={asset.asset_type} /> : null}
             {asset.client_name ? <FieldRow label={t("identity.client", "Client")} value={asset.client_name} /> : null}
             {/* FR-C6: who has the device, read-only on mobile. A shared
-                workspace has users rather than one assignee, so it shows the
-                workspace instead. */}
+                workspace has users rather than one assignee, so its row is
+                shown in addition to the holder line, never instead of it.
+                Once the ledger read returns, the holder line always renders
+                (the Check in button below depends on that). If the read
+                failed, a shared workspace shows only its row; other assets
+                fall back to the legacy "Assigned to" line. */}
             {asset.group?.kind === "shared_workspace" ? (
               <FieldRow
                 label={t("identity.sharedWorkspace", "Shared workspace")}
                 value={asset.group.name}
               />
-            ) : (
+            ) : null}
+            {checkout === undefined ? (
+              asset.group?.kind === "shared_workspace" ? null : (
+                <FieldRow
+                  label={t("identity.assignedTo", "Assigned to")}
+                  value={asset.contact_name || t("identity.unassigned", "Unassigned")}
+                />
+              )
+            ) : checkout === null ? (
               <FieldRow
-                label={t("identity.assignedTo", "Assigned to")}
-                value={asset.contact_name || t("identity.unassigned", "Unassigned")}
+                testID="asset-holder"
+                label={t("holder.label", "Holder")}
+                value={t("holder.none", "Not checked out")}
               />
+            ) : (
+              <View testID="asset-holder">
+                <FieldRow label={t("holder.label", "Holder")} value={holderText(checkout, t)} />
+                {checkout.expected_checkin_at ? (
+                  <FieldRow
+                    testID="asset-holder-due"
+                    label={t("holder.due", "Due back")}
+                    value={
+                      formatDueBack(checkout.expected_checkin_at) +
+                      (checkout.is_overdue ? ` (${t("holder.overdue", "Overdue")})` : "")
+                    }
+                  />
+                ) : null}
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
+                  {checkout.is_overdue ? <Badge label={t("holder.overdue", "Overdue")} tone="danger" /> : null}
+                  {(() => {
+                    const badge = acceptanceBadge(checkout.acceptance_state, t);
+                    return badge ? <Badge label={badge.label} tone={badge.tone} /> : null;
+                  })()}
+                </View>
+              </View>
             )}
             {asset.manufacturer ? <FieldRow label={t("identity.manufacturer", "Manufacturer")} value={asset.manufacturer} /> : null}
             {asset.model ? <FieldRow label={t("identity.model", "Model")} value={asset.model} /> : null}
@@ -346,6 +526,19 @@ export function AssetDetailScreen({ route, navigation }: Props) {
                 </PrimaryButton>
               </View>
             </View>
+            {features.assetsUpdate && checkout !== undefined && checkout !== null ? (
+              <PrimaryButton
+                testID="asset-checkin"
+                onPress={() => {
+                  setScanError(null);
+                  setScanOpen(true);
+                }}
+                disabled={checkingIn}
+                accessibilityLabel="asset-detail-checkin"
+              >
+                {t("holder.checkIn", "Check in")}
+              </PrimaryButton>
+            ) : null}
             {!hasClient ? (
               <Text style={{ ...theme.typography.caption, color: theme.colors.textSecondary, textAlign: "center" }}>
                 {t("actions.noClient", "This device isn't linked to a client, so a ticket can't be created here.")}
@@ -619,6 +812,14 @@ export function AssetDetailScreen({ route, navigation }: Props) {
           </View>
         </View>
       </Modal>
+
+      <AuditScanner
+        visible={scanOpen}
+        busy={checkingIn}
+        error={scanError}
+        onScan={(code) => void handleCheckinScan(code)}
+        onClose={() => setScanOpen(false)}
+      />
 
       <LinkTicketModal
         visible={linkOpen}

@@ -28,12 +28,13 @@ describe('email action tenant-scoped query contract', () => {
       'statuses',
       'priorities',
       'categories',
-      'clients',
       'users',
       'client_locations',
     ]) {
       expect(text).toContain(`tenantDb(knex, tenant).table('${table}')`);
     }
+    // The field options never list the tenant's clients: client pickers search on the server.
+    expect(text).not.toContain(".table('clients')");
   });
 
   it('uses tenantDb for metadata-backed inbound rule helper roots', () => {
@@ -76,10 +77,12 @@ describe('email action tenant-scoped query contract', () => {
       'comments',
       'tickets',
       'clients',
-      'boards',
     ]) {
       expect(text).toContain(`tenantDb(trx, tenant).table('${table}')`);
     }
+    // This file no longer reads or writes `boards`: `createBoardFromEmail` was the only board
+    // root and it had no callers, so board creation lives in the one create core.
+    expect(text).not.toContain("table('boards')");
     expect(text).toContain("const ticketQuery = db.table('tickets as t');");
     expect(text).toContain("db.tenantJoin(ticketQuery, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });");
   });

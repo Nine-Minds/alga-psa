@@ -29,6 +29,13 @@ const getConsolidatedTicketListDataMock = vi.fn();
 const getTicketingDisplaySettingsMock = vi.fn();
 const getTeamsMock = vi.fn();
 const findBoardByIdMock = vi.fn();
+const getBoardListStatsMock = vi.fn();
+const getBoardIdentitiesMock = vi.fn();
+const listTicketFilterLocationsMock = vi.fn();
+const listListViewsMock = vi.fn();
+const getAllTagsMock = vi.fn();
+const checkTagPermissionsMock = vi.fn();
+const checkCurrentUserPermissionsMock = vi.fn();
 
 function MspTicketsPageClientMock() {
   return null;
@@ -54,6 +61,26 @@ vi.mock('@alga-psa/tickets/actions/ticketDisplaySettings', () => ({
 
 vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
   findBoardById: findBoardByIdMock,
+  getBoardListStats: getBoardListStatsMock,
+  getBoardIdentities: getBoardIdentitiesMock,
+}));
+
+vi.mock('@alga-psa/tickets/actions/clientLookupActions', () => ({
+  listTicketFilterLocations: listTicketFilterLocationsMock,
+  listTicketFilterContactGroups: async () => [],
+}));
+
+vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({
+  listListViews: listListViewsMock,
+}));
+
+vi.mock('@alga-psa/tags/actions/tagActions', () => ({
+  getAllTags: getAllTagsMock,
+  checkTagPermissions: checkTagPermissionsMock,
+}));
+
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
+  checkCurrentUserPermissions: checkCurrentUserPermissionsMock,
 }));
 
 vi.mock('@alga-psa/teams/actions', () => ({
@@ -65,6 +92,7 @@ vi.mock('@alga-psa/msp-composition/tickets/MspTicketsPageClient', () => ({
   default: MspTicketsPageClientMock,
 }));
 
+const { contactGroupTicketsHref } = await import('../../../../../../../packages/clients/src/lib/contactGroupTicketsHref');
 const { default: TicketsPage } = await import('server/src/app/msp/tickets/page');
 
 const renderProps = async (search: Record<string, string>) => {
@@ -76,33 +104,47 @@ const renderProps = async (search: Record<string, string>) => {
 const initialFiltersOf = (props: Record<string, unknown>) =>
   props.initialFilters as Record<string, unknown>;
 
+function seedServerLoadMocks() {
+  getCurrentUserMock.mockResolvedValue({ user_id: 'user-1', tenant: 'tenant-1' });
+  getCurrentUserPermissionsMock.mockResolvedValue(['ticket:update']);
+  getCurrentTenantProductMock.mockResolvedValue('psa');
+  getUserPreferenceMock.mockImplementation(async (_userId: string, setting: string) =>
+    setting === 'tickets_last_active_board' ? BOARD_ID : null,
+  );
+  findBoardByIdMock.mockResolvedValue({ board_id: BOARD_ID, board_name: 'Support' });
+  getConsolidatedTicketListDataMock.mockResolvedValue({
+    tickets: [],
+    totalCount: 0,
+    options: {
+      boardOptions: [],
+      statusOptions: [],
+      priorityOptions: [],
+      categories: [],
+      clients: [],
+      users: [],
+      tags: [],
+    },
+    metadata: { agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: {} },
+  });
+  getTicketingDisplaySettingsMock.mockResolvedValue({ responseStateTrackingEnabled: true });
+  getTeamsMock.mockResolvedValue([]);
+  // The toolbar/header lookups the page now makes on the server instead of
+  // leaving them to the browser. None of them influences board resolution.
+  getBoardListStatsMock.mockResolvedValue({});
+  getBoardIdentitiesMock.mockResolvedValue([]);
+  listTicketFilterLocationsMock.mockResolvedValue([]);
+  listListViewsMock.mockResolvedValue({ views: [], defaultViewId: null, canShare: false });
+  getAllTagsMock.mockResolvedValue([]);
+  checkTagPermissionsMock.mockResolvedValue({ canAddExisting: true });
+  checkCurrentUserPermissionsMock.mockImplementation(async (checks: Array<{ resource: string; action: string }>) =>
+    checks.map(check => ({ ...check, granted: true })),
+  );
+}
+
 describe('MSP tickets page initial board resolution', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-
-    getCurrentUserMock.mockResolvedValue({ user_id: 'user-1', tenant: 'tenant-1' });
-    getCurrentUserPermissionsMock.mockResolvedValue(['ticket:update']);
-    getCurrentTenantProductMock.mockResolvedValue('psa');
-    getUserPreferenceMock.mockImplementation(async (_userId: string, setting: string) =>
-      setting === 'tickets_last_active_board' ? BOARD_ID : null,
-    );
-    findBoardByIdMock.mockResolvedValue({ board_id: BOARD_ID, board_name: 'Support' });
-    getConsolidatedTicketListDataMock.mockResolvedValue({
-      tickets: [],
-      totalCount: 0,
-      options: {
-        boardOptions: [],
-        statusOptions: [],
-        priorityOptions: [],
-        categories: [],
-        clients: [],
-        users: [],
-        tags: [],
-      },
-      metadata: { agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: {} },
-    });
-    getTicketingDisplaySettingsMock.mockResolvedValue({ responseStateTrackingEnabled: true });
-    getTeamsMock.mockResolvedValue([]);
+    seedServerLoadMocks();
   });
 
   it('seeds the remembered board into the first paint and the first fetch', async () => {
@@ -121,6 +163,29 @@ describe('MSP tickets page initial board resolution', () => {
     expect(getUserPreferenceMock).not.toHaveBeenCalledWith(expect.anything(), 'tickets_last_active_board');
     expect(findBoardByIdMock).not.toHaveBeenCalled();
     expect(initialFiltersOf(props).boardId).toBe('c2222222-2222-4222-8222-222222222222');
+    expect(initialFiltersOf(props).boardIds).toBeUndefined();
+  });
+
+  it('opens a contact group\'s tickets on every board, whatever board or view the user last used', async () => {
+    listListViewsMock.mockResolvedValue({
+      views: [{ view_id: 'view-1', name: 'Mine', settings: { filters: { boardIds: [BOARD_ID] } } }],
+      defaultViewId: 'view-1',
+      canShare: false,
+    });
+    const groupId = 'e4444444-4444-4444-8444-444444444444';
+    const link = new URL(contactGroupTicketsHref(groupId), 'https://alga.example');
+
+    const props = await renderProps(Object.fromEntries(link.searchParams));
+
+    const fetched = getConsolidatedTicketListDataMock.mock.calls[0][0];
+    expect(fetched).toMatchObject({
+      statusId: 'all',
+      showOpenOnly: false,
+      boardFilterState: 'all',
+      bundleView: 'individual',
+      where: { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'in', value: [groupId] }] },
+    });
+    expect(fetched.boardIds).toBeUndefined();
     expect(initialFiltersOf(props).boardIds).toBeUndefined();
   });
 
@@ -219,5 +284,67 @@ describe('MSP tickets page initial board resolution', () => {
     const props = await renderProps({});
 
     expect(initialFiltersOf(props).slaStatusFilter).toBeUndefined();
+  });
+});
+
+/**
+ * The list's two presentation gates — the view panel's defaults items and the row
+ * menu's ticket-template items — used to be two server actions fired from the
+ * browser. They are read here instead, but through the same portal-aware check:
+ * hasPermission/checkMultiplePermissions answer for the portal the caller is
+ * in, which the flat list of every role's permissions cannot, so a lookup in
+ * that list could offer a control the action behind it would refuse.
+ */
+describe('MSP tickets page presentation gates', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    seedServerLoadMocks();
+  });
+
+  it('reads both gates in one portal-aware batch', async () => {
+    const props = await renderProps({});
+
+    expect(checkCurrentUserPermissionsMock).toHaveBeenCalledTimes(1);
+    expect(checkCurrentUserPermissionsMock).toHaveBeenCalledWith([
+      { resource: 'ticket_settings', action: 'update' },
+      { resource: 'ticket_template', action: 'read' },
+      { resource: 'ticket_template', action: 'create' },
+      { resource: 'ticket_template', action: 'update' },
+      { resource: 'ticket_template', action: 'delete' },
+    ]);
+    expect(props.initialCanManageViewDefaults).toBe(true);
+    expect(props.initialTemplatePermissions).toEqual({
+      read: true,
+      create: true,
+      update: true,
+      delete: true,
+      loaded: true,
+    });
+  });
+
+  it('offers nothing the check does not grant', async () => {
+    checkCurrentUserPermissionsMock.mockImplementation(async (checks: Array<{ resource: string; action: string }>) =>
+      checks.map(check => ({ ...check, granted: check.action === 'read' })),
+    );
+
+    const props = await renderProps({});
+
+    expect(props.initialCanManageViewDefaults).toBe(false);
+    expect(props.initialTemplatePermissions).toEqual({
+      read: true,
+      create: false,
+      update: false,
+      delete: false,
+      loaded: true,
+    });
+  });
+
+  it('offers nothing when the check itself fails', async () => {
+    checkCurrentUserPermissionsMock.mockRejectedValue(new Error('rbac unavailable'));
+
+    const props = await renderProps({});
+
+    expect(props.initialCanManageViewDefaults).toBe(false);
+    expect(props.initialTemplatePermissions).toMatchObject({ read: false, create: false, loaded: true });
   });
 });

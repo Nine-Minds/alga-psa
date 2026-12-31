@@ -58,6 +58,12 @@ import huduDocumentationCardSource from '@alga-psa/assets/components/panels/Hudu
 // @ts-expect-error Vite raw import (static source scan).
 import huduLayoutCreateTypeButtonSource from '@ee/components/settings/integrations/hudu/HuduLayoutCreateTypeButton.tsx?raw';
 // @ts-expect-error Vite raw import (static source scan).
+import huduContactSyncManagerSource from '@ee/components/settings/integrations/hudu/HuduContactSyncManager.tsx?raw';
+// @ts-expect-error Vite raw import (static source scan).
+import huduKbSyncManagerSource from '@ee/components/settings/integrations/hudu/HuduKbSyncManager.tsx?raw';
+// @ts-expect-error Vite raw import (static source scan).
+import huduSyncAutomationManagerSource from '@ee/components/settings/integrations/hudu/HuduSyncAutomationManager.tsx?raw';
+// @ts-expect-error Vite raw import (static source scan).
 import assetTypesManagerSource from '@alga-psa/assets/components/settings/AssetTypesManager.tsx?raw';
 // @ts-expect-error Vite raw import (static source scan).
 import assetTypeSchemaEditorSource from '@alga-psa/assets/components/settings/AssetTypeSchemaEditor.tsx?raw';
@@ -175,7 +181,7 @@ const keySources: ScannedSource[] = [
     label: 'HuduAssetLayoutMapManager.tsx',
     source: huduAssetLayoutMapManagerSource as string,
     namespace: 'msp/integrations',
-    minKeys: 18,
+    minKeys: 19,
     sweep: true,
   },
   {
@@ -196,7 +202,7 @@ const keySources: ScannedSource[] = [
     label: 'HuduDocumentsTab.tsx',
     source: huduDocumentsTabSource as string,
     namespace: 'msp/integrations',
-    minKeys: 14,
+    minKeys: 15,
     sweep: true,
   },
   {
@@ -226,6 +232,29 @@ const keySources: ScannedSource[] = [
     source: huduDocumentationCardSource as string,
     namespace: 'msp/assets',
     minKeys: 2,
+    sweep: true,
+  },
+  // --- Phase 3: contact + KB two-way sync surfaces -----------------------
+  {
+    label: 'HuduContactSyncManager.tsx',
+    source: huduContactSyncManagerSource as string,
+    namespace: 'msp/integrations',
+    minKeys: 50,
+    sweep: true,
+  },
+  {
+    label: 'HuduKbSyncManager.tsx',
+    source: huduKbSyncManagerSource as string,
+    namespace: 'msp/integrations',
+    minKeys: 36,
+    sweep: true,
+  },
+  {
+    // Phase 3 added the contact/KB phase lines to this card's run summary.
+    label: 'HuduSyncAutomationManager.tsx',
+    source: huduSyncAutomationManagerSource as string,
+    namespace: 'msp/integrations',
+    minKeys: 15,
     sweep: true,
   },
   // --- T321 (F318): Custom Asset Types surfaces -------------------------

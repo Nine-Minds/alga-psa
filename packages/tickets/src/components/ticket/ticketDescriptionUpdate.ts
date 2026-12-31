@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import {
   isActionMessageError,
   isActionPermissionError,
@@ -20,6 +21,7 @@ interface PersistTicketDescriptionOptions {
     success: (message: string) => void;
   };
   handleError: (error: unknown, message: string) => void;
+  t: TFunction;
 }
 
 export async function persistTicketDescriptionUpdate({
@@ -31,9 +33,10 @@ export async function persistTicketDescriptionUpdate({
   updateTicket,
   toastApi,
   handleError,
+  t,
 }: PersistTicketDescriptionOptions): Promise<boolean> {
   if (!sessionUser) {
-    toastApi.error('You must be logged in to update the description');
+    toastApi.error(t('messages.updateDescriptionAuthRequired', 'You must be logged in to update the description'));
     return false;
   }
 
@@ -48,14 +51,14 @@ export async function persistTicketDescriptionUpdate({
       attributes: updatedAttributes,
     });
     if (isReturnedActionError(result)) {
-      handleError(result, 'Failed to update description');
+      handleError(result, t('messages.updateDescriptionFailed', 'Failed to update description'));
       return false;
     }
 
-    toastApi.success('Description updated successfully');
+    toastApi.success(t('messages.descriptionUpdated', 'Description updated successfully'));
     return true;
   } catch (error) {
-    handleError(error, 'Failed to update description');
+    handleError(error, t('messages.updateDescriptionFailed', 'Failed to update description'));
     return false;
   } finally {
     setSubmitting(false);

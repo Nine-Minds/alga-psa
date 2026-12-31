@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import yaml from 'js-yaml';
+import { APP_SECRET_FILES } from '../../e2e-tests/harness/init-worker-test-state.mjs';
+import { createTeamsSecretStore } from '../../e2e-tests/harness/start-teams-development-ci.mjs';
 const entry = fileURLToPath(new URL('../../e2e-tests/harness/start-teams-development-ci.mjs', import.meta.url));
 for (const [name, nodeEnv, mode] of [['production override', 'production', 'true'], ['missing opt-in', 'development', 'false']]) {
   test(`Teams development startup rejects ${name} before credential access or server startup`, () => {
@@ -17,6 +19,32 @@ for (const [name, nodeEnv, mode] of [['production override', 'production', 'true
     assert.equal(child.stdout, '');
   });
 }
+
+test('Teams development creates a private store with only the app secret fixtures', () => {
+  const temporary = mkdtempSync(path.join(tmpdir(), 'teams-development-secrets-'));
+  try {
+    const sharedStore = path.join(temporary, 'shared');
+    mkdirSync(path.join(sharedStore, 'tenants', 'fixture'), { recursive: true });
+    const fixtureNames = [...APP_SECRET_FILES, 'DB_PASSWORD_ADMIN'];
+    for (const name of fixtureNames) writeFileSync(path.join(sharedStore, name), 'synthetic app fixture');
+    const otherTenantSecret = path.join(sharedStore, 'tenants', 'fixture', 'token');
+    writeFileSync(otherTenantSecret, 'synthetic tenant fixture');
+
+    const isolatedStore = createTeamsSecretStore(sharedStore, temporary);
+
+    assert.deepEqual(readdirSync(isolatedStore).sort(), fixtureNames.sort());
+    assert.equal(statSync(isolatedStore).mode & 0o777, 0o700);
+    if (process.getuid) assert.equal(statSync(isolatedStore).uid, process.getuid());
+    for (const name of fixtureNames) {
+      const file = path.join(isolatedStore, name);
+      assert.equal(statSync(file).mode & 0o777, 0o600);
+      assert.equal(readFileSync(file, 'utf8'), 'synthetic app fixture');
+    }
+    assert.equal(readFileSync(otherTenantSecret, 'utf8'), 'synthetic tenant fixture');
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+});
 
 test('Teams development compose supplies CSS configuration that generates dialog layout utilities', () => {
   const root = fileURLToPath(new URL('../../', import.meta.url));

@@ -7,6 +7,10 @@ import {
   type RelationshipSqlAdapter,
 } from './kernel';
 import { applyReadScope, resolveNarrowedReadScope } from './readScope';
+import {
+  applyKbArticleClientScopeSql,
+  loadKbArticleClientIds,
+} from './knowledgeBaseClientScope';
 import { resolveAuthorizationSubject } from './subject/resolver';
 import type { SubjectUserInput } from './subject/assemble';
 import { probeTenantAuthorizationScope } from './subject/tenantScope';
@@ -14,11 +18,16 @@ import { probeTenantAuthorizationScope } from './subject/tenantScope';
 /**
  * Knowledge base article read authorization.
  *
- * An article has an audience (`internal`, `client`, `public`) and no client column, so the only thing that can
- * narrow a subject's reads is the audience. The rule is the kernel's, not a filter of one list query: a built-in
- * resolver (the co-managed seat) names `knowledge_base_article:read` with the `external_audience_only` record
- * guard, and this module is the adapter that maps the guard onto the article tables, for lists (SQL) and for a
+ * An article has an audience (`internal`, `client`, `public`) and an OPTIONAL per-client restriction
+ * (`client_scope` + `kb_article_clients`, see ./knowledgeBaseClientScope), so two things can narrow a subject's
+ * reads. The rules are the kernel's, not a filter of one list query: a built-in resolver (the co-managed seat)
+ * names `knowledge_base_article:read` with the `external_audience_only` AND `client_scope_in_scope` record
+ * guards, and this module is the adapter that maps both onto the article tables, for lists (SQL) and for a
  * single record (JS). Every read surface of articles asks here: server actions, the REST controller and search.
+ *
+ * The article's clients are a join table, not a column, which is why `knowledge_base_article` is still absent
+ * from the `tagged_entity` client resolver (a `ClientPath` is one column): the restriction is carried by the
+ * guard above instead.
  *
  * Neutral by construction. A user row that says no seat assignment binds the user (`seat_reader === false`) is
  * answered with no statement at all; any other user costs the one cached tenant probe, and only a tenant that
@@ -28,11 +37,19 @@ export const KNOWLEDGE_BASE_ARTICLE_RESOURCE = 'knowledge_base_article';
 
 const isKnownStaff = (user: SubjectUserInput & { seat_reader?: boolean | null }): boolean => user.seat_reader === false;
 
-/** The SQL mapping of an article: its audience column, nothing else (an article has no owner, client or board). */
-export function createKnowledgeBaseArticleSqlAdapter(articleAlias: string): RelationshipSqlAdapter {
+/**
+ * The SQL mapping of an article: its audience column and its client restriction (an article has no owner or
+ * board). `tenant` pins the restriction subquery's own relation for Citus when the caller knows it.
+ */
+export function createKnowledgeBaseArticleSqlAdapter(
+  articleAlias: string,
+  tenant?: string | null
+): RelationshipSqlAdapter {
   return {
     audienceColumn: `${articleAlias}.audience`,
     applyAssignedUsers: (builder) => builder.whereRaw('1 = 0'),
+    applyClientScopeRestriction: (builder, clientIds) =>
+      applyKbArticleClientScopeSql(builder, { articleAlias, clientIds, tenant }),
   };
 }
 
@@ -57,7 +74,7 @@ export async function resolveKnowledgeBaseReadScope(
     apply(query, articleAlias) {
       applyReadScope(query, scope, {
         resourceType: KNOWLEDGE_BASE_ARTICLE_RESOURCE,
-        adapter: createKnowledgeBaseArticleSqlAdapter(articleAlias),
+        adapter: createKnowledgeBaseArticleSqlAdapter(articleAlias, tenant),
       });
     },
   };
@@ -71,7 +88,7 @@ export async function canReadKnowledgeBaseArticle(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: SubjectUserInput & { seat_reader?: boolean | null },
-  article: { article_id: string; audience: string | null | undefined },
+  article: { article_id: string; audience: string | null | undefined; client_scope?: string | null },
   requestCache: AuthorizationRequestCache = new RequestLocalAuthorizationCache()
 ): Promise<boolean> {
   if (isKnownStaff(user)) return true;
@@ -79,6 +96,10 @@ export async function canReadKnowledgeBaseArticle(
   if (tenantScope.resolverSubjects === false) return true;
 
   const subject = await resolveAuthorizationSubject(conn, { tenant, user, requestCache });
+  // Only a restricted article costs the extra read; the guard passes on the open default.
+  const restrictedClientIds = article.client_scope === 'restricted'
+    ? (await loadKbArticleClientIds(conn, tenant, [article.article_id])).get(article.article_id) ?? []
+    : undefined;
   const kernel = createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider({ relationshipRules: [] }),
     rbacEvaluator: async () => true,
@@ -86,7 +107,12 @@ export async function canReadKnowledgeBaseArticle(
   const decision = await kernel.authorizeResource({
     subject,
     resource: { type: KNOWLEDGE_BASE_ARTICLE_RESOURCE, action: 'read', id: article.article_id },
-    record: { id: article.article_id, audience: article.audience ?? null },
+    record: {
+      id: article.article_id,
+      audience: article.audience ?? null,
+      clientScope: article.client_scope ?? null,
+      ...(restrictedClientIds ? { restrictedClientIds } : {}),
+    },
     requestCache,
     knex: conn,
   });

@@ -312,7 +312,7 @@ describe('Accounting export validation – unmapped services', () => {
     expect(batchAfterValidation?.status).toBe('needs_attention');
   });
 
-  it('flags missing payment term mappings for QuickBooks exports', async () => {
+  it('allows missing payment term mappings for QuickBooks exports', async () => {
     const financeUser = createMockUser('internal', {
       user_id: ctx.user.user_id,
       tenant: ctx.tenantId,
@@ -373,10 +373,10 @@ describe('Accounting export validation – unmapped services', () => {
     await AccountingExportValidation.ensureMappingsForBatch(batchId);
 
     const errorsAfterValidation = await repo.listErrors(batchId);
-    expect(errorsAfterValidation.some((error) => error.code === 'missing_payment_term_mapping')).toBe(true);
+    expect(errorsAfterValidation.some((error) => error.code === 'missing_payment_term_mapping')).toBe(false);
 
     const batchAfterValidation = await repo.getBatch(batchId);
-    expect(batchAfterValidation?.status).toBe('needs_attention');
+    expect(batchAfterValidation?.status).toBe('ready');
   });
 
   it('flags missing target realm for QuickBooks batches', async () => {

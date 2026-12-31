@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { parseShard } from '../lib/browser-journey-shards.mjs';
 
@@ -34,7 +37,7 @@ test('only the per-edition evidence job carries the name, recorder and marker th
   assert.equal(evidence.name, 'Production browser (${{ matrix.edition }})');
   assert.deepEqual(evidence.strategy.matrix.edition, ['community', 'enterprise']);
   assert.ok(evidence.needs.includes('production-browser'));
-  assert.equal(evidence.if, 'always()');
+  assert.equal(evidence.if, '${{ !cancelled() }}');
   assert.equal(job.name, 'Production ${{ matrix.lane }} (${{ matrix.edition }})');
   assert.ok(shards.every(shard => shard.lane !== 'browser'), 'no shard may collide with the evidence job name');
   const recorders = evidence.steps.filter(step => step.name === 'Record browser journey readiness');
@@ -86,11 +89,121 @@ test('each suite chain starts at a step gated on its resolved suite', () => {
     assert.match(step.if, new RegExp(`steps\\.shard\\.outputs\\.${suite} == 'true'`), `${step.name} gates on the ${suite} suite`);
   }
   assert.match(byId('browser_packages').if, /steps\.shard\.outputs\.playwright == 'true'/, 'Playwright installs only where a suite drives a browser');
-  assert.ok(resolve.run.includes('*" browser "*|*" upgrade "*|*" citus "*|*" teams "*) playwright=true'), 'the browser-driving suites are the ones that install Playwright');
-  // The upgrade preparation runs tsx and knex and the Citus probe imports pg
-  // from the repository's node_modules; the first sharded run failed there.
-  assert.match(byId('api_dependencies').if, /steps\.shard\.outputs\.workspace_dependencies == 'true'/);
-  assert.ok(resolve.run.includes('*" api "*|*" upgrade "*|*" citus "*|*" teams "*|*" microsoft "*) workspace_dependencies=true'), 'suites that run from root node_modules install them');
+});
+
+test('every shard provisions its own runtime before running its suites', t => {
+  const temp = mkdtempSync(path.join(tmpdir(), 'shard-runtime-'));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  for (const { lane, suites } of shards) {
+    const output = path.join(temp, lane);
+    const result = spawnSync('bash', ['-ec', resolve.run], {
+      env: { ...process.env, SUITES: suites, LANE: lane, GITHUB_OUTPUT: output }, encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const flags = Object.fromEntries(readFileSync(output, 'utf8').trim().split('\n').map(row => row.split('=')));
+    const active = suites.split(' ');
+    assert.equal(flags.playwright, String(active.some(suite => suite !== 'api')), lane);
+    assert.equal(flags.workspace_dependencies, String(active.some(suite => suite !== 'browser')), lane);
+    for (const suite of known) assert.equal(flags[suite], String(active.includes(suite)), lane);
+  }
+});
+
+test('image acquisition joins concurrent workspace and browser preparation and reports each verdict', t => {
+  // Simulate registry and npm operations with a rendezvous. Each must start
+  // before its peer finishes. No external service or real container is used.
+  const rendezvous = `
+    await_peer() {
+      for ((i=0; i<100; i++)); do
+        if [ -f "$1" ]; then return 0; fi
+        sleep 0.02
+      done
+      return 1
+    }
+  `;
+  const commands = `${rendezvous}
+    timeout() { shift 2; "$@"; }
+    node() {
+      if [ "$2" = --pull ]; then
+        command node "$REPO/$1" "$2" "$3"
+        return
+      fi
+      if [ "$1" = scripts/install-api-test-dependencies.mjs ]; then
+        touch install
+        await_peer pull || return 5
+        touch installed
+        return "$INSTALL_EXIT"
+      fi
+      return 0
+    }
+    docker-compose() {
+      test -f pulled
+      if [ "$WORKSPACE_DEPENDENCIES" = true ]; then test -f installed; fi
+      if [ "$PLAYWRIGHT" = true ]; then test -f probed; fi
+      touch verified
+    }
+    jq() {
+      case "$2" in
+        .registry.manifestDigest) echo "sha256:${'a'.repeat(64)}" ;;
+        *) echo ghcr.io/namespace/e2e-fixture ;;
+      esac
+    }
+  `;
+  for (const [install, installExit, pullExit, browser] of [
+    [true, 0, 0, 'passed'], [false, 1, 0, 'passed'], [true, 1, 0, 'passed'], [true, 0, 1, 'passed'],
+    [true, 0, 0, 'skip'], [true, 0, 0, 'launch-failure'], [false, 0, 0, 'policy-failure'],
+  ]) {
+    const temp = mkdtempSync(path.join(tmpdir(), 'shard-acquire-'));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    const output = path.join(temp, 'output');
+    writeFileSync(output, '');
+    mkdirSync(path.join(temp, 'e2e-tests'));
+    mkdirSync(path.join(temp, 'scripts'));
+    writeFileSync(path.join(temp, 'scripts', 'prepare-ci-browser.sh'), `
+      set -e
+      ${rendezvous}
+      test -z "$GH_TOKEN"
+      touch ../probe
+      await_peer ../pull
+      touch ../probed
+      if [ "$BROWSER" = launch-failure ]; then exit 5; fi
+      echo browser_ready=true >> "$GITHUB_OUTPUT"
+      if [ "$BROWSER" = policy-failure ]; then exit 6; fi
+    `);
+    writeFileSync(path.join(temp, 'docker'), `#!/usr/bin/env bash
+      ${rendezvous}
+      if [ "$1" = pull ]; then
+        test "$3" = "ghcr.io/namespace/e2e-fixture@sha256:${'a'.repeat(64)}" || exit 4
+        touch pull
+        if [ "$WORKSPACE_DEPENDENCIES" = true ]; then await_peer install || exit 5; fi
+        if [ "$PLAYWRIGHT" = true ]; then await_peer probe || exit 6; fi
+        touch pulled
+        exit "$PULL_EXIT"
+      fi
+    `, { mode: 0o755 });
+    const result = spawnSync('bash', ['-ec', commands + byId('candidate_images').run], {
+      cwd: temp, encoding: 'utf8', timeout: 10000,
+      env: { RUNNER_TEMP: temp, REPO: process.cwd(), PATH: temp + path.delimiter + process.env.PATH, GITHUB_ENV: path.join(temp, 'env'),
+        GITHUB_OUTPUT: output, GH_TOKEN: 'fixture', PLAYWRIGHT: String(browser !== 'skip'), BROWSER: browser,
+        WORKSPACE_DEPENDENCIES: String(install), INSTALL_EXIT: String(installExit), PULL_EXIT: String(pullExit),
+        EDITION: 'enterprise', SERVER_ARCHIVE: 'server-ee', IMAGE_TRANSPORT: 'registry', E2E_REGISTRY_NAMESPACE: 'ghcr.io/namespace' },
+    });
+    assert.equal(result.error, undefined);
+    const success = (!install || !installExit) && !pullExit;
+    assert.equal(result.status === 0, success, result.stdout + result.stderr);
+    assert.equal(existsSync(path.join(temp, 'installed')), install);
+    assert.ok(existsSync(path.join(temp, 'pulled')));
+    assert.equal(existsSync(path.join(temp, 'verified')), success);
+    assert.equal(existsSync(path.join(temp, 'probed')), browser !== 'skip');
+    const flags = readFileSync(output, 'utf8').split('\n');
+    for (const [step, variable, expected] of [
+      ['browser_ready', 'READY', ['passed', 'policy-failure'].includes(browser)],
+      ['browser_policy', 'PASSED', browser === 'passed'],
+    ]) {
+      const value = flags.includes(step + '=true') ? 'true' : '';
+      const check = spawnSync('bash', ['-ec', byId(step).run], { env: { [variable]: value } });
+      assert.equal(check.status === 0, expected, browser + ' ' + step);
+    }
+  }
 });
 
 test('the journey shard travels from the matrix to the runner, the descriptor and the shard artifact', () => {

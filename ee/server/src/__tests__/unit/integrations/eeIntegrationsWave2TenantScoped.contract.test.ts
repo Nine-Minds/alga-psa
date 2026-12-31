@@ -111,9 +111,9 @@ describe('EE integrations wave 2 tenant facade contract', () => {
   it('routes Teams package, availability, notification, meeting, and PSA data roots through tenantDb', () => {
     const files = [
       'packages/integrations/src/actions/integrations/teamsActions.ts',
-      'packages/integrations/src/actions/integrations/teamsPackageActions.ts',
       'ee/packages/microsoft-teams/src/lib/actions/integrations/teamsActions.ts',
       'ee/packages/microsoft-teams/src/lib/actions/integrations/teamsPackageActions.ts',
+      'ee/packages/microsoft-teams/src/lib/actions/integrations/teamsBrandingActions.ts',
       'ee/packages/microsoft-teams/src/lib/actions/integrations/teamsDiagnosticsActions.ts',
       'ee/packages/microsoft-teams/src/lib/actions/meetings/meetingCapabilityActions.ts',
       'ee/packages/microsoft-teams/src/lib/auth/teamsMicrosoftProviderResolution.ts',

@@ -6,6 +6,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('server-only', () => ({}));
+
 import DashboardContainer from '../../../components/dashboard/DashboardContainer';
 
 const capture = vi.fn();
@@ -153,11 +155,15 @@ describe('DashboardContainer i18n wiring', () => {
     expect(screen.getByText('Visiter FR')).toBeInTheDocument();
   });
 
-  it('T077: coming-soon toast is translated', () => {
+  it('T077: the Reporting & Analytics card opens the reports hub instead of a coming-soon toast', () => {
     render(<DashboardContainer onboardingSection={<div>Onboarding slot</div>} />);
+
+    const card = screen.getByText('Rapports FR').closest('a');
+
+    expect(card).toHaveAttribute('href', '/msp/reports');
 
     fireEvent.click(screen.getByText('Rapports FR'));
 
-    expect(toastSuccess).toHaveBeenCalledWith('Bientot FR');
+    expect(toastSuccess).not.toHaveBeenCalled();
   });
 });

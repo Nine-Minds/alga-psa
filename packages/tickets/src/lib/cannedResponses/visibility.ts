@@ -44,8 +44,12 @@ export function pickerVisibility(input: {
   };
 }
 
-/** Visibility for the admin library. */
-export function libraryVisibility(userId: string): CannedResponseVisibility {
+/** Ordinary staff use the management library. Seat technicians keep their team and board scope. */
+export function libraryVisibility(
+  userId: string,
+  seatScope?: { teamIds: readonly string[]; boardIds: readonly string[] },
+): CannedResponseVisibility {
+  if (seatScope) return { userId, ...seatScope, includeClientPortal: false };
   return { userId, teamIds: 'all', boardIds: 'all', includeClientPortal: true };
 }
 

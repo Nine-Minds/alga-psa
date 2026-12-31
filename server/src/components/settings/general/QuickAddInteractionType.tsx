@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -188,14 +189,13 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
           <Label htmlFor="display-order" className="text-sm font-medium">
             {t('interactions.quickAdd.fields.displayOrder.label')}
           </Label>
-          <Input
+          <NumericInput
             id="display-order"
-            type="number"
-            min="1"
-            value={displayOrder}
-            onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 0)}
-            placeholder={t('interactions.quickAdd.fields.displayOrder.placeholder')}
             className="w-full"
+            maxDecimals={0}
+            min={0}
+            value={displayOrder}
+            onChange={(value) => setDisplayOrder(value ?? 0)}
           />
         </div>
 

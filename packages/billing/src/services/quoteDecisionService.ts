@@ -16,22 +16,29 @@
 import type { Knex } from 'knex';
 import type { IQuote, IQuoteDecisionSummary, IQuoteItem, IUserWithRoles } from '@alga-psa/types';
 import type { QuoteActor, QuoteLifecycleOptions } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
-import { getConnection, tenantDb, withTransaction } from '@alga-psa/db';
+import { getConnection, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { onQuoteAccepted } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
 import Quote from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
 import { recalculateQuoteFinancials } from './quoteCalculationService';
+import { enqueueQuoteDecisionMspNotification } from './quoteDecisionNotificationJob';
 import { getClientIdFromPortalUser, hasClientBillingReadPermission } from '../lib/clientPortalAccess';
 
 export type QuoteDecisionAction = 'accept' | 'reject';
-export type QuoteDecisionMethod = 'portal' | 'email_link' | 'msp_marked';
+export type QuoteDecisionMethod = 'portal' | 'email_link' | 'msp_marked' | 'external';
 
 export type QuoteDecisionActor =
   | { kind: 'portal_user'; userId: string }
   /** The caller has already validated the link; the service does not re-check the token. */
   | { kind: 'access_link'; linkId: string; contactId?: string | null; email: string }
   /** The caller has already done the MSP permission checks. */
-  | { kind: 'msp_user'; userId: string | null };
+  | { kind: 'msp_user'; userId: string | null }
+  /**
+   * The client ordered this quote in an outside quoting tool and it is being imported (accept only,
+   * from `draft`). `userId` is who the import runs as, never the person who accepted: that is `signer`.
+   * The caller has already done the permission checks.
+   */
+  | { kind: 'external'; userId: string; sourceSystem: string; externalQuoteId: string };
 
 export interface QuoteDecisionSigner {
   name?: string | null;
@@ -64,6 +71,8 @@ export interface DecideQuoteInput {
   comment?: string | null;
   signer?: QuoteDecisionSigner;
   context?: QuoteDecisionContext;
+  /** When the client accepted. Honoured only for an `external` actor; every other decision is made now. */
+  decidedAt?: string;
 }
 
 export type QuoteDecisionResult =
@@ -213,11 +222,16 @@ async function authorizeActor(
     return { ok: false, result: { status: 'not_found' } };
   }
 
-  if (quote.status !== 'sent') {
+  if (quote.status !== expectedStatusFor(actor)) {
     return { ok: false, result: { status: 'not_pending', currentStatus: quote.status ?? null } };
   }
 
   return { ok: true, quote, lifecycleActor: lifecycleActorFor(actor) };
+}
+
+/** A client decides a quote that was sent; an external order arrives already accepted, from draft. */
+function expectedStatusFor(actor: QuoteDecisionActor): 'sent' | 'draft' {
+  return actor.kind === 'external' ? 'draft' : 'sent';
 }
 
 function lifecycleActorFor(actor: Exclude<QuoteDecisionActor, { kind: 'portal_user' }>): QuoteActor {
@@ -238,6 +252,8 @@ function methodFor(actor: QuoteDecisionActor): QuoteDecisionMethod {
       return 'email_link';
     case 'msp_user':
       return 'msp_marked';
+    case 'external':
+      return 'external';
   }
 }
 
@@ -282,6 +298,16 @@ function buildAcceptedActivity(
           note,
         },
       };
+    case 'external':
+      return {
+        description: `Quote ordered in ${actor.sourceSystem} and imported as accepted`,
+        metadata: {
+          accepted_via: 'external',
+          accepted_at: acceptedAt,
+          source_system: actor.sourceSystem,
+          external_quote_id: actor.externalQuoteId,
+        },
+      };
     case 'access_link':
       return {
         description: 'Quote accepted by client via email link for MSP review',
@@ -321,7 +347,7 @@ async function decideInTransaction(
 ): Promise<QuoteDecisionResult> {
   const { tenantId, quoteId, action, actor } = input;
 
-  if (action === 'reject' && actor.kind === 'msp_user') {
+  if (action === 'reject' && (actor.kind === 'msp_user' || actor.kind === 'external')) {
     return { status: 'forbidden', reason: 'unsupported_action' };
   }
 
@@ -338,7 +364,10 @@ async function decideInTransaction(
 
   const userId = actingUserId(actor);
   const comment = trimmedOrNull(input.comment);
-  const decidedAt = new Date().toISOString();
+  const isExternal = actor.kind === 'external';
+  const decidedAt = isExternal && input.decidedAt
+    ? new Date(input.decidedAt).toISOString()
+    : new Date().toISOString();
 
   // 1. Selections, under the row lock and before the transition: the QUOTE_ACCEPTED
   // event recorded by the transition reports the selected optional items.
@@ -352,17 +381,25 @@ async function decideInTransaction(
       )
     : null;
 
-  // 2. The transition (with its lifecycle event). Null means the quote left `sent`:
+  // 2. The transition (with its lifecycle event). Null means the quote left its pending status:
   // throw so the selection writes above roll back with it.
   const lifecycle: QuoteLifecycleOptions = {
     actor: authorized.lifecycleActor,
     acceptedOnBehalf: actor.kind === 'msp_user',
+    ...(isExternal
+      ? {
+          system: true,
+          externalOrder: true,
+          acceptedByName: trimmedOrNull(input.signer?.name) ?? trimmedOrNull(input.signer?.email),
+        }
+      : {}),
   };
   const transitioned = action === 'accept'
-    ? await Quote.updateIfStatus(trx, tenantId, quoteId, 'sent', {
+    ? await Quote.updateIfStatus(trx, tenantId, quoteId, expectedStatusFor(actor), {
         status: 'accepted',
         accepted_at: decidedAt,
-        accepted_by: userId,
+        // The importing user did not accept anything; the buyer is the decision's signer.
+        accepted_by: isExternal ? null : userId,
         updated_by: userId,
       }, lifecycle)
     : await Quote.updateIfStatus(trx, tenantId, quoteId, 'sent', {
@@ -428,6 +465,17 @@ async function decideInTransaction(
   if (action === 'accept') {
     await onQuoteAccepted(trx, decidedQuote);
   }
+
+  // Notify the MSP only if this decision commits, for every actor kind (portal,
+  // email link, MSP-marked) and both actions. Registered here so a rolled-back
+  // decision notifies no one and a retried request that sees a decided quote
+  // never registers again. The hook only enqueues a durable job: the request
+  // returns after enqueue and never waits on SMTP.
+  registerAfterCommit(
+    trx,
+    () => enqueueQuoteDecisionMspNotification({ tenant: tenantId, quoteId, decisionId: decision.decision_id }),
+    `quote-decision-notification:${decision.decision_id}`,
+  );
 
   return { status: 'decided', quote: decidedQuote, decisionId: decision.decision_id };
 }

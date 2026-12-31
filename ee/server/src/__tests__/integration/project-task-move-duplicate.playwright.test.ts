@@ -186,12 +186,12 @@ test.describe('Project Task Move and Duplicate with Full Path Display', () => {
 
     // Wait for dropdown menu and click "Move Task"
     await page.waitForTimeout(500);
-    const moveButton = page.locator('text=Move Task').first();
+    const moveButton = page.locator('text=Move task').first();
     await moveButton.click();
 
     // Wait for Move Task dialog to appear
     await page.waitForTimeout(1000);
-    const dialogTitle = page.locator('text=Move Task');
+    const dialogTitle = page.locator('text=Move task');
     await expect(dialogTitle).toBeVisible({ timeout: 10_000 });
 
     // Click on TreeSelect to open dropdown
@@ -329,12 +329,12 @@ test.describe('Project Task Move and Duplicate with Full Path Display', () => {
     await menuButton.click();
     await page.waitForTimeout(500);
 
-    const duplicateButton = page.locator('text=Duplicate Task').first();
+    const duplicateButton = page.locator('text=Duplicate task').first();
     await duplicateButton.click();
 
     // Wait for Duplicate Task dialog
     await page.waitForTimeout(1000);
-    const dialogTitle = page.locator('text=Duplicate Task');
+    const dialogTitle = page.locator('text=Duplicate task');
     await expect(dialogTitle).toBeVisible({ timeout: 10_000 });
 
     // Open TreeSelect
@@ -455,7 +455,7 @@ test.describe('Project Task Move and Duplicate with Full Path Display', () => {
     await menuButton.click();
     await page.waitForTimeout(500);
 
-    const moveButton = page.locator('text=Move Task').first();
+    const moveButton = page.locator('text=Move task').first();
     await moveButton.click();
     await page.waitForTimeout(1000);
 
@@ -602,7 +602,7 @@ test.describe('Project Task Move and Duplicate with Full Path Display', () => {
     await menuButton.click();
     await page.waitForTimeout(500);
 
-    const moveButton = page.locator('text=Move Task').first();
+    const moveButton = page.locator('text=Move task').first();
     await moveButton.click();
     await page.waitForTimeout(1000);
 
@@ -739,7 +739,7 @@ test.describe('Project Task Move and Duplicate with Full Path Display', () => {
     await menuButton.click();
     await page.waitForTimeout(500);
 
-    const duplicateButton = page.locator('text=Duplicate Task').first();
+    const duplicateButton = page.locator('text=Duplicate task').first();
     await duplicateButton.click();
     await page.waitForTimeout(1000);
 
@@ -880,7 +880,7 @@ test.describe('Project Task Move and Duplicate with Full Path Display', () => {
     await menuButton.click();
     await page.waitForTimeout(500);
 
-    const moveButton = page.locator('text=Move Task').first();
+    const moveButton = page.locator('text=Move task').first();
     await moveButton.click();
     await page.waitForTimeout(1000);
 
@@ -1033,7 +1033,7 @@ test.describe('Project Task Move and Duplicate with Full Path Display', () => {
     await menuButton.click();
     await page.waitForTimeout(500);
 
-    const moveButton = page.locator('text=Move Task').first();
+    const moveButton = page.locator('text=Move task').first();
     await moveButton.click();
     await page.waitForTimeout(1000);
 

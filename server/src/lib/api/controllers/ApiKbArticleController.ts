@@ -18,7 +18,7 @@ import {
   handleApiError,
   NotFoundError,
 } from '../middleware/apiMiddleware';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 
 export class ApiKbArticleController extends ApiBaseController {
   private kbService: KbArticleService;
@@ -78,7 +78,7 @@ export class ApiKbArticleController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const result = await this.kbService.publish(id, apiRequest.context);
@@ -99,7 +99,7 @@ export class ApiKbArticleController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const result = await this.kbService.archive(id, apiRequest.context);
@@ -120,7 +120,7 @@ export class ApiKbArticleController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'read');
           const id = await this.extractIdFromPath(apiRequest);
           const result = await this.kbService.getContent(id, apiRequest.context);
@@ -146,7 +146,7 @@ export class ApiKbArticleController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           const data = await this.validateData(apiRequest, updateKbArticleContentSchema);
@@ -168,7 +168,7 @@ export class ApiKbArticleController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'read');
           const result = await this.kbService.getCategories(apiRequest.context);
           return createSuccessResponse(result);
@@ -188,7 +188,7 @@ export class ApiKbArticleController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'read');
 
           const url = new URL(req.url);
@@ -212,7 +212,7 @@ export class ApiKbArticleController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'create');
           const ticketId = await this.extractIdFromPath(apiRequest);
           const result = await this.kbService.createFromTicket(ticketId, apiRequest.context);

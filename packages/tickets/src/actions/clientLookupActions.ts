@@ -9,7 +9,7 @@ import {
   resolveContactLocationId,
 } from '@alga-psa/shared/models/contactLocation';
 import type { ContactFilterStatus } from '@alga-psa/shared/ticketClients/types';
-import { getAllClients as getAllClientsModel, getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
+import { getClientById as getClientByIdModel } from '@alga-psa/shared/ticketClients/clients';
 import {
   getContactByContactNameId as getContactByContactNameIdModel,
   getAllActiveContacts as getAllActiveContactsModel,
@@ -30,6 +30,10 @@ import { withAuth, hasPermission, checkMultiplePermissions } from '@alga-psa/aut
 import type { IUserWithRoles } from '@alga-psa/types';
 import { getClientLogoUrl } from '@alga-psa/formatting/avatarUtils';
 import { createClientScopeContext, type ClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import { countGroupMembersWithoutBoard } from '@alga-psa/authorization/portal/visibility.server';
+import { countMembersForGroups } from '@alga-psa/shared/models/contactGroupMembership';
+import { countMailableMembersForGroups } from '@alga-psa/shared/lib/tickets/ticketContactGroupRecipients';
 
 // LEVERAGE: pattern client-scope-per-action — every action here (and the twins in @alga-psa/clients) opens one
 // scope per call, narrows, and turns "out of scope" into its own not-found shape; a lookup layer that took the
@@ -70,19 +74,6 @@ async function assertInternalClientRowAccess(user: IUserWithRoles): Promise<{ bi
   }
   return { billingVisible: Boolean(billing?.granted) };
 }
-
-export const getAllClients = withAuth(async (user, { tenant }, includeInactive: boolean = true): Promise<IClient[]> => {
-  const { billingVisible } = await assertInternalClientRowAccess(user);
-  const { knex } = await createTenantKnex();
-
-  // Resolved before the transaction opens; the predicate is applied inside the list query.
-  const narrowing = await (await scopeFor(knex, tenant, user)).narrowing('client', 'clients');
-
-  const clients = await withTransaction(knex, async (trx: Knex.Transaction) => {
-    return getAllClientsModel(trx, tenant, includeInactive, { narrowQuery: (query) => { narrowing.apply(query); } });
-  });
-  return billingVisible ? clients : clients.map(omitClientBillingColumns);
-});
 
 export const getClientById = withAuth(async (user, { tenant }, clientId: string): Promise<IClient | null> => {
   const { billingVisible } = await assertInternalClientRowAccess(user);
@@ -275,6 +266,87 @@ export const listTicketFilterLocations = withAuth(async (
       client_id: row.client_id,
       client_name: clientId ? null : row.client_name,
     }));
+  });
+});
+
+export interface TicketContactGroupOption {
+  group_id: string;
+  name: string;
+  member_count: number;
+  /** Members a ticket email reaches: active, with an email address. */
+  mailable_count: number;
+  /** Members with an active portal login who cannot see the ticket's board there; 0 with no board. */
+  portal_blocked_count: number;
+  /** The group new tickets of this client start with. */
+  is_client_default: boolean;
+}
+
+/** The client's contact groups, for the ticket's contact group picker. */
+export const listTicketContactGroupOptions = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  boardId?: string | null,
+): Promise<TicketContactGroupOption[]> => {
+  await assertInternalReadAccess(user, 'contact');
+  const { knex } = await createTenantKnex();
+
+  // Co-managed client technicians don't choose groups; an out-of-scope client reads as having none.
+  if (await isResolverGovernedUser(knex, { tenant, user })) return [];
+  if (!(await (await scopeFor(knex, tenant, user)).permits('client', clientId))) return [];
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const groups: Array<{ group_id: string; name: string; is_client_default: boolean }> = await tenantDb(trx, tenant)
+      .table('client_portal_visibility_groups')
+      .where({ client_id: clientId })
+      .orderBy('name', 'asc')
+      .select('group_id', 'name', 'is_client_default');
+    const groupIds = groups.map((group) => group.group_id);
+    const members = await countMembersForGroups(trx, tenant, { clientId, groupIds });
+    const mailable = await countMailableMembersForGroups(trx, tenant, groupIds);
+    const blocked = boardId
+      ? await countGroupMembersWithoutBoard(trx, tenant, { clientId, groupIds, boardId })
+      : new Map<string, number>();
+    return groups.map((group) => ({
+      group_id: group.group_id,
+      name: group.name,
+      member_count: members.get(group.group_id) ?? 0,
+      mailable_count: mailable.get(group.group_id) ?? 0,
+      portal_blocked_count: blocked.get(group.group_id) ?? 0,
+      is_client_default: group.is_client_default,
+    }));
+  });
+});
+
+export interface TicketFilterContactGroupOption {
+  group_id: string;
+  name: string;
+  client_id: string;
+  /** Null when the list is narrowed to one client, where every row would carry the same name. */
+  client_name: string | null;
+}
+
+/** The options behind the Contact group `where` filter: one client's groups, or every group in scope. */
+export const listTicketFilterContactGroups = withAuth(async (
+  user,
+  { tenant },
+  clientId?: string | null,
+): Promise<TicketFilterContactGroupOption[]> => {
+  await assertInternalReadAccess(user, 'contact');
+  const { knex } = await createTenantKnex();
+  const narrowing = await (await scopeFor(knex, tenant, user)).narrowing('client', 'c');
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const db = tenantDb(trx, tenant);
+    const query = db.table('client_portal_visibility_groups as g');
+    db.tenantJoin(query, 'clients as c', 'c.client_id', 'g.client_id');
+    narrowing.apply(query);
+    if (clientId) query.where('g.client_id', clientId);
+
+    const rows: Array<Omit<TicketFilterContactGroupOption, 'client_name'> & { client_name: string }> = await query
+      .select('g.group_id', 'g.name', 'g.client_id', 'c.client_name')
+      .orderBy([{ column: 'c.client_name', order: 'asc' }, { column: 'g.name', order: 'asc' }]);
+    return rows.map((row) => ({ ...row, client_name: clientId ? null : row.client_name }));
   });
 });
 

@@ -70,7 +70,10 @@ vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: vi.fn(), closeDrawer: vi.fn(), replaceDrawer: vi.fn() }),
 }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({ useCatalogShortcut: () => undefined }));
-vi.mock('@alga-psa/ui/context', () => ({ useSchedulingCallbacks: () => ({}) }));
+vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
+  useSchedulingCallbacks: () => ({}),
+}));
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
   useDocumentsCrossFeature: () => ({}),
 }));
@@ -112,6 +115,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', h.autoMock());
 vi.mock('@alga-psa/ui/components/Label', h.autoMock());
 vi.mock('@alga-psa/ui/components/BackNav', h.autoMock());
 vi.mock('@alga-psa/ui/presence/PresenceBar', h.autoMock());
+vi.mock('@alga-psa/ui/editor', h.autoMock());
 vi.mock('@alga-psa/ui/editor/hasEditorContent', h.autoMock({ hasEditorContent: () => false }));
 
 // ---- other packages ----

@@ -4,6 +4,10 @@ import React, { useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type { ContractDraftDiscount } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -177,19 +181,25 @@ export function ContractDiscountsPanel({
             ]}
           />
         </div>
-        <Input
-          id="wizard-discount-value"
-          label={
-            kind === 'percentage'
-              ? t('contractDiscounts.fields.percentValue', { defaultValue: 'Percent (0–100)' })
-              : t('contractDiscounts.fields.fixedValue', { defaultValue: 'Amount' })
-          }
-          type="text"
-          inputMode="decimal"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder={kind === 'percentage' ? '10' : '50.00'}
-        />
+        {kind === 'percentage' ? (
+          <NumericInput
+            id="wizard-discount-value"
+            label={t('contractDiscounts.fields.percentValue', { defaultValue: 'Percent (0–100)' })}
+            min={0}
+            max={100}
+            value={textToNumber(value)}
+            onChange={(percent) => setValue(numberToText(percent))}
+          />
+        ) : (
+          <CurrencyInput
+            id="wizard-discount-value"
+            label={t('contractDiscounts.fields.fixedValue', { defaultValue: 'Amount' })}
+            currencyCode={currencyCode || 'USD'}
+            min={0}
+            value={textToNumber(value)}
+            onChange={(amount) => setValue(numberToText(amount))}
+          />
+        )}
         <Input
           id="wizard-discount-start-date"
           label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}
@@ -213,11 +223,6 @@ export function ContractDiscountsPanel({
       )}
 
       <div className="flex gap-2">
-        <Button id="add-wizard-discount-button" type="button" onClick={save}>
-          {editingKey
-            ? t('contractDiscounts.actions.save', { defaultValue: 'Save' })
-            : t('contractDiscounts.actions.add', { defaultValue: 'Add Discount' })}
-        </Button>
         {editingKey && (
           <Button
             id="cancel-wizard-discount-edit-button"
@@ -227,6 +232,18 @@ export function ContractDiscountsPanel({
           >
             {t('contractDiscounts.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
+        )}
+        {editingKey ? (
+          <Button id="add-wizard-discount-button" type="button" onClick={save}>
+            {t('common:actions.saveChanges')}
+          </Button>
+        ) : (
+          <CreateButton
+            id="add-wizard-discount-button"
+            type="button"
+            onClick={save}
+            label={t('contractDiscounts.actions.add', { defaultValue: 'Add discount' })}
+          />
         )}
       </div>
     </section>

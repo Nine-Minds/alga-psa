@@ -25,8 +25,11 @@ vi.mock('react-hot-toast', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
-  const t = (_key: string, fallback?: string, values?: Record<string, unknown>) =>
-    (fallback ?? _key).replace(/{{(\w+)}}/g, (_match, name) => String(values?.[name] ?? ''));
+  const t = (key: string, fallback?: string | Record<string, unknown>, values?: Record<string, unknown>) => {
+    const options = typeof fallback === 'object' ? fallback : values;
+    const text = typeof fallback === 'object' ? String(fallback.defaultValue ?? key) : fallback ?? key;
+    return text.replace(/{{(\w+)}}/g, (_match, name) => String(options?.[name] ?? ''));
+  };
   return { useTranslation: () => ({ t }), useOptionalI18n: () => null };
 });
 
@@ -66,10 +69,10 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ id, selectedClientId, clients, onSelect }: any) => (
+  ClientPicker: ({ id, selectedClientId, onSelect }: any) => (
     <select id={id} value={selectedClientId ?? ''} onChange={(event) => onSelect(event.target.value || null)}>
       <option value="">Select</option>
-      {clients.map((client: any) => <option key={client.client_id} value={client.client_id}>{client.client_name}</option>)}
+      <option value="client-1">Acme</option>
     </select>
   ),
 }));
@@ -105,7 +108,6 @@ afterEach(() => {
 const props = {
   initialSos: [],
   locations: [],
-  clients: [{ client_id: 'client-1', client_name: 'Acme', default_currency_code: 'USD' } as any],
   services: [
     {
       service_id: 'svc-1',

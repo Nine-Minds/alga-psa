@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ticketReopenedEventPayloadSchema } from '@alga-psa/event-schemas';
 
 const TICKET_1 = '00000000-0000-4000-8000-000000000001';
@@ -121,10 +121,18 @@ function createClientPortalTrx(overrides: {
         };
       }
 
+      // The contact is in no contact group.
+      if (table === 'client_portal_visibility_group_contacts as cvgc') {
+        const query: any = { join: () => query, where: () => query, select: () => query, orderBy: async () => [] };
+        return query;
+      }
+
       if (table === 'contacts') {
         return {
           where: vi.fn().mockReturnValue({
             first: vi.fn().mockResolvedValue({ contact_name_id: 'contact-1', client_id: 'client-1' }),
+            // Nobody reports to the contact.
+            whereNotNull: () => ({ select: async () => [] }),
           }),
         };
       }
@@ -265,6 +273,11 @@ function createClientPortalTrx(overrides: {
 }
 
 describe('client portal board-scoped ticket status validation', () => {
+  // LEVERAGE: pattern warm-cold-import — the first dynamic import is billed to the first test's timeout
+  beforeAll(async () => {
+    await import('./client-tickets');
+  }, 120_000);
+
   beforeEach(() => {
     vi.clearAllMocks();
     currentUser = {

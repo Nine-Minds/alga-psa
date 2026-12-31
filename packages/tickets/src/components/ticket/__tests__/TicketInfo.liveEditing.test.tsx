@@ -99,7 +99,12 @@ vi.mock('@alga-psa/ui/components/tickets/PrioritySelect', () => ({
 
 vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
   __esModule: true,
-  default: () => <button type="button">Assignee</button>,
+  default: ({ value, onValueChange }: { value: string; onValueChange: (value: string) => void }) => (
+    <div>
+      <span data-testid="assignee-value">{value || 'Not assigned'}</span>
+      <button type="button" onClick={() => onValueChange('')}>Clear assignee</button>
+    </div>
+  ),
 }));
 
 vi.mock('../../CategoryPicker', () => ({
@@ -268,6 +273,48 @@ describe('TicketInfo live editing awareness', () => {
       { status_id: 'status-a', name: 'Open', is_closed: false },
       { status_id: 'status-b', name: 'Closed', is_closed: true },
     ]);
+  });
+
+  it('saves a cleared team principal as null without a separate team removal', async () => {
+    const onSaveChanges = vi.fn().mockResolvedValue(true);
+    const onRemoveTeamAssignment = vi.fn().mockResolvedValue(undefined);
+    renderTicketInfo({
+      ticket: { ...baseTicket, assigned_to: 'lead-1', assigned_team_id: 'team-1' },
+      onSaveChanges,
+      onRemoveTeamAssignment,
+    });
+
+    expect(screen.getByTestId('assignee-value')).toHaveTextContent('lead-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear assignee' }));
+    expect(screen.getByTestId('assignee-value')).toHaveTextContent('Not assigned');
+    fireEvent.click(screen.getByTestId('ticket-info-save-changes-btn'));
+
+    await waitFor(() => {
+      expect(onSaveChanges).toHaveBeenCalledExactlyOnceWith({ assigned_to: null });
+      expect(screen.getByText('Changes saved successfully!')).toBeInTheDocument();
+    });
+    expect(onRemoveTeamAssignment).not.toHaveBeenCalled();
+  });
+
+  it('passes null through the individual-field save fallback when clearing a team principal', async () => {
+    const onSelectChange = vi.fn();
+    const onRemoveTeamAssignment = vi.fn().mockResolvedValue(undefined);
+    renderTicketInfo({
+      ticket: { ...baseTicket, assigned_to: 'lead-1', assigned_team_id: 'team-1' },
+      onSaveChanges: undefined,
+      onSelectChange,
+      onRemoveTeamAssignment,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear assignee' }));
+    expect(screen.getByTestId('assignee-value')).toHaveTextContent('Not assigned');
+    fireEvent.click(screen.getByTestId('ticket-info-save-changes-btn'));
+
+    await waitFor(() => {
+      expect(onSelectChange).toHaveBeenCalledExactlyOnceWith('assigned_to', null);
+      expect(screen.getByText('Changes saved successfully!')).toBeInTheDocument();
+    });
+    expect(onRemoveTeamAssignment).not.toHaveBeenCalled();
   });
 
   it('T040: focusing status sets editingField and blurring clears it', async () => {
