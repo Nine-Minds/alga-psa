@@ -280,6 +280,7 @@ const ACTIVE_PERMISSIONS = [
   // row, so a tenant that upgrades gains the option, never the exposure.
   { resource: 'warranty_report', action: 'read', msp: false, client: true, description: 'See the Warranty expiry report in the client portal', products: ['psa'], defaultGrants: {} },
   { resource: 'audit_report', action: 'read', msp: false, client: true, description: 'See site audits the MSP has shared, in the client portal', products: ['psa'], defaultGrants: {} },
+  { resource: 'service_summary_report', action: 'read', msp: false, client: true, description: 'See the Service summary report in the client portal', products: ['psa'], defaultGrants: {} },
 
   { resource: 'rmm', action: 'execute_command', msp: true, client: false, description: 'Reboot, run scripts and open remote control on Datto RMM devices. Also needs Asset > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
 
@@ -465,10 +466,12 @@ const ACTIVE_PERMISSIONS = [
  * Features that exist in only one edition contribute their permission entries
  * from a directory of `*.cjs` modules (each exporting an array of entries in the
  * shape above) instead of a literal in this file. Two layouts are searched: the
- * source checkout (`ee/server/permission-catalog`) and the packaged Temporal
- * worker image (`./contributions`, copied by ee/temporal-workflows/Dockerfile).
- * A directory that does not exist contributes nothing, so a CE checkout is
- * unchanged. Contributions join ACTIVE_PERMISSIONS before anything reads it, so
+ * source checkout (`ee/server/permission-catalog`) and the packaged Enterprise
+ * images (`./contributions`, copied by ee/server/Dockerfile and
+ * ee/temporal-workflows/Dockerfile). A directory that does not exist contributes
+ * nothing, so a CE checkout is unchanged — and an Enterprise layout that forgets
+ * the copy silently gets the CE catalog; see "Enterprise contributions" in
+ * ./README.md. Contributions join ACTIVE_PERMISSIONS before anything reads it, so
  * onboarding, seeds, reconciliation and `catalogVersion` all see them.
  */
 const CONTRIBUTION_DIRECTORIES = [

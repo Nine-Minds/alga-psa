@@ -1,3 +1,4 @@
+import { findAdjustmentCreditNotes } from './accountingSync/adjustmentDocumentExportGuard';
 import { expandAccountingExportCharges } from './accountingExportChargeExpansion';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { AccountingExportRepository } from '../repositories/accountingExportRepository';
@@ -259,12 +260,29 @@ export class AccountingExportValidation {
       }
     }
 
-    const invoices =
+    const invoiceRows =
       invoiceIds.size > 0
         ? await db.table<InvoiceProjection>('invoices')
             .select('invoice_id', 'client_id', 'tax_source', 'invoice_type')
             .whereIn('invoice_id', Array.from(invoiceIds))
         : [];
+    const adjustmentCreditNotes = await findAdjustmentCreditNotes(
+      knex, tenant, invoiceRows.filter(invoice => invoice.invoice_type === 'credit_note').map(invoice => invoice.invoice_id)
+    );
+    for (const invoiceId of adjustmentCreditNotes) {
+      const lineId = firstLineByInvoice.get(invoiceId);
+      if (lineId) {
+        await repo.addError({
+          batch_id: batchId,
+          line_id: lineId,
+          code: 'adjustment_credit_note_not_exportable',
+          message: 'AlgaPay adjustment credit notes are excluded from document export.',
+        });
+      }
+    }
+    // Keep blocked documents out of adapter tax checks as well as delivery.
+    lines = lines.filter(line => !line.document_id || !adjustmentCreditNotes.has(line.document_id));
+    const invoices = invoiceRows.filter(invoice => !adjustmentCreditNotes.has(invoice.invoice_id));
     const invoiceTaxSourceById = new Map(invoices.map((row) => [row.invoice_id, row.tax_source]));
     const clientIds = new Set<string>();
     if (isQuickBooks || isQuickBooksDesktop) {
@@ -654,7 +672,7 @@ export class AccountingExportValidation {
             batch_id: batchId,
             line_id: line.line_id,
             code: 'invalid_tax_mapping',
-            message: `Tax region ${charge.tax_region} is mapped to QuickBooks tax code "${mappedName}", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax Codes.`,
+            message: `Tax region ${charge.tax_region} is mapped to QuickBooks tax code "${mappedName}", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax codes.`,
             metadata: mergeErrorMetadata(line, {
               tax_region: charge.tax_region,
               external_entity_id: resolvedTaxMapping.external_entity_id,

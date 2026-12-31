@@ -114,7 +114,7 @@ const formatDetailValue = (value: unknown): string => {
 const formatDetailKey = (key: string) =>
   key
     .replace(/_/g, ' ')
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+    .replace(/^./, (char) => char.toUpperCase());
 
 const formatTimestamp = (timestamp?: string) => {
   if (!timestamp) {

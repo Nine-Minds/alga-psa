@@ -10,6 +10,7 @@ import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogC
 import { buildSamplePackage } from '@alga-psa/migration-sdk';
 import type { AmpPackageRows } from '@alga-psa/migration-spec';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { DB_SETUP_HOOK_TIMEOUT_MS } from '../../../test-utils/dbSetupHookTimeout';
 import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { MigrationStager } from '../../lib/migrations/MigrationStager';
 import { MigrationPlanner } from '../../lib/migrations/MigrationPlanner';
@@ -21,7 +22,7 @@ import {
 } from '../../lib/migrations/migrationPreflightService';
 import type { MigrationJobConfiguration } from '../../lib/migrations/types';
 
-const HOOK_TIMEOUT = 120_000;
+const HOOK_TIMEOUT = DB_SETUP_HOOK_TIMEOUT_MS;
 const NS = 'snipeit:s9-preview-test';
 const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 

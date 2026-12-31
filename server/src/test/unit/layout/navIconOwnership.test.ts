@@ -10,8 +10,8 @@ import { menuItems } from '../../../config/menuConfig';
 describe('nav icon ownership', () => {
   const navItem = (name: string) => menuItems.find((item) => item.name === name);
 
-  it('gives System Monitoring the screen-with-activity glyph', () => {
-    expect(navItem('System Monitoring')?.icon).toBe(SquareActivity);
+  it('gives System monitoring the screen-with-activity glyph', () => {
+    expect(navItem('System monitoring')?.icon).toBe(SquareActivity);
   });
 
   it('keeps the plain screen metaphor off Assets', () => {
@@ -21,7 +21,7 @@ describe('nav icon ownership', () => {
     expect((assets?.subItems ?? []).some((subItem) => subItem.icon === Monitor)).toBe(false);
   });
 
-  it('uses that same glyph on the dashboard System Monitoring card', () => {
+  it('uses that same glyph on the dashboard System monitoring card', () => {
     const dashboard = fs.readFileSync(
       path.resolve(__dirname, '../../../components/dashboard/DashboardContainer.tsx'),
       'utf8',

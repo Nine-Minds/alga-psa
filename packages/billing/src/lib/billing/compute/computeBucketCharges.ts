@@ -16,6 +16,7 @@ import { DEFAULT_UNIT_CODE, HOUR_UNIT_CODE, resolveUnitOfMeasure } from "@alga-p
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
 import { explicitNonTaxableFields } from "./explicitTaxExemption";
 import { DEFAULT_BILLING_CURRENCY } from "../../catalog/tenantDefaultCurrency";
+import { formatInvoiceQuantity } from "../../invoiceQuantity";
 
 /**
  * A persisted bucket_usage row, or its in-memory simulator equivalent.
@@ -178,10 +179,6 @@ function numberOrZero(value: number | string | null | undefined): number {
 function formatCents(cents: number, currencyCode: string): string {
   // LEVERAGE: pattern currency-minor-units — hard-coded /100 assumes a 2-digit currency; display/compute formatting should go through formatCurrencyFromMinorUnits (alga0002091 follow-up)
   return formatCurrencyWithSymbol(cents / 100, "en-US", currencyCode || DEFAULT_BILLING_CURRENCY);
-}
-
-function formatQuantity(quantity: number): string {
-  return Number.isInteger(quantity) ? String(quantity) : quantity.toFixed(2);
 }
 
 function toDateOnly(value: ISO8601String | Date | null | undefined): string | null {
@@ -521,17 +518,17 @@ export function computeBucketCharges(
         serviceName: portion.serviceName || config.service_name,
         chargeType: "bucket",
         inputs: [
-          { label: "Consumed", value: `${formatQuantity(used)} ${unit}` },
-          { label: "Included", value: `${formatQuantity(included)} ${unit}` },
-          { label: "Rollover", value: `${formatQuantity(rollover)} ${unit}` },
+          { label: "Consumed", value: `${formatInvoiceQuantity(used)} ${unit}` },
+          { label: "Included", value: `${formatInvoiceQuantity(included)} ${unit}` },
+          { label: "Rollover", value: `${formatInvoiceQuantity(rollover)} ${unit}` },
           {
             label: "Overage rate",
             value: formatCents(overageRate, contractCurrency),
           },
         ],
         steps: [
-          `${formatQuantity(used)} − (${formatQuantity(included)} + ${formatQuantity(rollover)}) = ${formatQuantity(overage)} ${unit} overage`,
-          `${formatQuantity(overage)} × ${formatCents(overageRate, contractCurrency)} = ${formatCents(portion.totalCents, contractCurrency)}`,
+          `${formatInvoiceQuantity(used)} − (${formatInvoiceQuantity(included)} + ${formatInvoiceQuantity(rollover)}) = ${formatInvoiceQuantity(overage)} ${unit} overage`,
+          `${formatInvoiceQuantity(overage)} × ${formatCents(overageRate, contractCurrency)} = ${formatCents(portion.totalCents, contractCurrency)}`,
         ],
         note:
           rollover > 0

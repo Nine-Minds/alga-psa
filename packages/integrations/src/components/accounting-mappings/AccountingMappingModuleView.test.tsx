@@ -88,9 +88,25 @@ describe('AccountingMappingModuleView external label rendering', () => {
     });
     render(<AccountingMappingModuleView module={buildModule({ algaEntityType: 'payment_term' })} context={context} />);
     expect(await screen.findByText('Old terms (Archived)')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Add Tax Code Mapping' }));
+    const addButton = screen.getByRole('button', { name: 'Add Tax Code Mapping' });
+    expect(addButton.querySelector('svg.lucide-plus')).toBeInTheDocument();
+    fireEvent.click(addButton);
     fireEvent.click(await screen.findByText('Select Alga Tax Region...'));
     expect(await screen.findByText('Other terms (Archived)')).toBeInTheDocument();
+  });
+
+  it('uses paymentTermsLabels for built-in system terms while keeping custom term names', async () => {
+    loadMock.mockResolvedValue({
+      mappings: [{ id: 'map-1', alga_entity_id: 'due_on_receipt', external_entity_id: '0' }],
+      algaEntities: [
+        { id: 'due_on_receipt', name: 'raw_english_fallback', active: true, rule: { kind: 'days', days: 0 } },
+        { id: 'custom-1', name: 'Custom 25', active: true, rule: { kind: 'days', days: 25 } },
+      ],
+      externalEntities: [{ id: '0', name: 'Due on receipt', rule: { kind: 'days', days: 0 } }],
+    });
+    render(<AccountingMappingModuleView module={buildModule({ algaEntityType: 'payment_term' })} context={context} />);
+    expect(await screen.findByText('Due on Receipt')).toBeInTheDocument();
+    expect(screen.queryByText('raw_english_fallback')).not.toBeInTheDocument();
   });
 
   it('explains conditional term export for matching days of the following and current month', async () => {
@@ -331,7 +347,7 @@ describe('AccountingMappingModuleView metadata handling on save', () => {
 
     const editItem = await screen.findByRole('menuitem', { name: /^Edit$/i });
     fireEvent.click(editItem);
-    return screen.findByRole('button', { name: /Save Mapping/i });
+    return screen.findByRole('button', { name: /Save mapping/i });
   }
 
   it('clears metadata when the JSON editor is emptied', async () => {

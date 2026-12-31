@@ -13,8 +13,6 @@
       "refresh": "Vernieuwen",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "save": "Opslaan",
-      "saving": "Opslaan...",
       "search": "Zoekopdracht",
       "select": "Selecteer",
       "update": "Bijwerken",
@@ -73,7 +71,7 @@
     }
   },
   "assetAlertsSection": {
-    "title": "Sectie Activawaarschuwingen",
+    "title": "Sectie activawaarschuwingen",
     "description": "Wrapper voor ondernemingswaarschuwingen voor activaspecifieke RMM-waarschuwingen en herstelacties"
   },
   "assetCommandPalette": {
@@ -85,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Aanwinst maken",
+        "label": "Nieuwe asset",
         "description": "Open snel toevoegen om een ​​nieuw activum te registreren"
       },
       "refreshData": {
@@ -117,8 +115,7 @@
     "description": "Container op het hoogste niveau van het assetdashboard die de assetweergave voor de klant rendert"
   },
   "assetDashboardClient": {
-    "title": "Asset Dashboard-client",
-    "description": "Hoofdpagina met activalijst met filters, tabel- en rasterweergaven, bulkacties en ladestromen",
+    "title": "Assetwerkruimte",
     "reflection": {
       "label": "Activadashboard"
     },
@@ -146,7 +143,7 @@
       "openActionsForAsset": "Openstaande acties voor item {{name}}",
       "viewDetails": "Bekijk details",
       "editAsset": "Item bewerken",
-      "createTicket": "Ticket aanmaken",
+      "createTicket": "Ticket toevoegen",
       "refreshData": "Gegevens vernieuwen",
       "fullAdd": "Volledig toevoegen"
     },
@@ -157,6 +154,7 @@
       "details": "Details",
       "status": "Status",
       "agent": "Medewerker",
+      "agentStatus": "Agentstatus",
       "client": "Klant",
       "location": "Locatie",
       "actions": "Acties",
@@ -204,15 +202,12 @@
     },
     "filters": {
       "searchPlaceholder": "Zoek op naam, tag, serienummer of bron-ID",
-      "reset": "Opnieuw instellen",
       "status": "Status",
       "type": "Type",
       "agent": "Tussenpersoon",
-      "columns": "Kolommen",
       "client": {
         "loading": "Klanten laden…",
-        "placeholder": "Klant",
-        "clear": "Cliëntfilter wissen"
+        "placeholder": "Klant"
       },
       "rmmManaged": {
         "managed": "RMM beheerd",
@@ -237,46 +232,15 @@
         "stale": "Niet gecontroleerd in de afgelopen 90 dagen"
       },
       "sourceIdPlaceholder": "Bron-ID",
-      "sourceIdLabel": "Filteren op bron-ID",
       "holderKind": {
         "any": "Elke houder"
       },
       "overdue": {
-        "any": "Elke vervaldatum",
         "overdue": "Achterstallig"
       },
       "acceptance": {
         "any": "Elke acceptatie"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Type: {{value}}",
-      "client": "Klant: {{value}}",
-      "agent": "Medewerker: {{value}}",
-      "sourceId": "Bron-ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Werkstation",
-      "server": "Server",
-      "network_device": "Netwerkapparaat",
-      "mobile_device": "Mobiel apparaat",
-      "printer": "Printer"
-    },
-    "columns": {
-      "select": "selecteren",
-      "name": "naam",
-      "asset_tag": "activatag",
-      "asset_type": "activatype",
-      "details": "details",
-      "status": "status",
-      "agent_status": "status van agent",
-      "client_name": "naam van de klant",
-      "location": "locatie",
-      "actions": "acties",
-      "import_source": "importbron",
-      "held_by": "In bezit van",
-      "due": "Vervalt"
     },
     "print": {
       "title": "Assets",
@@ -516,11 +480,9 @@
   "assetDetailHeader": {
     "title": "Koptekst itemdetails",
     "description": "Header chroom voor de itemdetailervaring, inclusief identiteit, badges en vernieuwingsacties",
-    "backToAssets": "Terug naar assets",
     "assetTag": "Itemtag: {{tag}}",
     "actions": {
-      "createTicket": "Ticket aanmaken",
-      "menu": "Acties",
+      "createTicket": "Ticket toevoegen",
       "refreshing": "Verfrissend...",
       "refreshData": "Gegevens vernieuwen",
       "rebootDevice": "Apparaat opnieuw opstarten",
@@ -693,8 +655,7 @@
     "actions": {
       "viewClient": "Klant bekijken",
       "manageClientLocations": "Beheer klantlocaties",
-      "saveChanges": "Wijzigingen opslaan",
-      "createVendor": "Leverancier aanmaken",
+      "createVendor": "Nieuwe leverancier",
       "clearHolder": "Houder wissen"
     },
     "alerts": {
@@ -702,7 +663,7 @@
     },
     "sections": {
       "basicInformation": "Basisinformatie",
-      "clientAndLocation": "Klant & Locatie",
+      "clientAndLocation": "Klant & locatie",
       "assetBasics": "Basisgegevens van de asset",
       "procurement": "Fabrikant en aankoop"
     },
@@ -720,7 +681,7 @@
       "managementIp": "Beheer-IP",
       "portCount": "Haventelling",
       "firmwareVersion": "Firmwareversie",
-      "powerDrawWatts": "Stroomverbruik (Watt)",
+      "powerDrawWatts": "Stroomverbruik (watt)",
       "supportsPoe": "Ondersteunt PoE",
       "primaryIp": "Primair IP-adres",
       "raidConfig": "RAID-configuratie",
@@ -768,7 +729,6 @@
       "selectContact": "Selecteer een contact",
       "noVendor": "Geen leverancier",
       "selectVendor": "Selecteer een leverancier",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Standaard van de klant",
       "loadingOwnCompany": "Uw bedrijf laden…"
     },
@@ -826,7 +786,7 @@
     }
   },
   "assetFormClient": {
-    "title": "Activaformulier Klant",
+    "title": "Activaformulier klant",
     "description": "Dynamische wrapper alleen voor klanten voor het activaformulier en de skeletervaring voor bewerken",
     "loadingTitle": "Asset bewerken"
   },
@@ -847,12 +807,12 @@
     },
     "securityStatuses": {
       "secure": "Zeker",
-      "missingPatches": "{{count}} Ontbrekende patches",
+      "missingPatches": "{{count}} ontbrekende patches",
       "critical": "Kritisch",
       "unknown": "Onbekend"
     },
     "openTickets": {
-      "active": "[{{count}} Actief]"
+      "active": "[{{count}} actief]"
     },
     "warrantyStatuses": {
       "expiresIn": "Verloopt over {{count}} dagen",
@@ -861,7 +821,7 @@
     }
   },
   "assetPatchStatusSection": {
-    "title": "Sectie Asset-patchstatus",
+    "title": "Sectie asset-patchstatus",
     "description": "Enterprise-patch en antivirusstatuswrapper weergegeven in de assetdetailervaring",
     "heading": "Patchstatus",
     "compliance": {
@@ -935,7 +895,6 @@
       "addTitle": "Koppeling voor toegang op afstand toevoegen",
       "editTitle": "Koppeling voor toegang op afstand bewerken",
       "cancel": "Annuleren",
-      "save": "Opslaan",
       "label": "Knoptekst",
       "template": "URL-sjabloon",
       "ninjaExample": "Voorbeeld van het NinjaOne-apparaatdashboard: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Vervang app in de host door uw NinjaOne-regio: app, eu, ca, oc of us2.",
@@ -978,7 +937,7 @@
       "assets": "Assets laden..."
     },
     "actions": {
-      "addAsset": "Voeg item toe",
+      "addAsset": "Asset toevoegen",
       "showLess": "Laat minder zien",
       "moreAssets_one": "Nog {{count}} item",
       "moreAssets_other": "Nog {{count}} items",
@@ -1037,13 +996,6 @@
       "type": "Type",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Werkstation",
-      "server": "Server",
-      "network_device": "Netwerkapparaat",
-      "mobile_device": "Mobiel apparaat",
-      "printer": "Printer"
-    },
     "relationshipTypes": {
       "affected": "Aangetast",
       "related": "Verwant"
@@ -1058,7 +1010,7 @@
     },
     "defaultTitle": "Probleem met {{name}}",
     "actions": {
-      "open": "Ticket aanmaken",
+      "open": "Ticket toevoegen",
       "create": "Ticket aanmaken",
       "creating": "Aanmaken..."
     },
@@ -1110,7 +1062,7 @@
     "title": "Snel item toevoegen",
     "description": "Creëer snel een activastroom met essentiële velden voor het toevoegen van een nieuw activarecord",
     "actions": {
-      "addAsset": "Voeg item toe",
+      "addAsset": "Nieuwe asset",
       "creating": "Aanmaken...",
       "createAsset": "Asset maken"
     },
@@ -1175,7 +1127,6 @@
       "modelName": "bijv. ThinkPad T14",
       "noVendor": "Geen leverancier",
       "selectVendor": "Selecteer leverancier",
-      "purchaseCost": "0,00",
       "orderNumber": "Voer ordernummer in"
     },
     "sections": {
@@ -1269,9 +1220,9 @@
     "values": {
       "unknownCpu": "Onbekende CPU",
       "unknown": "Onbekend",
-      "unifiedMemory": "{{size}}GB Uniform geheugen",
+      "unifiedMemory": "{{size}}GB uniform geheugen",
       "memoryUsed": "({{size}}GB gebruikt)",
-      "freeStorage": "{{size}} GB Gratis",
+      "freeStorage": "{{size}} GB gratis",
       "totalStorage": "{{size}} GB"
     },
     "empty": "Geen hardwaregegevens beschikbaar",
@@ -1282,7 +1233,7 @@
     "syncedAt": "Laatst gesynchroniseerd vanuit Hudu: {{value}}"
   },
   "rmmVitalsPanel": {
-    "title": "RMM Vitals & Connectiviteit",
+    "title": "RMM vitals & connectiviteit",
     "description": "RMM vitals-paneel voor details over hartslag, monitoring en eindpuntstatus",
     "actions": {
       "refresh": "Vernieuwen"
@@ -1298,7 +1249,8 @@
       "taniumCriticality": "Tanium-kritikaliteit"
     },
     "values": {
-      "never": "Nooit"
+      "never": "Nooit",
+      "unknown": "Onbekend"
     },
     "empty": {
       "title": "RMM-vitaliteit",
@@ -1326,7 +1278,7 @@
     "patchStatus": {
       "critical": "Kritisch",
       "atRisk": "In gevaar",
-      "missingPatches": "- {{count}} Kritieke OS-patches ontbreken.",
+      "missingPatches": "- {{count}} kritieke OS-patches ontbreken.",
       "upToDate": "✔ Up-to-date"
     },
     "firewall": {
@@ -1393,7 +1345,6 @@
       "description": "Optionele beschrijving...",
       "maintenanceType": "Selecteer onderhoudstype",
       "frequency": "Selecteer frequentie",
-      "interval": "1",
       "nextMaintenanceDate": "Datum selecteren"
     },
     "frequencyOptions": {
@@ -1427,17 +1378,21 @@
   },
   "maintenanceSchedulesTab": {
     "title": "Onderhoudsschema's",
-    "description": "Tabblad Onderhoudsschemabeheer voor geplande service en terugkerende werkzaamheden",
+    "description": "Tabblad onderhoudsschemabeheer voor geplande service en terugkerende werkzaamheden",
     "summary": {
       "complianceRate": "Nalevingspercentage",
       "nextMaintenance": "Volgende onderhoud",
       "noneScheduled": "Geen gepland"
     },
     "actions": {
-      "scheduleMaintenance": "Plan onderhoud"
+      "scheduleMaintenance": "Plan onderhoud",
+      "pause": "Onderhoudsplan pauzeren",
+      "reactivate": "Onderhoudsplan opnieuw activeren"
     },
     "errors": {
-      "deleteFailed": "Kan onderhoudsschema niet verwijderen"
+      "deleteFailed": "Kan onderhoudsschema niet verwijderen",
+      "noOpenOccurrence": "Geen open onderhoudsmoment gevonden voor dit schema",
+      "completeFailed": "Kan het onderhoud niet voltooien"
     },
     "table": {
       "scheduleName": "Schemanaam",
@@ -1536,7 +1491,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Onderhoudscontrolecentrum",
-    "description": "De volgende vervaldatum wordt berekend vanaf de werkelijke voltooiingsdatum.",
     "assetsLink": "Assets",
     "notRecorded": "Niet vastgelegd",
     "system": "Systeem",
@@ -1573,6 +1527,11 @@
       "dueToday": "vandaag gepland",
       "inDays": "over {{count}} d"
     },
+    "statuses": {
+      "completed": "Voltooid",
+      "skipped": "Overgeslagen",
+      "cancelled": "Geannuleerd"
+    },
     "actions": {
       "cancel": "Annuleren",
       "refresh": "Vernieuwen",
@@ -1580,7 +1539,7 @@
       "skip": "Overslaan",
       "skipTooltip": "Overslaan met een verplichte reden — het plan gaat door naar het volgende onderhoudsmoment",
       "complete": "Onderhoud voltooien",
-      "createTicket": "Ticket aanmaken",
+      "createTicket": "Ticket toevoegen",
       "openTicket": "Ticket openen ↗",
       "pausePlan": "Plan pauzeren"
     },
@@ -1615,14 +1574,13 @@
       "allStatuses": "Alle statussen",
       "completed": "Voltooid",
       "skipped": "Overgeslagen",
-      "button": "Filters",
-      "allClients": "Alle klanten",
       "allAssetTypes": "Alle assettypen",
       "allPlanTypes": "Alle plantypen",
       "due": "Onderhoudsdatum",
-      "clearAll": "Alles wissen",
-      "done": "Klaar",
-      "clientChip": "Klant"
+      "clientChip": "Klant",
+      "status": "Status",
+      "assetType": "Assettype",
+      "planType": "Plantype"
     },
     "viewMode": {
       "list": "Lijst",
@@ -1718,7 +1676,13 @@
     "errors": {
       "performedDateRequired": "Een uitvoeringsdatum is vereist.",
       "completeFailed": "Onderhoud kan niet worden voltooid."
-    }
+    },
+    "nextDue": "Vanaf deze voltooiingsdatum verschuift de volgende onderhoudsdatum naar {{date}}.",
+    "nextDueUnavailable": "De volgende onderhoudsdatum kan niet vanaf deze voltooiingsdatum worden berekend.",
+    "complete": "Voltooien",
+    "performedDate": "Uitvoeringsdatum",
+    "checklist": "Controlelijst",
+    "notes": "Notities"
   },
   "relatedAssetsTab": {
     "title": "Gerelateerde assets ({{count}})",
@@ -1778,7 +1742,7 @@
     "title": "Servicegeschiedenis",
     "description": "Tabblad Servicegeschiedenis met een overzicht van de onderhouds- en ticketactiviteiten voor het asset",
     "actions": {
-      "createTicket": "Ticket aanmaken"
+      "createTicket": "Ticket toevoegen"
     },
     "table": {
       "ticketId": "Ticket-ID",
@@ -1827,8 +1791,6 @@
     "dialog": {
       "addTitle": "Software toevoegen",
       "editTitle": "Software bewerken",
-      "cancel": "Annuleren",
-      "save": "Opslaan",
       "clear": "Wissen",
       "clearHint": "Een leeg veld wist de opgeslagen waarde voor dit apparaat.",
       "installDatePlaceholder": "Selecteer een datum",
@@ -1872,7 +1834,30 @@
     },
     "activeAlerts": "Actieve waarschuwingen",
     "acknowledge": "Bevestigen",
-    "createTicket": "Ticket aanmaken"
+    "createTicket": "Ticket aanmaken",
+    "loading": "Waarschuwingen laden...",
+    "empty": "Geen actieve waarschuwingen",
+    "acknowledged": "Bevestigd",
+    "ticketCreated": "Ticket aangemaakt",
+    "severities": {
+      "critical": "Kritiek",
+      "major": "Ernstig",
+      "moderate": "Gemiddeld",
+      "minor": "Laag",
+      "none": "Geen"
+    },
+    "activityTypes": {
+      "condition": "Conditiemelding",
+      "deviceOffline": "Apparaat offline",
+      "monitor": "Bewakingsmelding",
+      "dattoAlert": "Datto-melding",
+      "tacticalRmmAlert": "Tactical RMM-melding",
+      "levelAlert": "Melding van Level.io",
+      "endpointOffline": "Endpoint is offline",
+      "rebootRequired": "Herstart vereist",
+      "missingCriticalUpdates": "Ontbrekende kritieke updates",
+      "criticalVulnerabilities": "Kritieke kwetsbaarheden"
+    }
   },
   "actions": {
     "print": "Afdrukken",
@@ -1972,7 +1957,8 @@
     "owner": "Eigenaar",
     "ownerMsp": "MSP",
     "physicalLocation": "Fysieke locatie",
-    "inCustody": "In bewaring"
+    "inCustody": "In bewaring",
+    "diskFree": "{{free}} GB vrij van {{total}} GB"
   },
   "assetTimeline": {
     "title": "Tijdlijn",
@@ -2218,7 +2204,7 @@
       "kind": "Levenscyclus"
     },
     "actions": {
-      "add": "Status toevoegen",
+      "add": "Nieuwe status",
       "rename": "Naam wijzigen",
       "archive": "Archiveren",
       "openMenu": "Menu openen",
@@ -2323,7 +2309,6 @@
     },
     "actions": {
       "cancel": "Annuleren",
-      "saving": "Opslaan...",
       "move": "Verplaatsen",
       "handOff": "Overdragen",
       "ship": "Verzenden naar leverancier",
@@ -2363,8 +2348,7 @@
       "collectedBy": "Opgehaald door (optioneel)"
     },
     "edit": {
-      "title": "Bewaringsgegevens bewerken",
-      "submit": "Opslaan"
+      "title": "Bewaringsgegevens bewerken"
     },
     "open": {
       "title": "In bewaring nemen",
@@ -2428,7 +2412,8 @@
         "allLocations": "Alle locaties",
         "holder": "Houder",
         "allPurposes": "Alle doelen",
-        "mine": "Van mij"
+        "mine": "Van mij",
+        "anyHolder": "Elke houder"
       },
       "empty": "Er is geen apparatuur in bewaring voor deze weergave."
     },
@@ -2583,7 +2568,7 @@
       "empty": "Geen assets in deze weergave.",
       "markPresent": "Als aanwezig markeren",
       "undoMark": "Ongedaan maken",
-      "createTicket": "Ticket aanmaken",
+      "createTicket": "Ticket toevoegen",
       "ticketTitle": "Ontbreekt bij controle op locatie: {{asset}}",
       "ticketDescription": "Niet gevonden tijdens de controle op locatie die op {{date}} is gestart."
     },
@@ -2609,8 +2594,7 @@
   },
   "fullIntake": {
     "title": "Asset toevoegen",
-    "description": "Kies een tenantnummer of behoud een bestaand afgedrukt label.",
-    "back": "Terug naar assets"
+    "description": "Kies een tenantnummer of behoud een bestaand afgedrukt label."
   },
   "labelFirstIntake": {
     "start": "Inname met vooraf gedrukt label",
@@ -2677,8 +2661,6 @@
       "title": "Verwachte terugname bewerken",
       "dateLabel": "Verwachte terugnamedatum",
       "heldBy": "In bezit van:",
-      "submit": "Opslaan",
-      "submitting": "Opslaan...",
       "success": "Verwachte terugnamedatum bijgewerkt",
       "errors": {
         "dateRequired": "Kies een verwachte terugnamedatum.",
@@ -2794,7 +2776,6 @@
       "notePlaceholder": "Hoe heeft de houder geaccepteerd? Bijvoorbeeld mondeling ter plaatse.",
       "noteRequired": "Voer een notitie in over hoe de houder heeft geaccepteerd.",
       "markAcceptedSubmit": "Markeren als geaccepteerd",
-      "markAcceptedSubmitting": "Opslaan...",
       "markAcceptedSuccess": "Uitgifte gemarkeerd als geaccepteerd",
       "markAcceptedFailed": "De uitgifte kon niet als geaccepteerd worden gemarkeerd."
     }
@@ -2830,7 +2811,6 @@
     "sheet": {
       "title": "Uitrusting in gebruik — {{name}}",
       "fallbackTitle": "Uitrusting in gebruik",
-      "back": "Terug",
       "previewCaption": "Afdrukbaar overzicht van uitrusting in gebruik",
       "direct": "Rechtstreeks",
       "holderKinds": {
@@ -2880,7 +2860,6 @@
     "title": "Licenties",
     "mspInternal": "MSP-intern",
     "loading": "Licentie laden...",
-    "backToList": "Alle licenties",
     "search": "Licenties zoeken",
     "empty": "Geen licenties gevonden.",
     "noExpiry": "Geen vervaldatum",
@@ -2902,7 +2881,7 @@
       "expiringSoon": "Verloopt binnenkort"
     },
     "actions": {
-      "create": "Licentie maken",
+      "create": "Nieuwe licentie",
       "edit": "Bewerken",
       "delete": "Verwijderen",
       "cancel": "Annuleren",
@@ -2929,8 +2908,6 @@
       "createTitle": "Licentie maken",
       "editTitle": "Licentie bewerken",
       "create": "Licentie maken",
-      "save": "Wijzigingen opslaan",
-      "saving": "Opslaan...",
       "name": "Licentienaam",
       "client": "Klant",
       "clientPlaceholder": "MSP-intern (geen klant)",
@@ -3112,7 +3089,6 @@
   },
   "checkoutLedger": {
     "title": "Uitgiften",
-    "description": "Alle uitgiften van assets, licenties en voorraad: wie wat heeft, wanneer het terug moet en of het is geaccepteerd.",
     "filters": {
       "itemKind": "Artikelsoort",
       "holderKind": "Ontvangersoort",
@@ -3121,10 +3097,8 @@
       "acceptance": "Acceptatie",
       "from": "Uitgegeven vanaf",
       "to": "Uitgegeven tot",
-      "clear": "Filters wissen",
       "allItemKinds": "Alle artikelsoorten",
       "allHolderKinds": "Alle ontvangersoorten",
-      "allClients": "Alle klanten",
       "allStatuses": "Alle statussen",
       "allAcceptance": "Alle acceptatiestatussen"
     },

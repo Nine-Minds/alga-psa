@@ -5,6 +5,7 @@ import type { TemplateEvaluationResult } from './evaluator';
 import { renderEvaluatedTemplateAst } from './react-renderer';
 import { localizeTemplateAstForLocale } from './i18nLabels';
 import { tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
 import {
   DOCUMENT_PRINT_GEOMETRY_CSS,
   resolveCustomPageCssFromAst,
@@ -14,6 +15,7 @@ import {
 import { buildPreviewSheetCss, wrapInPreviewSheet } from './previewSheet';
 import { PDF_FONT_FACE_CSS } from '../pdf-fonts';
 import { StorageProviderFactory, FileStoreModel } from '@alga-psa/storage';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import type { FileStore } from '@alga-psa/storage';
 
 const escapeHtml = (value: string): string =>
@@ -76,9 +78,27 @@ export interface TemplateHtmlDocumentOptions {
  */
 export const MAX_INLINED_IMAGE_BYTES = 5 * 1024 * 1024;
 
-const DOC_VIEW_ID_RE = /\/api\/documents\/view\/([a-f0-9-]+)/gi;
-// Matches the URL plus an optional query string such as `?t=...`.
-const DOC_VIEW_URL_RE = /\/api\/documents\/view\/([a-f0-9-]+)(\?[^"'\s)]*)?/gi;
+// A document view URL: `/api/documents/view/{id}`, with an optional query string such as `?t=...`
+// and, when someone pasted the full address, a scheme and host in front.
+const DOC_VIEW_URL = String.raw`(?:(?:https?:)?\/\/([^\/?#"'\s()<>]+))?\/api\/documents\/view\/([a-f0-9-]+)(?:\?[^"'\s)]*)?`;
+const DOC_VIEW_URL_RE = new RegExp(DOC_VIEW_URL, 'gi');
+
+/** Hosts this app is served from. Only the host counts: a proxy may change the scheme. */
+function ownHosts(): Set<string> {
+  const hosts = new Set<string>();
+  for (const base of [process.env.NEXTAUTH_URL, process.env.APP_URL]) {
+    try {
+      if (base) hosts.add(new URL(base).host.toLowerCase());
+    } catch {
+      // A malformed setting names no host.
+    }
+  }
+  return hosts;
+}
+
+/** A document URL on another host names that host's file, never one of ours. */
+const isOwnDocumentHost = (host: string | undefined, own: Set<string>): boolean =>
+  !host || own.has(host.toLowerCase());
 
 export interface InlineDocumentImagesOptions {
   knex: Knex | Knex.Transaction;
@@ -101,9 +121,10 @@ export interface InlineDocumentImagesOptions {
 
 /**
  * Find every `/api/documents/view/{fileId}` occurrence in `text` (HTML or any
- * serialized value), read the file directly from storage, and replace the URL
- * with a `data:` URI. Only `image/*` files up to MAX_INLINED_IMAGE_BYTES are
- * inlined; anything else, and any file that cannot be resolved, stays a URL.
+ * serialized value), relative or on this app's own host, read the file directly
+ * from storage, and replace the whole URL with a `data:` URI. Only `image/*`
+ * files up to MAX_INLINED_IMAGE_BYTES are inlined; anything else, and any file
+ * that cannot be resolved, stays a URL and the reason is logged.
  */
 export async function inlineDocumentImageUrls(
   text: string,
@@ -112,9 +133,10 @@ export async function inlineDocumentImageUrls(
   const { knex, tenant } = options;
 
   // Collect unique file IDs referenced in the text.
+  const own = ownHosts();
   const fileIds = new Set<string>();
-  for (const match of text.matchAll(DOC_VIEW_ID_RE)) {
-    fileIds.add(match[1]);
+  for (const [, host, fileId] of text.matchAll(DOC_VIEW_URL_RE)) {
+    if (isOwnDocumentHost(host, own)) fileIds.add(fileId);
   }
 
   if (fileIds.size === 0) return text;
@@ -122,8 +144,9 @@ export async function inlineDocumentImageUrls(
   let provider: Awaited<ReturnType<typeof StorageProviderFactory.createProvider>>;
   try {
     provider = await StorageProviderFactory.createProvider();
-  } catch {
+  } catch (error) {
     // No storage available: nothing can be inlined, so every URL stays as is.
+    logger.warn('[inlineDocumentImageUrls] Storage is not available; no image embedded', { error });
     return text;
   }
 
@@ -133,11 +156,15 @@ export async function inlineDocumentImageUrls(
   await Promise.all(
     Array.from(fileIds).map(async (fileId) => {
       try {
-        const dataUrl = await readDocumentImageDataUrl(provider, knex, tenant, fileId);
-        if (dataUrl) replacements.set(fileId, dataUrl);
-      } catch {
-        // Skip files that can't be resolved — the image will remain a URL
-        // and render as a broken image, which is the existing behaviour.
+        const image = await readDocumentImage(provider, knex, tenant, fileId);
+        if ('dataUrl' in image) {
+          replacements.set(fileId, image.dataUrl);
+        } else {
+          logger.warn('[inlineDocumentImageUrls] Document image not embedded', { fileId, reason: image.reason });
+        }
+      } catch (error) {
+        // The image stays a URL: a screen may still load it, the PDF step leaves it out.
+        logger.warn('[inlineDocumentImageUrls] Document image could not be read', { fileId, error });
       }
     }),
   );
@@ -147,7 +174,8 @@ export async function inlineDocumentImageUrls(
   // Replace all occurrences (including query-string variants like `?t=...`).
   return text.replace(
     DOC_VIEW_URL_RE,
-    (fullMatch, id: string) => replacements.get(id) ?? fullMatch,
+    (fullMatch, host: string | undefined, id: string) =>
+      (isOwnDocumentHost(host, own) ? replacements.get(id) : undefined) ?? fullMatch,
   );
 }
 
@@ -171,20 +199,26 @@ export const inlinePreviewDocumentImages = async (html: string): Promise<string>
 };
 
 // A value that is, in its entirety, a document view URL (optionally `?t=...`).
-const WHOLE_DOC_VIEW_URL_RE = /^\/api\/documents\/view\/[a-f0-9-]+(\?[^"'\s)]*)?$/i;
+const WHOLE_DOC_VIEW_URL_RE = new RegExp(`^${DOC_VIEW_URL}$`, 'i');
+
+/** The file id when the whole value is a document view URL of this app, else null. */
+function ownDocumentFileId(value: unknown): string | null {
+  const match = typeof value === 'string' ? WHOLE_DOC_VIEW_URL_RE.exec(value) : null;
+  return match && isOwnDocumentHost(match[1], ownHosts()) ? match[2] : null;
+}
 
 type StorageProvider = Awaited<ReturnType<typeof StorageProviderFactory.createProvider>>;
 
 /**
- * Reads one stored file as a `data:image/...` URI. Returns null when the file is not inlinable
+ * Reads one stored file as a `data:image/...` URI. Returns the reason when the file is not inlinable
  * (missing, deleted, another tenant's, not an image, too large); storage and database errors throw.
  */
-async function readDocumentImageDataUrl(
+async function readDocumentImage(
   provider: StorageProvider,
   knex: Knex | Knex.Transaction,
   tenant: string | undefined,
   fileId: string,
-): Promise<string | null> {
+): Promise<{ dataUrl: string } | { reason: string }> {
   // LEVERAGE: friction file-store-ambient-tenant — FileStoreModel.findById scopes by ambient
   // tenant context (AsyncLocalStorage), not by the connection/caller's tenant, so untrusted-viewer
   // paths must bypass it and query tenantDb(knex, tenant) directly. A tenant-explicit variant belongs in the model.
@@ -194,21 +228,21 @@ async function readDocumentImageDataUrl(
         .where({ file_id: fileId, is_deleted: false })
         .first()
     : await FileStoreModel.findById(knex, fileId);
-  if (!file?.storage_path) return null;
-  if (tenant && file.tenant !== tenant) return null;
+  if (!file?.storage_path || isProductArtifact(file)) return { reason: 'file not found' };
+  if (tenant && file.tenant !== tenant) return { reason: 'file not found' };
 
   const mime = (file.mime_type || '').toLowerCase();
-  if (!mime.startsWith('image/')) return null;
-  if (Number(file.file_size) > MAX_INLINED_IMAGE_BYTES) return null;
+  if (!mime.startsWith('image/')) return { reason: `not an image (${mime || 'no type'})` };
+  if (Number(file.file_size) > MAX_INLINED_IMAGE_BYTES) return { reason: `larger than ${MAX_INLINED_IMAGE_BYTES} bytes` };
 
   const buffer = await provider.download(file.storage_path);
   // file_size is metadata; re-check the bytes actually read.
-  if (buffer.length > MAX_INLINED_IMAGE_BYTES) return null;
-  return `data:${mime};base64,${buffer.toString('base64')}`;
+  if (buffer.length > MAX_INLINED_IMAGE_BYTES) return { reason: `larger than ${MAX_INLINED_IMAGE_BYTES} bytes` };
+  return { dataUrl: `data:${mime};base64,${buffer.toString('base64')}` };
 }
 
 /**
- * Resolves a value that is entirely a `/api/documents/view/{id}` URL to a `data:` URI for `tenant`.
+ * Resolves a value that is entirely this app's `/api/documents/view/{id}` URL to a `data:` URI for `tenant`.
  * Returns null when the file is legitimately not inlinable (missing, another tenant's, not an image,
  * too large) and throws when storage or the database fails, so callers can tell an outage apart
  * from a missing file.
@@ -217,16 +251,17 @@ export async function resolveDocumentImageDataUrl(
   url: string,
   options: { knex: Knex | Knex.Transaction; tenant: string },
 ): Promise<string | null> {
-  if (!WHOLE_DOC_VIEW_URL_RE.test(url)) {
+  const fileId = ownDocumentFileId(url);
+  if (!fileId) {
     throw new Error(`Not a document view URL: ${url}`);
   }
-  const fileId = /\/api\/documents\/view\/([a-f0-9-]+)/i.exec(url)![1];
   const provider = await StorageProviderFactory.createProvider();
-  return readDocumentImageDataUrl(provider, options.knex, options.tenant, fileId);
+  const image = await readDocumentImage(provider, options.knex, options.tenant, fileId);
+  return 'dataUrl' in image ? image.dataUrl : null;
 }
 
 /**
- * Inline a single image URL field. Only a value that is *entirely* a
+ * Inline a single image URL field. Only a value that is *entirely* this app's
  * `/api/documents/view/{id}` URL is touched; anything else is returned as is.
  *
  * Use this (not inlineDocumentImageUrls) for data a viewer can influence:
@@ -237,7 +272,7 @@ export async function inlineDocumentImageUrl<T>(
   url: T,
   options: InlineDocumentImagesOptions,
 ): Promise<T | string | null> {
-  if (typeof url !== 'string' || !WHOLE_DOC_VIEW_URL_RE.test(url)) return url;
+  if (typeof url !== 'string' || !ownDocumentFileId(url)) return url;
   let inlined: string = url;
   try {
     inlined = await inlineDocumentImageUrls(url, options);
@@ -268,7 +303,7 @@ export async function inlineTemplateImageSources<T>(
     }
     if (copy.type === 'image') {
       const src = copy.src as { type?: string; value?: unknown } | undefined;
-      if (src && src.type === 'literal' && typeof src.value === 'string' && WHOLE_DOC_VIEW_URL_RE.test(src.value)) {
+      if (src && src.type === 'literal' && ownDocumentFileId(src.value)) {
         const literal = { ...src };
         copy.src = literal;
         pending.push(async () => {

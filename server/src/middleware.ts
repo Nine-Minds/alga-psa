@@ -184,6 +184,7 @@ const apiKeySkipPaths = [
   '/api/teams/message-extension/',
   '/api/teams/webhooks/',  // Microsoft Graph change notifications; authenticated via clientState secret in the route
   '/api/telephony/webhooks/',  // Microsoft Graph callRecords notifications; authenticated via clientState secret in the route
+  '/api/telephony/zoom-phone/',  // Zoom verifies the signed timestamp and raw body in the route
   '/api/telephony/3cx/',  // 3CX CRM template calls; authenticated via per-tenant Bearer ApiKey verified in the route
   '/api/telephony/yeastar/',  // Yeastar Webhook Event Push; authenticated via the X-Signature HMAC verified in the route
   '/api/teams/package/download',
@@ -210,6 +211,10 @@ const apiKeySkipPaths = [
   '/api/integrations/qbo/callback',
   // Entra integration API routes use session auth via requireEntraAccess
   '/api/integrations/entra/',
+  // Marketplace integration & billing issue queue API routes use session auth via
+  // requireMarketplaceIntegrationAccess / requireMarketplaceBillingAccess
+  '/api/integrations/marketplace/',
+  '/api/billing/marketplace/',
   // AI chat endpoints are session-authenticated (MSP UI)
   '/api/chat/',
   // Smart ticket search stream (MSP Tickets page): session-authenticated in-route
@@ -284,6 +289,10 @@ const exactApiKeySkipPaths = [
   // so `/api/webhooks/dattoevil` and deeper routes stay behind the API-key gate.
   '/api/webhooks/datto',
   '/api/webhooks/datto/',
+  // Salesbuildr webhook: single POST route that authenticates the tenant +
+  // X-Alga-Webhook-Secret in the route handler (no x-api-key). Exact match only.
+  '/api/webhooks/salesbuildr',
+  '/api/webhooks/salesbuildr/',
   // The capability probes, generated from the capability registry (one per
   // CAPABILITY_KEYS entry): a read-only GET that authenticates the session
   // in-route (tenant from the session, never the request). Exact match only, so
@@ -307,6 +316,8 @@ const exactApiKeySkipPaths = [
 
 export function shouldSkipApiKeyAuth(pathname: string): boolean {
   return pathname === '/api/ticket-comment-attachments/download' ||
+    // The audio handler checks the MSP session and interaction/document access.
+    /^\/api\/telephony\/call-recordings\/[^/]+$/.test(pathname) ||
     // Public quote PDF: authorized by the path token, resolved in the route handler.
     isPublicQuotePdfPath(pathname) ||
     // Public quote decision (POST): the token is re-verified inside the decision transaction.
@@ -331,6 +342,11 @@ export function shouldSkipApiKeyAuth(pathname: string): boolean {
         // Original-email view for MSP and client-portal readers; the route
         // authenticates the session and reuses the ticket read authorization.
         pathname.endsWith('/email-html'))) ||
+    // Named conversation file downloads: the handler authenticates the session, runs
+    // capabilityRouteGuard and the conversation's audience check. Single-segment ids only.
+    /^\/api\/conversation-files\/[^/]+$/.test(pathname) ||
+    // The close-warning handler checks the session, capability and ticket audience.
+    /^\/api\/tickets\/[^/]+\/open-email-conversations$/.test(pathname) ||
     (pathname.startsWith('/api/documents/') &&
       (pathname.endsWith('/thumbnail') || pathname.endsWith('/preview') ||
         pathname.endsWith('/download') || pathname.endsWith('/content'))) ||

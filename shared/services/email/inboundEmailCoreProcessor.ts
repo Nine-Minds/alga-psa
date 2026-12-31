@@ -44,7 +44,12 @@ import {
   readStagedSourceMime,
 } from './inboundEmailSourceStager';
 import { processInboundEmailInApp } from './processInboundEmailInApp';
+import { QUARANTINE_REASONS } from './inboundQuarantineConstants';
+import { nextTicketWaitMs } from './ownerReplyTicketWait';
 import { resolveInboundAuthTrust } from './inboundAuthTrust';
+import { withContactDkimEvidence } from '../../lib/email/contactDkimEvidence';
+import { readMailboxOriginEvidence } from '../../lib/email/mailboxOrigin';
+import { normalizeTrustedAuthservIds } from '../../lib/email/trustedAuthservIds';
 import { InboundEmailOutboxEventPublisher } from '../../workflow/adapters/inboundEmailOutboxEventPublisher';
 import { buildArtifactKey } from './inboundEmailIdentity';
 import { extractEmbeddedImageAttachments } from './inboundEmailArtifactHelpers';
@@ -66,6 +71,24 @@ export interface ProcessInboundInboxParams {
 }
 
 const TERMINAL_STATUSES = new Set(['succeeded', 'skipped', 'terminal_failed']);
+
+/** The mailbox's configured trusted authserv-ids; any failure trusts nothing (fail closed). */
+async function loadImapTrustedAuthservIds(db: Knex, tenant: string, providerId: string): Promise<string[]> {
+  try {
+    const row = await tenantDb(db, tenant)
+      .table('imap_email_provider_config')
+      .where({ email_provider_id: providerId })
+      .first('trusted_authserv_ids');
+    return normalizeTrustedAuthservIds(row?.trusted_authserv_ids);
+  } catch (error) {
+    console.warn('[InboundEmailCoreProcessor] failed to load IMAP trusted authserv-ids; trusting none', {
+      tenant,
+      providerId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return [];
+  }
+}
 
 export async function processInboundInbox(
   params: ProcessInboundInboxParams
@@ -181,13 +204,23 @@ export async function processInboundInbox(
       objectKey: inbox.source_object_key,
       expectedSha256: inbox.source_sha256,
     });
+    const imapTrustedAuthservIds = inbox.provider_type === 'imap'
+      ? await loadImapTrustedAuthservIds(db, inbox.tenant, inbox.provider_id)
+      : [];
     parsed = await parseStagedMimeIntoEmailDetails({
       tenant: inbox.tenant,
       providerId: inbox.provider_id,
       providerType: inbox.provider_type,
       rawMime,
       fallbackProviderMessageId: inbox.provider_message_id,
+      imapTrustedAuthservIds,
+      mailboxOrigin: readMailboxOriginEvidence(inbox.envelope?.mailboxOrigin),
     });
+    if (inbox.provider_type === 'imap') {
+      // Contact-only DKIM fallback over the raw bytes (never feeds internal attribution);
+      // DNS-bound, so it runs here in the prepare phase, outside the commit transaction.
+      parsed = { ...parsed, emailData: await withContactDkimEvidence(parsed.emailData, rawMime) };
+    }
     // ARC seal verification does DNS lookups, so it runs here with the raw bytes
     // and outside the commit transaction. It is a no-op unless the inbox opted in.
     inboundAuthTrust = await resolveInboundAuthTrust({
@@ -272,6 +305,9 @@ export async function processInboundInbox(
   if (commitResult.terminalReplay === true) {
     return storedOutcomeDisposition(commitResult.inbox);
   }
+  if (commitResult.kind === 'waiting') {
+    return { disposition: 'defer', untilIso: commitResult.untilIso, reason: 'waiting_for_ticket' };
+  }
   // Recorded only after the durable transaction committed, so a rollback can
   // never over-count. Terminal replays were already counted on first commit.
   // LEVERAGE: pattern inbound-message-outcome-metric — same shape in unifiedInboundEmailQueueJobProcessor.ts
@@ -285,8 +321,8 @@ export async function processInboundInbox(
           : commitResult.kind,
     reason: commitResult.kind === 'retryable' ? 'error' : commitResult.reason,
   });
-  if (commitResult.kind === 'skipped') {
-    return { disposition: 'ack', outcome: 'skipped', reason: commitResult.reason };
+  if (commitResult.kind === 'skipped' || commitResult.kind === 'quarantined' || commitResult.kind === 'conversation_accepted') {
+    return { disposition: 'ack', outcome: commitResult.kind, reason: commitResult.reason };
   }
   if (commitResult.kind === 'retryable') {
     return { disposition: 'retry', error: commitResult.error ?? 'retryable_failure' };
@@ -300,16 +336,22 @@ export async function processInboundInbox(
 }
 
 interface CommitResult {
-  kind: 'created' | 'replied' | 'reconciled' | 'skipped' | 'retryable';
+  kind: 'created' | 'replied' | 'reconciled' | 'skipped' | 'quarantined' | 'conversation_accepted' | 'retryable';
   ticketId?: string;
   commentId?: string;
   reason?: string;
   error?: string;
 }
 
+/** A mailbox owner's reply was put aside because its ticket may still be on its way. */
+interface WaitingResult {
+  kind: 'waiting';
+  untilIso: string;
+}
+
 type CoreCommitResult =
   | { terminalReplay: true; inbox: InboundEmailInboxRecord }
-  | { terminalReplay: false; kind: CommitResult['kind']; ticketId?: string; commentId?: string; reason?: string; error?: string };
+  | ({ terminalReplay: false } & (CommitResult | WaitingResult));
 
 async function runCommitPhase(params: {
   tenantId: string;
@@ -320,7 +362,7 @@ async function runCommitPhase(params: {
   inbox: InboundEmailInboxRecord;
   emailData: Parameters<typeof processInboundEmailInApp>[0]['emailData'];
   inboundAuthTrust: Parameters<typeof processInboundEmailInApp>[0]['inboundAuthTrust'];
-}): Promise<CommitResult> {
+}): Promise<CommitResult | WaitingResult> {
   const { trx, inbox, emailData } = params;
   const tenantId = params.tenantId;
   const providerId = inbox.provider_id;
@@ -421,19 +463,43 @@ async function runCommitPhase(params: {
       if (!written) throw new Error('inbox_terminal_write_fence_lost');
       return { kind: 'replied', ticketId: result.ticketId, commentId: result.commentId };
     }
+    case 'quarantined':
+    case 'conversation_accepted':
     case 'skipped': {
+      // Every claim counts as an attempt, so earlier attempts use up the waits. A row at the cap
+      // could never be claimed again: it ends as a skip instead of being dead-lettered.
+      const waitMs = result.outcome === 'skipped' && result.ticketMayFollow && inbox.attempt_count < getDurableMaxAttempts()
+        ? nextTicketWaitMs(inbox.attempt_count - 1)
+        : null;
+      if (waitMs !== null) {
+        const until = new Date(Date.now() + waitMs);
+        const waiting = await transitionInbox(trx, {
+          tenant: tenantId,
+          inbox_id: params.inboxId,
+          token: String(inbox.lease_token),
+          version: Number(inbox.lease_version),
+          owner: params.owner,
+          status: 'retryable_failed',
+          nextAttemptAt: until,
+          errorDetails: { phase: 'commit', waitingForTicket: true },
+        });
+        if (!waiting) throw new Error('inbox_terminal_write_fence_lost');
+        return { kind: 'waiting', untilIso: until.toISOString() };
+      }
+      // The inbox schema reserves success for outcomes with native ticket and comment effects.
+      const reason = result.outcome === 'conversation_accepted' ? result.outcome : result.reason;
       const written = await transitionInbox(trx, {
         tenant: tenantId,
         inbox_id: params.inboxId,
         token: String(inbox.lease_token),
         version: Number(inbox.lease_version),
-      owner: params.owner,
+        owner: params.owner,
         status: 'skipped',
         outcome_kind: 'skipped',
-        outcome_reason: result.reason,
+        outcome_reason: reason,
       });
       if (!written) throw new Error('inbox_terminal_write_fence_lost');
-      return { kind: 'skipped', reason: result.reason };
+      return { kind: result.outcome, reason };
     }
     case 'deduped': {
       // Reconciliation-only: link exactly one unambiguous existing entity.
@@ -587,7 +653,13 @@ function storedOutcomeDisposition(inbox: InboundEmailInboxRecord): InboundInboxD
     };
   }
   if (inbox.status === 'skipped') {
-    return { disposition: 'ack', outcome: 'skipped', reason: inbox.outcome_reason ?? undefined };
+    const reason = inbox.outcome_reason ?? undefined;
+    const outcome = reason === 'conversation_accepted'
+      ? reason
+      : QUARANTINE_REASONS.some((quarantineReason) => quarantineReason === reason)
+        ? 'quarantined'
+        : 'skipped';
+    return { disposition: 'ack', outcome, reason };
   }
   return {
     disposition: 'ack',

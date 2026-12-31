@@ -66,7 +66,7 @@ describe('FixedContractLineConfiguration cadence owner UI', () => {
       target: { value: 'Managed Support Plus' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(updateContractLine).toHaveBeenCalledWith(

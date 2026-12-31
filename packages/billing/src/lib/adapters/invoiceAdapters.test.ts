@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { WasmInvoiceViewModel } from '@alga-psa/types';
+import { TEMPLATE_AST_VERSION, type TemplateAst, type WasmInvoiceViewModel } from '@alga-psa/types';
 import {
   applyInvoiceDiscountSummary,
+  attachInvoiceTimeCollections,
   buildInvoiceTimeCollections,
   buildLocationAddressBlock,
   buildInvoiceLocationGroups,
@@ -9,6 +10,9 @@ import {
   mapDbInvoiceToWasmViewModel,
   type InvoiceTimeCollectionSource,
 } from './invoiceAdapters';
+import { evaluateTemplateAst } from '../invoice-template-ast/evaluator';
+import { renderEvaluatedTemplateAst } from '../invoice-template-ast/react-renderer';
+import { getStandardTemplateAstByCode } from '../invoice-template-ast/standardTemplates';
 
 describe('mapDbInvoiceToWasmViewModel', () => {
   describe('per-line service period', () => {
@@ -965,5 +969,249 @@ describe('invoice discount summary (alga0002295)', () => {
     } as unknown as WasmInvoiceViewModel);
     expect(vm.discountTotal).toBe(0);
     expect(vm.grossSubtotal).toBe(1_000);
+  });
+});
+
+describe('charge-level invoice quantity display rounding (alga-2026-0002771 follow-up)', () => {
+  const renderWithAst = async (ast: TemplateAst, vm: WasmInvoiceViewModel) =>
+    (
+      await renderEvaluatedTemplateAst(
+        ast,
+        evaluateTemplateAst(ast, vm as unknown as Record<string, unknown>),
+      )
+    ).html;
+
+  const renderStandard = async (code: string, vm: WasmInvoiceViewModel) =>
+    renderWithAst(getStandardTemplateAstByCode(code)!, vm);
+
+  const dbPayload = () => ({
+    invoice_number: 'INV-2771',
+    invoice_date: '2026-09-01',
+    due_date: '2026-10-01',
+    currency_code: 'USD',
+    client: { name: 'Acme Corp', address: '123 Main St' },
+    invoice_charges: [
+      {
+        item_id: 'time-1',
+        invoice_id: 'inv-2771',
+        tenant: 'tenant-1',
+        billing_charge_type: 'time',
+        description: 'Remote Support',
+        quantity: 2.083333, // 125 minutes at $150/hr = $312.50 exact (not 2.08 * $150 = $312.00)
+        unit_price: 15_000,
+        net_amount: 31_250,
+        tax_amount: 3_125,
+        total_price: 34_375,
+        location_id: 'loc-1',
+        time_entry_snapshots: [
+          {
+            version: 2,
+            entryId: 'entry-1',
+            workItemType: 'ticket',
+            workItemId: 'ticket-1',
+            ticketNumber: 'T-100',
+            title: 'Email outage',
+            description: 'Mail server restored',
+            entryDate: '2026-08-15',
+            billedMinutes: 125,
+            rateKind: 'uniform',
+            uniformRate: 15_000,
+            netAmount: 31_250,
+            serviceId: 'svc-time',
+            serviceName: 'Remote Support',
+          },
+        ],
+        time_entry_links: [
+          {
+            itemId: 'time-1',
+            invoiceId: 'inv-2771',
+            tenant: 'tenant-1',
+            entryId: 'entry-1',
+            snapshot: {
+              version: 2,
+              workItemType: 'ticket',
+              workItemId: 'ticket-1',
+              ticketNumber: 'T-100',
+              title: 'Email outage',
+              description: 'Mail server restored',
+              entryDate: '2026-08-15',
+              billedMinutes: 125,
+              rateKind: 'uniform',
+              uniformRate: 15_000,
+              netAmount: 31_250,
+              serviceId: 'svc-time',
+              serviceName: 'Remote Support',
+            },
+          },
+        ],
+      },
+      {
+        item_id: 'seats-1',
+        invoice_id: 'inv-2771',
+        tenant: 'tenant-1',
+        description: 'Managed Workstations',
+        quantity: 3,
+        unit_price: 10_000,
+        net_amount: 30_000,
+        tax_amount: 3_000,
+        total_price: 33_000,
+        billing_timing: 'arrears',
+        service_period_start: '2026-08-01',
+        service_period_end: '2026-08-31',
+        location_id: 'loc-1',
+      },
+    ],
+    subtotal: 61_250,
+    tax: 6_125,
+    total: 67_375,
+  });
+
+  it('rounds DB-shaped fractional quantities to 2dp while preserving integers, totals, and 6dp time collections', async () => {
+    const vm = mapDbInvoiceToWasmViewModel(dbPayload(), 'en-US')!;
+    // Line-item display quantities are rounded; integers stay untouched.
+    expect(vm.items[0].quantity).toBe(2.08);
+    expect(vm.items[1].quantity).toBe(3);
+
+    // Monetary amounts are never recomputed from rounded quantities ($312.50, not $312.00).
+    expect(vm.items[0].unitPrice).toBe(15_000);
+    expect(vm.items[0].total).toBe(31_250);
+    expect(vm.items[0].taxAmount).toBe(3_125);
+    expect(vm.subtotal).toBe(61_250);
+    expect(vm.tax).toBe(6_125);
+    expect(vm.total).toBe(67_375);
+
+    // Derived 6dp time-collection hours and authoritative minutes are untouched.
+    expect(vm.timeEntries![0].hours).toBe(2.083333);
+    expect(vm.timeEntries![0].billedMinutes).toBe(125);
+    expect(vm.ticketGroups![0].totalHours).toBe(2.083333);
+    expect(vm.ticketGroups![0].totalMinutes).toBe(125);
+
+    // Attach location groups (as enrichInvoiceViewModelWithLocations does) to verify by-location too.
+    vm.items[0].location = { id: 'loc-1', location_name: 'HQ' };
+    vm.items[1].location = { id: 'loc-1', location_name: 'HQ' };
+    vm.groupsByLocation = buildInvoiceLocationGroups(vm.items);
+
+    for (const code of [
+      'standard-default',
+      'standard-detailed',
+      'standard-grouped',
+      'standard-invoice-by-location',
+      'standard-invoice-by-ticket',
+      'standard-bundle-quantities',
+    ]) {
+      const html = await renderStandard(code, vm);
+      expect(html, `${code} should render 2.08`).toContain('>2.08<');
+      expect(html, `${code} must not leak 6dp 2.083333`).not.toContain('2.083333');
+      expect(html, `${code} should render integer 3 without trailing decimals`).toContain('>3<');
+      expect(html, `${code} must not render integer 3 as 3.00`).not.toContain('>3.00<');
+      expect(html, `${code} must preserve exact line amount $312.50`).toContain('$312.50');
+      if (code === 'standard-grouped') {
+        expect(html, `${code} must preserve exact recurring total $330.00`).toContain('$330.00');
+        expect(html, `${code} must preserve exact one-time total $343.75`).toContain('$343.75');
+      } else {
+        expect(html, `${code} must preserve exact invoice total $673.75`).toContain('$673.75');
+      }
+    }
+  });
+
+  it('rounds WASM-shaped pass-through quantities and serves rounded values to custom AST templates', async () => {
+    const wasmInput: WasmInvoiceViewModel = {
+      invoiceNumber: 'INV-WASM-2771',
+      issueDate: '2026-09-01',
+      dueDate: '2026-10-01',
+      currencyCode: 'USD',
+      customer: { name: 'Acme Corp', address: '123 Main St' },
+      tenantClient: null,
+      items: [
+        { id: 'time-1', description: 'Remote Support', quantity: 2.083333, unitPrice: 15_000, total: 31_250, taxAmount: 3_125 },
+        { id: 'seats-1', description: 'Managed Workstations', quantity: 3, unitPrice: 10_000, total: 30_000, taxAmount: 3_000 },
+      ],
+      subtotal: 61_250,
+      tax: 6_125,
+      total: 67_375,
+    };
+
+    const vm = mapDbInvoiceToWasmViewModel(wasmInput, 'en-US')!;
+    expect(vm.items[0].quantity).toBe(2.08);
+    expect(vm.items[1].quantity).toBe(3);
+    expect(vm.items[0].total).toBe(31_250);
+    expect(vm.subtotal).toBe(61_250);
+    expect(vm.tax).toBe(6_125);
+    expect(vm.total).toBe(67_375);
+
+    const detailedHtml = await renderStandard('standard-detailed', vm);
+    expect(detailedHtml).toContain('>2.08<');
+    expect(detailedHtml).not.toContain('2.083333');
+    expect(detailedHtml).toContain('>3<');
+    expect(detailedHtml).not.toContain('>3.00<');
+    expect(detailedHtml).toContain('$312.50');
+
+    const defaultHtml = await renderStandard('standard-default', vm);
+    expect(defaultHtml).toContain('>2.08<');
+    expect(defaultHtml).not.toContain('2.083333');
+
+    const customAst: TemplateAst = {
+      kind: 'invoice-template-ast',
+      version: TEMPLATE_AST_VERSION,
+      metadata: { templateName: 'Custom Quantity Template' },
+      bindings: {
+        values: {
+          currencyCode: { id: 'currencyCode', kind: 'value', path: 'currencyCode' },
+        },
+        collections: {
+          lineItems: { id: 'lineItems', kind: 'collection', path: 'items' },
+        },
+      },
+      layout: {
+        id: 'root',
+        type: 'document',
+        children: [
+          {
+            id: 'custom-lines',
+            type: 'dynamic-table',
+            repeat: { sourceBinding: { bindingId: 'lineItems' }, itemBinding: 'item' },
+            columns: [
+              { id: 'desc', header: 'Item', value: { type: 'path', path: 'item.description' } },
+              { id: 'qty', header: 'Qty', value: { type: 'path', path: 'item.quantity' }, format: 'number' },
+              { id: 'amt', header: 'Amount', value: { type: 'path', path: 'item.total' }, format: 'currency' },
+            ],
+          },
+        ],
+      },
+    };
+
+    const customHtml = await renderWithAst(customAst, vm);
+    expect(customHtml).toContain('>2.08<');
+    expect(customHtml).not.toContain('2.083333');
+    expect(customHtml).toContain('>3<');
+    expect(customHtml).not.toContain('>3.00<');
+    expect(customHtml).toContain('$312.50');
+  });
+
+  it('rounds fallback canonical rows when attachInvoiceTimeCollections is called directly on an unrounded vm', () => {
+    const vm: WasmInvoiceViewModel = {
+      invoiceNumber: 'INV-FALLBACK',
+      issueDate: '2026-09-01',
+      dueDate: '2026-10-01',
+      currencyCode: 'USD',
+      customer: { name: 'Acme Corp', address: '123 Main St' },
+      tenantClient: null,
+      items: [
+        { id: 'unlinked-time', description: 'Legacy Support', quantity: 2.083333, unitPrice: 15_000, total: 31_250 },
+        { id: 'seats', description: 'Seats', quantity: 3, unitPrice: 10_000, total: 30_000 },
+      ],
+      subtotal: 61_250,
+      tax: 0,
+      total: 61_250,
+    };
+
+    attachInvoiceTimeCollections(vm, [
+      { item_id: 'unlinked-time', invoice_id: 'inv-fb', tenant: 't', billing_charge_type: 'time', time_entry_links: [] },
+      { item_id: 'seats', invoice_id: 'inv-fb', tenant: 't', time_entry_links: [] },
+    ]);
+
+    expect(vm.ticketPresentationRows![0].quantity).toBe(2.08);
+    expect(vm.ticketPresentationRows![1].quantity).toBe(3);
+    expect(vm.ticketPresentationRows![0].amount).toBe(31_250);
   });
 });

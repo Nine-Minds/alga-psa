@@ -72,6 +72,25 @@ describe('ClientReportsShell', () => {
     expect(container.querySelector('#client-reports-select-audits')?.getAttribute('aria-current')).toBe('page');
   });
 
+  it('lists the service summary beside the other reports only when it is granted', () => {
+    const { container, rerender } = render(
+      <ClientReportsShell selectedKey="service-summary" hasWarrantyReportAccess hasServiceSummaryReportAccess>
+        <p>report body</p>
+      </ClientReportsShell>,
+    );
+    const link = container.querySelector('#client-reports-select-service-summary');
+    expect(link?.getAttribute('href')).toBe('/client-portal/reports/service-summary');
+    expect(link?.getAttribute('aria-current')).toBe('page');
+    expect(container.querySelector('#client-reports-select-warranty')).toBeTruthy();
+
+    rerender(
+      <ClientReportsShell selectedKey="warranty" hasWarrantyReportAccess>
+        <p>report body</p>
+      </ClientReportsShell>,
+    );
+    expect(container.querySelector('#client-reports-select-service-summary')).toBeNull();
+  });
+
   it('exports the payload the open report registered, and nothing before then', async () => {
     const { container, rerender } = render(
       <ClientReportsShell selectedKey="warranty" hasWarrantyReportAccess>

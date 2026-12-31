@@ -31,6 +31,20 @@ export const MIGRATION_FAILURE_CODES = [
   'source_missing',
   /** No column of the uploaded spreadsheet matched a known header. */
   'spreadsheet_unrecognized',
+  'spreadsheet_unreadable_workbook',
+  'spreadsheet_no_worksheet',
+  'spreadsheet_undetectable_delimiter',
+  // What is wrong with a CSV file, as `SpreadsheetReadError` of the connectors names it.
+  /** Nothing in it, or nothing below the header row. */
+  'csv_empty',
+  /** The first row holds no column names. */
+  'csv_no_header',
+  /** A row has more or fewer columns than the header row; the finding says which. */
+  'csv_column_count',
+  /** A quotation mark is not closed correctly. */
+  'csv_unclosed_quote',
+  /** Text in an encoding that is not supported. */
+  'csv_encoding',
   /** An AMP 1.x bare-SQLite package, which has no conversion path. */
   'unsupported_format',
   /** The package is valid but carries no record any entity could import. */
@@ -39,6 +53,8 @@ export const MIGRATION_FAILURE_CODES = [
   'checksum_mismatch',
   /** Staging the validated package into Postgres failed. */
   'staging_failed',
+  /** Validated workspace upload awaiting a separate installation admission. */
+  'transfer_handoff',
   // Pulling from the source system. The same twelve strings are
   // `PULL_FAILURE_CODES` in `@alga-psa/migration-sources`, which is where a
   // puller raises them; they are repeated here rather than imported because
@@ -75,6 +91,17 @@ export type MigrationFailureCode = (typeof MIGRATION_FAILURE_CODES)[number];
 
 export function isMigrationFailureCode(value: unknown): value is MigrationFailureCode {
   return typeof value === 'string' && (MIGRATION_FAILURE_CODES as readonly string[]).includes(value);
+}
+
+/** Recognize preparation failures separately from apply failures and records imports. */
+export function isSpreadsheetPreparationFailure(job: {
+  source_type?: unknown;
+  state?: unknown;
+  failure_code?: unknown;
+  records_import?: unknown;
+}): boolean {
+  return job.source_type === 'generic' && job.records_import == null && job.state === 'failed'
+    && isMigrationFailureCode(job.failure_code);
 }
 
 /** Most validator findings persisted on a job; the operator reads a list, not a log. */

@@ -355,7 +355,7 @@
   {
     "id": "T038",
     "description": "Docs check: user-facing pages exist for checkouts, acceptance, licenses, stock pools, portal equipment and Snipe-IT import, with screenshots",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F085"
     ]

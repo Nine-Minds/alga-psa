@@ -2,11 +2,12 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Box, Card, Heading } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { MoreVertical, Wand2, Sparkles, Plus } from 'lucide-react';
+import { MoreVertical, Plus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -100,7 +101,7 @@ const Contracts: React.FC = () => {
   const contractSubtabLabels = useMemo<Record<ContractSubTab, string>>(
     () => ({
       templates: t('common.tabs.templates', { defaultValue: 'Templates' }),
-      'client-contracts': t('common.tabs.clientContracts', { defaultValue: 'Client Contracts' }),
+      'client-contracts': t('common.tabs.clientContracts', { defaultValue: 'Client contracts' }),
       drafts: t('common.tabs.drafts', { defaultValue: 'Drafts' }),
     }),
     [t]
@@ -155,10 +156,10 @@ const Contracts: React.FC = () => {
     }
   };
 
-  const updateUrlForView = (view: 'Templates' | 'Client Contracts') => {
+  const updateUrlForView = (view: 'Templates' | 'Client contracts') => {
     const params = new URLSearchParams(searchParams?.toString() ?? '');
     params.set('tab', 'contracts');
-    if (view === 'Client Contracts') {
+    if (view === 'Client contracts') {
       params.set('subtab', 'client-contracts');
     } else {
       params.set('subtab', 'templates');
@@ -239,7 +240,7 @@ const Contracts: React.FC = () => {
   const handleTerminateContract = async (clientContractId?: string) => {
     try {
       if (!clientContractId) {
-        throw new Error('Missing client contract identifier');
+        throw new Error(t('contractsList.toasts.failedToTerminateContract', { defaultValue: 'Failed to terminate contract' }));
       }
       const result = await updateClientContractForBilling(clientContractId, { is_active: false });
       if (isActionMessageError(result) || isActionPermissionError(result)) {
@@ -258,7 +259,7 @@ const Contracts: React.FC = () => {
   const handleRestoreContract = async (clientContractId?: string) => {
     try {
       if (!clientContractId) {
-        throw new Error('Missing client contract identifier');
+        throw new Error(t('contractsList.toasts.failedToRestoreContract', { defaultValue: 'Failed to restore contract' }));
       }
       const result = await updateClientContractForBilling(clientContractId, { is_active: true });
       if (isActionMessageError(result) || isActionPermissionError(result)) {
@@ -277,7 +278,7 @@ const Contracts: React.FC = () => {
   const handleSetToActive = async (clientContractId?: string) => {
     try {
       if (!clientContractId) {
-        throw new Error('Missing client contract identifier');
+        throw new Error(t('contractsList.toasts.failedToActivateContract', { defaultValue: 'Failed to activate contract' }));
       }
       const result = await activateClientContractForBilling(clientContractId);
       if (isActionMessageError(result) || isActionPermissionError(result)) {
@@ -329,12 +330,15 @@ const Contracts: React.FC = () => {
 
   const templateColumns: ColumnDefinition<IContract>[] = [
     {
-      title: t('contractsList.columns.contractName', { defaultValue: 'Contract Name' }),
+      title: t('contractsList.columns.contractName', { defaultValue: 'Contract name' }),
       dataIndex: 'contract_name',
+      kind: 'name',
     },
     {
       title: t('contractsList.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'contract_description',
+      kind: 'longText',
+      keep: 2,
       render: (value: string | null) =>
         typeof value === 'string' && value.trim().length > 0
           ? value
@@ -343,11 +347,15 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'assignment_status',
+      kind: 'status',
+      keep: 1,
       render: (value: string | null, record) => renderStatusBadge(value ?? record.status),
     },
     {
       title: t('contractsList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_id',
+      kind: 'actions',
+      keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -402,42 +410,55 @@ const Contracts: React.FC = () => {
     {
       title: t('contractsList.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
     },
     {
-      title: t('contractsList.columns.sourceTemplate', { defaultValue: 'Source Template' }),
+      title: t('contractsList.columns.sourceTemplate', { defaultValue: 'Source template' }),
       dataIndex: 'template_contract_name',
+      kind: 'text',
+      keep: 5,
       render: (value: string | null) =>
         value && value.trim().length > 0 ? value : t('contractsList.empty.dash', { defaultValue: '—' }),
     },
     {
-      title: t('contractsList.columns.contractName', { defaultValue: 'Contract Name' }),
+      title: t('contractsList.columns.contractName', { defaultValue: 'Contract name' }),
       dataIndex: 'contract_name',
+      kind: 'name',
+      keep: 1,
       render: (value: string | null) =>
         typeof value === 'string' && value.trim().length > 0
           ? value
           : t('contractsList.empty.dash', { defaultValue: '—' }),
     },
     {
-      title: t('contractsList.columns.startDate', { defaultValue: 'Start Date' }),
+      title: t('contractsList.columns.startDate', { defaultValue: 'Start date' }),
       dataIndex: 'start_date',
+      kind: 'date',
+      keep: 4,
       render: (value: any) =>
         formatCalendarDate(value) ?? t('contractsList.empty.dash', { defaultValue: '—' }),
     },
     {
-      title: t('contractsList.columns.endDate', { defaultValue: 'End Date' }),
+      title: t('contractsList.columns.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      kind: 'date',
+      keep: 3,
       render: (value: any) =>
         formatCalendarDate(value) ?? t('contractsList.empty.dash', { defaultValue: '—' }),
     },
     {
       title: t('contractsList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: renderStatusBadge,
     },
     {
       title: t('contractsList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_id',
+      kind: 'actions',
+      keep: 'always',
       render: (value, record) => {
         const liveStatus = record.assignment_status ?? record.status;
         const isDraft = liveStatus === 'draft';
@@ -516,7 +537,7 @@ const Contracts: React.FC = () => {
                   void handleSetToActive(record.client_contract_id);
                 }}
               >
-                {t('contractsList.actions.setToActive', { defaultValue: 'Set to Active' })}
+                {t('contractsList.actions.setToActive', { defaultValue: 'Set to active' })}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
@@ -584,14 +605,11 @@ const Contracts: React.FC = () => {
           />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
+          <CreateButton
             id="create-template-button"
             onClick={() => setShowTemplateWizard(true)}
-            className="inline-flex items-center gap-2"
-          >
-            <Sparkles className="h-4 w-4" />
-            {t('contractsList.actions.createTemplate', { defaultValue: 'Create Template' })}
-          </Button>
+            label={t('contractsList.actions.createTemplate', { defaultValue: 'New template' })}
+          />
         </div>
       </div>
 
@@ -641,18 +659,16 @@ const Contracts: React.FC = () => {
                 className="inline-flex items-center gap-2"
               >
                 <Plus className="h-4 w-4" />
-                {t('contractsList.actions.quickAdd', { defaultValue: 'Quick Add' })}
+                {t('contractsList.actions.quickAdd', { defaultValue: 'Quick add' })}
               </Button>
             }
           />
-          <Button
+          <CreateButton
             id="client-wizard-button"
             onClick={() => setShowClientWizard(true)}
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
-          >
-            <Wand2 className="h-4 w-4" />
-            {t('contractsList.actions.createContract', { defaultValue: 'Create Contract' })}
-          </Button>
+            className="bg-gradient-to-r from-blue-600 to-[rgb(var(--color-primary-600))] text-white hover:from-blue-700 hover:to-[rgb(var(--color-primary-700))]"
+            label={t('contractsList.actions.createContract', { defaultValue: 'New contract' })}
+          />
         </div>
       </div>
 
@@ -720,8 +736,9 @@ const Contracts: React.FC = () => {
           data={filteredDraftContracts}
           columns={[
             {
-              title: t('contractsList.columns.contractName', { defaultValue: 'Contract Name' }),
+              title: t('contractsList.columns.contractName', { defaultValue: 'Contract name' }),
               dataIndex: 'contract_name',
+              kind: 'name',
               render: (value: string | null) =>
                 typeof value === 'string' && value.trim().length > 0
                   ? value
@@ -730,11 +747,15 @@ const Contracts: React.FC = () => {
             {
               title: t('contractsList.columns.client', { defaultValue: 'Client' }),
               dataIndex: 'client_name',
+              kind: 'person',
+              keep: 1,
               render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />,
             },
             {
               title: t('contractsList.columns.created', { defaultValue: 'Created' }),
               dataIndex: 'created_at',
+              kind: 'date',
+              keep: 3,
               render: (value: any) => {
                 if (!value) return t('contractsList.empty.dash', { defaultValue: '—' });
                 try {
@@ -746,8 +767,10 @@ const Contracts: React.FC = () => {
               },
             },
             {
-              title: t('contractsList.columns.lastModified', { defaultValue: 'Last Modified' }),
+              title: t('contractsList.columns.lastModified', { defaultValue: 'Last modified' }),
               dataIndex: 'updated_at',
+              kind: 'date',
+              keep: 2,
               render: (value: any) => {
                 if (!value) return t('contractsList.empty.dash', { defaultValue: '—' });
                 try {
@@ -761,6 +784,8 @@ const Contracts: React.FC = () => {
             {
               title: t('contractsList.columns.actions', { defaultValue: 'Actions' }),
               dataIndex: 'contract_id',
+              kind: 'actions',
+              keep: 'always',
               render: (value, record) => (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -847,13 +872,13 @@ const Contracts: React.FC = () => {
 
   return (
     <>
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <div className="flex justify-between items-center mb-4">
             <div className="space-y-1">
-              <Heading as="h3" size="4">
+              <h3 className="text-lg font-semibold">
                 {t('contractsList.heading.title', { defaultValue: 'Contracts' })}
-              </Heading>
+              </h3>
               <p className="text-sm text-muted-foreground">
                 {t('contractsList.heading.description', {
                   defaultValue: 'Templates are reusable definitions. Client contracts are client-owned instances.',
@@ -892,7 +917,7 @@ const Contracts: React.FC = () => {
               }}
             />
           )}
-        </Box>
+        </div>
       </Card>
       <TemplateWizard
         open={showTemplateWizard}
@@ -917,7 +942,7 @@ const Contracts: React.FC = () => {
         isOpen={!!draftToDiscard}
         onClose={() => setDraftToDiscard(null)}
         onConfirm={handleConfirmDiscardDraft}
-        title={t('contractsList.dialogs.discardDraft.title', { defaultValue: 'Discard Draft Contract?' })}
+        title={t('contractsList.dialogs.discardDraft.title', { defaultValue: 'Discard draft contract?' })}
         message={
           draftToDiscard
             ? t('contractsList.dialogs.discardDraft.message', {

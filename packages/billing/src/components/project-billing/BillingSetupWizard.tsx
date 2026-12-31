@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -181,16 +183,12 @@ export default function BillingSetupWizard({ projectId, clientId, canManage, onE
                 <>
                   <div>
                     <Label htmlFor="billing-setup-total">{t('billing.setup.total', 'Total price')}</Label>
-                    <Input
+                    <CurrencyInput
                       id="billing-setup-total"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={totalText}
-                      onChange={(e) => setTotalText(e.target.value)}
-                      // LEVERAGE: pattern number-input-wheel-guard — number inputs can change accidentally while scrolling; the same hazard exists on billing-setup-cap, CapPanel, ScheduleEntryDialog, and PhaseRateOverridesEditor. Consider an Input-level opt-in after the UX rule is settled.
-                      onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                      placeholder="0.00"
+                      currencyCode={currency}
+                      min={0}
+                      value={textToNumber(totalText)}
+                      onChange={(total) => setTotalText(numberToText(total))}
                     />
                   </div>
                   <div>
@@ -210,14 +208,13 @@ export default function BillingSetupWizard({ projectId, clientId, canManage, onE
                 <>
                   <div>
                     <Label htmlFor="billing-setup-cap">{t('billing.setup.cap', 'Budget cap (optional)')}</Label>
-                    <Input
+                    <CurrencyInput
                       id="billing-setup-cap"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={capText}
-                      onChange={(e) => setCapText(e.target.value)}
                       placeholder={t('billing.setup.noCap', 'No cap')}
+                      currencyCode={currency}
+                      min={0}
+                      value={textToNumber(capText)}
+                      onChange={(cap) => setCapText(numberToText(cap))}
                     />
                   </div>
                   {capText.trim() !== '' && (

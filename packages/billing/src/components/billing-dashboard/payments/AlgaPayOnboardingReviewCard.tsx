@@ -58,7 +58,7 @@ export function AlgaPayOnboardingReviewCard({
       </CardHeader>
 
       <CardContent className="p-4 pt-0">
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div
             id="algapay-review-terms"
             className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 space-y-1.5 min-w-0"

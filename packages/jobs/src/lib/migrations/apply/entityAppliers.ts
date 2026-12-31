@@ -73,7 +73,8 @@ import {
   normalizeProductSku,
 } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
-import { createOrMatchVendorCore } from '@alga-psa/inventory/lib/vendors';
+import { createOrMatchVendorCore, findVendorByNameCore } from '@alga-psa/inventory/lib/vendors';
+import { isExternalPsaSource } from '../sourceTypes';
 import { upsertVendorProductCore } from '@alga-psa/inventory/lib/vendorProducts';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { createClientContractAssignment, getTenantLocalToday, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
@@ -2086,6 +2087,14 @@ export class VendorProductMigrationApplier implements EntityApplier {
 
   async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
     const record = payload as unknown as AmpVendorProductRecord;
+    // The permissions the inventory actions ask for. Spreadsheet price lists
+    // never asked and keep working as they did.
+    if (isExternalPsaSource(context.sourceSystem ?? null)) {
+      await context.requirePermission(trx, 'vendor', 'update');
+      if (!await findVendorByNameCore(trx, context.tenant, record.vendor_name)) {
+        await context.requirePermission(trx, 'vendor', 'create');
+      }
+    }
 
     let serviceId: string | null = null;
     if (record.product_package_record_id) {

@@ -17,6 +17,21 @@ export function getRemainingMinutes(bucket: BucketMinutesFields): number {
   return bucket.total_minutes + bucket.rolled_over_minutes - bucket.minutes_used;
 }
 
+/**
+ * Name for a pool with no name and no member service. The billing card, the
+ * usage history and the dashboard widget share it so one pool reads the same
+ * everywhere. `t` must be bound to `features/billing`.
+ */
+export function unnamedPoolLabel(
+  pool: { contract_line_name?: string | null; covers_all_services?: boolean },
+  t: (key: string, options: { defaultValue: string }) => string,
+): string {
+  const scope = pool.covers_all_services
+    ? t('bucket.allServices', { defaultValue: 'All services' })
+    : t('bucket.pool', { defaultValue: 'Bucket pool' });
+  return [pool.contract_line_name, scope].filter(Boolean).join(' - ');
+}
+
 export function formatBucketHours(hours: number): string {
   return hours.toFixed(1);
 }

@@ -36,7 +36,7 @@ vi.mock('@alga-psa/integrations/actions/qboActions', () => ({
   getQboAccounts: catalogsMock, getQboClasses: catalogsMock, getQboDepartments: catalogsMock
 }));
 
-vi.mock('next/navigation', () => ({ useSearchParams: useSearchParamsMock }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: useSearchParamsMock }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/CSVIntegrationSettings', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/XeroCsvIntegrationSettings', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/QboIntegrationSettings', () => ({ __esModule: true, default: () => null }));
@@ -116,8 +116,8 @@ describe('AccountingIntegrationsSetup mounts provider-aware health in the Xero f
     expect(catalogsMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Make default' }));
     await waitFor(() => expect(defaultMock).toHaveBeenCalledWith('xero', 'conn-2'));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Sync Now' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Sync Now' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
     await waitFor(() => expect(syncMock).toHaveBeenCalledWith({ preferredAdapterType: 'xero', preferredTargetRealm: 'conn-2' }));
     expect(healthMock.mock.calls.every(([selection]) => selection.preferredAdapterType === 'xero')).toBe(true);
   });

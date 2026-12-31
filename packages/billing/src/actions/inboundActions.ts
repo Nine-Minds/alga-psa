@@ -3,7 +3,7 @@ import type { InvoiceStatus } from '@alga-psa/types';
 
 import { registerAction, type InboundActionDefinition } from '@alga-psa/shared/inboundWebhooks/actions/registry';
 import { lookupAlgaEntityByExternalId } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
-import { settlePrepaidReplenishmentInvoice } from './invoiceModification';
+import { settlePrepaidReplenishmentInvoice } from '../services/prepaidReplenishmentSettlement';
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationGuardBlocked,

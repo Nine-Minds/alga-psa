@@ -163,8 +163,8 @@ describe('TaskCommentThread load sequencing', () => {
 
     render(<TaskCommentThread taskId="task-a" projectId="project-1" />);
 
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
     expect(mocks.getTaskComments).toHaveBeenCalledTimes(2);
 
     const root = comment();
@@ -222,7 +222,7 @@ describe('TaskCommentThread load sequencing', () => {
     await settle(d, { actionError: 'denied' });
 
     expect(screen.getByRole('alert')).toHaveTextContent('Failed to load comments.');
-    expect(screen.queryByRole('button', { name: 'Add Comment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add comment' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('task-comments-empty')).not.toBeInTheDocument();
     expect(mocks.pageCreateShortcut.enabled).toBe(false);
   });
@@ -244,7 +244,7 @@ describe('TaskCommentThread load sequencing', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(screen.getByTestId('task-comment-root')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add Comment' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add comment' })).toBeInTheDocument();
     expect(mocks.pageCreateShortcut.enabled).toBe(true);
   });
 
@@ -260,8 +260,8 @@ describe('TaskCommentThread load sequencing', () => {
     render(<TaskCommentThread taskId="task-a" projectId="p" />);
     expect(await screen.findByTestId('task-comment-root')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
     expect(mocks.createTaskComment).toHaveBeenCalledTimes(1);
     await settle(dRefresh, { actionError: 'transient' });
 
@@ -283,8 +283,8 @@ describe('TaskCommentThread load sequencing', () => {
     render(<TaskCommentThread taskId="task-a" projectId="p" />);
     expect(await screen.findByTestId('task-comment-root')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
     await settle(dRefresh, { actionError: 'transient' });
 
     expect(screen.getByRole('alert')).toHaveTextContent('Failed to load comments.');
@@ -301,7 +301,7 @@ describe('TaskCommentThread load sequencing', () => {
     render(<TaskCommentThread taskId="task-a" projectId="p" />);
     expect(await screen.findByTestId('task-comment-root')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
     const topEditor = () =>
       within(screen.getByTestId('task-comment-form-container')).getByRole('textbox', { name: 'Comment editor' });
     await user.clear(topEditor());
@@ -325,8 +325,8 @@ describe('TaskCommentThread load sequencing', () => {
     mocks.getTaskCommentsReactionsBatch.mockReturnValueOnce(rOld.promise).mockReturnValueOnce(rNew.promise);
 
     render(<TaskCommentThread taskId="task-a" projectId="p" />);
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
-    await user.click(screen.getByRole('button', { name: 'Add Comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
+    await user.click(screen.getByRole('button', { name: 'Add comment' }));
     expect(mocks.getTaskCommentsReactionsBatch).toHaveBeenCalledTimes(2);
 
     const reaction = (emoji: string) => ({ emoji, count: 1, userIds: ['user-1'], currentUserReacted: true });

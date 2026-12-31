@@ -29,6 +29,12 @@ describe('computeTaskEditChanges', () => {
       project_status_mapping_id: 's2', description: 'e', assigned_to: null,
     });
   });
+  it('treats an empty estimate (0 hours) like a stored null or 0', () => {
+    const empty = { ...same, estimatedHours: 0 };
+    expect(computeTaskEditChanges({ ...task, estimated_hours: null } as unknown as IProjectTask, empty)).toEqual({});
+    expect(computeTaskEditChanges({ ...task, estimated_hours: 0 }, empty)).toEqual({});
+    expect(computeTaskEditChanges(task, empty)).toEqual({ estimated_hours: 0 });
+  });
   it('includes checklist only when modified and optional collections only when provided', () => {
     expect(computeTaskEditChanges(task, { ...same, checklistItems: [1], checklistModified: true }).checklist_items).toEqual([1]);
     const c = computeTaskEditChanges(task, { ...same, tags: ['x'] });

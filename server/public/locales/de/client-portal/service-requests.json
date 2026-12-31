@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Meine Anfragen",
     "browseServices": "Services durchsuchen",
-    "empty": "Sie haben noch keine Serviceanfragen eingereicht.",
+    "empty": "Keine Serviceanfragen zur Anzeige.",
+    "unnamedRequest": "Unbenannte Anfrage",
     "columns": {
       "request": "Anfrage",
       "submitted": "Eingereicht",
@@ -61,7 +62,6 @@
     "noTicket": "Kein Ticket"
   },
   "submissionDetail": {
-    "backToMyRequests": "Zurück zu Meine Anfragen",
     "statusSection": "Status",
     "submittedAt": "Eingereicht: {{date}}",
     "submittedAnswersTitle": "Eingereichte Antworten",

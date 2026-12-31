@@ -97,6 +97,11 @@ COPY ./server/scripts/ ./server/scripts/
 # Copy EE-specific files
 COPY ./ee/server/src /app/ee/server/src
 COPY --chown=1000:1000 ./ee/server/migrations/ ./server/migrations/
+# Enterprise permission catalog entries, read by the merged migrations and seeds
+# from ./contributions. The loader skips a missing directory silently (that is
+# the Community layout), so fail the build when this image would ship without them.
+COPY --chown=1000:1000 ./ee/server/permission-catalog/ ./server/migrations/utils/permissions/contributions/
+RUN node -e "const { ACTIVE_PERMISSIONS, loadContributions } = require('/app/server/migrations/utils/permissions/catalog.cjs'); if (loadContributions().length === 0 || !ACTIVE_PERMISSIONS.some((p) => p.resource === 'mcp_event' && p.action === 'subscribe')) throw new Error('packaged Enterprise permission catalog is incomplete')"
 COPY --chown=1000:1000 ./ee/server/seeds/ ./server/seeds/
 COPY --chown=1000:1000 ./ee/server/seeds/ /app/ee/server/seeds/
 

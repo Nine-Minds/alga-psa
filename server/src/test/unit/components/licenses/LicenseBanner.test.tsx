@@ -206,6 +206,19 @@ describe('LicenseBanner', () => {
     vi.clearAllMocks();
   });
 
+  it('uses streamed license status from a non-chaining React thenable', async () => {
+    const initialStatus = {
+      then: vi.fn().mockImplementation((resolve: (status: LicenseStatus) => void) => {
+        queueMicrotask(() => resolve(baseStatus));
+      }),
+    };
+
+    render(<LicenseBanner initialStatus={initialStatus} />);
+
+    expect(await screen.findByText('Running Essentials features. Start a free 15-day Pro trial to unlock all features.')).toBeInTheDocument();
+    expect(mockGetLicenseStatus).not.toHaveBeenCalled();
+  });
+
   it.each(scenarios)('names the $name as Pro', async ({ status, expectedMessage }) => {
     mockGetLicenseStatus.mockResolvedValue(status);
 

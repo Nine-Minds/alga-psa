@@ -1,9 +1,14 @@
-import { log, proxyActivities, workflowInfo } from '@temporalio/workflow';
+import { log, patched, proxyActivities, workflowInfo } from '@temporalio/workflow';
+import { activityFailureMessage } from './activity-failure-message';
 import type {
   EntraInitialSyncWorkflowInput,
+  EntraManagedDirectoryGroup,
+  EntraManagedTenantRef,
   EntraSyncRunSummary,
   EntraSyncWorkflowResult,
   EntraTenantSyncResult,
+  SyncManagedDirectoryActivityInput,
+  SyncManagedDirectoryActivityOutput,
 } from '../types/entra-sync';
 
 const activities = proxyActivities<{
@@ -16,35 +21,22 @@ const activities = proxyActivities<{
   loadMappedTenantsActivity(input: {
     tenantId: string;
     includeCreateNew?: boolean;
-  }): Promise<{ mappings: Array<{
-    managedTenantId: string;
-    entraTenantId: string;
-    clientId?: string | null;
-    mappingState?: 'mapped' | 'create_new';
-    displayName?: string | null;
-    primaryDomain?: string | null;
-  }> }>;
+  }): Promise<{
+    mappings: EntraManagedTenantRef[];
+    directories?: EntraManagedDirectoryGroup[];
+  }>;
   provisionEntraClientActivity(input: {
     tenantId: string;
-    mapping: {
-      managedTenantId: string;
-      entraTenantId: string;
-      clientId?: string | null;
-      mappingState?: 'mapped' | 'create_new';
-      displayName?: string | null;
-      primaryDomain?: string | null;
-    };
+    mapping: EntraManagedTenantRef;
     actorUserId?: string;
-  }): Promise<{
-    managedTenantId: string;
-    entraTenantId: string;
-    clientId?: string | null;
-    mappingState?: 'mapped' | 'create_new';
-  }>;
+  }): Promise<EntraManagedTenantRef>;
+  syncManagedDirectoryActivity(
+    input: SyncManagedDirectoryActivityInput
+  ): Promise<SyncManagedDirectoryActivityOutput>;
   syncTenantUsersActivity(input: {
     tenantId: string;
     runId: string;
-    mapping: { managedTenantId: string; entraTenantId: string; clientId?: string | null };
+    mapping: EntraManagedTenantRef;
   }): Promise<EntraTenantSyncResult>;
   recordSyncTenantResultActivity(input: {
     tenantId: string;
@@ -83,6 +75,29 @@ function createEmptySummary(totalTenants: number): EntraSyncRunSummary {
   };
 }
 
+function groupMappingsByDirectory(
+  mappings: EntraManagedTenantRef[],
+  directories?: EntraManagedDirectoryGroup[]
+): EntraManagedDirectoryGroup[] {
+  if (Array.isArray(directories) && directories.length > 0) {
+    return directories;
+  }
+  const byDirectory = new Map<string, EntraManagedDirectoryGroup>();
+  for (const mapping of mappings) {
+    let group = byDirectory.get(mapping.managedTenantId);
+    if (!group) {
+      group = {
+        managedTenantId: mapping.managedTenantId,
+        entraTenantId: mapping.entraTenantId,
+        mappings: [],
+      };
+      byDirectory.set(mapping.managedTenantId, group);
+    }
+    group.mappings.push(mapping);
+  }
+  return Array.from(byDirectory.values());
+}
+
 export async function entraInitialSyncWorkflow(
   input: EntraInitialSyncWorkflowInput
 ): Promise<EntraSyncWorkflowResult> {
@@ -90,6 +105,7 @@ export async function entraInitialSyncWorkflow(
   log.info('Starting Entra initial sync workflow', {
     tenantId: input.tenantId,
     workflowId,
+    inputVersion: input.inputVersion ?? 1,
     actorUserId: input.actor?.userId,
     requestedAt: input.requestedAt || null,
   });
@@ -109,49 +125,142 @@ export async function entraInitialSyncWorkflow(
   const tenantResults: EntraTenantSyncResult[] = [];
   const summary = createEmptySummary(mappedTenants.mappings.length);
 
-  for (const mapping of mappedTenants.mappings) {
-    let resolvedMapping = mapping;
-    try {
-      if (mapping.mappingState === 'create_new') {
-        resolvedMapping = await activities.provisionEntraClientActivity({
+  if (patched('entra-initial-directory-planned-sync-v1')) {
+    const directoryGroups = groupMappingsByDirectory(
+      mappedTenants.mappings,
+      mappedTenants.directories
+    );
+
+    for (const group of directoryGroups) {
+      const readyMappings: EntraManagedTenantRef[] = [];
+
+      for (const mapping of group.mappings) {
+        if (mapping.mappingState === 'create_new') {
+          try {
+            const provisioned = await activities.provisionEntraClientActivity({
+              tenantId: input.tenantId,
+              mapping,
+              actorUserId: input.actor?.userId,
+            });
+            readyMappings.push(provisioned);
+          } catch (error: unknown) {
+            const failedResult: EntraTenantSyncResult = {
+              managedTenantId: mapping.managedTenantId,
+              clientId: mapping.clientId || null,
+              status: 'failed',
+              created: 0,
+              linked: 0,
+              updated: 0,
+              ambiguous: 0,
+              inactivated: 0,
+              skipped: 0,
+              failed: 0,
+              errorMessage: activityFailureMessage(error, 'Tenant sync failed.'),
+            };
+            tenantResults.push(failedResult);
+            await activities.recordSyncTenantResultActivity({
+              tenantId: input.tenantId,
+              runId: run.runId,
+              result: failedResult,
+            });
+          }
+        } else {
+          readyMappings.push(mapping);
+        }
+      }
+
+      if (readyMappings.length === 0) {
+        continue;
+      }
+
+      try {
+        const directoryOutput = await activities.syncManagedDirectoryActivity({
           tenantId: input.tenantId,
-          mapping,
-          actorUserId: input.actor?.userId,
+          runId: run.runId,
+          managedTenantId: group.managedTenantId,
+          entraTenantId: group.entraTenantId,
+          mappings: readyMappings,
+        });
+
+        for (const tenantResult of directoryOutput.tenantResults) {
+          tenantResults.push(tenantResult);
+          await activities.recordSyncTenantResultActivity({
+            tenantId: input.tenantId,
+            runId: run.runId,
+            result: tenantResult,
+          });
+        }
+      } catch (error: unknown) {
+        const message = activityFailureMessage(error, 'Tenant sync failed.');
+        for (const mapping of readyMappings) {
+          const failedResult: EntraTenantSyncResult = {
+            managedTenantId: mapping.managedTenantId,
+            clientId: mapping.clientId || null,
+            status: 'failed',
+            created: 0,
+            linked: 0,
+            updated: 0,
+            ambiguous: 0,
+            inactivated: 0,
+            skipped: 0,
+            failed: 0,
+            errorMessage: message,
+          };
+          tenantResults.push(failedResult);
+          await activities.recordSyncTenantResultActivity({
+            tenantId: input.tenantId,
+            runId: run.runId,
+            result: failedResult,
+          });
+        }
+      }
+    }
+  } else {
+    // Legacy replay path for in-flight workflows started prior to S6 deployment.
+    for (const mapping of mappedTenants.mappings) {
+      let resolvedMapping = mapping;
+      try {
+        if (mapping.mappingState === 'create_new') {
+          resolvedMapping = await activities.provisionEntraClientActivity({
+            tenantId: input.tenantId,
+            mapping,
+            actorUserId: input.actor?.userId,
+          });
+        }
+        const tenantResult = await activities.syncTenantUsersActivity({
+          tenantId: input.tenantId,
+          runId: run.runId,
+          mapping: resolvedMapping,
+        });
+
+        tenantResults.push(tenantResult);
+        await activities.recordSyncTenantResultActivity({
+          tenantId: input.tenantId,
+          runId: run.runId,
+          result: tenantResult,
+        });
+      } catch (error: unknown) {
+        const errorMessage = error instanceof Error ? error.message : 'Tenant sync failed.';
+        const failedResult: EntraTenantSyncResult = {
+          managedTenantId: mapping.managedTenantId,
+          clientId: resolvedMapping.clientId || null,
+          status: 'failed',
+          created: 0,
+          linked: 0,
+          updated: 0,
+          ambiguous: 0,
+          inactivated: 0,
+          skipped: 0,
+          failed: 0,
+          errorMessage,
+        };
+        tenantResults.push(failedResult);
+        await activities.recordSyncTenantResultActivity({
+          tenantId: input.tenantId,
+          runId: run.runId,
+          result: failedResult,
         });
       }
-      const tenantResult = await activities.syncTenantUsersActivity({
-        tenantId: input.tenantId,
-        runId: run.runId,
-        mapping: resolvedMapping,
-      });
-
-      tenantResults.push(tenantResult);
-      await activities.recordSyncTenantResultActivity({
-        tenantId: input.tenantId,
-        runId: run.runId,
-        result: tenantResult,
-      });
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Tenant sync failed.';
-      const failedResult: EntraTenantSyncResult = {
-        managedTenantId: mapping.managedTenantId,
-        clientId: resolvedMapping.clientId || null,
-        status: 'failed',
-        created: 0,
-        linked: 0,
-        updated: 0,
-        ambiguous: 0,
-        inactivated: 0,
-        skipped: 0,
-        failed: 0,
-        errorMessage,
-      };
-      tenantResults.push(failedResult);
-      await activities.recordSyncTenantResultActivity({
-        tenantId: input.tenantId,
-        runId: run.runId,
-        result: failedResult,
-      });
     }
   }
 

@@ -21,7 +21,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setFlagsFromString } from 'node:v8';
 import type { Worker } from 'node:worker_threads';
-import type { AmpDiagnostic, AmpValidationResult } from '@alga-psa/migration-sdk';
+import type { AmpAttachmentInput, AmpDiagnostic, AmpStagedPackage, AmpValidationResult } from '@alga-psa/migration-sdk';
 import { CONVERSION_WORKER_MEMORY_LIMIT_MB } from './conversionThresholds';
 import type { MigrationFailureCode } from './migrationFailure';
 
@@ -148,7 +148,8 @@ export type ConversionTask =
   | { kind: 'probe' }
   | {
       kind: 'connector';
-      connector: 'connectwise-psa-csv' | 'mspmanager-odata' | 'snipeit';
+      excludeRecordTypes?: readonly string[];
+      connector: 'connectwise-psa-csv' | 'mspmanager-odata' | 'snipeit' | 'halopsa-rest';
       inputDir: string;
       outputPath: string;
       namespace: string;
@@ -163,7 +164,10 @@ export type ConversionTask =
       entityType: string;
       sourceSystem: string;
       defaultCurrency?: string;
+      /** Source column -> AMP column, as the user confirmed it. Without one the converter goes by the headers. */
+      mapping?: Record<string, string>;
     }
+  | { kind: 'seal'; staged: AmpStagedPackage; attachments: readonly AmpAttachmentInput[]; outputPath: string }
   | { kind: 'validate'; packagePath: string };
 
 /** The validation result as it crosses the thread boundary (findings bounded). */
@@ -274,6 +278,8 @@ export interface RunConversionTaskOptions {
    */
   hostHeapFlagMb?: number | null;
   timeoutMs?: number;
+  /** Ends the thread; the promise rejects with the signal's reason. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -290,6 +296,7 @@ export async function runConversionTask(
   task: ConversionTask,
   options: RunConversionTaskOptions = {},
 ): Promise<ConversionSuccess> {
+  options.signal?.throwIfAborted();
   const WorkerThread = workerThreads?.Worker;
   if (!WorkerThread) {
     throw new ConversionWorkerError('conversion_worker_unavailable',
@@ -327,9 +334,12 @@ export async function runConversionTask(
       settled = true;
       releaseHeapFlag();
       clearTimeout(timer);
+      options.signal?.removeEventListener('abort', abort);
       void worker.terminate();
       outcome();
     };
+    const abort = () => finish(() => rejectPromise(options.signal?.reason));
+    options.signal?.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(() => {
       finish(() => rejectPromise(new ConversionWorkerError('conversion_timeout',
         `Conversion did not finish within ${Math.round(timeoutMs / 60000)} minutes`)));
@@ -369,6 +379,24 @@ function failureCode(code: string | undefined): MigrationFailureCode {
   switch (code) {
     case 'package_rejected':
       return 'package_rejected';
+    case 'ROW_WIDTH':
+      return 'csv_column_count';
+    case 'MALFORMED_QUOTES':
+      return 'csv_unclosed_quote';
+    case 'NO_HEADER':
+      return 'csv_no_header';
+    case 'UNREADABLE_WORKBOOK':
+      return 'spreadsheet_unreadable_workbook';
+    case 'NO_WORKSHEET':
+      return 'spreadsheet_no_worksheet';
+    case 'UNDETECTABLE_DELIMITER':
+      return 'spreadsheet_undetectable_delimiter';
+    case 'csv_empty':
+    case 'csv_no_header':
+    case 'csv_column_count':
+    case 'csv_unclosed_quote':
+    case 'csv_encoding':
+      return code;
     // The thread's own refusal when its heap ceiling is not in effect.
     case 'memory_limit':
       return 'memory_limit';

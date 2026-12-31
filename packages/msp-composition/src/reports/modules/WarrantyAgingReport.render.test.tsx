@@ -56,6 +56,10 @@ vi.mock('@alga-psa/reporting/actions/assetReportActions', () => ({
   getWarrantyAgingReport: (...args: unknown[]) => getWarrantyAgingReport(...args),
 }));
 
+vi.mock('@alga-psa/reporting/actions/reportScheduleActions', () => ({
+  getReportScheduleCapabilities: vi.fn(async () => ({ canRead: false, canCreate: false })),
+}));
+
 // The hub reads the window out of the URL and writes it back; neither matters to this report,
 // whose window is fixed at "today".
 vi.mock('next/navigation', () => ({

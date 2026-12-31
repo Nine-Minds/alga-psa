@@ -7,6 +7,10 @@ import { withAuth } from '@alga-psa/auth';
 import { EventCatalogModel } from '../models/eventCatalog';
 import { workflowTenantTable } from '../lib/workflowTenantDb';
 import {
+  filterVisibleWorkflowEvents,
+  isWorkflowEventVisibleForTenant,
+} from '../lib/featureGatedEvents';
+import {
   type ICreateEventCatalogEntry,
   type IEventCatalogEntry,
   type IUpdateEventCatalogEntry,
@@ -20,7 +24,7 @@ import { z } from 'zod';
  * @returns Array of event catalog entries
  */
 export const getEventCatalogEntries = withAuth(async (
-  _user,
+  user,
   { tenant },
   params: {
     category?: string;
@@ -49,7 +53,10 @@ export const getEventCatalogEntries = withAuth(async (
     });
   });
 
-  return entries;
+  return filterVisibleWorkflowEvents(entries, {
+    tenantId: tenant,
+    userId: user.user_id,
+  });
 });
 
 /**
@@ -59,7 +66,7 @@ export const getEventCatalogEntries = withAuth(async (
  * @returns The event catalog entry or null if not found
  */
 export const getEventCatalogEntryById = withAuth(async (
-  _user,
+  user,
   { tenant },
   eventId: string
 ): Promise<IEventCatalogEntry | null> => {
@@ -69,6 +76,16 @@ export const getEventCatalogEntryById = withAuth(async (
   const entry = await withTransaction(knex, async (trx: Knex.Transaction) => {
     return await EventCatalogModel.getById(trx, eventId, tenant);
   });
+
+  if (
+    entry &&
+    !(await isWorkflowEventVisibleForTenant(entry.event_type, {
+      tenantId: tenant ?? undefined,
+      userId: user.user_id,
+    }))
+  ) {
+    return null;
+  }
 
   return entry;
 });
@@ -80,13 +97,21 @@ export const getEventCatalogEntryById = withAuth(async (
  * @returns The event catalog entry or null if not found
  */
 export const getEventCatalogEntryByEventType = withAuth(async (
-  _user,
+  user,
   { tenant },
   eventType: string
 ): Promise<IEventCatalogEntry | null> => {
   const { knex } = await createTenantKnex();
   if (!tenant) {
     throw new Error('Tenant not found');
+  }
+
+  const visible = await isWorkflowEventVisibleForTenant(eventType, {
+    tenantId: tenant,
+    userId: user.user_id,
+  });
+  if (!visible) {
+    return null;
   }
 
   // Get the event catalog entry

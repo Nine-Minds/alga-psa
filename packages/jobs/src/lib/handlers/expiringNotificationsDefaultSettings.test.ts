@@ -42,6 +42,10 @@ function createMockKnex() {
         }
         return builder;
       },
+      whereNull(column: string) {
+        rows = rows.filter((row) => row[column] == null);
+        return builder;
+      },
       whereNotNull(column: string) {
         rows = rows.filter((row) => row[column] != null);
         return builder;

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '../lib/utils';
+import { useCardOfTab } from './useTableCard';
 
 // LEVERAGE: pattern duplicate-tabs-components — hand-rolled twin of CustomTabs.tsx (Radix-based) with the same default underline look but a compositional API; ~21 vs ~32 consumers split along package-extraction lines. Consolidate to a single tabs layer.
 interface TabsContextValue {
@@ -33,9 +34,12 @@ export function Tabs({
   className,
   ...props
 }: TabsProps) {
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  useCardOfTab(rootRef, value);
+
   return (
     <TabsContext value={{ value, onValueChange }}>
-      <div className={cn('w-full', className)} {...props}>
+      <div ref={rootRef} className={cn('w-full', className)} {...props}>
         {children}
       </div>
     </TabsContext>
@@ -51,7 +55,7 @@ export function TabsList({ children, className, ...props }: TabsListProps) {
   return (
     <div
       className={cn(
-        'flex border-b border-[rgb(var(--color-border-200))]',
+        'flex flex-wrap border-b border-[rgb(var(--color-border-200))]',
         className
       )}
       {...props}
@@ -85,7 +89,7 @@ export function TabsTrigger({
       aria-selected={isSelected}
       disabled={disabled}
       className={cn(
-        'px-4 py-2 focus:outline-none transition-colors relative',
+        'px-4 py-tab-y focus:outline-none transition-colors relative',
         isSelected
           ? 'text-[rgb(var(--color-text-900))] font-medium border-b-2 border-primary'
           : 'text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]',

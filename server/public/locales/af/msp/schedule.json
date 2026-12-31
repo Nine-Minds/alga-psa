@@ -91,7 +91,9 @@
       "views": {
         "month": "Maand",
         "week": "Week",
-        "day": "Dag"
+        "day": "Dag",
+        "agenda": "Agenda",
+        "work_week": "Werkweek"
       }
     },
     "event": {
@@ -143,7 +145,8 @@
       "title": "Besig",
       "close": "Sluit",
       "timeRange": "{{start}} – {{end}}"
-    }
+    },
+    "loadMore": "Laai meer skedule-inskrywings"
   },
   "weeklyEvent": {
     "actions": {
@@ -173,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams-vergadering geskep"
     },
     "filters": {
-      "statusLabel": "Filtreer volgens status",
       "statusOptions": {
         "all": "Alles",
         "pending": "Hangende",
         "approved": "Goedgekeur",
         "declined": "Afgewys",
         "cancelled": "Gekanselleer"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ongeldige datum/tyd"
@@ -197,7 +200,6 @@
       }
     },
     "detail": {
-      "back": "← Terug na lys",
       "title": "Versoekbesonderhede",
       "section": {
         "requestInformation": "Inligting oor die versoek"
@@ -370,8 +372,7 @@
           "placeholder": "Laat leeg om die diens se verstekwaarde te gebruik"
         },
         "bufferAfter": {
-          "label": "Buffertyd tussen afsprake (minute)",
-          "placeholder": "15"
+          "label": "Buffertyd tussen afsprake (minute)"
         },
         "defaultApprover": {
           "label": "Goedkeurders",
@@ -412,15 +413,15 @@
       },
       "actions": {
         "save": "Stoor gebruikersure",
-        "retry": "Probeer weer",
-        "saving": "Stoor tans..."
+        "retry": "Probeer weer"
       },
       "feedback": {
         "selectUserError": "Kies ’n gebruiker.",
         "saveSuccess": "Gebruikersure gestoor",
         "saveError": "Die gebruikersure kon nie gestoor word nie.",
         "deleteSuccess": "Gebruiker se beskikbaarheid geskrap",
-        "deleteError": "Die gebruiker se beskikbaarheid kon nie geskrap word nie."
+        "deleteError": "Die gebruiker se beskikbaarheid kon nie geskrap word nie.",
+        "loadError": "Die gebruikersure kon nie gelaai word nie."
       },
       "deleteDialog": {
         "title": "Skrap gebruiker se beskikbaarheid",
@@ -573,8 +574,6 @@
         "placeholder": "00000000-0000-0000-0000-000000000000"
       },
       "actions": {
-        "save": "Stoor",
-        "saving": "Stoor tans...",
         "verify": "Verifieer",
         "verifying": "Verifieer tans...",
         "openRunbook": "Maak die opstellingsgids oop"
@@ -640,7 +639,6 @@
     "actions": {
       "cancel": "Kanselleer",
       "close": "Sluit",
-      "save": "Stoor",
       "delete": "Skrap inskrywing"
     },
     "workItem": {
@@ -841,9 +839,7 @@
       "description": "“Beskikbaar/besig” wys net wanneer u besig is. Met “Bekyk besonderhede” kan ander u inskrywings sien, buiten dié wat privaat is. Met “Wysig” kan hulle ook namens u inskrywings byvoeg en wysig."
     },
     "actions": {
-      "cancel": "Kanselleer",
-      "saving": "Stoor tans...",
-      "save": "Stoor"
+      "cancel": "Kanselleer"
     },
     "settings": {
       "title": "Kalenderdeling",

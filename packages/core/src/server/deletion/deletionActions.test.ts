@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('../../config/deletion', () => ({
+vi.mock('../../config/deletion/index', () => ({
   getDeletionConfig: vi.fn()
 }));
 
@@ -8,17 +8,40 @@ vi.mock('./deletionValidation', () => ({
   validateDeletion: vi.fn()
 }));
 
-import { getDeletionConfig } from '../../config/deletion';
+import { getDeletionConfig } from '../../config/deletion/index';
+import { releaseClientMemberships } from '../../config/deletion/clientDeletionGuard';
 import { validateDeletion } from './deletionValidation';
 import { deleteEntityWithValidation, validateBulkDeletion } from './deletionActions';
 
-const fakeTrx = { id: 'trx' } as any;
+const lockClient = vi.fn();
+const readDefault = vi.fn();
+const deleteMembership = vi.fn();
+const deleteMappings = vi.fn();
+const noGroups = { where: () => noGroups, select: async () => [] };
+const fakeTrx = (table: string) => table === 'client_portal_visibility_groups' ? noGroups : ({
+  where: (key: Record<string, unknown>) => {
+    if (table === 'clients') return { forUpdate: () => ({ first: () => lockClient(key) }) };
+    if (table === 'tenant_companies') return {
+      first: () => readDefault(key),
+      delete: () => deleteMembership(key),
+    };
+    if (table === 'tenant_external_entity_mappings') return {
+      whereRaw: (predicate: string, bindings: string[]) => ({
+        whereIn: (column: string, types: readonly string[]) => ({
+          del: () => deleteMappings(key, predicate, bindings, column, types),
+        }),
+      }),
+    };
+    throw new Error(`Unexpected table ${table}`);
+  },
+});
 const fakeKnex = {
   transaction: vi.fn(async (callback: (trx: any) => Promise<any>) => callback(fakeTrx))
 } as any;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  lockClient.mockResolvedValue({ client_id: 'client-1' });
   fakeKnex.transaction.mockImplementation(async (callback: (trx: any) => Promise<any>) => callback(fakeTrx));
   (validateDeletion as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
     canDelete: true,
@@ -27,6 +50,8 @@ beforeEach(() => {
   });
   (getDeletionConfig as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
     entityType: 'client',
+    beforeDelete: releaseClientMemberships,
+    ownedExternalMappingTypes: ['client'],
     dependencies: []
   });
 });
@@ -39,7 +64,28 @@ describe('deleteEntityWithValidation', () => {
 
     expect(fakeKnex.transaction).toHaveBeenCalledTimes(1);
     expect(validateDeletion).toHaveBeenCalledWith(fakeTrx, expect.anything(), 'client-1', 'tenant-1');
+    const key = { tenant: 'tenant-1', client_id: 'client-1' };
+    expect(lockClient).toHaveBeenCalledWith(key);
+    expect(readDefault).toHaveBeenCalledWith({ ...key, is_default: true });
+    expect(deleteMembership).toHaveBeenCalledWith(key);
+    expect(lockClient).toHaveBeenCalledBefore(readDefault);
+    expect(readDefault).toHaveBeenCalledBefore(deleteMembership);
+    expect(deleteMembership).toHaveBeenCalledBefore(performDelete);
     expect(performDelete).toHaveBeenCalledWith(fakeTrx, 'tenant-1');
+    expect(deleteMappings).toHaveBeenCalledWith(
+      { tenant: 'tenant-1' }, 'alga_entity_id = ?::uuid::text', ['client-1'], 'alga_entity_type', ['client']
+    );
+    expect(performDelete).toHaveBeenCalledBefore(deleteMappings);
+  });
+
+  it('refuses a default assigned after preflight without deleting the membership', async () => {
+    readDefault.mockResolvedValue({ client_id: 'client-1' });
+    const performDelete = vi.fn();
+    const result = await deleteEntityWithValidation('client', 'client-1', fakeKnex, 'tenant-1', performDelete);
+    expect(result).toMatchObject({ canDelete: false, code: 'IS_DEFAULT' });
+    expect(lockClient).toHaveBeenCalledBefore(readDefault);
+    expect(deleteMembership).not.toHaveBeenCalled();
+    expect(performDelete).not.toHaveBeenCalled();
   });
 
   it('T038: does not call performDelete when validation fails', async () => {

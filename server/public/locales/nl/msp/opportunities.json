@@ -3,9 +3,7 @@
     "back": "Terug",
     "cancel": "Annuleren",
     "delete": "Verwijderen",
-    "edit": "Bewerken",
-    "save": "Opslaan",
-    "saveChanges": "Wijzigingen opslaan"
+    "edit": "Bewerken"
   },
   "opportunities": {
     "board": {
@@ -72,10 +70,9 @@
     },
     "detail": {
       "addDocument": "Document toevoegen",
-      "backToList": "Terug naar kansen",
       "confidence": "Uw vertrouwen",
       "confidenceNote": "Het vertrouwen bepaalt de eigenaar. De fase volgt uit bewijs. Beide staan naast elkaar en worden nooit samengevoegd.",
-      "createQuote": "Offerte maken",
+      "createQuote": "Offerte toevoegen",
       "documents": "Documenten",
       "documentsLoading": "Documenten laden…",
       "draftFollowUp": "Stel het vervolg op",
@@ -207,6 +204,7 @@
       "title": "Salesfunnelbeoordeling"
     },
     "new": "Nieuwe kans",
+    "add": "Kans toevoegen",
     "onePager": {
       "average": "Maandelijks gemiddelde",
       "billed": "Gefactureerd",
@@ -368,7 +366,6 @@
     },
     "steps": {
       "add": "Stap toevoegen",
-      "addHere": "Voeg hier een stap toe",
       "addTitle": "Stap toevoegen",
       "applyTemplate_one": "Voeg de {{count}} voorgestelde stap toe",
       "applyTemplate_other": "Voeg de {{count}} voorgestelde stappen toe",
@@ -421,7 +418,7 @@
       "assetAging": "{{clientName}} assetvernieuwing",
       "inboundLead": "{{clientName}} inkomende mogelijkheid",
       "renewal": "{{contractName}} verlenging",
-      "tmConversion": "{{clientName}} Conversie van T&M-overeenkomsten",
+      "tmConversion": "{{clientName}} conversie van T&M-overeenkomsten",
       "whitespace": "{{clientName}}: {{serviceName}} mogelijkheid"
     },
     "suggestions": {
@@ -586,7 +583,6 @@
       "sourcesLoading": "Bronnen laden…",
       "addSource": "Bron toevoegen",
       "noSourcesAvailable": "Geen andere interacties of documenten bij deze deal",
-      "save": "Opslaan",
       "editEvidence": "Onderbouwing bewerken",
       "addEvidence": "Onderbouwing toevoegen"
     }

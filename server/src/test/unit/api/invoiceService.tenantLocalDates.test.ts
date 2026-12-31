@@ -107,7 +107,10 @@ vi.mock('@alga-psa/billing/lib/billing/resolveManualInvoiceCurrency', async (imp
   resolveManualInvoiceCurrency: vi.fn(async () => 'AUD'),
 }));
 vi.mock('@alga-psa/billing/models/invoice', () => ({
-  default: { getInvoiceCharges: vi.fn(async () => []) },
+  default: {
+    getInvoiceCharges: vi.fn(async () => []),
+    getFullInvoiceById: vi.fn(async () => state.insertedInvoices[state.insertedInvoices.length - 1]),
+  },
 }));
 
 import { InvoiceService } from '../../../lib/api/services/InvoiceService';

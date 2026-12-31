@@ -85,15 +85,15 @@ const DICT: Record<string, string> = {
   'templates.statuses.replace_failed': 'Failed to replace status column',
   'templates.statuses.replace_placeholder': 'Select replacement status...',
   'templates.statuses.repair_status_columns': 'Repair status columns',
-  'templates.statuses.manage_title': 'Task Status Columns',
+  'templates.statuses.manage_title': 'Task status columns',
   'templates.statuses.manage_description': 'Define the status columns for tasks in this template.',
-  'templates.statuses.template_defaults': 'Template Defaults',
+  'templates.statuses.template_defaults': 'Template defaults',
   'templates.statuses.empty': 'No status columns yet',
-  'templates.statuses.add_title': 'Add Status Column',
-  'settings.statuses.add_existing': 'Add Existing',
+  'templates.statuses.add_title': 'Add status column',
+  'settings.statuses.add_existing': 'Add existing',
   'templates.statuses.select_placeholder': 'Select a status...',
   'templates.statuses.all_in_use': 'All available statuses are in use',
-  'templates.statuses.create_new': 'Create New',
+  'templates.statuses.create_new': 'Create new',
   'settings.statuses.closed': 'Closed',
   'settings.statuses.scope_label': 'Scope',
   'templates.statuses.revert_message': 'Remove this phase custom status columns?',
@@ -157,7 +157,7 @@ describe('TemplateStatusManager unresolved mapping repair', () => {
     expect(screen.getByText('Replace status')).toBeInTheDocument();
   });
 
-  it('labels the library add button "Add Existing" so it reads the same as every other status editor', () => {
+  it('labels the library add button "Add existing" so it reads the same as every other status editor', () => {
     const { container } = render(
       <TemplateStatusManager
         open
@@ -175,7 +175,7 @@ describe('TemplateStatusManager unresolved mapping repair', () => {
 
     const addButton = container.querySelector('#add-existing-status');
     expect(addButton).not.toBeNull();
-    expect(addButton?.textContent).toContain('Add Existing');
+    expect(addButton?.textContent).toContain('Add existing');
     expect(addButton?.textContent).not.toContain('Create');
   });
 

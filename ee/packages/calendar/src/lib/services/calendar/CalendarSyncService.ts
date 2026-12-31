@@ -4,7 +4,7 @@
  */
 
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, isTenantSuspended, tenantDb, withTransaction } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import type {
   CalendarProviderConfig,
@@ -115,6 +115,24 @@ function instanceIdOccurrenceStart(externalEventId: string): Date | null {
 /** Escape a provider id for use as a LIKE prefix (ids may contain _ and %). */
 function likePrefix(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+/**
+ * Unique index on (tenant, external_event_id, calendar_provider_id). Postgres
+ * truncates identifiers to 63 bytes, so the name it reports is a prefix of this.
+ */
+const EXTERNAL_EVENT_MAPPING_UNIQUE_INDEX = 'calendar_event_mappings_tenant_external_event_id_calendar_provider_id_unique';
+
+/**
+ * True for a Postgres unique violation (23505) on the external-event mapping
+ * index and nothing else, so other errors still surface as provider errors.
+ * Citus routes a tenant-scoped insert to one shard, which enforces the index
+ * and reports the same code, so this holds there as well.
+ */
+function isExternalEventMappingRace(error: unknown): boolean {
+  const e = error as { code?: unknown; constraint?: unknown } | null;
+  if (!e || e.code !== '23505' || typeof e.constraint !== 'string') return false;
+  return e.constraint.length > 0 && EXTERNAL_EVENT_MAPPING_UNIQUE_INDEX.startsWith(e.constraint);
 }
 
 /** `calendar_event_mappings.occurrence_index`, however the driver hands it over. */
@@ -307,6 +325,10 @@ export class CalendarSyncService {
         throw new Error('Tenant context is required for calendar synchronization');
       }
       
+      if (await isTenantSuspended(knex, tenant)) {
+        return { success: false, error: 'Calendar sync is off while the tenant is suspended' };
+      }
+
       // Get the schedule entry
       const entry = await ScheduleEntry.get(knex, tenant!, entryId);
       if (!entry) {
@@ -450,6 +472,7 @@ export class CalendarSyncService {
         // Create event in external calendar
         const createdEvent = await adapter.createEvent(externalEvent);
 
+        // LEVERAGE: pattern mapping-unique-race — a lost unique-index race here (schedule_entry or external_event index) still surfaces as a provider error; the inbound insert classifies it via isExternalEventMappingRace.
         // Create mapping
         const [mapping] = await tenantDb(trx, tenant).table('calendar_event_mappings')
           .insert({
@@ -959,6 +982,18 @@ export class CalendarSyncService {
       }
       return result;
     } catch (error: any) {
+      // Lost the race to import this event: a concurrent call (another inbound
+      // notification) committed the entry and its
+      // mapping first, and our transaction - entry included - rolled back. That
+      // is success, not a provider fault, so the status is left alone.
+      if (isExternalEventMappingRace(error)) {
+        console.log('[CalendarSyncService] Concurrent sync already imported this event', {
+          externalEventId,
+          calendarProviderId
+        });
+        return { success: true, skipped: true, reason: 'Concurrent sync already imported this event' };
+      }
+
       console.error(`Failed to sync external event ${externalEventId} to schedule entry:`, error);
 
       await this.markProviderError(calendarProviderId, error.message);
@@ -1968,6 +2003,7 @@ export class CalendarSyncService {
   async removeProviderCopy(entryId: string, providerId: string): Promise<void> {
     const { knex, tenant } = await createTenantKnex();
     if (!tenant) throw new Error('Tenant context is required for calendar synchronization');
+    if (await isTenantSuspended(knex, tenant)) return;
     const mapping = await this.getMappingByScheduleEntry(entryId, providerId, tenant);
     if (!mapping) return;
     const provider = await this.providerService.getProvider(providerId, tenant);

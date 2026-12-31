@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Benoemde betalingsvoorwaarden",
     "help": "Wijzigingen gelden voor toekomstige facturen. Gearchiveerde voorwaarden blijven gelden waar ze zijn toegewezen. U kunt een gearchiveerde naam opnieuw gebruiken.",
-    "add": "Voorwaarde toevoegen",
+    "add": "Nieuwe betalingsvoorwaarde",
     "name": "Naam",
     "rule": "Vervaldatumregel",
     "days": "Dagen na factuurdatum",
@@ -18,8 +18,6 @@
     "edit": "Bewerken",
     "archive": "Archiveren",
     "archived": "Gearchiveerd",
-    "save": "Opslaan",
-    "cancel": "Annuleren",
     "invalid": "Kies een unieke naam en een geldige regel.",
     "loadFailed": "Kan de betalingsvoorwaarden niet laden. Controleer de klant en het factureringsprofiel en probeer het opnieuw.",
     "failed": "De betalingsvoorwaarde kon niet worden opgeslagen.",
@@ -28,7 +26,20 @@
     "restore": "Berekende datum herstellen",
     "term": "Betalingsvoorwaarden",
     "partialMatch": "De betalingstermijn wordt geëxporteerd als beide regels dezelfde vervaldatum opleveren. Anders wordt alleen de vervaldatum geëxporteerd.",
-    "incompatible": "De gekoppelde regel wijkt af of is onbekend. Alleen de vervaldatum wordt geëxporteerd. Controleer of de regels overeenkomen en sla de koppeling opnieuw op."
+    "incompatible": "De gekoppelde regel wijkt af of is onbekend. Alleen de vervaldatum wordt geëxporteerd. Controleer of de regels overeenkomen en sla de koppeling opnieuw op.",
+    "moveUp": "Omhoog",
+    "moveDown": "Omlaag",
+    "reorderInvalid": "Kies een geldige lijst met aangepaste betalingstermijnen om te herschikken.",
+    "legacyTitle": "Niet-herkende oudere betalingstermijnen",
+    "legacyHelp": "Deze waarden vallen momenteel terug op uw standaard betalingstermijnen. Koppel ze aan een actieve termijn of wis ze om de standaard te erven. Uitgegeven facturen worden niet gewijzigd.",
+    "legacyCounts": "{{clients}} klanten, {{profiles}} factureringsprofielen",
+    "legacyTargetLabel": "Koppelen aan",
+    "legacyTargetPlaceholder": "Kies betalingstermijn...",
+    "legacyClearOption": "Wissen (standaard erven)",
+    "legacyMapButton": "Koppelen",
+    "legacyMapSuccess": "Oudere betalingstermijn gekoppeld voor toekomstige facturen.",
+    "legacyMapFailed": "Kan de oudere betalingstermijn niet koppelen.",
+    "legacyMapInvalid": "Kies een geldige betalingstermijn om deze oudere waarde te koppelen."
   },
   "title": "Facturatie",
   "overview": "Overzicht",
@@ -52,7 +63,6 @@
       "subtotal": "Subtotaal locatie",
       "unassigned": "Items zonder locatie",
       "pickerPlaceholder": "Selecteer een locatie",
-      "addLocationButton": "+ Locatie toevoegen",
       "removeGroup": "Locatie verwijderen",
       "emptyGroup": "Nog geen items voor deze locatie.",
       "needMoreLocations": "Deze klant heeft slechts één actieve locatie. Voeg een tweede locatie toe in de klantinstellingen om facturatie voor meerdere locaties mogelijk te maken.",
@@ -78,6 +88,8 @@
     "partial": "Gedeeltelijk",
     "draft": "Voorlopig",
     "finalized": "Afgerond",
+    "voided": "Geannuleerd",
+    "voidedNotPayable": "Geannuleerd – niet betaalbaar",
     "sendEmail": "Als e-mail verzenden",
     "sendEmailFailed": "Het verzenden van de factuur per e-mail is mislukt. Probeer het opnieuw.",
     "loadFailed": "Kan factuurdetails niet laden. Probeer het opnieuw.",
@@ -111,7 +123,24 @@
     "arrearsTiming": "Achteraf",
     "paymentSummaryServicePeriods": "Betaling vereffent het factuursaldo voor deze terugkerende serviceperioden. Open hieronder de factuurdetails voor de volledige uitsplitsing per regel.",
     "creditNote": "Creditnota",
-    "prepayment": "Vooruitbetaling"
+    "prepayment": "Vooruitbetaling",
+    "licenceBreakdown": {
+      "title": "Licentiespecificatie",
+      "billingPeriod": "Factureringsperiode",
+      "product": "Product",
+      "serviceDates": "Servicedatums",
+      "quantity": "Aantal",
+      "unitPrice": "Stukprijs",
+      "total": "Totaal",
+      "adjustment": "Aanpassing",
+      "prorated": "Naar rato",
+      "proratedDays": "Naar rato · {{coveredDays}}/{{periodDays}} dagen"
+    },
+    "creditAppliedAmount": "Krediet toegepast: {{amount}}",
+    "sending": "Verzenden...",
+    "preparing": "Voorbereiden...",
+    "productBadge": "Product",
+    "sendEmailShort": "E-mail verzenden"
   },
   "frequency": {
     "monthly": "Maandelijks",
@@ -150,6 +179,8 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Alle diensten",
+    "pool": "Urenbundel",
     "title": "Service-uren",
     "remaining": "Resterende uren",
     "used": "Gebruikte uren",
@@ -195,11 +226,9 @@
     "locations": {
       "primaryLocationHeading": "Offertelocatie",
       "changeButton": "Wijzigen",
-      "cancelChange": "Annuleren",
       "notSet": "Geen locatie geselecteerd",
       "groupHeading": "Locatie",
       "pickerPlaceholder": "Selecteer een locatie",
-      "addLocationButton": "+ Locatie toevoegen",
       "removeGroup": "Locatie verwijderen",
       "needMoreLocations": "Deze klant heeft slechts één actieve locatie. Voeg een tweede locatie toe in de klantinstellingen om offertes voor meerdere locaties mogelijk te maken.",
       "emptyGroup": "Nog geen items voor deze locatie.",
@@ -216,7 +245,6 @@
       "acceptQuote": "Offerte accepteren",
       "acceptedBanner": "Offerte geaccepteerd.",
       "acceptedBannerOptional": "Offerte geaccepteerd. Uw geselecteerde optionele regels zijn gedeeld met uw serviceprovider.",
-      "backToQuotes": "Terug naar offertes",
       "cancel": "Annuleren",
       "columns": {
         "amount": "Bedrag",
@@ -262,7 +290,10 @@
       "tax": "Belasting",
       "termsAndConditions": "Algemene voorwaarden",
       "total": "Totaal",
-      "validUntil": "Geldig tot"
+      "validUntil": "Geldig tot",
+      "loadFailed": "Kan de offertegegevens niet laden. Mogelijk hebt u geen toegang tot deze offerte.",
+      "acceptFailed": "Kan de offerte niet accepteren. Probeer het opnieuw.",
+      "rejectFailed": "Kan de offerte niet afwijzen. Probeer het opnieuw."
     },
     "publicDecision": {
       "accepted": {
@@ -280,7 +311,7 @@
       },
       "changed": {
         "title": "Deze offerte is gewijzigd",
-        "body": "Deze offerte is gewijzigd sinds u hem opende. Neem contact met ons op."
+        "body": "Deze offerte is gewijzigd sinds u hem opende. Laad de pagina opnieuw om het bijgewerkte totaal te zien."
       },
       "optionalItems": "Optionele items",
       "optionalHint": "Kies de optionele items die u wilt. Uw keuze wordt verzonden wanneer u accepteert.",
@@ -336,6 +367,10 @@
         "signIn": "Inloggen op het klantenportaal",
         "signInHint": "Hebt u al een account voor het klantenportaal?"
       }
+    },
+    "document": {
+      "notAvailable": "N.v.t.",
+      "invalidDate": "Ongeldige datum"
     }
   },
   "enums": {
@@ -434,10 +469,8 @@
       "pdf": "PDF",
       "duplicate": "Dupliceren",
       "back": "Terug",
-      "cancel": "Annuleren",
       "previewPdf": "Pdf-voorvertoning",
       "moreActions": "Meer acties",
-      "saving": "Opslaan…",
       "saveQuote": "Offerte opslaan",
       "saveTemplate": "Sjabloon opslaan",
       "sendToClient": "Naar klant verzenden",
@@ -467,7 +500,7 @@
       "title": "Basis",
       "subtitle": "Getoond aan de klant op het offertedocument.",
       "titleField": "Titel",
-      "descriptionField": "Beschrijving / Scope",
+      "descriptionField": "Beschrijving / scope",
       "descriptionHelp": "Een korte alinea die direct onder de titel in de pdf verschijnt.",
       "client": "Klant",
       "clientPlaceholder": "Klant selecteren",
@@ -486,7 +519,6 @@
       "mixBoth": "terugkerend en eenmalig",
       "mixRecurring": "terugkerend",
       "mixOneTime": "eenmalig",
-      "addLocation": "+ Locatie toevoegen",
       "fromTemplate": "+ Uit sjabloon"
     },
     "clientFacing": {
@@ -507,7 +539,6 @@
     },
     "footer": {
       "savedAgo": "Wijzigingen opgeslagen · {{ago}}",
-      "saving": "Opslaan…",
       "unsaved": "Niet-opgeslagen wijzigingen"
     },
     "sidebar": {
@@ -590,5 +621,11 @@
       "creditCard": "Creditcard"
     },
     "tenantDefault": "Standaard van de tenant ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "n.v.t.",
+    "invalidDate": "Ongeldige datum",
+    "unknownStart": "Onbekend begin",
+    "unknownEnd": "Onbekend einde"
   }
 }

@@ -197,6 +197,9 @@
       "audits": {
         "title": "Inventeringar på plats",
         "detailTitle": "Inventering på plats"
+      },
+      "serviceSummary": {
+        "title": "Serviceöversikt"
       }
     }
   },

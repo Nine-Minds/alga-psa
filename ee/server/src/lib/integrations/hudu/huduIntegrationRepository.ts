@@ -91,19 +91,14 @@ export async function connectHuduIntegration(
   tenant: string,
   input: ConnectHuduIntegrationInput
 ): Promise<HuduIntegrationRecord> {
-  const passwordAccessPatch = `jsonb_build_object('password_access', ?::boolean)`;
-  // `jsonb_exists(...)` rather than the `?` operator: knex reads `?` in raw SQL
-  // as a binding placeholder.
+  // Bound as a typed jsonb parameter and merged with operators only: Citus
+  // rejects STABLE functions (jsonb_build_object) in ON CONFLICT DO UPDATE SET
+  // on this distributed table.
+  const passwordAccessPatch = `?::jsonb`;
+  const passwordAccessJson = JSON.stringify({ password_access: input.passwordAccess });
   const existing = `coalesce(${TABLE}.settings, '{}'::jsonb)`;
   const kept = input.resetInstanceScopedSettings
-    ? `(
-        (${existing} - ${INSTANCE_SCOPED_KEYS_SQL})
-        || case
-             when jsonb_exists(${existing}, 'contact_sync')
-               then jsonb_build_object('contact_sync', (${existing} -> 'contact_sync') - 'layout_ids')
-             else '{}'::jsonb
-           end
-      )`
+    ? `((${existing} - ${INSTANCE_SCOPED_KEYS_SQL}) #- '{contact_sync,layout_ids}')`
     : existing;
 
   const values: Record<string, unknown> = {
@@ -111,7 +106,7 @@ export async function connectHuduIntegration(
     base_url: input.baseUrl,
     is_active: true,
     connected_at: input.connectedAt,
-    settings: knex.raw(passwordAccessPatch, [input.passwordAccess]),
+    settings: knex.raw(passwordAccessPatch, [passwordAccessJson]),
   };
   const merge: Record<string, unknown> = {
     base_url: input.baseUrl,
@@ -120,7 +115,7 @@ export async function connectHuduIntegration(
     // A literal Date, not knex.fn.now(): now() in ON CONFLICT DO UPDATE SET is
     // rejected as non-IMMUTABLE on this distributed Citus table.
     updated_at: new Date(),
-    settings: knex.raw(`${kept} || ${passwordAccessPatch}`, [input.passwordAccess]),
+    settings: knex.raw(`${kept} || ${passwordAccessPatch}`, [passwordAccessJson]),
   };
   if (input.resetInstanceScopedSettings) {
     // The stored run report belonged to the old instance; so did its timestamps.

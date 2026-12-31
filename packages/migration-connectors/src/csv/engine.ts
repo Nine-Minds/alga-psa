@@ -1,8 +1,11 @@
+import type { CsvDecimalMark } from '@alga-psa/core/csvValues';
 import { AmpPackageBuilder } from '@alga-psa/migration-sdk';
 import {
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
   AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
+  AMP_COST_ERROR_EXTENSION_KEY,
+  AMP_COST_TEXT_EXTENSION_KEY,
   AMP_ENTITY_REFERENCES,
   AMP_LIMITS,
   AMP_PRICE_ERROR_EXTENSION_KEY,
@@ -13,6 +16,16 @@ import {
   type AmpRecord,
   type AmpCustomFieldValueRecord,
 } from '@alga-psa/migration-spec';
+import { fileRowOf } from './fileRows';
+import {
+  CLIENT_NAME_COLUMN,
+  CURRENCY_FALLBACK,
+  DERIVED_COLUMNS,
+  FULL_NAME_COLUMN,
+  MONEY_COLUMN_CURRENCY,
+  REQUIRED_ANY_OF_COLUMNS,
+  requiredColumns,
+} from './mappingTargets';
 import {
   normalizeBooleanFlag,
   normalizeCurrencyCode,
@@ -20,13 +33,15 @@ import {
   normalizeTimestamp,
   normalizeWholeNumber,
   parseMoneyToMinorUnits,
+  spreadsheetKey,
   type MoneyParseFailure,
 } from './values';
 
 /**
- * A conversion diagnostic. `sourceRow` is the 1-based data row (the first
- * row after the header is row 1); the same numbering is used for derived
- * `row-<n>` source_record_ids.
+ * A conversion diagnostic. `sourceRow` is the row of the spreadsheet, whose
+ * header row is 1, so that the operator finds it. Records that do not come from
+ * a spreadsheet are counted from 1. Derived `row-<n>` source_record_ids count
+ * the data rows instead: they must stay the same when a file is imported again.
  */
 export interface CsvConversionDiagnostic {
   severity: 'info' | 'warning';
@@ -41,13 +56,24 @@ export interface CsvConversionDiagnostic {
 /**
  * Optional per-value hook applied to a mapped value before generic
  * normalization. Returning `undefined` drops the value; the hook is expected
- * to have emitted its own warning through `warn`.
+ * to have emitted its own warning through `warn`. `column` is the source header.
  */
 export type CsvValueTransform = (
   targetColumn: string,
   value: string,
-  warn: (code: string, message: string) => void
+  warn: (code: string, message: string) => void,
+  column: string
 ) => string | undefined;
+
+/** For a producer that reads a number itself and finds that it can mean two. */
+export function ambiguousValueNote(
+  label: string, entityType: AmpEntityType, column: string, value: string, sourceRow: number | undefined,
+): CsvConversionDiagnostic {
+  return {
+    severity: 'warning', code: 'CSV_AMBIGUOUS_VALUE', entityType, sourceRow, params: { feed: label, column },
+    message: `${label} row ${sourceRow}: "${value}" in column "${column}" can mean a decimal number or thousands; the value was dropped.`,
+  };
+}
 
 /** One parsed source file bound to an AMP entity table. */
 export interface EntityRowsInput {
@@ -55,6 +81,7 @@ export interface EntityRowsInput {
   /** Human-readable source label (usually the file path) for diagnostics. */
   label: string;
   headers: string[];
+  excludeRecordTypes?: readonly string[];
   rows: Array<Record<string, string>>;
   /** Source column header -> canonical AMP column. */
   mapping: Record<string, string>;
@@ -69,6 +96,8 @@ export interface EntityRowsInput {
    * `extension_json` so the applier can refuse a mismatched tenant currency.
    */
   defaultCurrency?: string;
+  /** How the source writes decimals. A decimal point unless the file says otherwise. */
+  decimalMark?: CsvDecimalMark;
 }
 
 export interface BuiltEntityRows {
@@ -77,33 +106,12 @@ export interface BuiltEntityRows {
   rowCounts: Record<string, number>;
 }
 
-/** Columns the converter derives itself; mapping onto them is a config error. */
-const DERIVED_COLUMNS = ['package_record_id', 'external_identifier_namespace', 'extension_json'];
-
-/**
- * Mapping targets the engine derives from source data rather than copying
- * verbatim. They are not AMP columns, so they are valid only where the engine
- * knows how to expand them.
- */
-export const FULL_NAME_COLUMN = 'full_name';
-export const CLIENT_NAME_COLUMN = 'client_name';
 const SPECIAL_MAPPING_TARGETS: ReadonlySet<string> = new Set([FULL_NAME_COLUMN, CLIENT_NAME_COLUMN]);
 /** Price book producers carry an unreadable price's text and reason into `extension_json` (catalog_prices only). */
-const PRICE_EXTENSION_TARGETS: ReadonlySet<string> = new Set([AMP_PRICE_TEXT_EXTENSION_KEY, AMP_PRICE_ERROR_EXTENSION_KEY]);
+const PRICE_EXTENSION_TARGETS: ReadonlySet<string> = new Set([
+  AMP_PRICE_TEXT_EXTENSION_KEY, AMP_PRICE_ERROR_EXTENSION_KEY, AMP_COST_TEXT_EXTENSION_KEY, AMP_COST_ERROR_EXTENSION_KEY,
+]);
 
-/** Money column -> the currency column that supplies its minor-unit exponent. */
-export const MONEY_COLUMN_CURRENCY: Readonly<Record<string, string>> = {
-  price_minor: 'price_currency',
-  cost_minor: 'cost_currency',
-  unit_cost_minor: 'cost_currency',
-  rate_minor: 'currency',
-};
-/**
- * A sheet with one generic `Currency` column maps it to `price_currency`; cost
- * falls back to it when the row has no cost currency of its own, so a cost is
- * never read or stored under the tenant currency when the sheet declared one.
- */
-const CURRENCY_FALLBACK: Readonly<Record<string, string>> = { cost_currency: 'price_currency' };
 const CURRENCY_COLUMNS: ReadonlySet<string> = new Set(['price_currency', 'cost_currency', 'currency']);
 const FLAG_COLUMNS: ReadonlySet<string> = new Set(['is_internal', 'is_active', 'is_preferred', 'billable']);
 const MAX_LEAD_TIME_DAYS = 3650;
@@ -114,56 +122,16 @@ const MONEY_FAILURE_MESSAGES: Record<MoneyParseFailure, string> = {
   precision: 'it has more decimal places than the currency allows',
   invalid: 'it is not a plain decimal amount (digits with an optional decimal point)',
   overflow: 'it is too large',
+  ambiguous: 'it can mean a decimal number or thousands',
 };
 
-const TIMESTAMP_COLUMNS = ['created_at', 'updated_at', 'closed_at'];
-
-/**
- * Non-reference columns a row must carry to be writable at all; rows missing
- * one are skipped with a diagnostic instead of producing an invalid package.
- * Mirrors the validator's required-text rules (spec `NOT NULL` columns).
- */
-const REQUIRED_TEXT_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>> = {
-  organizations: ['name'],
-  locations: ['name'],
-  // Contacts must be applicable: email is always required, and at least one
-  // name column is required via REQUIRED_ANY_OF_COLUMNS below.
-  contacts: ['email'],
-  tickets: ['title'],
-  ticket_comments: ['body'],
-  assets: ['name'],
-  contracts: ['name'],
-  time_entries: ['starts_at'],
-  products: ['name'],
-  services: ['name'],
-  catalog_prices: [],
-  vendor_products: ['vendor_name'],
-};
-
-/** When declared, at least one of these columns must be non-empty. */
-const REQUIRED_ANY_OF_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>> = {
-  contacts: ['first_name', 'last_name'],
-  // A price-list row must say which product it prices: either a product
-  // record from the same package or a SKU matched against the tenant catalog.
-  vendor_products: ['product_package_record_id', 'product_sku'],
-  // Catalog price rows without an item key are retained so the price-book
-  // planner can report their original source row alongside actionable rows.
-};
+const TIMESTAMP_COLUMNS = ['created_at', 'updated_at', 'closed_at', 'scheduled_at', 'published_at'];
+const DATE_COLUMNS = ['purchase_date', 'warranty_ends_on'];
 
 interface BuiltRecord {
   record: Record<string, unknown>;
   sourceRow: number;
   label: string;
-}
-
-function requiredColumns(entityType: AmpEntityType): string[] {
-  // Catalog price rows may reach the price-book planner without an item key;
-  // it reports the source-row error there instead of dropping it in conversion.
-  if (entityType === 'catalog_prices') return [...(REQUIRED_TEXT_COLUMNS[entityType] ?? [])];
-  const references = AMP_ENTITY_REFERENCES[entityType]
-    .filter((reference) => reference.required)
-    .map((reference) => reference.column);
-  return [...(REQUIRED_TEXT_COLUMNS[entityType] ?? []), ...references];
 }
 
 /** Cut a string to at most `maxBytes` of UTF-8 without splitting a character. */
@@ -404,6 +372,21 @@ function rewriteReferences(
   }
 }
 
+// Export identifiers can occur on any retained feed as extra columns.
+// Mapped identifiers are checked by their AMP target so a source row's own
+// identity is never mistaken for an optional link.
+// Spelling is ignored, so HaloPSA's asset_id and ticket_id are AssetId and TicketId.
+const EXPORT_REFERENCE_COLUMNS: Record<string, string[]> = {
+  assets: ['Config_RecID', 'AssetId', 'asset_package_record_id'],
+  contracts: ['AGR_Header_RecID', 'AGR_Detail_RecID', 'ServiceItemId', 'ServiceItemRateId',
+    'contract_id', 'contract_package_record_id', 'contract_line_package_record_id'],
+  products: ['IV_Item_RecID', 'item_id', 'product_package_record_id'],
+  tickets: ['SR_Service_RecID', 'TicketId', 'ticket_package_record_id'],
+  ticket_comments: ['SR_Detail_RecID', 'TicketNoteId', 'TicketResponseId', 'action_id', 'ticket_comment_package_record_id'],
+  time_entries: ['Time_RecID', 'TicketTimeEntryId', 'time_entry_package_record_id'],
+  attachments: ['Doc_Attach_RecID', 'TicketAttachmentId', 'attachment_id', 'attachment_package_record_id'],
+};
+
 /** Shared normalization for the compatibility collector and streaming sink. */
 function createRowConsumer(
   input: Omit<EntityRowsInput, 'rows'>, namespace: string, diagnostics: CsvConversionDiagnostic[],
@@ -418,26 +401,54 @@ function createRowConsumer(
   const isExtensionKey = (key: string): boolean => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY
     || key === AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY
     || PRICE_EXTENSION_TARGETS.has(key) || Boolean(input.extensionColumns?.includes(key));
-    // Name every header that did not map, once per file, so the operator can
-    // see a dropped client column before apply instead of after.
-    for (const header of input.headers) {
-      if (Object.prototype.hasOwnProperty.call(mapping, header) || input.extensionColumns?.includes(header)) {
-        continue;
-      }
-      diagnostics.push({
-        severity: 'info',
-        code: 'CSV_UNMAPPED_COLUMN',
-        message: `${label}: column "${header}" was preserved as a custom field value and can be mapped to an asset-type field during configuration.`,
-        entityType,
-        params: { feed: label, column: header },
-      });
+  const excluded = input.excludeRecordTypes ?? [];
+  const excludedLinks = new Map<string, string>();
+  for (const ref of AMP_ENTITY_REFERENCES[entityType]) {
+    if (excluded.includes(ref.targetTable)) excludedLinks.set(spreadsheetKey(ref.column), ref.targetTable);
+  }
+  for (const target of excluded) {
+    for (const column of EXPORT_REFERENCE_COLUMNS[target] ?? []) excludedLinks.set(spreadsheetKey(column), target);
+  }
+  // Match once per header and retain the export's spelling in diagnostics.
+  const cleared = new Map<string, string>();
+  const clearedNotes = new Map<string, { note: CsvConversionDiagnostic; count: number }>();
+  for (const header of input.headers) {
+    const mapped = Object.prototype.hasOwnProperty.call(mapping, header);
+    const target = excludedLinks.size && excludedLinks.get(spreadsheetKey(mapped ? mapping[header] : header));
+    if (target) {
+      cleared.set(header, target);
+      continue;
     }
+    if (mapped || input.extensionColumns?.includes(header)) continue;
+    diagnostics.push({
+      severity: 'info',
+      code: 'CSV_UNMAPPED_COLUMN',
+      message: `${label}: column "${header}" was preserved as a custom field value and can be mapped to an asset-type field during configuration.`,
+      entityType,
+      params: { feed: label, column: header },
+    });
+  }
+
+  // One note per column, added at its first row and recounted in place, so the
+  // links neither crowd other findings out of the bounded list nor get crowded out.
+  const noteCleared = (column: string, target: string): void => {
+    let entry = clearedNotes.get(column);
+    if (!entry) {
+      entry = { note: { severity: 'warning', code: 'EXCLUDED_REFERENCE_CLEARED', message: '', entityType }, count: 0 };
+      clearedNotes.set(column, entry);
+      diagnostics.push(entry.note);
+    }
+    entry.count += 1;
+    entry.note.message = `${label}: cleared "${column}" in ${entry.count} row(s) because ${target} was excluded.`;
+    entry.note.params = { feed: label, column, target, count: entry.count };
+  };
 
     let derivedRowIds = 0;
 
-    let sourceRow = 0;
+    let recordNumber = 0;
     return { consume(row: Record<string, string>) {
-      sourceRow += 1;
+      recordNumber += 1;
+      const sourceRow = fileRowOf(row) ?? recordNumber;
       let diagnosticColumn = '';
       const warn = (code: string, message: string, params: Record<string, string | number> = {}): void => {
         diagnostics.push({
@@ -475,6 +486,11 @@ function createRowConsumer(
       for (const [header, value] of values) {
         diagnosticColumn = header;
         const target = Object.prototype.hasOwnProperty.call(mapping, header) ? mapping[header] : undefined;
+        const dropped = cleared.get(header);
+        if (dropped) {
+          noteCleared(header, dropped);
+          continue;
+        }
         if (!target) {
           leftover.set(header, value);
           continue;
@@ -505,7 +521,7 @@ function createRowConsumer(
           continue;
         }
         const transformed = input.transformValue
-          ? input.transformValue(target, value, warn)
+          ? input.transformValue(target, value, warn, header)
           : value;
         if (transformed === undefined) {
           continue;
@@ -520,8 +536,9 @@ function createRowConsumer(
             continue;
           }
           record[target] = normalized;
-        } else if (target === 'purchase_date') {
-          const normalized = normalizeDateOnly(transformed);
+        } else if (DATE_COLUMNS.includes(target)) {
+          // An Excel date cell arrives as midnight UTC.
+          const normalized = normalizeDateOnly(transformed.replace(/T00:00:00Z$/, ''));
           if (normalized === undefined) {
             warn(
               'CSV_INVALID_DATE',
@@ -597,6 +614,7 @@ function createRowConsumer(
 
       let assumedCurrency: string | undefined;
       for (const [target, { header, value }] of pendingMoney) {
+        diagnosticColumn = header;
         const currencyColumn = MONEY_COLUMN_CURRENCY[target];
         // Retain the original decimal when a vendor export lacks a usable currency.
         if (entityType === 'catalog_prices' && target === 'rate_minor' && !record.currency && !input.defaultCurrency) {
@@ -616,10 +634,10 @@ function createRowConsumer(
           );
           continue;
         }
-        const parsed = parseMoneyToMinorUnits(value, currency);
+        const parsed = parseMoneyToMinorUnits(value, currency, input.decimalMark);
         if (parsed.ok === false) {
           warn(
-            'CSV_INVALID_MONEY',
+            parsed.reason === 'ambiguous' ? 'CSV_AMBIGUOUS_VALUE' : 'CSV_INVALID_MONEY',
             `"${value}" in column "${header}" is not a valid ${currency} amount: ${MONEY_FAILURE_MESSAGES[parsed.reason]}; the value was dropped.`
           );
           continue;
@@ -651,7 +669,7 @@ function createRowConsumer(
 
       let sourceRecordId = record.source_record_id;
       if (typeof sourceRecordId !== 'string' || sourceRecordId.length === 0) {
-        sourceRecordId = `row-${sourceRow}`;
+        sourceRecordId = `row-${recordNumber}`;
         record.source_record_id = sourceRecordId;
         derivedRowIds += 1;
       }
@@ -737,7 +755,8 @@ export type StreamingEntityRowsInput = Omit<EntityRowsInput, 'rows'> & {
 /** Only the current batch lives in JS; identity/origin lookups live on disk. */
 export async function appendEntityRows(
   builder: AmpPackageBuilder, inputs: Iterable<StreamingEntityRowsInput> | AsyncIterable<StreamingEntityRowsInput>, namespace: string,
-  diagnostics: CsvConversionDiagnostic[],
+  diagnostics: CsvConversionDiagnostic[], excludeRecordTypes?: readonly string[],
+  externalIdentifierTypes: readonly AmpEntityType[] = [],
 ): Promise<Record<string, number>> {
   const db = builder.stagingDatabase;
   db.exec('CREATE TEMP TABLE row_origins (sequence INTEGER PRIMARY KEY, entity TEXT, id TEXT, source_row INTEGER, label TEXT, UNIQUE(entity, id))');
@@ -757,7 +776,7 @@ export async function appendEntityRows(
       builder.appendRows('custom_field_values', custom);
       batch = []; custom = [];
     };
-    const consumer = createRowConsumer(input, namespace, diagnostics,
+    const consumer = createRowConsumer({ ...input, excludeRecordTypes }, namespace, diagnostics,
       { has: id => Boolean(lookup.get(table, id)), add: () => undefined },
       { push: ({ record, sourceRow, label }) => {
         origin.run(table, record.package_record_id, sourceRow, label);
@@ -860,6 +879,24 @@ export async function appendEntityRows(
         }
         db.exec('COMMIT');
       } catch (error) { db.exec('ROLLBACK'); throw error; }
+    }
+  }
+  // Last, so a row dropped above never leaves an identifier behind.
+  for (const table of externalIdentifierTypes) {
+    if (!rowCounts[table]) continue;
+    let after = 0;
+    const select = db.prepare(
+      'SELECT o.sequence AS sequence, r.package_record_id AS id, r.external_identifier_namespace AS namespace, r.source_record_id AS value ' +
+      `FROM row_origins o JOIN ${table} r ON r.package_record_id = o.id WHERE o.entity = ? AND o.sequence > ? ORDER BY o.sequence LIMIT 500`
+    );
+    for (;;) {
+      const batch = select.all(table, after) as Record<string, unknown>[];
+      if (!batch.length) break;
+      after = Number(batch[batch.length - 1].sequence);
+      builder.appendRows('external_identifiers', batch.map(row => ({
+        package_record_id: `ext-${String(row.id)}`, entity_type: table, entity_package_record_id: row.id,
+        namespace: row.namespace, value: row.value,
+      })));
     }
   }
   return rowCounts;

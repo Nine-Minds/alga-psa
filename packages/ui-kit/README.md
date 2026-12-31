@@ -33,6 +33,8 @@ Tokens are exposed as CSS variables. When running inside an extension iframe the
 | `--alga-danger` | `#dc2626` | `#ef4444` | Danger / error |
 | `--alga-warning` | `#d97706` | `#f59e0b` | Warning |
 | `--alga-success` | `#16a34a` | `#22c55e` | Success |
+| `--alga-selected-tint` | `18%` | `30%` | Strength of the primary tint on the chosen `ViewSwitcher` option |
+| `--alga-selected-tint-hover` | `26%` | `38%` | The same tint on hover |
 
 You can also access tokens programmatically:
 
@@ -280,7 +282,7 @@ Horizontal tab bar.
 
 #### `ViewSwitcher`
 
-Segmented button group for switching between views.
+Segmented button group for switching between views. The chosen option has a light primary tint, the others are plain, inside one frame. The options stand in one row, or all under each other when the row does not fit the space around the switcher.
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|

@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 const searchParamsRef = vi.hoisted(() => ({ current: '' }));
@@ -64,11 +64,11 @@ describe('ProviderCredentialsWorkbench setup outcome landing', () => {
     getMicrosoftIntegrationStatusMock.mockResolvedValue({ success: false, error: 'unavailable' });
   });
 
-  it('opens the Microsoft tab and shows the policy-blocked failure for a no-opener error landing', async () => {
+  it('opens Microsoft and shows the policy-blocked failure for a no-opener error landing', async () => {
     searchParamsRef.current = `${base}&microsoft_email_setup=error&error_code=policy_blocked&aadsts=50097&correlation_id=${CORRELATION_ID}`;
     render(<ProviderCredentialsWorkbench />);
 
-    expect(document.getElementById('provider-credentials-microsoft-tab')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { level: 2, name: 'Microsoft' })).toBeInTheDocument();
     const panel = document.getElementById('provider-credentials-microsoft-panel')!;
     expect(panel).not.toHaveAttribute('hidden');
 
@@ -82,20 +82,34 @@ describe('ProviderCredentialsWorkbench setup outcome landing', () => {
     expect(alert.textContent).toContain(CORRELATION_ID);
     expect(routerReplaceMock).toHaveBeenCalledWith('/msp/settings/integrations?category=providers');
     // Still on Microsoft after the child stripped the params.
-    expect(document.getElementById('provider-credentials-microsoft-tab')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { level: 2, name: 'Microsoft' })).toBeInTheDocument();
   });
 
-  it('selects Google when there is no outcome param', () => {
+  it('shows the two providers and opens neither of them without an outcome param', () => {
     searchParamsRef.current = base;
     render(<ProviderCredentialsWorkbench />);
-    expect(document.getElementById('provider-credentials-google-tab')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(document.getElementById('provider-credentials-google-panel')).toHaveAttribute('hidden');
     expect(document.getElementById('provider-credentials-microsoft-panel')).toHaveAttribute('hidden');
   });
 
-  it('selects the Microsoft tab for an ok outcome', () => {
+  it('opens a provider from its card and goes back to the two cards', () => {
+    searchParamsRef.current = base;
+    render(<ProviderCredentialsWorkbench />);
+    fireEvent.click(screen.getByRole('button', { name: /Google/ }));
+    expect(document.getElementById('provider-credentials-google-panel')).not.toHaveAttribute('hidden');
+    expect(document.getElementById('provider-credentials-microsoft-panel')).toHaveAttribute('hidden');
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /integrationProviders|providers/i }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(document.getElementById('provider-credentials-google-panel')).toHaveAttribute('hidden');
+  });
+
+  it('opens Microsoft for an ok outcome', () => {
     searchParamsRef.current = `${base}&microsoft_email_setup=ok`;
     render(<ProviderCredentialsWorkbench />);
-    expect(document.getElementById('provider-credentials-microsoft-tab')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { level: 2, name: 'Microsoft' })).toBeInTheDocument();
     expect(document.getElementById('provider-credentials-microsoft-panel')).not.toHaveAttribute('hidden');
   });
 });

@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Kundenzufriedenheitsumfragen",
-    "description": "Überwachen Sie die Antwortqualität, analysieren Sie Zufriedenheitstrends und reagieren Sie auf Feedback.",
-    "badge": "Zufriedenheitsanalysen",
     "nav": {
       "dashboard": "Dashboard",
       "responses": "Antworten",
@@ -92,7 +90,6 @@
       },
       "actions": {
         "create": "Vorlage erstellen",
-        "save": "Änderungen speichern",
         "delete": "Vorlage löschen"
       },
       "delete": {
@@ -176,7 +173,6 @@
       },
       "actions": {
         "create": "Auslöser erstellen",
-        "save": "Änderungen speichern",
         "delete": "Auslöser löschen"
       },
       "noTemplates": "Erstellen Sie eine Umfragevorlage, bevor Sie Auslöser hinzufügen.",
@@ -262,16 +258,13 @@
       },
       "placeholders": {
         "allTemplates": "Alle Vorlagen",
-        "allTechnicians": "Alle Techniker",
-        "allClients": "Alle Kunden"
+        "allTechnicians": "Alle Techniker"
       },
       "actions": {
-        "apply": "Anwenden",
         "reset": "Zurücksetzen"
       }
     },
     "page": {
-      "filterTitle": "Antworten filtern",
       "loading": "Antworten werden aktualisiert...",
       "error": "Umfrageantworten konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
       "pageSizeOptions": {

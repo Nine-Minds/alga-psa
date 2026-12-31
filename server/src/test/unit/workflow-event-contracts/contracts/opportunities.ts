@@ -59,7 +59,7 @@ export const opportunityContracts = {
     status: 'covered',
     cases: [
       {
-        site: `${ACTIONS}#closeOpportunity`,
+        site: `${LIB}/opportunityWinCore.ts#closeOpportunity`,
         ctx,
         build: () =>
           buildOpportunityStageChangedPayload({
@@ -88,7 +88,7 @@ export const opportunityContracts = {
     status: 'covered',
     cases: [
       {
-        site: `${ACTIONS}#closeOpportunity`,
+        site: `${LIB}/opportunityWinCore.ts#closeOpportunity`,
         ctx,
         build: () =>
           buildOpportunityStatusChangedPayload({

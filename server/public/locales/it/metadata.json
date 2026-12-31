@@ -115,6 +115,9 @@
       "audits": {
         "title": "Audit di sede",
         "detailTitle": "Audit di sede"
+      },
+      "serviceSummary": {
+        "title": "Riepilogo servizio"
       }
     }
   },
@@ -678,8 +681,8 @@
     }
   },
   "app": {
-    "keywords": "MSP, Managed Service Provider, servizi IT, gestione della rete, servizi cloud",
-    "description": "Applicazione per Managed Service Provider"
+    "keywords": "MSP, managed service provider, servizi IT, gestione della rete, servizi cloud",
+    "description": "Applicazione per managed service provider"
   },
   "share": {
     "detail": {

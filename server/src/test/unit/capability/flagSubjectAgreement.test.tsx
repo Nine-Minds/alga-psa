@@ -36,7 +36,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({ table: () => ({ first: async () => ({ created_at: 'x', status: 'active' }) }) }),
 }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'u1', tenant: 'internal' } } }) }));
-vi.mock('posthog-js/react', () => ({ usePostHog: () => posthogJs }));
+vi.mock('@alga-psa/ui/context/PostHogClientContext', () => ({ usePostHogClient: () => posthogJs }));
 
 import { registerFeatureFlagChecker } from '@alga-psa/core/features';
 import {
@@ -126,6 +126,6 @@ describe('server/client agreement through the real evaluator', () => {
     expect(result.current.capability.admitted).toBe(expected);
     // co-managed's verdict never asked PostHog (its gate has no flag term); the only server-side ask is
     // ticket-conversations' own rollout flag.
-    for (const [flagKey] of posthogNode.isFeatureEnabled.mock.calls) expect(flagKey).toBe('release-v2-0-feature');
+    for (const [flagKey] of posthogNode.isFeatureEnabled.mock.calls) expect(flagKey).toBe('ticket-conversations');
   });
 });

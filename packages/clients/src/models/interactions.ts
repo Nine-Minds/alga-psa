@@ -1,5 +1,6 @@
+import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
 import type { IInteraction, IInteractionType } from '@alga-psa/types';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import type { ClientReadScope } from '@alga-psa/authorization/clientReadScope';
 import OnlineMeetingModel from './onlineMeeting';
@@ -47,6 +48,11 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
   table: string,
 ) {
   return tenantDb(db, tenant).table<Row>(table);
+}
+
+async function assertInteractionType(db: Knex.Transaction, tenant: string, typeId: string) {
+  if (await isValidInteractionType(db, tenant, typeId)) return;
+  throw Object.assign(new Error('Invalid interaction type'), { code: 'INVALID_INTERACTION_TYPE' });
 }
 
 class InteractionModel {
@@ -364,19 +370,22 @@ class InteractionModel {
     const { db, tenant } = await resolveDb(tenantId, trx);
 
     try {
-      const [newInteraction] = await tenantScopedTable(db, tenant, 'interactions')
-        .insert({
-          ...interactionData,
-          tenant
-        })
-        .returning('*');
+      return await withTransaction(db, async (tx) => {
+        await assertInteractionType(tx, tenant, interactionData.type_id);
+        const [newInteraction] = await tenantScopedTable(tx, tenant, 'interactions')
+          .insert({
+            ...interactionData,
+            tenant
+          })
+          .returning('*');
 
-      const fullInteraction = await this.getById(newInteraction.interaction_id, tenantId, db);
-      if (!fullInteraction) {
-        throw new Error('Created interaction could not be reloaded after insert.');
-      }
+        const fullInteraction = await this.getById(newInteraction.interaction_id, tenantId, tx);
+        if (!fullInteraction) {
+          throw new Error('Created interaction could not be reloaded after insert.');
+        }
 
-      return fullInteraction;
+        return fullInteraction;
+      });
     } catch (error) {
       console.error('Error adding interaction:', error);
       throw error;
@@ -407,25 +416,36 @@ class InteractionModel {
     const { db, tenant } = await resolveDb(tenantId, trx);
 
     try {
-      const { tenant: _ignoreTenant, interaction_id: _ignoreId, ...safeUpdateData } = updateData as any;
+      return await withTransaction(db, async (tx) => {
+        const { tenant: _ignoreTenant, interaction_id: _ignoreId, ...safeUpdateData } = updateData as any;
 
-      const [updatedInteraction] = await tenantScopedTable(db, tenant, 'interactions')
-        .where({
-          interaction_id: interactionId,
-        })
-        .update(safeUpdateData)
-        .returning('*');
+        let typeId = safeUpdateData.type_id;
+        if (typeId === undefined) {
+          const current = await tenantScopedTable(tx, tenant, 'interactions')
+            .where({ interaction_id: interactionId }).first('type_id');
+          if (!current) throw new Error('Interaction not found');
+          typeId = current.type_id;
+        }
+        await assertInteractionType(tx, tenant, typeId);
 
-      if (!updatedInteraction) {
-        throw new Error('Interaction not found');
-      }
+        const [updatedInteraction] = await tenantScopedTable(tx, tenant, 'interactions')
+          .where({
+            interaction_id: interactionId,
+          })
+          .update(safeUpdateData)
+          .returning('*');
 
-      const fullInteraction = await this.getById(updatedInteraction.interaction_id, tenantId, db);
-      if (!fullInteraction) {
-        throw new Error('Updated interaction could not be reloaded after update.');
-      }
+        if (!updatedInteraction) {
+          throw new Error('Interaction not found');
+        }
 
-      return fullInteraction;
+        const fullInteraction = await this.getById(updatedInteraction.interaction_id, tenantId, tx);
+        if (!fullInteraction) {
+          throw new Error('Updated interaction could not be reloaded after update.');
+        }
+
+        return fullInteraction;
+      });
     } catch (error) {
       console.error('Error updating interaction:', error);
       throw error;

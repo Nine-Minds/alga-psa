@@ -65,10 +65,13 @@ export {
   CONNECTWISE_FIELDS,
   CONNECTWISE_PULL_FEEDS,
 } from './connectwise/index';
+export { createHaloPsaPuller, haloPsaPuller, haloPsaTokenUrl, HALOPSA_FIELDS } from './halopsa/index';
+export { HALOPSA_PULL_FEEDS } from './halopsa/feeds';
 
 import { registerPuller } from './framework';
 import { mspManagerPuller } from './mspmanager/index';
 import { connectWisePuller } from './connectwise/index';
+import { haloPsaPuller } from './halopsa/index';
 
 let registered = false;
 
@@ -81,6 +84,7 @@ export function registerBuiltInPullers(): void {
   registered = true;
   registerPuller(mspManagerPuller);
   registerPuller(connectWisePuller);
+  registerPuller(haloPsaPuller);
 }
 
 registerBuiltInPullers();

@@ -1,4 +1,4 @@
-import { ClipboardCheck, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { ClipboardCheck, FileBarChart, ShieldCheck, type LucideIcon } from 'lucide-react';
 
 /**
  * The portal's report catalog: what each fixed report is, and which permission switches it on.
@@ -14,7 +14,7 @@ import { ClipboardCheck, ShieldCheck, type LucideIcon } from 'lucide-react';
  * the same fact.
  */
 
-export type ClientPortalReportKey = 'warranty' | 'audits';
+export type ClientPortalReportKey = 'warranty' | 'audits' | 'service-summary';
 
 export interface ClientPortalReportEntry {
   key: ClientPortalReportKey;
@@ -27,10 +27,12 @@ export interface ClientPortalReportEntry {
 }
 
 export interface ClientPortalReportAccess {
-  /** `warranty_report:read`, granted per portal role by the MSP. */
+  /** `warranty_report:read` plus the MSP's portal switches, resolved on the server. */
   hasWarrantyReportAccess?: boolean;
-  /** `audit_report:read`, granted per portal role by the MSP. */
+  /** `audit_report:read` plus the MSP's portal switches, resolved on the server. */
   hasAuditReportAccess?: boolean;
+  /** `service_summary_report:read` plus the MSP's portal switches, product and tier, resolved on the server. */
+  hasServiceSummaryReportAccess?: boolean;
 }
 
 export const CLIENT_PORTAL_REPORTS: readonly ClientPortalReportEntry[] = [
@@ -52,14 +54,29 @@ export const CLIENT_PORTAL_REPORTS: readonly ClientPortalReportEntry[] = [
     descriptionDefault: 'What a walk of your site found, what it did not, and what was not expected there.',
     icon: ClipboardCheck,
   },
+  {
+    key: 'service-summary',
+    href: '/client-portal/reports/service-summary',
+    titleKey: 'reports.serviceSummary.title',
+    titleDefault: 'Service summary',
+    descriptionKey: 'reports.serviceSummary.description',
+    descriptionDefault: 'Support, service levels, hours and projects for your account.',
+    icon: FileBarChart,
+  },
 ];
+
+const REPORT_ACCESS: Record<ClientPortalReportKey, keyof ClientPortalReportAccess> = {
+  warranty: 'hasWarrantyReportAccess',
+  audits: 'hasAuditReportAccess',
+  'service-summary': 'hasServiceSummaryReportAccess',
+};
 
 /** True when this viewer's portal roles switch the report on. One switch per report. */
 export function clientPortalReportGranted(
   key: ClientPortalReportKey,
   access: ClientPortalReportAccess,
 ): boolean {
-  return key === 'warranty' ? !!access.hasWarrantyReportAccess : !!access.hasAuditReportAccess;
+  return !!access[REPORT_ACCESS[key]];
 }
 
 /** The reports this viewer holds, in catalog order; empty means the Reports section does not exist. */

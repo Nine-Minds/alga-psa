@@ -16,7 +16,7 @@ const ConditionalRuleManager: React.FC<ConditionalRuleManagerProps> = ({ templat
   const [newRule, setNewRule] = useState<Partial<IConditionalRule>>({});
 
   const actionOptions = [
-    { value: '', label: t('templateDesigner.conditionalRules.selectAction', { defaultValue: 'Select Action' }) },
+    { value: '', label: t('templateDesigner.conditionalRules.selectAction', { defaultValue: 'Select action' }) },
     { value: 'show', label: t('templateDesigner.conditionalRules.show', { defaultValue: 'Show' }) },
     { value: 'hide', label: t('templateDesigner.conditionalRules.hide', { defaultValue: 'Hide' }) },
     { value: 'format', label: t('templateDesigner.conditionalRules.format', { defaultValue: 'Format' }) }
@@ -44,7 +44,7 @@ const ConditionalRuleManager: React.FC<ConditionalRuleManagerProps> = ({ templat
 
   return (
     <div>
-      <h3>{t('templateDesigner.conditionalRules.title', { defaultValue: 'Conditional Display Rules' })}</h3>
+      <h3>{t('templateDesigner.conditionalRules.title', { defaultValue: 'Conditional display rules' })}</h3>
       <ul>
         {rules.map((rule): React.JSX.Element => (
           <li key={rule.rule_id}>
@@ -71,7 +71,7 @@ const ConditionalRuleManager: React.FC<ConditionalRuleManagerProps> = ({ templat
           onChange={(e) => setNewRule({...newRule, target: e.target.value})}
         />
         <button onClick={handleSaveRule}>
-          {t('templateDesigner.conditionalRules.addRule', { defaultValue: 'Add Rule' })}
+          {t('templateDesigner.conditionalRules.addRule', { defaultValue: 'Add rule' })}
         </button>
       </div>
     </div>

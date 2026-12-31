@@ -46,7 +46,7 @@ function tenantTable(db: Knex, tenantId: string, table: string) {
  * Wait for SLA settings page to load
  */
 async function waitForSlaSettingsPage(page: Page): Promise<void> {
-  await page.waitForSelector('h1:has-text("SLA Settings")', { timeout: 30_000 });
+  await page.waitForSelector('h1:has-text("SLA settings")', { timeout: 30_000 });
 }
 
 /**
@@ -304,7 +304,7 @@ test.describe('SLA Settings Page Tests', () => {
       await expect(dashboardTab).toBeVisible({ timeout: 10_000 });
 
       // Verify dashboard content is showing
-      await expect(page.getByText('SLA Settings')).toBeVisible();
+      await expect(page.getByText('SLA settings')).toBeVisible();
     } finally {
       await db.destroy().catch(() => undefined);
     }
@@ -338,16 +338,16 @@ test.describe('SLA Settings Page Tests', () => {
       // Click on Policies tab
       const policiesTab = page.locator('[id="sla-settings-tab-Policies"]');
       await policiesTab.click();
-      await expect(page.getByText('SLA Policies')).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText('SLA policies')).toBeVisible({ timeout: 10_000 });
 
       // Click on Business Hours tab
-      const businessHoursTab = page.locator('[id="sla-settings-tab-Business Hours"]');
+      const businessHoursTab = page.getByRole('tab', { name: 'Business hours', exact: true });
       await businessHoursTab.click();
       // Business Hours tab should be active
       await page.waitForTimeout(1000);
 
       // Click on Pause Rules tab
-      const pauseRulesTab = page.locator('[id="sla-settings-tab-Pause Rules"]');
+      const pauseRulesTab = page.getByRole('tab', { name: 'Pause rules', exact: true });
       await pauseRulesTab.click();
       await page.waitForTimeout(1000);
 
@@ -757,7 +757,7 @@ test.describe('SLA on Ticket Detail Tests', () => {
       await page.waitForLoadState('networkidle', { timeout: 30_000 });
 
       // Verify SLA Status section is displayed
-      const slaStatusHeading = page.locator('h5:has-text("SLA Status")');
+      const slaStatusHeading = page.locator('h5:has-text("SLA status")');
       await expect(slaStatusHeading).toBeVisible({ timeout: 15_000 });
 
       // Verify SLA badge is showing (it should show the SlaStatusBadge component)
@@ -822,7 +822,7 @@ test.describe('SLA on Ticket Detail Tests', () => {
       await page.waitForLoadState('networkidle', { timeout: 30_000 });
 
       // Verify SLA Status section is NOT displayed (since there's no SLA policy)
-      const slaStatusHeading = page.locator('h5:has-text("SLA Status")');
+      const slaStatusHeading = page.locator('h5:has-text("SLA status")');
       await expect(slaStatusHeading).toHaveCount(0, { timeout: 10_000 });
     } finally {
       await db.destroy().catch(() => undefined);
@@ -899,7 +899,7 @@ test.describe('SLA on Ticket Detail Tests', () => {
       await page.waitForLoadState('networkidle', { timeout: 30_000 });
 
       // Verify SLA Status badge is visible
-      const slaStatusHeading = page.locator('h5:has-text("SLA Status")');
+      const slaStatusHeading = page.locator('h5:has-text("SLA status")');
       await expect(slaStatusHeading).toBeVisible({ timeout: 15_000 });
 
       // The badge should have emerald/green color for "On Track" status

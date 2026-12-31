@@ -20,6 +20,7 @@ const translate = (key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: translate }),
   useFormatters: () => ({
     locale: 'en-US',
@@ -55,6 +56,8 @@ const config = {
 const summary = (patch: Record<string, unknown> = {}) => ({
   contract_line_id: 'line-1',
   display_kind: 'PrepaidBlock',
+  assignment_ended: false,
+  line_is_active: true,
   config,
   currency_code: 'EUR',
   covered_services: [{ service_id: 'svc-1', service_name: 'Remote Support', hourly_rate: 11000 }],
@@ -120,6 +123,15 @@ describe('PrepaidBlockPanel', () => {
       expect((document.getElementById('prepaid-block-line-1-issue-next') as HTMLButtonElement).disabled).toBe(true);
       cleanup();
     }
+  });
+
+  it('disables Issue next block on an inactive line', async () => {
+    actionMocks.getContractLinePrepaidBlockSummary.mockResolvedValue(summary({ line_is_active: false }));
+    await renderPanel();
+    const button = document.getElementById('prepaid-block-line-1-issue-next') as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+    expect(actionMocks.issueNextPrepaidBlock).not.toHaveBeenCalled();
   });
 
   it('issues the next block when nothing is open and refreshes', async () => {

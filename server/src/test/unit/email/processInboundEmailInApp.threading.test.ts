@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmailMessageDetails } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 const withAdminTransactionMock = vi.fn();
 const parseEmailReplyBodyMock = vi.fn();
@@ -18,7 +19,7 @@ const createCommentFromEmailMock = vi.fn();
 const processInboundEmailArtifactsBestEffortMock = vi.fn();
 
 function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'email-1',
     provider: 'google',
     providerId: 'provider-1',
@@ -38,7 +39,7 @@ function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMess
         'mx.google.com; dkim=pass header.d=example.com; spf=pass smtp.mailfrom=client@example.com',
     },
     ...overrides,
-  };
+  });
 }
 
 function makeQueryBuilder(firstResult: unknown) {
@@ -101,6 +102,8 @@ vi.mock('@alga-psa/db', () => ({
     withAdminTransactionMock(callback),
   tenantDb: (conn: any, tenant: string) => ({
     table: (table: string) => conn(table).where({ tenant }),
+    // Join predicates belong to the real facade; the builders here answer by root table.
+    tenantJoin: (builder: any) => builder,
   }),
 }));
 
@@ -121,7 +124,10 @@ vi.mock('@alga-psa/shared/workflow/actions/emailWorkflowActions', () => ({
   findInboundEmailDomainMapping: (...args: any[]) => findInboundEmailDomainMappingMock(...args),
   createContactForInboundSender: (...args: any[]) => createContactForInboundSenderMock(...args),
   findValidClientPrimaryContactId: (...args: any[]) => findValidClientPrimaryContactIdMock(...args),
-  findEmailProviderMailboxAddress: (...args: any[]) => findEmailProviderMailboxAddressMock(...args),
+  findInboundEmailProviderMailbox: async (...args: any[]) => ({
+    address: await findEmailProviderMailboxAddressMock(...args),
+    conversationReplyAcceptedAt: null,
+  }),
   upsertTicketWatchListRecipients: (...args: any[]) => upsertTicketWatchListRecipientsMock(...args),
   createTicketFromEmail: (...args: any[]) => createTicketFromEmailMock(...args),
   createCommentFromEmail: (...args: any[]) => createCommentFromEmailMock(...args),
@@ -1127,7 +1133,7 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
           };
           if (table === 'comments') {
             builder.first = vi.fn(async () => {
-              if (criteria.comment_id) return { ticketId: TICKET, threadId: 'thread-internal' };
+              if (criteria['comments.comment_id']) return { ticketId: TICKET, threadId: 'thread-internal' };
               return { parentCommentId: criteria.thread_id === 'thread-public' ? 'public-latest' : 'internal-latest' };
             });
             return builder;

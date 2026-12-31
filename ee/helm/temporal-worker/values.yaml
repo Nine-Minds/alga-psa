@@ -43,6 +43,10 @@ temporal:
   # Maximum concurrent workflow task executions
   maxConcurrentWorkflowTaskExecutions: 10
 
+maintenanceTrackerRetirement:
+  # Historical sweep only. Enable after verifying hosted rows and Temporal namespace continuity.
+  enabled: false
+
 # NM Store configuration
 nm_store:
   baseUrl: ""  # Set to your NM Store service URL
@@ -162,6 +166,8 @@ tolerations: []
 affinity: {}
 
 # Additional environment variables
+# Tenant deletion and native jobs read and remove tenant files from this worker: give it the same
+# STORAGE_* values as the server.
 extraEnv: []
   # - name: EXTRA_VAR
   #   value: "extra-value"

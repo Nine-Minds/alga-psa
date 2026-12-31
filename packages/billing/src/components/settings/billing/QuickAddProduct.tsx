@@ -3,7 +3,29 @@
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '../../../lib/catalog/marketplaceFlag';
+
+const ProductMarketplacePanel = dynamic(
+  () =>
+    import('@product/billing/entry').then(
+      (mod) =>
+        (
+          mod as unknown as {
+            ProductMarketplacePanel: React.ComponentType<{
+              serviceId: string;
+              onCatalogPriceApplied?: () => void;
+            }>;
+          }
+        ).ProductMarketplacePanel
+    ),
+  { ssr: false }
+);
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
@@ -28,6 +50,7 @@ import {
   toTaxRateCreateField,
   toTaxRateSelectionValue,
 } from './catalogTaxSelection';
+import { ProductDocumentsSection } from './ProductDocumentsSection';
 import {
   getProductInventorySettings,
   enableInventory,
@@ -39,7 +62,7 @@ import { listVendorProducts } from '@alga-psa/inventory/actions/vendorProductAct
 import toast from 'react-hot-toast';
 import { ITaxRate } from '@alga-psa/types';
 import { IService, IServiceCategory, KitPricingMode, PRODUCT_ASSET_ROLES, type ProductAssetRole } from '@alga-psa/types';
-import { CURRENCY_OPTIONS, getCurrencySymbol } from '@alga-psa/core';
+import { CURRENCY_OPTIONS } from '@alga-psa/core';
 import {
   minorUnitsToRateText,
   rateTextToMinorUnits,
@@ -86,6 +109,11 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
   // S41 / F064: the Requestable toggle only exists with `asset-checkout` on.
   const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
   const assetCheckoutEnabled = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
+  const marketplaceSubscriptionsFlagState = useFeatureFlag(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, { defaultValue: false });
+  const marketplaceSubscriptionsEnabled =
+    !marketplaceSubscriptionsFlagState.loading &&
+    !marketplaceSubscriptionsFlagState.error &&
+    Boolean(marketplaceSubscriptionsFlagState.enabled);
   const defaultAssetTypeOptions = useBuiltinAssetTypeOptions();
   const { money } = useCurrencyFormat();
   const isEditMode = !!product;
@@ -190,12 +218,15 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
   useEffect(() => {
     if (isOpen && product) {
       setFormProduct({ ...product });
-      const prices = product.prices && product.prices.length > 0
-        ? product.prices.map((p) => ({ currency_code: p.currency_code, rate: p.rate }))
-        : [{ currency_code: 'USD', rate: product.default_rate ?? 0 }];
+      const hasPrices = Boolean(product.prices && product.prices.length > 0);
+      // An unpriced product (e.g. created by a quote import) opens with an empty
+      // price, never a prefilled 0 that Save would persist.
+      const unpriced = !hasPrices && product.default_rate == null;
+      const prices = hasPrices
+        ? product.prices!.map((p) => ({ currency_code: p.currency_code, rate: p.rate }))
+        : [{ currency_code: unpriced ? defaultCurrency : 'USD', rate: product.default_rate ?? 0 }];
       setFormPrices(prices);
-      const primaryRate = prices.length > 0 ? prices[0].rate : product.default_rate ?? 0;
-      setPriceInput(minorUnitsToRateText(primaryRate, prices[0]?.currency_code ?? defaultCurrency));
+      setPriceInput(unpriced ? '' : minorUnitsToRateText(prices[0].rate, prices[0].currency_code));
       setCostInput(product.cost != null
         ? minorUnitsToRateText(product.cost, product.cost_currency ?? defaultCurrency)
         : '');
@@ -286,7 +317,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
         }
       })
       .catch((e) => {
-        toast.error(e?.message || 'Failed to update inventory settings');
+        toast.error(e?.message || t('quickAddProduct.inventory.settingsFailed', {
+          defaultValue: 'Failed to update inventory settings',
+        }));
       });
   };
 
@@ -322,7 +355,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           return;
         }
         setInventoryEnabled(true);
-        toast.success('Inventory tracking enabled');
+        toast.success(t('quickAddProduct.inventory.trackingEnabled', { defaultValue: 'Inventory tracking enabled' }));
       } else if (inventoryEnabled) {
         const result = await updateInventorySettings(inventoryServiceId, { track_stock: checked });
         if (isReturnedActionError(result)) {
@@ -332,7 +365,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
         }
       }
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to update inventory tracking');
+      toast.error(e?.message || t('quickAddProduct.inventory.trackingFailed', {
+        defaultValue: 'Failed to update inventory tracking',
+      }));
       setTrackInventory(!checked);
     }
   };
@@ -348,7 +383,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           return;
         }
       } catch (e: any) {
-        toast.error(e?.message || 'Failed to update serialization');
+        toast.error(e?.message || t('quickAddProduct.inventory.serializationFailed', {
+          defaultValue: 'Failed to update serialization',
+        }));
         setInv((prev) => ({ ...prev, is_serialized: !checked }));
       }
     }
@@ -365,7 +402,9 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           return;
         }
       } catch (e: any) {
-        toast.error(e?.message || 'Failed to update kit flag');
+        toast.error(e?.message || t('quickAddProduct.inventory.kitFailed', {
+          defaultValue: 'Failed to update kit flag',
+        }));
         setInv((prev) => ({ ...prev, is_kit: !checked }));
       }
     }
@@ -586,7 +625,10 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               requestable: inv.requestable,
             });
             if (isReturnedActionError(inventoryResult)) {
-              toast.error(`Product created, but ${getErrorMessage(inventoryResult)}`);
+              toast.error(t('quickAddProduct.inventory.createdWithError', {
+                error: getErrorMessage(inventoryResult),
+                defaultValue: 'Product created, but {{error}}',
+              }));
             } else {
               const createModePatch: Parameters<typeof updateInventorySettings>[1] = {};
               if (inv.kit_pricing_mode !== 'sum') createModePatch.kit_pricing_mode = inv.kit_pricing_mode;
@@ -600,12 +642,18 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               if (Object.keys(createModePatch).length > 0) {
                 const pricingResult = await updateInventorySettings(created.service_id, createModePatch);
                 if (isReturnedActionError(pricingResult)) {
-                  toast.error(`Product created, but ${getErrorMessage(pricingResult)}`);
+                  toast.error(t('quickAddProduct.inventory.createdWithError', {
+                    error: getErrorMessage(pricingResult),
+                    defaultValue: 'Product created, but {{error}}',
+                  }));
                 }
               }
             }
           } catch (invErr: any) {
-            toast.error(`Product created, but ${getErrorMessage(invErr)}`);
+            toast.error(t('quickAddProduct.inventory.createdWithError', {
+              error: getErrorMessage(invErr),
+              defaultValue: 'Product created, but {{error}}',
+            }));
           }
         }
       }
@@ -637,7 +685,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               ({t('quickAddProduct.fields.pricing.rateType.rate', { defaultValue: 'Rate' })})
             </span>
           </label>
-          <Button
+          <CreateButton
             id="quick-add-product-price-add-currency"
             type="button"
             variant="outline"
@@ -650,9 +698,8 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               }
             }}
             disabled={prices.length >= CURRENCY_OPTIONS.length}
-          >
-            {t('quickAddProduct.actions.addCurrency', { defaultValue: '+ Add Currency' })}
-          </Button>
+            label={t('quickAddProduct.actions.addCurrency', { defaultValue: 'Add currency' })}
+          />
         </div>
         <div className="space-y-3">
           {prices.map((price, index) => (
@@ -684,49 +731,34 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                   })}
                 />
               </div>
-              <div className="relative flex-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                  {getCurrencySymbol(price.currency_code)}
-                </span>
-                <Input
-                  id={`quick-add-product-price-rate-${index}`}
-                  type="text"
-                  inputMode="decimal"
-                  value={index === 0
-                    ? primaryInput
-                    : (price.rate > 0 ? minorUnitsToRateText(price.rate, price.currency_code) : '')}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/[^0-9.]/g, '');
-                    const decimalCount = (value.match(/\./g) || []).length;
-                    if (decimalCount > 1) return;
-
-                    if (index === 0) {
-                      setPrimaryInput(value);
-                      return;
-                    }
-
-                    const next = [...prices];
-                    next[index] = { ...next[index], rate: rateTextToMinorUnits(value, price.currency_code) };
-                    setPrices(next);
-                  }}
-                  onBlur={() => {
-                    if (index !== 0) return;
-                    // Only format if user actually entered a value
-                    if (primaryInput.trim() === '') {
-                      return;
-                    }
-                    const minorUnits = rateTextToMinorUnits(primaryInput, price.currency_code);
-                    const next = [...prices];
-                    next[0] = { ...next[0], rate: minorUnits };
-                    setPrices(next);
-                    setPrimaryInput(minorUnitsToRateText(minorUnits, price.currency_code));
-                  }}
-                  placeholder={t('quickAddProduct.fields.pricing.placeholders.rate', {
-                    defaultValue: '0.00'
-                  })}
-                  className="pl-10"
-                />
-              </div>
+              <CurrencyInput
+                id={`quick-add-product-price-rate-${index}`}
+                containerClassName="flex-1"
+                currencyCode={price.currency_code}
+                min={0}
+                onBlur={() => {
+                  // Only format if user actually entered a value
+                  if (index !== 0 || primaryInput.trim() === '') return;
+                  const minorUnits = rateTextToMinorUnits(primaryInput, price.currency_code);
+                  const next = [...prices];
+                  next[0] = { ...next[0], rate: minorUnits };
+                  setPrices(next);
+                  setPrimaryInput(minorUnitsToRateText(minorUnits, price.currency_code));
+                }}
+                value={index === 0
+                  ? textToNumber(primaryInput)
+                  : (price.rate > 0 ? Number(minorUnitsToRateText(price.rate, price.currency_code)) : undefined)
+                }
+                onChange={(rate) => {
+                  if (index === 0) {
+                    setPrimaryInput(numberToText(rate));
+                    return;
+                  }
+                  const next = [...prices];
+                  next[index] = { ...next[index], rate: rateTextToMinorUnits(rate ?? 0, price.currency_code) };
+                  setPrices(next);
+                }}
+              />
               {prices.length > 1 && (
                 <Button
                   id={`quick-add-product-price-remove-${index}`}
@@ -763,8 +795,8 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
       onClose={handleClose}
       title={
         isEditMode
-          ? t('quickAddProduct.dialog.editTitle', { defaultValue: 'Edit Product' })
-          : t('quickAddProduct.dialog.addTitle', { defaultValue: 'Add Product' })
+          ? t('quickAddProduct.dialog.editTitle', { defaultValue: 'Edit product' })
+          : t('quickAddProduct.dialog.addTitle', { defaultValue: 'Add product' })
       }
       footer={(
         <div className="flex justify-end space-x-2">
@@ -773,7 +805,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           </Button>
           <Button id="quick-add-product-submit-button" onClick={handleSubmit}>
             {isEditMode
-              ? t('quickAddProduct.actions.save', { defaultValue: 'Save' })
+              ? t('common:actions.saveChanges')
               : t('quickAddProduct.actions.create', { defaultValue: 'Create' })}
           </Button>
         </div>
@@ -784,7 +816,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-              {t('quickAddProduct.fields.productName.label', { defaultValue: 'Product Name *' })}
+              {t('quickAddProduct.fields.productName.label', { defaultValue: 'Product name *' })}
             </label>
             <Input
               id="quick-add-product-name"
@@ -870,7 +902,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-              {t('quickAddProduct.fields.label.label', { defaultValue: 'Category Label' })}
+              {t('quickAddProduct.fields.label.label', { defaultValue: 'Category label' })}
             </label>
             <Input
               id="quick-add-product-label"
@@ -930,40 +962,29 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                     })}
                   />
                 </div>
-                <div className="relative flex-1">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                    {getCurrencySymbol(formProduct.cost_currency || 'USD')}
-                  </span>
-                  <Input
-                    id="quick-add-product-cost"
-                    type="text"
-                    inputMode="decimal"
-                    value={costInput}
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/[^0-9.]/g, '');
-                      const decimalCount = (value.match(/\./g) || []).length;
-                      if (decimalCount > 1) return;
-                      setCostInput(value);
-                    }}
-                    onBlur={() => {
-                      if (costInput.trim() === '') {
-                        setFormProduct({ ...formProduct, cost: null });
-                        return;
-                      }
-                      const costCurrency = formProduct.cost_currency || 'USD';
-                      const minorUnits = rateTextToMinorUnits(costInput, costCurrency);
-                      setFormProduct({ ...formProduct, cost: minorUnits });
-                      setCostInput(minorUnitsToRateText(minorUnits, costCurrency));
-                    }}
-                    placeholder={t('quickAddProduct.fields.cost.placeholder', { defaultValue: '0.00' })}
-                    className="pl-8"
-                  />
-                </div>
+                <CurrencyInput
+                  id="quick-add-product-cost"
+                  containerClassName="flex-1"
+                  currencyCode={formProduct.cost_currency || 'USD'}
+                  min={0}
+                  onBlur={() => {
+                    if (costInput.trim() === '') {
+                      setFormProduct({ ...formProduct, cost: null });
+                      return;
+                    }
+                    const costCurrency = formProduct.cost_currency || 'USD';
+                    const minorUnits = rateTextToMinorUnits(costInput, costCurrency);
+                    setFormProduct({ ...formProduct, cost: minorUnits });
+                    setCostInput(minorUnitsToRateText(minorUnits, costCurrency));
+                  }}
+                  value={textToNumber(costInput)}
+                  onChange={(cost) => setCostInput(numberToText(cost))}
+                />
               </div>
             </div>
             <div>
               <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                {t('quickAddProduct.fields.billingMethod.label', { defaultValue: 'Billing Method' })}
+                {t('quickAddProduct.fields.billingMethod.label', { defaultValue: 'Billing method' })}
               </label>
               <CustomSelect
                 options={billingMethodOptions}
@@ -977,14 +998,14 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-              {t('quickAddProduct.fields.taxRate.label', { defaultValue: 'Tax Rate' })}
+              {t('quickAddProduct.fields.taxRate.label', { defaultValue: 'Tax rate' })}
             </label>
             <CustomSelect
               value={toTaxRateSelectionValue(formProduct.tax_rate_id)}
               placeholder={
                 isLoadingTaxRates
                   ? t('quickAddProduct.fields.taxRate.loading', { defaultValue: 'Loading...' })
-                  : t('quickAddProduct.fields.taxRate.placeholder', { defaultValue: 'Non-Taxable' })
+                  : t('quickAddProduct.fields.taxRate.placeholder', { defaultValue: 'Non-taxable' })
               }
               onValueChange={(v) => setFormProduct({
                 ...formProduct,
@@ -1034,7 +1055,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             <div>
               <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                 {t('quickAddProduct.fields.unitOfMeasure.label', {
-                  defaultValue: 'Unit of Measure'
+                  defaultValue: 'Unit of measure'
                 })}
               </label>
               <UnitOfMeasureInput
@@ -1069,7 +1090,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             </div>
             <div>
               <CustomSelect
-                label={t('quickAddProduct.fields.licenseTerm.label', { defaultValue: 'License Term' })}
+                label={t('quickAddProduct.fields.licenseTerm.label', { defaultValue: 'License term' })}
                 options={licenseTermOptions}
                 value={(formProduct.license_term as string) || 'monthly'}
                 onValueChange={(v) => setFormProduct({ ...formProduct, license_term: v })}
@@ -1299,32 +1320,28 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                            {t('quickAddProduct.fields.inventory.reorderPoint', { defaultValue: 'Reorder Point' })}
+                            {t('quickAddProduct.fields.inventory.reorderPoint', { defaultValue: 'Reorder point' })}
                           </label>
-                          <Input
+                          <NumericInput
                             id="quick-add-product-reorder-point"
-                            type="text"
-                            inputMode="numeric"
-                            value={inv.reorder_point}
-                            onChange={(e) =>
-                              setInv((prev) => ({ ...prev, reorder_point: e.target.value.replace(/[^0-9]/g, '') }))
-                            }
                             onBlur={() => persistInventoryPatch({ reorder_point: reorderToNum(inv.reorder_point) })}
+                            maxDecimals={0}
+                            min={0}
+                            value={textToNumber(inv.reorder_point)}
+                            onChange={(value) => setInv((prev) => ({ ...prev, reorder_point: numberToText(value) }))}
                           />
                         </div>
                         <div>
                           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                            {t('quickAddProduct.fields.inventory.reorderQuantity', { defaultValue: 'Reorder Quantity' })}
+                            {t('quickAddProduct.fields.inventory.reorderQuantity', { defaultValue: 'Reorder quantity' })}
                           </label>
-                          <Input
+                          <NumericInput
                             id="quick-add-product-reorder-quantity"
-                            type="text"
-                            inputMode="numeric"
-                            value={inv.reorder_quantity}
-                            onChange={(e) =>
-                              setInv((prev) => ({ ...prev, reorder_quantity: e.target.value.replace(/[^0-9]/g, '') }))
-                            }
                             onBlur={() => persistInventoryPatch({ reorder_quantity: reorderToNum(inv.reorder_quantity) })}
+                            maxDecimals={0}
+                            min={0}
+                            value={textToNumber(inv.reorder_quantity)}
+                            onChange={(value) => setInv((prev) => ({ ...prev, reorder_quantity: numberToText(value) }))}
                           />
                         </div>
                       </div>
@@ -1333,7 +1350,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                       {vendorOffers.length > 0 && (
                         <div>
                           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
-                            Vendor offers
+                            {t('quickAddProduct.vendorOffers.title', { defaultValue: 'Vendor offers' })}
                           </label>
                           <div className="space-y-1" id="quick-add-product-vendor-offers">
                             {vendorOffers.map((o) => (
@@ -1352,7 +1369,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                                 </span>
                                 {o.is_preferred && (
                                   <span className="rounded px-1.5 py-0.5 text-xs border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]">
-                                    Preferred
+                                    {t('quickAddProduct.vendorOffers.preferred', { defaultValue: 'Preferred' })}
                                   </span>
                                 )}
                               </div>
@@ -1365,14 +1382,14 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                         <div>
                           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                             {t('quickAddProduct.fields.inventory.kitPricingMode', {
-                              defaultValue: 'Kit Pricing Mode',
+                              defaultValue: 'Kit pricing mode',
                             })}
                           </label>
                           <select
                             id="quick-add-product-kit-pricing-mode"
                             value={inv.kit_pricing_mode}
                             onChange={(e) => handleKitPricingChange(e.target.value as KitPricingMode)}
-                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                           >
                             <option value="sum">
                               {t('quickAddProduct.fields.inventory.kitPricingSum', {
@@ -1392,6 +1409,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             </div>
           )}
 
+          {marketplaceSubscriptionsEnabled &&
+            isEditMode &&
+            product?.service_id &&
+            (product.item_kind ?? 'product') === 'product' && (
+              <ProductMarketplacePanel
+                serviceId={product.service_id}
+                onCatalogPriceApplied={onProductAdded}
+              />
+            )}
+
           <div>
             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
               {t('quickAddProduct.fields.description.label', { defaultValue: 'Description' })}
@@ -1402,6 +1429,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               onChange={(e) => setFormProduct({ ...formProduct, description: e.target.value })}
             />
           </div>
+
+          {product ? (
+            <ProductDocumentsSection productId={product.service_id} />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t('quickAddProduct.fields.documents.saveFirst', {
+                defaultValue: 'To add images and files, create the product first, then edit it.',
+              })}
+            </p>
+          )}
         </div>
       </DialogContent>
     </Dialog>

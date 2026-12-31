@@ -525,10 +525,22 @@ async function matchContactListIdentities(
     || (contact.client_id && matchingClients.has(contact.client_id)));
 }
 
+const CLIENT_ID_SHAPE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const MAX_CONTACT_LIST_CLIENTS = 100;
+
+/**
+ * Distinct, capped client ids that are safe to bind to a uuid column. A filter left with
+ * no usable id matches nothing rather than silently listing every contact.
+ */
+function contactListClientIds(clientIds: string[]): string[] {
+  return Array.from(new Set(clientIds.filter((id) => CLIENT_ID_SHAPE.test(id))))
+    .slice(0, MAX_CONTACT_LIST_CLIENTS);
+}
+
 async function readContactList(
   user: IUserWithRoles,
   tenant: string,
-  { status, sortBy, sortDirection, search, tags }: ContactListFilters,
+  { status, sortBy, sortDirection, search, tags, clientIds: filterClientIds }: ContactListFilters,
   mode?: { page: number; pageSize: number } | 'output',
 ): Promise<ContactListPage> {
   await assertMspPermissionForAction(user, 'contact', 'read', 'Permission denied: Cannot read contacts');
@@ -567,6 +579,9 @@ async function readContactList(
           .modify(function (queryBuilder: Knex.QueryBuilder) {
             if (status !== 'all') {
               queryBuilder.where('is_inactive', status === 'inactive');
+            }
+            if (filterClientIds?.length) {
+              queryBuilder.whereIn('contacts.client_id', contactListClientIds(filterClientIds));
             }
           })
           .orderBy(dbSortBy, safeSortDirection)

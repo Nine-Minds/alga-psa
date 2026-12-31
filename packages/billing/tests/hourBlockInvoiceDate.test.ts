@@ -65,7 +65,7 @@ function makeTrx() {
   }) as any;
 }
 
-import { createHourBlockPurchaseInvoiceInternal } from '../src/actions/hourBlockActions';
+import { createHourBlockPurchaseInvoiceInternal } from '../src/services/hourBlockPurchaseInvoice';
 
 const baseInput = () => ({
   trx: makeTrx(),
@@ -118,7 +118,28 @@ describe('createHourBlockPurchaseInvoiceInternal invoice_date and due_date', () 
     expect(state.queriedTables).not.toContain('client_billing_profiles');
   });
 
-  it('without billingTerms or dueDate, computes due_date from client payment terms on tenant-local today', async () => {
+  it('stores the resolved payment term snapshot on an interactive purchase invoice', async () => {
+    await createHourBlockPurchaseInvoiceInternal({
+      ...baseInput(),
+      billingTerms: {
+        billingProfileId: 'profile',
+        paymentMethod: null,
+        dueDate: '2026-11-01',
+        source: 'profile',
+        term: { id: 'net_14', name: 'Net 14', rule: { kind: 'days', days: 14 }, active: true },
+      },
+    });
+    expect(state.insertedInvoices[0]).toMatchObject({
+      due_date: '2026-11-01',
+      due_date_overridden: false,
+      payment_term_id: 'net_14',
+      payment_term_name: 'Net 14',
+      payment_term_rule: { kind: 'days', days: 14 },
+      payment_term_source: 'profile',
+    });
+  });
+
+  it('automated replenishment uses tenant-local invoice_date, client payment-terms due_date, and stores payment term snapshot', async () => {
     state.settings = { timezone: 'Australia/Sydney' };
     state.clientPaymentTerms = 'net_30';
 
@@ -129,7 +150,11 @@ describe('createHourBlockPurchaseInvoiceInternal invoice_date and due_date', () 
       due_date: '2026-11-18',
       due_date_overridden: false,
       payment_term_id: 'net_30',
+      payment_term_name: 'Net 30',
+      payment_term_rule: { kind: 'days', days: 30 },
+      payment_term_source: 'client',
       billing_profile_id: 'profile-default',
+      payment_method: 'credit_card',
     });
   });
 

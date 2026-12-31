@@ -62,15 +62,14 @@ function humanize(value: string): string {
   return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/** Time entry minutes, whichever of the two duration fields the API filled in. */
+/** Elapsed minutes. Billable minutes are the last resort: they can be part of the work or none of it. */
 export function timeEntryMinutes(entry: Pick<TimeEntryListItem, "billable_duration" | "duration_hours" | "start_time" | "end_time">): number {
-  if (typeof entry.billable_duration === "number" && entry.billable_duration > 0) return entry.billable_duration;
   if (typeof entry.duration_hours === "number" && entry.duration_hours > 0) return Math.round(entry.duration_hours * 60);
   if (entry.start_time && entry.end_time) {
     const ms = new Date(entry.end_time).getTime() - new Date(entry.start_time).getTime();
-    return Number.isFinite(ms) && ms > 0 ? Math.round(ms / 60_000) : 0;
+    if (Number.isFinite(ms) && ms > 0) return Math.round(ms / 60_000);
   }
-  return 0;
+  return typeof entry.billable_duration === "number" && entry.billable_duration > 0 ? entry.billable_duration : 0;
 }
 
 /** Local date as YYYY-MM-DD; the task's date fields are day-granular. */
