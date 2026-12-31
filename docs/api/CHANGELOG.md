@@ -2,6 +2,19 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-31 — A quote line's product description can be written
+
+**Affected endpoints:** `POST /api/v1/quotes/{id}/items`, `PUT /api/v1/quotes/{id}/items/{itemId}`
+
+`catalog_description`, the product description printed under a quote line, used to be a server-captured snapshot that was ignored when sent. It is now accepted (string, up to 4000 characters, or `null`) so an integration can edit it for one quote or refresh it to the product's current catalog text.
+
+**Changes:**
+
+- **When it is honoured.** Only on a catalog-backed line: `service_id` set, and not changed by the same request. Custom, discount and deleted-product lines ignore it. Omitting the key leaves the stored text unchanged.
+- **Derived flag.** The server sets `catalog_description_edited` to `true` when the saved text differs from the product's current catalog text. Callers cannot set it; a value sent in the body is dropped. Writing the product's current text resets the line to match the product.
+- **Product changes.** Changing or clearing `service_id` captures the new product's text and resets the flag, as before.
+- **Copies.** Duplicating a quote, revisions and quote templates keep the edited text and the flag.
+
 ## 2026-12-31 — A custom rate stored only on a bundled service is refused
 
 **Affected endpoints:** `POST /api/v1/contract-lines/{id}/services`, `PUT /api/v1/contract-lines/{id}/services/{serviceId}`, `POST /api/v1/contract-lines/bulk/add-services`, `POST /api/v1/contract-lines/{id}/copy`, `POST /api/v1/client-contract-lines`
