@@ -26,7 +26,9 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
-vi.mock('@alga-psa/ui/components/NumericInput', () => ({ NumericInput: ({ onChange }: any) => <input type="number" onChange={e => onChange(Number(e.target.value))} /> }));
+vi.mock('@alga-psa/ui/components/NumericInput', () => ({ NumericInput: ({ onChange }: { onChange: (value: number) => void }) => (
+    <input type="number" onChange={e => onChange(Number(e.target.value))} />
+  ) }));
 vi.mock('@alga-psa/ui/components/CurrencyInput', () => ({
   CurrencyInput: ({ id, value }: any) => <input id={id} value={value ?? ''} readOnly />,
 }));
@@ -94,7 +96,7 @@ describe.each(variants)('$name hour block service picker', ({ renderDialog, trig
       fireEvent.change(screen.getByRole('textbox', { name: /Reason/ }), { target: { value: 'Credit' } });
     }
     expect(container.querySelector('#' + triggerId)).toBeNull();
-    fireEvent.submit(container.querySelector('form')!);
+    fireEvent.submit(container.querySelector('form') as HTMLFormElement);
     expect(screen.getByText('Select a service.')).toBeTruthy();
     expect(mocks.createInvoice).not.toHaveBeenCalled();
     expect(mocks.grant).not.toHaveBeenCalled();
