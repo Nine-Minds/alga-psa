@@ -742,7 +742,7 @@ describe('editing the draft header', () => {
       invoiceNumber: number, invoiceDate: '2026-03-01', ...change,
     } as any);
     const snapshot = async () => ({
-      version: Number((await document(invoiceId))!.input_version),
+      version: (await document(invoiceId))!.inputVersion,
       status: (await document(invoiceId))!.status,
       queued: (await operations(invoiceId)).length,
     });
@@ -752,6 +752,7 @@ describe('editing the draft header', () => {
   it.each(['invoice date', 'billing profile'])('marks tax pending when the %s changes', async (what) => {
     const { invoiceId, otherProfile, edit, snapshot } = await calculatedDraft();
     const before = await snapshot();
+    expect(before.version).toBeGreaterThan(0);
     expect((await amounts(invoiceId)).ledger).toBe(11000);
 
     const result = await edit(what === 'invoice date' ? { invoiceDate: '2026-03-02' } : { billingProfileId: otherProfile });
