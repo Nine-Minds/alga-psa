@@ -47,3 +47,16 @@ TEST_DB_PORT=5432 REQUIRE_DB=1 npx vitest run --root server \
 ```
 
 The test creates a disposable database and runs the billing migrations before inserting legacy fixtures. It applies the ledger migration, checks the $100 cash and $50 credit split and its posting keys, then rolls back the ledger migration and compares the legacy rows again. For Citus, use `TEST_DB_BACKEND=citus` and point `TEST_MIGRATIONS_DIR` at the combined CE and EE migration directory as in the Citus smoke workflow.
+
+## S16 refund reconciliation
+
+A durable identifier shared with a persisted refund command, attempt, or
+settlement can place that settlement on hold. Only independently verified refund
+evidence can authorize a posting. Ambiguous observations record the affected
+settlements and leave the reversal unassigned.
+
+Keep failure and success envelopes independent during acknowledgment replay.
+Finance reviews record contradictory observations even if routing is incomplete.
+A complete failure snapshot can resolve the review only when its watermark
+covers the conflicting evidence. Older event-backed reviews recover the sequence
+from the scoped inbox when it is available.

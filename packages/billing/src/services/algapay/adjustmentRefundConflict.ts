@@ -13,6 +13,10 @@ export function refundIdentityDedupeKey(transactionId: string, settlementId: str
   return REFUND_IDENTITY_PREFIX + createHash('sha256').update(JSON.stringify([settlementId, transactionId])).digest('hex');
 }
 
+export function refundScopeDedupeKey(settlementId: string) {
+  return REFUND_IDENTITY_PREFIX + createHash('sha256').update(JSON.stringify([settlementId])).digest('hex');
+}
+
 export function isRefundIdentityDedupeKey(key: string) {
   return key.startsWith(REFUND_IDENTITY_PREFIX) || key.startsWith(LEGACY_REFUND_IDENTITY_PREFIX);
 }
@@ -25,20 +29,12 @@ export function refundIdentityDiscrepancies(trx: Knex.Transaction, tenant: strin
       [REFUND_IDENTITY_PREFIX, LEGACY_REFUND_IDENTITY_PREFIX]);
 }
 
-/** Scope a quarantined identity to its persisted failure, even when the incoming allocation is wrong. */
+/** Staff acknowledgment cannot overturn quarantined financial evidence. */
 export async function hasUnresolvedRefundIdentity(
   trx: Knex.Transaction, tenant: string, connectionId: string, sourceTransactionId: string,
 ) {
-  const pay = algapayTables(trx, tenant);
-  const failedRefunds = pay.transactionIdentities().where({
-    connection_id: connectionId,
-    original_transaction_id: sourceTransactionId,
-    transaction_kind: 'refund_failed',
-  }).select('transaction_id');
   return Boolean(await refundIdentityDiscrepancies(trx, tenant, connectionId)
     .where({ original_transaction_id: sourceTransactionId })
-    .whereIn('transaction_id', failedRefunds)
-    // Staff acknowledgment alone cannot overturn quarantined financial evidence.
     .whereRaw("coalesce(history->-1->>'action', '') <> ?", [REFUND_IDENTITY_VERIFIED])
     .first('discrepancy_id'));
 }

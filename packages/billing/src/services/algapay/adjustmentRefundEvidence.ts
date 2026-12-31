@@ -1,8 +1,8 @@
 import type { Knex } from 'knex';
 import {
-  algapayAdjustmentTables, algapayTables, tenantDb,
+  ALGAPAY_ADJUSTMENT_TABLES, algapayAdjustmentTables, algapayTables, tenantDb,
   type AlgapayAdjustmentAttemptRow, type AlgapayAdjustmentRow, type AlgapayCommandOutboxRow,
-  type AlgapayInvoiceDelegationRow,
+  type AlgapayInvoiceDelegationRow, type AlgapayTransactionIdentityRow,
 } from '@alga-psa/db';
 import {
   adjustmentRefundCommandKey, ALGAPAY_OPERATION_REFUND_CREATE, REFUND_ACK_IDENTITY_CONFLICT, RefundCreateCommandPayloadSchema,
@@ -33,7 +33,8 @@ export interface MatchedRefund {
 }
 
 type Correlation =
-  | { kind: 'legacy' | 'conflict' }
+  | { kind: 'conflict' }
+  | { kind: 'legacy'; verifiedCommand: boolean }
   | { kind: 'awaiting_identity'; delegation: AlgapayInvoiceDelegationRow; pinnedAttempt?: AlgapayAdjustmentAttemptRow }
   | { kind: 'matched'; match: MatchedRefund };
 
@@ -43,82 +44,125 @@ interface RefundCommandClaim {
   payload: RefundCreateCommandPayload;
 }
 
-/** Find the failed attempt a mismatched refund refers to without authorizing a posting. */
-export async function findConflictingFailedRefund(
-  trx: Knex.Transaction,
-  tenant: string,
-  connectionId: string,
-  evidence: RefundEvidence,
-  delegation: AlgapayInvoiceDelegationRow | null,
-  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string,
+interface RefundHoldCandidate {
+  settlement: AlgapayTransactionIdentityRow;
+  adjustment: AlgapayAdjustmentRow;
+  failure?: AlgapayTransactionIdentityRow;
+  allocationId?: string;
+  commandId: string;
+  unresolved: boolean;
+  strong: boolean;
+  canHaveMovedMoney: boolean;
+}
+
+/**
+ * Locate financial scope for quarantine. A single durable anchor is enough
+ * here. Posting still requires independently corroborated command evidence.
+ */
+export async function findConflictingRefundScopes(
+  trx: Knex.Transaction, tenant: string, connectionId: string, evidence: RefundEvidence,
 ) {
   const pay = algapayTables(trx, tenant);
+  const ledger = algapayAdjustmentTables(trx, tenant);
+  const delegations = pay.invoiceDelegations().where({
+    connection_id: connectionId, remote_request_id: evidence.requestId,
+  }).select('delegation_id');
+  const strongAnchors = {
+    remote_transaction_id: evidence.transactionId,
+    remote_allocation_id: evidence.allocationId,
+    remote_refund_id: evidence.refundId,
+  };
+  const db = tenantDb(trx, tenant);
+  const settlements = pay.transactionIdentities()
+    .where({ connection_id: connectionId, transaction_kind: 'payment' }).whereNotNull('applied_at')
+    .andWhere(query => {
+      query.where({ transaction_id: evidence.originalTransactionId })
+        .orWhereRaw("metadata->>'payment_id' = ?", [evidence.paymentId]);
+      if (evidence.requestId) query.orWhereIn('delegation_id', delegations.clone());
+    })
+    .select('transaction_id');
+  const adjustments = db.table(ALGAPAY_ADJUSTMENT_TABLES.adjustments).where({ connection_id: connectionId })
+    .andWhere(query => query.where({ source_allocation_id: evidence.allocationId })
+      .orWhereIn('source_transaction_id', settlements))
+    .select('adjustment_id');
+  const linkedAttempts = db.table(ALGAPAY_ADJUSTMENT_TABLES.attempts)
+    .where({ connection_id: connectionId }).whereNotNull('command_id')
+    .andWhere(query => {
+      query.whereIn('adjustment_id', adjustments)
+        .orWhereRaw("outcome_evidence->>'transaction_id' = ?", [evidence.transactionId])
+        .orWhereRaw("outcome_evidence->>'allocation_id' = ?", [evidence.allocationId]);
+      if (evidence.refundId) query.orWhere({ remote_ref: evidence.refundId });
+    }).select('command_id');
   const commands = await pay.commandOutbox()
     .where({ connection_id: connectionId, operation: ALGAPAY_OPERATION_REFUND_CREATE })
-    .whereRaw("payload->>'payment_id' = ?", [evidence.paymentId])
     .andWhere(query => {
-      if (evidence.refundId) query.whereRaw("payload->>'remote_refund_id' = ?", [evidence.refundId]);
-      else query.whereRaw("payload->>'remote_allocation_id' = ?", [evidence.allocationId]);
-    }).limit(2);
-  if (commands.length !== 1) return;
-  const command = commands[0];
-  if (!command.delegation_id) return;
-  const payload = RefundCreateCommandPayloadSchema.safeParse(command.payload);
-  if (!payload.success || !payload.data.remote_transaction_id || !payload.data.remote_refund_id) return;
-  const attempt = await algapayAdjustmentTables(trx, tenant).attempts().findOne({
-    connection_id: connectionId, command_id: command.command_id,
-  });
-  const prior = attempt?.outcome_evidence;
-  if (!attempt || attempt.state !== 'failed' || attempt.failure_code !== 'refund_failed' || !attempt.resolved_at ||
-    attempt.remote_ref !== payload.data.remote_refund_id || prior?.status !== 'failed' ||
-    prior.refund_id !== attempt.remote_ref || prior.transaction_id !== payload.data.remote_transaction_id ||
-    typeof prior.allocation_id !== 'string') return;
+      query.whereRaw("payload->>'payment_id' = ?", [evidence.paymentId])
+        .orWhereRaw("payload->>'original_transaction_id' = ?", [evidence.originalTransactionId])
+        .orWhereIn('command_id', linkedAttempts);
+      for (const [field, value] of Object.entries(strongAnchors)) {
+        if (value) query.orWhereRaw('payload->>?::text = ?', [field, value]);
+      }
+      if (evidence.requestId) query.orWhereRaw("payload->>'remote_request_id' = ?", [evidence.requestId])
+        .orWhereIn('delegation_id', delegations);
+    });
 
-  // The incoming original transaction can itself be the conflicting field.
-  // Validate the command's settlement before attaching the hold to it.
-  const originalTransactionId = payload.data.original_transaction_id;
-  // Without either reversal identifier, require both the original refund ID
-  // and its settlement before attempting to bind the quarantine.
-  if (prior.transaction_id !== evidence.transactionId && prior.allocation_id !== evidence.allocationId &&
-    (!evidence.refundId || evidence.originalTransactionId !== originalTransactionId)) return;
-  // An event can identify the failed refund by its refund ID even when it
-  // omits its route. Snapshot reversals omit the refund ID and need the
-  // request to corroborate the unique allocation claim above.
-  const routedSnapshotWithoutRefundId =
-    evidence.refundId === null && Boolean(evidence.snapshotReversalId && evidence.requestId);
-  if (payload.data.amount !== evidence.amount &&
-    ((!routedSnapshotWithoutRefundId && evidence.refundId !== attempt.remote_ref) ||
-      evidence.allocationId !== prior.allocation_id || evidence.originalTransactionId !== originalTransactionId)) return;
-
-  const originalDelegation = await pay.invoiceDelegations().where({
-    connection_id: connectionId, delegation_id: command.delegation_id,
-  }).first();
-  const requestId = payload.data.remote_request_id ?? originalDelegation?.remote_request_id;
-  if (!originalDelegation || !requestId ||
-    (delegation && delegation.delegation_id !== originalDelegation.delegation_id) ||
-    (evidence.requestId && evidence.requestId !== requestId) ||
-    (evidence.externalReference && evidence.externalReference !== payload.data.remote_external_reference &&
-      evidence.externalReference !== originalDelegation.invoice_id &&
-      evidence.externalReference !== originalDelegation.delegation_id &&
-      evidence.externalReference !== externalReferenceResolver?.(originalDelegation))) return;
-
-  const failure = await pay.transactionIdentities().where({
-    connection_id: connectionId, transaction_id: prior.transaction_id, transaction_kind: 'refund_failed',
-    original_transaction_id: originalTransactionId, delegation_id: command.delegation_id,
-    currency_code: payload.data.currency, amount_minor: payload.data.amount,
-  }).first();
-  if (!failure?.applied_at || failure.metadata?.status !== 'failed' || failure.metadata.refund_id !== attempt.remote_ref ||
-    failure.metadata?.payment_id !== evidence.paymentId) return;
-
-  // Validate the stored failure against the applied settlement. The normalized
-  // currency, amount and identities are used only to associate the quarantine.
-  const correlation = await correlateAdjustmentRefund(trx, tenant, connectionId, {
-    ...evidence, requestId, originalTransactionId, amount: payload.data.amount, currency: failure.currency_code,
-    transactionId: prior.transaction_id, allocationId: prior.allocation_id,
-  }, originalDelegation, externalReferenceResolver);
-  if (correlation.kind === 'matched' && correlation.match.attempt.attempt_id === attempt.attempt_id) {
-    return { transaction: failure, originalTransactionId, allocationId: prior.allocation_id };
+  const candidates: RefundHoldCandidate[] = [];
+  for (const command of commands) {
+    const attempt = await ledger.attempts().findOne({ connection_id: connectionId, command_id: command.command_id });
+    if (!attempt) continue; // Historical commands keep their original semantics.
+    const adjustment = await ledger.adjustments().findOne({ connection_id: connectionId, adjustment_id: attempt.adjustment_id });
+    if (!adjustment) continue;
+    const leg = await ledger.legs().findOne({ adjustment_id: adjustment.adjustment_id, leg_id: attempt.leg_id, kind: 'cash' });
+    if (!leg) continue;
+    const settlement = await pay.transactionIdentities().where({
+      connection_id: connectionId, transaction_id: adjustment.source_transaction_id, transaction_kind: 'payment',
+      delegation_id: command.delegation_id,
+    }).whereNotNull('applied_at').first();
+    if (!settlement || settlement.metadata?.alga_payment_id !== adjustment.source_payment_id) continue;
+    const prior = attempt.outcome_evidence;
+    const failure = attempt.state === 'failed' && attempt.failure_code === 'refund_failed' && attempt.resolved_at &&
+      prior?.status === 'failed' && typeof prior.transaction_id === 'string' && typeof prior.allocation_id === 'string'
+      ? await pay.transactionIdentities().where({
+        connection_id: connectionId, transaction_id: prior.transaction_id, transaction_kind: 'refund_failed',
+        original_transaction_id: settlement.transaction_id, delegation_id: settlement.delegation_id,
+      }).whereNotNull('applied_at').first()
+      : undefined;
+    candidates.push({
+      settlement, adjustment, failure, commandId: command.command_id,
+      allocationId: failure && typeof prior?.allocation_id === 'string' ? prior.allocation_id : undefined,
+      unresolved: attempt.state === 'unknown' || attempt.state === 'processing' || Boolean(failure),
+      strong: Object.entries(strongAnchors).some(([field, value]) => value && command.payload[field] === value) ||
+        prior?.transaction_id === evidence.transactionId || prior?.allocation_id === evidence.allocationId ||
+        (evidence.refundId !== null && attempt.remote_ref === evidence.refundId),
+      // Reserved commands have never produced cash. They can make an anchor
+      // ambiguous, but do not need a processor outcome to resolve no effect.
+      canHaveMovedMoney: attempt.state !== 'reserved' || command.attempt_count > 0,
+    });
   }
+
+  const strong = candidates.filter(candidate => candidate.strong);
+  const plausible = strong.length ? strong : candidates;
+  const owner = plausible.length === 1 && plausible[0].failure ? plausible[0] : undefined;
+  const scopes = new Map(candidates.map(candidate => [candidate.settlement.transaction_id, candidate]));
+  return [...scopes.values()].map(scope => {
+    const inScope = candidates.filter(candidate => candidate.settlement.transaction_id === scope.settlement.transaction_id);
+    const anchored = inScope.filter(candidate => candidate.strong);
+    // Strong anchors can narrow the financial candidates within each held
+    // settlement. They cannot cancel a surviving anchor on another settlement.
+    const possible = (anchored.some(candidate => candidate.canHaveMovedMoney) ? anchored : inScope)
+      .filter(candidate => candidate.canHaveMovedMoney);
+    const bound = owner?.settlement.transaction_id === scope.settlement.transaction_id ? owner : undefined;
+    return {
+      ...scope,
+      failure: bound?.failure,
+      allocationId: bound?.allocationId,
+      // An unassigned review can close on a complete snapshot only when it
+      // explicitly proves no effect for every financially possible command.
+      possibleCommandIds: possible.map(candidate => candidate.commandId),
+      failureTransactionIds: possible.flatMap(candidate => candidate.failure?.transaction_id ?? []),
+      hasUnresolvedAttempt: inScope.some(candidate => candidate.unresolved),
+    };
+  });
 }
 
 export async function correlateAdjustmentRefund(
@@ -144,6 +188,7 @@ export async function correlateAdjustmentRefund(
   const claims: RefundCommandClaim[] = [];
   const awaitingIdentity: RefundCommandClaim[] = [];
   let legacyClaim = false;
+  let verifiedLegacyCommand = false;
   for (const command of commands) {
     const remoteMatch = command.payload.remote_transaction_id === evidence.transactionId ||
       command.payload.remote_allocation_id === evidence.allocationId ||
@@ -151,6 +196,23 @@ export async function correlateAdjustmentRefund(
     const attempt = await ledger.attempts().findOne({ connection_id: connectionId, command_id: command.command_id });
     if (!attempt) {
       legacyClaim ||= remoteMatch;
+      if (remoteMatch) {
+        const parsed = RefundCreateCommandPayloadSchema.safeParse(command.payload);
+        if (parsed.success) {
+          const payload = parsed.data;
+          // A fully identified historical refund belongs to its own command,
+          // even if it shares the settlement of an adjustment under review.
+          verifiedLegacyCommand ||= Boolean(payload.remote_refund_id &&
+            payload.remote_transaction_id === evidence.transactionId &&
+            payload.remote_allocation_id === evidence.allocationId &&
+            (!evidence.refundId || payload.remote_refund_id === evidence.refundId) &&
+            (!evidence.requestId || (payload.remote_request_id ?? delegation?.remote_request_id) === evidence.requestId) &&
+            (!evidence.externalReference || payload.remote_external_reference === evidence.externalReference) &&
+            (!delegation || command.delegation_id === delegation.delegation_id) &&
+            payload.payment_id === evidence.paymentId && payload.original_transaction_id === evidence.originalTransactionId &&
+            payload.amount === evidence.amount && payload.currency === evidence.currency);
+        }
+      }
       continue;
     }
 
@@ -219,7 +281,7 @@ export async function correlateAdjustmentRefund(
 
   if (claims.length === 0) {
     return awaitingIdentity.length && !legacyClaim
-      ? deferAgainstOriginalSettlement(awaitingIdentity) : { kind: 'legacy' };
+      ? deferAgainstOriginalSettlement(awaitingIdentity) : { kind: 'legacy', verifiedCommand: verifiedLegacyCommand };
   }
   if (claims.length !== 1 || legacyClaim) return { kind: 'conflict' };
 

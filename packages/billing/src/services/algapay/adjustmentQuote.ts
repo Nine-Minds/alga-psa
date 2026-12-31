@@ -864,10 +864,6 @@ async function loadQuoteStates(
     settlementsByConnection, disputes, verifiedPostings,
     matchesVerifiedOpening,
   } = await readPostingEvidence(db, pay, invoiceId, currency, selector);
-  for (const source of selectedSources) {
-    requireEvidence(!await hasUnresolvedRefundIdentity(trx, tenant, source.connectionId, source.transactionId),
-      'Reconcile the conflicting AlgaPay refund identity before quoting.');
-  }
   const [commands, ledger, lines, policy] = await Promise.all([
     pay.commandOutbox().whereIn('connection_id', settlementConnections)
       .where({ operation: ALGAPAY_OPERATION_REFUND_CREATE }).whereIn('status', REFUND_COMMAND_STATES)
@@ -950,6 +946,10 @@ async function loadQuoteStates(
         'Reconcile conflicting ownership of an AlgaPay refund failure.');
       ownership.claim(original, 'refundIds', refundId);
     }
+  }
+  for (const source of selectedSources) {
+    requireEvidence(!await hasUnresolvedRefundIdentity(trx, tenant, source.connectionId, source.transactionId),
+      'Reconcile the conflicting AlgaPay refund identity before quoting.');
   }
 
   // A verified payment can still name another settlement in its metadata.
