@@ -24,7 +24,7 @@ const STEP_MAPPING_TYPES = [
   'algapay_adjustment_effect', 'algapay_cash_note_refund', 'algapay_credit_application', 'algapay_credit_restoration',
 ];
 
-type ConnectionReader = (tenant: string) => Promise<AdjustmentAccountingConnections>;
+export type ConnectionReader = (tenant: string) => Promise<AdjustmentAccountingConnections>;
 type Readiness = Pick<AdjustmentSyncWork, 'state' | 'reason' | 'remoteIds'>;
 
 const waiting = (reason: string): Readiness => ({ state: 'waiting', reason });
@@ -57,6 +57,7 @@ function mappingLookup(scope: AdjustmentSyncScope, organisation: string, realms:
     const remoteIds = new Set(compatible.map(row => row.external_entity_id));
     return {
       id: remoteIds.size === 1 ? compatible[0].external_entity_id : undefined,
+      entityType: remoteIds.size === 1 ? compatible[0].metadata?.entityType : undefined,
       // Existing incompatible links are historical ownership evidence.
       conflict: rows.length > 0 && remoteIds.size !== 1,
     };
@@ -187,9 +188,16 @@ async function originalReadiness(
   });
 }
 
+async function noteMapping(findMapping: FindMapping | undefined, noteId: string, effectId: string) {
+  const note = await findMapping?.('invoice', noteId);
+  if (note?.id || note?.conflict) return note;
+  const correction = await findMapping?.('algapay_adjustment_effect', effectId);
+  return correction?.entityType === 'CreditMemo' ? correction : note;
+}
+
 async function creditWork(
   scope: AdjustmentSyncScope, operation: AccountingSyncOperation, parent: AdjustmentSyncWork,
-  findMapping: FindMapping | undefined,
+  findMapping: FindMapping | undefined, includeCompleted: boolean,
 ): Promise<AdjustmentSyncWork[]> {
   const db = tenantDb(scope.knex, scope.tenantId);
   const issuance = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
@@ -202,7 +210,7 @@ async function creditWork(
   const effects = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
     .where({ leg_id: issuance.leg_id, effect_kind: 'credit_application' })
     .orderBy('posted_at').orderBy('effect_id');
-  const note = await findMapping?.('invoice', issuance.credit_note_invoice_id);
+  const note = await noteMapping(findMapping, issuance.credit_note_invoice_id, issuance.effect_id);
   const result: AdjustmentSyncWork[] = [];
   for (const effect of effects) {
     const allocation = await db.table('credit_allocations')
@@ -235,9 +243,9 @@ async function creditWork(
       allocationId: effect.credit_allocation_id ?? undefined, targetInvoiceId,
       currency: operation.payload?.currency as string, amountMinor,
     };
-    if (!applied?.id) result.push({
+    if (!applied?.id || includeCompleted) result.push({
       ...identity, step: 'credit_application', reference: effect.effect_id,
-      ...(applied?.conflict || restored?.id || restored?.conflict
+      ...(applied?.conflict || (!applied?.id && (restored?.id || restored?.conflict))
         ? blocked('credit_application_mapping_requires_resolution') : current),
     });
 
@@ -246,7 +254,7 @@ async function creditWork(
       .where({ type: 'credit_adjustment', status: 'completed', invoice_id: targetInvoiceId })
       .whereRaw("metadata ->> 'reversal_of' = ?", [effect.transaction_id]);
     if (!restoration) continue;
-    if (restored?.id) continue;
+    if (restored?.id && !includeCompleted) continue;
     const draws = restoration.metadata?.restored_credits;
     const matching = Array.isArray(draws) ? draws.filter(draw => draw.creditId === issuance.credit_tracking_id) : [];
     const restorationReadiness = extra.length || matching.length !== 1 || matching[0].amount !== amountMinor
@@ -264,16 +272,21 @@ async function creditWork(
 }
 
 export async function planDelivery(
-  scope: AdjustmentSyncScope, readConnections: ConnectionReader, schedule: boolean, includeCashNoteRefund: boolean,
+  scope: AdjustmentSyncScope, readConnections: ConnectionReader, schedule: boolean, includeCashNoteRefund: boolean, reconciliationOperationId?: string,
 ): Promise<AdjustmentSyncPlan> {
   const db = tenantDb(scope.knex, scope.tenantId);
-  const operations = await db.table<AccountingSyncOperation>('accounting_sync_operations')
-    .whereIn('operation', [...ALGAPAY_ACCOUNTING_OPERATIONS])
-    .where(builder => builder.where({ status: 'pending' }).orWhere(done =>
-      done.where({ status: 'done', adapter_type: scope.adapterType, target_realm: scope.targetRealm })
-        .whereIn('operation', includeCashNoteRefund
-          ? ['algapay_spendable_credit', 'algapay_cash_correction'] : ['algapay_spendable_credit'])))
-    .whereNotNull('target_realm');
+  const query = db.table<AccountingSyncOperation>('accounting_sync_operations')
+    .whereIn('operation', [...ALGAPAY_ACCOUNTING_OPERATIONS]);
+  if (reconciliationOperationId) {
+    query.where({ op_id: reconciliationOperationId, adapter_type: scope.adapterType, target_realm: scope.targetRealm });
+  } else {
+    query.whereNotNull('target_realm').where(builder =>
+      builder.where({ status: 'pending' }).orWhere(done =>
+        done.where({ status: 'done', adapter_type: scope.adapterType, target_realm: scope.targetRealm })
+          .whereIn('operation', includeCashNoteRefund
+            ? ['algapay_spendable_credit', 'algapay_cash_correction'] : ['algapay_spendable_credit'])));
+  }
+  const operations = await query;
   const inScope = (op: AccountingSyncOperation) =>
     op.adapter_type === scope.adapterType && op.target_realm === scope.targetRealm;
   const holds = collectAdjustmentOriginalHolds(operations
@@ -308,24 +321,24 @@ export async function planDelivery(
     const realms = organisation && compatible ? destinationRealms(scope, organisation, connections) : [];
     const findMapping = organisation && compatible ? mappingLookup(scope, organisation, realms) : undefined;
     const prerequisite = !organisation || !compatible ? destinationDelay
-      : operation.status === 'done' ? ready({})
+      : operation.status === 'done' && !reconciliationOperationId ? ready({})
       : await originalReadiness(scope, operation, settings, organisation, realms, plan, schedule);
     const parent: AdjustmentSyncWork = {
       operationId: operation.op_id, effectId: operation.alga_entity_id,
       step: 'correction', reference: operation.alga_entity_id, ...prerequisite,
     };
-    if (operation.status === 'pending') {
+    if (operation.status === 'pending' || reconciliationOperationId) {
       plan.work.push(parent);
       const reason = parent.reason ? `${parent.state}: ${parent.reason}` : null;
-      if (operation.last_error !== reason) {
+      if (!reconciliationOperationId && operation.last_error !== reason) {
         await new SyncOperationsRepository(scope.knex).setDependencyReason(scope.tenantId, operation.op_id, reason);
       }
     }
     if (includeCashNoteRefund && operation.operation === 'algapay_cash_correction') {
       const noteId = operation.payload?.creditNoteInvoiceId;
-      const note = typeof noteId === 'string' ? await findMapping?.('invoice', noteId) : undefined;
+      const note = typeof noteId === 'string' ? await noteMapping(findMapping, noteId, parent.effectId) : undefined;
       const refund = await findMapping?.('algapay_cash_note_refund', parent.effectId);
-      if (!refund?.id) plan.work.push({
+      if (!refund?.id || reconciliationOperationId) plan.work.push({
         operationId: parent.operationId, effectId: parent.effectId, reference: `cash-note-refund:${parent.reference}`, step: 'cash_note_refund',
         ...(parent.state !== 'ready' ? prerequisite
           : refund?.conflict ? blocked('cash_note_refund_mapping_requires_resolution')
@@ -334,7 +347,7 @@ export async function planDelivery(
       });
     }
     if (operation.operation === 'algapay_spendable_credit') {
-      plan.work.push(...await creditWork(scope, operation, parent, findMapping));
+      plan.work.push(...await creditWork(scope, operation, parent, findMapping, Boolean(reconciliationOperationId)));
     }
   }
   return plan;
@@ -342,23 +355,29 @@ export async function planDelivery(
 
 export async function filterEchoes(
   scope: AdjustmentSyncScope, changes: AccountingExternalChange[], readConnections: ConnectionReader,
+  review: (operation: AccountingSyncOperation, change: AccountingExternalChange, previousVersion: string | null) => Promise<void>,
 ): Promise<AccountingExternalChange[]> {
   const candidates = changes.filter(change =>
-    ['Payment', 'CreditMemo', 'RefundReceipt'].includes(change.entityType));
+    ['Payment', 'CreditMemo', 'RefundReceipt', 'Invoice'].includes(change.entityType));
   if (!candidates.length) return changes;
   const db = tenantDb(scope.knex, scope.tenantId);
   const query = db.table<ExternalEntityMappingRow>('tenant_external_entity_mappings')
     .where({ integration_type: scope.adapterType })
     .whereIn('alga_entity_type', STEP_MAPPING_TYPES)
-    .whereIn('external_entity_id', [...new Set(candidates.map(change => change.externalId))])
-    .whereNull('deleted_at');
+    .whereIn('external_entity_id', [...new Set(candidates.map(change => change.externalId))]);
   // QBO has no historical alias. With Xero, either the connection ID
   // or its organisation ID may have been stored on the step mapping.
   if (scope.adapterType === 'quickbooks_online') query.where({ external_realm_id: scope.targetRealm });
   const mappings = (await query).filter(row => candidates.some(change =>
     row.external_entity_id === change.externalId &&
     (!row.metadata?.entityType || row.metadata.entityType === change.entityType)));
-  if (!mappings.length) return changes;
+  const referenceEffect = (reference: string | undefined) =>
+    reference?.replace(/^cash-note-refund:/, '').split(':')[0];
+  const references = candidates.flatMap(change => {
+    const id = referenceEffect(change.adjustmentReference);
+    return id && isUuid(id) ? [id] : [];
+  });
+  if (!mappings.length && !references.length) return changes;
   const connections = await readConnections(scope.tenantId);
   const organisation = connections.candidates.find(candidate =>
     candidate.adapterType === scope.adapterType && candidate.targetRealm === scope.targetRealm)?.organisationId;
@@ -369,32 +388,44 @@ export async function filterEchoes(
     throw new Error('Accounting destination identity unavailable for a potential AlgaPay adjustment echo');
   }
   const realms = destinationRealms(scope, organisation, connections);
-  const owned = mappings.filter(row => realms.includes(row.external_realm_id ?? '') &&
-    row.metadata?.organisationId === organisation && isUuid(row.alga_entity_id));
-  if (!owned.length) return changes;
+  const owned = mappings.filter(row => realms.includes(row.external_realm_id ?? '') && isUuid(row.alga_entity_id));
+  if (!owned.length && !references.length) return changes;
   const effects = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
-    .whereIn('effect_id', [...new Set(owned.map(row => row.alga_entity_id))]);
+    .whereIn('effect_id', [...new Set([...owned.map(row => row.alga_entity_id), ...references])]);
   const applications = new Map(effects.filter(effect => effect.effect_kind === 'credit_application')
     .map(effect => [effect.effect_id, effect.leg_id]));
   const issuance = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
     .where({ effect_kind: 'credit_issuance' }).whereIn('leg_id', [...new Set(applications.values())]);
   const bindings = await db.table<AccountingSyncOperation>('accounting_sync_operations')
-    .where({ adapter_type: scope.adapterType, target_realm: scope.targetRealm, target_organisation_id: organisation })
+    .where({ adapter_type: scope.adapterType, target_realm: scope.targetRealm })
     .whereIn('algapay_effect_id', [...effects, ...issuance].map(effect => effect.effect_id));
-  const boundEffects = new Set(bindings.map(operation => operation.algapay_effect_id));
-  const boundLegs = new Set(issuance.filter(effect => boundEffects.has(effect.effect_id)).map(effect => effect.leg_id));
-  const echoes = new Set(candidates.filter(change => {
-    if (change.deleted || !change.syncToken) return false;
+  const byEffect = new Map(bindings.map(operation => [operation.algapay_effect_id, operation]));
+  const byLeg = new Map(issuance.map(effect => [effect.leg_id, byEffect.get(effect.effect_id)]));
+  const handled = new Set<AccountingExternalChange>();
+  for (const change of candidates) {
     const matches = owned.filter(row => row.external_entity_id === change.externalId &&
-      row.metadata?.entityType === change.entityType);
-    // Provider adapters persist the exact observed version alongside the
-    // remote reference. Edited and ambiguous records keep their normal path.
-    if (matches.length !== 1 || matches[0].metadata?.syncToken !== change.syncToken) return false;
-    const [match] = matches;
-    const legId = applications.get(match.alga_entity_id);
-    return match.alga_entity_type === 'algapay_credit_application' || match.alga_entity_type === 'algapay_credit_restoration'
-      ? Boolean(legId && boundLegs.has(legId))
-      : boundEffects.has(match.alga_entity_id);
-  }));
-  return changes.filter(change => !echoes.has(change));
+      (!row.metadata?.entityType || row.metadata.entityType === change.entityType));
+    if (!matches.length) {
+      const effect = referenceEffect(change.adjustmentReference);
+      const operation = effect && (byEffect.get(effect) ?? byLeg.get(applications.get(effect) ?? ''));
+      if (operation) {
+        handled.add(change);
+        await review(operation, change, null);
+      }
+      continue;
+    }
+    handled.add(change);
+    for (const match of matches) {
+      const operation = byEffect.get(match.alga_entity_id) ?? byLeg.get(applications.get(match.alga_entity_id) ?? '');
+      if (!operation) continue;
+      const verified = matches.length === 1 && !change.deleted && !match.deleted_at &&
+        match.metadata?.deleted !== true && operation.target_organisation_id === organisation &&
+        match.metadata?.organisationId === organisation &&
+        match.metadata?.entityType === change.entityType && change.syncToken &&
+        match.metadata?.syncToken === change.syncToken &&
+        (!change.adjustmentReference || change.adjustmentReference === match.metadata?.adjustmentReference);
+      if (!verified) await review(operation, change, match.metadata?.syncToken ?? null);
+    }
+  }
+  return changes.filter(change => !handled.has(change));
 }

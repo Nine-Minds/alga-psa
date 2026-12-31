@@ -248,5 +248,16 @@ export async function filterConfirmedAdjustmentEchoes(
   changes: import('@alga-psa/types').AccountingExternalChange[],
 ) {
   const { filterEchoes } = await loadDeliveryModule();
-  return filterEchoes(scope, changes, readAdjustmentAccountingConnections);
+  const { reviewAdjustmentObservation } = await import('./adjustmentReconciliation');
+  return filterEchoes(scope, changes, readAdjustmentAccountingConnections,
+    (operation, change, previousVersion) => reviewAdjustmentObservation(scope.knex, operation, change, previousVersion));
+}
+
+export async function reconcileAdjustmentDelivery(
+  scope: import('@alga-psa/billing/services/accountingSync/accountingSync.types').AdjustmentSyncScope,
+  adapter: import('@alga-psa/types').AccountingExportAdapter,
+) {
+  const { reconcileAdjustmentOperations } = await import('./adjustmentReconciliation');
+  await reconcileAdjustmentOperations(scope, readAdjustmentAccountingConnections, async () =>
+    adapter.type === scope.adapterType ? adapter.adjustmentAccounting?.(scope.tenantId, scope.targetRealm) : undefined);
 }

@@ -1,3 +1,4 @@
+import type { AdjustmentAccountingProvider } from './adjustmentAccounting.interfaces';
 import type { Knex } from 'knex';
 import type { AccountingExportBatch, AccountingExportLine } from './accountingExport.interfaces';
 
@@ -67,6 +68,8 @@ export type NormalizedExternalChangePayload =
 
 /** One changed entity in the external accounting system */
 export interface AccountingExternalChange {
+  /** Stable adjustment step reference when attested by a provider adapter. */
+  adjustmentReference?: string;
   entityType: AccountingExternalChangeEntity;
   externalId: string;
   syncToken?: string;
@@ -266,6 +269,7 @@ export interface PendingTaxImportRecord {
 
 export interface AccountingExportAdapter {
   readonly type: string;
+  adjustmentAccounting?(tenantId: string, targetRealm: string): Promise<AdjustmentAccountingProvider | undefined>;
   capabilities(): AccountingExportAdapterCapabilities;
   transform(context: AccountingExportAdapterContext): Promise<AccountingExportTransformResult>;
   deliver(transformResult: AccountingExportTransformResult, context: AccountingExportAdapterContext): Promise<AccountingExportDeliveryResult>;

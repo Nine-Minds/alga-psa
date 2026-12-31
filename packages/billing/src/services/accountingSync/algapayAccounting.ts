@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import type { AccountingExternalChange } from '@alga-psa/types';
+import type { AccountingExportAdapter, AccountingExternalChange } from '@alga-psa/types';
 import type { AdjustmentSyncPlan, AdjustmentSyncScope } from './accountingSync.types';
 import type {
   AdjustmentAccountingConnections,
@@ -60,4 +60,10 @@ export async function filterAdjustmentEchoes(
   if (!isEnterpriseBuild() || changes.length === 0) return changes;
   const { filterConfirmedAdjustmentEchoes } = await loadAdjustmentModule();
   return filterConfirmedAdjustmentEchoes(scope, changes);
+}
+
+export async function reconcileAdjustmentSync(scope: AdjustmentSyncScope, adapter: AccountingExportAdapter) {
+  if (!isEnterpriseBuild()) return;
+  const { reconcileAdjustmentDelivery } = await loadAdjustmentModule();
+  await reconcileAdjustmentDelivery(scope, adapter);
 }

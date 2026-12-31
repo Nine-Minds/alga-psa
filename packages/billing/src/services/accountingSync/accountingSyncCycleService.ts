@@ -34,7 +34,7 @@ import { AccountingExportService, type AccountingExportExecutionResult } from '.
 import { drainApplyCreditOps } from './creditApplicationApplier';
 import { drainVoidInvoiceOps } from './invoiceVoidApplier';
 import { drainRecordPaymentOps } from './paymentPushApplier';
-import { filterAdjustmentEchoes, planAdjustmentSync } from './algapayAccounting';
+import { filterAdjustmentEchoes, planAdjustmentSync, reconcileAdjustmentSync } from './algapayAccounting';
 import { omitRepresentedOperations } from './adjustmentOperationExportGuard';
 import { enqueueEligibleTaxPendingDraftExports } from './syncProducers';
 import { ADAPTER_EXPORT_CAPABILITIES } from '../../adapters/accounting/registry';
@@ -364,6 +364,12 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
     } catch (error) {
       logger.error('[accountingSync] Adjustment dependency refresh failed', { tenantId, targetRealm, error });
     }
+  }
+
+  try {
+    await reconcileAdjustmentSync(scope, params.adapter);
+  } catch (error) {
+    logger.error('[accountingSync] Adjustment reconciliation failed', { tenantId, targetRealm, error });
   }
 
   if (stats.exceptionsCreated > 0) {
