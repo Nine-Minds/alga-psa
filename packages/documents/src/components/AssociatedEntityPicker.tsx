@@ -5,6 +5,7 @@ import type { DocumentAssociationEntityType, IContact } from '@alga-psa/types';
 import SearchableSelect, { type SelectOption as SearchableSelectOption } from '@alga-psa/ui/components/SearchableSelect';
 import AsyncSearchableSelect, { type SelectOption as AsyncSelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
+import { documentEntityTypeLabel, documentEntityTypeNoun } from '../lib/entityTypeLabel';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { useClientNames } from '@alga-psa/ui/hooks';
@@ -15,7 +16,7 @@ import {
 
 export type PickerAssociationEntityType = Extract<
   DocumentAssociationEntityType,
-  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity'
+  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity' | 'product'
 >;
 
 interface AssociatedEntityPickerProps {
@@ -43,6 +44,7 @@ const SEARCHABLE_ENTITY_TYPES = new Set<string>([
   'contract',
   'quote',
   'opportunity',
+  'product',
 ]);
 
 const DEFAULT_ENTITY_TYPES: PickerAssociationEntityType[] = [
@@ -54,14 +56,8 @@ const DEFAULT_ENTITY_TYPES: PickerAssociationEntityType[] = [
   'contract',
   'quote',
   'opportunity',
+  'product',
 ];
-
-function formatEntityTypeLabel(entityType: string): string {
-  return entityType
-    .split('_')
-    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-    .join(' ');
-}
 
 export default function AssociatedEntityPicker({
   id,
@@ -86,18 +82,19 @@ export default function AssociatedEntityPicker({
   const selectedSearchableEntityType = SEARCHABLE_ENTITY_TYPES.has(selectedEntityType)
     ? selectedEntityType as PickerAssociationEntityType
     : undefined;
-  const emptyTypeLabel = noEntityTypeLabel ?? t('documents.associatedEntityPicker.allEntities', 'All Entities');
-  const typeLabel = entityTypeLabel ?? t('documents.associatedEntityPicker.typeLabel', 'Associated Entity Type');
-  const selectedEntityTypeLabel = selectedEntityType ? formatEntityTypeLabel(selectedEntityType) : '';
+  const emptyTypeLabel = noEntityTypeLabel ?? t('documents.associatedEntityPicker.allEntities', 'All entities');
+  const typeLabel = entityTypeLabel ?? t('documents.associatedEntityPicker.typeLabel', 'Associated entity type');
+  const selectedEntityTypeLabel = selectedEntityType ? documentEntityTypeLabel(selectedEntityType, t) : '';
+  const selectedEntityTypeNoun = selectedEntityType ? documentEntityTypeNoun(selectedEntityType, t) : '';
 
   const typeOptions = useMemo<SearchableSelectOption[]>(() => {
     const sourceOptions = entityTypeOptions?.length
       ? entityTypeOptions
-      : DEFAULT_ENTITY_TYPES.map((value) => ({ value, label: formatEntityTypeLabel(value) }));
+      : DEFAULT_ENTITY_TYPES.map((value) => ({ value, label: documentEntityTypeLabel(value, t) }));
 
     const normalizedOptions = sourceOptions
       .map((option) => ({
-        label: typeof option.label === 'string' ? option.label : formatEntityTypeLabel(option.value),
+        label: typeof option.label === 'string' ? option.label : documentEntityTypeLabel(option.value, t),
         value: option.value === 'all_entities' ? noEntityTypeValue : option.value,
       }))
       .filter((option) => option.value === noEntityTypeValue || !allowedSet || allowedSet.has(option.value));
@@ -106,7 +103,7 @@ export default function AssociatedEntityPicker({
     return hasEmptyOption
       ? normalizedOptions
       : [{ value: noEntityTypeValue, label: emptyTypeLabel }, ...normalizedOptions];
-  }, [allowedEntityTypes, allowedSet, emptyTypeLabel, entityTypeOptions, noEntityTypeValue]);
+  }, [allowedEntityTypes, allowedSet, emptyTypeLabel, entityTypeOptions, noEntityTypeValue, t]);
 
   const loadOptions = useCallback(async ({ search, page, limit }: { search: string; page: number; limit: number }) => {
     if (!selectedSearchableEntityType) {
@@ -201,8 +198,8 @@ export default function AssociatedEntityPicker({
               placeholder={contactsLoading
                 ? t('documents.associatedEntityPicker.loadingContacts', 'Loading contacts...')
                 : t('documents.associatedEntityPicker.entityPlaceholder', {
-                    entityType: selectedEntityTypeLabel.toLowerCase(),
-                    defaultValue: `Select ${selectedEntityTypeLabel.toLowerCase()}`,
+                    entityType: selectedEntityTypeNoun,
+                    defaultValue: `Select ${selectedEntityTypeNoun}`,
                   })}
               disabled={disabled || contactsLoading}
               buttonWidth="full"
@@ -220,16 +217,16 @@ export default function AssociatedEntityPicker({
             onChange={handleEntityChange}
             loadOptions={loadOptions}
             placeholder={t('documents.associatedEntityPicker.entityPlaceholder', {
-              entityType: selectedEntityTypeLabel.toLowerCase(),
-              defaultValue: `Select ${selectedEntityTypeLabel.toLowerCase()}`,
+              entityType: selectedEntityTypeNoun,
+              defaultValue: `Select ${selectedEntityTypeNoun}`,
             })}
             searchPlaceholder={t('documents.associatedEntityPicker.entitySearchPlaceholder', {
-              entityType: selectedEntityTypeLabel.toLowerCase(),
-              defaultValue: `Search ${selectedEntityTypeLabel.toLowerCase()}...`,
+              entityType: selectedEntityTypeNoun,
+              defaultValue: `Search ${selectedEntityTypeNoun}...`,
             })}
             emptyMessage={t('documents.associatedEntityPicker.noEntities', {
-              entityType: selectedEntityTypeLabel.toLowerCase(),
-              defaultValue: `No ${selectedEntityTypeLabel.toLowerCase()} found`,
+              entityType: selectedEntityTypeNoun,
+              defaultValue: `No ${selectedEntityTypeNoun} found`,
             })}
             dropdownMode="overlay"
             disabled={disabled}

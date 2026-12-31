@@ -102,7 +102,10 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
           '/msp/assets/new',
           '/msp/assets/maintenance',
           '/msp/assets/custody',
+          '/msp/assets/checkouts',
+          '/msp/assets/licenses',
           '/msp/assets/audits',
+          '/msp/assets/equipment-sheet',
           '/msp/assets/automation',
           '/msp/assets/imports',
           '/msp/assets/integrations',
@@ -110,10 +113,16 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
         ],
       },
       { group: 'seat_tickets', access: 'open', staticPrefixes: ['/msp/tickets'] },
+      // The routed create-ticket dialog every "Add Ticket" opens (intercepted over the current page). Exact: the
+      // prefill travels in the query string. Creating stays authorized by the seat's ticket rules.
+      { group: 'seat_create_ticket', access: 'open', exact: true, staticPrefixes: ['/msp/create-ticket'] },
       { group: 'seat_projects', access: 'open', staticPrefixes: ['/msp/projects'] },
       { group: 'seat_devices', access: 'open', staticPrefixes: ['/msp/assets'] },
       { group: 'seat_documents', access: 'open', staticPrefixes: ['/msp/documents'] },
       { group: 'seat_time', access: 'open', staticPrefixes: ['/msp/time-entry'] },
+      // The full results page behind the header search's "See all results". The search action scopes every result to
+      // what the seat may read, the same way the typeahead does. Exact: the page takes its query in the search string.
+      { group: 'seat_search', access: 'open', exact: true, staticPrefixes: ['/msp/search'] },
       // A technician's own details. Exact: no sub-path of the profile route opens.
       { group: 'seat_self_profile', access: 'open', exact: true, staticPrefixes: ['/msp/profile'] },
     ],
@@ -148,6 +157,7 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
           '/api/v1/tickets', '/api/v1/tickets/stats', '/api/v1/tickets/statuses', '/api/v1/tickets/priorities',
           '/api/v1/tickets/categories',
           '/api/v1/tickets/*', '/api/v1/tickets/*/comments', '/api/v1/tickets/*/checklist', '/api/v1/tickets/*/documents',
+          '/api/v1/tickets/*/conversations', '/api/v1/tickets/*/conversations/*',
           '/api/v1/tickets/*/time-entries', '/api/v1/tickets/*/assets', '/api/v1/tickets/*/bundle',
           '/api/v1/statuses', '/api/v1/priorities', '/api/v1/boards', '/api/v1/asset-statuses',
         ],
@@ -158,6 +168,7 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
         methods: ['POST'],
         paths: [
           '/api/v1/tickets', '/api/v1/tickets/*/comments', '/api/v1/tickets/*/comments/*/reactions',
+          '/api/v1/tickets/*/conversations', '/api/v1/tickets/*/conversations/*/messages',
           '/api/v1/tickets/*/checklist', '/api/v1/tickets/*/documents',
         ],
       },

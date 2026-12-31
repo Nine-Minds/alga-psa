@@ -44,7 +44,12 @@ vi.mock('@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions
   saveTenantOnboardingProgress: vi.fn(),
 }));
 vi.mock('@alga-psa/tenancy/server', () => ({ persistTenantOnboardingProgress: vi.fn() }));
-vi.mock('@alga-psa/types', () => ({ isLicensedUserType: vi.fn() }));
+// Partial mock: onboarding creates its first board through the one board create, which reaches the
+// ticket list-view schema, and that reads real constants out of @alga-psa/types.
+vi.mock('@alga-psa/types', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  isLicensedUserType: vi.fn(),
+}));
 vi.mock('@alga-psa/licensing/server', () => ({ getLicenseUsage: vi.fn() }));
 vi.mock('../../../../users/src/lib/internalUserLicenseGuard', () => ({ countPendingInvitationSeats: vi.fn() }));
 

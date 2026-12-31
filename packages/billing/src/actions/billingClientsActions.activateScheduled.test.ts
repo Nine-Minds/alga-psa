@@ -18,8 +18,10 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('@alga-psa/auth', () => ({
+  // tenant must match the action's tenant and user_type must be an MSP principal, or
+  // assertMspAssignmentActivation refuses the call before it ever reaches activation.
   withAuth: (action: (...args: any[]) => unknown) => (...args: any[]) => action(
-    { user_id: 'billing-user' }, { tenant: 'tenant-test' }, ...args,
+    { user_id: 'billing-user', tenant: 'tenant-test', user_type: 'internal' }, { tenant: 'tenant-test' }, ...args,
   ),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
@@ -29,7 +31,10 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: () => {
       const query: any = {
+        where: () => query,
         andWhere: () => query,
+        // No client_id, so assertClientContractAssignmentInClientScope's lookup short-circuits
+        // before it needs a mocked createClientScopeContext.
         first: async () => ({ is_system_managed_default: false }),
       };
       return query;

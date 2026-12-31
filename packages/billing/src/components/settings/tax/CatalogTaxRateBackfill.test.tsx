@@ -81,6 +81,7 @@ describe('CatalogTaxRateBackfill', () => {
 
     fireEvent.click(previewButton());
     await screen.findByText('Backfill Item');
+    expect(screen.getByText('1 eligible item(s)')).toBeTruthy();
     expect(applyButton().disabled).toBe(false);
 
     actions.preview.mockResolvedValueOnce({ actionError: 'preview failed' });

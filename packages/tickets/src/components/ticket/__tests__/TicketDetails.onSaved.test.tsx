@@ -74,6 +74,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
   useSchedulingCallbacks: () => ({
     launchTimeEntry: vi.fn(),
     launchScheduleEntry: vi.fn(),
@@ -286,10 +287,18 @@ vi.mock('../../../actions/comment-actions/clipboardImageDraftActions', () => ({
 vi.mock('../TicketInfo', () => ({ __esModule: true, default: () => <div data-testid="ticket-info" /> }));
 vi.mock('../TicketProperties', () => ({
   __esModule: true,
-  default: ({ onAddAgent }: { onAddAgent: (userId: string) => Promise<void> }) => (
-    <button type="button" onClick={() => void onAddAgent('agent-1')}>
-      add-agent
-    </button>
+  default: ({ onAddAgent, onChangeContact }: {
+    onAddAgent: (userId: string) => Promise<void>;
+    onChangeContact: (contactId: string | null) => Promise<void>;
+  }) => (
+    <>
+      <button type="button" onClick={() => void onAddAgent('agent-1')}>
+        add-agent
+      </button>
+      <button type="button" onClick={() => void onChangeContact('contact-2')}>
+        change-contact
+      </button>
+    </>
   ),
 }));
 vi.mock('../TicketDocumentsSection', () => ({ __esModule: true, default: () => <div data-testid="ticket-documents" /> }));
@@ -419,18 +428,28 @@ describe('TicketDetails onSaved notifications (activity list refresh)', () => {
     consoleLogSpy.mockClear();
   });
 
+  // The resolution and the close are one write, so the close event can name the comment it was
+  // saved with — that pairing is what carries this resolution's files and images.
   it('fires onSaved after a successful resolve-and-close', async () => {
     const onSaved = renderDetails();
     expect(await resolveAndClose()).toBe(true);
-    expect(updateTicketWithCacheMock).toHaveBeenCalledWith(
+    expect(addTicketCommentWithCacheMock).toHaveBeenCalledWith(
       'ticket-1',
-      { status_id: 'status-closed' },
-      expect.anything(),
+      JSON.stringify(resolutionBlocks),
+      false,
+      true,
+      true,
+      noSuppression,
+      null,
+      undefined,
+      undefined,
+      expect.objectContaining({ statusId: 'status-closed' }),
     );
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
-  it('fires onSaved when the resolution comment saved but close rules blocked the status write', async () => {
+  it('writes nothing when close rules block a resolve-and-close', async () => {
     checkTicketClosureMock.mockResolvedValue({
       wouldClose: true,
       allowed: false,
@@ -438,9 +457,12 @@ describe('TicketDetails onSaved notifications (activity list refresh)', () => {
       canOverride: true,
     });
     const onSaved = renderDetails();
+    // The dialog keeps the typed resolution for the override; nothing is persisted here, so the
+    // ticket is not closed with a resolution nobody was sent.
     expect(await resolveAndClose()).toBe(true);
+    expect(addTicketCommentWithCacheMock).not.toHaveBeenCalled();
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
-    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
   it('does not fire onSaved when the resolution comment itself failed to save', async () => {
@@ -520,6 +542,15 @@ describe('TicketDetails onSaved notifications (activity list refresh)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'add-agent' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(addTicketResourceMock).toHaveBeenCalledWith('ticket-1', 'agent-1', 'support');
+  });
+
+  it.each([
+    [null, 'The contact, assignee and watchers are told about this update'],
+    ['group-1', 'The contact, contact group, assignee and watchers are told about this update'],
+  ])('the contact change prompt names everyone who is told (group: %s)', async (contact_group_id, audience) => {
+    renderDetails({ initialTicket: { ...baseTicket, contact_group_id } });
+    fireEvent.click(await screen.findByRole('button', { name: 'change-contact' }));
+    expect(await screen.findByText(new RegExp(`^${audience}`))).toBeInTheDocument();
   });
 
   it('does not fire onSaved when the agent add fails', async () => {

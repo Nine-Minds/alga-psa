@@ -1,5 +1,5 @@
 import { CoManagedAdmissionError } from '@alga-psa/licensing';
-import { CoManagedSeatArrangementError, CoManagedSeatInvitationError } from '@alga-psa/co-managed';
+import { CoManagedSeatArrangementError, CoManagedSeatEndError, CoManagedSeatInvitationError } from '@alga-psa/co-managed';
 
 /**
  * A refusal the screen can name, returned as data because a thrown error reaches the browser as a
@@ -15,6 +15,6 @@ const isSeatTrialError = (error: unknown): error is Error & { code: string } =>
 /** Maps a known refusal to `{ rejected, errorCode }`; anything else is rethrown. */
 export const refused = (error: unknown): CoManagedRejection => {
   if (error instanceof CoManagedSeatArrangementError || error instanceof CoManagedSeatInvitationError ||
-      error instanceof CoManagedAdmissionError || isSeatTrialError(error)) return { rejected: true, errorCode: error.code };
+      error instanceof CoManagedSeatEndError || error instanceof CoManagedAdmissionError || isSeatTrialError(error)) return { rejected: true, errorCode: error.code };
   throw error;
 };

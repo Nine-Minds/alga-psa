@@ -13,8 +13,8 @@
     "introMessage": "Chat with AI - Ask anything!",
     "loadingChatConversation": "Loading chat conversation",
     "history": {
-      "searchResults": "Search Results",
-      "recentChats": "Recent Chats",
+      "searchResults": "Search results",
+      "recentChats": "Recent chats",
       "loading": "Loading…",
       "searchAriaLabel": "Search chat history",
       "searchPlaceholder": "Search saved chats",
@@ -40,22 +40,20 @@
     "newChatConfirm": {
       "title": "Start a new chat?",
       "message": "Your current chat will be cleared from the sidebar. Saved messages remain in chat history.",
-      "confirmLabel": "Start New Chat",
-      "cancelLabel": "Keep Current Chat"
+      "confirmLabel": "Start new chat",
+      "cancelLabel": "Keep current chat"
     },
     "deleteConfirm": {
       "title": "Delete this chat?",
       "messageWithTitle": "Delete \"{{title}}\" from your AI history? This cannot be undone.",
       "fallbackTitle": "this chat",
-      "confirmLabel": "Delete Chat",
+      "confirmLabel": "Delete chat",
       "cancelLabel": "Cancel"
     },
     "rename": {
       "dialogTitle": "Rename chat",
       "inputLabel": "Chat title",
-      "inputPlaceholder": "Enter chat title",
-      "cancel": "Cancel",
-      "save": "Save"
+      "inputPlaceholder": "Enter chat title"
     }
   },
   "chat": {
@@ -79,7 +77,7 @@
     "plan": "Plan",
     "playbooks": "Playbooks",
     "validation": {
-      "dialogTitle": "Message Required",
+      "dialogTitle": "Message required",
       "ok": "OK",
       "enterMessage": "Please enter a message before sending."
     },
@@ -106,7 +104,12 @@
       "autoApprovalEnabled": "Auto-approval enabled for {{method}} requests.",
       "reviewAndApprove": "Review and approve when you are ready.",
       "completedNoDetails": "The action completed without additional details.",
-      "emDash": "—"
+      "emDash": "—",
+      "bundleTitle_one": "Ran {{count}} read-only call",
+      "bundleTitle_other": "Ran {{count}} read-only calls",
+      "bundleSummary_one": "{{count}} search/API call",
+      "bundleSummary_other": "{{count}} searches/API calls",
+      "bundlePreview": "Alga automatically gathered read-only context. Expand to inspect each call."
     },
     "continuation": {
       "badge": "CONTINUE",
@@ -120,14 +123,14 @@
     }
   },
   "quickAsk": {
-    "title": "Quick Ask",
+    "title": "Quick ask",
     "yoloLabel": "YOLO",
     "yoloAriaLabel": "YOLO mode (auto-approve HTTP actions)",
     "openInSidebar": "Open in sidebar",
     "close": "Close",
     "ask": "Ask",
     "inputPlaceholder": "Ask a quick question…",
-    "inputAriaLabel": "Quick Ask input",
+    "inputAriaLabel": "Quick ask input",
     "followUpNotice": "Ask follow-ups below. This chat will be saved like sidebar chat.",
     "startingSession": "Starting session…",
     "session": "Session: {{chatId}}",
@@ -156,14 +159,31 @@
     "bundleMore": "+{{remaining}} more"
   },
   "mention": {
-    "noResultsFound": "No results found"
+    "noResultsFound": "No results found",
+    "categories": {
+      "ticket": "Tickets",
+      "client": "Clients",
+      "contact": "Contacts",
+      "project": "Projects",
+      "asset": "Assets",
+      "user": "Users"
+    },
+    "searching": "Searching…",
+    "types": {
+      "ticket": "Ticket",
+      "client": "Client",
+      "contact": "Contact",
+      "project": "Project",
+      "asset": "Asset",
+      "user": "User"
+    }
   },
   "aiCredits": {
     "indicatorTooltip": "{{credits}} AI credits remaining",
     "noSubscription": {
       "title": "AI is a paid add-on",
       "body": "Subscribe to the AI add-on to use Alga AI. Your plan includes a monthly credit allotment.",
-      "cta": "View AI Usage settings"
+      "cta": "View AI usage settings"
     },
     "outOfCredits": {
       "title": "Out of AI credits",

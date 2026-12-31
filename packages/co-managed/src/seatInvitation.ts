@@ -3,10 +3,28 @@ import type { Knex } from 'knex';
 import { hashPassword } from '@alga-psa/core/encryption';
 import { tenantDb } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
-import { lockCoManagedSponsorPool, readCoManagedSeatAllocationState, type CountCoManagedSeatCommitments } from '@alga-psa/licensing';
+import { drawCoManagedSeatFromPool, lockCoManagedSponsorPool, readCoManagedSeatAllocationState, type CountCoManagedSeatCommitments } from '@alga-psa/licensing';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject/resolverSubjects';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from './seatAuthority';
-import { admitCoManagedSeatRole } from './seatRole';
+import { admitCoManagedSeatRole, runAsCoManagedSeatLifecycle } from './seatRole';
+import {
+  evaluateCoManagedSeatContactAuthorityGuards,
+  getCoManagedSeatContactAuthorityGuard,
+  listCoManagedSeatContactAuthorityGuards,
+  registerCoManagedSeatContactAuthorityGuard,
+  unregisterCoManagedSeatContactAuthorityGuard,
+  type CoManagedSeatContactAuthorityGuard,
+  type CoManagedSeatInvitationContactAuthorityContext,
+} from './seatInvitationContactAuthority';
+
+export {
+  getCoManagedSeatContactAuthorityGuard,
+  listCoManagedSeatContactAuthorityGuards,
+  registerCoManagedSeatContactAuthorityGuard,
+  unregisterCoManagedSeatContactAuthorityGuard,
+  type CoManagedSeatContactAuthorityGuard,
+  type CoManagedSeatInvitationContactAuthorityContext,
+};
 
 /**
  * Seat invitations: a technician of one of the sponsor's clients, invited as one of that client's
@@ -26,7 +44,8 @@ const TOKEN_DISCOVERY_REASON = 'seat invitation acceptance: the token is the onl
 
 type InvitationCode = 'INVALID_INVITATION' | 'ARRANGEMENT_NOT_FOUND' | 'ARRANGEMENT_ENDED' | 'ENTITLEMENT_LAPSED' |
   'EMAIL_IN_USE' | 'EMAIL_INVITED' | 'SEAT_LIMIT' | 'CONTACT_NOT_FOUND' | 'CONTACT_WRONG_CLIENT' |
-  'CONTACT_INACTIVE' | 'CONTACT_NO_EMAIL' | 'CONTACT_HAS_SEAT' | 'INVALID_ACCEPTANCE' | 'INVITATION_NOT_FOUND' |
+  'CONTACT_INACTIVE' | 'CONTACT_NO_EMAIL' | 'CONTACT_HAS_SEAT' | 'CONTACT_AUTHORITY_ENDED' |
+  'INVALID_ACCEPTANCE' | 'INVITATION_NOT_FOUND' |
   'INVITATION_EXPIRED' | 'INVITATION_REVOKED' | 'ASSIGNMENT_NOT_PENDING';
 
 export class CoManagedSeatInvitationError extends Error {
@@ -38,12 +57,13 @@ export class CoManagedSeatInvitationError extends Error {
       CONTACT_INACTIVE: 'This contact is inactive. Reactivate the contact before inviting them.',
       CONTACT_NO_EMAIL: 'This contact has no email address. Add one to the contact before inviting them.',
       CONTACT_HAS_SEAT: 'This contact already holds a seat or a pending invitation.',
+      CONTACT_AUTHORITY_ENDED: 'This contact no longer holds directory authority for this client.',
       ARRANGEMENT_NOT_FOUND: 'Seat arrangement not found.',
       ARRANGEMENT_ENDED: 'This seat arrangement has ended.',
       ENTITLEMENT_LAPSED: 'Restore the co-managed pool before inviting a technician.',
       EMAIL_IN_USE: 'This email address already belongs to a user account. Use a different address.',
       EMAIL_INVITED: 'This email address already has a pending invitation.',
-      SEAT_LIMIT: 'Every seat in this arrangement is in use. Add seats before inviting another technician.',
+      SEAT_LIMIT: 'Every seat is in use and the pool has none free. Buy more co-managed seats before inviting another technician.',
       INVALID_ACCEPTANCE: 'Provide the invitation link and a password.',
       INVITATION_NOT_FOUND: 'This invitation is not valid.',
       INVITATION_EXPIRED: 'This invitation has expired. Ask for a new one.',
@@ -220,6 +240,18 @@ export async function inviteCoManagedSeatTechnician(
     const { firstName, lastName } = splitContactName(String(contact.full_name ?? ''));
     if (!firstName) throw new CoManagedSeatInvitationError('CONTACT_NOT_FOUND');
 
+    // Pluggable read-only contact-authority admission check (CE default: none registered).
+    // Runs strictly after step (5) acquires contacts FOR SHARE; registered guards MUST use
+    // plain read-only SELECTs (ACCESS SHARE only) so lock ordering is never inverted.
+    const contactHasAuthority = await evaluateCoManagedSeatContactAuthorityGuards(trx, {
+      sponsorTenant: input.sponsorTenant,
+      arrangementId: input.arrangementId,
+      clientId: String(arrangement.client_id),
+      contactId: input.contactId,
+      email,
+    });
+    if (!contactHasAuthority) throw new CoManagedSeatInvitationError('CONTACT_AUTHORITY_ENDED');
+
     // The email may still be promised to another invitation (a legacy seat invitation or workspace setup).
     const invitations = await sponsor.table('user_invitations').whereRaw('lower(trim(email)) = ?', [email])
       .select('invitation_id');
@@ -240,7 +272,12 @@ export async function inviteCoManagedSeatTechnician(
     const allocation = await sponsor.table('co_managed_allocations')
       .where({ allocation_id: arrangement.allocation_id, allocation_kind: 'seat' }).first('seats');
     const committed = await count(liveAssignments(trx, input.sponsorTenant).where('arrangement_id', input.arrangementId));
-    if (committed >= Number(allocation?.seats ?? 0)) throw new CoManagedSeatInvitationError('SEAT_LIMIT');
+    // A full paid allocation takes one more seat from the pool when the pool has one free: the overview's
+    // "available" seats are what an MSP expects to invite with. A trial-funded allocation never grows.
+    if (committed >= Number(allocation?.seats ?? 0) &&
+        (trialBinding || !await drawCoManagedSeatFromPool(trx, input.sponsorTenant, arrangement.allocation_id))) {
+      throw new CoManagedSeatInvitationError('SEAT_LIMIT');
+    }
 
     const assignmentId = randomUUID();
     // No role: the seat role is given at acceptance. Until then the team setup path refuses this
@@ -413,7 +450,7 @@ export async function acceptCoManagedSeatInvitation(
       seat_reader: true,
     });
     // The seat role and no other.
-    await sponsor.table('user_roles').insert({ tenant: sponsorTenant, user_id: userId, role_id: roleId });
+    await runAsCoManagedSeatLifecycle(() => sponsor.table('user_roles').insert({ tenant: sponsorTenant, user_id: userId, role_id: roleId }));
     // The assignment's foreign key requires the resolver membership first, in this transaction.
     await retainBuiltinResolverSubject(trx, { tenant: sponsorTenant, userId }, CO_MANAGED_SEAT_RESOLVER_ID);
     // write-admission: exempt — seat assignment lifecycle state, written by its owning command under the pool and arrangement locks

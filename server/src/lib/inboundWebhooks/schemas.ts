@@ -6,13 +6,14 @@ const slugSchema = z
   .trim()
   .min(1)
   .max(64)
-  .regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, 'Slug must use lowercase letters, numbers, and hyphens')
-  .refine((slug) => !isReservedInboundWebhookIntegrationType(slug), {
-    message: 'Slug is reserved for a bundled integration',
-    params: {
-      messageKey: 'msp/profile:errors.inboundWebhooks.validation.slugReserved',
-    },
-  });
+  .regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, 'Slug must use lowercase letters, numbers, and hyphens');
+
+export const RESERVED_SLUG_ISSUE = {
+  message: 'Slug is reserved for a bundled integration',
+  params: {
+    messageKey: 'msp/profile:errors.inboundWebhooks.validation.slugReserved',
+  },
+} as const;
 
 const hmacAuthConfigSchema = z.object({
   type: z.literal('hmac_sha256'),
@@ -88,7 +89,16 @@ const inboundWebhookUpsertInputBaseSchema = z.object({
   rate_limit_per_minute: z.number().int().positive().max(60_000).default(600),
 });
 
+/**
+ * A reserved slug is refused on create. An existing webhook that already holds a
+ * slug reserved later (for a newly bundled integration) keeps it: the upsert
+ * action refuses the slug on update only when it changes.
+ */
 export const inboundWebhookUpsertInputSchema = inboundWebhookUpsertInputBaseSchema.superRefine((input, ctx) => {
+    if (!input.inbound_webhook_id && isReservedInboundWebhookIntegrationType(input.slug)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['slug'], ...RESERVED_SLUG_ISSUE });
+    }
+
     if (input.auth_type !== input.auth_config.type) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

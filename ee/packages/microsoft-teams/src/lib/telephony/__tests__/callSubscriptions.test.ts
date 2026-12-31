@@ -66,6 +66,7 @@ vi.mock('../../meetings/meetingConfig', () => ({
   resolveTeamsMeetingGraphConfig: vi.fn(async () => hoisted.graphConfig.value),
 }));
 
+import { fetchMicrosoftGraphAppToken } from '../../graphAuth';
 import {
   buildTelephonyClientState,
   extractCallRecordIdFromResource,
@@ -76,6 +77,10 @@ import {
 } from '../callSubscriptions';
 
 const TENANT = 'tenant-1';
+// Microsoft's body for a client-credentials request a Conditional Access policy refused.
+const CONDITIONAL_ACCESS_ERROR = 'Failed to acquire Teams Graph token (400): {"error":"invalid_grant",'
+  + '"error_description":"AADSTS53003: Access has been blocked by Conditional Access policies.","error_codes":[53003],'
+  + '"claims":"{\\"access_token\\":{\\"capolids\\":{\\"essential\\":true,\\"values\\":[\\"3d79d567-88b8-4901-ae54-01418818a0e8\\"]}}}"}';
 const HOUR = 60 * 60 * 1000;
 
 interface TelephonyProviderRow {
@@ -231,6 +236,25 @@ describe('renewTelephonyCallSubscriptions', () => {
     await expect(renewTelephonyCallSubscriptions({ tenantId: TENANT })).rejects.toThrow(/Failed to renew/);
     expect(row.last_error).toMatch(/Failed to renew/);
     expect(row.subscription_id).toBe('graph-subscription-1');
+  });
+
+  it('a refused Graph token is recorded on the provider, in words an admin can act on', async () => {
+    const row = seedProvider({ last_error: 'an older failure' });
+    vi.mocked(fetchMicrosoftGraphAppToken).mockRejectedValueOnce(new Error(CONDITIONAL_ACCESS_ERROR));
+
+    await expect(renewTelephonyCallSubscriptions({ tenantId: TENANT })).rejects.toThrow(/AADSTS53003/);
+    expect(row.last_error).toMatch(/Conditional Access policy in your Microsoft tenant/);
+    expect(row.last_error).toContain('3d79d567-88b8-4901-ae54-01418818a0e8');
+    expect(row.subscription_id).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a token error with no known remedy is recorded verbatim', async () => {
+    const row = seedProvider();
+    vi.mocked(fetchMicrosoftGraphAppToken).mockRejectedValueOnce(new Error('Failed to acquire Teams Graph token (503): unavailable'));
+
+    await expect(renewTelephonyCallSubscriptions({ tenantId: TENANT })).rejects.toThrow(/503/);
+    expect(row.last_error).toBe('Failed to acquire Teams Graph token (503): unavailable');
   });
 
   it('T033: a provider that is not active never subscribes', async () => {

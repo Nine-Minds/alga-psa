@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
+import { useTabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import InteractionTypesSettings from './InteractionTypeSettings';
 import InteractionStatusSettings from './InteractionStatusSettings';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -47,6 +48,7 @@ const InteractionSettings = (): React.JSX.Element => {
       content: <InteractionStatusSettings />
     }
   ];
+  useTabCrumb(tabs.find((tab) => tab.id === activeTab)?.label);
 
   const updateURL = (tabId: string) => {
     // Build new URL with tab and section parameters
@@ -58,26 +60,24 @@ const InteractionSettings = (): React.JSX.Element => {
       currentSearchParams.delete('section');
     }
 
-    // Keep existing tab parameter
-    const newUrl = currentSearchParams.toString()
-      ? `/msp/settings?${currentSearchParams.toString()}`
-      : '/msp/settings?tab=interactions';
+    // Stay on this route's path: server actions post to the current URL.
+    const query = currentSearchParams.toString();
+    const newUrl = query
+      ? `${window.location.pathname}?${query}`
+      : window.location.pathname;
 
     window.history.pushState({}, '', newUrl);
   };
 
   return (
-    <div className="p-6 bg-[rgb(var(--color-app-ground))] min-h-screen">
-      <h2 className="text-xl font-bold mb-4 text-gray-800">{t('interactions.title')}</h2>
-      <CustomTabs
-        tabs={tabs}
-        defaultTab={activeTab}
-        onTabChange={(tabId) => {
-          setActiveTab(tabId);
-          updateURL(tabId);
-        }}
-      />
-    </div>
+    <CustomTabs
+      tabs={tabs}
+      defaultTab={activeTab}
+      onTabChange={(tabId) => {
+        setActiveTab(tabId);
+        updateURL(tabId);
+      }}
+    />
   );
 };
 

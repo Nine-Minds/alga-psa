@@ -218,6 +218,34 @@ describe('NextAuth OAuth mapping-failure redirects', () => {
     expect(userSessionCreateMock).not.toHaveBeenCalled();
   });
 
+  it('keeps client-portal link-mode failures on the client-portal sign-in page with tenant slug instead of /msp/profile', async () => {
+    cookieGetMock.mockImplementation((name: string) => {
+      if (name === LINK_STATE_COOKIE_NAME) {
+        return { value: buildLinkStateCookieValue() };
+      }
+      if (name === CLIENT_PORTAL_RESOLUTION_COOKIE_NAME) {
+        return { value: 'signed-resolution' };
+      }
+      return undefined;
+    });
+    parseClientPortalResolutionMock.mockReturnValue({
+      audience: 'client_portal',
+      provider: 'azure-ad',
+      tenantId: '11111111-2222-3333-4444-555555555555',
+    });
+
+    const result = await invokeSignIn(
+      failureUser('no_matching_user', 'client', 'portal@example.com')
+    );
+
+    expect(result).toBe(
+      '/auth/client-portal/signin?error=AccessDenied&reason=no_matching_user&providerEmail=portal%40example.com&tenant=tenant-slug'
+    );
+    expect(cookieDeleteMock).toHaveBeenCalledWith(LINK_STATE_COOKIE_NAME);
+    expect(cookieDeleteMock).toHaveBeenCalledWith(CLIENT_PORTAL_RESOLUTION_COOKIE_NAME);
+    expect(userSessionCreateMock).not.toHaveBeenCalled();
+  });
+
   it('omits providerEmail when the provider never supplied one', async () => {
     const result = await invokeSignIn(failureUser('missing_email', 'internal'));
 

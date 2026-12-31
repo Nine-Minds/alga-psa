@@ -69,18 +69,18 @@
     "id": "F012",
     "description": "Show the contact picker's Add new affordance only to a user who may create a contact.",
     "prdRefs": ["Design / UI"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F013",
     "description": "In the quick-add contact form, preselect, fix and require the client when the user's client scope resolves to exactly one client, and show the add-new-client affordance only with client:create.",
     "prdRefs": ["Design / UI"],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F014",
     "description": "Add the generic out-of-scope collision message to the locale files and surface it, and the in-scope existing-contact offer, in the quick-add contact form.",
     "prdRefs": ["Design / UI", "Users and flows"],
-    "implemented": false
+    "implemented": true
   }
 ]

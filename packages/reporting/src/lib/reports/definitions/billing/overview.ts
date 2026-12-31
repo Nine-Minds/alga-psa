@@ -5,7 +5,7 @@ import { ReportDefinition } from '../../core/types';
 
 export const billingOverviewReport: ReportDefinition = {
   id: 'billing.overview',
-  name: 'Billing Dashboard Overview',
+  name: 'Billing dashboard overview',
   description: 'Core metrics for the billing dashboard overview tab',
   category: 'billing',
   version: '1.0.0',
@@ -18,7 +18,7 @@ export const billingOverviewReport: ReportDefinition = {
   metrics: [
     {
       id: 'active_plans_count',
-      name: 'Active Contract Lines',
+      name: 'Active contract lines',
       description: 'Count of currently active contract lines',
       type: 'count',
       query: {
@@ -37,7 +37,7 @@ export const billingOverviewReport: ReportDefinition = {
     
     {
       id: 'active_clients_count',
-      name: 'Active Billing Clients',
+      name: 'Active billing clients',
       description: 'Count of clients with active contract lines',
       type: 'count',
       query: {
@@ -84,7 +84,7 @@ export const billingOverviewReport: ReportDefinition = {
     
     {
       id: 'monthly_revenue',
-      name: 'Current Month Revenue',
+      name: 'Current month revenue',
       description: 'Total revenue for the current month',
       type: 'sum',
       query: {
@@ -108,7 +108,7 @@ export const billingOverviewReport: ReportDefinition = {
     
     {
       id: 'active_services_count',
-      name: 'Active Services',
+      name: 'Active services',
       description: 'Count of services in the service catalog',
       type: 'count',
       query: {
@@ -126,7 +126,7 @@ export const billingOverviewReport: ReportDefinition = {
     
     {
       id: 'outstanding_amount',
-      name: 'Outstanding Invoices',
+      name: 'Outstanding invoices',
       description: 'Total amount of unpaid invoices',
       type: 'sum',
       query: {
@@ -148,7 +148,7 @@ export const billingOverviewReport: ReportDefinition = {
 
     {
       id: 'total_credit_balance',
-      name: 'Total Credit Balance',
+      name: 'Total credit balance',
       description: 'Sum of remaining, non-expired client credits',
       type: 'sum',
       query: {
@@ -171,7 +171,7 @@ export const billingOverviewReport: ReportDefinition = {
 
     {
       id: 'pending_time_entries',
-      name: 'Pending Time Entries',
+      name: 'Pending time entries',
       description: 'Count of time entries awaiting approval',
       type: 'count',
       query: {
@@ -190,7 +190,7 @@ export const billingOverviewReport: ReportDefinition = {
     
     {
       id: 'monthly_billable_hours',
-      name: 'Current Month Billable Hours',
+      name: 'Current month billable hours',
       description: 'Total billable hours for the current month',
       type: 'sum',
       query: {

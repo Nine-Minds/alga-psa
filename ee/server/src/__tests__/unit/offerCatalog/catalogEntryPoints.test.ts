@@ -27,7 +27,7 @@ vi.mock('@alga-psa/core/capability/server', () => ({ requireCapabilityForAction:
   if (!mocks.pageServed) throw new Error('NEXT_NOT_FOUND');
 } }));
 vi.mock('@alga-psa/core/capability', () => ({ admits: vi.fn(async () => ({ admitted: true })), serves: async () => ({ served: mocks.pageServed }),
-  forcedValue: () => null, capabilityFeatureFlag: () => 'release-v2-0-feature' }));
+  forcedValue: () => null, capabilityFeatureFlag: () => undefined }));
 vi.mock('@alga-psa/core/features', () => ({ isFeatureFlagEnabled: async () => true }));
 vi.mock('@/lib/productAccess', () => ({ getCurrentTenantProduct: async () => 'psa' }));
 vi.mock('@/components/co-managed/CoManagedOverview', () => ({ default: () => null }));
@@ -42,6 +42,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string; amount?: string }) =>
     options?.defaultValue ?? (options?.amount ? key + ' ' + options.amount : key);
   return {
+    useOptionalI18n: () => undefined,
     useTranslation: () => ({ t }),
     useFormatters: () => ({ formatCurrency: (amount: number, currency: string) =>
       new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount) }),

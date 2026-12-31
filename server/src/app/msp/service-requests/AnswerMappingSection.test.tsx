@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TFunction } from 'i18next';
 import { AnswerMappingSection } from './AnswerMappingSection';
 
 const actions = vi.hoisted(() => ({
   get: vi.fn(),
   removeMany: vi.fn(),
+}));
+
+// S41: the builder and the mapping editor read `asset-checkout`; these specs run with it off (the default).
+const mockAssetCheckoutFlag = vi.hoisted(() => ({ enabled: false }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: mockAssetCheckoutFlag.enabled, loading: false, error: null, resolved: true }),
 }));
 
 vi.mock('./actions', () => ({
@@ -101,5 +107,46 @@ describe('Answer Mapping rule list', () => {
     ));
     await waitFor(() => expect(screen.getByText('No mapping rules yet.')).toBeTruthy());
     expect(screen.queryByText('11 selected')).toBeNull();
+  });
+});
+
+describe('Answer Mapping destination picker (S41, asset-checkout)', () => {
+  const catalog = [
+    { kind: 'account', kindDisplayName: 'Account', fields: [{ fieldKey: 'client_name', displayLabel: 'Account name', dataType: 'string' }] },
+    {
+      kind: 'equipment_checkout',
+      kindDisplayName: 'Check out to requester',
+      fields: [{ fieldKey: 'check_out_to_requester', displayLabel: 'Check out to requester', dataType: 'reference' }],
+    },
+  ];
+
+  afterEach(() => {
+    mockAssetCheckoutFlag.enabled = false;
+  });
+
+  async function openDestinationOptions() {
+    actions.get.mockResolvedValue({ ...editorData([]), targetFieldCatalog: catalog });
+    render(
+      <AnswerMappingSection
+        definitionId="definition-1"
+        questions={[{ key: 'laptop', label: 'Laptop' }]}
+        t={t}
+        formatDate={() => ''}
+      />
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }));
+    fireEvent.click(await waitFor(() => { const el = document.getElementById('service-request-answer-mapping-destination'); if (!el) throw new Error('no select'); return el; }));
+  }
+
+  it('does not offer "Check out to requester" while the flag is off', async () => {
+    await openDestinationOptions();
+    expect((await screen.findAllByText('Account')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Check out to requester')).toBeNull();
+  });
+
+  it('offers it while the flag is on', async () => {
+    mockAssetCheckoutFlag.enabled = true;
+    await openDestinationOptions();
+    expect(await screen.findByText('Check out to requester')).toBeTruthy();
   });
 });

@@ -22,9 +22,25 @@
       "types": "./src/seatArrangement.ts",
       "import": "./src/seatArrangement.ts"
     },
+    "./seatArrangementEnd": {
+      "types": "./src/seatArrangementEnd.ts",
+      "import": "./src/seatArrangementEnd.ts"
+    },
+    "./seatTicketHandoff": {
+      "types": "./src/seatTicketHandoff.ts",
+      "import": "./src/seatTicketHandoff.ts"
+    },
+    "./seatNotifications": {
+      "types": "./src/seatNotifications.ts",
+      "import": "./src/seatNotifications.ts"
+    },
     "./seatInvitation": {
       "types": "./src/seatInvitation.ts",
       "import": "./src/seatInvitation.ts"
+    },
+    "./seatInvitationContactAuthority": {
+      "types": "./src/seatInvitationContactAuthority.ts",
+      "import": "./src/seatInvitationContactAuthority.ts"
     },
     "./seatInvitationRegistration": {
       "types": "./src/seatInvitationRegistration.ts",
@@ -161,6 +177,10 @@
     "./projectFieldMask": {
       "types": "./src/projectFieldMask.ts",
       "import": "./src/projectFieldMask.ts"
+    },
+    "./projectScreenRead": {
+      "types": "./src/projectScreenRead.ts",
+      "import": "./src/projectScreenRead.ts"
     },
     "./projectTaskEditing": {
       "types": "./src/projectTaskEditing.ts",

@@ -1,6 +1,6 @@
 /** Snapshot based indicator state. It never owns or mutates list rows. */
 import type { ITicketListFilters } from '@alga-psa/types';
-import { classifyTicketListChange, type TicketListChange } from './listChangeFilters';
+import { matchesTicketListChange, classifyTicketListChange, type TicketListChange } from './listChangeFilters';
 export type ChangedKind = 'new' | 'updated';
 export interface ChangedEntry { kind: ChangedKind; boardId?: string | null; updatedAt: string; event: TicketListChange }
 /** `ticketIds` is the loaded page snapshot. With pagination, an absent ticket
@@ -114,6 +114,9 @@ export class ChangedSinceLoad {
       else updatedCount += 1;
     }
     return { newCount, updatedCount };
+  }
+  needsQueryReconciliation(event: TicketListChange): boolean {
+    return matchesTicketListChange(event, this.filters, this.currentUserId) === null;
   }
   hasFallback(): boolean { return this.fallback !== null; }
   has(ticketId: string): boolean { return this.entries.has(ticketId) || Boolean(this.fallback?.updatedTicketIds?.includes(ticketId)); }

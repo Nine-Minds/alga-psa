@@ -68,7 +68,7 @@ describe('ComponentPalette in a short palette column', () => {
   it('still adds a searched block from the filtered list', () => {
     const onInsertComponent = renderPalette();
 
-    fireEvent.change(screen.getByPlaceholderText('Search blocks...'), { target: { value: 'Text Block' } });
+    fireEvent.change(screen.getByPlaceholderText('Search blocks...'), { target: { value: 'Text block' } });
 
     const addButton = document.querySelector('[data-automation-id="designer-palette-add-text"]');
     expect(addButton).toBeTruthy();

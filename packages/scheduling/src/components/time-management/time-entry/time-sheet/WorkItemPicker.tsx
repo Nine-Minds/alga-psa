@@ -5,12 +5,14 @@ import { WorkItemList } from './WorkItemList';
 import { Filter, XCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { IWorkItem, IExtendedWorkItem, WorkItemWithStatus, WorkItemType } from '@alga-psa/types';
 import { ITimePeriodView } from '@alga-psa/types';
 import { searchPickerWorkItems, createWorkItem, getWorkItemPickerOptions } from '@alga-psa/scheduling/actions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -307,14 +309,13 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
       <div className="flex-none bg-white pb-4 overflow-visible">
         <div className="flex justify-between items-center mb-4">
           {!offered.canCreateAdHoc ? null : !showAdHocForm ? (
-            <Button
+            <CreateButton
               onClick={() => setShowAdHocForm(true)}
               variant="outline"
               className="text-sm"
               id="create-adhoc-entry-btn"
-            >
-              {t('workItemPicker.actions.createAdHocEntry', { defaultValue: 'Create Ad-hoc Entry' })}
-            </Button>
+              label={t('workItemPicker.actions.createAdHocEntry', { defaultValue: 'Add ad-hoc entry' })}
+            />
           ) : (
             <div className="flex items-center gap-2">
               <div className="flex flex-col gap-2 w-full">
@@ -359,6 +360,17 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                   </div>
                 </div>
               </div>
+              <Button
+                onClick={() => {
+                  setShowAdHocForm(false);
+                  setAdHocTitle('');
+                }}
+                variant="ghost"
+                className="text-sm"
+                id="cancel-adhoc-entry-btn"
+              >
+                {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+              </Button>
               <Button
                 onClick={async () => {
                   if (!adHocTitle.trim()) return;
@@ -405,29 +417,19 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                 disabled={!adHocTitle.trim() || Object.keys(dateErrors).length > 0}
                 id="save-adhoc-entry-btn"
               >
-                {t('common.actions.save', { defaultValue: 'Save Entry' })}
-              </Button>
-              <Button
-                onClick={() => {
-                  setShowAdHocForm(false);
-                  setAdHocTitle('');
-                }}
-                variant="ghost"
-                className="text-sm"
-                id="cancel-adhoc-entry-btn"
-              >
-                {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                {t('common:actions.save')}
               </Button>
             </div>
           )}
         </div>
         <div className="flex items-center gap-4 mb-4">
           <div className="relative flex-1">
-            <Input
+            <SearchInput
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              onClear={() => setSearchTerm('')}
               placeholder={t('workItemPicker.placeholders.search', { defaultValue: 'Search work items...' })}
-              className="pl-8 bg-white border-[rgb(var(--color-border-200))]"
+              className="bg-white border-[rgb(var(--color-border-200))] w-full h-9 text-sm"
             />
             <svg
               className="absolute left-2.5 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[rgb(var(--color-text-400))]"
@@ -552,11 +554,11 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                     loadWorkItems(searchTerm, 1);
                   }}
                   options={[
-                    { value: 'all', label: t('common.types.all', { defaultValue: 'All Types' }) },
+                    { value: 'all', label: t('common.types.all', { defaultValue: 'All types' }) },
                     { value: 'ticket', label: t('common.types.tickets', { defaultValue: 'Tickets' }) },
-                    { value: 'project_task', label: t('common.types.projectTasks', { defaultValue: 'Project Tasks' }) },
+                    { value: 'project_task', label: t('common.types.projectTasks', { defaultValue: 'Project tasks' }) },
                     { value: 'interaction', label: t('common.types.interactions', { defaultValue: 'Interactions' }) },
-                    { value: 'ad_hoc', label: t('common.types.adHocEntries', { defaultValue: 'Ad-hoc Entries' }) }
+                    { value: 'ad_hoc', label: t('common.types.adHocEntries', { defaultValue: 'Ad-hoc entries' }) }
                   ].filter((option) => option.value === 'all' || offered.types.includes(option.value as WorkItemType))}
                 />
               </div>

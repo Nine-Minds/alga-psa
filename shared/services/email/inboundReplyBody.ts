@@ -10,6 +10,7 @@
  * Pure string handling only — no database or BlockNote dependency — so action
  * registries can import it without pulling the inbound processor along.
  */
+import { extractNewTicketBody } from '../../lib/email/forwardedBody';
 import { hasHtmlMediaContent, htmlToVisibleText } from '../../lib/email/replyParser';
 
 /** The text/html pair of an inbound message body. */
@@ -43,6 +44,34 @@ export function replyBodyForComment(
     return { html: parsedEmail.sanitizedHtml, text: parsedEmail.sanitizedText };
   }
   return { html: body?.html, text: body?.text };
+}
+
+/**
+ * Body a NEW ticket's description (and its opening comment) is built from. A forward is
+ * trimmed to the note or the first forwarded message only when `archiveConfirmed` says the raw
+ * MIME will be kept as the `original_email` artifact; every uncertain case returns exactly what
+ * `replyBodyForComment` returns today. Replies to existing tickets must not use this.
+ * Logs the mode and warnings, never the body.
+ */
+export function newTicketBodyForDescription(
+  parsedEmail: any,
+  body: InboundEmailBodyParts | undefined,
+  options: { archiveConfirmed: boolean },
+): InboundEmailBodyParts {
+  const today = replyBodyForComment(parsedEmail, body);
+  const result = extractNewTicketBody({
+    text: body?.text,
+    html: body?.html,
+    archiveConfirmed: options.archiveConfirmed,
+  });
+  if (result.mode === 'C') {
+    if (result.warnings.length) {
+      console.warn('newTicketBodyForDescription: forward extraction fell back', { mode: result.mode, warnings: result.warnings });
+    }
+    return today;
+  }
+  console.info('newTicketBodyForDescription: forwarded body trimmed', { mode: result.mode, warnings: result.warnings });
+  return { text: result.text, html: result.html };
 }
 
 export function hasSubstantiveReplyContent(

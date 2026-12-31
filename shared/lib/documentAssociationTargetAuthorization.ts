@@ -15,8 +15,9 @@ import { canAccessAttachmentTicket } from './ticketCommentAttachments';
 import { authorizeAndRedactDocumentsForAction } from './documentAuthorization';
 import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { applyTicketVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
+import { lockProductForDocuments } from './productDocuments';
 
-type AssociationSearchEntity = 'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'quote';
+type AssociationSearchEntity = 'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'quote' | 'product';
 type AssociationTargetEntity = AssociationSearchEntity | 'invoice' | 'sales_order' | 'user' | 'team' | 'tenant' | 'document';
 type TargetAction = 'read' | 'create' | 'update';
 
@@ -187,6 +188,7 @@ async function ticketScope(query: Knex.QueryBuilder, conn: Knex.Transaction, ten
     applyTicketVisibilityFilter(query, visibility, {
       boardColumn: `${alias}.board_id`,
       contactColumn: `${alias}.contact_name_id`,
+      contactGroupColumn: `${alias}.contact_group_id`,
     });
   } catch {
     // Visibility metadata failures must narrow search to no tickets.
@@ -405,6 +407,20 @@ const adapters: Record<AssociationTargetEntity, AssociationTargetAdapter> = {
       return row?.client_id;
     }),
   },
+  // Catalog products belong to no client: portal users never reach them, as a search result or as a target.
+  product: {
+    permissionResource: 'service',
+    scopeSearch: async (query, _conn, _tenant, user, alias) => {
+      query.where(`${alias}.item_kind`, 'product');
+      if (!isMspPrincipalUserType(user.user_type)) query.whereRaw('1 = 0');
+    },
+    assertTarget: async (conn, tenant, user, id, action) => {
+      if (!isMspPrincipalUserType(user.user_type) || !await hasTargetPermission(user, 'service', action, conn)) return false;
+      if (action !== 'read') return lockProductForDocuments(conn, tenant, id);
+      return Boolean(await dbTable(conn, tenant, 'service_catalog')
+        .where({ service_id: id, item_kind: 'product' }).first('service_id'));
+    },
+  },
   invoice: {
     permissionResource: 'invoice',
     assertTarget: (conn, tenant, user, id, action) => assertOwnedRecord(conn, tenant, user, action, 'invoice', async () => {
@@ -448,6 +464,37 @@ const adapters: Record<AssociationTargetEntity, AssociationTargetAdapter> = {
     },
   },
 };
+
+/** Entity types a document can be associated with from the documents screens (the upload and filter pickers). */
+export const PICKABLE_ASSOCIATION_ENTITY_TYPES: readonly AssociationTargetEntity[] = Object.freeze([
+  'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order', 'product',
+]);
+
+/**
+ * Which of {@link PICKABLE_ASSOCIATION_ENTITY_TYPES} the user may reach at all: `read` to search and filter by
+ * them, `create` to attach a document to one. It is the permission half of the same adapters that authorize the
+ * search and the attachment, so a picker built from it offers no type the action would then refuse (a seat
+ * technician, who holds no billing permission, is never offered a contract or a quote). Record scope is still
+ * applied by the search and the attachment themselves.
+ */
+export async function authorizedAssociationEntityTypes(
+  conn: Knex.Transaction,
+  tenant: string,
+  user: IUser,
+  action: 'read' | 'create',
+): Promise<AssociationTargetEntity[]> {
+  const principal = await resolveAssociationUser(conn, tenant, user);
+  if (!principal) return [];
+  const allowed: AssociationTargetEntity[] = [];
+  for (const entityType of PICKABLE_ASSOCIATION_ENTITY_TYPES) {
+    // The task target checks task permissions for MSP principals (see the `project_task` adapter).
+    const resource = action === 'create' && entityType === 'project_task' && !isClientUserType(principal.user_type)
+      ? 'project_task'
+      : adapters[entityType].permissionResource;
+    if (await hasTargetPermission(principal, resource, action, conn)) allowed.push(entityType);
+  }
+  return allowed;
+}
 
 export async function applyAssociationTargetSearchScope(
   query: Knex.QueryBuilder,

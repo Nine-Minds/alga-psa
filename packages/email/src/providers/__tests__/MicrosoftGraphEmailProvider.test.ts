@@ -495,6 +495,15 @@ describe('MicrosoftGraphEmailProvider', () => {
     },
   );
 
+  it('reports local MIME construction failures as definitely unsent in single-attempt mode', async () => {
+    const provider = new MicrosoftGraphEmailProvider('microsoft-provider-1');
+    await provider.initialize(providerConfig());
+    await expect(provider.sendEmail(message({
+      singleAttempt: true, to: [],
+    }), 'tenant-1')).resolves.toMatchObject({ success: false, metadata: { definitelyNotSent: true } });
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
   it('marks throttling as retryable and rejects oversized simple attachments', async () => {
     const provider = new MicrosoftGraphEmailProvider('microsoft-provider-1');
     await provider.initialize(providerConfig());

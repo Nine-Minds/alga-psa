@@ -10,6 +10,7 @@ export const ticketFormSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   status_id: z.string().guid(),
   assigned_to: z.string().guid().nullable(),
   priority_id: z.string().guid().nullable(), // Required - used for both custom and ITIL priorities
@@ -19,7 +20,8 @@ export const ticketFormSchema = z.object({
   // ITIL-specific fields (for priority calculation)
   itil_impact: z.number().int().min(1).max(5).optional(),
   itil_urgency: z.number().int().min(1).max(5).optional(),
-  itil_priority_level: z.number().int().min(1).max(5).optional(),
+  // D8: `itil_priority_level` is not accepted from a client. It is the level of the ticket's
+  // priority, read from the priority row.
   due_date: z.string().datetime().nullable().optional(),
 });
 
@@ -48,6 +50,7 @@ export const ticketSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   status_id: z.string().guid(),
   category_id: z.string().guid().nullable(),
   subcategory_id: z.string().guid().nullable(),
@@ -92,6 +95,8 @@ export const ticketUpdateSchema = ticketSchema.partial().omit({
   // Server-owned audit columns, stamped by ticketUpdateStamp.
   updated_at: true,
   updated_by: true,
+  // D8: derived from the ticket's priority, never sent by a client.
+  itil_priority_level: true,
 });
 
 export const ticketAttributesQuerySchema = z.object({
@@ -110,6 +115,7 @@ const baseTicketSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   closed_by: z.string().guid().nullable(),
   assigned_to: z.string().guid().nullable(),
   assigned_team_id: z.string().guid().nullable().optional(),

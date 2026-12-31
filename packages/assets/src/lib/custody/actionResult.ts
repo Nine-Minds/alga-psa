@@ -11,14 +11,14 @@ import { isCustodyError, type CustodyErrorCode } from './errors';
 /** What custody server actions return. Refusals are values (Next masks thrown messages in production). */
 export type CustodyActionResult<T> =
   | { success: true; data: T }
-  | { success: false; error: { code: CustodyErrorCode | 'validation'; message: string; messageKey?: string; messageParams?: ActionMessageParams; issues?: Array<{ path: Array<string | number>; message: string }> } };
+  | { success: false; error: { code: CustodyErrorCode | 'validation'; message: string; details?: Record<string, unknown>; messageKey?: string; messageParams?: ActionMessageParams; issues?: Array<{ path: Array<string | number>; message: string }> } };
 
 export async function toCustodyResult<T>(run: () => Promise<T>): Promise<CustodyActionResult<T>> {
   try {
     return { success: true, data: await run() };
   } catch (error) {
     if (isCustodyError(error)) {
-      return { success: false, error: { code: error.code, message: error.message } };
+      return { success: false, error: { code: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) } };
     }
     if (error instanceof ZodError) {
       return {

@@ -23,7 +23,6 @@ export function XeroCsvMappingManager() {
       modules={modules}
       context={context}
       tabStyles={tabStyles}
-      defaultTabId="Clients"
       urlParamKey="mappingTab"
     />
   );

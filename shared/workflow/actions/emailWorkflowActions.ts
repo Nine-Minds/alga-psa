@@ -23,6 +23,7 @@ import {
   parseTicketWatchListAttributes,
   type TicketWatchListRecipientInput,
 } from '../../lib/tickets/watchList';
+import { findValidClientDefaultContactId } from '../../models/clientDefaultContact';
 
 const COMMENT_RESPONSE_SOURCES = {
   USER: 'user',
@@ -413,39 +414,9 @@ export async function findValidClientPrimaryContactId(
 
   const { withAdminTransaction } = await import('@alga-psa/db');
 
-  return withAdminTransaction(async (trx: Knex.Transaction) => {
-    const db = tenantDb(trx, tenant);
-    const clientRow = await db.table('clients')
-      .select('properties')
-      .where({ client_id: clientId })
-      .first();
-
-    if (!clientRow) {
-      return null;
-    }
-
-    const properties = (clientRow as any)?.properties;
-    const primaryContactId =
-      properties && typeof properties === 'object'
-        ? (properties as any).primary_contact_id
-        : undefined;
-
-    if (typeof primaryContactId !== 'string' || !primaryContactId) {
-      return null;
-    }
-
-    const contactRow = await db.table('contacts')
-      .select('contact_name_id')
-      .where({
-        client_id: clientId,
-        contact_name_id: primaryContactId,
-        is_inactive: false,
-      })
-      .first();
-
-    const validatedId = (contactRow as any)?.contact_name_id;
-    return typeof validatedId === 'string' && validatedId ? validatedId : null;
-  });
+  return withAdminTransaction((trx: Knex.Transaction) =>
+    findValidClientDefaultContactId(trx, tenant, clientId)
+  );
 }
 
 const INBOUND_DEFAULTS_SELECT_COLUMNS = [
@@ -1226,6 +1197,11 @@ export async function createTicketFromEmail(
         }
       }
 
+      // R6: an inbound email has nobody to show a field error to, so a priority that does not fit
+      // the board falls back to the board's default rather than dropping the email. The decision
+      // and its trace belong to the create funnel, which records what was configured and what was
+      // used on the ticket's own activity; the defaults row that supplied it is badged in settings
+      // until an admin picks a fitting priority.
       // Use enhanced TicketModel with events and analytics
       const result = await TicketModel.createTicketWithRetry({
         title: ticketData.title,
@@ -1244,17 +1220,23 @@ export async function createTicketFromEmail(
         email_metadata: ticketData.email_metadata,
         attributes: ticketData.attributes ?? undefined,
         ticket_origin: TICKET_ORIGINS.INBOUND_EMAIL,
-      }, tenant, trx, {}, creationEvents, analyticsTracker, userId, 3);
+        // R6, the category half: a defaults row holding a category that is not the board's (or
+        // another ITIL board's copy of a standard one) must not drop the email — the model
+        // translates what it can and drops the rest.
+      }, tenant, trx, { boardFieldPolicy: 'fallback' }, creationEvents, analyticsTracker, userId, 3);
 
       // Shared creation may apply a board user or team lead. Use the persisted
       // assignment while retaining the publisher's transaction/outbox semantics.
       const createdTicket = await tenantDb(trx, tenant).table('tickets')
         .where({ ticket_id: result.ticket_id })
-        .first('assigned_to');
+        .first('assigned_to', 'priority_id');
       if (!createdTicket) {
         throw new Error('Created ticket could not be reloaded after insert.');
       }
       const finalAssignedTo = createdTicket.assigned_to;
+      // F147: the priority the ticket was saved with, which is the board's default whenever the
+      // configured one belonged to the other family.
+      const priorityId = createdTicket.priority_id as string | null;
 
       // Note: Event publishing failure should not prevent ticket creation
       if (finalAssignedTo) {
@@ -1318,7 +1300,9 @@ export async function createTicketFromEmail(
             title: ticketData.title,
             board_id: ticketData.board_id ?? null,
             status_id: ticketData.status_id ?? null,
-            priority_id: ticketData.priority_id ?? null,
+            // The priority the ticket was created with, not the one the defaults row asked for:
+            // this path falls back (R6), so the two differ whenever the board uses the other family.
+            priority_id: priorityId ?? null,
             assigned_to: assignedTo ?? null,
             client_id: ticketData.client_id ?? null,
             ticket_origin: TICKET_ORIGINS.INBOUND_EMAIL,
@@ -1362,15 +1346,25 @@ export async function findEmailProviderMailboxAddress(
   providerId: string,
   tenant: string
 ): Promise<string | null> {
+  return (await findInboundEmailProviderMailbox(providerId, tenant)).address;
+}
+
+export async function findInboundEmailProviderMailbox(
+  providerId: string,
+  tenant: string
+): Promise<{ address: string | null; conversationReplyAcceptedAt: Date | null }> {
   const { withAdminTransaction } = await import('@alga-psa/db');
 
   return withAdminTransaction(async (trx: Knex.Transaction) => {
     const provider = await tenantDb(trx, tenant).table('email_providers')
-      .select('mailbox')
+      .select('mailbox', 'conversation_reply_accepted_at')
       .where({ id: providerId })
-      .first<{ mailbox?: string | null }>();
+      .first<{ mailbox: string | null; conversation_reply_accepted_at: Date | null }>();
 
-    return normalizeEmailAddress(provider?.mailbox ?? undefined);
+    return {
+      address: normalizeEmailAddress(provider?.mailbox ?? undefined),
+      conversationReplyAcceptedAt: provider?.conversation_reply_accepted_at ?? null,
+    };
   });
 }
 
@@ -1484,6 +1478,8 @@ export async function createCommentFromEmail(
     author_id?: string;
     contact_id?: string;
     metadata?: any;
+    /** Store a top-level comment as an internal note. A reply takes its thread's visibility instead. */
+    is_internal?: boolean;
     /**
      * A seat technician's reply: who is writing and the audience the reply is stored with
      * (`resolveInboundReplyAudience`). The comment writer still decides whether they may write it.
@@ -1575,7 +1571,7 @@ export async function createCommentFromEmail(
         ticket_id: commentData.ticket_id,
         content,
         parent_comment_id: commentData.parent_comment_id,
-        is_internal: commentData.audience ? audienceIsInternal(commentData.audience.audience) : false,
+        is_internal: commentData.audience ? audienceIsInternal(commentData.audience.audience) : commentData.is_internal ?? false,
         ...(commentData.audience
           ? { collaboration_audience: commentData.audience.audience, audience_author: commentData.audience.author }
           : {}),
@@ -1635,7 +1631,9 @@ export async function createCommentFromEmail(
         eventType:
           normalizedAuthorType === 'client'
             ? TICKET_ACTIVITY_EVENT.CUSTOMER_REPLIED
-            : TICKET_ACTIVITY_EVENT.COMMENT_ADDED,
+            : result.is_internal
+              ? TICKET_ACTIVITY_EVENT.INTERNAL_NOTE_ADDED
+              : TICKET_ACTIVITY_EVENT.COMMENT_ADDED,
         entityType: TICKET_ACTIVITY_ENTITY.COMMENT,
         entityId: result.comment_id,
         actor: commentData.contact_id
@@ -1885,40 +1883,5 @@ export async function getClientByIdForEmail(
         .first();
 
       return client || null;
-    });
-}
-
-/**
- * Create board from email data
- */
-export async function createBoardFromEmail(
-  boardData: {
-    board_name: string;
-    description?: string;
-    is_default?: boolean;
-  },
-  tenant: string
-): Promise<{ board_id: string; board_name: string }> {
-  const { withAdminTransaction } = await import('@alga-psa/db');
-
-  return await withAdminTransaction(async (trx: Knex.Transaction) => {
-      const boardId = uuidv4();
-
-      await tenantDb(trx, tenant).table('boards')
-        .insert({
-          board_id: boardId,
-          tenant,
-          board_name: boardData.board_name,
-          description: boardData.description || '',
-          is_default: boardData.is_default || false,
-          is_inactive: false,
-          created_at: new Date(),
-          updated_at: new Date()
-        });
-
-      return {
-        board_id: boardId,
-        board_name: boardData.board_name
-      };
     });
 }

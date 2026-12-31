@@ -22,11 +22,16 @@ describe('contract line cadence_owner compatibility wiring', () => {
     expect(actionsSource).toContain('cadence_owner: contractRecurringStorage.cadence_owner,');
     expect(modelSource).toContain('return normalizeLiveRecurringStorage(line);');
     expect(modelSource).toContain("cadence_owner: recurringAuthoringPolicy.cadenceOwner,");
-    expect(clientActionsSource).toContain(
-      "const cadenceOwner = updates.cadence_owner ?? await getExistingCadenceOwner(trx, tenant, identity.contractLineId);",
-    );
-    expect(clientActionsSource).toContain(
-      "updateData.cadence_owner =\n        updates.cadence_owner ?? await getExistingCadenceOwner(trx, tenant, identity.contractLineId);",
-    );
+    // Both client-line update paths resolve the cadence columns from the request
+    // with the stored row as the fallback, then write `cadence_owner` explicitly.
+    // The helper also resolves `billing_frequency` under client cadence, so the
+    // single call replaces the old per-path cadence-owner lookup.
+    const cadenceResolutionCallSites =
+      clientActionsSource.match(/await resolveStoredLineCadenceColumns\(/g) ?? [];
+    expect(cadenceResolutionCallSites).toHaveLength(2);
+    expect(clientActionsSource).toContain('fallbackCadenceOwner: existingLine?.cadence_owner ?? null,');
+    expect(clientActionsSource).toContain('cadence_owner: policy.cadenceOwner,');
+    expect(clientActionsSource).toContain('Object.assign(validUpdates, cadenceColumns);');
+    expect(clientActionsSource).toContain('Object.assign(updateData, cadenceColumns);');
   });
 });

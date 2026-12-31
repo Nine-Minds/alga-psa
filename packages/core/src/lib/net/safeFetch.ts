@@ -22,6 +22,13 @@ export class UnsafeUrlError extends Error {
   }
 }
 
+export class ResponseTooLargeError extends Error {
+  constructor(maxBytes: number) {
+    super(`Response exceeds ${maxBytes} bytes`);
+    this.name = 'ResponseTooLargeError';
+  }
+}
+
 const MAX_REDIRECTS = 3;
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -349,6 +356,8 @@ export interface FetchPublicBytesOptions extends SafeFetchDeps {
   timeoutMs?: number;
   /** Content-type prefixes or exact types; default ['image/']. */
   allowedContentTypes?: string[];
+  /** Accept header; the default transport asks for images. */
+  accept?: string;
   request?: SafeRequestFn;
 }
 
@@ -373,7 +382,10 @@ export async function fetchPublicBytes(
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       // Full policy on every hop, before connecting.
       const { url, address, family } = await assertPublicUrl(current, { lookup: opts.lookup });
-      const res = await request({ url, address, family, signal: controller.signal });
+      const res = await request({
+        url, address, family, signal: controller.signal,
+        ...(opts.accept && { headers: { accept: opts.accept } }),
+      });
 
       if ([301, 302, 303, 307, 308].includes(res.status)) {
         res.destroy?.();
@@ -398,7 +410,7 @@ export async function fetchPublicBytes(
       const declared = Number(headerValue(res.headers['content-length']));
       if (Number.isFinite(declared) && declared > maxBytes) {
         res.destroy?.();
-        throw new Error(`Response exceeds ${maxBytes} bytes`);
+        throw new ResponseTooLargeError(maxBytes);
       }
 
       const chunks: Buffer[] = [];
@@ -407,7 +419,7 @@ export async function fetchPublicBytes(
         total += chunk.byteLength;
         if (total > maxBytes) {
           res.destroy?.();
-          throw new Error(`Response exceeds ${maxBytes} bytes`);
+          throw new ResponseTooLargeError(maxBytes);
         }
         chunks.push(Buffer.from(chunk));
       }

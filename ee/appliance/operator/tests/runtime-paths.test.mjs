@@ -42,7 +42,6 @@ test('environment discovery defers site selection in TUI mode when multiple site
     const siteDir = path.join(home, '.alga-psa-appliance', siteId);
     fs.mkdirSync(siteDir, { recursive: true });
     fs.writeFileSync(path.join(siteDir, 'kubeconfig'), 'fake');
-    fs.writeFileSync(path.join(siteDir, 'talosconfig'), 'fake');
   }
 
   const env = discoverEnvironment({

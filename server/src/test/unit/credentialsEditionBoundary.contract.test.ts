@@ -40,6 +40,7 @@ const ALLOWED_FILES = new Set<string>([
   // Boundary wrappers: thin `@enterprise` dynamic imports resolved to CE stubs in packages/ee.
   'packages/assets/src/components/tabs/AssetCredentialsSection.tsx',
   'packages/clients/src/components/clients/useCredentialsVaultTab.ts',
+  'packages/clients/src/lib/credentialsVaultProbe.ts',
   'packages/clients/src/components/clients/ClientCredentialsTab.tsx',
   'packages/clients/src/components/clients/ClientDetails.tsx',
   'packages/clients/src/components/contacts/ContactCredentialsSection.tsx',

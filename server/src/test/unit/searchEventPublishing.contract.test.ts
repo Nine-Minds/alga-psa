@@ -86,7 +86,7 @@ describe('search index source event publishing contracts', () => {
 
   it('T060 project CRUD and child entity CRUD emit project-family events', () => {
     const projectSource = readRepoFile('packages/projects/src/actions/projectActions.ts');
-    const taskSource = readRepoFile('packages/projects/src/actions/projectTaskActions.ts');
+    const taskSource = readRepoFile('shared/lib/projects/projectTaskEvents.ts');
     const commentSource = readRepoFile('packages/projects/src/lib/taskComments/taskCommentService.ts');
 
     for (const eventType of [
@@ -104,6 +104,7 @@ describe('search index source event publishing contracts', () => {
       'PROJECT_TASK_CREATED',
       'PROJECT_TASK_UPDATED',
       'PROJECT_TASK_DELETED',
+      'PROJECT_TASK_UNASSIGNED',
     ]) {
       expect(taskSource).toContain(`eventType: '${eventType}'`);
     }
@@ -252,8 +253,14 @@ describe('search index source event publishing contracts', () => {
     const timeEntrySource =
       readRepoFile('packages/scheduling/src/actions/timeEntryCrudActions.ts') +
       readRepoFile('server/src/lib/api/services/TimeEntryService.ts');
+    // Board create/update/delete live in the shared lifecycle module that both the web action
+    // and the REST service call (F103/F110), so that is where the events are published.
     const boardSource =
       readRepoFile('packages/tickets/src/actions/board-actions/boardActions.ts') +
+      readRepoFile('packages/tickets/src/services/boardLifecycle.ts') +
+      // BOARD_CREATED is published by the one board create, which lives below the packages that
+      // call it (F111 of ee/plans/2026-11-21-itil-remediation).
+      readRepoFile('shared/lib/tickets/boardCreateCore.ts') +
       readRepoFile('server/src/lib/api/services/BoardService.ts');
     const categorySource =
       readRepoFile('packages/tickets/src/actions/ticketCategoryActions.ts') +

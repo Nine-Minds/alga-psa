@@ -27,6 +27,10 @@ export default defineConfig({
         replacement: path.resolve(__dirname, '../core/src/lib/i18n/countryDateFormat.ts'),
       },
       {
+        find: /^@alga-psa\/core\/csvFile$/,
+        replacement: path.resolve(__dirname, '../core/src/lib/csvFile.ts'),
+      },
+      {
         find: /^@alga-psa\/core\/formatters$/,
         replacement: path.resolve(__dirname, '../core/src/lib/formatters.ts'),
       },

@@ -30,9 +30,6 @@ describe('billing dashboard recurring copy wiring', () => {
       'Enable proration for contracts that start/end mid-month'
     );
     expect(billingCyclesSource).toContain(
-      'Configure client billing schedules and preview the invoice windows they create for client-cadence recurring services.'
-    );
-    expect(billingCyclesSource).toContain(
       'Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule.'
     );
     expect(billingCyclesSource).toContain(

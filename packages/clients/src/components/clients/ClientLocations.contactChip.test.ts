@@ -17,7 +17,7 @@ describe('ClientLocations contact chip', () => {
 
   it('only reads and renders the contacts when the caller asks for them', () => {
     expect(source).toContain('showContacts = true');
-    expect(source).toContain('if (showContacts) {\n        const fetchedContacts = await getClientLocationContacts(clientId);');
+    expect(source).toContain('if (showContacts) {\n        const bundle = await getClientLocationsWithContacts(clientId);');
     expect((source.match(/contacts=\{showContacts \? contactsByLocation/g) ?? []).length).toBe(2);
     // Nothing renders the chip or the MSP link outside that gate.
     expect(source).toContain('href={`/msp/contacts/${contact.contact_name_id}`}');
@@ -28,7 +28,16 @@ describe('ClientLocations contact chip', () => {
     const portal = read('../../../../client-portal/src/components/settings/ClientDetailsSettings.tsx');
     const usages = portal.match(/<ClientLocations[\s\S]*?\/>/g) ?? [];
     expect(usages).toHaveLength(2);
-    for (const usage of usages) expect(usage).toContain('showContacts={false}');
+    for (const usage of usages) {
+      expect(usage).toContain('showContacts={false}');
+      expect(usage).toContain('showEquipment={false}');
+    }
+  });
+
+  it('gates location equipment rendering on showEquipment and the cross-feature seam', () => {
+    expect(source).toContain('showEquipment = true');
+    expect(source).toContain('const renderLocationEquipment = showEquipment ? crossFeature?.renderLocationEquipment : undefined;');
+    expect(source).not.toContain('@alga-psa/assets');
   });
 
   it('asks for MSP client *and* contact read before listing who works where', () => {
