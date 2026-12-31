@@ -15,7 +15,7 @@ export default async function TaskList() {
   const { t } = await getServerTranslation(undefined, 'common');
 
   return (
-    <div>
+    <div className='pb-page-edge'>
       <form className='max-w-3xl w-full grid place-items-center'>
         <div className='text-3xl text-center text-[rgb(var(--color-primary-700))] mb-block'>{t('pages.titles.documentEditor')}</div>
         <TextEditor roomName='tip-tap-test' />

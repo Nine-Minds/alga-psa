@@ -23,6 +23,7 @@ import type { SupportedLocale } from "@alga-psa/core/i18n/config";
 import type { ProductCode } from '@alga-psa/types';
 import { resolveProductRouteBehavior } from '@/lib/productSurfaceRegistry';
 import { ProductRouteBoundary } from '@/components/product/ProductRouteBoundary';
+import SectionPageEdge from './_components/SectionPageEdge';
 import { CoManagedWorkspaceBoundary } from '@/components/co-managed/CoManagedFeatureBoundary';
 import { productUsesWorkspaceOnboarding } from '@/lib/workspaceOnboardingPolicy';
 import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
@@ -326,14 +327,16 @@ export function MspLayoutClient({
                   }}
                 >
                   {productCode === 'co_managed' ? (
-                    <CoManagedCustomerShell><CoManagedWorkspaceNotice notice={workspaceNotice} />{routeBehavior === 'allowed' ? children : <ProductRouteBoundary behavior={routeBehavior} scope="msp" />}</CoManagedCustomerShell>
+                    <CoManagedCustomerShell><CoManagedWorkspaceNotice notice={workspaceNotice} />{routeBehavior === 'allowed' ? children : pathname?.startsWith('/msp/settings')
+                      ? <SectionPageEdge><ProductRouteBoundary behavior={routeBehavior} scope="msp" /></SectionPageEdge>
+                      : <ProductRouteBoundary behavior={routeBehavior} scope="msp" />}</CoManagedCustomerShell>
                   ) : isAlgaDesk ? (
                     routeBehavior === 'allowed' ? (
                       <AlgaDeskMspShell initialSidebarCollapsed={initialSidebarCollapsed} topBanner={licenseBanner}>
                         {children}
                       </AlgaDeskMspShell>
                     ) : (
-                      <ProductRouteBoundary behavior={routeBehavior} scope="msp" />
+                      <SectionPageEdge><ProductRouteBoundary behavior={routeBehavior} scope="msp" /></SectionPageEdge>
                     )
                   ) : (
                     <AIChatContextProvider>

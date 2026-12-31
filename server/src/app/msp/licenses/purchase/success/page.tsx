@@ -52,7 +52,7 @@ export default function LicensePurchaseSuccessPage() {
   }, [isScheduled]);
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl pb-page-edge">
       <SeatTrialReturn afterPurchase />
       <Card className="mt-block">
         <CardContent className="pt-card-y space-y-block">

@@ -63,7 +63,7 @@ export default function CoManagedDeparture({ clientId, relationshipId }: { clien
 
   const date = (value: string) => formatDate(new Date(value), { dateStyle: 'medium' });
   const side = review?.side;
-  return <div id="co-managed-departure" className="space-y-block">
+  return <div id="co-managed-departure" className="space-y-block pb-page-edge">
     {refusal && <Alert variant="destructive"><AlertDescription id="co-managed-departure-message">{refusal}</AlertDescription></Alert>}
     {!review && !refusal && <p role="status">{t('departure.loading', { defaultValue: 'Loading…' })}</p>}
     {done && <Alert><AlertDescription id="co-managed-departure-done">{t('departure.done', { defaultValue: 'The relationship has ended. Shared work history is retained and read-only.' })}</AlertDescription></Alert>}

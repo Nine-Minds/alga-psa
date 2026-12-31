@@ -6,6 +6,7 @@ import { signOut } from 'next-auth/react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { acceptCustomerCoManagedRelationship, declineCustomerCoManagedRelationship,
   getCustomerCoManagedAcceptance } from '@/lib/actions/coManagedAcceptanceActions';
@@ -46,7 +47,7 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
   };
 
   if (state?.state === 'active' || state?.state === 'terminated') return <>{children}</>;
-  return <div className="max-w-3xl">
+  return <PublicPage width="document">
     <Card><CardHeader><CardTitle>{t('coManaged.acceptance.title')}</CardTitle></CardHeader>
       <CardContent className="space-y-field">
         {error && <p role="alert" className="text-destructive">{t('coManaged.acceptance.error')}</p>}
@@ -95,5 +96,5 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
         </div>
       </div>
     </Dialog>
-  </div>;
+  </PublicPage>;
 }

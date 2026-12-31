@@ -96,7 +96,7 @@ function UpgradeContent() {
     catch { if (alive.current) setError('loadError'); }
     finally { if (alive.current) setBusy(false); }
   };
-  return <div className="max-w-3xl space-y-block text-[rgb(var(--color-text-700))]">
+  return <div className="max-w-3xl space-y-block pb-page-edge text-[rgb(var(--color-text-700))]">
     <Card><CardHeader><CardTitle>{t('coManaged.upgrade.title')}</CardTitle>
       <CardDescription>{t('coManaged.upgrade.description')}</CardDescription></CardHeader>
       <CardContent className="space-y-field">

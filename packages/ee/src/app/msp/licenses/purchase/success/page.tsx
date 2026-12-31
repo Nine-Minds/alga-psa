@@ -13,7 +13,7 @@ import { AlertCircle } from 'lucide-react';
 export default function LicensePurchaseSuccessPage() {
   const { t } = useTranslation('msp/licensing');
   return (
-    <div>
+    <div className="pb-page-edge">
       <Card className="p-empty text-center">
         <AlertCircle className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
         <h1 className="text-2xl font-bold mb-title">{t('purchaseForm.title')}</h1>

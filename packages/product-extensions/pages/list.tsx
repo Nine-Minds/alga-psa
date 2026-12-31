@@ -1,21 +1,21 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 
 // Stub page for extensions list - implement in EE
 export default async function ExtensionsListPage() {
   const { t } = await getServerTranslation(undefined, 'msp/extensions');
 
   return (
-    <ListPage>
-      <ListPageHeading
-        title={t('page.title', { defaultValue: 'Extensions' })}
-        subtitle={t('page.description', {
-          defaultValue: 'Extensions management is available in Pro.'
-        })}
-      />
-    </ListPage>
+    <SettingsPageFrame
+      title={t('page.title', { defaultValue: 'Extensions' })}
+      subtitle={t('page.description', {
+        defaultValue: 'Extensions management is available in Pro.'
+      })}
+    >
+      {null}
+    </SettingsPageFrame>
   );
 }
 

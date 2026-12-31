@@ -50,7 +50,7 @@ export default function LicensePurchaseSuccessPage() {
   }, [isScheduled]);
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl pb-page-edge">
       <Card className="mt-block">
         <CardContent className="pt-card-y space-y-block">
           {/* Success Icon and Title */}

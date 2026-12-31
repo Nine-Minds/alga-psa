@@ -24,7 +24,7 @@ export default function CoManagedProviderSetup(): React.JSX.Element {
   const isEnterpriseEdition = process.env.NEXT_PUBLIC_EDITION === 'enterprise';
 
   return (
-    <div className="max-w-5xl space-y-block">
+    <div className="max-w-5xl space-y-block pb-page-edge">
       <Card>
         <CardHeader>
           <div className="flex items-center gap-toolbar">

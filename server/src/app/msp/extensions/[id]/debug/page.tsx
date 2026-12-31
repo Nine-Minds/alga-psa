@@ -356,7 +356,7 @@ export default function ExtensionDebugPage({
   };
 
   return (
-    <div className="flex flex-col gap-field h-full">
+    <div className="flex flex-1 flex-col gap-field">
       <div className="flex flex-col gap-fact">
         <h1 className="text-xl font-semibold text-slate-900">
           {t('debug.title', { defaultValue: 'Extension debug console' })}

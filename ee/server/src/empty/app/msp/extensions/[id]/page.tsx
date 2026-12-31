@@ -1,5 +1,5 @@
 import React from 'react';
-import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 
 export const metadata = {
   title: 'Extensions (EE only)'
@@ -7,14 +7,11 @@ export const metadata = {
 
 export default function Page({ params }: { params: { id: string } }) {
   return (
-    <ListPage>
-      <ListPageHeading
-        title="Extension not available"
-        subtitle="The extensions system is available in Pro and is not included in this Community Edition build."
-      />
-      <div className="space-y-block">
-        <p className="mt-block text-xs text-gray-500">Requested ID: {params.id}</p>
-      </div>
-    </ListPage>
+    <SettingsPageFrame
+      title="Extension not available"
+      subtitle="The extensions system is available in Pro and is not included in this Community Edition build."
+    >
+      <p className="text-xs text-gray-500">Requested ID: {params.id}</p>
+    </SettingsPageFrame>
   );
 }
