@@ -285,7 +285,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
             <span>{money(spendableTotal ?? availableCredits.reduce((sum, credit) => sum + credit.remaining_amount, 0),
               currencyCode || availableCredits[0]?.currency_code)}</span>
           </div>
-          
+
           {invoiceAmount > 0 && (
             <div className="flex justify-between text-sm">
               <span className="font-medium">
@@ -294,7 +294,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
               <span>{money(invoiceAmount, currencyCode)}</span>
             </div>
           )}
-          
+
           <FormField label={t('application.selectCreditToApply', { defaultValue: 'Select credit to apply' })}>
             <DataTable
               id="credit-application-table"
@@ -308,7 +308,7 @@ const CreditApplicationUI: React.FC<CreditApplicationUIProps> = ({
               pageSize={pageSize}
             />
           </FormField>
-          
+
           <FormField
             label={t('application.amountToApply', { defaultValue: 'Amount to apply' })}
             help={creditOrder === 'oldest_first'

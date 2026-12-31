@@ -1025,7 +1025,7 @@ function DocumentStorageCardComponent({
                             className="max-w-full max-h-[70vh] object-contain"
                         />
                     ) : document.mime_type?.startsWith('video/') ? (
-                        <VideoModalComponent 
+                        <VideoModalComponent
                             fileId={document.file_id || ''}
                             documentId={document.document_id}
                             mimeType={document.mime_type || ''}

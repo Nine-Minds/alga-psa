@@ -167,7 +167,7 @@ export default function ClientLoginForm({ callbackUrl, onError, onTwoFactorRequi
     <form 
       onSubmit={onSubmit}
       method="POST"
-      className="space-y-field" 
+      className="space-y-field"
       {...withDataAutomationId({ id: 'client-login-form' })}
     >
       <div className="space-y-label">

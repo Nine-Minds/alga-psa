@@ -2176,7 +2176,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                 id='save-changes-button'
                 type="submit"
                 disabled={authenticationExpired || isGenerating || (!currentInvoiceData && !selectedClient && !selectedSalesOrder)}
-               
+
               >
                 {getButtonText()}
               </Button>

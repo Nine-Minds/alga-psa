@@ -584,7 +584,7 @@ const CssLengthBoxField: React.FC<CssLengthFieldProps> = ({
       </label>
       <NumericInput
         id={`${domId}-${key}`}
-       
+
         maxDecimals={4}
         step={getCssLengthStep(parsed.unit)}
         value={key === 'all' ? parsed.top : parsed[key]}

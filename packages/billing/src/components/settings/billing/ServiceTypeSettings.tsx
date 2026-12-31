@@ -553,8 +553,8 @@ const ServiceTypeSettings: React.FC = () => {
                 {/* Table Body */}
                 <div className="max-h-[300px] overflow-y-auto">
                   {availableReferenceTypes.map((type) => (
-                    <label 
-                      key={type.id} 
+                    <label
+                      key={type.id}
                       className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
                     >
                       <div className="w-8">

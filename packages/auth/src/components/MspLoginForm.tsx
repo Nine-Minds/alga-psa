@@ -180,7 +180,7 @@ export default function MspLoginForm({
   return (
     <>
     <form 
-      className="mt-block space-y-field" 
+      className="mt-block space-y-field"
       onSubmit={handleSubmit}
       method="POST"
       {...withDataAutomationId({ id: 'msp-login-form' })}
