@@ -262,6 +262,26 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
     }),
   );
 
+  const TaxAreaLineId = zOpenApi.string().guid();
+  const UpdateQuoteResult = registry.registerSchema(
+    'UpdateQuoteResultV1',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        tax_area_changes: zOpenApi.object({
+          changed: zOpenApi.array(zOpenApi.object({
+            quote_item_id: TaxAreaLineId,
+            from: zOpenApi.string().nullable(),
+            to: zOpenApi.string().nullable(),
+          })),
+          kept: zOpenApi.array(zOpenApi.object({
+            quote_item_id: TaxAreaLineId,
+            tax_region: zOpenApi.string().nullable(),
+          })),
+        }).optional().describe('Present only when client_id changed on a draft quote. changed: lines whose tax area was one of the old client\'s and was replaced. kept: lines whose own tax area was left as it was. To override either, update the line\'s tax_region; null means automatic. Values the caller may not see are null.'),
+      }).passthrough(),
+    }),
+  );
+
   const MINOR_UNITS = 'Integer in minor units (e.g. cents) of the quote currency.';
 
   const ImportOrderedQuoteBody = registry.registerSchema(
@@ -460,7 +480,7 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'post', path: '/api/v1/quotes', summary: 'Create quote', description: 'Creates quote via ApiQuoteController.create(). Notes and terms are internal_notes and terms_and_conditions; the previously documented notes/terms aliases still map onto them for one release, quote_number is server-assigned and ignored, and any other unknown key is rejected with 400.', family: 'quote' },
     { method: 'post', path: '/api/v1/quotes/import-ordered', summary: 'Import an ordered quote', description: 'Imports one quote the client already ordered in an outside quoting tool via importOrdered(): an accepted quote (nothing is emailed), then, as the options ask, a draft contract, a sales order or materials, and a won opportunity. Idempotent on source.system + source.external_quote_id: a repeat returns the first result with 200 and runs only steps that did not finish. Requires billing:create and billing:update, plus what the chosen options need.', family: 'quote' },
     { method: 'get', path: '/api/v1/quotes/{id}', summary: 'Get quote', description: 'Gets quote UUID via ApiQuoteController.getById().', family: 'quote' },
-    { method: 'put', path: '/api/v1/quotes/{id}', summary: 'Update quote', description: 'Updates quote UUID via ApiQuoteController.update().', family: 'quote' },
+    { method: 'put', path: '/api/v1/quotes/{id}', summary: 'Update quote', description: 'Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It re-resolves the tax areas that belonged to the old client, clears line locations the new client does not own, and reports the outcome in tax_area_changes.', family: 'quote' },
     { method: 'delete', path: '/api/v1/quotes/{id}', summary: 'Delete quote', description: 'Deletes quote UUID via ApiQuoteController.delete().', family: 'quote' },
     { method: 'get', path: '/api/v1/quotes/{id}/activities', summary: 'List quote activities', description: 'Lists quote activity history via listActivities().', family: 'quote' },
     { method: 'post', path: '/api/v1/quotes/{id}/archive', summary: 'Archive quote', description: 'Archives a quote via archive(): allowed from draft, cancelled, rejected and expired; sets status archived plus archived_at and writes a status_changed activity. Any other source status returns 409. This is the Archive alternative offered when DELETE is refused with DEPENDENCIES_EXIST.', family: 'quote' },
@@ -601,6 +621,10 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
       responses[201] = { description: 'Imported.', schema: ImportOrderedQuoteResult };
       responses[404] = { description: 'A named record does not exist or is not visible to the API key.', schema: ApiError };
       responses[409] = { description: 'Conflict: a SKU matches several catalog items, or the opportunity has accepted quotes in another currency.', schema: ApiError };
+    }
+    if (def.path === '/api/v1/quotes/{id}' && def.method === 'put') {
+      responses[200] = { description: 'Quote updated.', schema: UpdateQuoteResult };
+      responses[409] = { description: 'client_id differs from that of a quote that is no longer a draft. Nothing is written.', schema: ApiError };
     }
     if (def.path === '/api/v1/quotes/{id}/archive') {
       responses[409] = {
