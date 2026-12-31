@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   canRun: true,
   settings: null as any,
+  initialDataResult: { firstName: 'Ada', lastName: 'Admin', email: 'ada@example.test' } as Record<string, any>,
   wizardProps: vi.fn(),
 }));
 
@@ -21,7 +22,7 @@ vi.mock('@/context/ProductContext', () => ({ useProduct: () => ({ productCode: '
 vi.mock('@alga-psa/tenancy/actions', () => ({ getTenantSettings: vi.fn(async () => mocks.settings) }));
 vi.mock('@alga-psa/onboarding/actions/onboarding-actions/onboardingActions', () => ({
   getWorkspaceSetupAccess: vi.fn(async () => ({ canRun: mocks.canRun })),
-  getOnboardingInitialData: vi.fn(async () => ({ success: true, data: { firstName: 'Ada', lastName: 'Admin', email: 'ada@example.test' } })),
+  getOnboardingInitialData: vi.fn(async () => ({ success: true, data: mocks.initialDataResult })),
 }));
 vi.mock('@alga-psa/onboarding/components', () => ({
   OnboardingWizard: (props: any) => {
@@ -38,6 +39,7 @@ const member = (email: string) => ({ firstName: 'T', lastName: 'M', email, role:
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.canRun = true;
+  mocks.initialDataResult = { firstName: 'Ada', lastName: 'Admin', email: 'ada@example.test' };
   mocks.settings = { onboarding_completed: false, onboarding_data: { teamMembers: [member('tom@example.test'), member('sue@example.test')] } };
 });
 
@@ -73,5 +75,48 @@ describe('onboarding page', () => {
     render(<OnboardingPage />);
     await screen.findByTestId('wizard');
     expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it('passes saved tenant default currencyCode to OnboardingWizard for a returning user after onboarding_data was cleared', async () => {
+    mocks.settings = { onboarding_completed: true, onboarding_data: null };
+    mocks.initialDataResult = {
+      firstName: 'Ada',
+      lastName: 'Admin',
+      email: 'ada@example.test',
+      tenantName: 'IT Initiative AU',
+      currencyCode: 'AUD',
+    };
+
+    render(<OnboardingPage />);
+    await screen.findByTestId('wizard');
+
+    const props = mocks.wizardProps.mock.calls.at(-1)![0];
+    expect(props.isRevisit).toBe(true);
+    expect(props.initialData.currencyCode).toBe('AUD');
+  });
+
+  it('passes saved tenant default currencyCode to OnboardingWizard for a first-time user when saved progress omits one, and keeps saved progress currencyCode when present', async () => {
+    mocks.initialDataResult = {
+      firstName: 'Ada',
+      lastName: 'Admin',
+      email: 'ada@example.test',
+      currencyCode: 'AUD',
+    };
+    mocks.settings = { onboarding_completed: false, onboarding_data: { tenantName: 'First Time Co' } };
+
+    const { unmount } = render(<OnboardingPage />);
+    await screen.findByTestId('wizard');
+    expect(mocks.wizardProps.mock.calls.at(-1)![0].initialData.currencyCode).toBe('AUD');
+
+    unmount();
+    mocks.wizardProps.mockClear();
+    mocks.settings = {
+      onboarding_completed: false,
+      onboarding_data: { tenantName: 'First Time Co', currencyCode: 'GBP' },
+    };
+
+    render(<OnboardingPage />);
+    await screen.findByTestId('wizard');
+    expect(mocks.wizardProps.mock.calls.at(-1)![0].initialData.currencyCode).toBe('GBP');
   });
 });

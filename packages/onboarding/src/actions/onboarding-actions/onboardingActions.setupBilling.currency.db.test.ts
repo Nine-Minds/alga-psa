@@ -309,6 +309,11 @@ describe('onboarding setupBilling currency propagation (DB-backed)', () => {
 
     expect(result.success).toBe(true);
 
+    const createdService = await db('service_catalog').where({ tenant: tenantId, service_id: result.data.serviceId }).first();
+    const createdPrice = await db('service_prices').where({ tenant: tenantId, service_id: result.data.serviceId }).first();
+    expect(createdService.cost_currency).toBe('AUD');
+    expect(createdPrice.currency_code).toBe('AUD');
+
     const settings = await db('default_billing_settings').where({ tenant: tenantId }).first();
     expect(settings.default_currency_code).toBe('AUD');
 
@@ -323,5 +328,107 @@ describe('onboarding setupBilling currency propagation (DB-backed)', () => {
     // Distinct EUR client preserved on EUR
     expect((await db('clients').where({ tenant: tenantId, client_id: eurClientId }).first()).default_currency_code).toBe('EUR');
     expect((await db('contracts').where({ tenant: tenantId, contract_id: eurDefault.contractId }).first()).currency_code).toBe('EUR');
+  });
+
+  it('keeps AUD tenant default, clients, and default contracts intact and prices new service in AUD when setupBilling is called without an explicit currencyCode', async () => {
+    await db('default_billing_settings').insert({
+      tenant: tenantId,
+      zero_dollar_invoice_handling: 'normal',
+      suppress_zero_dollar_invoices: false,
+      default_currency_code: 'AUD',
+    });
+
+    const mspClientId = uuidv4();
+    const clientId = uuidv4();
+    await db('clients').insert([
+      {
+        tenant: tenantId,
+        client_id: mspClientId,
+        client_name: 'IT Initiative AU',
+        is_inactive: false,
+        default_currency_code: 'AUD',
+        properties: JSON.stringify({ is_system_client: true }),
+        created_at: db.fn.now(),
+        updated_at: db.fn.now(),
+      },
+      {
+        tenant: tenantId,
+        client_id: clientId,
+        client_name: 'Sydney Client',
+        is_inactive: false,
+        default_currency_code: 'AUD',
+        created_at: db.fn.now(),
+        updated_at: db.fn.now(),
+      },
+    ]);
+
+    const mspDefault = await ensureDefaultContractForClient(db, { tenant: tenantId, clientId: mspClientId });
+    const clientDefault = await ensureDefaultContractForClient(db, { tenant: tenantId, clientId });
+
+    const result = await (setupBilling as any)(
+      user,
+      { tenant: tenantId },
+      {
+        serviceTypeId,
+        serviceName: 'Additional AU Service',
+        serviceDescription: 'Added on reopened onboarding wizard',
+        servicePrice: '200',
+        serviceBillingMode: 'hourly',
+      }
+    );
+
+    expect(result.success).toBe(true);
+
+    // Tenant default, clients, and system-managed default contracts remain AUD
+    expect((await db('default_billing_settings').where({ tenant: tenantId }).first()).default_currency_code).toBe('AUD');
+    expect((await db('clients').where({ tenant: tenantId, client_id: mspClientId }).first()).default_currency_code).toBe('AUD');
+    expect((await db('contracts').where({ tenant: tenantId, contract_id: mspDefault.contractId }).first()).currency_code).toBe('AUD');
+    expect((await db('clients').where({ tenant: tenantId, client_id: clientId }).first()).default_currency_code).toBe('AUD');
+    expect((await db('contracts').where({ tenant: tenantId, contract_id: clientDefault.contractId }).first()).currency_code).toBe('AUD');
+
+    // Newly created service and price inherit the saved AUD tenant default
+    const createdService = await db('service_catalog').where({ tenant: tenantId, service_id: result.data.serviceId }).first();
+    const createdPrice = await db('service_prices').where({ tenant: tenantId, service_id: result.data.serviceId }).first();
+    expect(createdService.cost_currency).toBe('AUD');
+    expect(createdPrice.currency_code).toBe('AUD');
+  });
+
+  it('fresh tenant with no default_billing_settings row falls back to USD for new service when currencyCode is omitted without overwriting settings or clients', async () => {
+    const mspClientId = uuidv4();
+    await db('clients').insert({
+      tenant: tenantId,
+      client_id: mspClientId,
+      client_name: 'Fresh MSP',
+      is_inactive: false,
+      default_currency_code: 'USD',
+      properties: JSON.stringify({ is_system_client: true }),
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    const mspDefault = await ensureDefaultContractForClient(db, { tenant: tenantId, clientId: mspClientId });
+
+    const result = await (setupBilling as any)(
+      user,
+      { tenant: tenantId },
+      {
+        serviceTypeId,
+        serviceName: 'Starter Support',
+        serviceDescription: 'First-time default service',
+        servicePrice: '100',
+        serviceBillingMode: 'hourly',
+      }
+    );
+
+    expect(result.success).toBe(true);
+
+    const createdService = await db('service_catalog').where({ tenant: tenantId, service_id: result.data.serviceId }).first();
+    const createdPrice = await db('service_prices').where({ tenant: tenantId, service_id: result.data.serviceId }).first();
+    expect(createdService.cost_currency).toBe('USD');
+    expect(createdPrice.currency_code).toBe('USD');
+
+    // No default_billing_settings row was created/overwritten and clients/contracts remain untouched
+    expect(await db('default_billing_settings').where({ tenant: tenantId }).first()).toBeUndefined();
+    expect((await db('clients').where({ tenant: tenantId, client_id: mspClientId }).first()).default_currency_code).toBe('USD');
+    expect((await db('contracts').where({ tenant: tenantId, contract_id: mspDefault.contractId }).first()).currency_code).toBe('USD');
   });
 });

@@ -79,6 +79,7 @@ export function OnboardingWizard({
     () => new Set(Array.from({ length: restoredStep }, (_, i) => i))
   );
   const [attemptedSteps, setAttemptedSteps] = useState<Set<number>>(new Set());
+  const [hasExplicitCurrencyChoice, setHasExplicitCurrencyChoice] = useState(false);
   const stepPositionSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const currentOriginalStepIndex = activeStepIndexes[currentStep] ?? activeStepIndexes[0] ?? 0;
   const isAlgaDesk = productCode === 'algadesk';
@@ -112,7 +113,6 @@ export function OnboardingWizard({
     servicePrice: '',
     serviceBillingMode: 'hourly',
     contractLineName: 'hourly',
-    currencyCode: 'USD',
 
     // Ticketing
     boardName: '',
@@ -120,8 +120,9 @@ export function OnboardingWizard({
     supportEmail: '',
     categories: [],
     priorities: [],
-    
+
     ...initialData,
+    currencyCode: initialData.currencyCode?.trim() || 'USD',
   });
 
   useEffect(() => {
@@ -151,6 +152,9 @@ export function OnboardingWizard({
       (data.createdTeamMemberEmails?.length ?? 0) > (wizardData.createdTeamMemberEmails?.length ?? 0) ||
       (data.invitedTeamMemberEmails?.length ?? 0) > (wizardData.invitedTeamMemberEmails?.length ?? 0);
     if (listGrew) setErrors((prev) => ({ ...prev, [1]: '' }));
+    if (typeof data.currencyCode === 'string' && data.currencyCode.trim().length > 0) {
+      setHasExplicitCurrencyChoice(true);
+    }
     setWizardData((prev) => ({ ...prev, ...data }));
   };
 
@@ -348,7 +352,7 @@ export function OnboardingWizard({
                 serviceBillingMode: wizardData.serviceBillingMode,
                 contractLineName: wizardData.contractLineName,
                 serviceTypeId: wizardData.serviceTypeId,
-                currencyCode: wizardData.currencyCode,
+                ...(hasExplicitCurrencyChoice ? { currencyCode: wizardData.currencyCode } : {}),
               });
               if (!billingResult.success) {
                 setErrors(prev => ({ ...prev, [stepIndex]: billingResult.error || t('onboardingWizard.errors.setupBilling', {
