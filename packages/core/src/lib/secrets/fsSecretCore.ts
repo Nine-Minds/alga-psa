@@ -350,13 +350,14 @@ export async function ensureWriteBasePath(basePath: string): Promise<string> {
  * Symlinks are followed for reads to stay compatible with Docker/Kubernetes
  * secret mounts. Never logs secret values — only the file path.
  */
-export async function readFileContentSafe(filePath: string): Promise<string | undefined> {
+export async function readFileContentSafe(filePath: string, options?: { strict?: boolean }): Promise<string | undefined> {
   const fs = await getFs();
   try {
     const content = await fs.readFile(filePath, 'utf-8');
     return content.trim();
   } catch (error: unknown) {
     if (isEnoent(error)) return undefined;
+    if (options?.strict) throw error;
     const fsError = error as NodeJS.ErrnoException;
     console.error(`Error reading secret file ${filePath}: ${fsError.message}`);
     return undefined;

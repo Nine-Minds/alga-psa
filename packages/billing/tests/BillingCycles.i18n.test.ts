@@ -23,19 +23,16 @@ function getLeaf(record: Record<string, unknown>, dottedPath: string): unknown {
 }
 
 describe('BillingCycles i18n wiring contract', () => {
-  it('T021: title, tooltip, table headers, filters, and view-action link resolve through msp/invoicing', () => {
+  it('T021: description, table headers, filters, and view-action link resolve through msp/invoicing', () => {
     const source = read('../src/components/billing-dashboard/BillingCycles.tsx');
     const en = readJson<Record<string, unknown>>(
       '../../../server/public/locales/en/msp/invoicing.json',
     );
 
     const keyChecks = [
-      'billingCycles.title',
-      'billingCycles.tooltip',
       'billingCycles.description',
       'billingCycles.searchPlaceholder',
       'billingCycles.dateRange',
-      'billingCycles.search',
       'billingCycles.loading',
       'billingCycles.errors.loadFailed',
       'billingCycles.columns.client',

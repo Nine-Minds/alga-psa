@@ -145,10 +145,14 @@ export class MigrationPlanner {
       issues.push(...priceChecks.issues);
       serviceMatched = priceChecks.servicesMatched;
     }
+    const inspection = await db.table('migration_reports')
+      .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
+    const summary = typeof inspection?.summary === 'string' ? JSON.parse(inspection.summary) : inspection?.summary;
+    if (summary?.protectedFileCount) issues.push({
+      severity: 'warning', code: 'PROTECTED_FILES_HELD_BACK', recordCount: summary.protectedFileCount,
+      message: 'Files from named ticket conversations are held back. Their conversations are not part of the package, so they are not imported.',
+    });
     if (isExternalPsaSource(job.source_system)) {
-      const inspection = await db.table('migration_reports')
-        .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
-      const summary = typeof inspection?.summary === 'string' ? JSON.parse(inspection.summary) : inspection?.summary;
       // Older jobs only stored the inline list.
       const omitted = summary?.attachmentExclusionCount
         ?? summary?.exclusions?.filter((item: { reason: string }) => item.reason === 'attachment_unreadable').length;

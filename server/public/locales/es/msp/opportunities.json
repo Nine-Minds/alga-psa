@@ -72,7 +72,7 @@
       "addDocument": "Adjuntar un documento",
       "confidence": "su confianza",
       "confidenceNote": "La confianza la decide el responsable. La etapa surge de las pruebas. Ambas se muestran una al lado de la otra, nunca combinadas.",
-      "createQuote": "Crear cotización",
+      "createQuote": "Agregar cotización",
       "documents": "Documentos",
       "documentsLoading": "Cargando documentos…",
       "draftFollowUp": "Redactar el seguimiento",
@@ -204,6 +204,7 @@
       "title": "Revisión del embudo de ventas"
     },
     "new": "Nueva oportunidad",
+    "add": "Agregar oportunidad",
     "onePager": {
       "average": "Promedio mensual",
       "billed": "facturado",
@@ -364,8 +365,7 @@
       "won": "Ganado"
     },
     "steps": {
-      "add": "Añadir un paso",
-      "addHere": "Añadir un paso aquí",
+      "add": "Agregar paso",
       "addTitle": "Añadir un paso",
       "applyTemplate_one": "Añadir el {{count}} paso sugerido",
       "applyTemplate_other": "Añadir los {{count}} pasos sugeridos",

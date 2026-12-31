@@ -15,6 +15,7 @@ import '@testing-library/jest-dom';
 const mocks = vi.hoisted(() => ({
   fetchInvoicesPaginated: vi.fn(),
   translate: vi.fn(),
+  getInvoiceAutopayContexts: vi.fn(async (): Promise<Record<string, unknown>> => ({})),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -29,8 +30,9 @@ vi.mock('@alga-psa/billing/actions/invoiceTemplates', () => ({ getInvoiceTemplat
 vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({ unfinalizeInvoice: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/invoiceGeneration', () => ({ downloadInvoicePDF: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({ scheduleInvoiceZipAction: vi.fn() }));
-vi.mock('@alga-psa/billing/actions/paymentActions', () => ({ getInvoiceAutopayContexts: vi.fn(async () => ({})) }));
+vi.mock('@alga-psa/billing/actions/paymentActions', () => ({ getInvoiceAutopayContexts: mocks.getInvoiceAutopayContexts }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: mocks.translate }),
   useFormatters: () => ({ locale: 'en-US', formatCurrency: (value: number) => `$${value}`, formatDate: () => 'today' }),
 }));
@@ -119,6 +121,9 @@ async function renderWith(invoices: Array<Record<string, unknown>>) {
   return screen.findByTestId(`row-${invoices[0].invoice_id}`);
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('FinalizedTab status column', () => {
   beforeEach(() => {
     mocks.translate.mockImplementation((key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key);
@@ -148,6 +153,15 @@ describe('FinalizedTab status column', () => {
     expect(within(screen.getByTestId('row-inv-sent')).getByText('Sent')).toBeInTheDocument();
     expect(within(screen.getByTestId('row-inv-partial')).getByText('Partially applied')).toBeInTheDocument();
     expect(within(screen.getByTestId('row-inv-overdue')).getByText('Overdue')).toBeInTheDocument();
+  });
+
+  it('labels a bank debit in progress without exposing its status code', async () => {
+    mocks.translate.mockImplementation((key: string, options?: { defaultValue?: string; status?: string }) =>
+      (options?.defaultValue ?? key).replace('{{status}}', options?.status ?? ''));
+    mocks.getInvoiceAutopayContexts.mockResolvedValueOnce({ 'inv-1': { status: 'bank_processing', last4: '6789' } });
+    const row = await renderWith([invoice({})]);
+
+    expect(await within(row).findByText('Auto-pay processing')).toBeInTheDocument();
   });
 
   it('offers Record Payment on an unpaid invoice and hides it once paid or cancelled', async () => {

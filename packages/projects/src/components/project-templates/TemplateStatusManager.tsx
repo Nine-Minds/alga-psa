@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Circle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Circle } from 'lucide-react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { IProjectTemplatePhase, IProjectTemplateStatusMapping } from '@alga-psa/types';
 import {
@@ -439,25 +440,22 @@ export function TemplateStatusManager({
                         disabled={isAdding}
                         className="flex-1"
                       />
-                      <Button
+                      <CreateButton
                         id="add-existing-status"
                         onClick={handleAddStatus}
                         disabled={!selectedStatusId || isAdding}
-                      >
-                        {t('settings.statuses.add_existing', 'Add existing')}
-                      </Button>
+                        label={t('settings.statuses.add_existing', 'Add existing')}
+                      />
                     </>
                   ) : (
                     <p className="text-sm text-gray-500 flex-1">{t('templates.statuses.all_in_use')}</p>
                   )}
-                  <Button
+                  <CreateButton
                     id="create-new-status"
                     variant="outline"
                     onClick={() => setShowQuickAddStatus(true)}
-                  >
-                    <Plus className="w-4 h-4 mr-1" />
-                    {t('templates.statuses.create_new')}
-                  </Button>
+                    label={t('templates.statuses.create_new')}
+                  />
                 </div>
               </div>
             )}

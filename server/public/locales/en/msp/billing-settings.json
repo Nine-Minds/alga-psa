@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Default tax rate",
-      "tooltip": "Choose the tax rate inherited by new clients, products, and services.",
-      "description": "Set the tax rate assigned to new clients and catalog items. Existing records are unchanged.",
+      "description": "Choose the tax rate that new clients, products, and services inherit. Existing records are unchanged.",
       "loading": "Loading default tax rate...",
       "empty": "Create an active tax rate before choosing a default.",
       "invalid": "The configured default is no longer active or valid. Choose another rate.",
@@ -239,9 +238,6 @@
         "none": "No tenant default"
       },
       "help": "When unset, new catalog items remain non-taxable and new clients use the oldest active rate when one exists.",
-      "actions": {
-        "save": "Save default"
-      },
       "toast": {
         "saved": "Default tax rate saved."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Tax calculation source",
-      "tooltip": "Choose whether taxes are calculated by AlgaPSA or delegated to your external accounting system",
-      "description": "Configure how tax amounts are calculated for invoices.",
+      "description": "Choose whether taxes on invoices are calculated by AlgaPSA or by your external accounting system.",
       "fields": {
         "defaultMethod": {
           "label": "Default tax calculation method"
@@ -308,10 +303,6 @@
         "warning": "Important: invoices for clients using external tax cannot be finalized until their tax has been imported back from your accounting system. This requires a connected accounting integration (QuickBooks or Xero) and exporting the invoice there first. Without it, these invoices will stay stuck in Draft — switch an individual invoice back to internal tax to finalize it in Alga."
       },
       "loading": "Loading settings...",
-      "actions": {
-        "cancel": "Cancel",
-        "save": "Save settings"
-      },
       "toast": {
         "saved": "Tax source settings saved successfully."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Tax regions and rates",
+      "description": "The places where you charge tax, and the rates that apply in each of them.",
       "loading": "Loading regions...",
       "fields": {
         "code": {
@@ -342,7 +334,7 @@
         "editTitle": "Edit tax region"
       },
       "actions": {
-        "add": "Add tax region",
+        "add": "New tax region",
         "edit": "Edit",
         "activate": "Activate",
         "deactivate": "Deactivate"
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Progressive tax brackets",
-      "tooltip": "Define progressive tax brackets where different rates apply to different portions of the amount. Each bracket applies only to the amount within its range.",
+      "help": "Define progressive tax brackets where different rates apply to different portions of the amount. Each bracket applies only to the amount within its range.",
       "loading": "Loading brackets...",
       "empty": "No tax brackets defined. Add brackets to use progressive taxation.",
       "noLimit": "No limit",
@@ -437,7 +429,7 @@
       "issueOverlap": "Overlap between brackets at {{at}}",
       "preview": {
         "title": "Calculation preview",
-        "amount": "Amount:",
+        "amount": "Amount",
         "taxable": "{{amount}} taxable = {{tax}}",
         "totalTax": "Total tax:",
         "effective": "Effective: {{rate}}%"
@@ -449,16 +441,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Min amount *",
-          "placeholder": "e.g., 0"
+          "label": "Min amount *"
         },
         "maxAmount": {
-          "label": "Max amount (leave empty for no limit)",
-          "placeholder": "e.g., 10000 or empty"
+          "label": "Max amount (leave empty for no limit)"
         },
         "rate": {
-          "label": "Rate (%) *",
-          "placeholder": "e.g., 10"
+          "label": "Rate (%) *"
         }
       },
       "actions": {
@@ -492,7 +481,7 @@
     },
     "components": {
       "title": "Tax components",
-      "tooltip": "Components are applied in sequence order. Compound components calculate tax on the base amount plus previous taxes.",
+      "help": "Components are applied in sequence order. Compound components calculate tax on the base amount plus previous taxes.",
       "loading": "Loading components...",
       "empty": "No tax components defined. Add components to create a composite tax.",
       "preview": {
@@ -512,12 +501,10 @@
           "placeholder": "e.g., Federal tax, State tax"
         },
         "rate": {
-          "label": "Rate (%) *",
-          "placeholder": "e.g., 10"
+          "label": "Rate (%) *"
         },
         "sequence": {
-          "label": "Sequence *",
-          "placeholder": "e.g., 1"
+          "label": "Sequence *"
         },
         "compound": {
           "label": "Compound tax",
@@ -567,7 +554,7 @@
     "holidays": {
       "title": "Tax holidays",
       "titleWithName": "Tax holidays for {{name}}",
-      "tooltip": "Tax holidays are temporary periods where this tax is not applied. Use them for promotions, seasonal exemptions, or government-mandated tax holidays.",
+      "help": "Tax holidays are temporary periods where this tax is not applied. Use them for promotions, seasonal exemptions, or government-mandated tax holidays.",
       "loading": "Loading holidays...",
       "empty": "No tax holidays defined. Add holidays to temporarily exempt this tax during specific periods.",
       "summary": {
@@ -668,7 +655,6 @@
     "loading": "Loading payment settings..."
   },
   "serviceCategories": {
-    "title": "Service categories",
     "description": "Optional groups for your products. Categories drive the Category column and filter on the Products tab, and are separate from Service types, which are required and used in reporting and time entry.",
     "dialog": {
       "addTitle": "Add service category",
@@ -686,12 +672,11 @@
       },
       "displayOrder": {
         "label": "Display order",
-        "placeholder": "Enter display order",
         "help": "Controls the order in which service categories appear in dropdown menus throughout the platform. Lower numbers appear first."
       }
     },
     "actions": {
-      "add": "Add service category",
+      "add": "New service category",
       "importFromStandard": "Import from standard categories",
       "create": "Create",
       "update": "Update"
@@ -733,8 +718,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Custom service types",
-    "description": "Manage your organization's custom service types.",
     "loading": "Loading service types...",
     "dialog": {
       "addTitle": "Add custom service type",
@@ -756,13 +739,12 @@
       },
       "displayOrder": {
         "label": "Display order *",
-        "placeholder": "e.g., 1, 2, 3...",
         "help": "Controls the order in which service types appear in dropdown menus throughout the platform. Lower numbers appear first.",
         "usedOrders": "Used orders: {{orders}}"
       }
     },
     "actions": {
-      "add": "Add custom type",
+      "add": "New service type",
       "importFromStandard": "Import from standard service types",
       "close": "Close"
     },
@@ -812,9 +794,7 @@
     },
     "filters": {
       "allServiceTypes": "All service types",
-      "serviceTypePlaceholder": "Filter by service type...",
       "allBillingMethods": "All billing methods",
-      "billingMethodPlaceholder": "Filter by billing method...",
       "searchPlaceholder": "Search services by name, SKU, or description..."
     },
     "fields": {
@@ -839,8 +819,7 @@
         "primaryRateHelp": "The first currency is the primary rate.",
         "multiCurrencyHelp": "Add prices in multiple currencies. The first currency is the primary rate.",
         "placeholders": {
-          "currency": "Currency",
-          "rate": "0.00"
+          "currency": "Currency"
         },
         "rateType": {
           "monthly": "Monthly",
@@ -864,12 +843,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Inventory count",
-        "placeholder": "Inventory count"
+        "label": "Inventory count"
       },
       "seatLimit": {
-        "label": "Seat limit",
-        "placeholder": "Seat limit"
+        "label": "Seat limit"
       },
       "licenseTerm": {
         "label": "License term",
@@ -879,7 +856,7 @@
     "actions": {
       "edit": "Edit",
       "delete": "Delete",
-      "addCurrency": "+ Add currency",
+      "addCurrency": "Add currency",
       "remove": "Remove",
       "cancel": "Cancel"
     },
@@ -946,11 +923,10 @@
     }
   },
   "products": {
-    "title": "Products",
     "loading": "Loading products",
     "thisProduct": "this product",
     "actions": {
-      "add": "Add product",
+      "add": "New product",
       "search": "Search",
       "edit": "Edit",
       "restore": "Restore",
@@ -993,7 +969,7 @@
       "inactive": "Inactive",
       "allCategories": "All categories",
       "allTypes": "All types",
-      "loading": "Loading..."
+      "status": "Status"
     },
     "table": {
       "product": "Product",
@@ -1030,8 +1006,8 @@
       "title": "Add new service"
     },
     "actions": {
-      "trigger": "Add service",
-      "addCurrency": "+ Add currency",
+      "trigger": "New service",
+      "addCurrency": "Add currency",
       "remove": "Remove",
       "cancel": "Cancel",
       "save": "Save service"
@@ -1057,8 +1033,7 @@
         "label": "Pricing *",
         "help": "Add prices in multiple currencies. The first currency is the primary rate.",
         "placeholders": {
-          "currency": "Currency",
-          "rate": "0.00"
+          "currency": "Currency"
         },
         "rateType": {
           "monthly": "Monthly",
@@ -1085,12 +1060,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Inventory count",
-        "placeholder": "Inventory count"
+        "label": "Inventory count"
       },
       "seatLimit": {
-        "label": "Seat limit",
-        "placeholder": "Seat limit"
+        "label": "Seat limit"
       },
       "licenseTerm": {
         "label": "License term",
@@ -1121,7 +1094,7 @@
       "editTitle": "Edit product"
     },
     "actions": {
-      "addCurrency": "+ Add currency",
+      "addCurrency": "Add currency",
       "remove": "Remove",
       "cancel": "Cancel",
       "create": "Create"
@@ -1154,8 +1127,7 @@
         "label": "Manufacturer"
       },
       "cost": {
-        "label": "Cost",
-        "placeholder": "0.00"
+        "label": "Cost"
       },
       "billingMethod": {
         "label": "Billing method"
@@ -1167,8 +1139,7 @@
           "rate": "Rate"
         },
         "placeholders": {
-          "currency": "Currency",
-          "rate": "0.00"
+          "currency": "Currency"
         }
       },
       "taxRate": {
@@ -1498,8 +1469,7 @@
       },
       "initialValue": {
         "label": "Initial value",
-        "help": "Set the starting number for the sequence. This can only be set once.",
-        "placeholder": "Enter value"
+        "help": "Set the starting number for the sequence. This can only be set once."
       },
       "lastUsedNumber": {
         "label": "Last used number",
@@ -1533,67 +1503,54 @@
   "payment": {
     "import": {
       "title": "Import existing Stripe customers",
-      "description": "Bring over Stripe customers and saved cards from another system. Importing never enrolls a client in auto-pay; you confirm that per row.",
+      "methodDescription": "Bring over Stripe customers and saved payment methods from another system. Confirm auto-pay enrollment for each client who has authorized recurring payments.",
       "open": "Start import",
-      "preview": "Preview",
       "execute": "Import",
       "reset": "Start over",
       "default": "default",
       "done": "Import finished",
-      "attest": "The client has authorized recurring charges to this card",
+      "doneWithFailures": "Import finished with failures. Succeeded: {{succeeded}}. Failed: {{failed}}.",
+      "noneImported": "Import failed. No customers were imported. Failed: {{failed}}.",
+      "methodAttest": "The client has authorized recurring payments with this payment method",
       "alreadyEnrolled": "Already enrolled",
       "scaRisk": "SCA risk: no proof it was saved for off-session use",
-      "cardsImported": "{{count}} card(s) imported",
+      "methodsImported_one": "{{count}} payment method imported",
+      "methodsImported_other": "{{count}} payment methods imported",
+      "bankAccount": "US bank account",
+      "bankUsdOnly": "USD billing is required for default selection and auto-pay.",
       "csv": {
-        "label": "Rows (client, billing profile, Stripe customer id)",
-        "upload": "Upload CSV"
-      },
-      "assisted": {
-        "run": "Match by email, then name",
-        "summary": "{{matched}} proposed, {{ambiguous}} ambiguous (not proposed){{truncated}}",
-        "truncated": "; list truncated",
-        "ambiguousTitle": "Ambiguous matches (not proposed)",
-        "addRow": "Add as row",
-        "matchedBy": "Matched by {{by}}",
-        "by": {
-          "email": "email",
-          "name": "name"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Matches several billing profiles",
-          "multiple-customers": "Matches several Stripe customers"
-        }
+        "label": "Or fill in choices from a file (client, billing profile, Stripe customer id)",
+        "upload": "Upload CSV",
+        "fill": "Fill in from file"
       },
       "errors": {
-        "preview": "Preview failed",
         "noRows": "Add at least one row",
-        "match": "Matching failed",
-        "execute": "Import failed"
+        "execute": "Import failed",
+        "list": "Stripe customers could not be listed",
+        "read": "This customer could not be read from Stripe"
       },
       "table": {
         "customer": "Stripe customer",
-        "plan": "Plan",
-        "cards": "Cards",
-        "enroll": "Enroll in auto-pay",
-        "clientProfile": "Client / billing profile",
-        "include": "Include"
+        "methods": "Saved payment methods",
+        "enroll": "Auto-pay",
+        "importTo": "Import to",
+        "status": "Status"
       },
-      "actions": {
-        "adopt": "Adopt",
-        "already-imported": "Already imported",
-        "conflict": "Conflict",
-        "skip": "Skip"
+      "methodActions": {
+        "import": "will be imported",
+        "already-imported": "already imported",
+        "conflict": "won't import",
+        "skip": "won't import"
       },
-      "cardActions": {
-        "import": "Import",
-        "already-imported": "Already imported",
-        "conflict": "Conflict",
-        "skip": "Skip"
-      },
-      "cardReasons": {
+      "methodReasons": {
         "unsupported-method": "unsupported method",
         "expired-card": "expired card",
-        "card-claimed-elsewhere": "card belongs to another client"
+        "method-claimed-elsewhere": "belongs to another client or billing profile",
+        "bank-not-attached": "bank account is not attached to this Stripe customer",
+        "bank-verification-pending": "verification pending. Ask the client to complete Stripe verification",
+        "bank-verification-unproven": "verification could not be confirmed. Ask the client to verify a bank account",
+        "bank-mandate-unusable": "no usable recurring debit authorization. Ask the client to authorize a bank account",
+        "bank-authorization-update-required": "authorization needs an update. Ask the client to authorize a bank account again"
       },
       "reasons": {
         "invalid-customer-id": "Not a valid Stripe customer id",
@@ -1607,26 +1564,96 @@
         "duplicate-profile-in-input": "The same billing profile appears with more than one Stripe customer",
         "customer-claimed-by-other": "Stripe customer is already mapped to another client or billing profile",
         "customer-metadata-owned-by-other": "Stripe customer metadata names a different tenant, client or billing profile",
-        "profile-mapped-to-other-customer": "This billing profile already uses a different Stripe customer"
+        "profile-mapped-to-other-customer": "This billing profile already uses a different Stripe customer",
+        "client-not-found": "Client not found",
+        "client-inactive": "The client is inactive. Reactivate it or choose another",
+        "duplicate-profile-name-in-input": "The same new billing profile name is used on another row",
+        "client-name-required": "Enter a client name",
+        "client-name-taken": "A client with this name already exists. Link to it or change the name",
+        "client-name-inactive": "An inactive client has this name. Reactivate it or change the name",
+        "profile-name-required": "Enter a billing profile name",
+        "profile-name-taken": "This client already has a billing profile with that name",
+        "invalid-billing-email": "The billing email is not a valid address",
+        "shared-client-email-invalid": "The billing email of the shared client is not valid",
+        "permission-create-client": "You do not have permission to create clients",
+        "permission-create-profile": "You do not have permission to create billing profiles"
       },
       "warnings": {
-        "no-cards": "Customer has no payment methods",
+        "no-payment-methods": "Customer has no payment methods",
         "customer-currency-mismatch": "Stripe customer currency differs from the billing currency",
-        "no-importable-card": "No card can be imported"
+        "no-importable-method": "No payment methods are eligible for import",
+        "no-billing-email": "No billing email found. Payment links will fail until you add one."
       },
       "resultStatus": {
         "imported": "Imported",
         "unchanged": "Nothing to do",
-        "skipped": "Skipped",
-        "conflict": "Conflict",
-        "failed": "Failed"
+        "skipped": "Not imported",
+        "failed": "Failed",
+        "changed": "Not imported: changed since you reviewed it"
       },
       "enrollment": {
         "enrolled": "enrolled in auto-pay",
         "not-eligible": "not eligible for enrollment",
         "already-enrolled": "already enrolled",
         "failed": "enrollment failed"
-      }
+      },
+      "listing": "Listing Stripe customers…",
+      "retry": "Retry",
+      "progress": "Reading {{done}} of {{total}} customers",
+      "truncated": "Only the first {{count}} Stripe customers are listed. To import the others, add them with a file.",
+      "fromFile": "From your file: {{line}}",
+      "alsoOn": "Also on: {{names}}",
+      "fixOn": "Fix it on: {{names}}",
+      "createdClient": "Created client {{name}}",
+      "createdProfile": "Created billing profile {{name}}",
+      "disabled": {
+        "importing": "Importing…",
+        "reading": "Payment methods are still being read from Stripe.",
+        "nothing": "There is nothing to import.",
+        "needsChoice_one": "No row is ready. {{count}} row still needs a choice.",
+        "needsChoice_other": "No row is ready. {{count}} rows still need a choice."
+      },
+      "choice": {
+        "placeholder": "Choose…",
+        "link": "Link to a client",
+        "create": "Create a client",
+        "skip": "Don't import",
+        "keep": "Leave as linked",
+        "update": "Update from Stripe",
+        "defaultProfile": "(default)",
+        "profileTaken": "uses another Stripe customer",
+        "profileChosen": "chosen for {{name}}",
+        "suggested": "Suggested:",
+        "chooseProfile": "Choose a billing profile",
+        "newProfile": "New billing profile…",
+        "profileName": "Billing profile name",
+        "clientName": "Client name",
+        "billingEmail": "Billing email",
+        "sharedEmail": "Billing email of the shared client: {{email}}",
+        "sharedWith": "One new client, shared with {{names}}",
+        "linkExisting": "Link to {{name}}"
+      },
+      "status": {
+        "needsChoice": "Needs a choice",
+        "ready": "Ready",
+        "blocked": "Can't import",
+        "linked": "Already linked",
+        "notImporting": "Not importing",
+        "reading": "Reading from Stripe…",
+        "readFailed": "Can't import",
+        "all": "All"
+      },
+      "candidates": {
+        "multiple-clients": "Matches several clients",
+        "multiple-profiles": "Matches several billing profiles",
+        "multiple-customers": "Several Stripe customers match this billing profile",
+        "profile-taken": "The matching billing profile already uses another Stripe customer",
+        "client-inactive": "The matching client is inactive",
+        "no-profile": "The matching client has no billing profile yet",
+        "none": "No matching client"
+      },
+      "readyCount_one": "{{count}} row will be imported",
+      "readyCount_other": "{{count}} rows will be imported"
     },
     "messages": {
       "loadConfigFailed": "Failed to load payment configuration",
@@ -1673,9 +1700,6 @@
       "paymentLinkExpiration": {
         "label": "Payment link expiration",
         "description": "How long the payment link in invoice emails keeps working (1 hour to 30 days). Each click opens a fresh secure checkout while the invoice is unpaid."
-      },
-      "actions": {
-        "save": "Save settings"
       },
       "autopay": {
         "label": "Allow auto-pay",
@@ -1777,7 +1801,7 @@
     },
     "actions": {
       "setDefault": "Set default",
-      "addRate": "Add rate",
+      "addRate": "New cost rate",
       "addUserRate": "Add user rate",
       "edit": "Edit",
       "delete": "Delete",

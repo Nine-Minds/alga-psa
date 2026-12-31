@@ -4,7 +4,7 @@ import React from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -19,8 +19,9 @@ import type { CoManagedUnitPrice } from './useCoManagedUnitPrice';
 export default function CoManagedPoolQuantity({ idPrefix = 'co-managed', purchased, quantity, onQuantityChange, min, max, busy, price, onReview }: {
   idPrefix?: string;
   purchased: number;
-  quantity: number;
-  onQuantityChange: (quantity: number) => void;
+  /** Undefined while the field is empty. */
+  quantity: number | undefined;
+  onQuantityChange: (quantity: number | undefined) => void;
   /** Smallest total the pool may hold (1 for a first purchase, otherwise the allocated seats). */
   min: number;
   max: number;
@@ -35,14 +36,15 @@ export default function CoManagedPoolQuantity({ idPrefix = 'co-managed', purchas
   const money = (minor: number) => price
     ? formatCurrency(minor / 10 ** currencyFractionDigits(price.currency), price.currency) : null;
   const owned = purchased > 0;
-  const whole = Number.isInteger(quantity);
-  const valid = whole && quantity >= min && quantity <= max;
+  const entered = quantity !== undefined;
+  const valid = entered && quantity >= min && quantity <= max;
   // A typed total under the allocated seats is refused here, with the reason, as the server refuses it.
-  const belowAllocated = owned && whole && quantity < min;
-  const delta = whole ? quantity - purchased : 0;
-  const total = price && whole && quantity >= 0 ? money(price.unitAmount * quantity) : null;
+  // The field does not raise it to `min` itself: that would hide the reason.
+  const belowAllocated = owned && entered && quantity < min;
+  const delta = entered ? quantity - purchased : 0;
+  const total = price && entered ? money(price.unitAmount * quantity) : null;
   const difference = price && delta !== 0 ? `${delta > 0 ? '+' : ''}${money(price.unitAmount * delta)}` : null;
-  const step = (by: number) => onQuantityChange(Math.min(max, Math.max(min, (whole ? quantity : purchased) + by)));
+  const step = (by: number) => onQuantityChange(Math.min(max, Math.max(min, (quantity ?? purchased) + by)));
   const inputId = `${idPrefix}-seat-quantity`;
   const label = owned ? t('coManaged.quantity') : t('coManaged.howMany');
 
@@ -52,11 +54,11 @@ export default function CoManagedPoolQuantity({ idPrefix = 'co-managed', purchas
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="inline-flex items-center gap-1">
           <Button id={`${idPrefix}-seat-decrease`} type="button" variant="outline" size="sm" aria-label={t('coManaged.decreaseSeats')}
-            disabled={busy || (whole && quantity <= min)} onClick={() => step(-1)}><Minus className="h-4 w-4" aria-hidden="true" /></Button>
-          <Input id={inputId} type="number" min={min} max={max} step={1} className="w-20 text-center" containerClassName="mb-0"
-            value={whole ? quantity : ''} disabled={busy} onChange={(event) => onQuantityChange(Number(event.target.value))} />
+            disabled={busy || (entered && quantity <= min)} onClick={() => step(-1)}><Minus className="h-4 w-4" aria-hidden="true" /></Button>
+          <NumericInput id={inputId} maxDecimals={0} min={owned ? 0 : min} max={max} className="w-20 text-center" containerClassName="mb-0"
+            value={quantity} disabled={busy} onChange={onQuantityChange} />
           <Button id={`${idPrefix}-seat-increase`} type="button" variant="outline" size="sm" aria-label={t('coManaged.increaseSeats')}
-            disabled={busy || (whole && quantity >= max)} onClick={() => step(1)}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
+            disabled={busy || (entered && quantity >= max)} onClick={() => step(1)}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
         </div>
         {owned ? (
           valid && delta !== 0 && <div id={`${idPrefix}-seat-change`} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[rgb(var(--color-text-700))]">

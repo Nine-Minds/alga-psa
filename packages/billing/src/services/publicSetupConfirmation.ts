@@ -4,7 +4,7 @@ export async function verifyAndCompletePublicSetup(
   expectedTenantId: string,
   sessionId: string,
   inspect: (tenantId: string, sessionId: string) => Promise<SetupInspection | null>,
-  complete: (tenantId: string, sessionId: string) => Promise<{ paymentMethodId: string } | null>,
+  complete: (tenantId: string, sessionId: string) => Promise<{ paymentMethodId: string | null } | null>,
   expectedClientId?: string,
   expectedBillingProfileId?: string,
 ): Promise<boolean> {

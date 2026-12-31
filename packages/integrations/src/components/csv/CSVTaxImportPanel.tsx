@@ -93,6 +93,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
     setError(null);
 
     try {
+      // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
       const csvContent = decodeCsvBytes(await file.arrayBuffer()).text;
 
       const response = await fetch('/api/accounting/csv/import/tax', {
@@ -139,6 +140,7 @@ export function CSVTaxImportPanel({ onImportComplete }: CSVTaxImportPanelProps) 
     setError(null);
 
     try {
+      // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
       const csvContent = decodeCsvBytes(await file.arrayBuffer()).text;
 
       const response = await fetch('/api/accounting/csv/import/tax', {

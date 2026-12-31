@@ -127,8 +127,7 @@
         "placeholder": "smtp.exemplo.com"
       },
       "port": {
-        "label": "Porta",
-        "placeholder": "587"
+        "label": "Porta"
       },
       "username": {
         "label": "Nome de usuário",
@@ -321,7 +320,7 @@
       "description": "Configurar valores padrão para tickets criados a partir do processamento de email"
     },
     "actions": {
-      "addDefaults": "Adicionar padrões"
+      "addDefaults": "Novos padrões"
     },
     "form": {
       "editTitle": "Editar padrões de ticket",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Como funciona",
+      "description": "Quando estes padrões se aplicam a um ticket.",
       "items": {
         "providerReference": "• Cada provedor de e-mail pode fazer referência a uma configuração padrão de ticket",
         "requiredValues": "• Quando um email cria um ticket, esses padrões fornecem valores de campo obrigatórios",
@@ -702,10 +702,8 @@
       "startDate": "Data de início",
       "endDate": "Data de término",
       "status": "Status",
-      "recipient": "Destinatário",
-      "recipientPlaceholder": "Pesquisar e-mail…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Pesquisar por destinatário…",
+      "ticket": "Número do ticket",
       "statusOptions": {
         "all": "Todos",
         "sent": "Enviado",

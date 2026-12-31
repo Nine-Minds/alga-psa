@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -119,17 +119,17 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
                     </div>
                   </div>
                   {!isSingletonLine(line) && (
-                    <Input
+                    <NumericInput
                       id={`staging-pack-qty-${line.staging_line_id}`}
-                      type="number"
+                      maxDecimals={0}
                       className="w-20"
                       min={1}
                       max={max}
                       disabled={!checked}
                       value={picked[line.staging_line_id] || max}
-                      onChange={(event) => {
-                        const value = Math.min(max, Math.max(0, Math.floor(Number(event.target.value) || 0)));
-                        setPicked((prev) => ({ ...prev, [line.staging_line_id]: value }));
+                      onChange={(value) => {
+                        // 0 stands for "not packed"; only the checkbox says that.
+                        if (value) setPicked((prev) => ({ ...prev, [line.staging_line_id]: value }));
                       }}
                       aria-label={st('quantityFor', 'Quantity of {{item}}', { item: stagingLineTitle(line) })}
                     />

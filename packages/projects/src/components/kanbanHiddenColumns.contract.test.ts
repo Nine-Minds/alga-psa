@@ -52,8 +52,8 @@ describe('per-user hidden kanban columns contracts', () => {
   });
 
   it('offers column visibility controls and a recovery state when all columns are hidden', () => {
-    expect(projectDetailSource).toContain('id="kanban-column-visibility-toggle"');
-    expect(projectDetailSource).toContain('id="kanban-show-all-columns"');
+    // The panel of the view button has the checkboxes: ProjectViewMenu.test.tsx.
+    expect(projectDetailSource).toContain('onToggleStatus: toggleKanbanStatusHidden,');
     expect(projectDetailSource).toContain(
       'displayedKanbanStatuses.length === 0 && hiddenVisibleStatusCount > 0 ?'
     );
@@ -73,10 +73,6 @@ describe('per-user hidden kanban columns contracts', () => {
 
   it('en locale defines every key the feature uses', () => {
     const keys = [
-      'showHideColumns',
-      'columns',
-      'showAll',
-      'noColumns',
       'allColumnsHidden',
       'allColumnsHiddenHint',
       'showAllColumns',

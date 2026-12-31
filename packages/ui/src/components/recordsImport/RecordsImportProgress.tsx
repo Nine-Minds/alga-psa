@@ -120,13 +120,15 @@ function Results({ idPrefix, status, name, detail }: {
     {
       title: t('recordsImport.table.row', { defaultValue: 'Row' }),
       dataIndex: 'rowNumber',
-      width: '8%',
+      kind: 'number',
+      keep: 4,
       sortable: false,
     },
     {
       title: t('recordsImport.table.status', { defaultValue: 'Status' }),
       dataIndex: 'outcome',
-      width: '10%',
+      kind: 'status',
+      keep: 1,
       sortable: false,
       render: (outcome: RecordsImportRowView['outcome']) => {
         const saved = outcome === 'created' || outcome === 'updated';
@@ -145,19 +147,24 @@ function Results({ idPrefix, status, name, detail }: {
     {
       title: name.label,
       dataIndex: 'name',
+      kind: 'name',
+      keep: 'always',
       sortable: false,
       render: (value: string | null, row: RecordsImportRowView) => text(value, row, name.field),
     },
     ...(detail ? [{
       title: detail.label,
       dataIndex: 'detail',
+      kind: 'text',
+      keep: 3,
       sortable: false,
       render: (value: string | null, row: RecordsImportRowView) => text(value, row, detail.field),
     } as ColumnDefinition<RecordsImportRowView>] : []),
     {
       title: t('recordsImport.table.message', { defaultValue: 'Message' }),
       dataIndex: 'message',
-      width: '45%',
+      kind: 'longText',
+      keep: 2,
       sortable: false,
       render: (value: string, row: RecordsImportRowView) => (
         <div className="whitespace-normal break-words text-sm min-w-0">

@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -19,6 +21,7 @@ import { mapWorkflowServerError } from './workflowServerErrors';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import toast from 'react-hot-toast';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import {
   getWorkflowSchemaAction,
   getLatestWorkflowRunAction,
@@ -1605,7 +1608,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                     <div className="text-xs font-medium text-gray-700">
                       {t('runDialog.form.mapEntriesTitle', { defaultValue: 'Map entries' })}
                     </div>
-                    <Button
+                    <CreateButton
                       id={`run-form-object-add-${fieldPath || 'root'}`}
                       variant="outline"
                       size="sm"
@@ -1631,9 +1634,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                           return setValueAtPath(prev, path, nextObject);
                         });
                       }}
-                    >
-                      {t('runDialog.actions.addField', { defaultValue: 'Add field' })}
-                    </Button>
+                      label={t('runDialog.actions.addField', { defaultValue: 'Add field' })}
+                    />
                   </div>
                   <div className="text-[11px] text-gray-500">
                     {t('runDialog.form.mapEntriesDescription', {
@@ -1701,7 +1703,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               </Button>
             </div>
           ))}
-          <Button
+          <CreateButton
             id={`run-form-array-add-${fieldPath || 'root'}`}
             variant="outline"
             size="sm"
@@ -1709,9 +1711,8 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
               updateFormValue((prev) => setValueAtPath(prev, path, next));
             }}
-          >
-            {t('runDialog.actions.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            label={t('runDialog.actions.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     }
@@ -1869,19 +1870,26 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       <div className="space-y-1">
         {commonHeader}
         <div className="flex items-center gap-2">
-          <Input
-            id={`run-form-${fieldPath}`}
-            type={isNumeric ? 'number' : 'text'}
-            value={value == null ? '' : String(value)}
-            placeholder={isSyntheticId
-              ? t('runDialog.payload.uuidPlaceholder', { defaultValue: 'An id (UUID), e.g. 3f2c1a5e-0b7d-4c1e-9a2f-6d8e4b1c7a90' })
-              : undefined}
-            onChange={(event) => {
-              const raw = event.target.value;
-              const parsed = raw === '' ? null : (isNumeric ? Number(raw) : raw);
-              updateFormValue((prev) => setValueAtPath(prev, path, parsed));
-            }}
-          />
+          {isNumeric ? (
+            <NumericInput
+              id={`run-form-${fieldPath}`}
+              maxDecimals={type === 'integer' || concreteType === 'integer' ? 0 : 20}
+              value={value == null ? undefined : Number(value)}
+              onChange={(next) => updateFormValue((prev) => setValueAtPath(prev, path, next ?? null))}
+            />
+          ) : (
+            <Input
+              id={`run-form-${fieldPath}`}
+              value={value == null ? '' : String(value)}
+              placeholder={isSyntheticId
+                ? t('runDialog.payload.uuidPlaceholder', { defaultValue: 'An id (UUID), e.g. 3f2c1a5e-0b7d-4c1e-9a2f-6d8e4b1c7a90' })
+                : undefined}
+              onChange={(event) => {
+                const next = event.target.value === '' ? null : event.target.value;
+                updateFormValue((prev) => setValueAtPath(prev, path, next));
+              }}
+            />
+          )}
           {isSyntheticId && (
             <Button
               id={`run-form-generate-id-${fieldPath}`}
@@ -1929,10 +1937,6 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     () => (activeSchema ? [] : SAMPLE_TEMPLATES.filter((template) => !eventTemplateIds.includes(template.id))),
     [activeSchema, eventTemplateIds]
   );
-  const segmentedButtonClass = (active: boolean) =>
-    active
-      ? 'border-[rgb(var(--color-primary-600))] bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))]'
-      : 'border-[rgb(var(--color-border-300))] bg-white text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]';
   const utilityButtonClass =
     'border-[rgb(var(--color-border-300))] bg-white text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-100))]';
 
@@ -2323,26 +2327,22 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              id="run-dialog-mode-json"
-              variant={mode === 'json' ? 'default' : 'outline'}
-              size="sm"
-              className={segmentedButtonClass(mode === 'json')}
-              onClick={() => setMode('json')}
-            >
-              {t('runDialog.actions.jsonEditor', { defaultValue: 'JSON editor' })}
-            </Button>
-            <Button
-              id="run-dialog-mode-form"
-              variant={mode === 'form' ? 'default' : 'outline'}
-              size="sm"
-              className={segmentedButtonClass(mode === 'form')}
-              onClick={() => setMode('form')}
-            >
-              {t('runDialog.actions.formBuilder', { defaultValue: 'Form builder' })}
-            </Button>
-          </div>
+          <ViewSwitcher<'json' | 'form'>
+            currentView={mode}
+            onChange={setMode}
+            options={[
+              {
+                value: 'json',
+                label: t('runDialog.actions.jsonEditor', { defaultValue: 'JSON editor' }),
+                id: 'run-dialog-mode-json',
+              },
+              {
+                value: 'form',
+                label: t('runDialog.actions.formBuilder', { defaultValue: 'Form builder' }),
+                id: 'run-dialog-mode-form',
+              },
+            ]}
+          />
 
           <CollapsibleSection title={t('runDialog.sections.payloadTools', { defaultValue: 'Payload tools' })} defaultCollapsed={true}>
             <div className="flex flex-wrap items-center gap-2">

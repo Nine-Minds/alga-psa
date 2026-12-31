@@ -185,6 +185,27 @@ describe('contact groups REST API', () => {
     expect((await call(group.PUT, 'PUT', path, { body: { service_request_scope: 'everyone' } })).status).toBe(400);
   });
 
+  it('moves, keeps and clears the client’s default, and names it when a delete is refused', async () => {
+    const first = (await createGroup({ name: 'First', is_client_default: true })).group_id;
+    const second = (await createGroup({ name: 'Second' })).group_id;
+    const path = (id: string) => `${clientGroups()}/${id}`;
+    const defaults = async () => ((await call(groups.GET, 'GET', clientGroups())).data as any[]).filter((row) => row.is_client_default).map((row) => row.group_id);
+    const put = (id: string, body: Record<string, unknown>) => call(group.PUT, 'PUT', path(id), { body });
+    expect(await defaults()).toEqual([first]);
+
+    // Not the default itself, so `false` leaves the other group's mark alone.
+    expect((await put(second, { is_client_default: false })).data).toMatchObject({ is_client_default: false });
+    expect((await put(first, { name: 'Renamed' })).data).toMatchObject({ is_client_default: true });
+    expect((await put(second, { is_client_default: true })).data).toMatchObject({ is_client_default: true });
+    expect(await defaults()).toEqual([second]);
+
+    expect(await call(group.DELETE, 'DELETE', path(second))).toMatchObject({ status: 409, error: { details: { is_client_default: true, ticket_count: 0 } } });
+    expect((await put(second, { is_client_default: false })).status).toBe(200);
+    expect(await defaults()).toEqual([]);
+    expect((await call(group.DELETE, 'DELETE', path(second))).status).toBe(204);
+    expect((await call(groups.POST, 'POST', clientGroups(), { body: { name: 'X', is_client_default: 'yes' } })).status).toBe(400);
+  });
+
   it('manages members without touching their other groups', async () => {
     const first = (await createGroup({ name: 'First', contact_ids: [fx.ann] })).group_id;
     const second = (await createGroup({ name: 'Second' })).group_id;

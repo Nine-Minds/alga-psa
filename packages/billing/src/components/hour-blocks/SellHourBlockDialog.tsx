@@ -241,7 +241,6 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
                 precision={1}
                 value={hours === '' ? undefined : Number(hours)}
                 onChange={(value) => setHours(value === undefined ? '' : String(value))}
-                placeholder={t('sell.hoursPlaceholder', { defaultValue: 'e.g. 10' })}
               />
             </div>
             <div className="space-y-1.5">

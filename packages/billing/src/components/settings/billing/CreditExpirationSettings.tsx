@@ -1,5 +1,6 @@
 import React from 'react';
 import { SettingsField, SettingsRow, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from "@alga-psa/ui/components/Input";
 import { Button } from "@alga-psa/ui/components/Button";
 import toast from 'react-hot-toast';
@@ -60,9 +61,8 @@ const CreditExpirationSettings = (): React.JSX.Element => {
     }
   };
 
-  const handleExpirationDaysChange = (value: string) => {
-    const days = parseInt(value);
-    if (!isNaN(days) && days >= 0) {
+  const handleExpirationDaysChange = (days: number | undefined) => {
+    if (days !== undefined) {
       setSettings({
         ...settings,
         creditExpirationDays: days
@@ -138,12 +138,12 @@ const CreditExpirationSettings = (): React.JSX.Element => {
               defaultValue: 'Number of days after which credits will expire'
             })}
           >
-            <Input
+            <NumericInput
               id="expiration-days"
-              type="number"
-              min="1"
-              value={settings.creditExpirationDays || ''}
-              onChange={(e) => handleExpirationDaysChange(e.target.value)}
+              maxDecimals={0}
+              min={0}
+              value={settings.creditExpirationDays || undefined}
+              onChange={handleExpirationDaysChange}
             />
           </SettingsField>
 

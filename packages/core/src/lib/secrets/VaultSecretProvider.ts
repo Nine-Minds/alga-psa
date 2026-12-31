@@ -80,8 +80,9 @@ export class VaultSecretProvider implements ISecretProvider {
    * Reads the secret document at a path. Assumes KV v2, where the keys are nested under `data.data`.
    * @returns The document (empty when the path has none), or undefined when the read failed.
    */
-  private async readSecretDocument(secretPath: string): Promise<SecretDocument | undefined> {
+  private async readSecretDocument(secretPath: string, options?: { strict?: boolean }): Promise<SecretDocument | undefined> {
     if (!this.isInitialized || !this.client) {
+      if (options?.strict) throw new Error('Vault secret provider is not initialized');
       logger.error('VaultSecretProvider: Attempted to read secret while provider is not initialized.');
       return undefined;
     }
@@ -98,6 +99,7 @@ export class VaultSecretProvider implements ISecretProvider {
         logger.debug(`VaultSecretProvider: Secret path not found (404): ${secretPath}`);
         return {};
       }
+      if (options?.strict) throw new Error(`Unable to read tenant secrets from Vault (status ${statusCode ?? 'unknown'})`);
       logger.error(`VaultSecretProvider: Error reading secret from path ${secretPath}: ${errorMessage} (Status: ${statusCode || 'N/A'})`);
       return undefined;
     }
@@ -107,12 +109,14 @@ export class VaultSecretProvider implements ISecretProvider {
     document: SecretDocument | undefined,
     secretPath: string,
     secretName: string,
+    options?: { strict?: boolean },
   ): string | undefined {
     const secretValue = document?.[secretName];
-    if (!secretValue) {
+    if (secretValue == null || (!options?.strict && !secretValue)) {
       return undefined;
     }
     if (typeof secretValue !== 'string') {
+      if (options?.strict) throw new Error('Vault secret value must be a string');
       logger.warn(`VaultSecretProvider: Secret value for key '${secretName}' at path '${secretPath}' is not a string.`);
       return undefined;
     }
@@ -161,14 +165,14 @@ export class VaultSecretProvider implements ISecretProvider {
    * @param name - The name (key) of the secret within the tenant's secret path.
    * @returns A promise resolving to the secret string or undefined.
    */
-  async getTenantSecret(tenantId: string, name: string): Promise<string | undefined> {
+  async getTenantSecret(tenantId: string, name: string, options?: { strict?: boolean }): Promise<string | undefined> {
     if (!tenantId) {
       logger.warn('VaultSecretProvider: tenantId is required for getTenantSecret.');
       return undefined;
     }
     // Replace placeholder in the template
     const tenantPath = this.tenantSecretPathTemplate.replace('{tenantId}', tenantId);
-    return this.secretFromDocument(await this.readSecretDocument(tenantPath), tenantPath, name);
+    return this.secretFromDocument(await this.readSecretDocument(tenantPath, options), tenantPath, name, options);
   }
 
   /**

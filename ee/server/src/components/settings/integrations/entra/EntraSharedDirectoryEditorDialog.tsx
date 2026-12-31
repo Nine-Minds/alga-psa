@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { Eye, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { Eye, Loader2, Trash2, X } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -600,18 +601,15 @@ export function EntraSharedDirectoryEditorDialog({
 
   const footer = (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <Button
+      <CreateButton
         id="entra-shared-editor-add-client"
         type="button"
         variant="outline"
         size="sm"
         onClick={handleAddClientRow}
         disabled={saving || previewing || reloading}
-        className="gap-1.5"
-      >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        {t('integrations.entra.sharedDirectory.actions.addClient')}
-      </Button>
+        label={t('integrations.entra.sharedDirectory.actions.addClient')}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -812,6 +810,7 @@ export function EntraSharedDirectoryEditorDialog({
                   id={`entra-shared-row-card-${row.rowKey}`}
                   wide
                   title={rowHeading}
+                  description={t('integrations.entra.sharedDirectory.clientRowDescription')}
                   actions={
                     <>
                       <Badge variant={row.mappingId ? 'secondary' : 'outline'} size="sm">

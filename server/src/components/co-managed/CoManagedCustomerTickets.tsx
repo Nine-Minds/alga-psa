@@ -45,20 +45,20 @@ export default function CoManagedCustomerTickets() {
   const hrefFor = (row: Row) => `/msp/co-management/customer-tickets/${encodeURIComponent(row.resource.relationshipId)}/${encodeURIComponent(row.resource.id)}`;
   const dash = (value: string | null) => value ?? '—';
   const columns: ColumnDefinition<Row>[] = [
-    { title: t('coManaged.customerTickets.number', { defaultValue: 'Ticket' }), dataIndex: 'fields', id: 'ticket_number', sortable: false,
+    { title: t('coManaged.customerTickets.number', { defaultValue: 'Ticket' }), dataIndex: 'fields', kind: 'identifier', id: 'ticket_number', sortable: false,
       render: (_v, row) => <Link id={`co-managed-customer-ticket-${row.resource.id}`} href={hrefFor(row)}
         className="font-semibold text-[rgb(var(--color-primary-700))] hover:underline">{dash(display(row.fields.ticket_number))}</Link> },
-    { title: t('coManaged.customerTickets.titleColumn', { defaultValue: 'Title' }), dataIndex: 'fields', id: 'title', sortable: false,
+    { title: t('coManaged.customerTickets.titleColumn', { defaultValue: 'Title' }), dataIndex: 'fields', kind: 'name', keep: 1, id: 'title', sortable: false,
       render: (_v, row) => dash(display(row.fields.title)) },
-    { title: t('coManaged.customerTickets.customer', { defaultValue: 'Customer' }), dataIndex: 'customerName', sortable: false,
+    { title: t('coManaged.customerTickets.customer', { defaultValue: 'Customer' }), dataIndex: 'customerName', kind: 'text', keep: 3, sortable: false,
       render: (_v, row) => dash(row.customerName || null) },
-    { title: t('coManaged.customerTickets.board', { defaultValue: 'Board' }), dataIndex: 'fields', id: 'board', sortable: false,
+    { title: t('coManaged.customerTickets.board', { defaultValue: 'Board' }), dataIndex: 'fields', kind: 'text', keep: 6, id: 'board', sortable: false,
       render: (_v, row) => dash(display(row.fields.board)) },
-    { title: t('coManaged.customerTickets.status', { defaultValue: 'Status' }), dataIndex: 'fields', id: 'status', sortable: false,
+    { title: t('coManaged.customerTickets.status', { defaultValue: 'Status' }), dataIndex: 'fields', kind: 'status', keep: 2, id: 'status', sortable: false,
       render: (_v, row) => dash(display(row.fields.status)) },
-    { title: t('coManaged.customerTickets.priority', { defaultValue: 'Priority' }), dataIndex: 'fields', id: 'priority', sortable: false,
+    { title: t('coManaged.customerTickets.priority', { defaultValue: 'Priority' }), dataIndex: 'fields', kind: 'status', keep: 4, id: 'priority', sortable: false,
       render: (_v, row) => dash(display(row.fields.priority)) },
-    { title: t('coManaged.customerTickets.entered', { defaultValue: 'Entered' }), dataIndex: 'fields', id: 'entered_at', sortable: false,
+    { title: t('coManaged.customerTickets.entered', { defaultValue: 'Entered' }), dataIndex: 'fields', kind: 'date', keep: 5, id: 'entered_at', sortable: false,
       render: (_v, row) => { const entered = display(row.fields.entered_at); return entered ? formatDate(new Date(entered), { dateStyle: 'medium' }) : '—'; } },
   ];
 

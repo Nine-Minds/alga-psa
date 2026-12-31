@@ -31,6 +31,7 @@ import { registerCoManagedUploadCleanup } from './handlers/coManagedUploadCleanu
 import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
+import { fulfillAlgaPayAdjustmentCredit, tenantsWithAlgaPayAdjustmentCredit } from './handlers/algapayAdjustmentCreditHandler';
 import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handlers/algapaySyncHandler';
 import { marketplaceRenewalWindowScanHandler } from './handlers/marketplaceRenewalWindowScanHandler';
 
@@ -64,6 +65,9 @@ export const tenantsWithBoardUnassignedEscalationRules: TenantSelector = (db) =>
   .where({ is_enabled: true })
   .whereNotNull('unassigned_escalation_minutes')
   .distinct('tenant');
+
+// Loaded on use to keep the conversation engine out of the registry's import graph.
+const conversationFileCleanup = () => import('./handlers/conversationFileCleanupHandler');
 
 // Loaded on use, like the handler, to keep the webhook model out of the registry's import graph.
 const webhookSubscriptionCleanup = () => import('./handlers/cleanupExpiredWebhookSubscriptionsHandler');
@@ -106,6 +110,12 @@ export function registerServerMaintenanceJobs(): void {
       const { knex } = await createTenantKnex(tenant);
       await expireUploadSessions(knex, tenant);
     },
+  });
+  // Every tenant, not capability-gated: switching ticket conversations off must not strand files.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.conversationFileCleanup, {
+    scope: 'tenant',
+    includeSuspended: true,
+    run: async tenant => (await conversationFileCleanup()).conversationFileCleanupHandler(tenant),
   });
   // Sweeps every tenant in one statement; returns immediately outside Enterprise.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupAiSessionKeys, {
@@ -193,6 +203,12 @@ export function registerServerMaintenanceJobs(): void {
     scope: 'tenant',
     run: (tenantId) => algapaySyncHandler({ tenantId }),
     tenants: tenantsWithActiveAlgaPayConnections,
+    concurrency: 3,
+  });
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapayAdjustmentCredit, {
+    scope: 'tenant',
+    run: fulfillAlgaPayAdjustmentCredit,
+    tenants: tenantsWithAlgaPayAdjustmentCredit,
     concurrency: 3,
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupExpiredWebhookSubscriptions, {

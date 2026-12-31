@@ -464,16 +464,15 @@ describe('ClientCommandCenter software tile and quick links', () => {
     expect(onTabUrlChange).toHaveBeenCalledWith('software');
   });
 
-  it('shows Opportunities as a quick-link pill that opens its focus view', async () => {
+  it('shows Opportunities as a quick link that opens its focus view', async () => {
     const onTabUrlChange = vi.fn();
     renderCenter({ tabs: [...allTabs, tab('opportunities', 'Opportunities')], getSoftwareSummary, onTabUrlChange });
 
-    const pill = document.getElementById('cc-open-opportunities');
-    expect(document.getElementById('cc-quick-links')).toContainElement(pill);
-    expect(pill).toHaveTextContent('Opportunities');
-    expect(pill).toHaveClass('rounded-full');
+    const link = document.getElementById('cc-open-opportunities');
+    expect(document.getElementById('cc-quick-links')).toContainElement(link);
+    expect(link).toHaveTextContent('Opportunities');
 
-    fireEvent.click(pill!);
+    fireEvent.click(link!);
     expect(await screen.findByText('Opportunities view')).toBeInTheDocument();
     expect(onTabUrlChange).toHaveBeenCalledWith('opportunities');
   });

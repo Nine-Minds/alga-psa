@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Własne terminy płatności",
     "help": "Zmiany dotyczą przyszłych faktur. Zarchiwizowane terminy pozostają w mocy tam, gdzie je przypisano. Nazwy zarchiwizowanego terminu można użyć ponownie.",
-    "add": "Dodaj termin",
+    "add": "Nowy termin płatności",
     "name": "Nazwa",
     "rule": "Reguła terminu płatności",
     "days": "Dni od wystawienia faktury",
@@ -63,7 +63,6 @@
       "subtotal": "Suma częściowa lokalizacji",
       "unassigned": "Elementy bez lokalizacji",
       "pickerPlaceholder": "Wybierz lokalizację",
-      "addLocationButton": "+ Dodaj lokalizację",
       "removeGroup": "Usuń lokalizację",
       "emptyGroup": "Brak elementów dla tej lokalizacji.",
       "needMoreLocations": "Ten klient ma tylko jedną aktywną lokalizację. Dodaj drugą lokalizację w ustawieniach klienta, aby włączyć fakturowanie wielolokalizacyjne.",
@@ -230,7 +229,6 @@
       "notSet": "Nie wybrano lokalizacji",
       "groupHeading": "Lokalizacja",
       "pickerPlaceholder": "Wybierz lokalizację",
-      "addLocationButton": "+ Dodaj lokalizację",
       "removeGroup": "Usuń lokalizację",
       "needMoreLocations": "Ten klient ma tylko jedną aktywną lokalizację. Dodaj drugą lokalizację w ustawieniach klienta, aby włączyć ofertowanie wielolokalizacyjne.",
       "emptyGroup": "Brak elementów dla tej lokalizacji.",
@@ -313,7 +311,7 @@
       },
       "changed": {
         "title": "Ta oferta uległa zmianie",
-        "body": "Ta oferta zmieniła się od momentu jej otwarcia. Skontaktuj się z nami."
+        "body": "Ta oferta zmieniła się od momentu jej otwarcia. Odśwież stronę, aby zobaczyć zaktualizowaną kwotę całkowitą."
       },
       "optionalItems": "Pozycje opcjonalne",
       "optionalHint": "Wybierz pozycje opcjonalne, które chcesz uwzględnić. Twój wybór zostanie wysłany po akceptacji.",
@@ -521,7 +519,6 @@
       "mixBoth": "cykliczny i jednorazowy",
       "mixRecurring": "cykliczny",
       "mixOneTime": "jednorazowy",
-      "addLocation": "+ Dodaj lokalizację",
       "fromTemplate": "+ Z szablonu"
     },
     "clientFacing": {
