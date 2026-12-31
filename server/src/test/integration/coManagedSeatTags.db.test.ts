@@ -365,12 +365,14 @@ describeDb('co-managed seat tags on real Postgres', { shuffle: false }, () => {
     expect(await texts(ticketB)).toEqual(['urgent']);
   });
 
-  it('the importers, the contact import and the REST API are not open to a seat by role or by credential', async () => {
+  it('the importers, contact updates and the REST API are not open to a seat by role or by credential; contact create is granted', async () => {
     const grants = new Set<string>(CO_MANAGED_SEAT_ROLE_GRANTS);
-    // The project tasks import needs project:update; the contact import needs contact:create/update.
-    for (const closed of ['project:update', 'project:create', 'contact:create', 'contact:update', 'tag:delete']) {
+    // phaseTaskImportActions needs project:update; the contact import needs contact:update, which a seat does not hold.
+    // contact:create is granted by S7 and is fenced to the seat's own client by createContactAs.
+    for (const closed of ['project:update', 'project:create', 'contact:update', 'tag:delete']) {
       expect(grants.has(closed), closed).toBe(false);
     }
+    expect(grants.has('contact:create')).toBe(true);
     // The tickets import needs only ticket:create, which a seat holds: its rows reach the guarded writeTagCell.
     expect(grants.has('ticket:create')).toBe(true);
     // The REST TagService is reached by an API key, and a seat technician may not hold one (the key gate refuses it).

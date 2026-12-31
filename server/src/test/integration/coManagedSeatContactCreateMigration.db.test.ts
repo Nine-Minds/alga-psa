@@ -12,7 +12,7 @@ import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 
 const require = createRequire(import.meta.url);
-const migration = require(path.resolve(__dirname, '../../../migrations/20261203140000_grant_seat_technician_contact_create.cjs'));
+const migration = require(path.resolve(__dirname, '../../../migrations/20261231120000_grant_seat_technician_contact_create.cjs'));
 
 const HOOK_TIMEOUT = 240_000;
 let db: Knex;
