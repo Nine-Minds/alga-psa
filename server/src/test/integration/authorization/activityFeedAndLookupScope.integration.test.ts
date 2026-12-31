@@ -15,6 +15,10 @@ import {
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
 import { ActivityType } from '@alga-psa/types';
+import {
+  RESTRICTED_WORK_ITEM_ID,
+  RESTRICTED_WORK_ITEM_TYPE,
+} from '../../../../../packages/scheduling/src/lib/restrictedTimeEntry';
 
 if (typeof (globalThis as any).AsyncLocalStorage === 'undefined') {
   (globalThis as any).AsyncLocalStorage = AsyncLocalStorage;
@@ -44,6 +48,14 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
     getCurrentUser: vi.fn(async () => harness.user),
   };
 });
+
+// The delegation check for another user's sheet reads permissions from this entry point.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/auth/rbac')>(),
+  hasPermission: vi.fn(async (_user: any, resource: string, action: string) =>
+    !harness.deniedPermissions.has(`${resource}:${action}`)
+  ),
+}));
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -835,7 +847,7 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
     harness.deniedPermissions.delete('interaction:read');
   });
 
-  it('T013: fetchWorkItemsForTimeSheet and fetchTimeEntriesForTimeSheet omit unreadable tickets/tasks together with their time entries', async () => {
+  it('T013: time sheet readers show unreadable entries as anonymous placeholders, and submitting covers every entry', async () => {
     const allowedTicket = await seedTicket({ title: 'TS Allowed Ticket', clientId: clientA, boardId: boardA });
     const deniedTicket = await seedTicket({ title: 'TS Denied Ticket', clientId: clientB, boardId: boardB });
     const allowedProj = await seedProjectTask({ projectName: 'TS Allowed Proj', taskName: 'TS Allowed Task', clientId: clientA });
@@ -872,6 +884,7 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
         start_time: day,
         end_time: new Date(day.getTime() + 3_600_000),
         billable_duration: 60,
+        notes: '',
         work_item_type: workItemType,
         work_item_id: workItemId,
         work_date: '2032-06-15',
@@ -906,6 +919,8 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
     expect(ownWorkIds).toContain(allowedProj.taskId);
     expect(ownWorkIds).not.toContain(deniedTicket);
     expect(ownWorkIds).not.toContain(deniedProj.taskId);
+    // One anonymous item stands for everything hidden.
+    expect(ownWorkIds.filter((id: string) => id === RESTRICTED_WORK_ITEM_ID)).toHaveLength(1);
 
     const ownEntries: any = await fetchTimeEntriesForTimeSheet(ownSheetId);
     const ownEntryIds = ownEntries.map((e: any) => e.entry_id);
@@ -915,7 +930,30 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
     expect(ownEntryIds).not.toContain(ownDeniedTicketTe);
     expect(ownEntryIds).not.toContain(ownDeniedTaskTe);
 
+    // The two hidden entries come back as placeholders that carry hours and nothing else.
+    const expectPlaceholders = (entries: any[], count: number, secrets: string[]) => {
+      const hidden = entries.filter((e: any) => e.work_item_type === RESTRICTED_WORK_ITEM_TYPE);
+      expect(hidden).toHaveLength(count);
+      for (const placeholder of hidden) {
+        expect(placeholder.work_item_id).toBe(RESTRICTED_WORK_ITEM_ID);
+        expect(placeholder.notes).toBe('');
+        expect(placeholder.billable_duration).toBe(60);
+        expect(placeholder.service_id).toBeUndefined();
+        expect(placeholder.change_requests).toBeUndefined();
+      }
+      const serialized = JSON.stringify(hidden);
+      for (const secret of secrets) expect(serialized).not.toContain(secret);
+    };
+    expect(ownEntries).toHaveLength(5);
+    expectPlaceholders(ownEntries, 2, [deniedTicket, deniedProj.taskId, ownDeniedTicketTe, ownDeniedTaskTe, 'TS Denied']);
+    // Hidden hours count in the totals.
+    expect(ownEntries.reduce((sum: number, e: any) => sum + e.billable_duration, 0)).toBe(300);
+    expect(JSON.stringify(ownWorkItems)).not.toContain('TS Denied');
+
     // 2. Approver viewing colleague's sheet
+    await ctx.db('users')
+      .where({ tenant: ctx.tenantId, user_id: colleague })
+      .update({ reports_to: ctx.userId });
     const colWorkItems: any = await fetchWorkItemsForTimeSheet(colleagueSheetId);
     const colWorkIds = colWorkItems.map((w: any) => w.work_item_id);
     expect(colWorkIds).toContain(allowedTicket);
@@ -925,6 +963,24 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
     const colEntryIds = colEntries.map((e: any) => e.entry_id);
     expect(colEntryIds).toContain(colAllowedTicketTe);
     expect(colEntryIds).not.toContain(colDeniedTicketTe);
+    expect(colEntries.filter((e: any) => e.work_item_type === RESTRICTED_WORK_ITEM_TYPE)).toHaveLength(1);
+    expect(colWorkIds).toContain(RESTRICTED_WORK_ITEM_ID);
+    // The time sheet actions reader masks the same way.
+    const { fetchTimeEntriesForTimeSheet: fetchSheetEntries } =
+      await import('@alga-psa/scheduling/actions/timeSheetActions');
+    const colSheetEntries: any = await fetchSheetEntries(colleagueSheetId);
+    expect(colSheetEntries).toHaveLength(2);
+    expectPlaceholders(colSheetEntries, 1, [deniedTicket, colDeniedTicketTe]);
+
+    // 3. Submitting covers every entry on the sheet, including the ones the submitter can't read.
+    const { submitTimeSheet } = await import('@alga-psa/scheduling/actions/timeSheetOperations');
+    const submitted: any = await submitTimeSheet(ownSheetId);
+    expect(submitted?.actionError ?? submitted?.permissionError).toBeUndefined();
+    const stored = await ctx.db('time_entries')
+      .where({ tenant: ctx.tenantId, time_sheet_id: ownSheetId })
+      .select('approval_status');
+    expect(stored).toHaveLength(5);
+    expect(stored.every((row: any) => row.approval_status === 'SUBMITTED')).toBe(true);
   });
 
   it('T014: getSchedulingClientById & getSchedulingInteractionById enforce client/interaction scope, redact fields, return not-found when denied, and reject client-portal callers', async () => {

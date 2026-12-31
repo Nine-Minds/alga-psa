@@ -9,6 +9,7 @@ import {
   publishBundleRevision,
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
+import { STARTER_AUTHORIZATION_BUNDLES } from '@alga-psa/authorization/bundles/starterBundles';
 import {
   createScheduleEntryReadScope,
   isScheduleEntryReadable,
@@ -451,10 +452,12 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
   });
 
   describe('T003: closed bundles and direct schedule_entry rules govern clientless entries on BOTH list and row paths', () => {
-    it('closed bundle not naming schedule_entry denies ad_hoc and no-work-item entries on list AND row paths', async () => {
-      const adHocId = await seedEntry({ title: 'Secret AdHoc', workItemType: 'ad_hoc', workItemId: null, assignees: [ctx.userId] });
-      const adHocWithRefId = await seedEntry({ title: 'Secret AdHoc Ref', workItemType: 'ad_hoc', workItemId: randomUUID(), assignees: [ctx.userId] });
-      const noWorkItemId = await seedEntry({ title: 'Secret NoWorkItem', workItemType: 'ticket', workItemId: null, assignees: [ctx.userId] });
+    it('closed bundle not naming schedule_entry keeps own clientless entries and denies the rest on list AND row paths', async () => {
+      const ownAdHoc = await seedEntry({ title: 'Own AdHoc', workItemType: 'ad_hoc', workItemId: null, assignees: [ctx.userId] });
+      const ownAdHocRef = await seedEntry({ title: 'Own AdHoc Ref', workItemType: 'ad_hoc', workItemId: randomUUID(), assignees: [ctx.userId] });
+      const ownLeave = await seedEntry({ title: 'Own Leave', assignees: [ctx.userId] });
+      const otherAdHoc = await seedEntry({ title: 'Secret AdHoc', workItemType: 'ad_hoc', assignees: [colleague] });
+      const ownTypedNoId = await seedEntry({ title: 'Secret NoWorkItem', workItemType: 'ticket', workItemId: null, assignees: [ctx.userId] });
 
       // Closed bundle that only names document:read (does NOT name schedule_entry).
       await assignBundle({
@@ -469,20 +472,29 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
 
       const scope = await createScheduleEntryReadScope(ctx.db, ctx.tenantId, harness.user);
       expect(scope.restricted).toBe(true);
-      const unreadable = await unreadableScheduleEntryIds(ctx.db, scope, [adHocId, adHocWithRefId, noWorkItemId]);
+      const cases = [
+        [ownAdHoc, 'ad_hoc', null, 'Own AdHoc'],
+        [ownAdHocRef, 'ad_hoc', 'ref', 'Own AdHoc Ref'],
+        [ownLeave, 'ad_hoc', null, 'Own Leave'],
+        [otherAdHoc, 'ad_hoc', null, null],
+        [ownTypedNoId, 'ticket', null, null],
+      ] as const;
+      const unreadable = await unreadableScheduleEntryIds(ctx.db, scope, cases.map(([id]) => id));
 
-      const items = [
-        { entry_id: adHocId, work_item_type: 'ad_hoc', work_item_id: null },
-        { entry_id: adHocWithRefId, work_item_type: 'ad_hoc', work_item_id: 'ref' },
-        { entry_id: noWorkItemId, work_item_type: 'ticket', work_item_id: null },
-      ];
-      for (const item of items) {
-        expectBusyBlock(byId.get(item.entry_id));
-        expect(unreadable.has(item.entry_id)).toBe(true);
-        expect(await isScheduleEntryReadable(ctx.db, scope, item)).toBe(false);
-        expect(await canReadScheduleEntry(ctx.db, ctx.tenantId, harness.user, item.entry_id)).toBe(false);
-        const single: any = await getScheduleEntryById(item.entry_id);
-        expectBusyBlock(single);
+      for (const [id, type, workItemId, readableTitle] of cases) {
+        const readable = readableTitle !== null;
+        const item = { entry_id: id, work_item_type: type, work_item_id: workItemId };
+        expect(unreadable.has(id)).toBe(!readable);
+        expect(await isScheduleEntryReadable(ctx.db, scope, item)).toBe(readable);
+        expect(await canReadScheduleEntry(ctx.db, ctx.tenantId, harness.user, id)).toBe(readable);
+        const single: any = await getScheduleEntryById(id);
+        if (readable) {
+          expect(byId.get(id).title).toBe(readableTitle);
+          expect(single.title).toBe(readableTitle);
+        } else {
+          expectBusyBlock(byId.get(id));
+          expectBusyBlock(single);
+        }
       }
     });
 
@@ -511,7 +523,6 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
       for (const [id, title, type, wid] of [
         [ownAdHoc, 'Own AdHoc', 'ad_hoc', null],
         [ownAdHocRef, 'Own AdHoc Ref', 'ad_hoc', 'ref'],
-        [ownNoItem, 'Own NoWorkItem', 'ticket', null],
       ] as const) {
         expect(byId.get(id).title).toBe(title);
         expect(unreadable.has(id)).toBe(false);
@@ -525,6 +536,8 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
         [otherAdHoc, 'ad_hoc', null],
         [otherAdHocRef, 'ad_hoc', 'ref'],
         [otherNoItem, 'ticket', null],
+        // A typed entry with no work item id fails closed, even for its own assignee.
+        [ownNoItem, 'ticket', null],
       ] as const) {
         expectBusyBlock(byId.get(id));
         expect(unreadable.has(id)).toBe(true);
@@ -532,6 +545,57 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
         expect(await canReadScheduleEntry(ctx.db, ctx.tenantId, harness.user, id)).toBe(false);
         const single: any = await getScheduleEntryById(id);
         expectBusyBlock(single);
+      }
+    });
+  });
+
+  describe('own leave, meetings and other clientless entries under restricted bundles', () => {
+    async function assignRestrictedBundle(kind: 'closed' | 'single-client') {
+      if (kind === 'closed') {
+        await assignBundle({
+          baseline: 'closed',
+          rules: [{ resourceType: 'document', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } }],
+        });
+        return;
+      }
+      const template = STARTER_AUTHORIZATION_BUNDLES.find((bundle) => bundle.key === 'single-client-technician')!;
+      await setUserClientPortfolio(ctx.db, { tenant: ctx.tenantId, userId: ctx.userId, clientIds: [clientA] });
+      await assignBundle({ baseline: template.baseline, rules: template.rules });
+    }
+
+    it.each([
+      ['a closed bundle that does not name schedule_entry', 'closed'],
+      ['"Single-client technician"', 'single-client'],
+    ] as const)('allows read, edit and delete of own entries and masks others under %s', async (_label, kind) => {
+      const ownLeave = await seedEntry({ title: 'Own Leave', assignees: [ctx.userId] });
+      const ownMeeting = await seedEntry({ title: 'Own Meeting', workItemType: 'ad_hoc', assignees: [ctx.userId] });
+      const otherLeave = await seedEntry({ title: 'Other Leave', assignees: [colleague] });
+      const otherMeeting = await seedEntry({ title: 'Other Meeting', workItemType: 'ad_hoc', assignees: [colleague] });
+      await assignRestrictedBundle(kind);
+
+      const { getScheduleEntries, getScheduleEntryById, updateScheduleEntry, deleteScheduleEntry } =
+        await import('@alga-psa/scheduling/actions/scheduleActions');
+      const listRes: any = await getScheduleEntries(range.start, range.end);
+      expect(listRes.success).toBe(true);
+      const byId = new Map<string, any>((listRes.entries as any[]).map((e) => [e.entry_id, e]));
+
+      for (const [id, title] of [[ownLeave, 'Own Leave'], [ownMeeting, 'Own Meeting']]) {
+        expect(byId.get(id).title).toBe(title);
+        expect(((await getScheduleEntryById(id)) as any).title).toBe(title);
+        const updated: any = await updateScheduleEntry(id, { title: `${title} moved` } as any);
+        expect(updated.success).toBe(true);
+        expect(updated.entry.title).toBe(`${title} moved`);
+        const deleted: any = await deleteScheduleEntry(id);
+        expect(deleted.success).toBe(true);
+        expect(await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: id }).first()).toBeUndefined();
+      }
+
+      for (const [id, title] of [[otherLeave, 'Other Leave'], [otherMeeting, 'Other Meeting']]) {
+        expectBusyBlock(byId.get(id));
+        const denied: any = await updateScheduleEntry(id, { title: 'Tampered' } as any);
+        expect(denied.success).toBe(false);
+        const row = await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: id }).first();
+        expect(row.title).toBe(title);
       }
     });
   });

@@ -5,6 +5,13 @@ import path from 'node:path';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig.ts';
 import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
+import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
+import { createClient } from '../../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
 import { CalendarSyncService } from '@alga-psa/ee-calendar/lib/services/calendar/CalendarSyncService';
 import { CalendarProviderService } from '@alga-psa/ee-calendar/lib/services/calendar/CalendarProviderService';
@@ -590,6 +597,143 @@ describe('live inbound calendar sync authorization (T016, T017, T018, T019)', ()
       expect(extOk.success).toBe(true);
       const afterExt = await ScheduleEntry.get(fixture.trx!, tenant, entryId);
       expect(afterExt?.title).toBe('External Conflict Title');
+    });
+  });
+
+  describe('inbound edit and delete against the provider owner\'s own read scope', () => {
+    async function assignBundle(
+      baseline: 'open' | 'closed',
+      rule: { resourceType: string; templateKey: string; config: Record<string, unknown> }
+    ) {
+      const trx = fixture.trx!;
+      const created = await createAuthorizationBundle(trx, {
+        tenant,
+        name: `SyncBundle-${uuidv4()}`,
+        actorUserId: providerOwner,
+      });
+      await upsertBundleRule(trx, {
+        tenant,
+        bundleId: created.bundleId,
+        revisionId: created.revisionId,
+        action: 'read',
+        actorUserId: providerOwner,
+        ...rule,
+      });
+      await publishBundleRevision(trx as any, {
+        tenant,
+        bundleId: created.bundleId,
+        revisionId: created.revisionId,
+        baseline,
+        actorUserId: providerOwner,
+      });
+      await createBundleAssignment(trx, {
+        tenant,
+        bundleId: created.bundleId,
+        targetType: 'user',
+        targetId: providerOwner,
+        actorUserId: providerOwner,
+      });
+    }
+
+    async function seedMappedEntry(work: { work_item_type: string; work_item_id?: string }) {
+      const entry = await ScheduleEntry.create(
+        fixture.trx!,
+        tenant,
+        {
+          title: 'Stored Title',
+          notes: 'Stored notes',
+          scheduled_start: new Date('2026-10-02T10:00:00.000Z'),
+          scheduled_end: new Date('2026-10-02T11:00:00.000Z'),
+          status: 'scheduled',
+          ...work,
+        } as any,
+        { assignedUserIds: [providerOwner] }
+      );
+      const externalId = `ext-own-${uuidv4().slice(0, 8)}`;
+      await seedProvider(providerOwner);
+      await scoped('calendar_event_mappings').insert({
+        id: uuidv4(),
+        tenant,
+        calendar_provider_id: providerId,
+        schedule_entry_id: entry.entry_id,
+        external_event_id: externalId,
+        sync_status: 'synced',
+        sync_direction: 'to_external',
+        last_synced_at: new Date('2026-09-01T00:00:00.000Z'),
+        alga_last_modified: entry.updated_at,
+        external_last_modified: new Date('2026-09-01T00:00:00.000Z'),
+        created_at: new Date(),
+        updated_at: new Date(),
+      });
+      fixture.events.set(externalId, {
+        id: externalId,
+        provider: 'google',
+        title: 'Edited Outside',
+        description: 'Edited notes',
+        start: { dateTime: '2026-10-02T12:00:00.000Z' },
+        end: { dateTime: '2026-10-02T13:00:00.000Z' },
+        status: 'confirmed',
+        updated: new Date(Date.now() + 60_000).toISOString(),
+      });
+      return { entryId: entry.entry_id, externalId };
+    }
+
+    const stored = (entryId: string) => scoped('schedule_entries').where({ entry_id: entryId }).first();
+
+    it(
+      'accepts an edit and a delete of an own clientless entry under a closed bundle',
+      async () => {
+        const { entryId, externalId } = await seedMappedEntry({ work_item_type: 'ad_hoc' });
+        await assignBundle('closed', {
+          resourceType: 'document',
+          templateKey: 'selected_clients',
+          config: { selectedClientIds: [uuidv4()] },
+        });
+
+        const edited = await service.syncExternalEventToSchedule(externalId, providerId, true);
+        expect(edited.success).toBe(true);
+        expect(edited.skipped).not.toBe(true);
+        expect((await stored(entryId)).title).toBe('Edited Outside');
+
+        fixture.events.delete(externalId);
+        const deleted = await service.handleInboundExternalDelete(externalId, providerId);
+        expect(deleted.success).toBe(true);
+        expect(deleted.skipped).not.toBe(true);
+        expect(await stored(entryId)).toBeUndefined();
+      }
+    );
+
+    it('refuses an edit and a delete of a masked ticket entry and writes nothing masked back', async () => {
+      const clientInScope = await createClient(fixture.trx! as any, tenant, 'Sync In Scope');
+      const clientOutOfScope = await createClient(fixture.trx! as any, tenant, 'Sync Out Of Scope');
+      const ticketId = uuidv4();
+      await scoped('tickets').insert({
+        tenant,
+        ticket_id: ticketId,
+        ticket_number: `T-${ticketId.slice(0, 8)}`,
+        title: 'Out of scope ticket',
+        client_id: clientOutOfScope,
+      });
+      const { entryId, externalId } = await seedMappedEntry({ work_item_type: 'ticket', work_item_id: ticketId });
+      await assignBundle('open', {
+        resourceType: 'ticket',
+        templateKey: 'selected_clients',
+        config: { selectedClientIds: [clientInScope] },
+      });
+      const before = await stored(entryId);
+
+      const edited = await service.syncExternalEventToSchedule(externalId, providerId, true);
+      expect(edited.skipped).toBe(true);
+      expect(await stored(entryId)).toEqual(before);
+
+      fixture.events.delete(externalId);
+      const deleted = await service.handleInboundExternalDelete(externalId, providerId);
+      // The refused delete only unlinks the provider's copy: the entry itself stays as it was.
+      expect(deleted.success).toBe(true);
+      expect(await scoped('calendar_event_mappings').where({ external_event_id: externalId }).first()).toBeUndefined();
+      expect(await stored(entryId)).toEqual(before);
+      expect(before.title).toBe('Stored Title');
+      expect(before.work_item_id).toBe(ticketId);
     });
   });
 
