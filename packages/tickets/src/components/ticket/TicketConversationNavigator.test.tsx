@@ -23,6 +23,10 @@ import {
 } from '../../actions/ticketConversationActions';
 import { TicketConversationNavigator } from './TicketConversationNavigator';
 
+vi.mock('../../../../../ee/server/src/components/tickets/conversationToolbar', () => {
+  throw new Error('Community loaded the Enterprise conversation toolbar');
+});
+
 vi.mock('../../actions/ticketConversationActions', () => ({
   canReadTicketConversationAnchor: vi.fn(),
   getTicketConversationAttention: vi.fn(),
@@ -199,6 +203,15 @@ describe('S15 ticket conversation navigator', () => {
     expect(screen.queryByText(privateRow.name)).toBeNull();
     expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull();
     expect(audiences).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Enterprise toolbar inert while Community conversations are admitted', async () => {
+    list.mockResolvedValue([sharedRow]);
+    read.mockResolvedValue(detail(sharedRow));
+    render(view(admitted));
+    fireEvent.click(await screen.findByRole('button', { name: /^Triage/ }));
+    expect(await screen.findByRole('heading', { name: 'Triage' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Synthesize' })).toBeNull();
   });
 
   it('keeps the native experience when serving a ticket with no readable rows', async () => {

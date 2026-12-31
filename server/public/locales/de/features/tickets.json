@@ -1,4 +1,24 @@
 {
+  "synthesis": {
+    "action": "Zusammenfassen",
+    "description": "Erstellen Sie einen privaten Entwurf aus der gesamten Konversation {{source}}. Wählen Sie aus, wo Sie den Entwurf prüfen und bearbeiten möchten.",
+    "ticketDestination": "{{ticket}} · Nach dem Senden für Kunden sichtbar",
+    "generate": "Entwurf erstellen",
+    "replaceAndGenerate": "Entwurf ersetzen und neu erstellen",
+    "reading": "Entwurf am Ziel wird geprüft…",
+    "generating": "Die gesamte Konversation wird zusammengefasst…",
+    "savedDraft": "Aktuell gespeicherter Entwurf",
+    "replaceMessage": "Beim Erstellen wird dieser gespeicherte Entwurf ersetzt.",
+    "replaceFiles": "Beim Ersetzen entfällt die Dateiauswahl dieses Entwurfs.",
+    "replaceReply": "Beim Ersetzen entfällt der Bezug zur beantworteten Nachricht.",
+    "refused": "Für dieses Ziel konnte die Konversation nicht vollständig verwendet werden. Prüfen Sie den Empfängerkreis am Ziel oder die Quelle.",
+    "unavailable": "Die Zusammenfassung ist derzeit nicht verfügbar. Prüfen Sie Ihre Zugriffsrechte und die KI-Einstellungen des Arbeitsbereichs.",
+    "failed": "Der Entwurf konnte nicht erstellt oder geöffnet werden. Prüfen Sie den Entwurf am Ziel, bevor Sie es erneut versuchen.",
+    "discarded": "Die Konversation oder die Zugriffsrechte haben sich beim Erstellen geändert. Prüfen Sie die Konversation und versuchen Sie es erneut.",
+    "conflict": "Der Entwurf am Ziel wurde geändert. Prüfen Sie die aktuelle Fassung, bevor Sie einen neuen Entwurf erstellen.",
+    "editorBusy": "Im Editor am Ziel stehen Änderungen aus. Schließen Sie diesen Dialog, speichern oder klären Sie die Änderungen und versuchen Sie es erneut.",
+    "draftSaved": "Das Ergebnis wurde gespeichert, der Entwurf oder der Editor am Ziel hat sich jedoch geändert. Schließen Sie diesen Dialog, um weiterzuarbeiten."
+  },
   "sharing": {
     "action": "Teilen",
     "title": "Nachricht teilen",
