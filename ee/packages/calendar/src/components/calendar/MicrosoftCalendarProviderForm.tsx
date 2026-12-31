@@ -447,7 +447,9 @@ export function MicrosoftCalendarProviderForm({
                       </Button>
                     )}
                     {consentLinkError && (
-                      <div className="text-sm text-destructive">{consentLinkError}</div>
+                      <Alert variant="destructive" id="microsoft-calendar-admin-consent-link-error">
+                        <AlertDescription>{consentLinkError}</AlertDescription>
+                      </Alert>
                     )}
                   </div>
                 </AlertDescription>
