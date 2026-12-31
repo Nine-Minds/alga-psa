@@ -6,7 +6,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { assignRoleToUser, removeRoleFromUser, getRoles } from '@alga-psa/users/lib/roleActions';
 import { getUserRoles, getUserRolesBatch } from '@alga-psa/auth/actions/policyActions';
 import { isManagedRole } from '@alga-psa/auth/lib/managedRoles';
@@ -46,8 +49,13 @@ export default function UserRoleAssignment() {
   const [selectedUser, setSelectedUser] = useState<string>('');
   const [selectedRole, setSelectedRole] = useState<string>('');
   const [userRoles, setUserRoles] = useState<{ [key: string]: IRole[] }>({});
-  const [viewMode, setViewMode] = useState<ViewMode>('msp');
-  const [showInactiveUsers, setShowInactiveUsers] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useAddressView<ViewMode>('roles.view', ['msp', 'client']);
+  const list = useListController({
+    id: 'user-roles',
+    filters: [toggleFilter({ key: 'showInactive', name: t('security.userRoles.showInactive') })],
+    address: { prefix: 'roles.' },
+  });
+  const showInactiveUsers = list.query.values.showInactive;
 
   useEffect(() => {
     fetchUsers();
@@ -162,7 +170,7 @@ export default function UserRoleAssignment() {
     {
       title: t('security.userRoles.table.user'),
       dataIndex: 'username',
-      minWidth: '140px',
+      kind: 'name',
       render: (_, record) => {
         const displayName = `${record.first_name || ''} ${record.last_name || ''}`.trim()
           || record.username
@@ -180,12 +188,14 @@ export default function UserRoleAssignment() {
     {
       title: t('security.userRoles.table.email'),
       dataIndex: 'email',
-      minWidth: '160px',
+      kind: 'text',
+      keep: 2,
     },
     {
       title: t('security.userRoles.table.roles'),
       dataIndex: 'user_id',
-      minWidth: '140px',
+      kind: 'text',
+      keep: 1,
       render: (userId) => {
         const roles = getFilteredUserRoles(userId);
         return roles.map(role => role.role_name).join(', ') || t('security.userRoles.noRolesAssigned');
@@ -195,9 +205,11 @@ export default function UserRoleAssignment() {
       title: t('security.userRoles.table.actions'),
       id: 'role_actions',
       dataIndex: 'user_id',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
-      width: '20%',
-      minWidth: '180px',
+      // A button cannot end in "…": wide enough in every language to remove a role with a long name.
+      minWidth: '250px',
       render: (userId) => {
         const roles = getFilteredUserRoles(userId);
         // Counted over every portal: the server refuses only the removal that
@@ -256,21 +268,15 @@ export default function UserRoleAssignment() {
 
   return (
     <SettingsSection
+      wide
       title={t('security.userRoles.title')}
       description={viewMode === 'msp' ? t('security.userRoles.description.msp') : t('security.userRoles.description.client')}
       actions={(
-        <>
-          <SwitchWithLabel
-            label={t('security.userRoles.showInactive')}
-            checked={showInactiveUsers}
-            onCheckedChange={setShowInactiveUsers}
-          />
-          <ViewSwitcher
-            currentView={viewMode}
-            onChange={setViewMode}
-            options={viewOptions}
-          />
-        </>
+        <ViewSwitcher
+          currentView={viewMode}
+          onChange={setViewMode}
+          options={viewOptions}
+        />
       )}
     >
       <SettingsRow>
@@ -298,6 +304,8 @@ export default function UserRoleAssignment() {
           {t('security.userRoles.actions.assignRole')}
         </Button>
       </SettingsRow>
+
+      <ListFilterToolbar controller={list} />
 
       {filteredUsers.length === 0 ? (
         <p className="text-sm text-muted-foreground">

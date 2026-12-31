@@ -3,12 +3,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { fromMinorUnits, toMinorUnits } from '@alga-psa/core/formatters';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { isStockConflictResult, type StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
 import type { IServicePrice } from '@alga-psa/types';
@@ -20,7 +22,7 @@ import {
   listProjectStagingUnits,
   reserveProjectStaging,
 } from '../../actions/stagingActions';
-import type { StagingTaskOption } from './stagingTypes';
+import { stagingTaskLabel, type StagingTaskOption } from './stagingTypes';
 
 const NO_TASK = '__none__';
 
@@ -53,7 +55,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
 
   const [productId, setProductId] = useState('');
   const [productLabel, setProductLabel] = useState('');
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState<number | undefined>(1);
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [locationId, setLocationId] = useState('');
   const [units, setUnits] = useState<Array<{ unit_id: string; serial_number: string; location_name: string | null }>>([]);
@@ -142,7 +144,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
       setError(st('selectProduct', 'Choose a product.'));
       return;
     }
-    if (!Number.isFinite(requested) || requested < 1) {
+    if (requested === undefined || requested < 1) {
       setError(st('quantityMin', 'Quantity must be at least 1.'));
       return;
     }
@@ -271,13 +273,13 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="staging-reserve-quantity">{st('quantity', 'Quantity')}</Label>
-            <Input
+            <NumericInput
               id="staging-reserve-quantity"
-              type="number"
+              maxDecimals={0}
               min={1}
               value={serialized && pickedUnits.size > 0 ? pickedUnits.size : quantity}
               disabled={serialized && pickedUnits.size > 0}
-              onChange={(event) => setQuantity(Math.floor(Number(event.target.value)))}
+              onChange={setQuantity}
             />
           </div>
           <div className="space-y-2">
@@ -286,7 +288,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
               id="staging-reserve-task"
               options={[
                 { value: NO_TASK, label: st('noTask', 'No task') },
-                ...tasks.map((task) => ({ value: task.task_id, label: `${task.phase_name}: ${task.task_name}` })),
+                ...tasks.map((task) => ({ value: task.task_id, label: stagingTaskLabel(task, t('taskList.hiddenName', 'Task name hidden')) })),
               ]}
               value={taskId}
               onValueChange={setTaskId}
@@ -312,13 +314,12 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
             </div>
             <div className="space-y-2">
               <Label htmlFor="staging-reserve-rate">{st('rate', 'Planned rate (per unit)')}</Label>
-              <Input
+              <CurrencyInput
                 id="staging-reserve-rate"
-                type="number"
+                currencyCode={currency || undefined}
                 min={0}
-                step="0.01"
-                value={(rate / 100).toFixed(2)}
-                onChange={(event) => setRate(Math.max(0, Math.round((Number(event.target.value) || 0) * 100)))}
+                value={fromMinorUnits(rate, undefined, currency || undefined)}
+                onChange={(amount) => setRate(toMinorUnits(amount ?? 0, undefined, currency || undefined))}
               />
             </div>
           </div>

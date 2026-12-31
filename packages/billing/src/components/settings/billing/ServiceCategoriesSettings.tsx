@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, FolderTree } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, FolderTree } from "lucide-react";
 import { IServiceCategory, IStandardServiceCategory } from '@alga-psa/types';
 import { 
   getServiceCategories, 
@@ -20,6 +21,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -34,6 +36,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 
 const isReturnedActionError = (result: unknown) => (
   isActionMessageError(result) || isActionPermissionError(result)
@@ -44,6 +48,8 @@ const ServiceCategoriesSettings: React.FC = () => {
   const [categories, setCategories] = useState<IServiceCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Apart from the dialog's error, which closing the dialog clears.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{
     isOpen: boolean;
     categoryId: string;
@@ -86,17 +92,17 @@ const ServiceCategoriesSettings: React.FC = () => {
 
   const fetchCategories = async () => {
     setIsLoading(true);
-    setError(null);
+    setLoadError(null);
     try {
       const allCategories = await getServiceCategories();
       if (isReturnedActionError(allCategories)) {
-        setError(getErrorMessage(allCategories));
+        setLoadError(getErrorMessage(allCategories));
         return;
       }
       setCategories(allCategories);
     } catch (error) {
       console.error('Error fetching service categories:', error);
-      setError(t('serviceCategories.errors.fetch', { defaultValue: 'Failed to fetch service categories' }));
+      setLoadError(t('serviceCategories.errors.fetch', { defaultValue: 'Failed to fetch service categories' }));
     } finally {
       setIsLoading(false);
     }
@@ -106,6 +112,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     setEditingCategory(null);
     setFormData({ category_name: '', description: '', display_order: categories.length + 1 });
     setShowAddEditDialog(true);
+    setError(null);
   };
 
   const openImportDialog = async () => {
@@ -233,6 +240,7 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'category_name',
+      kind: 'name',
       render: (value: string) => (
         <span className="text-[rgb(var(--color-text-700))] font-medium">{value}</span>
       ),
@@ -240,6 +248,8 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      kind: 'longText',
+      keep: 1,
       render: (value: string | null) => (
         <span className="text-muted-foreground">{value || t('common.emptyValue', { defaultValue: '-' })}</span>
       ),
@@ -247,6 +257,8 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
+      kind: 'number',
+      keep: 2,
       render: (value: number) => (
         <span className="text-muted-foreground">{value}</span>
       ),
@@ -254,7 +266,8 @@ const ServiceCategoriesSettings: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'category_id',
-      width: '10%',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string | null, record: IServiceCategory) => {
         if (!value) {
           return null;
@@ -288,84 +301,77 @@ const ServiceCategoriesSettings: React.FC = () => {
   ];
 
   return (
-    <div className="bg-card p-6 rounded-lg shadow-sm">
-      <div>
-        <h3 className="text-lg font-semibold mb-2 text-[rgb(var(--color-text-800))]">
-          {t('serviceCategories.title', { defaultValue: 'Service categories' })}
-        </h3>
-        <p className="text-sm text-muted-foreground mb-4 max-w-3xl">
-          {t('serviceCategories.description', {
-            defaultValue: 'Optional groups for your products. Categories drive the Category column and filter on the Products tab, and are separate from Service types, which are required and used in reporting and time entry.'
-          })}
-        </p>
-        {error && (
-          <Alert variant="destructive" className="mb-4">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        {isLoading ? (
-          <div className="py-8 text-center text-sm text-muted-foreground" role="status">
-            {t('common.loading', { defaultValue: 'Loading...' })}
-          </div>
-        ) : categories.length === 0 && !error ? (
-          <EmptyState
-            icon={<FolderTree className="h-6 w-6" />}
-            title={t('serviceCategories.empty.title', { defaultValue: 'No service categories yet' })}
-            description={t('serviceCategories.empty.description', {
-              defaultValue: 'Import the standard list to get started, or add your own. Categories are optional and only needed if you want to group products.'
-            })}
-            action={
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <Button
-                  id="empty-import-service-categories"
-                  onClick={openImportDialog}
-                  className="bg-primary-500 text-white hover:bg-primary-600"
-                >
-                  {t('serviceCategories.empty.importPrimary', {
-                    defaultValue: 'Import standard service categories'
-                  })}
-                </Button>
-                <Button id="empty-add-service-category" variant="outline" onClick={openAddDialog}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t('serviceCategories.actions.add', { defaultValue: 'Add service category' })}
-                </Button>
-              </div>
+    <ListPage edge="shell">
+      {!isLoading && (categories.length > 0 || loadError) && (
+        <PageHeaderActions>
+          <ListPageActions
+            id="service-categories"
+            secondary={[{
+              id: 'import-service-categories',
+              label: t('serviceCategories.actions.importFromStandard', {
+                defaultValue: 'Import from standard categories'
+              }),
+              onSelect: openImportDialog,
+            }]}
+            primary={
+              <CreateButton id="add-service-category" onClick={openAddDialog} label={t('serviceCategories.actions.add', { defaultValue: 'New service category' })} />
             }
           />
-        ) : (
-          <>
-            <DataTable
-              id="service-categories-table"
-              data={categories}
-              columns={columns}
-              pagination={true}
-              currentPage={currentPage}
-              onPageChange={setCurrentPage}
-              pageSize={pageSize}
-              onItemsPerPageChange={handlePageSizeChange}
-            />
-            <div className="mt-4 flex gap-2">
+        </PageHeaderActions>
+      )}
+      <p className="text-sm mb-head text-muted-foreground">
+        {t('serviceCategories.description', {
+          defaultValue: 'Optional groups for your products. Categories drive the Category column and filter on the Products tab, and are separate from Service types, which are required and used in reporting and time entry.'
+        })}
+      </p>
+      {loadError && (
+        <Alert variant="destructive" className="mb-block">
+          <AlertDescription>{loadError}</AlertDescription>
+        </Alert>
+      )}
+      {isLoading ? (
+        <div className="p-card text-center text-sm text-muted-foreground" role="status">
+          {t('common.loading', { defaultValue: 'Loading...' })}
+        </div>
+      ) : categories.length === 0 && !loadError ? (
+        <EmptyState
+          icon={<FolderTree className="h-6 w-6" />}
+          title={t('serviceCategories.empty.title', { defaultValue: 'No service categories yet' })}
+          description={t('serviceCategories.empty.description', {
+            defaultValue: 'Import the standard list to get started, or add your own. Categories are optional and only needed if you want to group products.'
+          })}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-toolbar">
               <Button
-                id="add-service-category"
-                onClick={openAddDialog}
+                id="empty-import-service-categories"
+                onClick={openImportDialog}
                 className="bg-primary-500 text-white hover:bg-primary-600"
               >
-                <Plus className="h-4 w-4 mr-2" />
-                {t('serviceCategories.actions.add', { defaultValue: 'Add service category' })}
-              </Button>
-              <Button
-                id="import-service-categories"
-                variant="outline"
-                onClick={openImportDialog}
-              >
-                {t('serviceCategories.actions.importFromStandard', {
-                  defaultValue: 'Import from standard categories'
+                {t('serviceCategories.empty.importPrimary', {
+                  defaultValue: 'Import standard service categories'
                 })}
               </Button>
+              <CreateButton
+                id="empty-add-service-category"
+                variant="outline"
+                onClick={openAddDialog}
+                label={t('serviceCategories.actions.add', { defaultValue: 'New service category' })}
+              />
             </div>
-          </>
-        )}
-      </div>
+          }
+        />
+      ) : (
+        <DataTable
+          id="service-categories-table"
+          data={categories}
+          columns={columns}
+          pagination={true}
+          currentPage={currentPage}
+          onPageChange={setCurrentPage}
+          pageSize={pageSize}
+          onItemsPerPageChange={handlePageSizeChange}
+        />
+      )}
 
       <ConfirmationDialog
         isOpen={deleteDialog.isOpen}
@@ -450,14 +456,11 @@ const ServiceCategoriesSettings: React.FC = () => {
               <Label htmlFor="display_order">
                 {t('serviceCategories.fields.displayOrder.label', { defaultValue: 'Display order' })}
               </Label>
-              <Input
+              <NumericInput
                 id="display_order"
-                type="number"
+                maxDecimals={0}
                 value={formData.display_order}
-                onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                placeholder={t('serviceCategories.fields.displayOrder.placeholder', {
-                  defaultValue: 'Enter display order'
-                })}
+                onChange={(order) => setFormData({ ...formData, display_order: order ?? 0 })}
               />
               <p className="text-xs text-muted-foreground mt-1">
                 {t('serviceCategories.fields.displayOrder.help', {
@@ -692,7 +695,7 @@ const ServiceCategoriesSettings: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </ListPage>
   );
 };
 

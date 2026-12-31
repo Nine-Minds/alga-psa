@@ -30,6 +30,7 @@ describe('emulator suite', () => {
     expect(catalog.emulators.map((emu: any) => emu.id).sort()).toEqual([
       'action1',
       'algapay',
+      'avalara',
       'google-calendar',
       'huntress',
       'levelio',
@@ -62,11 +63,15 @@ describe('emulator suite', () => {
     expect(selectEmulators('').map((emulator) => emulator.id).sort()).toEqual(pinnedInCi);
   });
 
-  it('adds algapay to the served catalog only when ALGASIM_OPT_IN names it', () => {
-    expect(DEFAULT_EMULATORS.some((emulator) => emulator.id === 'algapay')).toBe(false);
-    const ids = selectEmulators(' algapay , algapay').map((emulator) => emulator.id);
-    expect(ids.filter((id) => id === 'algapay')).toHaveLength(1);
-    expect(ids.sort()).toEqual(SUITE_EMULATORS.map((emulator) => emulator.id).sort());
+  it('adds an opt-in emulator to the served catalog only when ALGASIM_OPT_IN names it', () => {
+    const defaults = DEFAULT_EMULATORS.map((emulator) => emulator.id);
+    for (const id of ['algapay', 'avalara']) {
+      expect(defaults).not.toContain(id);
+      const ids = selectEmulators(` ${id} , ${id}`).map((emulator) => emulator.id);
+      expect(ids.sort()).toEqual([...defaults, id].sort());
+    }
+    expect(selectEmulators('algapay,avalara').map((emulator) => emulator.id).sort())
+      .toEqual(SUITE_EMULATORS.map((emulator) => emulator.id).sort());
     expect(() => selectEmulators('algapay,nope')).toThrow(/unknown emulator "nope"/);
   });
 

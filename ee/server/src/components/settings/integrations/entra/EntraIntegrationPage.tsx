@@ -92,8 +92,9 @@ export default function EntraIntegrationPage({
 
   const mode = selectEntraSurfaceMode({ hasCompletedFirstSync: status?.hasCompletedFirstSync });
 
-  return (
-    <div className="space-y-4" id="entra-integration-page" data-entra-surface-mode={mode}>
+  // Said under the page header, which either mode draws itself.
+  const notice = callbackError || statusError ? (
+    <>
       {callbackError ? (
         <p className="text-sm text-destructive" id="entra-callback-error">
           {callbackError}
@@ -104,10 +105,15 @@ export default function EntraIntegrationPage({
           {statusError}
         </p>
       ) : null}
+    </>
+  ) : null;
 
+  return (
+    <div className="h-full" id="entra-integration-page" data-entra-surface-mode={mode}>
       {mode === 'setup' ? (
         <EntraSetupWizard
           back={back}
+          notice={notice}
           status={status}
           statusLoading={statusLoading}
           cippAvailable={cippAvailable}
@@ -116,6 +122,7 @@ export default function EntraIntegrationPage({
       ) : (
         <EntraConsole
           back={back}
+          notice={notice}
           status={status}
           cippAvailable={cippAvailable}
           onStatusChanged={loadStatus}

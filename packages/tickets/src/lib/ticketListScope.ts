@@ -155,7 +155,8 @@ export function ticketListWorkspaceToken(workspace: TicketListWorkspace): string
   return typeof workspace === 'object' ? workspace.tenant : workspace;
 }
 
-function parseWorkspace(raw: string | undefined): TicketListWorkspace {
+/** The workspace a token of the URL names. */
+export function parseTicketListWorkspace(raw: string | undefined): TicketListWorkspace {
   if (!raw || raw === 'all') {
     return 'all';
   }
@@ -178,7 +179,7 @@ export function parseTicketListScope(search: string | URLSearchParams): TicketLi
   return {
     kind: 'qualified',
     view,
-    workspace: parseWorkspace(firstNonEmpty(params.get(TICKET_LIST_WORKSPACE_PARAM))),
+    workspace: parseTicketListWorkspace(firstNonEmpty(params.get(TICKET_LIST_WORKSPACE_PARAM))),
   };
 }
 

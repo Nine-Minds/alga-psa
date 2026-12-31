@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus, Star, Archive, Trash2, RotateCcw, Settings2, Merge } from 'lucide-react';
+import { Pencil, Star, Archive, Trash2, RotateCcw, Settings2, Merge } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { toast } from 'react-hot-toast';
@@ -145,7 +146,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
     }
     const renamed = await run(
       profile.billing_profile_id,
-      () => renameClientBillingProfile({ billingProfileId: profile.billing_profile_id, name }),
+      () => renameClientBillingProfile({ clientId, billingProfileId: profile.billing_profile_id, name }),
       t('clientBillingProfiles.renamed', { defaultValue: 'Billing profile renamed' }),
     );
     if (renamed) setEditingProfileId(null);
@@ -285,6 +286,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                                 profile.billing_profile_id,
                                 () =>
                                   archiveClientBillingProfile({
+                                    clientId,
                                     billingProfileId: profile.billing_profile_id,
                                   }),
                                 t('clientBillingProfiles.archived', { name: profile.name, defaultValue: '"{{name}}" archived' }),
@@ -306,6 +308,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                                 profile.billing_profile_id,
                                 () =>
                                   deleteClientBillingProfile({
+                                    clientId,
                                     billingProfileId: profile.billing_profile_id,
                                   }),
                                 t('clientBillingProfiles.deleted', { name: profile.name, defaultValue: '"{{name}}" deleted' }),
@@ -365,6 +368,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                         profile.billing_profile_id,
                         () =>
                           unarchiveClientBillingProfile({
+                            clientId,
                             billingProfileId: profile.billing_profile_id,
                           }),
                         t('clientBillingProfiles.restored', { name: profile.name, defaultValue: '"{{name}}" restored' }),
@@ -391,16 +395,14 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
             }}
             className="max-w-xs"
           />
-          <Button
+          <CreateButton
             id="create-billing-profile-btn"
             type="button"
             variant="secondary"
             disabled={isCreating || !newProfileName.trim()}
             onClick={() => void handleCreate()}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t('clientBillingProfiles.addButton', { defaultValue: 'Add profile' })}
-          </Button>
+            label={t('clientBillingProfiles.addButton', { defaultValue: 'Add profile' })}
+          />
         </div>
 
         {/* The other way a profile comes into existence: an existing client
@@ -427,7 +429,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
           isOpen={isMergeOpen}
           onClose={() => setIsMergeOpen(false)}
           targetClientId={clientId}
-          onMerged={() => void reload()}
+          onMerged={() => {
+            onChanged?.();
+            void reload();
+          }}
         />
       </CardContent>
     </Card>

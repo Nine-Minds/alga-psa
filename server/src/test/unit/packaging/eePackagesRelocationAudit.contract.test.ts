@@ -76,8 +76,10 @@ describe('EE package relocation audits', () => {
 
     expect(sharedTeamsActions).toContain("import('@alga-psa/ee-microsoft-teams/actions')");
     expect(sharedTeamsActions).not.toContain('ee/server/src/lib/actions/integrations/teamsActions');
-    // Teams package actions are now a first-class shared implementation in
-    // packages/integrations rather than a forwarder into the EE package.
+    // The shared package action forwards to the one manifest builder in EE.
+    expect(sharedTeamsPackageActions).toContain(
+      '@alga-psa/ee-microsoft-teams/lib/actions/integrations/teamsPackageActions'
+    );
     expect(sharedTeamsPackageActions).toContain("'use server'");
     expect(sharedTeamsPackageActions).toContain('withAuth');
     expect(sharedTeamsPackageActions).not.toContain('ee/server/src/lib/actions/integrations/teamsPackageActions');

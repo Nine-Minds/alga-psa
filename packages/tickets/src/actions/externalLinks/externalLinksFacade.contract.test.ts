@@ -59,7 +59,7 @@ describe('external links tenant facade contract', () => {
     expect(actionsSource).toContain("authorizeTicketAccess(user, trx, tenant, input.ticket_id, 'update')");
     expect(actionsSource).toContain("authorizeTicketAccess(user, trx, tenant, ticketId, 'read')");
     expect(actionsSource).toContain('authorizeTicketAccess(user, trx, tenant, existing.ticket_id, \'update\')');
-    expect(actionsSource).toContain('authorizeTicketAccess(user, trx, tenant, rows[0].ticket_id, \'read\')');
+    expect(actionsSource).toContain('authorizeTicketAccess(user, trx, tenant, row.ticket_id, \'read\')');
 
     expect(authorizationSource).toContain('createAuthorizationKernel');
     expect(authorizationSource).toContain('authorizeResource');

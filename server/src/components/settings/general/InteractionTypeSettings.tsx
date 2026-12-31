@@ -3,7 +3,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Lock, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Lock, MoreVertical } from "lucide-react";
 import { IInteractionType, ISystemInteractionType } from '@alga-psa/types';
 import {
   getAllInteractionTypes,
@@ -73,17 +74,6 @@ const InteractionTypesSettings: React.FC = () => {
   const [selectedImportTypes, setSelectedImportTypes] = useState<string[]>([]);
   const [importConflicts, setImportConflicts] = useState<ImportConflict[]>([]);
   const [conflictResolutions, setConflictResolutions] = useState<Record<string, { action: 'skip' | 'rename' | 'reorder', newName?: string, newOrder?: number }>>({});
-
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   useEffect(() => {
     fetchTypes();
@@ -197,7 +187,7 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.name'),
       dataIndex: 'type_name',
-      minWidth: '220px',
+      kind: 'name',
       render: (value: string, record: IInteractionType) => (
         <div className="flex items-center space-x-2">
           <InteractionIcon icon={record.icon} typeName={record.type_name} />
@@ -208,8 +198,8 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.order'),
       dataIndex: 'display_order',
-      width: '10%',
-      minWidth: '110px',
+      kind: 'number',
+      keep: 1,
       render: (value: number) => (
         <span className="text-gray-600">{value || 0}</span>
       ),
@@ -217,8 +207,8 @@ const InteractionTypesSettings: React.FC = () => {
     {
       title: t('interactions.types.table.actions'),
       dataIndex: 'type_id',
-      width: '10%',
-      minWidth: '90px',
+      kind: 'actions',
+      keep: 'always',
       render: (_: any, record: IInteractionType) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -283,18 +273,13 @@ const InteractionTypesSettings: React.FC = () => {
           data={interactionTypes}
           columns={tenantTypeColumns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
         />
         <SettingsRow>
-          <Button
+          <CreateButton
             id='add-interaction-type-button'
             onClick={() => setShowAddDialog(true)}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('interactions.types.actions.addType')}
-          </Button>
+            label={t('interactions.types.actions.addType')}
+          />
           <Button 
             id="import-interaction-types-button" 
             variant="outline"

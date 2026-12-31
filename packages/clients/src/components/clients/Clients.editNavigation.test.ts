@@ -32,19 +32,19 @@ describe('Clients edit navigation wiring', () => {
     expect(end).toBeGreaterThan(start);
 
     const handlerBody = clientsSource.slice(start, end + 2);
-    expect(handlerBody).toContain('router.push(getClientEditHref(clientId))');
-    expect(handlerBody).not.toContain('router.push(`/msp/clients/${clientId}`)');
+    expect(handlerBody).toContain('list.openRecord(getClientEditHref(clientId))');
+    expect(handlerBody).not.toContain('router.push');
   });
 
   it('routes card-menu Edit through handleEditClient while keeping plain card clicks on the dashboard', () => {
     expect(gridCardSource).toContain("id: 'edit'");
     expect(gridCardSource).toContain('onSelect: () => handleEditClient(client.client_id)');
-    expect(gridCardSource).toContain('router.push(`/msp/clients/${client.client_id}`);');
+    expect(gridCardSource).toContain('openRecord(`/msp/clients/${client.client_id}`);');
   });
 
   it('routes table-row Edit through handleEditClient while keeping plain row and name clicks on the dashboard', () => {
     expect(listSource).toContain('onSelect={() => handleEditClient(record.client_id)}');
-    expect(listSource).toContain('href={`/msp/clients/${client.client_id}`}');
-    expect(listSource).toContain('router.push(`/msp/clients/${client.client_id}`);');
+    expect(listSource).toContain('href={recordHref(`/msp/clients/${record.client_id}`)}');
+    expect(listSource).toContain('openRecord(`/msp/clients/${client.client_id}`);');
   });
 });

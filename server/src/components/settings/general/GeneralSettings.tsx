@@ -5,12 +5,13 @@
 import React from 'react';
 import { Input } from "@alga-psa/ui/components/Input";
 import { Button } from "@alga-psa/ui/components/Button";
+import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@alga-psa/ui/components/Table";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from "@alga-psa/ui/components/SettingsSection";
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
-import { Plus, Trash } from 'lucide-react';
+import { Trash } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   handleError,
@@ -349,14 +350,12 @@ const GeneralSettings = () => {
               onClientTypeFilterChange={setClientTypeFilter}
               placeholder={t('general.clients.placeholder')}
             />
-            <Button
+            <CreateButton
               onClick={handleAddClient}
               id="add-client-button"
               disabled={!selectedClientId}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('general.clients.addClient')}
-            </Button>
+              label={t('general.clients.addClient')}
+            />
           </SettingsRow>
 
           {defaultClient && currentDefaults && (

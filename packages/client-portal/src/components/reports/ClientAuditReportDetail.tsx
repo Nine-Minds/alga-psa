@@ -161,6 +161,7 @@ export function ClientAuditReportDetail({
       {
         title: t('reports.warranty.columns.device', { defaultValue: 'Device' }),
         dataIndex: 'asset_id',
+        kind: 'name',
         // The id is a uuid, so sorting it would shuffle the list rather than order it by name.
         sortable: false,
         render: (_value: string | null, row: ClientSharedAuditItem) =>
@@ -175,6 +176,8 @@ export function ClientAuditReportDetail({
       {
         title: t('devices.columns.type', { defaultValue: 'Type' }),
         dataIndex: 'device',
+        kind: 'text',
+        keep: 2,
         id: 'device_type',
         sortable: false,
         render: (_value: unknown, row: ClientSharedAuditItem) =>
@@ -183,6 +186,8 @@ export function ClientAuditReportDetail({
       {
         title: t('reports.warranty.columns.serial', { defaultValue: 'Serial / tag' }),
         dataIndex: 'device',
+        kind: 'identifier',
+        keep: 1,
         id: 'device_serial',
         sortable: false,
         render: (_value: unknown, row: ClientSharedAuditItem) => serialOf(row) || '—',
@@ -190,6 +195,8 @@ export function ClientAuditReportDetail({
       {
         title: t('devices.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'device',
+        kind: 'text',
+        keep: 3,
         id: 'device_location',
         sortable: false,
         render: (_value: unknown, row: ClientSharedAuditItem) => (row.device ? row.device.location || '—' : '—'),

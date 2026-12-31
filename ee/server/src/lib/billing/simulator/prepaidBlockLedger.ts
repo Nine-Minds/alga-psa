@@ -55,13 +55,14 @@ export function cadenceRuleForLine(
   line: ScenarioLine,
 ): CadenceAdvanceRule {
   if (resolveCadenceOwner(line.cadence_owner) === "client") {
-    const anchor = scenario.invoice_schedule.anchor;
+    const schedule = line.billing_schedule ?? scenario.invoice_schedule;
+    const anchor = schedule.anchor;
     // The engine derives a client-cadence line's service periods from the
-    // CLIENT's billing cycle and never reads the line's own frequency, so
+    // CLIENT's billing cycle (or its billing profile's) and never reads the line's own frequency, so
     // stepping the ledger by that frequency simulated periods — and so block
     // validity and rollover — that invoicing would never produce.
     const billingCycle = normalizeClientBillingCycle(
-      scenario.invoice_schedule.billing_cycle ?? line.billing_frequency,
+      schedule.billing_cycle ?? line.billing_frequency,
     );
     return {
       owner: "client",

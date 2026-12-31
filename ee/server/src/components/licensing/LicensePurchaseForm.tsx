@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
 import {
@@ -576,18 +576,13 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
               <Label htmlFor="licenses-to-add">
                 {t('subscriptionForm.fields.licensesToAdd', { defaultValue: 'Licenses to add' })}
               </Label>
-              <Input
+              <NumericInput
                 id="licenses-to-add"
-                type="number"
-                min={1}
-                step={1}
-                value={additional}
-                onChange={(e) => {
-                  const value = parseInt(e.target.value, 10);
-                  setAdditional(Number.isNaN(value) ? 1 : Math.max(1, value));
-                }}
-                onWheel={(e) => e.currentTarget.blur()}
                 className="max-w-xs"
+                maxDecimals={0}
+                min={1}
+                value={additional}
+                onChange={(value) => setAdditional(value ?? 1)}
               />
               <p className="text-xs text-gray-500 mt-1">
                 {t('subscriptionForm.help.licensesToAdd', {

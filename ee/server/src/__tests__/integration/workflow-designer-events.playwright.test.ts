@@ -167,14 +167,21 @@ async function createWorkflowWait(db: Knex, wait: WaitSeed): Promise<void> {
   });
 }
 
+/** On a narrow window the filters stand behind a button. */
+async function showFilters(page: Page, listId: string): Promise<void> {
+  const toggle = page.locator(`#${listId}-filters-toggle`);
+  if (await toggle.isVisible()) await toggle.click();
+}
+
 async function openEventsTab(page: Page, tenantId: string): Promise<void> {
   await page.context().setExtraHTTPHeaders({ 'x-tenant-id': tenantId });
   await page.goto(`${TEST_CONFIG.baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await page.waitForLoadState('networkidle', { timeout: 30_000 });
   await page.goto(`${TEST_CONFIG.baseUrl}/msp/workflows`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await page.getByRole('tab', { name: 'Events' }).click();
-  await page.locator('#workflow-events-name').waitFor({ state: 'visible', timeout: 20_000 });
+  await page.locator('#workflow-events-search').waitFor({ state: 'visible', timeout: 20_000 });
   await waitForEventsLoaded(page);
+  await showFilters(page, 'workflow-events');
 }
 
 async function selectFromCustomSelect(page: Page, containerId: string, optionText: string) {
@@ -320,8 +327,7 @@ test.describe('Workflow Designer UI - events tab', () => {
       });
 
       await openEventsTab(page, tenantId);
-      await page.locator('#workflow-events-name').fill('workflow.alpha');
-      await page.locator('#workflow-events-apply').click();
+      await page.locator('#workflow-events-search').fill('workflow.alpha');
 
       await expect(page.getByText('workflow.alpha')).toBeVisible();
       await expect(page.getByText('workflow.beta')).toHaveCount(0);
@@ -356,8 +362,7 @@ test.describe('Workflow Designer UI - events tab', () => {
       });
 
       await openEventsTab(page, tenantId);
-      await page.locator('#workflow-events-correlation').fill('corr-beta');
-      await page.locator('#workflow-events-apply').click();
+      await page.locator('#workflow-events-filter-correlation-key').fill('corr-beta');
 
       await expect(page.getByText('workflow.beta')).toBeVisible();
       await expect(page.getByText('workflow.alpha')).toHaveCount(0);
@@ -393,8 +398,7 @@ test.describe('Workflow Designer UI - events tab', () => {
       });
 
       await openEventsTab(page, tenantId);
-      await selectFromCustomSelect(page, 'workflow-events-status', 'Error');
-      await page.locator('#workflow-events-apply').click();
+      await selectFromCustomSelect(page, 'workflow-events-filter-status', 'Error');
 
       await expect(page.getByText('workflow.error')).toBeVisible();
       await expect(page.getByText('workflow.unmatched')).toHaveCount(0);
@@ -431,9 +435,9 @@ test.describe('Workflow Designer UI - events tab', () => {
       });
 
       await openEventsTab(page, tenantId);
-      await page.locator('#workflow-events-from').fill('2025-01-10');
-      await page.locator('#workflow-events-to').fill('2025-01-12');
-      await page.locator('#workflow-events-apply').click();
+      await page.locator('#workflow-events-filter-created').click();
+      await page.locator('#workflow-events-filter-created-from').fill('2025-01-10');
+      await page.locator('#workflow-events-filter-created-to').fill('2025-01-12');
       await waitForEventsLoaded(page);
 
       await expect(page.getByText('workflow.in-range')).toBeVisible();
@@ -469,19 +473,18 @@ test.describe('Workflow Designer UI - events tab', () => {
       });
 
       await openEventsTab(page, tenantId);
-      await page.locator('#workflow-events-name').fill('workflow.alpha');
-      await page.locator('#workflow-events-correlation').fill('corr-alpha');
-      await selectFromCustomSelect(page, 'workflow-events-status', 'Matched');
-      await page.locator('#workflow-events-apply').click();
+      await page.locator('#workflow-events-search').fill('workflow.alpha');
+      await page.locator('#workflow-events-filter-correlation-key').fill('corr-alpha');
+      await selectFromCustomSelect(page, 'workflow-events-filter-status', 'Matched');
       await waitForEventsLoaded(page);
       await expect(page.locator('#workflow-events-reset')).toBeEnabled();
 
       await page.locator('#workflow-events-reset').click();
       await waitForEventsLoaded(page);
 
-      await expect(page.locator('#workflow-events-name')).toHaveValue('');
-      await expect(page.locator('#workflow-events-correlation')).toHaveValue('');
-      await expect(page.locator('#workflow-events-status').getByRole('combobox').first()).toHaveText(/All statuses/);
+      await expect(page.locator('#workflow-events-search')).toHaveValue('');
+      await expect(page.locator('#workflow-events-filter-correlation-key')).toHaveValue('');
+      await expect(page.locator('#workflow-events-filter-status').getByRole('combobox').first()).toHaveText(/Status/);
       await expect(page.getByText('workflow.alpha')).toBeVisible();
       await expect(page.getByText('workflow.beta')).toBeVisible();
     } finally {
@@ -844,13 +847,12 @@ test.describe('Workflow Designer UI - events tab', () => {
       }
 
       await openEventsTab(page, tenantId);
-      await page.locator('#workflow-events-name').fill(marker);
-      await page.locator('#workflow-events-apply').click();
+      await page.locator('#workflow-events-search').fill(marker);
       const errorToast = page.locator('[role="status"]').filter({
         hasText: /Failed to load workflow events|Forbidden/i
       });
       await expect.poll(() => errorToast.count()).toBeGreaterThan(0);
-      await expect(page.locator('#workflow-events-name')).toHaveValue(marker);
+      await expect(page.locator('#workflow-events-search')).toHaveValue(marker);
     } finally {
       await rollbackTenant(db, tenantId).catch(() => undefined);
       await db.destroy();

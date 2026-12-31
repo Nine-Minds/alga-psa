@@ -7,6 +7,7 @@ import React, { Suspense, useRef } from 'react';
 import type { PartialBlock } from '@blocknote/core';
 import { User, Clock, Users, Pencil, ClipboardList } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -53,6 +54,7 @@ import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyScope, Ben
 import { BentoBoard, type BentoBoardTile } from '@alga-psa/ui/components/bento/BentoBoard';
 import { BentoHero } from './BentoHero';
 import { BentoTimelineTile } from './BentoTimelineTile';
+import type { OnPreparedDraftPublished } from '../useAddTicketComment';
 import { TicketConversationNavigator } from '../TicketConversationNavigator';
 import { SlaClocksTile } from './SlaClocksTile';
 import { ScheduledWorkTile, AppointmentRequestsTile, CallsEmailsTile, BillingSummary } from './dataTiles';
@@ -69,8 +71,6 @@ import { useContactCreatePermission } from '../../../hooks/useContactCreatePermi
 
 export interface TicketBentoLayoutProps {
   id: string;
-  /** Observed by TicketDetails' sticky header to float the title on scroll. */
-  titleRef?: React.Ref<HTMLHeadingElement>;
   ticket: ITicket &
     TicketSlaFields & {
       tenant?: string;
@@ -165,6 +165,7 @@ export interface TicketBentoLayoutProps {
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
     timeEntry?: TicketCommentTimeEntryInput,
+    onPreparedDraftPublished?: OnPreparedDraftPublished,
   ) => Promise<boolean>;
   /** Every status of the ticket's board (open and closed), minus the current one. Backs the composer's "status after posting" picker. */
   statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
@@ -708,14 +709,12 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                 />
               </div>
             ) : canEditContact ? (
-              <button
+              <CreateButton
                 id={`${id}-contact-add`}
-                type="button"
-                className="font-medium text-[rgb(var(--color-primary-600))] hover:underline text-left"
+                variant="link"
                 onClick={openContactEditor}
-              >
-                {t('bento.tiles.addContact', 'Add contact')}
-              </button>
+                label={t('bento.tiles.addContact', 'Add contact')}
+              />
             ) : (
               <BentoTileEmptyScope><BentoTileEmpty id={`${id}-contact-none`}>{t('bento.tiles.noContactOnTicket', 'No contact on this ticket')}</BentoTileEmpty></BentoTileEmptyScope>
             )}
@@ -1113,7 +1112,6 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       <div className="mb-block">
         <BentoHero
           id={`${id}-hero`}
-          titleRef={props.titleRef}
           ticket={ticket}
           statusOptions={props.statusOptions}
           priorityOptions={props.priorityOptions}
@@ -1179,7 +1177,6 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           { key: 'who', label: t('bento.groups.who', 'People') },
           { key: 'linked', label: t('bento.groups.linked', 'Linked items') },
         ]}
-        breakpoints={{ medium: 760, wide: 1440 }}
         emptyShelfLabel={t('bento.groups.empty', 'Nothing here yet')}
         narrowTabs={{ main: t('bento.board.conversation', 'Conversation'), side: t('bento.board.details', 'Details') }}
         main={

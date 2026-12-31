@@ -4,10 +4,11 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { FileText } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition, IMarketingCampaign, IMarketingContent } from '@alga-psa/types';
@@ -53,6 +54,7 @@ export function ContentLibrary({
     {
       title: t('marketing.content.columns.title', 'Title'),
       dataIndex: 'title',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       ),
@@ -60,22 +62,32 @@ export function ContentLibrary({
     {
       title: t('marketing.content.columns.campaign', 'Campaign'),
       dataIndex: 'campaign_id',
+      kind: 'text',
+      keep: 1,
       render: (value: string | null) => campaignName(value),
     },
     {
       title: t('marketing.content.columns.variants', 'Variants'),
       dataIndex: 'channel_variants',
+      kind: 'number',
+      keep: 2,
       sortable: false,
       render: (value: Record<string, string>) => Object.keys(value ?? {}).length,
     },
     {
       title: t('marketing.content.columns.updated', 'Updated'),
       dataIndex: 'updated_at',
+      kind: 'date',
+      keep: 3,
       render: (value: string) => formatDate(value),
     },
     {
       title: t('marketing.content.columns.actions', 'Actions'),
       dataIndex: 'content_id',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '200px',
       sortable: false,
       render: (_value: string, record: IMarketingContent) => (
         <div className="flex items-center gap-1.5">
@@ -106,22 +118,19 @@ export function ContentLibrary({
   ];
 
   return (
-    <div className="p-6">
-      <PageHeader
-        className="mb-4"
+    <ListPage>
+      <ListPageHeading
         title={t('marketing.content.title', 'Content')}
         actions={
-          <Button
+          <CreateButton
             id="marketing-content-new"
             type="button"
-            size="sm"
             onClick={() => {
               setEditorFor(null);
               setEditorOpen(true);
             }}
-          >
-            {t('marketing.content.new', 'New content')}
-          </Button>
+            label={t('marketing.content.new', 'New content')}
+          />
         }
       />
 
@@ -134,7 +143,7 @@ export function ContentLibrary({
             'Write the posts you want to publish, then schedule them from the Posts page.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-content-empty-new"
               type="button"
               size="sm"
@@ -142,9 +151,8 @@ export function ContentLibrary({
                 setEditorFor(null);
                 setEditorOpen(true);
               }}
-            >
-              {t('marketing.content.new', 'New content')}
-            </Button>
+              label={t('marketing.content.new', 'New content')}
+            />
           }
         />
       ) : (
@@ -172,6 +180,6 @@ export function ContentLibrary({
         confirmLabel={t('marketing.actions.delete', 'Delete')}
         isConfirming={deleting}
       />
-    </div>
+    </ListPage>
   );
 }

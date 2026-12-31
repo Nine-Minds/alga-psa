@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import {
+  algapayAdjustmentTables,
   algapayTables,
   getConnection,
   tenantDb,
@@ -54,6 +55,10 @@ import type {
 } from './syncRegistryCore';
 import type { AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
+import { correlateAdjustmentRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
+import { prepareAdjustmentAccounting, queueAdjustmentAccounting, type AdjustmentAccountingConnections } from '../accountingSync/algapayAccounting';
+import { postConsumedRefundCorrection } from './consumedRefundCorrection';
+import type { AlgaPayCommandHandlerContext } from './syncRegistryCore';
 
 /**
  * AlgaPay money event handlers & snapshot reconciler (plan pl-9b55ce36, slice S11, feature F011).
@@ -99,6 +104,7 @@ interface TargetInvoiceRow {
 }
 
 interface MoneyExecutionContext {
+  accountingConnections?: AdjustmentAccountingConnections;
   collectionEnabled?: boolean;
   tenant: string;
   connectionId: string;
@@ -1375,6 +1381,7 @@ async function applyReversalCorrection(
     metadata: Record<string, unknown>;
     flagReconciliationRequired?: boolean;
   },
+  matchedRefund?: MatchedRefund,
 ): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
   const now = ctx.clock();
   const nowIso = now.toISOString();
@@ -1608,6 +1615,40 @@ async function applyReversalCorrection(
     notes: input.notes,
     skipAlgaPayDelegationGuard: true,
     allowMultiplePartialReversals: true,
+    ...(matchedRefund ? {
+      settleFullyCredited: matchedRefund.adjustment.mode !== 'repayment',
+      postReversalEffects: async (trx, { paymentId, transactionId }) => {
+        const [effect] = await algapayAdjustmentTables(trx, ctx.tenant).effects().insert({
+          adjustment_id: matchedRefund.adjustment.adjustment_id,
+          leg_id: matchedRefund.attempt.leg_id,
+          attempt_id: matchedRefund.attempt.attempt_id,
+          effect_kind: 'cash_reversal',
+          source_effect_key: matchedRefund.attempt.leg_id,
+          transaction_id: transactionId,
+          reversal_payment_id: paymentId,
+          amount_minor: input.amount,
+          posted_at: now,
+        });
+        const { adjustment, refundId } = matchedRefund;
+        const posting = {
+          adjustment,
+          effect,
+          reversal: {
+            transactionId: input.transactionId,
+            allocationId: input.allocationId,
+            refundId,
+            occurredAt: ctx.occurredAt,
+          },
+        };
+        if (adjustment.mode === 'repayment') {
+          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_repayment_reversal' }, ctx.accountingConnections);
+        } else {
+          const { effect: correction, noteInvoiceId } =
+            await postConsumedRefundCorrection(trx, ctx.tenant, matchedRefund, input.amount, now);
+          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_cash_correction', correction, noteInvoiceId }, ctx.accountingConnections);
+        }
+      },
+    } : {}),
     paymentMetadata: {
       origin: ALGAPAY_PROVIDER,
       algapay_connection_id: ctx.connectionId,
@@ -1752,7 +1793,8 @@ async function applyReversalCorrection(
 
   // Reopen delegation state/balances cleanly without rewriting history.
   const totalAmount = Number(invoice.total_amount ?? 0);
-  const creditApplied = Number(invoice.credit_applied ?? 0);
+  const creditApplied = Number(invoice.credit_applied ?? 0) +
+    (matchedRefund && matchedRefund.adjustment.mode !== 'repayment' ? input.amount : 0);
   const totalPaidAfter = reversal.totalPaid ?? (await sumInvoicePaymentsInTx(ctx.trx, ctx.tenant, invoice.invoice_id));
   const balanceAfter = computeBalanceDue({
     totalAmount,
@@ -1854,7 +1896,7 @@ async function applyRefundFailed(
     reason: string;
     failureReason: string | null;
   },
-): Promise<AlgaPayEventHandlerOutcome> {
+): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
   const now = ctx.clock();
   const currency = input.currency.trim().toUpperCase();
 
@@ -1930,6 +1972,244 @@ async function applyRefundFailed(
   }
 
   return { status: 'applied' };
+}
+
+const DEFERRED_REFUND_KIND = 'refund_awaiting_identity';
+
+interface DeferredRefundEvidence {
+  evidence: RefundEvidence;
+  occurredAt: string;
+  eventId: string | null;
+}
+
+const OPTIONAL_REFUND_IDENTITIES = ['requestId', 'externalReference', 'refundId', 'snapshotReversalId'] as const;
+
+function mergeRefundEvidence(prior: RefundEvidence, incoming: RefundEvidence): RefundEvidence | null {
+  if (prior.status !== incoming.status || prior.paymentId !== incoming.paymentId ||
+    prior.transactionId !== incoming.transactionId || prior.allocationId !== incoming.allocationId ||
+    prior.originalTransactionId !== incoming.originalTransactionId || prior.amount !== incoming.amount ||
+    prior.currency !== incoming.currency ||
+    OPTIONAL_REFUND_IDENTITIES.some(key => prior[key] !== null && incoming[key] !== null && prior[key] !== incoming[key])) {
+    return null;
+  }
+  return {
+    ...prior,
+    requestId: prior.requestId ?? incoming.requestId,
+    externalReference: prior.externalReference ?? incoming.externalReference,
+    refundId: prior.refundId ?? incoming.refundId,
+    snapshotReversalId: prior.snapshotReversalId ?? incoming.snapshotReversalId,
+  };
+}
+
+async function applyRefundEvidence(
+  ctx: MoneyExecutionContext,
+  incoming: RefundEvidence,
+): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
+  const { tenant, connectionId, trx } = ctx;
+  const existing = await findTransactionIdentityInTx(trx, tenant, connectionId, incoming.transactionId);
+  const deferred = existing?.transaction_kind === DEFERRED_REFUND_KIND
+    ? existing.metadata?.deferred_refund as DeferredRefundEvidence | undefined : undefined;
+  const conflict = async () => {
+    const detail = 'Refund evidence conflicts with local command, settlement or prior reversal identity.';
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `refund_identity:${incoming.transactionId}`,
+      conflictKind: 'identity',
+      eventId: ctx.eventId ?? deferred?.eventId,
+      transactionId: incoming.transactionId,
+      allocationId: incoming.allocationId,
+      originalTransactionId: incoming.originalTransactionId,
+      detail,
+    });
+    return { status: 'quarantined' as const, discrepancyCode: 'refund_identity_conflict', detail };
+  };
+  // Validate all known identities together, including a refund ID learned from
+  // an event when the current snapshot only supplies its own reversal ID.
+  const evidence = deferred ? mergeRefundEvidence(deferred.evidence, incoming) : incoming;
+  if (!evidence) return conflict();
+
+  const route = await resolveDelegationForMoneyEvent(ctx, evidence.requestId, evidence.externalReference);
+  const correlation = await correlateAdjustmentRefund(
+    trx, tenant, connectionId, evidence, route.ok ? route.delegation : null, ctx.externalReferenceResolver,
+  );
+  if (correlation.kind === 'conflict') return conflict();
+  if (correlation.kind === 'awaiting_identity') {
+    if (!existing) {
+      const now = ctx.clock();
+      await algapayTables(trx, tenant).transactionIdentities().insert({
+        tenant,
+        connection_id: connectionId,
+        delegation_id: correlation.delegation.delegation_id,
+        transaction_id: evidence.transactionId,
+        original_transaction_id: evidence.originalTransactionId,
+        transaction_kind: DEFERRED_REFUND_KIND,
+        amount_minor: evidence.amount,
+        currency_code: evidence.currency,
+        first_event_id: ctx.eventId,
+        applied_at: null,
+        metadata: JSON.stringify({ deferred_refund: {
+          evidence: {
+            ...evidence,
+            reason: sanitizeSyncDetail(evidence.reason, 300),
+            failureReason: evidence.failureReason ? sanitizeSyncDetail(evidence.failureReason, 300) : null,
+          },
+          eventId: ctx.eventId,
+          occurredAt: ctx.occurredAt.toISOString(),
+        } satisfies DeferredRefundEvidence }),
+        created_at: now,
+        updated_at: now,
+      } as never);
+    } else if (!deferred) {
+      // An already-recorded legacy refund requires no second posting.
+      return existing?.applied_at ? { status: 'applied' } : conflict();
+    } else if ((!deferred.eventId && ctx.eventId) ||
+      OPTIONAL_REFUND_IDENTITIES.some(key => evidence[key] !== deferred.evidence[key])) {
+      await algapayTables(trx, tenant).transactionIdentities()
+        .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
+        .update({
+          first_event_id: deferred.eventId ?? ctx.eventId,
+          updated_at: ctx.clock(),
+          metadata: JSON.stringify({ deferred_refund: {
+            ...deferred,
+            eventId: deferred.eventId ?? ctx.eventId,
+            evidence,
+          } }),
+        } as never);
+    }
+    return { status: 'ignored' };
+  }
+
+  const match = correlation.kind === 'matched' ? correlation.match : undefined;
+  const refundId = match?.refundId ?? evidence.refundId ?? evidence.snapshotReversalId!;
+  const { snapshotReversalId } = evidence;
+  const recordedEvidence = match?.attempt.outcome_evidence;
+  const ledger = algapayAdjustmentTables(trx, tenant);
+  if (match) {
+    const effect = await ledger.effects().findOne({ leg_id: match.attempt.leg_id, effect_kind: 'cash_reversal' });
+    const correction = await ledger.effects().findOne({ leg_id: match.attempt.leg_id, effect_kind: 'consumed_adjustment' });
+    const allocation = await findAllocationIdentityInTx(trx, tenant, connectionId, evidence.allocationId);
+    if (recordedEvidence && (recordedEvidence.status !== evidence.status ||
+      recordedEvidence.transaction_id !== evidence.transactionId ||
+      recordedEvidence.allocation_id !== evidence.allocationId ||
+      (snapshotReversalId && recordedEvidence.snapshot_reversal_id && recordedEvidence.snapshot_reversal_id !== snapshotReversalId))) {
+      return conflict();
+    }
+    if (recordedEvidence || match.superseded || effect || correction || existing?.applied_at) {
+      const sameIdentity = existing?.applied_at &&
+        existing.original_transaction_id === evidence.originalTransactionId &&
+        Number(existing.amount_minor) === evidence.amount && existing.currency_code === evidence.currency;
+      const samePosting = effect && effect.attempt_id === match.attempt.attempt_id &&
+        Number(effect.amount_minor) === evidence.amount && existing?.transaction_kind === 'refund' &&
+        existing.metadata?.alga_payment_id === effect.reversal_payment_id &&
+        allocation?.applied_at && allocation.alga_payment_id === effect.reversal_payment_id &&
+        allocation.invoice_id === match.adjustment.source_invoice_id && allocation.transaction_id === evidence.transactionId &&
+        Number(allocation.amount_minor) === evidence.amount && allocation.currency_code === evidence.currency &&
+        (match.adjustment.mode === 'repayment' ? !correction : correction &&
+          correction.attempt_id === effect.attempt_id && Number(correction.amount_minor) === evidence.amount);
+      const sameFailure = (match.superseded || (!effect && !correction)) && !allocation && evidence.status === 'failed' &&
+        existing?.transaction_kind === 'refund_failed';
+      if (!recordedEvidence || !sameIdentity || (!samePosting && !sameFailure)) return conflict();
+      if ((snapshotReversalId && !recordedEvidence.snapshot_reversal_id) || (ctx.eventId && !recordedEvidence.event_id)) {
+        await ledger.attempts().update({ attempt_id: match.attempt.attempt_id }, {
+          outcome_evidence: {
+            ...recordedEvidence,
+            event_id: recordedEvidence.event_id ?? ctx.eventId,
+            snapshot_reversal_id: recordedEvidence.snapshot_reversal_id ?? snapshotReversalId,
+          },
+          updated_at: ctx.clock(),
+        });
+      }
+      return { status: 'applied' };
+    }
+    if ((existing && !deferred) || allocation) return conflict();
+  }
+
+  const outcome = evidence.status === 'failed'
+    ? await applyRefundFailed(ctx, { ...evidence, refundId })
+    : await applyReversalCorrection(ctx, {
+      ...evidence,
+      kind: 'refund',
+      feeAmount: 0,
+      referencePrefix: 'refund',
+      notes: evidence.refundId
+        ? `AlgaPay refund (${refundId}): ${evidence.reason}`
+        : `AlgaPay refund: ${evidence.reason}`,
+      metadata: {
+        algapay_refund_id: refundId,
+        refund_reason: sanitizeSyncDetail(evidence.reason, 300),
+        ...(match ? {
+          refund_id: refundId,
+          reason: sanitizeSyncDetail(evidence.reason, 300),
+          algapay_adjustment_leg_id: match.attempt.leg_id,
+        } : {}),
+      },
+    }, match);
+  if (match && outcome.status === 'applied') {
+    const now = ctx.clock();
+    const resolved = { state: evidence.status, resolved_at: now, updated_at: now };
+    await ledger.attempts().update({ attempt_id: match.attempt.attempt_id }, {
+      ...resolved,
+      remote_ref: refundId,
+      failure_code: evidence.status === 'failed' ? 'refund_failed' : null,
+      outcome_evidence: {
+        status: evidence.status,
+        event_id: deferred?.eventId ?? ctx.eventId,
+        refund_id: refundId,
+        snapshot_reversal_id: snapshotReversalId,
+        transaction_id: evidence.transactionId,
+        allocation_id: evidence.allocationId,
+        occurred_at: ctx.occurredAt.toISOString(),
+      },
+    });
+    await ledger.legs().update({ leg_id: match.attempt.leg_id }, resolved);
+  }
+  return outcome;
+}
+
+/** Replay independently committed authoritative evidence after the original command is acknowledged. */
+export async function replayDeferredRefund(
+  ctx: AlgaPayCommandHandlerContext,
+  transactionId: string,
+  originalTransactionId: string,
+) {
+  const callbacks: Array<() => Promise<void>> = [];
+  const accountingConnections = ctx.store.rootKnex ? await prepareAdjustmentAccounting(ctx.tenant) : undefined;
+  await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
+    if (!tx.knexTx) return;
+    const pending = await algapayTables(tx.knexTx, ctx.tenant).transactionIdentities()
+      .where({ connection_id: ctx.connectionId, transaction_kind: DEFERRED_REFUND_KIND })
+      .andWhere(query => query.where({ transaction_id: transactionId })
+        .orWhere({ original_transaction_id: originalTransactionId }))
+      .orderBy(['created_at', 'transaction_id']);
+    for (const row of pending) {
+      const deferred = row.metadata?.deferred_refund as DeferredRefundEvidence | undefined;
+      if (!deferred) throw new Error('Missing deferred AlgaPay refund evidence');
+      const outcome = await applyRefundEvidence({
+        tenant: ctx.tenant,
+        connectionId: ctx.connectionId,
+        tx,
+        trx: tx.knexTx,
+        clock: ctx.clock,
+        externalReferenceResolver: ctx.externalReferenceResolver,
+        onAfterCommit: callback => { callbacks.push(callback); },
+        accountingConnections,
+        eventId: deferred.eventId,
+        occurredAt: new Date(deferred.occurredAt),
+      }, deferred.evidence);
+      if (deferred.eventId && outcome.status !== 'ignored') {
+        await tx.updateEventInboxStatus(
+          ctx.tenant, ctx.connectionId, deferred.eventId, outcome.status,
+          outcome.status === 'applied' ? ctx.clock() : null,
+        );
+      }
+    }
+  });
+  for (const callback of callbacks) {
+    try {
+      await callback();
+    } catch (error) {
+      logger.error('[AlgaPayMoneyPosting] Deferred refund post-commit callback failed', { error });
+    }
+  }
 }
 
 // ── 5. dispute.opened & dispute.resolved ─────────────────────────────────────
@@ -2531,6 +2811,7 @@ function buildEventExecutionContext(ctx: AlgaPayEventHandlerContext): MoneyExecu
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),
@@ -2634,23 +2915,11 @@ async function reconcileSnapshotReversal(
   }
 
   if (reversal.kind === 'refund') {
-    if (normalizedStatus === 'failed') {
-      await applyRefundFailed(ctx, {
-        refundId: reversal.reversal_id,
-        paymentId: reversal.payment_id,
-        transactionId: reversal.transaction_id,
-        allocationId: reversal.allocation_id,
-        originalTransactionId: reversal.original_transaction_id,
-        amount: reversal.amount,
-        currency: reversal.currency,
-        reason: reversal.reason,
-        failureReason: reversal.reason,
-      });
-      return;
-    }
-    if (normalizedStatus !== 'succeeded') return;
-    await applyReversalCorrection(ctx, {
-      kind: 'refund',
+    if (normalizedStatus !== 'succeeded' && normalizedStatus !== 'failed') return;
+    await applyRefundEvidence(ctx, {
+      status: normalizedStatus,
+      refundId: null,
+      snapshotReversalId: reversal.reversal_id,
       requestId: reversal.request_id,
       externalReference: reversal.external_reference,
       paymentId: reversal.payment_id,
@@ -2659,14 +2928,8 @@ async function reconcileSnapshotReversal(
       originalTransactionId: reversal.original_transaction_id,
       amount: reversal.amount,
       currency: reversal.currency,
-      feeAmount: 0,
-      referencePrefix: 'refund',
       reason: reversal.reason,
-      notes: `AlgaPay refund: ${reversal.reason}`,
-      metadata: {
-        algapay_refund_id: reversal.reversal_id,
-        refund_reason: sanitizeSyncDetail(reversal.reason, 300),
-      },
+      failureReason: normalizedStatus === 'failed' ? reversal.reason : null,
     });
     return;
   }
@@ -2720,6 +2983,7 @@ export async function reconcileMoneyFromSnapshot(
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),
@@ -2883,71 +3147,40 @@ export function registerAlgaPayMoneyPostingHandlers(
     options,
   );
 
-  registry.registerEventHandler(
-    'refund.succeeded',
-    async (ctx) => {
-      const execCtx = buildEventExecutionContext(ctx);
-      if (!execCtx) return { status: 'ignored' };
-      const parsed = RefundEventPayloadSchema.safeParse(ctx.event.payload);
-      if (!parsed.success) {
-        return {
-          status: 'quarantined',
-          discrepancyCode: 'invalid_refund_succeeded_payload',
-          detail: 'refund.succeeded payload failed v1 schema validation.',
-        };
-      }
-      const p = parsed.data;
-      return applyReversalCorrection(execCtx, {
-        kind: 'refund',
-        requestId: ctx.event.request_id,
-        externalReference: ctx.event.external_reference,
-        paymentId: p.payment_id,
-        transactionId: p.transaction_id,
-        allocationId: p.allocation_id,
-        originalTransactionId: p.original_transaction_id,
-        amount: p.amount,
-        currency: p.currency,
-        feeAmount: 0,
-        referencePrefix: 'refund',
-        reason: p.reason,
-        notes: `AlgaPay refund (${p.refund_id}): ${p.reason}`,
-        metadata: {
-          algapay_refund_id: p.refund_id,
-          refund_reason: sanitizeSyncDetail(p.reason, 300),
-        },
-      });
-    },
-    options,
-  );
-
-  registry.registerEventHandler(
-    'refund.failed',
-    async (ctx) => {
-      const execCtx = buildEventExecutionContext(ctx);
-      if (!execCtx) return { status: 'ignored' };
-      const parsed = RefundEventPayloadSchema.safeParse(ctx.event.payload);
-      if (!parsed.success) {
-        return {
-          status: 'quarantined',
-          discrepancyCode: 'invalid_refund_failed_payload',
-          detail: 'refund.failed payload failed v1 schema validation.',
-        };
-      }
-      const p = parsed.data;
-      return applyRefundFailed(execCtx, {
-        refundId: p.refund_id,
-        paymentId: p.payment_id,
-        transactionId: p.transaction_id,
-        allocationId: p.allocation_id,
-        originalTransactionId: p.original_transaction_id,
-        amount: p.amount,
-        currency: p.currency,
-        reason: p.reason,
-        failureReason: p.failure_reason ?? null,
-      });
-    },
-    options,
-  );
+  for (const status of ['succeeded', 'failed'] as const) {
+    registry.registerEventHandler(
+      `refund.${status}`,
+      async (ctx) => {
+        const execCtx = buildEventExecutionContext(ctx);
+        if (!execCtx) return { status: 'ignored' };
+        const parsed = RefundEventPayloadSchema.safeParse(ctx.event.payload);
+        if (!parsed.success || parsed.data.status !== status) {
+          return {
+            status: 'quarantined',
+            discrepancyCode: `invalid_refund_${status}_payload`,
+            detail: `refund.${status} payload failed v1 outcome validation.`,
+          };
+        }
+        const p = parsed.data;
+        return applyRefundEvidence(execCtx, {
+          status,
+          refundId: p.refund_id,
+          snapshotReversalId: null,
+          requestId: ctx.event.request_id,
+          externalReference: ctx.event.external_reference,
+          paymentId: p.payment_id,
+          transactionId: p.transaction_id,
+          allocationId: p.allocation_id,
+          originalTransactionId: p.original_transaction_id,
+          amount: p.amount,
+          currency: p.currency,
+          reason: p.reason,
+          failureReason: p.failure_reason ?? null,
+        });
+      },
+      options,
+    );
+  }
 
   registry.registerEventHandler(
     'dispute.opened',

@@ -87,7 +87,7 @@ describe('small ticket component i18n wiring contract', () => {
     expect(source).toContain("t('categoryPicker.excludingNoCategory', 'excluding No category')");
     expect(source).toContain("t('categoryPicker.excludingPrefix', {");
     expect(source).toContain("t('categoryPicker.excludingCount', {");
-    expect(source).toContain("t('categoryPicker.addNew', 'Add new category')");
+    expect(source).toContain("t('categoryPicker.addNew', 'New category')");
   });
 
   it('T096: routes ticket navigation aria labels through translations', () => {

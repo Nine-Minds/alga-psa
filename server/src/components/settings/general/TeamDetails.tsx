@@ -340,6 +340,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
     {
       title: t('teams.details.table.member'),
       dataIndex: 'user_id',
+      kind: 'name',
       render: (_value: unknown, member: ITeamMember) => {
         const isPending = pendingAdditions.includes(member.user_id);
         return (
@@ -363,7 +364,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
     {
       title: t('teams.details.table.role'),
       dataIndex: 'role',
-      width: '120px',
+      kind: 'status',
       render: (_value: unknown, member: ITeamMember) => {
         // Show Lead badge based on pending manager selection, not just server data
         const isLead = selectedManagerId
@@ -385,7 +386,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
       title: '',
       id: 'actions',
       dataIndex: 'user_id',
-      width: '80px',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, member: ITeamMember) => (
         <Button

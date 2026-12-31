@@ -10,6 +10,10 @@ const { listCustodyQueue } = vi.hoisted(() => ({
     rows: [], total: 60, tabCounts: {},
   })),
 }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../../actions/assetCustodyActions', () => ({ listCustodyQueue }));
 vi.mock('../../context/AssetCrossFeatureContext', () => ({ useAssetCrossFeature: () => ({}) }));
 vi.mock('./custodyClient', () => ({
@@ -23,6 +27,8 @@ vi.mock('@alga-psa/core', () => ({
   getCurrentDateInUserTimeZone: () => '2026-11-02', formatCalendarDate: (date: string) => date,
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: (key: string, options?: any) => options?.defaultValue ?? key }),
 }));
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
@@ -73,7 +79,7 @@ it('searches clients on demand and resets queue pagination when the client filte
   expect(searchClients).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Next page'));
   await waitFor(() => expect(listCustodyQueue).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })));
-  fireEvent.click(document.getElementById('custody-client-filter-trigger')!);
+  fireEvent.click(document.getElementById('custody-queue-filter-client-id-trigger')!);
   fireEvent.click(await screen.findByText('Acme Corp'));
   expect(searchClients).toHaveBeenCalledWith(expect.objectContaining({ page: 0, status: 'active', clientType: 'all' }));
   await waitFor(() => expect(listCustodyQueue).toHaveBeenLastCalledWith(expect.objectContaining({

@@ -335,6 +335,18 @@ describe('what each target creates', () => {
     expect(await t('tickets').where({ client_id: clientId })).toHaveLength(1);
   });
 
+  it('shares the order ticket with the client’s default contact group', async () => {
+    const clientId = await addClient();
+    const groupId = randomUUID();
+    await t('client_portal_visibility_groups').insert({ tenant, group_id: groupId, client_id: clientId, name: 'Approvers', is_client_default: true });
+    const item = await addCatalogItem();
+    const result = await run(order(clientId, {
+      lines: [{ service_id: item.serviceId, description: 'Dock', quantity: 1, unit_price: 100 }],
+      options: { one_time_products: 'ticket_materials', new_ticket: { board_id: boardId } },
+    }));
+    expect(await t('tickets').where({ ticket_id: result.ticket!.ticket_id }).first('contact_group_id')).toEqual({ contact_group_id: groupId });
+  });
+
   it('opens no ticket for an order without products, and refuses an unknown board', async () => {
     const clientId = await addClient();
     const options = { one_time_products: 'ticket_materials' as const, new_ticket: { board_id: boardId } };

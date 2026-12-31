@@ -7,7 +7,7 @@ import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/c
 import { randomUUID } from 'node:crypto';
 
 import { resolveContractLineDisplayKinds, resolveTemplateLineDisplayKinds } from '../services/prepaidBlockConfigService';
-import { resolveEffectiveRecurringUnitPricingInTransaction } from '../lib/billing/seatRevisions';
+import { resolveEffectiveRecurringUnitPricingInTransaction, resolveUnitPricingViewDate } from '../lib/billing/seatRevisions';
 import { resolveUsageMeasurementRevision } from '../lib/billing/usageMeasurementTransitions';
 
 import Contract from '@alga-psa/billing/models/contract';
@@ -20,6 +20,7 @@ import {
 } from '@alga-psa/types';
 import type { ContractBillingTrace } from '@alga-psa/types';
 import { loadContractBillingTrace } from '@alga-psa/shared/billingClients/contractBillingTrace';
+import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import {
   IContractTemplate,
   IContractTemplateWithLines,
@@ -42,6 +43,7 @@ import { resolveMemberRate, type ServicePriceRateRow } from '@alga-psa/shared/bi
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildContractRecordCreatedPayload } from '@alga-psa/workflow-streams';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
+import { toPlainDate } from '@alga-psa/core';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 
 import { Knex } from 'knex';
@@ -782,6 +784,9 @@ export interface IContractSummary {
    * .billing_frequency` is not the cadence anything is billed on.
    */
   billedContractCadenceFrequencies: string[];
+  /** How many of the client-cadence lines bill on their billing profile's own cycle, and those cycles. */
+  billedProfileCycleLineCount: number;
+  billedProfileCycles: string[];
   totalClientAssignments: number;
   activeClientCount: number;
   poRequiredCount: number;
@@ -828,6 +833,8 @@ export const getContractSummary = withAuth(async (
     let billedContractCadenceLineCount = 0;
     let billedClientCadenceLineCount = 0;
     const billedContractCadenceFrequencies: string[] = [];
+    let billedProfileCycleLineCount = 0;
+    let billedProfileCycles: string[] = [];
     // The billed cadence is derived from the lines that can bill: an inactive
     // line generates no service period and no invoice item, so its frequency
     // must not turn an invoiced monthly contract into a "Mixed" header. The
@@ -880,6 +887,15 @@ export const getContractSummary = withAuth(async (
           billing_frequency: string | null;
           total: number | string;
         }>);
+      // A client-cadence line whose billing profile sets its own cycle bills on
+      // that one, not on the client's.
+      const cycleOverrides = await loadLineCycleOverrides(knex, tenant, {
+        contractLineIds: await tenantScopedTable(knex, tenant, 'contract_lines')
+          .where({ contract_id: contractId, is_active: true })
+          .pluck('contract_line_id'),
+      });
+      billedProfileCycleLineCount = cycleOverrides.size;
+      billedProfileCycles = [...new Set(cycleOverrides.values())];
     }
 
     const assignmentColumns = [
@@ -941,6 +957,8 @@ export const getContractSummary = withAuth(async (
       billedContractCadenceLineCount,
       billedClientCadenceLineCount,
       billedContractCadenceFrequencies,
+      billedProfileCycleLineCount,
+      billedProfileCycles,
       totalClientAssignments: totalAssignments,
       activeClientCount,
       poRequiredCount: poRequiredAssignments,
@@ -1117,6 +1135,8 @@ export interface IContractLineOverview {
    * `base_rate` is then the amount) and for templates.
    */
   recurring_amount: number | null;
+  /** The cycle the line bills on when its billing profile sets one; otherwise the client's applies. */
+  profile_billing_cycle?: string | null;
   display_order: number;
   services: {
     service_id: string;
@@ -1177,6 +1197,21 @@ export interface IContractOverview {
   billingTrace: ContractBillingTrace | null;
 }
 
+function currentCalendarDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Today, or the earliest assignment start when the contract has not started yet. */
+async function resolveContractDisplayDate(knex: Knex, tenant: string, contractId: string): Promise<string> {
+  const today = currentCalendarDate();
+  const row = await tenantScopedTable(knex, tenant, 'client_contracts')
+    .where({ contract_id: contractId })
+    .orderBy('start_date', 'asc')
+    .first('start_date');
+  const start = row?.start_date ? toPlainDate(row.start_date).toString() : null;
+  return start && start > today ? start : today;
+}
+
 /**
  * Get comprehensive contract overview including contract lines, services, and estimated value
  */
@@ -1215,7 +1250,15 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
       }
     }
 
+    // A contract that has not started yet is shown as it will first bill: a rate
+    // saved before the start is effective from the start, not from today.
+    const displayDate = isTemplate
+      ? currentCalendarDate()
+      : await resolveContractDisplayDate(knex, tenant, contractId);
+
     let contractLines: IContractLineOverview[] = [];
+    // The date each line's rate is read at; its amount is valued at the same one.
+    const priceDateByLine = new Map<string, string>();
 
     if (isTemplate) {
       // Get template lines with their services
@@ -1261,7 +1304,8 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
         const configMap = new Map<string, any>((configs as any[]).map((c: any) => [c.service_id, c]));
 
         // Per-seat services carry their basis (and an optional default unit
-        // rate) in the template fixed-config row; bundle services have none.
+        // rate) in the template fixed-config row; a bundle service has a
+        // 'bundle' row or none.
         const templateConfigIds = (configs as any[]).map((c: any) => c.config_id).filter(Boolean);
         const templateFixedRows = templateConfigIds.length > 0
           ? await tenantScopedTable(knex, tenant, 'contract_template_line_service_fixed_config')
@@ -1390,7 +1434,15 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
           (services as any[]).map((svc: any) => [svc.service_id, svc.item_kind ?? null]),
         );
 
-        const asOf = new Date().toISOString().slice(0, 10);
+        // Unit pricing follows the Contract lines tab: the first service boundary
+        // for a line that has never billed, otherwise the contract's display date.
+        const asOf = await resolveUnitPricingViewDate({
+          trx: knex as Knex.Transaction,
+          tenant,
+          contractLineId: line.contract_line_id,
+          asOf: displayDate,
+        });
+        priceDateByLine.set(line.contract_line_id, asOf);
         // Configuration IDs whose displayed quantity/rate reflect the effective
         // revision-aware values rather than frozen columns.
         const effectiveUnitConfigIds = new Set<string>();
@@ -1557,10 +1609,19 @@ export const getContractOverview = withAuth(async (user, { tenant }, contractId:
     // A contract whose every line was removed bills nothing, which is zero, not "variable".
     let totalEstimatedMonthlyValue: number | null = contractLines.length > 0 && activeLines.length === 0 ? 0 : null;
 
+    if (!isTemplate && contractLines.length > 0) {
+      const cycleOverrides = await loadLineCycleOverrides(knex, tenant, {
+        contractLineIds: contractLines.map((line) => line.contract_line_id),
+      });
+      for (const line of contractLines) {
+        line.profile_billing_cycle = cycleOverrides.get(line.contract_line_id) ?? null;
+      }
+    }
+
     // A cadence Prepaid Block lives on an Hourly line but bills a fixed fee every period, so a
     // contract with only such lines still has a fixed monthly value.
     const contractValues = !isTemplate && (hasFixedServices || hasHourlyServices)
-      ? await getContractMonthlyFixedValuesByContract(knex, tenant, [contractId])
+      ? await getContractMonthlyFixedValuesByContract(knex, tenant, [contractId], displayDate, priceDateByLine)
       : null;
     if (contractValues && (hasFixedServices || contractValues.get(contractId)?.hasCadencePrepaidBlock)) {
       // Real contracts use the canonical shared valuation so the overview,

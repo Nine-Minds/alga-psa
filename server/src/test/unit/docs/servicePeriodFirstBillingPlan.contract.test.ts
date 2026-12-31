@@ -143,6 +143,9 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Per-seat recurring services (feature/contract-services-per-seat-recurring-quantities)
   // seed billing_cycle_alignment in their preset fixtures after the snapshot.
   'server/src/test/integration/contractServicesPerSeatPreset.integration.test.ts',
+  // Bundled-service rate refusal coverage seeds billing_cycle_alignment in its
+  // preset fixtures; it landed after the pass-0 snapshot.
+  'server/src/test/integration/bundledServiceRate.writePaths.integration.test.ts',
   // Hourly minimum/rounding defaults moved onto the contract line
   // (fix/contract_hourly_defaults); the detailed-projection regression test
   // seeds billing_cycle_alignment on its row fixtures and landed after the
@@ -198,6 +201,18 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // alga-2026-0003874: the mixed fixed line suite supplies a service period so the
+  // engine can settle prorated coverage.
+  'packages/billing/tests/contractBilling.mixedFixedLine.test.ts',
+  // alga-2026-0003876: the contract line save suite seeds a service period to prove
+  // which boundary view mode reads saved unit pricing at.
+  'packages/billing/tests/contractLineSave.db.test.ts',
+  // alga-2026-0003876: the per-seat display suite moves a line's first service period to
+  // prove the overview prices its rate and amount at the same date.
+  'server/src/test/integration/contractServicesPerSeatDisplay.integration.test.ts',
+  // alga-2026-0002825: tenant export redaction policy names the service-period keys
+  // an audit entry may carry out of the tenant.
+  'packages/jobs/src/lib/migrations/auditEntryPolicy.ts',
   // alga-2026-0003661: marketplace fixed-text guard renders the contract panel with a
   // pricing preview fixture that carries service-period bounds.
   'server/src/test/unit/components/integrations/marketplaceHardcodedText.test.tsx',
@@ -239,6 +254,10 @@ const servicePeriodPostInventoryRefs = new Set([
   // Workflow event emitter contract fixtures (alga0002106) carry billing event payloads with period fields.
   'server/src/test/unit/workflow-event-contracts/contracts/billing.ts',
   'server/src/test/integration/billing/billingProfileAttribution.integration.test.ts',
+  // alga-2026-0003868: periods of a billing profile with its own billing cycle.
+  'server/src/test/integration/api/billingProfilesInvoiceWorkflow.integration.test.ts',
+  'server/src/test/integration/api/contractLineBillingProfile.integration.test.ts',
+  'server/src/test/integration/billing/clientMergeBillingCycles.integration.test.ts',
   'packages/billing/src/lib/billing/pricing/isPeriodAlreadyInvoiced.ts',
   // alga-2026-0002684: cadence Prepaid Block reads the client-cadence billed recurring periods.
   'shared/billingClients/billedClientCadenceRecurringPeriods.ts',

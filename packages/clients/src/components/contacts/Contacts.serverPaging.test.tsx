@@ -38,7 +38,7 @@ vi.mock('@alga-psa/tags/actions', () => ({
   isTagActionError: () => false,
 }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
-vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
+vi.mock('@alga-psa/tags/hooks', () => ({ useListTagPermissions: () => ({ permissions: undefined, loading: false }) }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
@@ -58,6 +58,10 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
 vi.mock('@alga-psa/ui/components/ShareActionsMenu', () => ({ ShareActionsMenu: () => null }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
+  Group: ({ children }: any) => <>{children}</>,
+  Portal: ({ children }: any) => <>{children}</>,
+  Sub: ({ children }: any) => <>{children}</>,
+  RadioGroup: ({ children }: any) => <>{children}</>,
   Root: ({ children }: any) => <div>{children}</div>,
   Trigger: ({ children }: any) => <>{children}</>,
   Content: ({ children }: any) => <div>{children}</div>,
@@ -84,11 +88,6 @@ vi.mock('@alga-psa/ui/components/AsyncClientPicker', () => ({
     <button type="button" id={id} data-selected={selectedClientIds.join(',')} onClick={() => onSelectedClientIdsChange(['client-a'])} />
   ),
 }));
-vi.mock('@alga-psa/ui/components/SearchInput', () => ({
-  SearchInput: ({ id, value, onChange }: any) => (
-    <input data-testid={id} value={value} onChange={onChange} />
-  ),
-}));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/ClientNameCell', () => ({ default: () => null }));
@@ -101,8 +100,8 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   ShortcutActiveRegion: ({ children }: any) => <div>{children}</div>,
   usePageCreateShortcut: () => undefined,
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: hoisted.useListViews }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({ ...(await original<object>()), useListViews: hoisted.useListViews }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: () => ({ value: 10, setValue: vi.fn() }),
 }));
@@ -110,7 +109,10 @@ vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
   useDocumentsCrossFeature: () => ({ getDocumentsByEntity: vi.fn() }),
 }));
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 vi.mock('../../lib/usersHelpers', () => ({ getCurrentUserAsync: vi.fn(async () => ({ user_id: 'user-1' })) }));
@@ -156,10 +158,28 @@ const shown = () => screen.queryAllByText(/^Person \d\d$/).map((cell) => cell.te
 
 describe('Contacts — server paging with the real DataTable', () => {
   beforeEach(() => {
+    window.history.replaceState(null, '', '/msp/contacts');
     hoisted.getContactsListPage.mockReset();
     // Answer after a network-like delay, as the server action does.
     hoisted.getContactsListPage.mockImplementation((q: { page: number }) =>
       new Promise((resolve) => setTimeout(() => resolve(pageOf(q.page)), 20)));
+  });
+
+  it('renders the seeded view columns on first paint and updates the table when a view is applied', () => {
+    render(<Contacts initialContacts={people.slice(0, 10)} initialPage={{
+      ...initialPage,
+      live: {
+        ...initialPage.live,
+        columnOrder: ['email', 'full_name'],
+        columnVisibility: { created_at: false },
+      },
+    }} />);
+    const headings = () => screen.getAllByRole('columnheader').map((header) => header.textContent?.replace(/[↑↓]$/, ''));
+    expect(headings()).toEqual(['Email', 'Name', 'Phone number', 'Location', 'Client', 'Tags', 'Actions']);
+
+    const { adapter, live, onApply } = hoisted.useListViews.mock.lastCall![0];
+    act(() => onApply(adapter.apply({ columns: { order: ['client_name'], visibility: { email: false } } }, live), { viewId: 'v1' }));
+    expect(headings()).toEqual(['Client', 'Name', 'Created', 'Phone number', 'Location', 'Tags', 'Actions']);
   });
 
   it('moves to page 2 and stays there once its rows arrive', async () => {
@@ -209,8 +229,8 @@ describe('Contacts — server paging with the real DataTable', () => {
     expect(hoisted.getContactsListPage).toHaveBeenCalledTimes(2);
   });
 
-  const clientFilter = () => document.getElementById('contacts-client-filter')!;
-  const resetButton = () => document.getElementById('reset-filters-button') as HTMLButtonElement;
+  const clientFilter = () => document.getElementById('contacts-filter-client-ids')!;
+  const resetButton = () => document.getElementById('contacts-reset') as HTMLButtonElement;
   const lastQuery = () => hoisted.getContactsListPage.mock.calls.at(-1)![0];
   const lastListViewOptions = () => hoisted.useListViews.mock.calls.at(-1)![0];
 
@@ -233,15 +253,31 @@ describe('Contacts — server paging with the real DataTable', () => {
 
   it('applies the clients of a view and clears the search', async () => {
     render(<Contacts initialContacts={people.slice(0, 10)} initialPage={initialPage} />);
-    fireEvent.change(screen.getByTestId('filter-contacts'), { target: { value: 'mict' } });
+    fireEvent.change(document.getElementById('contacts-search')!, { target: { value: 'mict' } });
     expect(lastListViewOptions().searchText).toBe('mict');
 
     act(() => lastListViewOptions().onApply({
       filters: { status: 'active', clientIds: ['client-b'] }, sort: { by: 'full_name', direction: 'asc' }, pageSize: 10,
-    }));
+    }, { viewId: 'v1' }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ clientIds: ['client-b'], search: '', page: 1 }));
     expect(clientFilter().dataset.selected).toBe('client-b');
     expect(lastListViewOptions().searchText).toBe('');
+  });
+
+  it('keeps its filters in the address, and opens with the ones it finds there', async () => {
+    const first = render(<Contacts initialContacts={people.slice(0, 10)} initialPage={initialPage} />);
+    fireEvent.click(clientFilter());
+    fireEvent.click(document.getElementById('contacts-table-pagination-next-btn')!);
+    await waitFor(() => expect(shown()[0]).toBe('Person 11'));
+    expect(window.location.search).toBe('?clientIds=client-a&page=2');
+    expect(document.getElementById('contact-name-link-c11')!.getAttribute('href'))
+      .toBe(`/msp/contacts/c11?returnFilters=${encodeURIComponent(encodeURIComponent('clientIds=client-a&page=2'))}`);
+    first.unmount();
+
+    hoisted.getContactsListPage.mockClear();
+    render(<Contacts initialContacts={people.slice(0, 10)} initialPage={initialPage} />);
+    await waitFor(() => expect(shown()[0]).toBe('Person 11'));
+    expect(lastQuery()).toMatchObject({ clientIds: ['client-a'], page: 2 });
   });
 
   it('drops a client the lookup does not find, and keeps every reference until it has answered or when it fails', async () => {
