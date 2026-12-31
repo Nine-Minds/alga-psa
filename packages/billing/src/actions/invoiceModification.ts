@@ -26,6 +26,8 @@ import { capAppliesToInvoiceCurrency } from '../lib/billing/compute/projectCapMa
 import ProjectBillingScheduleEntry from '../models/projectBillingScheduleEntry';
 import { persistInvoiceCharges, persistManualInvoiceCharges, recalculatePercentageDiscountInvoiceCharges, resolveTaxRegionCodeForRate, validateManualChargeAttribution } from '../services/invoiceService'; // Import persistManualInvoiceCharges
 import QuoteActivity from '../models/quoteActivity';
+import { remarkProviderInvoiceTax } from '../lib/tax-provider/remarkInvoiceTax';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { QUOTE_ACTIVITY_TYPES } from '../lib/quoteActivityTypes';
 import { reconcileAutomaticInvoiceAdjustments } from '../services/invoiceAutomaticAdjustments';
 import Invoice from '@alga-psa/billing/models/invoice';
@@ -1158,6 +1160,12 @@ export const updateDraftInvoiceProperties = withAuth(async (
       if (!nextBillingProfileId) {
         resolvedBillingProfileName = null;
       }
+    }
+
+    // The date and the billing profile are inputs to a tax provider's answer.
+    if (invoice.tax_provider && (movesProfile || normalizedInvoiceDate !== (invoice.invoice_date instanceof Date
+      ? invoice.invoice_date.toISOString() : String(invoice.invoice_date)).slice(0, 10))) {
+      await remarkProviderInvoiceTax(trx, tenant, invoiceId);
     }
 
     if (resolvedBillingProfileId && !resolvedBillingProfileName) {
@@ -2351,6 +2359,23 @@ async function updateManualInvoiceItemsInternal(
         resolvedTaxRegions.set(item.item_id, region);
       }
 
+      // On a tax provider invoice a null treatment for an unrated service is
+      // the editor's default when the service is picked, not a choice.
+      const unchosenNonTaxable = new Set<string>();
+      if (isTaxProviderInvoice(invoice)) {
+        for (const item of changes.updatedItems) {
+          if (item.tax_rate_id !== null || !item.service_id || item.is_discount) continue;
+          const stored = await tenantScopedTable(trx, tenant, 'invoice_charges')
+            .where({ item_id: item.item_id, invoice_id: invoiceId })
+            .first('service_id');
+          if (!stored || stored.service_id === item.service_id) continue;
+          const service = await tenantScopedTable(trx, tenant, 'service_catalog')
+            .where({ service_id: item.service_id })
+            .first('tax_rate_id');
+          if (service && !service.tax_rate_id) unchosenNonTaxable.add(item.item_id);
+        }
+      }
+
       // First pass: Update all items with their new values
       for (const item of changes.updatedItems) {
         // The selected tax treatment is authoritative for an edited line: a
@@ -2358,7 +2383,7 @@ async function updateManualInvoiceItemsInternal(
         // Non-taxable and clears any stale region even when the linked service
         // is taxable. An absent choice (`undefined`) leaves the stored treatment
         // untouched, preserving legacy callers.
-        const hasExplicitTaxTreatment = item.tax_rate_id !== undefined;
+        const hasExplicitTaxTreatment = item.tax_rate_id !== undefined && !unchosenNonTaxable.has(item.item_id);
         const explicitTaxRateId = item.tax_rate_id || null;
         const resolvedTaxRegion = hasExplicitTaxTreatment
           ? explicitTaxRateId
@@ -2382,13 +2407,17 @@ async function updateManualInvoiceItemsInternal(
           client_contract_id: item.client_contract_id,
           adjustment_period_start: item.adjustment_period_start,
           adjustment_period_end: item.adjustment_period_end,
-          is_taxable: hasExplicitTaxTreatment ? Boolean(explicitTaxRateId) : item.is_taxable,
+          is_taxable: unchosenNonTaxable.has(item.item_id)
+            ? true
+            : hasExplicitTaxTreatment ? Boolean(explicitTaxRateId) : item.is_taxable,
           // The durable intent the delegated export reads: without it an edited
           // line kept its original treatment and Xero taxed (or skipped) it
           // against the operator's choice.
-          tax_treatment: hasExplicitTaxTreatment
-            ? (explicitTaxRateId ? 'taxable' : 'non_taxable')
-            : undefined,
+          tax_treatment: unchosenNonTaxable.has(item.item_id)
+            ? 'taxable'
+            : hasExplicitTaxTreatment
+              ? (explicitTaxRateId ? 'taxable' : 'non_taxable')
+              : undefined,
           tax_region: resolvedTaxRegion,
           manual_line_metadata: item.manual_line_metadata !== undefined
             ? (item.manual_line_metadata ? JSON.stringify(item.manual_line_metadata) : null)
@@ -2702,7 +2731,8 @@ async function addManualInvoiceItemsInternal(
           service_id: item.service_id || undefined,
           description: item.description,
           tax_region: item.tax_region || client.tax_region,
-          tax_rate_id: (item as any).tax_rate_id ?? null,
+          // A provider invoice saves non-taxable only when someone chose it.
+          tax_rate_id: (item as any).tax_rate_id ?? (isTaxProviderInvoice(invoice) ? undefined : null),
           location_id: (item as any).location_id ?? null,
           is_taxable: item.is_taxable !== false,
           applies_to_service_id: item.applies_to_service_id,

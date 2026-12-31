@@ -2,14 +2,15 @@
 
 import React, { useMemo } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { QuantityInput } from '../../QuantityInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
-import { Plus, X, Package } from 'lucide-react';
+import { X, Package } from 'lucide-react';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { TemplateWizardData } from '../TemplateWizard';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
@@ -184,7 +185,7 @@ export function TemplateFixedFeeServicesStep({
             defaultValue: "Applies when lines bill on the contract's own cadence.",
           })}
           {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
-            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead, or their billing profile's if it sets one; their rate is charged once per billing period.",
           }) : null}
         </p>
 
@@ -390,18 +391,16 @@ export function TemplateFixedFeeServicesStep({
                           defaultValue: 'Quantity (optional)',
                         })}
                   </Label>
-                  <QuantityInput
+                  <NumericInput
                     id={`template-fixed-quantity-${index}`}
                     min={isUnitFixedService(service) ? 0 : 1}
                     value={service.quantity ?? (isUnitFixedService(service) ? 0 : 1)}
-                    onCommit={(value) =>
-                      handleQuantityChange(
-                        index,
-                        isUnitFixedService(service)
-                          ? Math.max(0, Math.floor(value))
-                          : Math.max(1, value)
-                      )
-                    }
+                    maxDecimals={0}
+                    onChange={(quantity) => {
+                      // An emptied field changes nothing; the quantity comes back when it is left.
+                      if (quantity === undefined) return;
+                      handleQuantityChange(index, isUnitFixedService(service) ? quantity : Math.max(1, quantity));
+                    }}
                     className="w-24"
                   />
                   <p className="text-xs text-[rgb(var(--color-text-400))]">
@@ -450,16 +449,13 @@ export function TemplateFixedFeeServicesStep({
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="template-fixed-add-service"
             type="button"
             variant="secondary"
             onClick={handleAddService}
-            className="inline-flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {t('templateFixed.actions.addService', { defaultValue: 'Add service' })}
-          </Button>
+            label={t('templateFixed.actions.addService', { defaultValue: 'Add service' })}
+          />
         </div>
       </div>
     </ReflectionContainer>

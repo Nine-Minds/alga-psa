@@ -28,7 +28,6 @@ describe('UsageTracking i18n wiring contract', () => {
 
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
     expect(source).toContain("t('usage.bucketHoursOverview', { defaultValue: 'Bucket hours overview' })");
-    expect(source).toContain("t('usage.usageRecords', { defaultValue: 'Usage records' })");
     expect(source).toContain("t('usage.table.client', { defaultValue: 'Client' })");
     expect(source).toContain("t('usage.table.service', { defaultValue: 'Service' })");
     expect(source).toContain("t('usage.table.quantity', { defaultValue: 'Quantity' })");
@@ -76,7 +75,6 @@ describe('UsageTracking i18n wiring contract', () => {
 
     const pseudoKeys = [
       'usage.bucketHoursOverview',
-      'usage.usageRecords',
       'usage.table.client',
       'usage.table.service',
       'usage.dialog.editTitle',

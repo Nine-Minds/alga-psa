@@ -34,7 +34,8 @@ jobs:
       - name: Run legacy extension grep guard
         run: npm run guard:ext-v2
 
-      # Ratchets for hand-made page chrome: docs/ui/design_guidelines.md#page-chrome
+      # Ratchets for hand-made page chrome and list filters:
+      # docs/ui/design_guidelines.md#page-chrome and #list-filters
       - name: Check page-chrome labels
         run: node tools/i18n/check-chrome-labels.cjs
 

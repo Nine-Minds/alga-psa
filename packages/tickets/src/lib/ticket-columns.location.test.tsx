@@ -19,8 +19,8 @@ function columns(columnVisibility: Record<string, boolean>) {
 /** T066: the Location column is offered by the picker and off until it is asked for (OQ2). */
 describe('Location column', () => {
   it('is in the catalog, off by default, and overridable per user', () => {
-    const location = TICKET_COLUMNS.find((column) => column.key === 'location');
-    expect(location?.defaultVisible).toBe(false);
+    const location = TICKET_COLUMNS.find((column) => column.id === 'location');
+    expect(location?.hiddenByDefault).toBe(true);
     expect(resolveTicketColumnVisibility().location).toBe(false);
     expect(resolveTicketColumnVisibility({ location: true }).location).toBe(true);
   });

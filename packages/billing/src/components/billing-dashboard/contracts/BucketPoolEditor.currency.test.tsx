@@ -12,15 +12,16 @@ import '@testing-library/jest-dom';
 
 const SYMBOLS: Record<string, string> = { USD: '$', EUR: '€' };
 
-vi.mock('@alga-psa/ui/lib', () => ({
+vi.mock('@alga-psa/ui/lib/currency/useCurrencyFormat', () => ({
   useCurrencyFormat: () => ({
-    symbol: (currency?: string) => (currency ? SYMBOLS[currency] : 'TENANT-DEFAULT'),
+    currencyCode: 'XTS',
+    symbol: (currency?: string) => (currency && currency !== 'XTS' ? SYMBOLS[currency] : 'TENANT-DEFAULT'),
   }),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key);
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/billing/actions/bucketPoolActions', () => ({

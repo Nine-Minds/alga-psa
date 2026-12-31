@@ -5,7 +5,7 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
-import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_ALLOWLISTED_TABLES, type AmpTable } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_212_COLUMNS, AMP_212_TABLES, AMP_213_TABLES, AMP_28_COLUMNS, AMP_28_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, AMP_ALLOWLISTED_TABLES, type AmpTable } from '@alga-psa/migration-spec';
 import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
 
 let storage: LocalStorageProvider, db: Knex, directory: string;
@@ -219,8 +219,8 @@ describe('products, stock, orders, materials and layouts of a full transfer', ()
     try {
       const { content_sha256: _content, ...manifest } = reader.manifestRows()[0], rows: Record<string, Record<string, unknown>[]> = {};
       for (const table of AMP_ALLOWLISTED_TABLES) {
-        if (table === 'amp_manifest' || ([...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_210_TABLES, ...AMP_211_TABLES] as string[]).includes(table)) continue;
-        rows[table] = reader.allRows(table as AmpTable).map(row => Object.fromEntries(Object.entries(row).filter(([column]) => ![AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS].some(added => added[table]?.includes(column)))));
+        if (table === 'amp_manifest' || table === 'protected_files' || ([...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_210_TABLES, ...AMP_211_TABLES, ...AMP_212_TABLES, ...AMP_213_TABLES] as string[]).includes(table)) continue;
+        rows[table] = reader.allRows(table as AmpTable).map(row => Object.fromEntries(Object.entries(row).filter(([column]) => ![AMP_28_COLUMNS, AMP_29_COLUMNS, AMP_210_COLUMNS, AMP_211_COLUMNS, AMP_212_COLUMNS].some(added => added[table]?.includes(column)))));
       }
       for (const row of rows.organizations) {
         const extension = JSON.parse(String(row.extension_json));
@@ -276,7 +276,7 @@ describe('products, stock, orders, materials and layouts of a full transfer', ()
     try {
       for (const [entity, change, code] of cases) {
         const changed = join(directory, `${entity}-${code}.amp`), rows: Record<string, Record<string, unknown>[]> = {};
-        for (const table of AMP_ALLOWLISTED_TABLES) if (table !== 'amp_manifest') rows[table] = reader.allRows(table as AmpTable);
+        for (const table of AMP_ALLOWLISTED_TABLES) if (table !== 'amp_manifest' && table !== 'protected_files') rows[table] = reader.allRows(table as AmpTable);
         Object.assign(rows[entity][0], change);
         new AmpPackageBuilder(changed).write(manifest, rows, files);
         expect((await preflightWorkspaceTransfer(db, changed, randomUUID())).issues, `${entity} ${code}`).toEqual([expect.objectContaining({ code, entity })]);

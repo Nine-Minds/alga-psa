@@ -53,6 +53,7 @@ import {
   handleTenantExportJob,
 } from '@alga-psa/jobs/handlers/tenantExportHandler';
 import { registerConversationFileExport } from './co-managed-export-files.js';
+import { registerForwardedInvoicePdfExport } from './tenant-export-invoice-pdfs.js';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
@@ -504,6 +505,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     timer.unref();
     try {
       await registerConversationFileExport();
+      registerForwardedInvoicePdfExport();
       await handleTenantExportJob({ id: jobId, data } as never, {
         signal: controller.signal,
         restart: activity.info.attempt > 1,

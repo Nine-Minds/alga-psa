@@ -478,7 +478,7 @@
             "status_id": { "type": "string", "format": "uuid", "description": "Initial ticket status identifier. Call GET /api/v1/statuses?type=ticket&board_id=... to list valid statuses for the chosen board. The status_id MUST belong to the same board as board_id. Do not send a status label like \"Open\" or a field named \"status\"." },
             "priority_id": { "type": "string", "format": "uuid", "description": "Ticket priority identifier. Use GET /api/v1/priorities or sample existing tickets to obtain a valid priority_id. Always include the UUID (never send fields named \"priority\" or the textual priority name)." },
             "contact_name_id": { "type": "string", "format": "uuid", "nullable": true, "description": "Primary contact for this ticket. Look up contacts through GET /api/v1/contacts (optionally filter by client_id) before supplying this reference." },
-            "contact_group_id": { "type": "string", "format": "uuid", "nullable": true, "description": "A contact group of the ticket's client, shared with in addition to the requester (contact_name_id). Call GET /api/v1/clients/{id}/contact-groups to list the groups of the chosen client. A group of another client is refused with HTTP 400." },
+            "contact_group_id": { "type": "string", "format": "uuid", "nullable": true, "description": "A contact group of the ticket's client, shared with in addition to the requester (contact_name_id). Call GET /api/v1/clients/{id}/contact-groups to list the groups of the chosen client. A group of another client is refused with HTTP 400. Left out, the ticket takes the client's default group (is_client_default) when the board shares with it; send null for no group." },
             "location_id": { "type": "string", "format": "uuid", "nullable": true, "description": "Client location identifier. Call GET /api/v1/clients/{client_id}/locations to enumerate valid locations for the chosen client." },
             "category_id": { "type": "string", "format": "uuid", "nullable": true, "description": "Ticket category identifier. Fetch categories via GET /api/v1/categories/ticket (filter by board_id if necessary) to resolve the correct category_id." },
             "subcategory_id": { "type": "string", "format": "uuid", "nullable": true, "description": "Ticket subcategory identifier. After retrieving the category list or tree (GET /api/v1/categories/ticket or GET /api/v1/categories/ticket/tree/{board_id}), choose the desired subcategory_id." },
@@ -912,7 +912,7 @@
       "metadata": {
         "displayName": "Add Ticket External Link",
         "summary": "Add an external link to a ticket",
-        "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record is rejected. Provide an http(s) url when the system has no URL template. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
+        "description": "Creates an external-system reference for a ticket. Defaults to a ticket-level link; set entity_type to 'comment' with a comment_id to attach the reference to one of the ticket's comments. Only one origin link per entity is permitted; a duplicate external record (same system, realm and external_id) is rejected with 409 duplicate_external_link. Provide an http(s) url when the system has no URL template. When realm is omitted and the url is a recognised address of the same external_id, realm is read from the url. Use GET /api/v1/tickets/by-external-link to find an existing ticket for the same external record before creating one.",
         "rbacResource": "ticket",
         "approvalRequired": false
       }
@@ -1007,7 +1007,7 @@
       "metadata": {
         "displayName": "Find Ticket By External Link",
         "summary": "Find a ticket by its external record",
-        "description": "Returns the ticket and matching link for a system/external_id pair, with an optional external_parent_id for comment-level records. Returns 404 when no ticket carries the external record. Use this as the dedupe check before creating a ticket from an external source.",
+        "description": "Returns the ticket and matching link for a system/external_id pair, with an optional external_parent_id for comment-level records and an optional realm for the site (Jira host, owner/repo). Returns 404 when no ticket carries the external record, and 409 ambiguous_external_link when realm is omitted and the record is linked to different tickets on different sites: repeat the call with realm instead of picking one. Use this as the dedupe check before creating a ticket from an external source.",
         "rbacResource": "ticket",
         "approvalRequired": false
       }

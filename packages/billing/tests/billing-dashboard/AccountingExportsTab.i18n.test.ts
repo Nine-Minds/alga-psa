@@ -23,11 +23,10 @@ function getLeaf(record: Record<string, unknown>, dottedPath: string): unknown {
 }
 
 describe('AccountingExportsTab i18n wiring contract', () => {
-  it('T019: wires the card title, batch table headers, and action buttons through msp/billing translations', () => {
+  it('T019: wires the batch table headers, and action buttons through msp/billing translations', () => {
     const source = read('../../src/components/billing-dashboard/accounting/AccountingExportsTab.tsx');
 
     expect(source).toContain("const { t } = useTranslation('msp/billing');");
-    expect(source).toContain("t('accountingExports.title', { defaultValue: 'Accounting exports' })");
     expect(source).toContain("t('accountingExports.table.batch', { defaultValue: 'Batch' })");
     expect(source).toContain("t('accountingExports.table.adapter', { defaultValue: 'Adapter' })");
     expect(source).toContain("t('accountingExports.table.status', { defaultValue: 'Status' })");

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -108,6 +109,7 @@ export default function AllowedDownloadHostsCard() {
     {
       title: t('mcpServer.downloadHosts.table.host', { defaultValue: 'Host' }),
       dataIndex: 'pattern',
+      kind: 'name',
       render: (_v, r) => (
         <span className="flex items-center gap-2">
           <span className="font-mono text-xs">{r.pattern}</span>
@@ -118,10 +120,14 @@ export default function AllowedDownloadHostsCard() {
     {
       title: t('mcpServer.downloadHosts.table.used', { defaultValue: 'Used for' }),
       dataIndex: 'label',
+      kind: 'text',
+      keep: 1,
     },
     {
       title: t('mcpServer.downloadHosts.table.allowed', { defaultValue: 'Allowed' }),
       dataIndex: 'enabled',
+      kind: 'selection',
+      keep: 'always',
       render: (_v, r) => (
         <Switch
           id={`download-host-builtin-${r.pattern}`}
@@ -139,21 +145,28 @@ export default function AllowedDownloadHostsCard() {
     {
       title: t('mcpServer.downloadHosts.table.host', { defaultValue: 'Host' }),
       dataIndex: 'hostPattern',
+      kind: 'name',
       render: (_v, r) => <span className="font-mono text-xs">{r.hostPattern}</span>,
     },
     {
       title: t('mcpServer.downloadHosts.table.note', { defaultValue: 'Note' }),
       dataIndex: 'note',
+      kind: 'longText',
+      keep: 1,
       render: (_v, r) => r.note ?? '',
     },
     {
       title: t('mcpServer.downloadHosts.table.addedBy', { defaultValue: 'Added by' }),
       dataIndex: 'addedBy',
+      kind: 'person',
+      keep: 3,
       render: (_v, r) => r.addedBy ?? '',
     },
     {
       title: t('mcpServer.downloadHosts.table.addedOn', { defaultValue: 'Added on' }),
       dataIndex: 'addedAt',
+      kind: 'date',
+      keep: 2,
       render: (_v, r) => new Date(r.addedAt).toLocaleDateString(),
     },
     ...(canManage
@@ -161,6 +174,8 @@ export default function AllowedDownloadHostsCard() {
           {
             title: '',
             dataIndex: 'entryId',
+            kind: 'actions',
+            keep: 'always',
             render: (_v: unknown, r: CustomHostView) => (
               <Button
                 id={`download-host-remove-${r.hostPattern}`}
@@ -218,9 +233,13 @@ export default function AllowedDownloadHostsCard() {
       )}
       {canManage && (
         <SettingsRow>
-          <Button id="download-hosts-add" variant="outline" onClick={() => setAddOpen(true)} disabled={busy}>
-            {t('mcpServer.downloadHosts.add', { defaultValue: 'Add host' })}
-          </Button>
+          <CreateButton
+            id="download-hosts-add"
+            variant="outline"
+            onClick={() => setAddOpen(true)}
+            disabled={busy}
+            label={t('mcpServer.downloadHosts.add', { defaultValue: 'Add host' })}
+          />
         </SettingsRow>
       )}
 

@@ -32,7 +32,7 @@ const mocks = vi.hoisted(() => ({
   t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key,
 }));
 
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: mocks.t }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => undefined, useTranslation: () => ({ t: mocks.t }) }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 vi.mock('@alga-psa/ui/components/providers/TenantProvider', () => ({ useTenant: () => 'tenant' }));
 vi.mock('../../context/ClientCrossFeatureContext', () => ({ useOptionalClientCrossFeature: () => mocks.teams }));

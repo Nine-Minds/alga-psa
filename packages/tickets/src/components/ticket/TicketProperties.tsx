@@ -11,6 +11,7 @@ import { ITicketResource } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { TagManager } from '@alga-psa/tags/components';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { resolveTicketCallPhoneWithSource } from './bento/ticketCallPhone';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
@@ -592,22 +593,14 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               onTimeEntryLogged={onTimeEntryLogged}
             />
           )}
-          {dataSource.capabilities.timeEntryCreate && <Button
-            {...withDataAutomationId({ id: `${id}-add-time-entry-btn` })}
+          {dataSource.capabilities.timeEntryCreate && <CreateButton
+            id={`${id}-add-time-entry-btn`}
             type="button"
-            className={`w-full mt-4 flex items-center justify-center`}
+            className="w-full mt-4"
             onClick={onAddTimeEntry}
-            disabled={isLaunchingTimeEntry}
-          >
-            <span className="mr-2">{t('properties.addTimeEntry', 'Add time entry')}</span>
-            {isLaunchingTimeEntry ? (
-              <Spinner size="button" variant="inverted" />
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="#D6BBFB">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-              </svg>
-            )}
-          </Button>}
+            busy={isLaunchingTimeEntry}
+            label={t('properties.addTimeEntry', 'Add time entry')}
+          />}
 
           {ticket.ticket_id && userId && (
             <TicketTimeEntries

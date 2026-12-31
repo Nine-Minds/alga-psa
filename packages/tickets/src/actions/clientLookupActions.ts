@@ -277,6 +277,8 @@ export interface TicketContactGroupOption {
   mailable_count: number;
   /** Members with an active portal login who cannot see the ticket's board there; 0 with no board. */
   portal_blocked_count: number;
+  /** The group new tickets of this client start with. */
+  is_client_default: boolean;
 }
 
 /** The client's contact groups, for the ticket's contact group picker. */
@@ -294,11 +296,11 @@ export const listTicketContactGroupOptions = withAuth(async (
   if (!(await (await scopeFor(knex, tenant, user)).permits('client', clientId))) return [];
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
-    const groups: Array<{ group_id: string; name: string }> = await tenantDb(trx, tenant)
+    const groups: Array<{ group_id: string; name: string; is_client_default: boolean }> = await tenantDb(trx, tenant)
       .table('client_portal_visibility_groups')
       .where({ client_id: clientId })
       .orderBy('name', 'asc')
-      .select('group_id', 'name');
+      .select('group_id', 'name', 'is_client_default');
     const groupIds = groups.map((group) => group.group_id);
     const members = await countMembersForGroups(trx, tenant, { clientId, groupIds });
     const mailable = await countMailableMembersForGroups(trx, tenant, groupIds);
@@ -311,6 +313,7 @@ export const listTicketContactGroupOptions = withAuth(async (
       member_count: members.get(group.group_id) ?? 0,
       mailable_count: mailable.get(group.group_id) ?? 0,
       portal_blocked_count: blocked.get(group.group_id) ?? 0,
+      is_client_default: group.is_client_default,
     }));
   });
 });

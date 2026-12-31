@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Kennisbasis",
-    "subtitle": "Skep en bestuur kennisbasisartikels",
     "actions": {
       "import": "Voer in",
       "newArticle": "Nuwe artikel"
@@ -49,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Kennisbasisartikels",
     "countSummary": "Aantal artikels: {{count}}",
     "itemLabel": "artikels",
     "empty": "Geen artikels gevind nie",
-    "createFirst": "Skep u eerste artikel",
     "table": {
       "title": "Titel",
       "type": "Tipe",

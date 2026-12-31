@@ -3,6 +3,7 @@
 import React from 'react';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getEntraMappingPreview,
@@ -630,11 +631,17 @@ export function EntraTenantMappingTable({
     );
   }, []);
 
+  // Nine columns: those between the first and the last give up side padding rather than text.
+  // A heading wraps instead of widening its column, which would push the last one out.
+  const wrappingHeader = 'whitespace-normal hyphens-auto [overflow-wrap:anywhere]';
+  const tightHeader = `${wrappingHeader} px-2`;
+  const tightCell = '!px-2';
   const mappingColumns: ColumnDefinition<MappingTenantRow>[] = [
     {
       title: t('integrations.entra.tenantMapping.columns.entraTenant'),
       dataIndex: 'displayName',
-      width: '180px',
+      kind: 'name',
+      headerClassName: wrappingHeader,
       render: (_value, row) => {
         const title =
           row.displayName || row.primaryDomain || t('integrations.entra.tenantMapping.unnamedDirectory');
@@ -651,13 +658,19 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.primaryDomain'),
       dataIndex: 'primaryDomain',
-      width: '150px',
+      kind: 'text',
+      keep: 7,
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       render: (_value, row) => row.primaryDomain || '—',
     },
     {
       title: t('integrations.entra.tenantMapping.columns.status'),
       dataIndex: 'state',
-      width: '120px',
+      kind: 'status',
+      keep: 2,
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       render: (_value, row) => {
         const state = row.isSkipped ? 'skipped' : row.state;
         const variant: BadgeVariant =
@@ -671,7 +684,7 @@ export function EntraTenantMappingTable({
                   ? 'needsReview'
                   : 'unmatched';
         return (
-          <Badge variant={variant} size="sm">
+          <Badge variant={variant} size="sm" className="whitespace-normal">
             {state === 'create_new'
               ? t('integrations.entra.tenantMapping.actions.import')
               : t(`integrations.entra.tenantMapping.states.${labelKey}`)}
@@ -682,7 +695,10 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.suggestedClient'),
       dataIndex: 'candidates',
-      width: '190px',
+      kind: 'text',
+      keep: 3,
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       sortable: false,
       render: (_value, row) => {
         const topCandidate = row.candidates[0];
@@ -703,7 +719,10 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.selectClient'),
       dataIndex: 'selectedClientId',
-      width: '230px',
+      kind: 'control',
+      keep: 1,
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       sortable: false,
       render: (_value, row) => {
         const persistedMapped = row.existingMappings.filter(
@@ -749,7 +768,10 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.portalAccessGroup'),
       dataIndex: 'selectedEntitlementGroupId',
-      width: '220px',
+      kind: 'control',
+      keep: 4,
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       sortable: false,
       render: (_value, row) => {
         const options = groupOptionsByTenant[row.managedTenantId] || [];
@@ -759,7 +781,7 @@ export function EntraTenantMappingTable({
           <div className="flex flex-col gap-1">
             <select
               id={`entra-entitlement-group-${row.managedTenantId}`}
-              className="h-control rounded-md border border-input bg-background px-2 text-sm"
+              className="h-control w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
               disabled={
                 !row.selectedClientId ||
                 row.isSkipped ||
@@ -800,12 +822,15 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.provisioningModeOverride'),
       dataIndex: 'selectedProvisioningMode',
-      width: '200px',
+      kind: 'control',
+      keep: 5,
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       sortable: false,
       render: (_value, row) => (
         <select
           id={`entra-provisioning-mode-${row.managedTenantId}`}
-          className="h-control rounded-md border border-input bg-background px-2 text-sm"
+          className="h-control w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
           disabled={!row.selectedClientId || row.isSkipped}
           value={row.selectedProvisioningMode}
           onChange={(event) =>
@@ -833,12 +858,15 @@ export function EntraTenantMappingTable({
     {
       title: t('integrations.entra.tenantMapping.columns.defaultRole'),
       dataIndex: 'selectedDefaultRoleName',
-      width: '160px',
+      kind: 'control',
+      keep: 6,
+      headerClassName: tightHeader,
+      cellClassName: tightCell,
       sortable: false,
       render: (_value, row) => (
         <input
           id={`entra-default-role-${row.managedTenantId}`}
-          className="h-control w-32 rounded-md border border-input bg-background px-2 text-sm"
+          className="h-control w-full rounded-md border border-input bg-background px-2 text-sm"
           disabled={!row.selectedClientId || row.isSkipped}
           value={row.selectedDefaultRoleName || ''}
           onChange={(event) => updateDefaultRoleName(row.managedTenantId, event.target.value)}
@@ -847,46 +875,53 @@ export function EntraTenantMappingTable({
       ),
     },
     {
+      // The id keeps this column in view in every language when a narrower window hides others.
+      id: 'actions',
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
-      width: sharedDirectoryWrites ? '260px' : '176px',
+      kind: 'actions',
+      keep: 'always',
+      headerClassName: wrappingHeader,
       sortable: false,
       render: (_value, row) => {
         const persistedMappedCount = row.existingMappings.filter(
           (entry) => entry.mappingState === 'mapped' && Boolean(entry.clientId)
         ).length;
         return (
-          <div className="flex flex-nowrap items-center gap-2">
+          <div className="flex flex-col items-start gap-1">
             {sharedDirectoryWrites ? (
               <Button
                 id={`entra-manage-clients-${row.managedTenantId}`}
                 type="button"
-                size="sm"
+                size="xs"
                 variant="outline"
                 onClick={() => setEditorManagedTenantId(row.managedTenantId)}
                 disabled={loading}
               >
-                {persistedMappedCount > 1
-                  ? t('integrations.entra.sharedDirectory.actions.manageClientsCount', {
-                      count: persistedMappedCount,
-                    })
-                  : t('integrations.entra.sharedDirectory.actions.manageClients')}
+                <span className="whitespace-normal">
+                  {persistedMappedCount > 1
+                    ? t('integrations.entra.sharedDirectory.actions.manageClientsCount', {
+                        count: persistedMappedCount,
+                      })
+                    : t('integrations.entra.sharedDirectory.actions.manageClients')}
+                </span>
               </Button>
             ) : null}
             <Button
               id={`entra-import-row-${row.managedTenantId}`}
               type="button"
-              size="sm"
+              size="xs"
               variant="outline"
               onClick={() => handleImportAsClient(row)}
               disabled={loading}
             >
-              {t('integrations.entra.tenantMapping.actions.import')}
+              {/* The table keeps a button on one line and cuts it; the span lets a long label wrap. */}
+              <span className="whitespace-normal">{t('integrations.entra.tenantMapping.actions.import')}</span>
             </Button>
             <Button
               id={`entra-skip-row-${row.managedTenantId}`}
               type="button"
-              size="sm"
+              size="xs"
               variant="outline"
               onClick={() => handleSkip(row)}
               disabled={loading}
@@ -902,36 +937,34 @@ export function EntraTenantMappingTable({
   ];
 
   return (
-    <div className="space-y-3" id="entra-mapping-table">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <div className="flex flex-wrap gap-2">
-          <Button
-            id="entra-confirm-selected-mappings"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void handleConfirmSelectedMappings()}
-            disabled={loading || confirmingMappings || mappingsToConfirm.length === 0}
-          >
-            {confirmingMappings
-              ? t('integrations.entra.tenantMapping.actions.confirming')
-              : t('integrations.entra.tenantMapping.actions.confirmSelected')}
-          </Button>
-          <Button
-            id="entra-preselect-exact-matches"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handlePreselectExactMatches}
-            disabled={loading}
-          >
-            {t('integrations.entra.tenantMapping.actions.preselectExact')}
-          </Button>
-          <Button id="entra-mapping-refresh" type="button" variant="outline" size="sm" onClick={loadPreview} disabled={loading}>
-            {t('integrations.entra.tenantMapping.actions.refresh')}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-field" id="entra-mapping-table">
+      <SettingsRow>
+        <Button
+          id="entra-confirm-selected-mappings"
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void handleConfirmSelectedMappings()}
+          disabled={loading || confirmingMappings || mappingsToConfirm.length === 0}
+        >
+          {confirmingMappings
+            ? t('integrations.entra.tenantMapping.actions.confirming')
+            : t('integrations.entra.tenantMapping.actions.confirmSelected')}
+        </Button>
+        <Button
+          id="entra-preselect-exact-matches"
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handlePreselectExactMatches}
+          disabled={loading}
+        >
+          {t('integrations.entra.tenantMapping.actions.preselectExact')}
+        </Button>
+        <Button id="entra-mapping-refresh" type="button" variant="outline" size="sm" onClick={loadPreview} disabled={loading}>
+          {t('integrations.entra.tenantMapping.actions.refresh')}
+        </Button>
+      </SettingsRow>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {confirmFeedback ? <p className="text-sm text-muted-foreground">{confirmFeedback}</p> : null}

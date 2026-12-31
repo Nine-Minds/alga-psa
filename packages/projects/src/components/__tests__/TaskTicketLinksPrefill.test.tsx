@@ -129,7 +129,7 @@ describe('TaskTicketLinks prefill', () => {
       </TicketIntegrationProvider>
     );
 
-    expect(screen.getByRole('button', { name: 'Create ticket' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add ticket' })).toBeInTheDocument();
   });
 
   it('fetches project client before opening QuickAddTicket', async () => {
@@ -149,7 +149,7 @@ describe('TaskTicketLinks prefill', () => {
       </TicketIntegrationProvider>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add ticket' }));
     expect(getProjectMock).toHaveBeenCalledWith('project-1');
   });
 
@@ -170,7 +170,7 @@ describe('TaskTicketLinks prefill', () => {
       </TicketIntegrationProvider>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add ticket' }));
 
     await waitFor(() => expect(mockCtx.renderQuickAddTicket).toHaveBeenCalled());
     const renderProps = (mockCtx.renderQuickAddTicket as ReturnType<typeof vi.fn>).mock.calls[0][0];
@@ -197,7 +197,7 @@ describe('TaskTicketLinks prefill', () => {
       </TicketIntegrationProvider>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add ticket' }));
 
     await waitFor(() => expect(mockCtx.renderQuickAddTicket).toHaveBeenCalled());
     const renderProps = (mockCtx.renderQuickAddTicket as ReturnType<typeof vi.fn>).mock.calls[0][0];
@@ -221,7 +221,7 @@ describe('TaskTicketLinks prefill', () => {
       </TicketIntegrationProvider>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add ticket' }));
 
     await waitFor(() => expect(mockCtx.renderQuickAddTicket).toHaveBeenCalled());
     const renderProps = (mockCtx.renderQuickAddTicket as ReturnType<typeof vi.fn>).mock.calls[0][0];
@@ -247,7 +247,7 @@ describe('TaskTicketLinks prefill', () => {
       </TicketIntegrationProvider>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add ticket' }));
 
     await waitFor(() => expect(mockCtx.renderQuickAddTicket).toHaveBeenCalled());
     const renderProps = (mockCtx.renderQuickAddTicket as ReturnType<typeof vi.fn>).mock.calls[0][0];

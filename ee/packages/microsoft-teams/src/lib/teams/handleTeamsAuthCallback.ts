@@ -3,6 +3,7 @@ import { getTeamsAvailability } from './teamsAvailability';
 import { resolveTeamsTabAuthState, type TeamsTabAuthState } from './resolveTeamsTabAuthState';
 import { redirectToAppPath } from '@alga-psa/core/redirectToAppPath';
 import { buildTeamsReauthPath } from './buildTeamsReauthUrl';
+import { getTeamsBrandNameForTenant } from './resolveTeamsBrandName';
 import { sendBotActivity } from './bot/teamsBotConnector';
 import { isBotConnectorConfigured } from './bot/teamsBotCredentials';
 import { findTeamsConversationReferenceByConversationId } from './bot/teamsConversationReferences';
@@ -171,7 +172,7 @@ async function sendTeamsBotWelcomeCard(params: {
       return;
     }
 
-    const title = 'You are signed in to AlgaPSA';
+    const title = `You are signed in to ${await getTeamsBrandNameForTenant(params.tenantId)}`;
     const text = `${params.userName ? `${params.userName}, your` : 'Your'} Microsoft account is now linked. Try “my tickets” to see your queue, or “help” for everything the bot can do.`;
     const welcomeActivity = {
       type: 'message' as const,

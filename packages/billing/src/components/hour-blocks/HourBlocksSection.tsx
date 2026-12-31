@@ -109,6 +109,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.block', { defaultValue: 'Block' }),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (value: string | undefined, record) => (
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
@@ -123,6 +124,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.remaining', { defaultValue: 'Remaining' }),
       dataIndex: 'remaining_minutes',
+      kind: 'number',
+      keep: 1,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number, record) => {
@@ -147,6 +150,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.value', { defaultValue: 'Value' }),
       dataIndex: 'remaining_value',
+      kind: 'number',
+      keep: 3,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number, record) => (
@@ -158,6 +163,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (_value: string, record) => (
         <div className="flex flex-wrap items-center gap-1.5">
           {getStatusBadge(t, record)}
@@ -175,6 +182,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.expiration', { defaultValue: 'Expiration' }),
       dataIndex: 'expiration_date',
+      kind: 'date',
+      keep: 4,
       render: (value: string | null | undefined, record) => (
         <div className="min-w-0">
           {value ? (
@@ -193,6 +202,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.source', { defaultValue: 'Source' }),
       dataIndex: 'source_invoice_id',
+      kind: 'text',
+      keep: 5,
       render: (value: string | null | undefined, record) => {
         if (isContractBlock(record)) {
           return (
@@ -235,7 +246,8 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
     {
       title: t('columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'block_id',
-      width: '5%',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string, record) => {
         const actionable = record.status === 'active' || record.status === 'pending';
         return (

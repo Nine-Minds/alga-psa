@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Condições de pagamento personalizadas",
     "help": "As alterações aplicam-se às faturas futuras. As condições arquivadas continuam válidas onde já foram atribuídas. Pode reutilizar um nome arquivado.",
-    "add": "Adicionar condição",
+    "add": "Nova condição de pagamento",
     "name": "Nome",
     "rule": "Regra de vencimento",
     "days": "Dias após a fatura",
@@ -136,7 +136,6 @@
       "subtotal": "Subtotal de localização",
       "unassigned": "Itens sem localização",
       "pickerPlaceholder": "Selecione um local",
-      "addLocationButton": "+ Adicionar localização",
       "removeGroup": "Remover local",
       "emptyGroup": "Ainda não há itens para este local.",
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar o faturamento em vários locais.",
@@ -230,7 +229,6 @@
       "notSet": "Nenhum local selecionado",
       "groupHeading": "Localização",
       "pickerPlaceholder": "Selecione um local",
-      "addLocationButton": "+ Adicionar localização",
       "removeGroup": "Remover local",
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar a cotação de vários sites.",
       "emptyGroup": "Ainda não há itens para este local.",
@@ -313,7 +311,7 @@
       },
       "changed": {
         "title": "Este orçamento foi alterado",
-        "body": "Este orçamento foi alterado desde que você o abriu. Entre em contato conosco."
+        "body": "Este orçamento foi alterado desde que você o abriu. Recarregue a página para ver o total atualizado."
       },
       "optionalItems": "Itens opcionais",
       "optionalHint": "Escolha os itens opcionais que deseja. Sua escolha é enviada ao aceitar.",
@@ -451,7 +449,6 @@
       "mixBoth": "recorrente e único",
       "mixRecurring": "recorrente",
       "mixOneTime": "uma vez",
-      "addLocation": "+ Adicionar localização",
       "fromTemplate": "+ Do modelo"
     },
     "clientFacing": {
