@@ -1,9 +1,15 @@
+import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { isClientCadenceFrequencyNotAllowedError } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { describeRenewalActivationRefusal } from '../services/renewalActivationRefusal';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
+import { FixedServiceBasisError } from '../lib/fixedServiceBasis';
+import { fixedServiceBasisActionError } from './fixedServiceBasisActionError';
 
 export type ContractWizardActionError = ActionMessageError | ActionPermissionError;
 
@@ -85,6 +91,10 @@ export function fixedLineNoServiceMessage(lineName: string): string {
 }
 
 export function contractWizardActionErrorFrom(error: unknown): ContractWizardActionError | null {
+  if (isBundledServiceRateNotAllowedError(error)) {
+    return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+  }
+
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
   }
@@ -101,6 +111,10 @@ export function contractWizardActionErrorFrom(error: unknown): ContractWizardAct
   }
 
   if (!(error instanceof Error)) return null;
+
+  if (error instanceof FixedServiceBasisError) {
+    return fixedServiceBasisActionError(error);
+  }
 
   if (error instanceof ContractWizardKeyedError) {
     return actionError(error.message, error.key, error.params);

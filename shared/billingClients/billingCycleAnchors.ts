@@ -331,3 +331,11 @@ function getNextBillingBoundaryAfterPlain(
     }
   }
 }
+
+export type BillingSchedule = { billingCycle: BillingCycleType; anchor: NormalizedBillingCycleAnchorSettings };
+
+/** `schedule` on `cycle` instead of the client's, with the client's anchor. */
+export function withBillingCycle<T extends BillingSchedule>(schedule: T, cycle: BillingCycleType | null | undefined): T {
+  if (!cycle || cycle === schedule.billingCycle) return schedule;
+  return { ...schedule, billingCycle: cycle, anchor: normalizeAnchorSettingsForCycle(cycle, schedule.anchor) };
+}

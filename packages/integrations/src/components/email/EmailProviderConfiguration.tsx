@@ -6,10 +6,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { PROVIDER_SETUP_ENTRY_PATH } from '@alga-psa/types';
 import {
@@ -508,6 +508,7 @@ function EmailProviderConfigurationContent({
     return (
       <SettingsSections>
         <SettingsSection
+          wide
           title={t('configuration.header.title', { defaultValue: 'Email provider configuration' })}
           description={t('configuration.header.description', {
             defaultValue: 'Configure Gmail, Microsoft 365, or IMAP providers to receive and process inbound emails as tickets',
@@ -545,30 +546,26 @@ function EmailProviderConfigurationContent({
           />
 
             <SettingsRow>
-              <Button
+              <CreateButton
                 id="add-provider-btn"
                 onClick={() => setWizardOpen(true)}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                {t('configuration.actions.addProvider', {
-                  defaultValue: 'Add email provider',
-                })}
-              </Button>
+                label={t('configuration.actions.addProvider', { defaultValue: 'Add email provider' })}
+              />
             </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection title={t('configuration.setup.title', { defaultValue: 'Setup instructions' })}>
-          <div className="space-y-title">
-            <h4 className="font-medium">{t('configuration.setup.microsoft.title', {
-              defaultValue: 'Microsoft 365 setup',
-            })}</h4>
+        <SettingsSection
+          title={t('configuration.setup.title', { defaultValue: 'Setup instructions' })}
+          description={t('configuration.setup.description', { defaultValue: 'What to prepare at Microsoft or Google before you add a mailbox here.' })}
+        >
+          <SettingsPart title={t('configuration.setup.microsoft.title', { defaultValue: 'Microsoft 365 setup' })}>
             <p className="text-sm text-muted-foreground">
               {t('configuration.setup.microsoft.ownApp', {
                 defaultValue: 'Bring your own Microsoft app — register it in Azure AD (Microsoft Entra ID), grant mail permissions, and connect it to your Microsoft 365 mailbox.',
               })}
             </p>
             {isEnterpriseEdition && (
-              <div className="space-y-2 pt-1">
+              <>
                 <p className="text-sm text-muted-foreground">
                   {t('configuration.setup.microsoft.providersPointer', { defaultValue: 'Microsoft app setup is managed in Providers.' })}
                 </p>
@@ -581,13 +578,10 @@ function EmailProviderConfigurationContent({
                 >
                   {t('configuration.setup.microsoft.openProviders', { defaultValue: 'Open Providers' })}
                 </Button>
-              </div>
+              </>
             )}
-          </div>
-          <div className="space-y-title">
-            <h4 className="font-medium">{t('configuration.setup.gmail.title', {
-              defaultValue: 'Gmail setup',
-            })}</h4>
+          </SettingsPart>
+          <SettingsPart title={t('configuration.setup.gmail.title', { defaultValue: 'Gmail setup' })}>
             <p className="text-sm text-muted-foreground">
               {process.env.NEXT_PUBLIC_EDITION === 'enterprise' ? (
                 <>
@@ -621,7 +615,7 @@ function EmailProviderConfigurationContent({
                 </>
               )}
             </p>
-          </div>
+          </SettingsPart>
         </SettingsSection>
       </SettingsSections>
     );
@@ -634,25 +628,25 @@ function EmailProviderConfigurationContent({
     { id: 'nav-inbound-quarantine', section: 'quarantine', label: t('quarantine.openQueue', { defaultValue: 'Quarantined email' }) },
   ] as const;
 
-  // The choice stands in a row: as a column at the left it takes the width the fields need beside their heading.
+  // A column at the left; in a narrow window it is a row above, so the fields keep their width.
+  // The column grows to its longest word, so no language runs past its button.
   return (
-    <div className="space-y-field">
-      <nav>
-        <SettingsRow>
-          {sections.map(({ id, section, label }) => (
-            <Button
-              key={id}
-              id={id}
-              variant={activeSection === section ? 'soft' : 'ghost'}
-              aria-current={activeSection === section ? 'true' : undefined}
-              onClick={() => setActiveSection(section)}
-            >
-              {label}
-            </Button>
-          ))}
-        </SettingsRow>
+    <div className="flex flex-col gap-head lg:flex-row lg:gap-6">
+      <nav className="flex shrink-0 flex-wrap gap-1 lg:w-min lg:min-w-44 lg:flex-col lg:flex-nowrap lg:border-r lg:border-border lg:pr-4">
+        {sections.map(({ id, section, label }) => (
+          <Button
+            key={id}
+            id={id}
+            variant={activeSection === section ? 'soft' : 'ghost'}
+            aria-current={activeSection === section ? 'true' : undefined}
+            onClick={() => setActiveSection(section)}
+            className="lg:w-full lg:justify-start lg:text-left"
+          >
+            {label}
+          </Button>
+        ))}
       </nav>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         {activeSection === 'providers' ? (
           <>
             {renderProvidersContent()}

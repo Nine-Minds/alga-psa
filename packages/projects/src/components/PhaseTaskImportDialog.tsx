@@ -190,6 +190,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
   const run = useRecordsImport('project_tasks', { isOpen, onFinished: () => undefined });
   const [step, setStep] = useState<ImportStep>('upload');
   const [file, setFile] = useState<File | null>(null);
+  // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
   const csv = useCsvFile();
   const { contents, clear: clearCsv } = csv;
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
@@ -1195,6 +1196,8 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   {
                     title: importT('table.valid', 'Valid'),
                     dataIndex: 'status',
+                    kind: 'status',
+                    keep: 1,
                     render: (value: boolean) =>
                       value ? (
                         <div className="flex justify-center">
@@ -1213,18 +1216,26 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   {
                     title: importT('table.row', 'Row'),
                     dataIndex: 'rowNumber',
+                    kind: 'number',
+                    keep: 5,
                   },
                   {
                     title: importT('table.phase', 'Phase'),
                     dataIndex: 'phase_name',
+                    kind: 'text',
+                    keep: 3,
                   },
                   {
                     title: importT('table.task', 'Task'),
                     dataIndex: 'task_name',
+                    kind: 'name',
+                    keep: 'always',
                   },
                   {
                     title: importT('table.status', 'Status'),
                     dataIndex: 'resolvedStatus',
+                    kind: 'status',
+                    keep: 4,
                     render: (value: unknown) => {
                       const v = value as { name: string; isUnmatched: boolean; isFallback: boolean };
                       if (v.isUnmatched) {
@@ -1253,7 +1264,8 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   {
                     title: importT('table.issues', 'Issues'),
                     dataIndex: 'issues',
-                    width: '30%',
+                    kind: 'longText',
+                    keep: 2,
                     render: (value: unknown, record: Record<string, unknown>) => {
                       const recordErrors = (record.errors || []) as string[];
                       const recordWarnings = (record.warnings || []) as string[];

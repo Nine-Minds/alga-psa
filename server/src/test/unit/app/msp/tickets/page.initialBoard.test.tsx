@@ -288,7 +288,7 @@ describe('MSP tickets page initial board resolution', () => {
 });
 
 /**
- * The list's two presentation gates — the `View ▾` defaults items and the row
+ * The list's two presentation gates — the view panel's defaults items and the row
  * menu's ticket-template items — used to be two server actions fired from the
  * browser. They are read here instead, but through the same portal-aware check:
  * hasPermission/checkMultiplePermissions answer for the portal the caller is

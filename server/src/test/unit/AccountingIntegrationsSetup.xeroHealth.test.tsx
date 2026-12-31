@@ -36,7 +36,7 @@ vi.mock('@alga-psa/integrations/actions/qboActions', () => ({
   getQboAccounts: catalogsMock, getQboClasses: catalogsMock, getQboDepartments: catalogsMock
 }));
 
-vi.mock('next/navigation', () => ({ useSearchParams: useSearchParamsMock }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: useSearchParamsMock }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/CSVIntegrationSettings', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/XeroCsvIntegrationSettings', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/integrations/components/settings/integrations/QboIntegrationSettings', () => ({ __esModule: true, default: () => null }));

@@ -62,6 +62,10 @@ vi.mock('@/lib/actions/coManagedProjectTaskActions', () => ({
 
 // Radix Tooltip around a Popover trigger loops on compose-refs under jsdom (the column picker); the tooltip is presentation only.
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</>, TooltipProvider: ({ children }: any) => <>{children}</> }));
+// The switches of the filter row loop the same way: without i18next, `t` is a new function on every render and the comment counts load again.
+vi.mock('@alga-psa/ui/components/Switch', () => ({
+  Switch: ({ id, checked, disabled, onCheckedChange }: any) => <input type="checkbox" role="switch" id={id} checked={checked} disabled={disabled} onChange={e => onCheckedChange(e.target.checked)} />,
+}));
 // Radix Select's trigger loops on compose-refs under jsdom; every other suite that renders it stubs it the same way.
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, options = [], value, onValueChange, placeholder, disabled }: any) => (

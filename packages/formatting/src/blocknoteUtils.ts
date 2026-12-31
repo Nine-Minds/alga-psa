@@ -1535,6 +1535,12 @@ function proseMirrorNodeToPlainText(node: any): string {
   switch (node.type) {
     case 'text':
       return node.text ?? '';
+    case 'mention': {
+      const username = typeof node.attrs?.username === 'string' ? node.attrs.username.trim() : '';
+      if (username) return `@${username}`;
+      const displayName = typeof node.attrs?.displayName === 'string' ? node.attrs.displayName.trim() : '';
+      return displayName ? `@[${displayName}]` : '';
+    }
     case 'hard_break':
     case 'hardBreak':
       return '\n';

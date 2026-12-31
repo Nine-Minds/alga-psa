@@ -68,8 +68,8 @@ const InvoiceHistorySection: React.FC<InvoiceHistorySectionProps> = ({ invoiceId
 
   const none = t('invoicePreview.history.none', { defaultValue: 'none' });
   return (
-    <section id="invoice-history" className="mb-4" aria-label={t('invoicePreview.history.title', { defaultValue: 'History' })}>
-      <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+    <section id="invoice-history" className="mb-block" aria-label={t('invoicePreview.history.title', { defaultValue: 'History' })}>
+      <h3 className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">
         {t('invoicePreview.history.title', { defaultValue: 'History' })}
       </h3>
       {entries.length === 0 ? (
@@ -77,7 +77,7 @@ const InvoiceHistorySection: React.FC<InvoiceHistorySectionProps> = ({ invoiceId
           {t('invoicePreview.history.empty', { defaultValue: 'No lifecycle history recorded.' })}
         </p>
       ) : (
-        <ul className="space-y-1 text-xs text-[rgb(var(--color-text-700))]">
+        <ul className="space-y-fact text-xs text-[rgb(var(--color-text-700))]">
           {entries.map((entry) => (
             <li key={entry.audit_id} id={`invoice-history-${entry.audit_id}`}>
               <span className="font-medium">

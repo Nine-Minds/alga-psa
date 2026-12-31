@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -71,16 +72,13 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
     }
   };
 
-  const handleExpirationDaysChange = (value: string) => {
-    if (!settings) return;
-    
-    const days = parseInt(value);
-    if (!isNaN(days) && days >= 0) {
-      setSettings({
-        ...settings,
-        creditExpirationDays: days
-      });
-    }
+  const handleExpirationDaysChange = (days: number | undefined) => {
+    if (!settings || days === undefined) return;
+
+    setSettings({
+      ...settings,
+      creditExpirationDays: days
+    });
   };
 
   const handleNotificationDaysChange = (value: string) => {
@@ -216,14 +214,14 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
                 <div className="space-y-2 mb-4">
                   <Label htmlFor="expiration-days">{t('clientCreditExpirationSettings.expirationPeriodDays', { defaultValue: 'Expiration period (days)' })}</Label>
                   <div className="flex space-x-2 items-start">
-                    <Input
+                    <NumericInput
                       id="expiration-days"
-                      type="number"
-                      min="1"
-                      value={settings?.creditExpirationDays || ''}
-                      onChange={(e) => handleExpirationDaysChange(e.target.value)}
                       className="max-w-xs"
                       disabled={useDefault}
+                      maxDecimals={0}
+                      min={0}
+                      value={settings?.creditExpirationDays}
+                      onChange={handleExpirationDaysChange}
                     />
                     <Button 
                       onClick={saveExpirationDays} 

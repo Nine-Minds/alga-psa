@@ -3,6 +3,7 @@
     "paymentMethods": "Moyens de paiement et prélèvement automatique"
   },
   "invoice": {
+    "bankPaymentPending": "Paiement bancaire en cours de traitement",
     "autopayWillCharge": "Sera débité le {{date}} sur {{brand}} •••• {{last4}}",
     "algapayApproved": "Prélèvement automatique approuvé pour cette facture.",
     "algapayApproveFailed": "Impossible d’approuver le prélèvement automatique. Veuillez réessayer.",
@@ -91,7 +92,6 @@
       "allTypes": "Tous les types",
       "allStatuses": "Tous les statuts"
     },
-    "clearFilters": "Effacer les filtres",
     "columns": {
       "name": "Nom",
       "type": "Type",
@@ -102,7 +102,7 @@
     },
     "notAvailable": "N/D",
     "detailsTitle": "Détails de l'actif",
-    "createTicket": "Créer un ticket",
+    "createTicket": "Ajouter un ticket",
     "createTicketForDevice": "Créer un ticket pour cet appareil",
     "rowActionsLabel": "Actions de ligne",
     "loadFailed": "Impossible de charger les appareils"
@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Actions rapides",
-      "createTicket": "Créer un ticket",
+      "createTicket": "Nouveau ticket",
       "requestAppointment": "Demander un rendez-vous",
       "viewLatestInvoice": "Voir la dernière facture",
       "newServiceRequest": "Nouvelle demande de service",
@@ -611,6 +611,14 @@
       }
     },
     "billing": {
+      "bankAccount": "Compte bancaire américain",
+      "bankVerification": {
+        "pending": "Vérification en attente",
+        "expired": "Vérification expirée",
+        "update": "Mettre à jour ou renouveler l’autorisation",
+        "usdOnly": "Le prélèvement automatique nécessite une facturation en USD"
+      },
+      "cardStopped": "Ne peut pas être débitée. Ajoutez à nouveau cette carte ou utilisez-en une autre.",
       "loadError": "Échec du chargement des données de facturation",
       "addPaymentError": "Échec de l'ajout du moyen de paiement",
       "removePaymentError": "Échec de la suppression du moyen de paiement",
@@ -629,6 +637,7 @@
         "paysFor": "Paie pour {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Ajouter un compte bancaire américain",
         "setDefault": "Définir par défaut",
         "remove": "Retirer",
         "addPaymentMethod": "Ajouter une méthode de paiement",
@@ -640,11 +649,16 @@
         "error": "Nous n'avons pas pu enregistrer la carte. Veuillez réessayer."
       },
       "autopay": {
+        "bankConsent": "J'autorise des prélèvements bancaires récurrents pour les factures finalisées.",
+        "changeBankAccount": "Utiliser ce compte bancaire pour le prélèvement automatique",
+        "noPaymentMethods": "Ajoutez un moyen de paiement admissible pour activer le prélèvement automatique.",
         "title": "Moyens de paiement et prélèvement automatique",
         "loading": "Chargement des moyens de paiement…",
         "profileUnavailable": "Les moyens de paiement et les paramètres de prélèvement automatique ne sont pas disponibles pour ce profil de facturation.",
         "cardFallback": "Carte",
         "enrolled": "Le prélèvement automatique est activé.",
+        "notCollecting": "Le prélèvement automatique n'encaisse rien : {{method}} nécessite une nouvelle autorisation. Ajoutez à nouveau ce moyen de paiement, puis choisissez-le pour le prélèvement automatique.",
+        "notCollectingCard": "Le prélèvement automatique n'encaisse rien : {{method}} ne peut pas être débitée. Ajoutez à nouveau cette carte ou utilisez-en une autre, puis choisissez-la pour le prélèvement automatique.",
         "disable": "Désactiver le prélèvement automatique",
         "consent": "J'autorise des débits récurrents sur cette carte pour les factures finalisées.",
         "enable": "Activer le prélèvement automatique",
@@ -665,7 +679,8 @@
         "notPayable": "Cette facture ne peut plus être payée avec ce lien. Elle est peut-être déjà payée ou n'accepte plus le paiement en ligne.",
         "unavailable": "Nous n'avons pas pu ouvrir la page de paiement pour le moment. Veuillez réessayer dans quelques minutes.",
         "viewInPortal": "Voir la facture dans le portail client",
-        "contactProvider": "Veuillez contacter votre fournisseur de facturation pour obtenir un nouveau lien."
+        "contactProvider": "Veuillez contacter votre fournisseur de facturation pour obtenir un nouveau lien.",
+        "paymentPending": "Un paiement bancaire est déjà en cours de traitement pour cette facture."
       },
       "fields": {
         "cardNumber": "Numéro de carte",
@@ -745,6 +760,11 @@
           "finalizationSummary": "À la finalisation (préavis de {{days}} j)"
         },
         "loadError": "Impossible de charger les paramètres de paiement AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Consultez l’e-mail envoyé par Stripe pour terminer la vérification de votre compte bancaire.",
+        "verified": "Compte bancaire vérifié et enregistré.",
+        "unavailable": "Votre compte bancaire n’est pas disponible pour le paiement automatique. Vérifiez-le ou ajoutez à nouveau un compte bancaire."
       }
     }
   },
@@ -952,6 +972,7 @@
       "title": "Gestion des utilisateurs",
       "searchUsers": "Rechercher des utilisateurs",
       "addNewUser": "Ajouter un nouvel utilisateur",
+      "newUser": "Nouvel utilisateur",
       "addUser": "Ajouter un utilisateur",
       "editUser": "Modifier l'utilisateur",
       "removeUser": "Retirer l'utilisateur",
@@ -1108,6 +1129,7 @@
       "deleteSharedRequestsNote": "Les membres ne voient plus leurs demandes de service respectives, sauf si un autre groupe les partage.",
       "deleteAllRequestsNote": "Les membres ne voient alors que leurs propres demandes de service et celles des personnes sous leur responsabilité, sauf si un autre groupe en partage davantage.",
       "deleteForms": "Formulaires de demande de service proposés à ce groupe : {{count}}. Le groupe en est retiré.",
+      "deleteDefault": "C’est le groupe par défaut pour les nouveaux tickets. Ensuite, ils ne seront plus partagés automatiquement avec un groupe.",
       "deleteTickets": "Tickets partagés avec ce groupe : {{count}}. Le groupe en est retiré.",
       "showMembers": "Afficher les membres",
       "hideMembers": "Masquer les membres",
@@ -1188,21 +1210,11 @@
     "needsAttention": "Requiert votre attention ({{count}})",
     "lowPriority": "Priorité basse ({{count}})",
     "filters": {
-      "title": "Filtrer les notifications",
-      "description": "Sélectionnez des critères pour filtrer les activités de notification.",
-      "statusLabel": "Statut",
-      "unreadOnly": "Non lues uniquement",
-      "showRead": "Afficher les notifications lues",
       "categoryLabel": "Catégorie",
       "allCategories": "Toutes les catégories",
-      "categoryPlaceholder": "Sélectionnez une catégorie...",
       "dateRangeLabel": "Plage de dates",
       "priorityLabel": "Priorité",
-      "allPriorities": "Toutes les priorités",
-      "priorityPlaceholder": "Sélectionnez une priorité...",
-      "reset": "Réinitialiser",
-      "cancel": "Annuler",
-      "apply": "Appliquer les filtres"
+      "allPriorities": "Toutes les priorités"
     },
     "card": {
       "unread": "Non lue",
@@ -1425,6 +1437,8 @@
       "invoiceData": "Accès non autorisé aux données de facture",
       "billingData": "Accès non autorisé aux données de facturation",
       "settingsUpdate": "Vous n’avez pas l’autorisation de modifier ces paramètres.",
+      "settingsRead": "Vous n’avez pas l’autorisation de consulter ces paramètres.",
+      "mspOnly": "Les avis du portail client ne peuvent être gérés que par les utilisateurs du MSP.",
       "billingSegment": "Accès non autorisé à ce segment de facturation",
       "warrantyReport": "Accès refusé : le rapport d’expiration de la garantie n’est pas activé pour votre compte",
       "auditReport": "Accès refusé : le rapport d’audits sur site n’est pas activé pour votre compte",
@@ -1540,7 +1554,6 @@
       "description": "Ce qu’une visite de votre site a trouvé, ce qu’elle n’a pas trouvé et ce qui n’y était pas attendu.",
       "detailTitle": "Audit sur site",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Chaque audit liste les appareils trouvés sur un site et ceux qui ne l’ont pas été.",
       "empty": "Votre prestataire n’a encore partagé aucun audit sur site avec vous.",
       "emptyRestricted": "Un audit sur site porte sur tous les appareils d’un site ; il n’est donc affiché qu’aux personnes qui peuvent voir l’ensemble de vos appareils. Votre accès est limité à certains d’entre eux.",
       "truncated": "Affichage de {{count}} appareils, les manquants et les inattendus en premier ; les totaux ci-dessus portent sur l’ensemble de l’audit.",

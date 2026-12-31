@@ -141,6 +141,17 @@ describe('external-link activity system labels', () => {
       expect(entry.title).not.toContain('Previous PSA');
     },
   );
+  it.each(['TICKET_EXTERNAL_LINK_ADDED', 'TICKET_EXTERNAL_LINK_UPDATED', 'TICKET_EXTERNAL_LINK_REMOVED'])(
+    'names the site for %s, and leaves older rows without one as they were', event_type => {
+      const title = (realm?: string | null) => formatEntries([activityEntry(makeActivity({
+        event_type, details: { system: 'github', system_label: 'GitHub', external_id: '42', ...(realm === undefined ? {} : { realm }) },
+      }))], undefined, t)[0].title;
+      expect(title('acme/one')).toContain('GitHub acme/one #42');
+      expect(title('acme/two')).toContain('GitHub acme/two #42');
+      expect(title(null)).toContain('GitHub #42');
+      expect(title()).toContain('GitHub #42');
+    },
+  );
   it('resolves older activities by stable system identity', () => {
     const [entry] = formatEntries([activityEntry(makeActivity({
       event_type: 'TICKET_EXTERNAL_LINK_ADDED', details: { system: 'psa_import', system_label: 'Previous PSA' },

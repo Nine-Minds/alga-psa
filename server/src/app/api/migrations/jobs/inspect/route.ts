@@ -13,8 +13,12 @@ import {
   csvReadFailure,
   logMigrationUploadFailure,
   migrationUploadErrorCode,
+  spreadsheetParseFailure,
 } from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
 import { isSpreadsheetEntityType, MAX_SPREADSHEET_INSPECT_BYTES } from '@/lib/migrations/spreadsheetInspection';
+
+import { listMigrationMappingProfiles } from '@/lib/migrations/migrationActions';
+import { findSavedSpreadsheetMapping, spreadsheetHeaderSignature } from '@/lib/migrations/spreadsheetMappingProfiles';
 
 export const runtime = 'nodejs';
 
@@ -36,8 +40,7 @@ export async function POST(request: Request) {
   const extension = /\.(csv|xlsx)$/i.exec(request.headers.get('x-amp-file-name') ?? '')?.[1].toLowerCase();
   if (!request.body || !extension || !isSpreadsheetEntityType(entityType)) return refuse('AMP_SPREADSHEET_INVALID');
 
-  const directory = await mkdtemp(join(tmpdir(), 'amp-inspect-'));
-  const inputPath = join(directory, `source.${extension}`);
+  let directory: string | undefined;
   let bytes = 0;
   const meter = new Transform({
     transform(chunk, _encoding, callback) {
@@ -46,15 +49,26 @@ export async function POST(request: Request) {
     },
   });
   try {
+    directory = await mkdtemp(join(tmpdir(), 'amp-inspect-'));
+    const inputPath = join(directory, `source.${extension}`);
     return await runWithTenant(tenant, async () => {
       await pipeline(Readable.fromWeb(request.body as never), meter, createWriteStream(inputPath, { mode: 0o600 }));
+      const { inspectEntitySpreadsheet, SpreadsheetParseError } = await import('@alga-psa/migration-connectors/csv');
+      const inspection = await inspectEntitySpreadsheet(inputPath, entityType).catch((error: unknown) => {
+        const parsed = error instanceof SpreadsheetParseError && spreadsheetParseFailure(error);
+        if (parsed) return parsed;
+        throw error;
+      });
+      if ('error' in inspection) return NextResponse.json(inspection, { status: 400 });
       const { knex } = await createTenantKnex(tenant);
       const defaultCurrency = await resolveConfiguredTenantCurrency(knex, tenant);
-      const { inspectEntitySpreadsheet } = await import('@alga-psa/migration-connectors/csv');
-      const inspection = await inspectEntitySpreadsheet(inputPath, entityType)
-        // Whatever a parser says about a damaged file, the user can only check the file.
-        .catch((error: unknown) => { throw csvReadFailure(error) ? error : new Error('AMP_SPREADSHEET_INVALID', { cause: error }); });
-      return NextResponse.json({ ...inspection, ...(defaultCurrency ? { defaultCurrency } : {}) });
+      const profiles = await listMigrationMappingProfiles(entityType, spreadsheetHeaderSignature(inspection.sourceHeaders), 'manage');
+      const saved = findSavedSpreadsheetMapping(entityType, inspection, inspection.mapping, profiles);
+      return NextResponse.json({
+        ...inspection,
+        ...(saved ? { mapping: saved, inferredMapping: inspection.mapping, proposalSource: 'saved' } : {}),
+        ...(defaultCurrency ? { defaultCurrency } : {}),
+      });
     });
   } catch (error) {
     const unreadable = csvReadFailure(error);
@@ -63,6 +77,7 @@ export async function POST(request: Request) {
     if (code === 'AMP_SPREADSHEET_FAILED') logMigrationUploadFailure('/api/migrations/jobs/inspect', tenant, error);
     return refuse(code);
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    if (directory) await rm(directory, { recursive: true, force: true })
+      .catch((error) => logMigrationUploadFailure('/api/migrations/jobs/inspect', tenant, error));
   }
 }

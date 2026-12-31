@@ -16,6 +16,7 @@ import toast from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -131,8 +132,8 @@ export function QuickCallTicketForm({
   const [assignedTo, setAssignedTo] = React.useState<string>(currentUserId);
   // A missed call has no talk time, so it never offers hours to log — and a
   // technician who may not log time is never holding minutes they cannot see.
-  const [timeMinutes, setTimeMinutes] = React.useState<string>(
-    !canLogTime || prefill.direction === 'missed' ? '0' : String(Math.max(0, prefill.talkMinutes ?? 0)),
+  const [timeMinutes, setTimeMinutes] = React.useState<number | undefined>(
+    !canLogTime || prefill.direction === 'missed' ? 0 : Math.max(0, prefill.talkMinutes ?? 0),
   );
   const [timeServiceId, setTimeServiceId] = React.useState<string>(
     defaultTimeServiceId && timeServices.some((service) => service.id === defaultTimeServiceId)
@@ -173,7 +174,7 @@ export function QuickCallTicketForm({
     // ceiling, which is not talk time, and this prefills a billable entry (plan D).
     const minutes = canLogTime ? incomingCallTimePrefillMinutes(card) : 0;
     if (minutes > 0) {
-      setTimeMinutes((current) => (Number(current) > 0 ? current : String(minutes)));
+      setTimeMinutes((current) => ((current ?? 0) > 0 ? current : minutes));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill.callId, tenant, currentUserId]);
@@ -463,14 +464,14 @@ export function QuickCallTicketForm({
               <label htmlFor="quick-call-time-minutes" className="mb-1 block text-sm font-medium">
                 {t('telephony.quickCall.timeMinutes', { defaultValue: 'Time to log (minutes)' })}
               </label>
-              <Input
+              <NumericInput
                 id="quick-call-time-minutes"
-                type="number"
+                maxDecimals={0}
                 min={0}
                 value={timeMinutes}
-                onChange={(event) => {
+                onChange={(value) => {
                   touch();
-                  setTimeMinutes(event.target.value);
+                  setTimeMinutes(value);
                 }}
               />
               <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">

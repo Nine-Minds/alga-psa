@@ -3224,7 +3224,7 @@
       "{{entityType}}",
       "Status",
       "{{thankYouText}}",
-      "{{destination}} in AlgaPSA",
+      "{{destination}} in {{appName}}",
       "Item",
       "A4",
       "Letter",

@@ -16,7 +16,8 @@
     "visibleInPortal": "Widoczny w portalu klienta",
     "hiddenFromPortal": "Ukryty w portalu klienta",
     "folderPathPlaceholder": "{{folder}} lub {{nested}}",
-    "unsaved": "niezapisane"
+    "unsaved": "niezapisane",
+    "addFolder": "Dodaj folder"
   },
   "title": "Dokumenty",
   "noDocuments": "Brak dołączonych dokumentów",
@@ -30,7 +31,7 @@
   "downloadToPlay": "Pobierz do odtworzenia",
   "delete": "Usuń",
   "previewUnavailable": "Podgląd niedostępny",
-  "newDocument": "Nowy dokument",
+  "newDocument": "Dodaj dokument",
   "uploadFile": "Prześlij plik",
   "deleteTitle": "Usuń dokument",
   "deleteMessage": "Czy na pewno chcesz usunąć \"{{name}}\"? Tej operacji nie można cofnąć.",
@@ -281,9 +282,9 @@
     "no": "Nie",
     "feedbackThanks": "Dziękujemy za opinię!",
     "feedbackError": "Nie udało się przesłać opinii",
-    "filterByTags": "Filtruj po tagach...",
     "showCategories": "Pokaż kategorie",
-    "collapseCategories": "Zwiń kategorie"
+    "collapseCategories": "Zwiń kategorie",
+    "tags": "Tagi"
   },
   "visibility": {
     "cascadeTitle": "Zaktualizuj widoczność dokumentów",
@@ -452,7 +453,7 @@
     "limitDownloads": "Ogranicz liczbę pobrań",
     "maxDownloadsPlaceholder": "Maks. liczba pobrań",
     "create": "Utwórz link",
-    "createNew": "Utwórz nowy link do udostępniania"
+    "createNew": "Dodaj link do udostępniania"
   },
   "skeleton": {
     "cardLabel": "Szkielet karty dokumentu"

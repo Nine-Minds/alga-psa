@@ -15,7 +15,13 @@ import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHe
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import {
+  ListCard,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { toast } from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -298,7 +304,7 @@ export function GhostUsageReport({
       <div className="space-y-0.5">
         {badge}
         {rec.ai_reason && (
-          <div className="text-xs text-gray-500 max-w-[16rem] truncate" title={rec.ai_reason}>
+          <div className="text-xs text-gray-500 truncate" title={rec.ai_reason}>
             {rec.ai_reason}
           </div>
         )}
@@ -379,6 +385,7 @@ export function GhostUsageReport({
     {
       title: t('ghostUsage.columns.ticketNumber', 'Ticket #'),
       dataIndex: 'ticket_number',
+      kind: 'identifier',
       render: (_v: any, rec) => (
         <a
           id={`ghost-usage-ticket-${rec.ticket_id}`}
@@ -394,29 +401,33 @@ export function GhostUsageReport({
     {
       title: t('ghostUsage.columns.title', 'Title'),
       dataIndex: 'title',
+      kind: 'name',
+      keep: 1,
       render: (v: any) => (
-        <span className="block max-w-[20rem] truncate" title={v || ''}>
+        <span className="block truncate" title={v || ''}>
           {v || t('common.emptyValue', '—')}
         </span>
       ),
     },
-    { title: t('ghostUsage.columns.board', 'Board'), dataIndex: 'board_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.category', 'Category'), dataIndex: 'category_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.client', 'Client'), dataIndex: 'client_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.closed', 'Closed'), dataIndex: 'closed_at', render: (v: any) => shortDate(v) },
-    { title: t('ghostUsage.columns.closedBy', 'Closed by'), dataIndex: 'closed_by_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('ghostUsage.columns.assignedTo', 'Assigned to'), dataIndex: 'assigned_to_name', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.board', 'Board'), dataIndex: 'board_name', kind: 'text', keep: 7, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.category', 'Category'), dataIndex: 'category_name', kind: 'text', keep: 8, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.client', 'Client'), dataIndex: 'client_name', kind: 'text', keep: 2, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.closed', 'Closed'), dataIndex: 'closed_at', kind: 'date', keep: 4, render: (v: any) => shortDate(v) },
+    { title: t('ghostUsage.columns.closedBy', 'Closed by'), dataIndex: 'closed_by_name', kind: 'person', keep: 5, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('ghostUsage.columns.assignedTo', 'Assigned to'), dataIndex: 'assigned_to_name', kind: 'person', keep: 6, render: (v: any) => v || t('common.emptyValue', '—') },
   ];
 
   const candidateColumns: ColumnDefinition<GhostUsageCandidateRow>[] = [
     ...baseColumns,
-    { title: t('ghostUsage.columns.aiVerdict', 'AI verdict'), dataIndex: 'ai_classification', render: (_v: any, rec) => verdictCell(rec) },
-    { title: t('common.actions', 'Actions'), dataIndex: 'review_id', render: (_v: any, rec) => candidateActions(rec) },
+    { title: t('ghostUsage.columns.aiVerdict', 'AI verdict'), dataIndex: 'ai_classification', kind: 'status', keep: 3, render: (_v: any, rec) => verdictCell(rec) },
+    // Row buttons cannot end in "…": wide enough for them in every language.
+    { title: t('common.actions', 'Actions'), dataIndex: 'review_id', kind: 'actions', keep: 'always', minWidth: '250px', render: (_v: any, rec) => candidateActions(rec) },
   ];
 
   const worklistColumns: ColumnDefinition<GhostUsageCandidateRow>[] = [
     ...baseColumns,
-    { title: t('common.actions', 'Actions'), dataIndex: 'ticket_id', render: (_v: any, rec) => worklistActions(rec) },
+    // Row buttons cannot end in "…": wide enough for them in every language.
+    { title: t('common.actions', 'Actions'), dataIndex: 'ticket_id', kind: 'actions', keep: 'always', minWidth: '470px', render: (_v: any, rec) => worklistActions(rec) },
   ];
 
   // Print drops the links/badges/action buttons and keeps the evidence columns.
@@ -449,16 +460,16 @@ export function GhostUsageReport({
 
   if (noAccess) {
     return (
-      <div className={hosted ? '' : 'p-6'} id="ghost-usage-page">
+      <div id="ghost-usage-page">
         <InventoryReportNoAccess id="ghost-usage-no-access" message={noAccess} />
       </div>
     );
   }
 
   return (
-    <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="ghost-usage-page">
+    <ListPage edge="shell" id="ghost-usage-page">
       {hosted ? null : (
-      <PageHeader
+      <ListPageHeading
         title={t('ghostUsage.title', 'Ghost usage')}
         subtitle={t('ghostUsage.subtitle', 'Closed hardware tickets with no recorded parts — work the shop may have eaten.')}
         actions={
@@ -472,41 +483,45 @@ export function GhostUsageReport({
       />
       )}
 
-      <div className="flex items-end gap-3 flex-wrap">
-        <div className="w-52">
-          <label className="block text-sm font-medium mb-1">{t('ghostUsage.filters.board', 'Board')}</label>
-          <CustomSelect
-            id="ghost-usage-board"
-            options={boardOptions}
-            value={boardId}
-            onValueChange={(v) => setBoardId(v)}
-          />
-        </div>
-        <div className="w-56">
-          <label className="block text-sm font-medium mb-1">{t('ghostUsage.filters.category', 'Category')}</label>
-          <CustomSelect
-            id="ghost-usage-category"
-            options={categoryOptions}
-            value={categoryId}
-            onValueChange={(v) => setCategoryId(v)}
-          />
-        </div>
-        {hosted ? null : (
-          <>
-            <div>
-              <Label className="block mb-1" htmlFor="ghost-usage-from">{t('common.from', 'From')}</Label>
-              <DatePicker id="ghost-usage-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+      <ListCard className="mb-block">
+        <ListToolbarSurface>
+          <ListToolbarRow className="items-end">
+            <div className="w-52">
+              <label className="block text-sm font-medium mb-label">{t('ghostUsage.filters.board', 'Board')}</label>
+              <CustomSelect
+                id="ghost-usage-board"
+                options={boardOptions}
+                value={boardId}
+                onValueChange={(v) => setBoardId(v)}
+              />
             </div>
-            <div>
-              <Label className="block mb-1" htmlFor="ghost-usage-to">{t('common.to', 'To')}</Label>
-              <DatePicker id="ghost-usage-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+            <div className="w-56">
+              <label className="block text-sm font-medium mb-label">{t('ghostUsage.filters.category', 'Category')}</label>
+              <CustomSelect
+                id="ghost-usage-category"
+                options={categoryOptions}
+                value={categoryId}
+                onValueChange={(v) => setCategoryId(v)}
+              />
             </div>
-          </>
-        )}
-        <Button id="ghost-usage-run" onClick={run} disabled={loading}>
-          {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}
-        </Button>
-      </div>
+            {hosted ? null : (
+              <>
+                <div>
+                  <Label className="block mb-label" htmlFor="ghost-usage-from">{t('common.from', 'From')}</Label>
+                  <DatePicker id="ghost-usage-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+                </div>
+                <div>
+                  <Label className="block mb-label" htmlFor="ghost-usage-to">{t('common.to', 'To')}</Label>
+                  <DatePicker id="ghost-usage-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+                </div>
+              </>
+            )}
+            <Button id="ghost-usage-run" onClick={run} disabled={loading}>
+              {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}
+            </Button>
+          </ListToolbarRow>
+        </ListToolbarSurface>
+      </ListCard>
 
       {loading && !report && <p className="text-sm text-gray-500">{t('ghostUsage.loading', 'Loading ghost candidates…')}</p>}
       {!loading && !report && (
@@ -515,81 +530,83 @@ export function GhostUsageReport({
 
       {report && funnel && (
         <>
-          <div className="space-y-2" id="ghost-usage-funnel">
-            {funnelStages.map((s) => (
-              <div key={s.label} className="flex items-center gap-3">
-                <div className="w-36 shrink-0 text-sm text-gray-600">{s.label}</div>
-                <div className="flex-1 h-5 rounded overflow-hidden bg-gray-100">
+          <div className="space-y-block">
+            <div className="space-y-head" id="ghost-usage-funnel">
+              {funnelStages.map((s) => (
+                <div key={s.label} className="flex items-center gap-block">
+                  <div className="w-36 shrink-0 text-sm text-gray-600">{s.label}</div>
+                  <div className="flex-1 h-5 rounded overflow-hidden bg-gray-100">
+                    <div
+                      className={`h-full ${s.amber ? 'bg-amber-400' : 'bg-[rgb(var(--color-primary-400))]'}`}
+                      style={{ width: `${(s.value / funnelDenom) * 100}%` }}
+                    />
+                  </div>
                   <div
-                    className={`h-full ${s.amber ? 'bg-amber-400' : 'bg-[rgb(var(--color-primary-400))]'}`}
-                    style={{ width: `${(s.value / funnelDenom) * 100}%` }}
-                  />
-                </div>
-                <div
-                  className={`w-12 text-right text-sm tabular-nums ${
-                    s.amber ? 'font-semibold text-amber-700' : 'text-gray-700'
-                  }`}
-                >
-                  {s.value}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {getAiStatus ? (
-          <div className="rounded border p-4 space-y-2" id="ghost-usage-ai-card">
-            {aiStatus === null ? (
-              <p className="text-sm text-gray-400">{t('ghostUsage.ai.checking', 'Checking AI availability…')}</p>
-            ) : !aiStatus.available ? (
-              <p className="text-sm text-gray-500">{t('ghostUsage.ai.requiresEnterprise', 'AI triage requires Pro and the AI Assistant add-on.')}</p>
-            ) : (
-              <>
-                <Switch
-                  id="ghost-usage-ai-toggle"
-                  checked={aiStatus.enabled}
-                  disabled={aiBusy}
-                  onCheckedChange={handleToggle}
-                  label={t('ghostUsage.ai.toggleLabel', 'AI triage — classify candidate tickets with the AI add-on')}
-                />
-                <div className="flex items-center gap-3">
-                  <Button
-                    id="ghost-usage-ai-run"
-                    variant="soft"
-                    size="sm"
-                    disabled={!aiStatus.can_run || aiBusy}
-                    onClick={runClassification}
+                    className={`w-12 text-right text-sm tabular-nums ${
+                      s.amber ? 'font-semibold text-amber-700' : 'text-gray-700'
+                    }`}
                   >
-                    {aiBusy ? t('ghostUsage.ai.classifying', 'Classifying…') : t('ghostUsage.ai.classifyCandidates', 'Classify candidates')}
-                  </Button>
-                  <span className="text-xs text-gray-500">{t('ghostUsage.ai.batchHint', 'Runs on up to {{count}} candidates per pass.', { count: CLASSIFY_BATCH })}</span>
+                    {s.value}
+                  </div>
                 </div>
-              </>
+              ))}
+            </div>
+
+            {getAiStatus ? (
+            <div className="rounded border p-card space-y-head" id="ghost-usage-ai-card">
+              {aiStatus === null ? (
+                <p className="text-sm text-gray-400">{t('ghostUsage.ai.checking', 'Checking AI availability…')}</p>
+              ) : !aiStatus.available ? (
+                <p className="text-sm text-gray-500">{t('ghostUsage.ai.requiresEnterprise', 'AI triage requires Pro and the AI Assistant add-on.')}</p>
+              ) : (
+                <>
+                  <Switch
+                    id="ghost-usage-ai-toggle"
+                    checked={aiStatus.enabled}
+                    disabled={aiBusy}
+                    onCheckedChange={handleToggle}
+                    label={t('ghostUsage.ai.toggleLabel', 'AI triage — classify candidate tickets with the AI add-on')}
+                  />
+                  <div className="flex items-center gap-block">
+                    <Button
+                      id="ghost-usage-ai-run"
+                      variant="soft"
+                      size="sm"
+                      disabled={!aiStatus.can_run || aiBusy}
+                      onClick={runClassification}
+                    >
+                      {aiBusy ? t('ghostUsage.ai.classifying', 'Classifying…') : t('ghostUsage.ai.classifyCandidates', 'Classify candidates')}
+                    </Button>
+                    <span className="text-xs text-gray-500">{t('ghostUsage.ai.batchHint', 'Runs on up to {{count}} candidates per pass.', { count: CLASSIFY_BATCH })}</span>
+                  </div>
+                </>
+              )}
+            </div>
+            ) : null}
+
+            <div className="space-y-label">
+              <div className="text-sm text-gray-600" id="ghost-usage-candidate-count">
+                {funnel.candidates === 1
+                  ? t('ghostUsage.candidateCount', '{{count}} ghost candidate', { count: funnel.candidates })
+                  : t('ghostUsage.candidateCountPlural', '{{count}} ghost candidates', { count: funnel.candidates })}
+                {report.candidates.length >= report.candidate_cap
+                  ? t('ghostUsage.candidateCapNote', ' (showing first {{cap}})', { cap: report.candidate_cap })
+                  : ''}
+              </div>
+              {report.candidates.length === 0 ? (
+                <p className="text-sm text-gray-500">{t('ghostUsage.noCandidates', 'No ghost candidates — nothing looks eaten.')}</p>
+              ) : (
+                <DataTable id="ghost-usage-candidates-table" data={report.candidates} columns={candidateColumns} />
+              )}
+            </div>
+
+            {report.worklist.length > 0 && (
+              <div className="space-y-label">
+                <h2 className="text-sm font-semibold text-gray-700">{t('ghostUsage.worklistTitle', 'Confirmed — record the material')}</h2>
+                <DataTable id="ghost-usage-worklist-table" data={report.worklist} columns={worklistColumns} />
+              </div>
             )}
           </div>
-          ) : null}
-
-          <div className="space-y-1">
-            <div className="text-sm text-gray-600" id="ghost-usage-candidate-count">
-              {funnel.candidates === 1
-                ? t('ghostUsage.candidateCount', '{{count}} ghost candidate', { count: funnel.candidates })
-                : t('ghostUsage.candidateCountPlural', '{{count}} ghost candidates', { count: funnel.candidates })}
-              {report.candidates.length >= report.candidate_cap
-                ? t('ghostUsage.candidateCapNote', ' (showing first {{cap}})', { cap: report.candidate_cap })
-                : ''}
-            </div>
-            {report.candidates.length === 0 ? (
-              <p className="text-sm text-gray-500">{t('ghostUsage.noCandidates', 'No ghost candidates — nothing looks eaten.')}</p>
-            ) : (
-              <DataTable id="ghost-usage-candidates-table" data={report.candidates} columns={candidateColumns} />
-            )}
-          </div>
-
-          {report.worklist.length > 0 && (
-            <div className="space-y-1">
-              <h2 className="text-sm font-semibold text-gray-700">{t('ghostUsage.worklistTitle', 'Confirmed — record the material')}</h2>
-              <DataTable id="ghost-usage-worklist-table" data={report.worklist} columns={worklistColumns} />
-            </div>
-          )}
 
           <div className="app-print-root app-print-only" id="ghost-usage-print-region">
             <PrintableDetailHeader
@@ -625,6 +642,6 @@ export function GhostUsageReport({
           </div>
         </>
       )}
-    </div>
+    </ListPage>
   );
 }

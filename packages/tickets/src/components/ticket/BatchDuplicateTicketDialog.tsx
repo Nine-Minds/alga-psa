@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { X } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -489,16 +490,15 @@ export default function BatchDuplicateTicketDialog({
                 disabled={!interactive || atCap}
               />
               <div className="mt-2 flex items-center justify-between gap-2">
-                <Button
+                <CreateButton
                   id={`${idPrefix}-add-blank-row`}
                   type="button"
                   variant="outline"
                   size="sm"
                   disabled={!interactive || atCap}
                   onClick={addBlankRow}
-                >
-                  {t('batchDuplicate.addBlankRow', 'Add copy without contact')}
-                </Button>
+                  label={t('batchDuplicate.addBlankRow', 'Add copy without contact')}
+                />
                 <span id={`${idPrefix}-count`} className="text-sm text-gray-500">
                   {t('batchDuplicate.count', { count: rows.length, max: BATCH_DUPLICATE_MAX_COPIES, defaultValue: '{{count}} of {{max}}' })}
                   {atCap && (

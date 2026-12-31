@@ -1,18 +1,20 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent, DialogDescription, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
-import Spinner from '@alga-psa/ui/components/Spinner';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -305,38 +307,42 @@ export default function CostRatesSettings(): React.JSX.Element {
     return <Badge variant="default-muted">{t('costRates.status.ended', { defaultValue: 'Ended' })}</Badge>;
   };
 
-  // The minimum widths keep every column on screen in the right half of a settings section.
   const baseColumns: ColumnDefinition<CostRateRow>[] = [
     {
       title: t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' }),
       dataIndex: 'cost_rate',
-      minWidth: '104px',
+      kind: 'number',
+      keep: 1,
       render: (value: number) => formatRate(value),
     },
     {
       title: t('costRates.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
-      minWidth: '112px',
+      kind: 'status',
+      keep: 2,
       render: (value: RateStatus) => statusBadge(value),
     },
     {
       title: t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' }),
       dataIndex: 'effective_from',
-      minWidth: '108px',
+      kind: 'date',
+      keep: 3,
     },
     {
       title: t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' }),
       dataIndex: 'effective_to',
-      minWidth: '104px',
+      kind: 'date',
+      keep: 4,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('costRates.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'rate_id',
-      minWidth: '112px',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
       render: (_value: string, row: CostRateRow) => (
-        <div className="flex justify-end gap-1">
+        <div className="flex justify-end gap-toolbar">
           <Button id={`edit-cost-rate-${row.rate_id}`} size="sm" variant="ghost" onClick={() => openEditDialog(row)}>
             <Pencil className="h-4 w-4" />
             <span className="sr-only">{t('costRates.actions.edit', { defaultValue: 'Edit' })}</span>
@@ -352,19 +358,13 @@ export default function CostRatesSettings(): React.JSX.Element {
 
   // The user comes from the group whose button was pressed; empty means not chosen yet.
   const addRateButton = (id: string, userId: string) => (
-    <Button id={id} variant="outline" onClick={() => openCreateDialog(userId)}>
-      <Plus className="mr-2 h-4 w-4" />
-      {t('costRates.actions.addRate', { defaultValue: 'Add rate' })}
-    </Button>
+    <CreateButton id={id} variant="outline" onClick={() => openCreateDialog(userId)} label={t('costRates.actions.addRate', { defaultValue: 'New cost rate' })} />
   );
 
   // A reload after a save keeps the tables on screen.
   const firstLoad = loading && !data;
   const loadingLine = (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Spinner size="sm" />
-      {t('costRates.loading', { defaultValue: 'Loading cost rates...' })}
-    </div>
+    <LoadingIndicator spinnerProps={{ size: 'sm' }} text={t('costRates.loading', { defaultValue: 'Loading cost rates...' })} />
   );
 
   return (
@@ -389,7 +389,7 @@ export default function CostRatesSettings(): React.JSX.Element {
                 })}
             </p>
             {defaultRows.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border-300 p-4 text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {t('costRates.default.empty', { defaultValue: 'No default rates yet.' })}
               </p>
             ) : (
@@ -421,7 +421,7 @@ export default function CostRatesSettings(): React.JSX.Element {
         {firstLoad ? loadingLine : (
           <>
             {userRows.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border-300 p-4 text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {t('costRates.history.empty', { defaultValue: 'No user-specific rates.' })}
               </p>
             ) : (
@@ -429,7 +429,7 @@ export default function CostRatesSettings(): React.JSX.Element {
                 id="cost-rates-users-table"
                 data={userRows}
                 columns={[
-                  { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label', minWidth: '120px' },
+                  { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label', kind: 'name', keep: 'always' },
                   ...baseColumns,
                 ]}
                 pagination
@@ -490,13 +490,12 @@ export default function CostRatesSettings(): React.JSX.Element {
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="cost-rate-amount">{t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' })}</Label>
-              <Input
+              <CurrencyInput
                 id="cost-rate-amount"
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.costRate}
-                onChange={(event) => updateForm('costRate', event.target.value)}
+                currencyCode={currencyCode}
+                min={0}
+                value={textToNumber(form.costRate)}
+                onChange={(rate) => updateForm('costRate', numberToText(rate))}
               />
             </div>
             <div className="space-y-2">

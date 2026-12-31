@@ -112,6 +112,16 @@ describe('EmailProviderManager secret resolution', () => {
     expect(h.getAppSecret).not.toHaveBeenCalled();
   });
 
+  it('does not load app or environment credentials for a tenant-only transport', async () => {
+    h.appSecrets.set('resend_api_key', 'fake-app-key');
+    process.env.RESEND_API_KEY = 'fake-env-key';
+    await new EmailProviderManager().initialize(settings({
+      providerId: 'resend-provider', providerType: 'resend', isEnabled: true, config: {},
+    }), { tenantOnly: true });
+    expect(h.resendInit).toHaveBeenCalledWith({});
+    expect(h.getAppSecret).not.toHaveBeenCalled();
+  });
+
   it('Resend with nothing falls back to the tenant/app/env chain as before', async () => {
     h.appSecrets.set('resend_api_key', 'fake-app-key');
     await new EmailProviderManager().initialize(settings({
