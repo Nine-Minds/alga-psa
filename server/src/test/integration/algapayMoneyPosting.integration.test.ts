@@ -3259,7 +3259,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await snapshot()).toEqual(before);
   }, 60_000);
 
-  it.each(['verified', 'conflicting', 'mixed-reference', 'advanced-one-poll', 'advanced-two-polls', 'wrong-amount'] as const)('T025 recovers an accepted cash note after an early %s echo', async echoKind => {
+  it.each([
+    'verified', 'conflicting', 'mixed-reference', 'mixed-reference-before-mapping', 'mixed-reference-newer-dispute',
+    'advanced-one-poll', 'advanced-two-polls', 'wrong-amount',
+  ] as const)('T025 recovers an accepted cash note after an early %s echo', async echoKind => {
     const f = await reconciliationFixture('split', 'xero');
     const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
     await db('accounting_sync_operations').where({ tenant: f.tenant, op_id: cash.op_id })
@@ -3283,14 +3286,21 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(f.writes).toEqual([cashRef]);
     expect(await f.ledger.findByAlgaId('algapay_adjustment_effect', cashRef, f.scope.targetRealm)).toBeUndefined();
     const advanced = echoKind.startsWith('advanced');
+    const mixedReference = echoKind.startsWith('mixed-reference');
+    const correctionBeforeMapping = mixedReference && echoKind !== 'mixed-reference';
     const releasesRefund = echoKind === 'verified' || advanced;
-    const current = advanced ? { ...note, version: '2' } : note;
+    const current = advanced ? { ...note, version: '2' }
+      : correctionBeforeMapping ? { ...note, version: 'corrected' } : note;
     const echo = {
       entityType: note.entityType, externalId: echoKind === 'conflicting' ? 'conflicting-cash-note' : note.remoteId,
       deleted: false, syncToken: note.version, adjustmentReference: note.reference,
     } satisfies AccountingExternalChange;
     const wrongReference = { ...echo, adjustmentReference: refundRef };
-    const inbound = echoKind === 'mixed-reference' ? [echo, wrongReference] : [echo];
+    const correctedChange = { ...echo, syncToken: current.version };
+    const inbound = echoKind === 'mixed-reference-newer-dispute'
+      ? [echo, correctedChange, { ...wrongReference, syncToken: 'unresolved' }]
+      : correctionBeforeMapping ? [echo, wrongReference, correctedChange]
+        : mixedReference ? [echo, wrongReference] : [echo];
     const polledVersions = [note.version];
     if (advanced) {
       await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
@@ -3312,11 +3322,26 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         polledVersions.push(current.version);
       }
     } else {
-      expect(await filterAdjustmentEchoes(f.scope, inbound)).toEqual([]);
+      if (correctionBeforeMapping) {
+        expect(await filterAdjustmentEchoes(f.scope, inbound.slice(0, 2))).toEqual([]);
+        f.remote.set(cashRef, current);
+        expect(await filterAdjustmentEchoes(f.scope, inbound.slice(2))).toEqual([]);
+        if (echoKind === 'mixed-reference-newer-dispute') {
+          // Replay the older live observation after the new claim. Its first
+          // arrival still preceded that dispute, even though it is now last.
+          expect(await filterAdjustmentEchoes(f.scope, [correctedChange])).toEqual([]);
+          inbound.splice(1, 1);
+          inbound.push(correctedChange);
+        }
+        polledVersions.push(current.version);
+        expect(await f.ledger.findByAlgaId('algapay_adjustment_effect', cashRef, f.scope.targetRealm)).toBeUndefined();
+      } else {
+        expect(await filterAdjustmentEchoes(f.scope, inbound)).toEqual([]);
+      }
     }
     const cashRow = () => f.rows().where({ op_id: cash.op_id }).first();
     expect(await cashRow()).toMatchObject({ state: 'review', pending_inbound: [...inbound.map(change => ({ id: change.externalId })),
-      ...(polledVersions.length === 2 ? [{ id: note.remoteId, version: current.version }] : [])] });
+      ...(advanced && polledVersions.length === 2 ? [{ id: note.remoteId, version: current.version }] : [])] });
     await f.rows().update({ lease_until: db.raw("clock_timestamp() - interval '1 second'") });
 
     let correctedAmount = false;
@@ -3346,7 +3371,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         await f.provider.write(request);
       },
     };
-    f.setUnavailable(true);
+    f.setUnavailable(!correctionBeforeMapping);
     const restarted = await createTestDbConnection({ databaseName, recreate: false, runSeeds: false });
     try {
       await Promise.all([f.run(restarted, provider), f.run(db, provider)]);
@@ -3355,7 +3380,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }
     expect(f.writes.filter(ref => ref === cashRef)).toHaveLength(1);
     expect(await f.ledger.findByAlgaId('algapay_adjustment_effect', cashRef, f.scope.targetRealm))
-      .toMatchObject({ external_entity_id: note.remoteId });
+      .toMatchObject({ external_entity_id: note.remoteId, metadata: { syncToken: current.version } });
     expect(await snapshot()).toEqual(before);
     const totalPaid = before.payments.reduce((total, row) => total + Number(row.amount), 0);
     expect(totalPaid).toBe(40000);
@@ -3372,13 +3397,14 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(f.writes).not.toContain(refundRef);
       expect(f.remote.has(refundRef)).toBe(false);
       expect(await cashRow()).toMatchObject({ state: 'review',
-        reason: echoKind === 'mixed-reference' ? 'inbound_adjustment_identity_conflict' : 'unverified_inbound_blocks_accounting_write',
-        pending_inbound: echoKind === 'mixed-reference'
-          ? [{ id: echo.externalId, reference: cashRef }, { id: echo.externalId, reference: refundRef, ownershipConflict: {
+        reason: mixedReference ? 'inbound_adjustment_identity_conflict' : 'unverified_inbound_blocks_accounting_write',
+        pending_inbound: mixedReference ? inbound.map(change => ({
+          id: change.externalId, reference: change.adjustmentReference, version: change.syncToken,
+          ...(change.adjustmentReference === refundRef ? { ownershipConflict: {
             mappedClaims: [{ operationId: cash.op_id, step: 'correction', reference: cashRef }],
             referenceClaim: { operationId: cash.op_id, step: 'cash_note_refund', reference: refundRef },
-          } }]
-          : [{ id: echo.externalId, reference: cashRef }],
+          } } : {}),
+        })) : [{ id: echo.externalId, reference: cashRef }],
       });
     } else {
       expect(beforeRefund).toMatchObject([{
@@ -3393,7 +3419,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }
     f.setUnavailable(false);
     const writes = [...f.writes];
-    await f.run(db, provider);
+    if (echoKind !== 'mixed-reference-before-mapping') await f.run(db, provider);
     expect(f.writes).toEqual(writes);
     expect(await snapshot()).toEqual(before);
     if (releasesRefund) {
@@ -3413,8 +3439,16 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(releasesRefund ? 0 : 1);
     expect(await f.ledger.findByAlgaId('algapay_cash_note_refund', cashRef, f.scope.targetRealm))
       .toEqual(releasesRefund ? expect.objectContaining({ external_entity_id: f.remote.get(refundRef)!.remoteId }) : undefined);
-    if (echoKind === 'mixed-reference' || echoKind === 'wrong-amount') {
-      const corrected = { ...note, version: 'corrected' };
+    if (echoKind === 'mixed-reference-newer-dispute') {
+      expect(await cashRow()).toMatchObject({ state: 'review', pending_inbound: expect.arrayContaining([
+        expect.objectContaining({ reference: refundRef, version: 'unresolved' }),
+      ]) });
+      expect(await db('algapay_accounting_evidence').where({ tenant: f.tenant, op_id: cash.op_id,
+        kind: 'inbound_ownership_verified' })).toEqual([]);
+      return;
+    }
+    if (mixedReference || echoKind === 'wrong-amount') {
+      const corrected = correctionBeforeMapping ? current : { ...note, version: 'corrected' };
       const change = { ...echo, syncToken: corrected.version };
       if (echoKind === 'wrong-amount') {
         const differences = [{ field: 'effectMinor', expected: 10000, observed: 9999, deltaMinor: '-1' }];
@@ -3428,24 +3462,33 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         // The attested claim is now classified directly against a mapped step.
         expect(await filterAdjustmentEchoes(f.scope, [wrongReference])).toEqual([]);
       }
-      f.remote.set(cashRef, corrected);
-      expect(await filterAdjustmentEchoes(f.scope, [change])).toEqual([]);
+      if (!correctionBeforeMapping) {
+        f.remote.set(cashRef, corrected);
+        expect(await filterAdjustmentEchoes(f.scope, [change])).toEqual([]);
+      }
       correctedAmount = true;
       const lookup = vi.fn(f.provider.lookup);
+      let finalComparisonAvailable = !correctionBeforeMapping;
       const repaired: AdjustmentAccountingProvider = {
         ...provider, lookup,
         observe: async request => {
+          if (!finalComparisonAvailable && request.binding.operationId === cash.op_id && request.steps.length > 1) return;
           const observed = await provider.observe(request);
           return request.binding.operationId === cash.op_id && request.steps.length === 1 && observed
             ? { ...observed, records: [corrected] } : observed;
         },
       };
-      if (echoKind === 'mixed-reference') {
-        for (const invalid of ['unavailable', 'contradictory', 'wrong-link', 'wrong-amount'] as const) {
+      if (mixedReference) {
+        const invalidProofs = ['unavailable', 'contradictory', 'wrong-link', 'wrong-amount'];
+        if (correctionBeforeMapping) invalidProofs.push('refund-already-found');
+        for (const invalid of invalidProofs) {
           await f.run(db, {
             ...repaired,
             lookup: async request => {
               if (request.reference === refundRef && invalid === 'unavailable') return { kind: 'unavailable' };
+              if (request.reference === refundRef && invalid === 'refund-already-found') {
+                return { kind: 'found', record: f.recordFor(request) };
+              }
               if (request.reference === refundRef && invalid === 'contradictory') {
                 return { kind: 'found', record: { ...f.recordFor(request), remoteId: note.remoteId, entityType: note.entityType } };
               }
@@ -3475,7 +3518,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         await repair.destroy();
       }
       expect(lookup.mock.calls.map(([request]) => request.reference)).toContain(refundRef);
-      if (echoKind === 'mixed-reference') {
+      if (mixedReference) {
         expect(lookup.mock.calls.map(([request]) => request.reference)).toContain(cashRef);
         expect(await db('algapay_accounting_evidence').where({ tenant: f.tenant, op_id: cash.op_id,
           kind: 'inbound_ownership_verified' })).toMatchObject([{ evidence: {
@@ -3484,6 +3527,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         } }]);
       }
       expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(1);
+      if (correctionBeforeMapping) {
+        expect(await cashRow()).toMatchObject({ state: 'review', reason: 'provider_evidence_unavailable_or_conflicting' });
+        expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(1);
+        finalComparisonAvailable = true;
+        await f.run(db, repaired);
+        expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(1);
+      }
       expect(await cashRow()).toMatchObject({ state: 'synced', pending_inbound: [], evidence: { differences: [] } });
       expect(await exceptions.countOpen(f.scope.targetRealm)).toBe(0);
       expect(await f.ledger.findByAlgaId('algapay_cash_note_refund', cashRef, f.scope.targetRealm))

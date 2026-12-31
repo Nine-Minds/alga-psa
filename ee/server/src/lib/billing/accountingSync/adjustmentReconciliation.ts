@@ -927,25 +927,46 @@ async function resolveOwnershipDisputes(
     inboundIdentityMatches(pending, corrected);
   const mappedClaim = { operationId: mappedOwner.op_id, ...stepKey(corrected) };
   const lastVerifiedVersion = mapped.mappings[0]?.metadata?.syncToken ?? mapped.saved?.version;
+  const initialCorrectionPending = mapped.saved?.version === corrected.version &&
+    mappedRow.pending_inbound.some(pending => pending.previouslyVerifiedVersion === null && isCorrection(pending));
   const proofs = await Promise.all(groups.map(async ({ referenceOwner, issues }) => {
     const sameOperation = mappedOwner.op_id === referenceOwner.op_id;
     const sameClaim = sameOperation && corrected.reference === issues[0].reference;
     const referenceRow = snapshots.get(referenceOwner.op_id)!;
-    // If the provider still returns the last verified revision, distinguish a
-    // settled replay from a new, potentially newer conflicting observation.
-    // The journal identifies replays. Both owners still need current proof.
+    const recoveringRefund = sameOperation && corrected.step === 'correction' && initialCorrectionPending &&
+      mapped.outstanding.some(step => step.step === 'cash_note_refund' && step.reference === issues[0].reference);
+    // Initial mapping recovery can copy a correction's token before settling
+    // the dispute. Check when each observation was first recorded because
+    // repeated echoes can move an older observation to the end of the queue.
     const history = corrected.version === lastVerifiedVersion
       ? await context(scope.knex, referenceOwner).db.table(JOURNAL)
-        .where({ op_id: referenceOwner.op_id, kind: 'inbound_ownership_verified' })
-        .whereRaw("evidence->'inbound' @> ?::jsonb", [JSON.stringify([{ id: issue.id, type: issue.type }])])
-        .select('evidence')
+        .where({ op_id: referenceOwner.op_id })
+        .whereIn('kind', recoveringRefund
+          ? ['inbound_ownership_verified', 'inbound_ownership_disputed', 'inbound_review'] : ['inbound_ownership_verified'])
+        .where(builder => {
+          const record = { id: issue.id, type: issue.type };
+          builder.whereRaw("evidence->'inbound' @> ?::jsonb", [JSON.stringify([record])]);
+          if (recoveringRefund) builder.orWhereRaw("evidence->'remote' @> ?::jsonb", [JSON.stringify(record)]);
+        })
+        .orderBy('created_at')
+        .select('kind', 'evidence', 'created_at')
       : [];
+    const correctionFirstSeen = history.find(entry => entry.kind === 'inbound_review' &&
+      entry.evidence.remote.previouslyVerifiedVersion === null && isCorrection(entry.evidence.remote));
+    const previouslySettled = (disputed: InboundIssue) => history.some(entry =>
+      entry.kind === 'inbound_ownership_verified' && (entry.evidence.inbound as InboundIssue[]).some(pending =>
+        pending.ownershipConflict && sameProviderChange(pending, disputed)));
+    const recoveredWithCorrection = (disputed: InboundIssue) => {
+      if (!correctionFirstSeen || !history.some(entry => entry.kind === 'inbound_ownership_disputed' &&
+        (entry.evidence.inbound as InboundIssue[]).some(pending => isDeepStrictEqual(pending, disputed)))) return false;
+      const claimFirstSeen = history.find(entry => entry.kind === 'inbound_review' &&
+        !entry.evidence.remote.identityConflict && sameProviderChange(entry.evidence.remote, disputed));
+      return Boolean(claimFirstSeen && claimFirstSeen.created_at < correctionFirstSeen.created_at);
+    };
     const candidates = issues.filter(disputed => {
       const { mappedOperationIds, mappedClaims } = disputed.ownershipConflict!;
-      const previouslySettled = history.some(entry => (entry.evidence.inbound as InboundIssue[]).some(pending =>
-        pending.ownershipConflict && sameProviderChange(pending, disputed)));
       return !disputed.deleted && disputed.version !== corrected.version &&
-        (corrected.version !== lastVerifiedVersion || previouslySettled) &&
+        (corrected.version !== lastVerifiedVersion || previouslySettled(disputed) || recoveredWithCorrection(disputed)) &&
         referenceRow.pending_inbound.some(pending => isDeepStrictEqual(pending, disputed)) &&
         (mappedOperationIds.length === 0 ? !sameOperation || sameClaim :
           !sameClaim && mappedOperationIds.length === 1 && mappedOperationIds[0] === mappedOwner.op_id &&
@@ -957,8 +978,9 @@ async function resolveOwnershipDisputes(
       await readOwnershipProof(scope, referenceOwner, candidates[0], localReader, provider, 'reference');
     if (!sameClaim && !reference) return;
     const claim = reference ? { operationId: referenceOwner.op_id, ...stepKey(reference.step) } : mappedClaim;
-    const disproven = candidates.filter(disputed => !disputed.ownershipConflict?.referenceClaim ||
-      isDeepStrictEqual(disputed.ownershipConflict.referenceClaim, claim));
+    const disproven = candidates.filter(disputed =>
+      (corrected.version !== lastVerifiedVersion || previouslySettled(disputed) || reference?.result.kind === 'absent') &&
+      (!disputed.ownershipConflict?.referenceClaim || isDeepStrictEqual(disputed.ownershipConflict.referenceClaim, claim)));
     if (disproven.length) return { referenceOwner, reference, disproven, sameOperation };
   }));
   const proven = proofs.filter(proof => proof !== undefined);
