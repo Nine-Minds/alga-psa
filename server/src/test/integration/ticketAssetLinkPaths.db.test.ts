@@ -333,7 +333,7 @@ describe('TicketService.linkAsset', () => {
   }, HOOK_TIMEOUT);
 
   it('answers an unreadable asset as not found', async () => {
-    const outcome = await restLink(narrowedUser, ticketOther, otherAsset.replace(/^./, 'f'));
+    const outcome = await restLink(narrowedUser, ticketOther, randomUUID());
     expect(outcome).toMatchObject({ ok: false, message: 'Asset not found' });
     const before = await assetLinks(ticketOwn, ownAsset);
     const unreadable = await restLink(narrowedUser, ticketOwn, ownAsset);
