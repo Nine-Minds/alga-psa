@@ -3049,19 +3049,29 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
   }, 60_000);
 
-  it.each(['verified', 'unchanged-version', 'unavailable', 'conflicting', 'deleted-observation', 'separate-standalone'] as const)(
+  it.each(['verified', 'unchanged-version', 'previously-verified-version', 'unavailable', 'conflicting', 'deleted-observation', 'separate-standalone'] as const)(
     'T025 revalidates a repaired same-owner mapping (%s)', async proof => {
       const f = await reconciliationFixture('split');
       const [, credit] = f.operations;
       await f.run();
       expect(await f.state(credit)).toMatchObject({ state: 'synced' });
       const writes = [...f.writes];
-      const note = f.remote.get(credit.algapay_effect_id!)!;
+      const issued = f.remote.get(credit.algapay_effect_id!)!;
+      if (proof === 'previously-verified-version') {
+        f.remote.set(issued.reference, { ...issued, version: 'validated-before-orphan' });
+        await f.run();
+        expect(await f.state(credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+        expect(await db('algapay_accounting_steps').where({ tenant: f.tenant, op_id: credit.op_id }).first())
+          .toMatchObject({ remote_record: { version: issued.version } });
+      }
+      const note = f.remote.get(issued.reference)!;
+      const unchangedVersion = proof === 'unchanged-version' || proof === 'previously-verified-version';
       const mapping = () => db('tenant_external_entity_mappings').where({
         tenant: f.tenant, integration_type: f.scope.adapterType, external_realm_id: f.scope.targetRealm,
         alga_entity_type: 'algapay_adjustment_effect', external_entity_id: note.remoteId,
       });
       const original = await mapping().first('alga_entity_id', 'metadata');
+      expect(original.metadata.syncToken).toBe(note.version);
       const metadata = { ...original.metadata };
       delete metadata.organisationId;
       await mapping().update({ alga_entity_id: randomUUID(), metadata });
@@ -3106,7 +3116,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       const openBefore = await service.countOpen(f.scope.targetRealm);
       expect(openBefore).toBe(2);
 
-      const corrected = { ...note, version: proof === 'unchanged-version' ? note.version : '2' };
+      const corrected = { ...note, version: unchangedVersion ? note.version : '2' };
       f.remote.set(note.reference, corrected);
       await f.run();
       expect((await row()).pending_inbound).toEqual([dispute]);
@@ -3129,6 +3139,30 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         },
       };
       const economics = f.observedAmounts.get(credit.op_id)!;
+      if (proof === 'previously-verified-version') {
+        for (const invalid of ['identity', 'link', 'economics'] as const) {
+          await f.run(db, {
+            ...provider,
+            lookup: async request => {
+              const result = await provider.lookup(request);
+              return invalid === 'identity' && request.reference === note.reference && result.kind === 'found'
+                ? { kind: 'found', record: { ...result.record, remoteId: 'different-note' } } : result;
+            },
+            observe: async request => {
+              const evidence = await provider.observe(request);
+              if (!evidence || request.binding.operationId !== credit.op_id) return evidence;
+              if (invalid === 'link') return { ...evidence, sourceIds: { ...evidence.sourceIds, invoice: 'different-invoice' } };
+              if (invalid === 'economics') return {
+                ...evidence, economics: { ...evidence.economics, remainingCreditMinor: economics.remainingCreditMinor - 1 },
+              };
+              return evidence;
+            },
+          });
+          expect((await row()).pending_inbound).toEqual([dispute]);
+          expect((await inboundTask()).status).toBe('pending');
+          expect(f.writes).toEqual(writes);
+        }
+      }
       if (proof === 'verified') economics.remainingCreditMinor -= 1;
       await concurrentlyRepair(f, provider);
       const after = await row();
@@ -3153,12 +3187,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         expect((await mapping().first('metadata')).metadata.syncToken).toBe(note.version);
       } else {
         expect(journal).toMatchObject([{ evidence: {
-          inbound: proof === 'unchanged-version' ? [dispute] :
+          inbound: unchangedVersion ? [dispute] :
             [dispute, expect.objectContaining({ deleted: false, version: corrected.version })],
           mapped: { kind: 'found', record: corrected },
         } }]);
         expect((await mapping().first('metadata')).metadata.syncToken).toBe(corrected.version);
-        if (proof === 'verified' || proof === 'unchanged-version' || proof === 'separate-standalone') {
+        if (proof === 'verified' || unchangedVersion || proof === 'separate-standalone') {
           await f.run();
           expect(await f.state(credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
         } else {
@@ -3179,7 +3213,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         unresolved_observations: proof === 'separate-standalone' ?
           [expect.objectContaining({ remote: expect.objectContaining({ version: 'unrelated' }) })] : [],
       });
-      expect(openAfter).toBe(proof === 'verified' || proof === 'unchanged-version' ? 0 : settled ? 1 : 2);
+      expect(openAfter).toBe(proof === 'verified' || unchangedVersion ? 0 : settled ? 1 : 2);
       if (proof === 'separate-standalone') expect(await service.countOpen(otherRealm.targetRealm)).toBe(1);
       captureReconciliationEvidence({
         scenario: 'repaired same owner', proof, writesBefore: writes.length, writesAfter: f.writes.length,
@@ -4101,8 +4135,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 60_000);
 
   it.each((['Payment', 'CreditMemo', 'Invoice', 'RefundReceipt'] as const)
-    .flatMap(entityType => [false, true].map(deleted => ({ entityType, deleted }))))(
-    'T025 routes an unreferenced durable $entityType observation (deleted=$deleted)', async ({ entityType, deleted }) => {
+    .flatMap(entityType => [false, true].flatMap(deleted =>
+      (['missing', 'orphaned'] as const).map(mappingState => ({ entityType, deleted, mappingState })))))(
+    'T025 routes an unreferenced durable $entityType observation (deleted=$deleted, mapping=$mappingState)',
+    async ({ entityType, deleted, mappingState }) => {
       const f = await reconciliationFixture('split');
       const [cash, credit] = f.operations;
       const owner = entityType === 'CreditMemo' ? credit : cash;
@@ -4121,7 +4157,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       const mapping = () => db('tenant_external_entity_mappings').where({
         tenant: f.tenant, alga_entity_type: 'algapay_adjustment_effect', alga_entity_id: record.effectId,
       });
-      expect(await mapping().delete()).toBe(1);
+      const orphanId = randomUUID();
+      if (mappingState === 'orphaned') expect(await mapping().update({ alga_entity_id: orphanId })).toBe(1);
+      else expect(await mapping().delete()).toBe(1);
       expect(await db('algapay_accounting_steps').where({ tenant: f.tenant, op_id: owner.op_id }).first())
         .toMatchObject({ remote_id: record.remoteId, entity_type: entityType });
       const document = entityType === 'CreditMemo' || entityType === 'Invoice';
@@ -4153,7 +4191,16 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         expect(await f.rows().where({ op_id: owner.op_id }).first())
           .toMatchObject({ state: 'review', pending_inbound: [pending] });
       }
-      expect(await new WorkflowTaskSyncExceptionService(db, f.tenant).countOpen(f.scope.targetRealm)).toBe(1);
+      expect(await new WorkflowTaskSyncExceptionService(db, f.tenant).countOpen(f.scope.targetRealm))
+        .toBe(mappingState === 'orphaned' ? 2 : 1);
+      if (mappingState === 'orphaned') {
+        expect(await db('tenant_external_entity_mappings').where({ tenant: f.tenant, alga_entity_id: orphanId }).first())
+          .toMatchObject({ external_entity_id: record.remoteId });
+        expect(await db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
+          .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound']))
+          .toMatchObject([{ context_data: { reason: 'inbound_adjustment_orphaned_mapping',
+            unresolved_observations: [{ remote: pending }] } }]);
+      }
       expect(await mapping().first()).toBeUndefined();
       expect(await genericMapping()).toEqual(genericBefore);
       expect(f.writes).toEqual(writes);

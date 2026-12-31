@@ -505,20 +505,20 @@ export async function filterEchoes(
     const effect = referenceEffect(change.adjustmentReference);
     const referenceOwner = effect ? bindingForEffect(effect) : undefined;
     const step = durable.get(recordKey(change.entityType, change.externalId));
+    const savedOwner = step && durableOwner(step);
     if (!matches.length) {
       if (step) {
         handled.add(change);
         const saved = step.remote_record;
-        const owner = durableOwner(step);
         const claim = { operationId: saved.binding.operationId, step: saved.step, reference: saved.reference };
         const reference = change.adjustmentReference;
-        const conflictingOwners = owner && referenceOwner && inDestination(referenceOwner) &&
+        const conflictingOwners = savedOwner && referenceOwner && inDestination(referenceOwner) &&
           reference !== undefined && reference !== saved.reference ? {
-            mapped: [owner], reference: referenceOwner, mappedClaims: [claim],
+            mapped: [savedOwner], reference: referenceOwner, mappedClaims: [claim],
             referenceClaim: { operationId: referenceOwner.op_id, step: referenceStep(reference, Boolean(effect && applications.has(effect))), reference },
           } : undefined;
         await review(change, {
-          organisation, operation: owner, conflictingOwners, previousVersion: saved.version,
+          organisation, operation: savedOwner, conflictingOwners, previousVersion: saved.version,
           reason: conflictingOwners ? 'inbound_adjustment_identity_conflict'
             : change.deleted ? 'provider_record_deleted' : 'inbound_adjustment_durable_step_unmapped',
         });
@@ -545,6 +545,7 @@ export async function filterEchoes(
         (step === 'cash_note_refund' ? `cash-note-refund:${match.alga_entity_id}` : match.alga_entity_id);
       return [{ owner, claim: { operationId: owner.op_id, step, reference } }];
     });
+    const hasOrphan = matches.some(match => !bindingForEffect(match.alga_entity_id.toLowerCase()));
     // An in-realm mapping can suppress generic import without proving who
     // owns the record. Quarantine the attested owner even when the mapping
     // has no organisation metadata or its local effect no longer resolves.
@@ -560,21 +561,31 @@ export async function filterEchoes(
             mappedClaims: mappedOwners.map(({ claim }) => claim), referenceClaim,
           },
           reason: 'inbound_adjustment_identity_conflict',
-          standaloneReason: matches.some(match => !bindingForEffect(match.alga_entity_id.toLowerCase()))
-            ? 'inbound_adjustment_orphaned_mapping' : undefined,
+          standaloneReason: hasOrphan ? 'inbound_adjustment_orphaned_mapping' : undefined,
         });
         continue;
       }
     }
-    const savedOwner = step && durableOwner(step);
     const conflictingDurable = step && savedOwner && mappedOwners.some(({ claim }) =>
       claim.operationId !== savedOwner.op_id || claim.step !== step.step || claim.reference !== step.reference);
-    if (step && conflictingDurable) await review(change, {
-      organisation, operation: savedOwner, previousVersion: step.remote_record.version, ambiguous: true,
-      reason: 'inbound_adjustment_identity_conflict',
-    });
+    // An unrelated attested reference remains a standalone observation.
+    const routeOrphanToOwner = Boolean(savedOwner && hasOrphan && change.adjustmentReference === undefined);
+    if (step && savedOwner && (routeOrphanToOwner || conflictingDurable)) {
+      const orphan = matches.length === 1 ? matches[0] : undefined;
+      const metadata = orphan?.metadata;
+      const previousVersion = metadata?.organisationId === organisation && metadata.entityType === step.entity_type &&
+        metadata.adjustmentReference === step.reference ? metadata.syncToken : undefined;
+      await review(change, {
+        organisation, operation: savedOwner, previousVersion: previousVersion ?? step.remote_record.version,
+        ambiguous: Boolean(conflictingDurable),
+        reason: conflictingDurable ? 'inbound_adjustment_identity_conflict'
+          : change.deleted ? 'provider_record_deleted' : 'inbound_adjustment_orphaned_mapping',
+        standaloneReason: routeOrphanToOwner ? 'inbound_adjustment_orphaned_mapping' : undefined,
+      });
+    }
     for (const match of matches) {
       const binding = bindingForEffect(match.alga_entity_id.toLowerCase());
+      if (!binding && routeOrphanToOwner) continue; // The durable owner's review also recorded the orphan.
       const operation = binding && inScope(binding) ? binding : undefined;
       const scopeConflict = match.metadata?.organisationId !== organisation ||
         (binding && (!operation || binding.target_organisation_id !== organisation));

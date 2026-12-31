@@ -1198,6 +1198,36 @@ async function revalidateOwnershipConflicts(
   return holds;
 }
 
+async function lastVerifiedRecordVersion(
+  knex: Knex, owner: AccountingSyncOperation, saved: AdjustmentAccountingRemoteRecord, before: Date,
+) {
+  // The durable step retains the original write evidence. Subsequent
+  // verification can update the mapping's echo token without rewriting it.
+  const paths = ['observed', 'verification.observed', 'mappedVerification.observed', 'referenceVerification.observed'];
+  const { version: issuedVersion, ...identity } = saved;
+  const recordMatch = JSON.stringify([identity]);
+  const latest = await context(knex, owner).db.table(JOURNAL)
+    .where({ op_id: owner.op_id })
+    .whereIn('kind', ['verification', 'inbound_identity_verified', 'manual_resolution', 'inbound_ownership_verified'])
+    .where('created_at', '<', before)
+    .where(builder => {
+      for (const path of paths) {
+        const observed = path.split('.');
+        builder.orWhereRaw("evidence #> ?::text[] @> ?::jsonb AND evidence #> ?::text[] = '[]'::jsonb",
+          [[...observed, 'records'], recordMatch, [...observed.slice(0, -1), 'differences']]);
+      }
+    })
+    .orderBy('created_at', 'desc').orderBy('event_id', 'desc').first('evidence');
+  if (!latest) return issuedVersion;
+
+  const { evidence } = latest;
+  const proofs: (Verification | undefined)[] = [
+    evidence, evidence.verification, evidence.mappedVerification, evidence.referenceVerification,
+  ];
+  return proofs.flatMap(proof => proof?.differences?.length === 0 ? proof.observed.records : [])
+    .find(({ version, ...record }) => isDeepStrictEqual(record, identity))?.version;
+}
+
 async function resolveOwnershipDisputes(
   scope: AdjustmentSyncScope, mappedOwner: AccountingSyncOperation, groups: Dispute[],
   reader: ConnectionReader, provider: AdjustmentAccountingProvider,
@@ -1266,20 +1296,27 @@ async function resolveOwnershipDisputes(
       return observedAfterClaim && history.some(entry => entry.kind === 'inbound_ownership_disputed' &&
         (entry.evidence.inbound as InboundIssue[]).some(pending => isDeepStrictEqual(pending, disputed)));
     };
-    // This narrow exception repairs a local orphan of the exact saved
-    // record. Conflicting claims and deletion replays still need a new live revision.
-    const restoredSameOwner = (disputed: InboundIssue) => sameClaim && !disputed.deleted &&
-      disputed.ownershipConflict?.mappedOperationIds.length === 0 &&
-      disputed.version === corrected.version && disputed.previouslyVerifiedVersion === corrected.version &&
-      mapped.saved?.version === corrected.version && mapped.mappings[0]?.metadata?.syncToken === corrected.version &&
-      mapped.mappings[0]?.metadata?.adjustmentReference === corrected.reference;
+    // A repaired local orphan can reuse the live revision only when the
+    // same record was verified at that revision before the dispute.
+    const repairedOrphans = new Set<InboundIssue>();
+    const saved = mapped.saved;
+    if (sameClaim && saved && mapped.mappings[0]?.metadata?.syncToken === corrected.version &&
+      mapped.mappings[0]?.metadata?.adjustmentReference === corrected.reference) {
+      for (const disputed of issues) {
+        if (disputed.deleted || disputed.ownershipConflict?.mappedOperationIds.length !== 0 ||
+          disputed.version !== corrected.version || disputed.previouslyVerifiedVersion !== corrected.version) continue;
+        const claim = firstClaim(disputed);
+        if (claim && corrected.version ===
+          await lastVerifiedRecordVersion(scope.knex, mappedOwner, saved, claim.created_at)) repairedOrphans.add(disputed);
+      }
+    }
     const candidates = issues.filter(disputed => {
       const { mappedOperationIds, mappedClaims } = disputed.ownershipConflict!;
       const replay = settledObservation(disputed);
       // A settled deletion replay inherits the original pre-deletion
       // version, rather than the live version stamped on the replay.
       return liveAfterDeletion(replay ?? disputed, corrected) &&
-        (restoredSameOwner(disputed) || (disputed.version !== corrected.version &&
+        (repairedOrphans.has(disputed) || (disputed.version !== corrected.version &&
           (!correctionFirstSeen || precedesCorrection(disputed) || replay) &&
           (corrected.version !== lastVerifiedVersion || replay || recoveredWithCorrection(disputed)))) &&
         referenceRow.pending_inbound.some(pending => isDeepStrictEqual(pending, disputed)) &&
@@ -1294,7 +1331,7 @@ async function resolveOwnershipDisputes(
     if (!sameClaim && !reference) return;
     const claim = reference ? { operationId: referenceOwner.op_id, ...stepKey(reference.step) } : mappedClaim;
     const disproven = candidates.filter(disputed =>
-      (restoredSameOwner(disputed) || corrected.version !== lastVerifiedVersion || settledObservation(disputed) ||
+      (repairedOrphans.has(disputed) || corrected.version !== lastVerifiedVersion || settledObservation(disputed) ||
         (recoveredWithCorrection(disputed) && (!sameOperation || reference?.result.kind === 'absent'))) &&
       (!disputed.ownershipConflict?.referenceClaim || isDeepStrictEqual(disputed.ownershipConflict.referenceClaim, claim)));
     if (disproven.length) return { referenceOwner, reference, disproven, sameOperation };
