@@ -833,3 +833,48 @@ The initial-lookup fixtures complete the original delivery inside the refusal ch
 Executable `992a927fd69508135e38011251e3e64f723734ab` passed all 88 provenance cases on PostgreSQL and on distributed Citus with real Redis. Each of the six regressions attached 20000. The during-render overlaps, delayed settlement, receipt recovery and progress fault cases remain covered. All 44 migrated journeys, 103 focused tests, 90 rendering tests, 657 email tests and 18 dialog tests passed. Billing and its tooling, server, jobs and email typechecks passed. Translation validation passed for 11 locales with no errors or warnings. Logs are under `/tmp/delivery-round6`. The Seattle application and source timer stayed stopped throughout this follow-up.
 
 Both offline Turbopack editions generated 78 static pages and passed their edition-output and compiled PDF journal and processor round-trip guards. The build and guard logs are under `/tmp/delivery-round6/build`.
+
+## PostgreSQL delivery recovery and scheduled replay
+
+The tenant-scoped journal records the immutable attempt, original reservation, operation identity and recovery schedule before dispatch. A provider verdict moves the attempt to accepting or refusing before filing or release. Settlement matches the original document, file and digest. Recovery can settle a stored verdict without dispatching again. Redis keys still coordinate with older queue entries during rollout. Cleanup compares the attempt on the key before clearing it.
+
+The queue keeps the rendered envelope for queued attempts in PostgreSQL. Recovery reads the pinned PDF by its original identity and verifies the digest before recreating a missing Redis entry. A dispatch lease can expire without authorizing another provider call. If both stores are unavailable through outcome recording, the journal retains the original attempt and its recovery deadline. Reconcile that attempt with the provider before releasing its reservation. If PostgreSQL recorded the verdict and only the release failed, the worker settles it automatically.
+
+Scheduled jobs bind their operation to the attempt they observe. Settlement updates their invoice outcome, counts and detail rows under row locks. Reopening a mixed batch preserves the other invoices and a late summary write preserves the confirmed result. Replay checks the operation before creating delivery steps. A second lookup before filing and another before email preparation cover a delivery that becomes visible while the handler is resolving the invoice.
+
+Migrate the database before starting the new worker. Existing Redis entries without a journal row can still settle from their retained receipt or be adopted before a delayed provider call. An old unresolved dispatch still needs provider reconciliation. Keep the Redis queue and document reservations through rollout and drain in-flight deliveries before rolling back the journal tables.
+
+Review dual-service refusal recovery first, then late provider acceptance after callback timeout, and then acceptance and refusal across linked AlgaPay jobs. Decision 6, Wait-and-retry on PDF filing failure, remains open for the captain at Human Review Approval. The Seattle application stays stopped under the existing `alga-delivery-repair-5143.hold` marker. Resolve Conflicts owns the merge against main.
+
+## Delivery recovery verification
+
+Executable revision `ce99f6094a94af3ee2a0ed58f3e2832b42259084` includes the tenant-scoped journal migration in `74187b49fd` and the delivery and replay changes in `ce99f6094a`. The journal leases dispatch and recovery, retains provider verdicts and the original reservation, and links scheduled operations to their attempt. Terminal settlement updates every linked job while preserving newer outcomes and other invoices in a mixed batch. Scheduled replay checks the operation before filing or creating detail rows.
+
+| Regression | Persisted and provider evidence |
+| --- | --- |
+| T041 | With Redis disconnected after the claim, PostgreSQL settled both acceptance and refusal. Restart cleared the stale claim. The provider received the original once and the edited PDF once. |
+| T042 | Refusal with failed Redis retention and failed release returned the attempt reference. Recovery settled a retained PostgreSQL refusal. When both stores missed the verdict, the reservation stayed protected until provider-confirmed reconciliation. The corrected send reached the provider once. |
+| T043 | Acceptance after the queue callback timeout settled the original attempt by ID. The reopened job showed Sent and the published document and file digest matched the original attachment. The worker cleared the claim and a later distinct send succeeded. |
+| T044 | Four cases linked a distinct resend job to a queued AlgaPay send originating from an immediate action or another job. After acceptance or refusal, every existing job reopened with its terminal summary and matching email and PDF details. The controlled provider ran once for the original. |
+| T045 | Accepted replay showed Sent with completed steps. Queued replay showed Pending with completed steps and settled when the original did. The tests assert one render and one original provider dispatch, including recovery after the Redis payload is lost. |
+
+When a verdict could not be retained, use the staff-visible attempt ID to check the outcome with the provider. After the lease expires, the server-side `reconcilePdfDelivery(tenant, attemptId, outcome)` in `pdfDeliverySettlement.ts` applies the confirmed verdict to the original reservation. Pass `'failed'` only for a confirmed refusal. A confirmed acceptance takes its provider receipt. A retained refusal can settle automatically.
+
+The earlier PostgreSQL and Citus timeouts did not recur when each lane ran alone on its original seed. The initial Round 9 Redis container exited before collection because it used the image's default entrypoint. The retry started Redis directly and verified it with `PING`. The earlier AlgaPay sync failure came from running the Community AI-schema placeholder in the Enterprise overlay. Knex failed before the S1 simulator and left an admin pool connected during failed teardown. The verified journey overlay takes the Enterprise file on filename collisions and isolated the PostgreSQL, Redis and S1 fixtures.
+
+| Check | Result | Evidence under `/tmp/delivery-round9` |
+| --- | --- | --- |
+| Server typecheck | Exit 0 with a 16 GiB Node heap | `type-server.log`, `type-server.status` |
+| PostgreSQL 15.20 and real Redis | 96 passed, 0 failed, 0 skipped | `pg-verified.log`, `pg-verified.status` |
+| Distributed Citus 12.1.6 and real Redis | 96 passed, 0 failed, 0 skipped. Migration retry and rollback passed. Each journal table used 32 tenant shards with all expected indexes valid. | `citus-final.log`, `citus-final.results.json`, `citus-catalog.log`, `citus-shard-indexes.log` |
+| Migrated delivery journeys | 48 passed, 0 failed, 0 skipped. Includes all 7 AlgaPay sync cases and all 4 distinct intervening-resend cases. | `journey-final.log`, `journey-final.results.json` |
+| Community Turbopack | Exit 0, 78 of 78 static pages, workflows and compiled PDF queue guards passed. The 19 warnings match the earlier Community build. | `build/build-ce.log`, `build/guard-ce.log`, `build/bundle-ce.log` |
+| Enterprise Turbopack | Exit 0 on retry, 78 of 78 static pages, workflows and compiled PDF queue guards passed. The 20 warnings match the earlier Enterprise build. | `build/build-ee.log`, `build/guard-ee.log`, `build/bundle-ee.log` |
+| Focused delivery and rendering | 101 passed across ten files, including attempt-scoped Redis claim cleanup | `focused-final.log`, `focused-final.status` |
+| Billing and jobs typechecks | Exit 0, including billing tooling tests | `type-billing.log`, `type-jobs.log` |
+
+The first Enterprise compile exhausted host memory and exited 137 with both editions' output directories on tmpfs. The OOM receipt is in `build/oom-build-ee.log` and `build/oom-kernel.log`. The Community archive passed its integrity check at `build/next-ce.tar.zst`. The verified Enterprise output directory is recorded in `build/next-ee.path`. The disk-backed retry kept more than 10 GiB free on root and used the same private mounts.
+
+The Round 8 receipts predate the repair commit and came from the worktree based on `74187b49fd`. They have no separate immutable source snapshot. The email package (657), rendering (90), staff dialogs (18), email typecheck, migration lint and translation validation (11 locales, zero errors and warnings) remain applicable to their tested paths. The earlier 96-case PostgreSQL result remains in `/tmp/delivery-round8/pg-final.log`. The new run tests the committed executable, which includes later scheduled-handler and job-progress edits.
+
+The managed server and source-reconciliation units stayed stopped with the reconciliation hold engaged. Decision #6 remains open at Human Review Approval. The active filing-failure policy is Wait-and-retry.
