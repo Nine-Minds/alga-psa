@@ -582,9 +582,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       route = { tenant, connectionId },
       rollback = false,
       occurredAt = host.clock.now().toISOString(),
+      replayIdentity?: Pick<AlgaPayEventEnvelope, 'event_id' | 'sequence'>,
     ) {
       const event: AlgaPayEventEnvelope = {
-        event_id: randomUUID(), sequence: ++syntheticSequence, schema_version: ALGAPAY_SCHEMA_VERSION, revision: 1,
+        ...(replayIdentity ?? { event_id: randomUUID(), sequence: ++syntheticSequence }), schema_version: ALGAPAY_SCHEMA_VERSION, revision: 1,
         occurred_at: occurredAt, type: `refund.${status}`,
         request_id: refund.request_id, external_reference: refund.external_reference,
         payload: {
@@ -1104,7 +1105,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const failure = await failCash(f);
     const routeLess = { ...failure, request_id: null, external_reference: null };
-    const deliverDeferred = () => f.deliver(routeLess, 'succeeded', undefined, false, failure.created_at);
+    const deferredEvent = { event_id: randomUUID(), sequence: ++syntheticSequence };
+    const deliverDeferred = () => f.deliver(routeLess, 'succeeded', undefined, false, failure.created_at, deferredEvent);
     expect(await deliverDeferred()).toMatchObject({ status: 'ignored' });
     const posting = () => db('algapay_transaction_identities').where({
       tenant: f.tenant, connection_id: f.connectionId, transaction_id: failure.transaction_id,
@@ -1165,29 +1167,32 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const failure = await failCash(f);
     const routeLess = { ...failure, request_id: null, external_reference: null };
-    const deliver = (occurredAt: string) => f.deliver(routeLess, 'succeeded', undefined, false, occurredAt);
+    const deliver = (occurredAt: string, identity?: Pick<AlgaPayEventEnvelope, 'event_id' | 'sequence'>) =>
+      f.deliver(routeLess, 'succeeded', undefined, false, occurredAt, identity);
     const posting = () => db('algapay_transaction_identities').where({
       tenant: f.tenant, connection_id: f.connectionId, transaction_id: failure.transaction_id,
     }).first();
 
-    expect(await deliver(failure.created_at)).toMatchObject({ status: 'ignored' });
+    const firstEvent = { event_id: randomUUID(), sequence: ++syntheticSequence };
+    expect(await deliver(failure.created_at, firstEvent)).toMatchObject({ status: 'ignored' });
     const first = (await posting()).metadata.deferred_refund_success;
     const captured = failedRefundSnapshot(f, failure);
     host.clock.advance(1_000);
     const later = host.clock.now().toISOString();
-    expect(await deliver(later)).toMatchObject({ status: 'ignored' });
+    const laterEvent = { event_id: randomUUID(), sequence: ++syntheticSequence };
+    expect(await deliver(later, laterEvent)).toMatchObject({ status: 'ignored' });
     await captured.apply();
     expect(await convert(f)).toMatchObject({ code: 'source_unavailable' });
     const held = (await posting()).metadata.deferred_refund_success;
     expect(held).toMatchObject({ occurredAt: later, earlierObservations: [first] });
-    await deliver(failure.created_at);
-    await deliver(later);
+    await deliver(failure.created_at, firstEvent);
+    await deliver(later, laterEvent);
     expect((await posting()).metadata.deferred_refund_success).toEqual(held);
 
     const fresh = failedRefundSnapshot(f, failure);
     await fresh.apply();
     await fresh.apply();
-    await deliver(later);
+    await deliver(later, laterEvent);
     expect((await posting()).metadata).not.toHaveProperty('deferred_refund_success');
     expect(await f.ledger.attempts().findOne({ attempt_id: f.attempt.attempt_id })).toMatchObject({
       state: 'failed', outcome_evidence: {
@@ -1894,6 +1899,132 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await recordRecoveryEvidence(f, 'reopened snapshot hold', 'after fresh matched failure and recovery', { recurrence, work });
   }, 30_000);
 
+  it.each(['cash', 'credit'] as const)('T019 stale snapshots cannot release route-less success for %s', async work => {
+    const f = await adjustmentFixture(50000, 10000, 'split', true);
+    const failure = await failCash(f);
+    await runAdjustmentCreditWorker(db, f.tenant);
+    const retainedCredit = await f.credits();
+    const review = await deliverConflictingRefund(f, failure, 'transaction-and-currency');
+    const { snapshot, apply } = failedRefundSnapshot(f, failure);
+    const oldTime = host.clock.now().getTime() + 60_000;
+    const old = { ...snapshot, generated_at: new Date(oldTime).toISOString() };
+    await apply(old);
+    const resolvedReview = await db('algapay_reconciliation_discrepancies').where({
+      tenant: f.tenant, discrepancy_id: review.discrepancy_id,
+    }).first();
+    expect(resolvedReview).toMatchObject({ status: 'resolved' });
+    const converted = work === 'credit' ? await convert(f) : null;
+    if (work === 'cash') expect(await retry(f)).toMatchObject({ kind: 'retry_accepted' });
+    const claim = converted ? await claimAdjustmentCreditWork(db, f.tenant) : undefined;
+    if (converted) {
+      expect(converted).toMatchObject({ kind: 'conversion_accepted' });
+      expect(claim).toBeDefined();
+    }
+
+    const posting = () => db('algapay_transaction_identities').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: failure.transaction_id,
+    }).first();
+    const attempt = () => f.ledger.attempts().findOne({ attempt_id: f.attempt.attempt_id });
+    const routeLess = { ...failure, request_id: null, external_reference: null };
+    const occurredAt = host.clock.now().toISOString();
+    const deliver = (identity: Pick<AlgaPayEventEnvelope, 'event_id' | 'sequence'>) =>
+      f.deliver(routeLess, 'succeeded', undefined, false, occurredAt, identity);
+    const first = { event_id: randomUUID(), sequence: ++syntheticSequence };
+    expect(await deliver(first)).toMatchObject({ status: 'ignored' });
+    const held = await posting();
+    const before = await attempt();
+    expect(first.sequence).toBeGreaterThan(old.high_water_sequence);
+    expect(held.metadata.deferred_refund_success).toBeDefined();
+    await apply(old);
+    await apply({ ...old, snapshot_id: 'stale_watermark_later_clock', generated_at: new Date(oldTime + 500).toISOString() });
+    expect.soft(await posting()).toEqual(held);
+    expect.soft(await attempt()).toEqual(before);
+
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registerAlgaPayMoneyPostingHandlers(registry);
+    registerAlgaPayRefundHandlers(registry);
+    const restarted = makeMoneyEngine({ registry });
+    const assertBlocked = async () => {
+      const dispatch = await restarted.dispatchOutbox(f.tenant, f.connectionId);
+      if (work === 'cash') expect.soft(dispatch).toMatchObject({ deferred: 1, succeeded: 0 });
+      if (claim) expect.soft(await fulfillAdjustmentCreditWork(db, claim)).toBe('unowned');
+      expect.soft(refundRequests).toHaveLength(0);
+      expect.soft(await f.credits()).toEqual(retainedCredit);
+      expect.soft(await f.payments()).toEqual([f.source]);
+      expect.soft(await f.effects()).toEqual([]);
+    };
+    await assertBlocked();
+    await recordRecoveryEvidence(f, 'route-less watermark', 'after replaying stale failure', { work });
+
+    const firstFresh = { ...old, snapshot_id: 'first_fresh', high_water_sequence: first.sequence,
+      generated_at: new Date(oldTime + 1000).toISOString() };
+    await apply(firstFresh);
+    expect((await posting()).metadata).not.toHaveProperty('deferred_refund_success');
+    const firstResolution = await attempt();
+    await deliver(first);
+    await apply(firstFresh);
+    expect((await posting()).metadata).not.toHaveProperty('deferred_refund_success');
+    expect(await attempt()).toEqual(firstResolution);
+
+    // Renew the claim at the same reversal time, through each authoritative source.
+    const second = { event_id: randomUUID(), sequence: ++syntheticSequence };
+    const secondSnapshot = {
+      ...old, snapshot_id: 'new_route_less_success', high_water_sequence: second.sequence,
+      generated_at: new Date(oldTime + 1100).toISOString(),
+      reversals: [{
+        ...snapshot.reversals[0], reversal_id: 'new_success_reversal', status: 'succeeded',
+        request_id: null, external_reference: null, occurred_at: occurredAt,
+      }],
+    };
+    const deliverSecond = async () => {
+      if (work === 'cash') expect(await deliver(second)).toMatchObject({ status: 'ignored' });
+      else await apply(secondSnapshot);
+    };
+    await deliverSecond();
+    const renewed = await posting();
+    expect.soft(renewed.metadata.deferred_refund_success).toMatchObject({
+      occurredAt,
+      ...(work === 'cash'
+        ? { eventId: second.event_id, eventSequence: second.sequence }
+        : { snapshotPosition: { highWaterSequence: second.sequence, generatedAt: secondSnapshot.generated_at } }),
+    });
+    await deliverSecond();
+    await apply(firstFresh);
+    expect.soft(await posting()).toEqual(renewed);
+    expect.soft(await attempt()).toEqual(firstResolution);
+    host.clock.advance(1_000);
+    await assertBlocked();
+    if (converted?.kind === 'conversion_accepted') {
+      await f.ledger.attempts().update({ attempt_id: converted.attemptId }, { lease_expires_at: new Date(0) });
+      expect.soft(await claimAdjustmentCreditWork(db, f.tenant)).toBeUndefined();
+    }
+    await recordRecoveryEvidence(f, 'route-less watermark', 'after distinct event and older resolution replay', { work });
+
+    const later = { ...firstFresh, snapshot_id: 'second_fresh', high_water_sequence: second.sequence,
+      generated_at: new Date(oldTime + 2000).toISOString() };
+    await apply(later);
+    const resolved = await attempt();
+    expect((await posting()).metadata).not.toHaveProperty('deferred_refund_success');
+    expect(resolved?.outcome_evidence?.deferred_success_resolutions).toMatchObject([
+      { snapshot_high_water_sequence: first.sequence },
+      { snapshot_high_water_sequence: second.sequence },
+    ]);
+    await apply(later);
+    await deliverSecond();
+    expect(await attempt()).toEqual(resolved);
+    expect((await posting()).metadata).not.toHaveProperty('deferred_refund_success');
+    if (work === 'cash') {
+      host.clock.advance(1_000);
+      expect(await restarted.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+      expect(refundRequests).toHaveLength(1);
+    } else {
+      await runAdjustmentCreditWorker(db, f.tenant);
+      expect((await f.credits()).map(row => Number(row.remaining_amount)).sort((a, b) => a - b)).toEqual([5000, 10000]);
+      expect(refundRequests).toHaveLength(0);
+    }
+    await recordRecoveryEvidence(f, 'route-less watermark', 'after fresh matched failure and recovery', { work });
+  }, 30_000);
+
   async function dispatchCashRetry(f: AdjustmentFixture, original: Refund) {
     expect(await retry(f)).toMatchObject({ kind: 'retry_accepted', attemptNumber: 2 });
     expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).succeeded).toBe(1);
@@ -1991,7 +2122,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const successor = await dispatchCashRetry(f, failure);
     expect(await f.deliver(successor.refund)).toMatchObject({ status: 'applied' });
     const routeLess = { ...failure, request_id: null, external_reference: null };
-    const deliver = (occurredAt: string) => f.deliver(routeLess, 'succeeded', undefined, false, occurredAt);
+    const deliver = (occurredAt: string, identity?: Pick<AlgaPayEventEnvelope, 'event_id' | 'sequence'>) =>
+      f.deliver(routeLess, 'succeeded', undefined, false, occurredAt, identity);
     const failurePosting = () => db('algapay_transaction_identities').where({
       tenant: f.tenant, connection_id: f.connectionId, transaction_id: failure.transaction_id,
     }).first();
@@ -2001,7 +2133,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const stale = failedRefundSnapshot(f, failure);
     host.clock.advance(1_000);
     const latest = host.clock.now().toISOString();
-    expect(await deliver(latest)).toMatchObject({ status: 'ignored' });
+    const latestEvent = { event_id: randomUUID(), sequence: ++syntheticSequence };
+    expect(await deliver(latest, latestEvent)).toMatchObject({ status: 'ignored' });
     const held = (await failurePosting()).metadata.deferred_refund_success;
     expect(held).toMatchObject({ occurredAt: latest, earlierObservations: [first] });
     await expect(quote()).rejects.toThrow('Reconcile pending AlgaPay refund success evidence.');
@@ -2029,7 +2162,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       deferred_success_resolutions: [{ conflicting_success: held, snapshot_generated_at: snapshot.generated_at }],
     } });
     await apply(complete);
-    expect(await deliver(latest)).toMatchObject({ status: 'ignored' });
+    expect(await deliver(latest, latestEvent)).toMatchObject({ status: 'ignored' });
     expect(await f.deliver(failure, 'failed')).toMatchObject({ status: 'applied' });
     expect(await f.deliver(successor.refund)).toMatchObject({ status: 'applied' });
     expect(await readAttempt()).toEqual(resolved);

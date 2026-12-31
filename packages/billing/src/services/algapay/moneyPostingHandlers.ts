@@ -356,34 +356,45 @@ function hasCompleteRefundSnapshotRoute(
       .includes(evidence.externalReference);
 }
 
-async function resolveVerifiedRefundIdentity(
-  ctx: MoneyExecutionContext, evidence: RefundEvidence, delegation?: AlgapayInvoiceDelegationRow,
-) {
-  const discrepancy = await refundIdentityDiscrepancies(ctx.trx, ctx.tenant, ctx.connectionId)
+function lockRefundIdentityDiscrepancy(ctx: MoneyExecutionContext, evidence: RefundEvidence) {
+  return refundIdentityDiscrepancies(ctx.trx, ctx.tenant, ctx.connectionId)
     .where({ transaction_id: evidence.transactionId, original_transaction_id: evidence.originalTransactionId })
     .forUpdate().first();
+}
+
+function isFreshRefundIdentitySnapshot(
+  snapshot: RefundSnapshotPosition, discrepancy: AlgapayReconciliationDiscrepancyRow,
+) {
+  const history = normalizeHistory(discrepancy.history);
+  const detections = history.filter(entry => entry.action === 'detected');
+  const generatedAt = Date.parse(snapshot.generatedAt);
+  // A prior authoritative resolution is a provider-side freshness floor.
+  // Clock skew can put that old snapshot after a subsequent local detection.
+  const resolutions = history.filter(entry => entry.action === REFUND_IDENTITY_VERIFIED);
+  return detections.length > 0 && Number.isFinite(generatedAt) && ![...detections, ...resolutions].some(entry => {
+    const { snapshot_generated_at, snapshot_high_water_sequence, event_occurred_at, event_sequence } =
+      entry.metadata ?? {};
+    return (entry.action === 'detected' && generatedAt <= Date.parse(entry.at)) ||
+      (typeof event_occurred_at === 'string' && generatedAt <= Date.parse(event_occurred_at)) ||
+      (typeof event_sequence === 'number' && snapshot.highWaterSequence < event_sequence) ||
+      (typeof snapshot_generated_at === 'string' && generatedAt <= Date.parse(snapshot_generated_at)) ||
+      (typeof snapshot_high_water_sequence === 'number' && snapshot.highWaterSequence < snapshot_high_water_sequence);
+  });
+}
+
+async function resolveVerifiedRefundIdentity(
+  ctx: MoneyExecutionContext, evidence: RefundEvidence, delegation?: AlgapayInvoiceDelegationRow,
+  lockedDiscrepancy?: AlgapayReconciliationDiscrepancyRow | null,
+) {
+  const discrepancy = lockedDiscrepancy === undefined
+    ? await lockRefundIdentityDiscrepancy(ctx, evidence)
+    : lockedDiscrepancy;
   if (!discrepancy) return;
   if (evidence.status === 'failed') {
-    // A replay of the original failure event is not new evidence. A fresh
-    // authoritative snapshot must explicitly report the matched failed refund.
+    // A fresh authoritative snapshot must explicitly report the matched failed refund.
     const snapshot = ctx.refundSnapshot;
-    if (!snapshot || !delegation || !hasCompleteRefundSnapshotRoute(ctx, evidence, delegation)) return;
-    const history = normalizeHistory(discrepancy.history);
-    const detections = history.filter(entry => entry.action === 'detected');
-    if (!detections.length) return;
-    const generatedAt = Date.parse(snapshot.generatedAt);
-    // A prior authoritative resolution is a provider-side freshness floor.
-    // Clock skew can put that old snapshot after a subsequent local detection.
-    const resolutions = history.filter(entry => entry.action === REFUND_IDENTITY_VERIFIED);
-    if (!Number.isFinite(generatedAt) || [...detections, ...resolutions].some(entry => {
-      const { snapshot_generated_at, snapshot_high_water_sequence, event_occurred_at, event_sequence } =
-        entry.metadata ?? {};
-      return (entry.action === 'detected' && generatedAt <= Date.parse(entry.at)) ||
-        (typeof event_occurred_at === 'string' && generatedAt <= Date.parse(event_occurred_at)) ||
-        (typeof event_sequence === 'number' && snapshot.highWaterSequence < event_sequence) ||
-        (typeof snapshot_generated_at === 'string' && generatedAt <= Date.parse(snapshot_generated_at)) ||
-        (typeof snapshot_high_water_sequence === 'number' && snapshot.highWaterSequence < snapshot_high_water_sequence);
-    })) return;
+    if (!snapshot || !delegation || !hasCompleteRefundSnapshotRoute(ctx, evidence, delegation) ||
+      !isFreshRefundIdentitySnapshot(snapshot, discrepancy)) return;
   }
   await resolveLockedReconciliationDiscrepancy(ctx.trx, ctx.tenant, discrepancy, {
     action: REFUND_IDENTITY_VERIFIED,
@@ -2090,6 +2101,7 @@ interface DeferredRefundResolution {
   conflicting_success: DeferredRefundSuccessEvidence;
   snapshot_reversal_id: string;
   snapshot_generated_at: string;
+  snapshot_high_water_sequence?: number;
   request_id: string;
   external_reference: string;
 }
@@ -2101,8 +2113,47 @@ interface DeferredRefundEvidence {
   opposite?: Omit<DeferredRefundEvidence, 'opposite'>;
 }
 
-interface DeferredRefundSuccessEvidence extends DeferredRefundEvidence {
-  earlierObservations?: DeferredRefundEvidence[];
+interface DeferredRefundSuccessObservation extends Omit<DeferredRefundEvidence, 'opposite'> {
+  eventSequence?: number;
+  snapshotPosition?: RefundSnapshotPosition;
+}
+
+interface DeferredRefundSuccessEvidence extends DeferredRefundSuccessObservation {
+  earlierObservations?: DeferredRefundSuccessObservation[];
+}
+
+function deferredSuccessObservations(pending: DeferredRefundSuccessEvidence): DeferredRefundSuccessObservation[] {
+  const { earlierObservations, ...observation } = pending;
+  return [...(earlierObservations ?? []), observation];
+}
+
+function sameDeferredSuccessObservation(a: DeferredRefundSuccessObservation, b: DeferredRefundSuccessObservation) {
+  if (a.eventId || b.eventId) return Boolean(a.eventId && a.eventId === b.eventId);
+  return Boolean(a.snapshotPosition && b.snapshotPosition &&
+    a.snapshotPosition.highWaterSequence === b.snapshotPosition.highWaterSequence &&
+    a.snapshotPosition.generatedAt === b.snapshotPosition.generatedAt);
+}
+
+async function deferredSuccessEventSequence(
+  ctx: MoneyExecutionContext, observation: Pick<DeferredRefundSuccessObservation, 'eventId' | 'eventSequence'>,
+) {
+  if (observation.eventSequence !== undefined || !observation.eventId) return observation.eventSequence;
+  // Deferred rows written before sequence tracking can still be correlated with the inbox.
+  const row = await algapayTables(ctx.trx, ctx.tenant).eventInbox()
+    .where({ connection_id: ctx.connectionId, event_id: observation.eventId }).first('sequence');
+  const sequence = Number(row?.sequence);
+  return Number.isSafeInteger(sequence) ? sequence : undefined;
+}
+
+function snapshotCoversDeferredSuccess(
+  snapshot: RefundSnapshotPosition, observation: DeferredRefundSuccessObservation,
+  eventSequence = observation.eventSequence,
+) {
+  const sequence = eventSequence ?? observation.snapshotPosition?.highWaterSequence;
+  const generatedAt = Date.parse(snapshot.generatedAt);
+  return sequence !== undefined && snapshot.highWaterSequence >= sequence &&
+    generatedAt > Date.parse(observation.occurredAt) &&
+    (!observation.snapshotPosition || generatedAt > Date.parse(observation.snapshotPosition.generatedAt));
 }
 
 const OPTIONAL_REFUND_IDENTITIES = ['requestId', 'externalReference', 'refundId', 'snapshotReversalId'] as const;
@@ -2371,18 +2422,31 @@ async function applyRefundEvidence(
         // Serialize the new hold with credit issuance, which uses the invoice lock.
         await tenantDb(trx, tenant).table('invoices')
           .where({ invoice_id: correlation.delegation.invoice_id }).forUpdate().first('invoice_id');
+        const snapshot = ctx.eventId ? undefined : ctx.refundSnapshot;
+        const observation: DeferredRefundSuccessObservation = {
+          evidence: { ...evidence, reason: sanitizeSyncDetail(incoming.reason, 300), failureReason: null },
+          eventId: ctx.eventId,
+          occurredAt: ctx.occurredAt.toISOString(),
+          eventSequence: await deferredSuccessEventSequence(ctx, ctx),
+          ...(snapshot && { snapshotPosition: {
+            generatedAt: snapshot.generatedAt, highWaterSequence: snapshot.highWaterSequence,
+          } }),
+        };
         const resolutions = prior.deferred_success_resolutions as DeferredRefundResolution[] | undefined;
-        const occurredAt = ctx.occurredAt.getTime();
-        const alreadyResolved = resolutions?.some(resolution =>
-          occurredAt <= Date.parse(resolution.snapshot_generated_at) &&
-          mergeRefundEvidence(resolution.conflicting_success.evidence, evidence));
-        // Keep the newest claim as the snapshot freshness boundary. Replays
-        // of the same or older evidence leave the hold and its audit intact.
-        if (!alreadyResolved && (!pendingSuccess || occurredAt > Date.parse(pendingSuccess.occurredAt))) {
-          const earlierObservations = pendingSuccess && [
-            ...(pendingSuccess.earlierObservations ?? []),
-            { evidence: pendingSuccess.evidence, eventId: pendingSuccess.eventId, occurredAt: pendingSuccess.occurredAt },
-          ];
+        const alreadyResolved = resolutions?.some(resolution => {
+          if (!mergeRefundEvidence(resolution.conflicting_success.evidence, evidence)) return false;
+          if (resolution.snapshot_high_water_sequence === undefined) {
+            // Historical resolutions can deduplicate observations they explicitly recorded.
+            return deferredSuccessObservations(resolution.conflicting_success)
+              .some(prior => sameDeferredSuccessObservation(prior, observation));
+          }
+          return snapshotCoversDeferredSuccess({
+            generatedAt: resolution.snapshot_generated_at,
+            highWaterSequence: resolution.snapshot_high_water_sequence,
+          }, observation);
+        });
+        const earlierObservations = pendingSuccess ? deferredSuccessObservations(pendingSuccess) : [];
+        if (!alreadyResolved && !earlierObservations.some(prior => sameDeferredSuccessObservation(prior, observation))) {
           await algapayTables(trx, tenant).transactionIdentities()
             .where({ connection_id: connectionId, transaction_id: evidence.transactionId })
             .update({
@@ -2390,10 +2454,8 @@ async function applyRefundEvidence(
               metadata: JSON.stringify({
                 ...existing.metadata,
                 [DEFERRED_REFUND_SUCCESS]: {
-                  evidence: { ...evidence, reason: sanitizeSyncDetail(incoming.reason, 300), failureReason: null },
-                  eventId: ctx.eventId,
-                  occurredAt: ctx.occurredAt.toISOString(),
-                  ...(earlierObservations ? { earlierObservations } : {}),
+                  ...observation,
+                  ...(earlierObservations.length ? { earlierObservations } : {}),
                 } satisfies DeferredRefundSuccessEvidence,
               }),
             } as never);
@@ -2482,7 +2544,7 @@ async function applyRefundEvidence(
         return outcome;
       }
       if (pendingSuccess && evidence.status === 'failed' && existing.transaction_kind === 'refund_failed') {
-        const generatedAt = ctx.refundSnapshot?.generatedAt;
+        const snapshot = ctx.refundSnapshot;
         const { requestId, externalReference } = evidence;
         if (snapshotReversalId && recordedEvidence.snapshot_reversal_id &&
           snapshotReversalId !== recordedEvidence.snapshot_reversal_id) return conflict();
@@ -2491,13 +2553,22 @@ async function applyRefundEvidence(
         }, { ...evidence, refundId });
         // An empty or older snapshot, another event, or evidence with a missing
         // route cannot settle the deferred contradiction.
-        if (!generatedAt || !snapshotReversalId || !requestId || !externalReference || !route.ok ||
+        if (!snapshot || !snapshotReversalId || !requestId || !externalReference || !route.ok ||
           !hasCompleteRefundSnapshotRoute(ctx, evidence, route.delegation) ||
           !sameContradiction || allocation || attemptHasEffects ||
-          !(Date.parse(generatedAt) > Math.max(existing.updated_at.getTime(), Date.parse(pendingSuccess.occurredAt)))) {
+          !(Date.parse(snapshot.generatedAt) > existing.updated_at.getTime())) {
           return { status: 'applied' };
         }
+        for (const observation of deferredSuccessObservations(pendingSuccess)) {
+          const sequence = await deferredSuccessEventSequence(ctx, observation);
+          if (!snapshotCoversDeferredSuccess(snapshot, observation, sequence)) return { status: 'applied' };
+        }
         const resolutions = recordedEvidence.deferred_success_resolutions as DeferredRefundResolution[] | undefined;
+        if (resolutions?.some(resolution =>
+          Date.parse(snapshot.generatedAt) <= Date.parse(resolution.snapshot_generated_at) ||
+          snapshot.highWaterSequence < (resolution.snapshot_high_water_sequence ?? 0))) return { status: 'applied' };
+        const discrepancy = await lockRefundIdentityDiscrepancy(ctx, evidence);
+        if (discrepancy && !isFreshRefundIdentitySnapshot(snapshot, discrepancy)) return { status: 'applied' };
         await ledger.attempts().update({ attempt_id: match.attempt.attempt_id }, {
           outcome_evidence: {
             ...recordedEvidence,
@@ -2507,7 +2578,8 @@ async function applyRefundEvidence(
               {
                 conflicting_success: pendingSuccess,
                 snapshot_reversal_id: snapshotReversalId,
-                snapshot_generated_at: generatedAt,
+                snapshot_generated_at: snapshot.generatedAt,
+                snapshot_high_water_sequence: snapshot.highWaterSequence,
                 request_id: sanitizeSyncDetail(requestId, 128),
                 external_reference: sanitizeSyncDetail(externalReference, 128),
               } satisfies DeferredRefundResolution,
@@ -2521,7 +2593,7 @@ async function applyRefundEvidence(
             metadata: trx.raw('metadata - ?', [DEFERRED_REFUND_SUCCESS]),
             updated_at: ctx.clock(),
           } as never);
-        await resolveVerifiedRefundIdentity(ctx, evidence, route.delegation);
+        await resolveVerifiedRefundIdentity(ctx, evidence, route.delegation, discrepancy ?? null);
         return { status: 'applied' };
       }
     }
