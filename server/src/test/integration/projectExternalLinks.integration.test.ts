@@ -487,7 +487,7 @@ describe('project and task external links', () => {
       const second = await secondProject();
       await db('projects').where({ tenant: world.tenant, project_id: second }).update({ description: 'Croquet with flamingos' });
       ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-42', { relationship: 'origin' }) }));
-      ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-7', { relationship: 'reference' }) }));
+      ok(await addTaskExternalLink({ task_id: taskId, ...jira('TARTS-7', { relationship: 'reference' }) }));
       ok(await addProjectExternalLink({ project_id: second, ...jira('WNDR', { relationship: 'mirror', url: `https://${SITE}/jira/software/projects/WNDR` }) }));
       for (const doc of [
         await projectTaskIndexer.loadOne(db, world.tenant, taskId), ...await projectIndexer.loadBatch(db, world.tenant, null, 10),
@@ -498,8 +498,9 @@ describe('project and task external links', () => {
       expect(await find(world.user, 'OPS-42')).toEqual([{ id: taskId, subtitle: `${project_name} | OPS-42` }]);
       expect(await find(world.user, 'WNDR')).toEqual([{ id: second, subtitle: expect.stringMatching(/ \| WNDR$/) }]);
       expect(await searchProjectListIds('WNDR')).toEqual([second]);
-      // A reference is not the task's own key.
-      expect(await find(world.user, 'OPS-7')).toEqual([]);
+      // A reference is not the task's own key. Its prefix differs from OPS-42: search matches by word prefix,
+      // so OPS-7 would match that key plus a random project name that starts its suffix with 7.
+      expect(await find(world.user, 'TARTS-7')).toEqual([]);
 
       const [role] = await db('user_roles').where({ tenant: world.tenant, user_id: world.alice });
       await db('roles').where({ tenant: world.tenant, role_id: role.role_id }).update({ client: true });
