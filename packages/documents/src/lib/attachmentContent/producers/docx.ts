@@ -2,6 +2,7 @@ import { LIMITS } from '../limits';
 import { ProducerUnreadable, type AttachmentProducer } from '../types';
 import { textUnitList } from './textUnits';
 import { htmlToMarkdown } from './html';
+import { assertZipInflatedWithin } from './zipInflatedSize';
 
 export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -10,6 +11,8 @@ export const docxProducer: AttachmentProducer = {
   accepts: [DOCX_MIME],
   maxBytes: LIMITS.maxDocxBytes,
   async units(_source, bytes, ctx) {
+    // Before mammoth sees the buffer: a small zip can inflate to gigabytes. Throws ProducerUnreadable (-> fallback).
+    await assertZipInflatedWithin(bytes, LIMITS.maxDocxInflatedBytes);
     let html: string;
     let images = 0;
     try {

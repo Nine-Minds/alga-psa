@@ -48,6 +48,12 @@ export const LIMITS = {
   /** Per-type input caps, checked against documents.file_size before any download. */
   maxImageBytes: 50 * MIB,
   maxDocxBytes: 20 * MIB,
+  /**
+   * Total uncompressed size of a DOCX's entries, enforced before mammoth parses it (a small zip can inflate
+   * to gigabytes). New cap, 5 x maxDocxBytes: Office files are mostly XML (about 10:1) plus already-compressed
+   * media (about 1:1), so a legitimate file at the 20 MiB input cap stays well under 100 MiB.
+   */
+  maxDocxInflatedBytes: 100 * MIB,
   maxTextBytes: 10 * MIB,
   /** Any other file: above this it is never downloaded (it can only fall back anyway). */
   maxAnyFileBytes: 50 * MIB,
