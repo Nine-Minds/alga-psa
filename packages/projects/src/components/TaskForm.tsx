@@ -400,7 +400,6 @@ export default function TaskForm({
     projectStatuses[0]?.project_status_mapping_id
   );
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   // Capture the BlockNote-normalized description as the dirty-check baseline
   // after the editor has finished normalizing initial content. Without this,
@@ -974,36 +973,19 @@ export default function TaskForm({
     }
   };
 
-  const clearErrorIfSubmitted = () => {
-    if (hasAttemptedSubmit) {
-      setValidationErrors([]);
-    }
-  };
-
   const hasAdditionalAgents = taskResources.length + tempTaskResources.length > 0;
   const assignmentError = hasAdditionalAgents && !assignedUser
     ? taskFormT('primaryAgentRequired', 'Primary agent is required when additional agents are assigned')
     : null;
-  const canAssignPrimary = !sharedMode && !hidden('assigned_to') && !frozen('assigned_to');
+  const primaryVisible = !sharedMode && !hidden('assigned_to');
+  const additionalVisible = !sharedMode && !hidden('resources');
+  const showErrorOnPrimary = primaryVisible && (!frozen('assigned_to') || !additionalVisible);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setHasAttemptedSubmit(true);
 
-    const errors: string[] = [];
-    if (!taskName.trim()) errors.push(taskFormT('taskNameRequired', 'Task name'));
-    // Restricted screens may have neither picker available to explain the refusal.
-    if (assignmentError) {
-      if (sharedMode || (!canAssignPrimary && hidden('resources'))) toast.error(assignmentError);
-      return;
-    }
-
-    if (errors.length > 0) {
-      setValidationErrors(errors);
-      return;
-    }
-
-    setValidationErrors([]);
+    if (!taskName.trim() || assignmentError) return;
 
     // Check for unsaved dependency selection
     if (dependenciesRef.current?.hasPendingChanges()) {
@@ -2026,20 +2008,12 @@ export default function TaskForm({
           users={users}
         />
       )}
-      <Form id="task-form" onSubmit={handleSubmit}>
+      <Form
+        id="task-form"
+        onSubmit={handleSubmit}
+        error={hasAttemptedSubmit && !primaryVisible && !additionalVisible ? assignmentError : null}
+      >
         {inDrawer && <DrawerHeader title={formTitle} />}
-        {hasAttemptedSubmit && validationErrors.length > 0 && (
-          <Alert variant="destructive" className="mb-block">
-            <AlertDescription>
-              <p className="font-medium mb-head">{taskFormT('validationTitle', 'Please fill in the required fields:')}</p>
-              <ul className="list-disc list-inside space-y-fact">
-                {validationErrors.map((err, index) => (
-                  <li key={index}>{err}</li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
         {(screen.readOnly || screen.frozenFields.length > 0) && (
           <p id="task-form-readonly-note" className="mb-head text-xs text-[rgb(var(--color-text-500))]">
             {screen.readOnly
@@ -2149,10 +2123,7 @@ export default function TaskForm({
               error={!taskName.trim() ? t('common:form.missing.enterName') : null}>
             <TextArea
               value={taskName}
-              onChange={(e) => {
-                setTaskName(e.target.value);
-                clearErrorIfSubmitted();
-              }}
+              onChange={(e) => setTaskName(e.target.value)}
               placeholder={taskFormT('taskNamePlaceholder', 'Enter task name...')}
               rows={1}
               disabled={frozen('task_name')}
@@ -2354,7 +2325,7 @@ export default function TaskForm({
                   <FormField
                     label={taskFormT('assignedToLabel', 'Assigned to')}
                     required={hasAdditionalAgents}
-                    error={canAssignPrimary || hidden('resources') ? assignmentError : null}
+                    error={showErrorOnPrimary ? assignmentError : null}
                   >
                     <UserAndTeamPicker
                     value={assignedUser ?? ''}
@@ -2404,7 +2375,7 @@ export default function TaskForm({
                 </div>)}
                 {!sharedMode && fieldGate('resources', <FormField
                   label={taskFormT('additionalAgentsLabel', 'Additional agents')}
-                  error={!canAssignPrimary ? assignmentError : null}
+                  error={!showErrorOnPrimary ? assignmentError : null}
                 >
                   <MultiUserAndTeamPicker
                     id="task-additional-agents"
