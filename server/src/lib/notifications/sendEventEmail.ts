@@ -23,7 +23,7 @@ import { coManagedDeliverySeam } from '@shared/lib/coManagedDelivery';
 import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/sharedWorkProjection';
 import { persistReplyToken } from './replyTokenPersistence';
 import { lookupEmailTemplate } from './emailTemplateLookup';
-import { isTicketEmailTemplate, templateVariablesHiddenFromClients } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
+import { isTicketEmailTemplate, templateVariablesHiddenFromClients, TICKET_EMAIL_TEMPLATES_COPIED_FROM } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
 import { isInlineTicketImageCid, rewriteTicketImagesToCid } from '../eventBus/subscribers/ticketCommentInlineImageEmail';
 import { attachmentEmailProse } from './ticketCommentAttachmentProse';
 
@@ -174,6 +174,13 @@ export interface SendEmailParams {
    * Deliberately separate from `replyContext.commentId`, which decides reply threading.
    */
   quotedComment?: { ticketId: string; commentId: string; contextTarget: QuotedCommentTarget };
+  /**
+   * Who a ticket email is written for. Only `'client'` (requester contact, external watcher)
+   * gets the uniform `[Ticket #N] <title>` subject. `'msp'` or absent is staff mail (assignee,
+   * internal watcher, board notification, co-managed sponsor) and keeps its event subject.
+   * Set by the sender from its resolved rendering; a plain string so it survives the retry queue.
+   */
+  ticketAudience?: 'client' | 'msp';
   replyContext?: {
     ticketId?: string;
     projectId?: string;
@@ -547,7 +554,10 @@ export async function sendEventEmail(
       if (found.source === 'tenant' && found.template.subject) {
         // A tenant row only counts as a custom subject when it differs from the matching
         // system template: body-only edits copy the system subject into the override row.
-        let systemSubject: unknown;
+        // A copied `*-client` row (migration 20261115121000) keeps the shared template's old
+        // stock subject, so that stock subject counts as default too.
+        const stockSubjects: unknown[] = [];
+        let lookupFailed = false;
         try {
           const systemTemplateId = (found.template as { system_template_id?: unknown }).system_template_id;
           const systemMatch = await db.table('system_email_templates')
@@ -555,15 +565,24 @@ export async function sendEventEmail(
               ? { id: systemTemplateId }
               : { name: found.template.name, language_code: found.template.language_code ?? null })
             .first();
-          systemSubject = systemMatch?.subject;
+          stockSubjects.push(systemMatch?.subject);
+          const sharedName = TICKET_EMAIL_TEMPLATES_COPIED_FROM[found.template.name];
+          if (sharedName) {
+            const sharedMatch = await db.table('system_email_templates')
+              .where({ name: sharedName, language_code: found.template.language_code ?? null })
+              .first();
+            stockSubjects.push(sharedMatch?.subject);
+          }
         } catch (lookupError) {
+          lookupFailed = true;
           logger.warn('[SendEventEmail] System subject lookup failed; treating tenant subject as custom', {
             template: params.template,
             error: lookupError instanceof Error ? lookupError.message : String(lookupError)
           });
         }
         const canon = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
-        tenantCustomSubject = canon(found.template.subject) !== canon(systemSubject);
+        const tenantSubject = canon(found.template.subject);
+        tenantCustomSubject = lookupFailed || !stockSubjects.some((stock) => canon(stock) === tenantSubject);
       }
     } catch (error) {
       logger.error('[SendEventEmail] Error during template lookup:', {
@@ -717,7 +736,7 @@ export async function sendEventEmail(
       subject = `New Comment on Ticket: ${typeof title === 'string' ? title : 'Shared ticket'}`;
     }
 
-    // Customer-facing ticket mail carries ONE subject per ticket:
+    // Customer-facing ticket mail (`ticketAudience: 'client'`) carries ONE subject per ticket:
     // `<Re:/Fwd:>[Ticket #N] <title>`, whatever the event type rendered.
     // Mail clients thread on matching subjects as well as RFC headers, so a subject
     // that changes per event splits one ticket into a conversation per notification.
@@ -725,25 +744,25 @@ export async function sendEventEmail(
     // its reply/forward prefix. Tenant-customised ticket subjects are kept (per the
     // human decision: only the default subjects become uniform) and get only the
     // `[Ticket #N]` tag. Default subjects (system template, params.subject fallback,
-    // blank or body-only-edited tenant rows) use the ticket's CURRENT title: nothing
-    // is pinned, so a rename may start a new conversation in the mail client (human
-    // decision, alga0002306). The subject is rendered after sponsor projection, so a
-    // redacted title stays redacted.
+    // blank or body-only-edited tenant rows, copied `*-client` rows still holding the
+    // shared stock subject) use the ticket's CURRENT title: nothing is pinned, so a
+    // rename may start a new conversation in the mail client (human decision, alga0002306).
+    // The subject is rendered after sponsor projection, so a redacted title stays redacted.
+    // Staff mail (`'msp'` or absent: assignees, internal watchers, board notifications,
+    // co-managed sponsors, direct callers) keeps its event subject with only the tag.
     if (params.replyContext?.ticketId) {
       const ticket = (params.context as { ticket?: { id?: unknown; ticket_number?: unknown; title?: unknown } } | undefined)?.ticket;
       const ticketNumber = ticket?.ticket_number ?? ticket?.id;
       const renderedTitle = typeof ticket?.title === 'string' ? ticket.title.trim() : '';
-      if (tenantCustomSubject) {
-        logger.debug('[SendEventEmail] Tenant-customised ticket subject kept and tagged', {
-          template: params.template,
-          ticketId: params.replyContext.ticketId,
-        });
-        subject = normalizeTicketSubject(subject, ticketNumber);
-      } else if (params.coManagedRecipient) {
-        subject = buildUniformTicketSubject(subject, ticketNumber, renderedTitle || 'Shared ticket');
-      } else if (renderedTitle) {
+      if (params.ticketAudience === 'client' && !params.coManagedRecipient && !tenantCustomSubject && renderedTitle) {
         subject = buildUniformTicketSubject(subject, ticketNumber, renderedTitle);
       } else {
+        if (params.ticketAudience === 'client' && !params.coManagedRecipient && tenantCustomSubject) {
+          logger.debug('[SendEventEmail] Tenant-customised ticket subject kept and tagged', {
+            template: params.template,
+            ticketId: params.replyContext.ticketId,
+          });
+        }
         subject = normalizeTicketSubject(subject, ticketNumber);
       }
     }
