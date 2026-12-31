@@ -780,3 +780,34 @@ Both `10d4a16044615ba1dc6834bee07fe79b3492d637` edition outputs failed the exten
 The email package passed 656 tests. The focused server and rendering suites passed 94 and 90 tests. The server typecheck with a 16 GiB heap and the billing, billing tooling and email typechecks passed. Both offline Turbopack builds generated 78 static pages and passed their edition-output checks and compiled round-trip guard. The application server remained stopped.
 
 All 40 migrated journey cases passed across the payment link, render-to-delivery, AlgaPay sync and AlgaPay delivery suites. The initial run hit a Redis snapshot write error. With a writable snapshot directory, the remaining AlgaPay case exposed a processor test double missing `process()`. The fixture now uses the real processor and checks rendered content at delayed dispatch. The dedicated rerun passed all seven AlgaPay delivery cases, including a single delayed dispatch and settlement after an acknowledgement outage and intervening resends. Logs are under `/tmp/delivery-round3`.
+
+## Delivery state after edited amounts and delayed settlement
+
+A distinct email request compares its newly rendered PDF with any verified PDF pinned by an earlier delivery. When the content differs, the request stops before dispatch and asks staff to resolve the earlier delivery. Chromium's render timestamps in the PDF information dictionary are excluded from this comparison. The protected file, digest, associations and reservations still refer to the original bytes. The same scheduled or AlgaPay operation can replay its journal state, and downloads continue to use the established issuance rules.
+
+The delayed queue carries the owning job ID, invoice number and attachment attempt alongside the existing tenant and invoice identity. The worker records acceptance, refusal, exhausted preflight or an unconfirmed outcome on the owning job. Both writers lock the job row. A late initial summary preserves a settlement for the same attempt, and the counts are derived from the merged rows. Legacy queue entries can still settle their attachments. Entries created without job identity cannot update a job by inference.
+
+Redis claims guard provider dispatch for the generation while the outcome remains unresolved. Scheduled dispatch claims can resume job reconciliation without the queued message or PDF payload. An accepted delivery is marked as finishing automatically only after Redis confirms that it retained the receipt and indexed the settlement. When both retention and settlement fail, the action reports acceptance and shows the attempt reference for manual reconciliation. The reference identifies the pinned attempt in the journal and invoice or sales-order document. If acceptance itself was never persisted, a later process can still recognize the dispatch claim and prevent another provider call.
+
+Acknowledged delegated and local AlgaPay outcomes are recorded as sent before the handler attempts progress writes. A failed progress write leaves a separate marker in the summary. A replay can restore the progress details using the existing acknowledgement. Explicit scheduled delegation resends reuse the job's delivery reference on replay.
+
+Review the edited-amount overlap first on immediate invoices, scheduled invoices and sales-order confirmations. Then review a provider acceptance with both recovery writes unavailable and compare the staff guidance with the durable-receipt case. The Wait-and-retry decision stays with Human Review Approval. Merge conflicts with main remain for Resolve Conflicts.
+
+The executable revision is `92937a053390bf64c932a0a641e7a5f771f8fc27`. The baseline at `261616f0ae699f753095b04739938fb95b534e12` failed six PostgreSQL/Redis regressions and four acknowledgement fault-injection cases. The controlled baseline provider received the original `10000` PDF with the pinned digest on all three distinct sends after the amount changed to `20000`. The logs are `/tmp/delivery-round4/baseline-transport-proof.log` and `/tmp/delivery-round4/baseline-ack.log`.
+
+| Verification | Result | Evidence under `/tmp/delivery-round4` |
+| --- | --- | --- |
+| Full generated document provenance with real Redis | 82 PostgreSQL cases and 82 distributed Citus cases passed | `final-tests/pg.log`, `final-tests/citus.log` |
+| Migrated invoice and AlgaPay journeys | 44 passed, including 11 AlgaPay delivery cases | `final-tests/journey.log` |
+| Focused server and billing regressions | 98 passed | `final-tests/focused.log` |
+| Email package | 657 passed | `verified-tests/email.log` |
+| Rendering and preview regressions | 90 passed, with 224 additional rendering and safe-fetch tests passed | `verified-tests/rendering.log`, `rendering.log` |
+| Staff dialogs and reopened job progress | 18 passed | `verified-tests/dialog.log` |
+| Billing and its tooling, email, jobs and server typechecks | Passed. Server used a 16 GiB heap | `verified-tests/type-*.log` |
+| Translation validation | 11 locales, zero errors and warnings | `verified-tests/translations.log` |
+
+Job progress uses the existing metadata column. Existing attachment and audit migration replay and rollback cases remain in the passing provenance suite. No schema change was required.
+
+The Seattle application was running at entry. Source reconciliation independently restarted it from 01:37:38 to 01:52:58 EST after the initial stop. The server was stopped again, the user source timer was stopped, and the existing `alga-delivery-repair-5143.hold` marker was set. Verification used standalone processes, isolated databases and controlled providers. No application endpoints or live browser checks were used.
+
+The Community and Enterprise offline Turbopack builds each generated 78 static pages and passed their edition-output guard and compiled PDF journal and processor round-trip check. Each compiled bundle round-tripped the scheduled job identity alongside rendered content and the attachment. The 19 Community warnings and 20 Enterprise warnings match the preceding build counts. Build and guard evidence is under `/tmp/delivery-round4/build-artifacts`.
