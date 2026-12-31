@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -98,17 +101,10 @@ export function VendorPriceList({
     }
   }, [defaultCurrencyCode, vendor, load]);
 
+  const dollars = form.unit_cost.trim() === '' ? null : Number(form.unit_cost);
+  const invalidCost = dollars != null && (!Number.isFinite(dollars) || dollars < 0);
   const save = async () => {
     if (!vendor) return;
-    if (!form.service_id) {
-      toast.error(t('vendorPriceList.pickProduct', 'Pick a product.'));
-      return;
-    }
-    const dollars = form.unit_cost.trim() === '' ? null : Number(form.unit_cost);
-    if (dollars != null && (!Number.isFinite(dollars) || dollars < 0)) {
-      toast.error(t('vendorPriceList.costNegative', "Cost can't be negative."));
-      return;
-    }
     const leadDays = form.lead_time_days.trim() === '' ? null : Number(form.lead_time_days);
     setSaving(true);
     try {
@@ -169,6 +165,16 @@ export function VendorPriceList({
       onClose={onClose}
       title={vendor ? t('vendorPriceList.dialogTitle', 'Price list — {{name}}', { name: vendor.vendor_name }) : t('vendorPriceList.title', 'Price list')}
       id="vendor-price-list-dialog"
+      footer={
+        <FormActions
+          id="vendor-offer-actions"
+          mode={offers.some((offer) => offer.service_id === form.service_id) ? 'edit' : 'create'}
+          form="vendor-offer-form"
+          saveId="vendor-offer-save"
+          isSaving={saving}
+          onCancel={onClose}
+        />
+      }
     >
       <div className="space-y-field">
         {offers.length === 0 ? (
@@ -230,65 +236,68 @@ export function VendorPriceList({
           </table>
         )}
 
-        <div className="border rounded p-tile space-y-field">
-          <FormField label={t('vendorPriceList.fields.product', 'Product')}>
+        <Form id="vendor-offer-form" onSubmit={save}>
+          <FormField
+            label={t('vendorPriceList.fields.product', 'Product')}
+            required
+            error={form.service_id ? null : t('vendorPriceList.pickProduct', 'Pick a product.')}
+          >
             <CustomSelect
-            id="vendor-offer-product"
-            placeholder={t('vendorPriceList.fields.productPlaceholder', 'Select a product…')}
-            value={form.service_id}
-            onValueChange={(value) => setForm({ ...form, service_id: value })}
-            options={products.map((p) => ({
-              value: p.service_id,
-              label: `${p.service_name || t('vendorPriceList.unnamedProduct', 'Unnamed product')}${p.sku ? ` — ${p.sku}` : ''}`,
-            }))}
-          />
+              id="vendor-offer-product"
+              placeholder={t('vendorPriceList.fields.productPlaceholder', 'Select a product…')}
+              value={form.service_id}
+              onValueChange={(value) => setForm({ ...form, service_id: value })}
+              options={products.map((p) => ({
+                value: p.service_id,
+                label: `${p.service_name || t('vendorPriceList.unnamedProduct', 'Unnamed product')}${p.sku ? ` — ${p.sku}` : ''}`,
+              }))}
+            />
           </FormField>
-          <div className="grid grid-cols-4 gap-field">
+          <FormRow>
             <FormField label={t('vendorPriceList.fields.vendorSku', 'Vendor SKU')}>
               <Input
-              id="vendor-offer-sku"
-              value={form.vendor_sku}
-              onChange={(e) => setForm({ ...form, vendor_sku: e.target.value })}
-            />
+                id="vendor-offer-sku"
+                value={form.vendor_sku}
+                onChange={(e) => setForm({ ...form, vendor_sku: e.target.value })}
+              />
             </FormField>
-            <FormField label={t('vendorPriceList.fields.cost', 'Cost')}>
+            <FormField
+              label={t('vendorPriceList.fields.cost', 'Cost')}
+              error={invalidCost ? t('vendorPriceList.costNegative', "Cost can't be negative.") : null}
+            >
               <CurrencyInput
-              id="vendor-offer-cost"
-              currencyCode={form.cost_currency}
-              value={form.unit_cost ? Number(form.unit_cost) : undefined}
-              onChange={(value) => setForm({ ...form, unit_cost: value == null ? '' : String(value) })}
-            />
+                id="vendor-offer-cost"
+                currencyCode={form.cost_currency}
+                value={form.unit_cost ? Number(form.unit_cost) : undefined}
+                onChange={(value) => setForm({ ...form, unit_cost: value == null ? '' : String(value) })}
+              />
             </FormField>
-            <CurrencyPicker
-              id="vendor-offer-currency"
-              label={t('vendorPriceList.fields.currency', 'Currency')}
-              value={form.cost_currency}
-              onValueChange={(value) => setForm({ ...form, cost_currency: value })}
-            />
+          </FormRow>
+          <FormRow>
+            <FormField label={t('vendorPriceList.fields.currency', 'Currency')}>
+              <CurrencyPicker
+                id="vendor-offer-currency"
+                value={form.cost_currency}
+                onValueChange={(value) => setForm({ ...form, cost_currency: value })}
+              />
+            </FormField>
             <FormField label={t('vendorPriceList.fields.leadTime', 'Lead time (days)')}>
               <NumericInput
-              id="vendor-offer-lead-time"
-              maxDecimals={0}
-              value={textToNumber(form.lead_time_days)}
-              onChange={(value) => setForm({ ...form, lead_time_days: numberToText(value) })}
-            />
+                id="vendor-offer-lead-time"
+                maxDecimals={0}
+                value={textToNumber(form.lead_time_days)}
+                onChange={(value) => setForm({ ...form, lead_time_days: numberToText(value) })}
+              />
             </FormField>
-          </div>
+          </FormRow>
           <FormField layout="inline" label={t('vendorPriceList.fields.preferred', 'Preferred vendor for this product (drives reorder suggestions)')}>
             <Checkbox
-            id="vendor-offer-preferred"
-            checked={form.is_preferred}
-            onChange={(e: any) => setForm({ ...form, is_preferred: Boolean(e?.target?.checked ?? !form.is_preferred) })}
-          />
+              id="vendor-offer-preferred"
+              checked={form.is_preferred}
+              onChange={(e: any) => setForm({ ...form, is_preferred: Boolean(e?.target?.checked ?? !form.is_preferred) })}
+            />
           </FormField>
-          <div className="flex justify-end">
-            <Button id="vendor-offer-save" onClick={save} disabled={saving}>
-              {saving ? t('common:actions.saving') : t('vendorPriceList.saveOffer', 'Save offer')}
-            </Button>
-          </div>
-        </div>
-
-
+        </Form>
       </div>
     </Dialog>
   );
