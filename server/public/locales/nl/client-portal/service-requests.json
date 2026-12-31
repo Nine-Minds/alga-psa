@@ -92,7 +92,13 @@
     "title": "Uw verzoeken"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, ingediend op {{date}}"
+    "summary": "{{requestName}}, ingediend op {{date}}",
+    "failedTitle": "Aanvraag ontvangen, maar niet verwerkt",
+    "failedBody": "Uw aanvraag is ontvangen en opgeslagen, maar kon niet automatisch worden verwerkt. Dien deze niet opnieuw in. Neem contact op met uw serviceprovider.",
+    "pendingTitle": "Aanvraag ontvangen",
+    "pendingBody": "Uw aanvraag is ontvangen en wordt nog verwerkt.",
+    "cancelledTitle": "Aanvraag geannuleerd",
+    "cancelledBody": "Deze aanvraag is geannuleerd en wordt niet verwerkt. Neem contact op met uw serviceprovider als u vragen hebt."
   },
   "ticketReference": {
     "label": "Ticket",
