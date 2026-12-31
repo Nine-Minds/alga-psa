@@ -281,8 +281,8 @@ test('invoice auto-pay Temporal suites are assigned to the lanes that execute th
   }
 });
 
-test('the portal-domain SSO redirect URI gate must execute in Temporal readiness', () => {
-  const file = 'ee/temporal-workflows/src/activities/__tests__/portal-domain-redirect-uri-gate.test.ts';
+test('the portal-domain activation test must execute in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/activities/__tests__/portal-domain-activation.test.ts';
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
   assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
