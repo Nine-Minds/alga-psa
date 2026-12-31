@@ -2,7 +2,10 @@
 
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import i18n from 'i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import deWorkflows from '../../../../../../server/public/locales/de/msp/workflows.json';
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   __esModule: true,
@@ -103,15 +106,22 @@ vi.mock('@alga-psa/ui/components/settings/general/BoardPicker', () => ({
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
   ClientPicker: ({
     id,
-    clients,
+    searchClients,
     selectedClientId,
     onSelect,
   }: {
     id?: string;
-    clients: Array<{ client_id: string; client_name: string }>;
+    searchClients?: unknown;
     selectedClientId: string | null;
     onSelect: (value: string | null) => void;
-  }) => (
+  }) => {
+    // The real picker searches on the server through this searcher; the stand-in offers fixed rows.
+    expect(typeof searchClients).toBe('function');
+    const clients = [
+      { client_id: 'client-1', client_name: 'Acme' },
+      { client_id: 'client-2', client_name: 'Globex' },
+    ];
+    return (
     <div id={id ? `${id}-container` : undefined}>
       <select
         data-testid={id}
@@ -126,7 +136,12 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
         ))}
       </select>
     </div>
-  ),
+    );
+  },
+}));
+
+vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({
+  searchClientsForPicker: vi.fn(async () => ({ clients: [], total: 0 })),
 }));
 
 vi.mock('@alga-psa/ui/components/ContactPicker', () => ({
@@ -318,10 +333,6 @@ vi.mock('@alga-psa/integrations/actions', () => ({
         { id: 'category-2', name: 'Networking', parent_id: null, board_id: 'board-2' },
         { id: 'subcategory-1', name: 'Printer', parent_id: 'category-1', board_id: 'board-1' },
         { id: 'subcategory-2', name: 'Router', parent_id: 'category-2', board_id: 'board-2' },
-      ],
-      clients: [
-        { id: 'client-1', name: 'Acme' },
-        { id: 'client-2', name: 'Globex' },
       ],
       users: [{ id: 'user-1', name: 'Alex Agent' }],
       locations: [
@@ -1123,13 +1134,13 @@ describe('InputMappingEditor picker-backed fields', () => {
     });
 
     expect(screen.getByTestId('mapping-step-missing-scope-contact_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Client first to load contact options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed client first to load contact options.')).toBeVisible();
     expect(screen.getByTestId('mapping-step-missing-scope-location_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Client first to load location options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed client first to load location options.')).toBeVisible();
     expect(screen.getByTestId('mapping-step-missing-scope-category_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Board first to load category options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed board first to load category options.')).toBeVisible();
     expect(screen.getByTestId('mapping-step-missing-scope-subcategory_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Board first to load subcategory options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed board first to load subcategory options.')).toBeVisible();
   });
 
   it('loads ticket status options from a fixed ticket context when the picker depends on ticket_id', async () => {
@@ -1234,9 +1245,9 @@ describe('InputMappingEditor picker-backed fields', () => {
     expect(screen.getByTestId('mapping-step-project-picker-dependencies-phase_id-literal-picker')).toBeDisabled();
     expect(screen.getByTestId('mapping-step-project-picker-dependencies-task_id-literal-picker')).toBeDisabled();
     expect(screen.getByTestId('mapping-step-project-picker-dependencies-status_mapping_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Project first to load phase options.')).toBeVisible();
-    expect(screen.getByText('Choose a fixed Project first to load task options.')).toBeVisible();
-    expect(screen.getByText('Choose a fixed Project first to load status options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed project first to load phase options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed project first to load task options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed project first to load status options.')).toBeVisible();
   });
 
   it('T210/T211/T212/T213/T218/T219/T312: dynamic upstream references keep dependent fixed pickers disabled while still allowing a switch back to Reference mode', async () => {
@@ -1292,8 +1303,8 @@ describe('InputMappingEditor picker-backed fields', () => {
 
     expect(screen.getByTestId('mapping-step-dynamic-client-scope-contact_id-literal-picker')).toBeDisabled();
     expect(screen.getByTestId('mapping-step-dynamic-client-scope-location_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Client first to load contact options.')).toBeVisible();
-    expect(screen.getByText('Choose a fixed Client first to load location options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed client first to load contact options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed client first to load location options.')).toBeVisible();
 
     await act(async () => {
       fireEvent.change(screen.getByTestId('mapping-step-dynamic-client-scope-contact_id-value-source'), {
@@ -1339,7 +1350,7 @@ describe('InputMappingEditor picker-backed fields', () => {
     });
 
     expect(screen.getByTestId('mapping-step-dynamic-board-scope-category_id-literal-picker')).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Board first to load category options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed board first to load category options.')).toBeVisible();
 
     cleanup();
 
@@ -1387,7 +1398,7 @@ describe('InputMappingEditor picker-backed fields', () => {
     expect(
       screen.getByTestId('mapping-step-dynamic-category-scope-subcategory_id-literal-picker')
     ).toBeDisabled();
-    expect(screen.getByText('Choose a fixed Category first to load subcategory options.')).toBeVisible();
+    expect(screen.getByText('Choose a fixed category first to load subcategory options.')).toBeVisible();
   });
 
   it('T215: invalid dependent selections clear when an upstream fixed picker value changes scope', async () => {
@@ -1502,5 +1513,40 @@ describe('InputMappingEditor picker-backed fields', () => {
         'contact-keep'
       )
     );
+  });
+
+  it('shows value list errors in the user language', async () => {
+    i18n.addResourceBundle('de', 'msp/workflows', deWorkflows);
+    await i18n.changeLanguage('de');
+    try {
+      const onChange = vi.fn();
+      await act(async () => {
+        render(
+          <InputMappingEditor
+            value={{ scores: [] }}
+            onChange={onChange}
+            targetFields={[
+              { name: 'scores', type: 'array', constraints: { itemType: 'integer', maximum: 10, minItems: 2 } },
+            ]}
+            fieldOptions={[]}
+            stepId="step-list"
+            positionsHandlers={positionsHandlers}
+          />
+        );
+      });
+
+      const list = document.getElementById('mapping-step-list-scores-literal-list') as HTMLTextAreaElement;
+      const type = (text: string) => fireEvent.change(list, { target: { value: text } });
+
+      type('1, abc');
+      expect(screen.getByText('Element 2 ist keine gültige Zahl')).toBeInTheDocument();
+      type('1, 11');
+      expect(screen.getByText('Element 2 muss <= 10 sein')).toBeInTheDocument();
+      type('1');
+      expect(screen.getByText('Mindestens 2 Werte erforderlich')).toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });

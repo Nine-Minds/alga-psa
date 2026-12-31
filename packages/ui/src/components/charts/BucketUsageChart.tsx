@@ -10,6 +10,7 @@ interface BucketUsageData {
   service_id: string;
   service_name: string;
   display_label: string;
+  covers_all_services?: boolean;
   total_minutes: number;
   minutes_used: number;
   rolled_over_minutes: number;
@@ -60,7 +61,11 @@ const BucketUsageChart = React.memo(({ bucketData }: BucketUsageChartProps) => {
     <div className={`border rounded-lg p-4 shadow-sm ${colorClasses.bgLight} ${colorClasses.border}`}>
       <div className="flex justify-between items-start mb-2">
         <div>
-          <h4 className="font-medium text-foreground">{bucketData.display_label}</h4>
+          <h4 className="font-medium text-foreground">
+            {bucketData.display_label || (bucketData.covers_all_services
+              ? t('bucket.allServices', { defaultValue: 'All services' })
+              : t('bucket.pool', { defaultValue: 'Bucket pool' }))}
+          </h4>
           <p className="text-sm text-muted-foreground">{bucketData.plan_name}</p>
         </div>
         <div className="flex items-center">

@@ -162,8 +162,26 @@ describe('SMTPEmailProvider mail options construction', () => {
     expect(result.metadata).toMatchObject({
       errorCode: 'ECONNRESET',
       command: 'CONN',
+      definitelyNotSent: true,
       retryable: true
     });
+  });
+
+  it.each([
+    [{ code: 'ECONNECTION', command: 'CONN' }, false],
+    [{ code: 'ETIMEDOUT', command: 'CONN', timeoutType: 'SOCKET_TIMEOUT' }, false],
+    [{ code: 'ETIMEDOUT', command: 'CONN', timeoutType: 'GREETING_TIMEOUT' }, true],
+    [{ code: 'ESOCKET', originalCode: 'ECONNREFUSED', command: 'CONN' }, true],
+    [{ code: 'EAUTH', command: 'AUTH PLAIN' }, true],
+    [{ code: 'EMESSAGE', responseCode: 550, command: 'DATA' }, true],
+  ])('classifies a single-attempt SMTP failure using protocol evidence (%j)', async (error, definitelyNotSent) => {
+    const { provider, transporter } = await initializedProvider();
+    transporter.sendMail.mockRejectedValueOnce(Object.assign(new Error('SMTP failure'), error));
+
+    const result = await provider.sendEmail(baseMessage({ singleAttempt: true }), 'tenant-1');
+
+    expect(result).toMatchObject({ success: false, metadata: { definitelyNotSent } });
+    expect(transporter.sendMail).toHaveBeenCalledOnce();
   });
 
   it('flags 4xx SMTP response codes as retryable and 5xx as permanent', async () => {

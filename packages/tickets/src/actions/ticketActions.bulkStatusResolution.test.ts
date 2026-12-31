@@ -206,7 +206,8 @@ describe('ticketActions bulk status resolution comment', () => {
         },
       );
     }
-    // The resolution payload never reaches the ticket update itself.
+    // The resolution text never reaches the ticket update itself; its comment id does, because
+    // the close email is the one message that carries that resolution.
     expect(updateTicketInTransactionMock).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
@@ -214,7 +215,11 @@ describe('ticketActions bulk status resolution comment', () => {
       'tenant-1',
       'ticket-1',
       { status_id: 'status-closed' },
-      { suppressContactNotifications: true, suppressInternalNotifications: true },
+      {
+        suppressContactNotifications: true,
+        suppressInternalNotifications: true,
+        closingCommentIds: ['comment-1'],
+      },
     );
   });
 
@@ -334,7 +339,9 @@ describe('ticketActions bulk status resolution comment', () => {
       'tenant-1',
       'ticket-2',
       { status_id: 'status-closed' },
-      {},
+      // The ticket whose resolution was written names it; the one whose comment failed wrote
+      // nothing and was never closed.
+      { closingCommentIds: ['comment-1'] },
     );
   });
 

@@ -57,9 +57,9 @@ export function getResponseStateLabel(
   if (isClientPortal) {
     switch (state) {
       case 'awaiting_client':
-        return t('responseState.awaitingYourResponse', { defaultValue: 'Awaiting Your Response' });
+        return t('responseState.awaitingYourResponse', { defaultValue: 'Awaiting your response' });
       case 'awaiting_internal':
-        return t('responseState.awaitingSupportResponse', { defaultValue: 'Awaiting Support Response' });
+        return t('responseState.awaitingSupportResponse', { defaultValue: 'Awaiting support response' });
       default:
         return '';
     }
@@ -67,9 +67,9 @@ export function getResponseStateLabel(
 
   switch (state) {
     case 'awaiting_client':
-      return t('responseState.awaitingClient', { defaultValue: 'Awaiting Client' });
+      return t('responseState.awaitingClient', { defaultValue: 'Awaiting client' });
     case 'awaiting_internal':
-      return t('responseState.awaitingInternal', { defaultValue: 'Awaiting Internal' });
+      return t('responseState.awaitingInternal', { defaultValue: 'Awaiting internal' });
     default:
       return '';
   }

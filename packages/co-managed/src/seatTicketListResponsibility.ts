@@ -1,10 +1,11 @@
 /**
  * The MSP ticket list's responsibility column and filter for seat arrangements.
  *
- * Offered to MSP staff (any reader the seat resolver does not govern) while the seat shape is
- * released for the tenant (`release-v2-0-feature` on, `co-managed-seat` served). A seat technician is
- * offered named views instead (./seatTicketListViews). Everyone else resolves to "not offered"
- * from facts already loaded with the subject and the tenant's cached release verdict: no statement.
+ * Offered to MSP staff (any reader the seat resolver does not govern) in a tenant that holds a seat
+ * subject, while the seat shape is released for the tenant (`co-managed-seat` served). A seat
+ * technician is offered named views instead (./seatTicketListViews). Everyone else resolves to "not
+ * offered" from facts already loaded with the subject: a reader of a tenant with no seat technician
+ * carries no seat facts, so the gate is never asked and no statement is issued for it.
  *
  * The value is read for the page's tickets only, in one statement, from the ticket query schema's
  * `seat_responsibility` predicate, the same definition the filter compiles through. A ticket whose
@@ -22,7 +23,7 @@ import {
   type TicketResponsibility,
   type TicketResponsibilityProvider,
 } from '@alga-psa/tickets/lib/ticketResponsibility';
-import { coManagedSeatAuthority } from './seatAuthority';
+import { coManagedSeatAuthority, coManagedSeatSubjectsPresent } from './seatAuthority';
 import { coManagedSeatReleased } from './seatRelease';
 import {
   CoManagedSeatHandoffError, handCoManagedSeatTicketToClientIt, handCoManagedSeatTicketToMsp, readCoManagedSeatTicketWork,
@@ -42,7 +43,7 @@ async function readStates(trx: Knex.Transaction, tenant: string, ticketIds: read
   if (ticketIds.length === 0) return result;
   const schema = createTicketQuerySchema();
   const [clientIt, msp] = RESPONSIBILITIES.map((value) =>
-    compilePredicateFragment(schema, { join: 'and', clauses: [{ path: 'seat_responsibility', operator: 'equals', value }] }, { rootAlias: 't' }));
+    compilePredicateFragment(schema, { join: 'and', clauses: [{ path: 'seat_responsibility', operator: 'equals', value }] }, { rootAlias: 't', tenant }));
   const rows: Array<{ ticket_id: string; responsibility: TicketResponsibility | null; revision: number | string | null }> = (await trx.raw(
     `SELECT t.ticket_id,
             CASE WHEN ${clientIt.sql} THEN 'client_it' WHEN ${msp.sql} THEN 'msp' END AS responsibility,
@@ -58,6 +59,9 @@ async function readStates(trx: Knex.Transaction, tenant: string, ticketIds: read
 export const coManagedSeatListResponsibilityProvider: TicketResponsibilityProvider = {
   async offered({ tenant, subject }) {
     if (coManagedSeatAuthority(subject)) return false;
+    // No seat subject in the tenant: there is no responsibility to show, and the gate is not asked,
+    // so a plain PSA tenant's list pays nothing for the column.
+    if (!coManagedSeatSubjectsPresent(subject)) return false;
     return coManagedSeatReleased(tenant);
   },
 
@@ -66,6 +70,8 @@ export const coManagedSeatListResponsibilityProvider: TicketResponsibilityProvid
     // tenant the seat shape is not released for, is offered nothing.
     const authority = coManagedSeatAuthority(subject);
     if (authority && !authority.scope) return null;
+    // A live scope implies seat facts, so this only spares the MSP reader of a tenant without seats.
+    if (!coManagedSeatSubjectsPresent(subject)) return null;
     if (!await coManagedSeatReleased(tenant)) return null;
     return authority ? 'msp' : 'client_it';
   },
@@ -89,7 +95,7 @@ export const coManagedSeatListResponsibilityProvider: TicketResponsibilityProvid
       const receipt = await handCoManagedSeatTicketToClientIt(db, {
         sponsorTenant: input.tenant, ticketId: input.ticketId, actorUserId: input.actorUserId, operationId: input.operationId,
         expectedRevision: input.expectedRevision, note: input.note, technicianUserId: input.technicianUserId ?? null,
-      });
+      }, input.admitWrite);
       return { responsibility: receipt.to, revision: receipt.revision, technicians: [] };
     } catch (error) {
       if (error instanceof CoManagedSeatHandoffError) throw new TicketResponsibilityError(error.code);
@@ -102,7 +108,7 @@ export const coManagedSeatListResponsibilityProvider: TicketResponsibilityProvid
       const receipt = await handCoManagedSeatTicketToMsp(db, {
         sponsorTenant: input.tenant, ticketId: input.ticketId, actorUserId: input.actorUserId, operationId: input.operationId,
         expectedRevision: input.expectedRevision, note: input.note,
-      });
+      }, input.admitWrite);
       return { responsibility: receipt.to, revision: receipt.revision, technicians: [] };
     } catch (error) {
       if (error instanceof CoManagedSeatHandoffError) throw new TicketResponsibilityError(error.code);

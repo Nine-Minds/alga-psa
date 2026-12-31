@@ -15,6 +15,7 @@ export type GhostDisposition = 'pending' | 'confirmed' | 'dismissed';
 
 /** §16.2 — what counts as "hardware work" is the operator's call, not ours. */
 export interface GhostUsageFilters {
+  timeZone?: string;
   boardIds?: string[];
   /** Parent or subcategory ids; matches tickets.category_id OR tickets.subcategory_id. */
   categoryIds?: string[];

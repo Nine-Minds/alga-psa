@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { SettingsField } from '@alga-psa/ui/components/SettingsSection';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import toast from 'react-hot-toast';
 import {
@@ -9,8 +10,9 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getDefaultBillingSettings, updateDefaultBillingSettings } from '../../../actions/billingSettingsActions';
+import { updateDefaultBillingSettings } from '../../../actions/billingSettingsActions';
 import { getServices } from '../../../actions/serviceActions';
+import { useDefaultBillingSettings } from './DefaultBillingSettingsProvider';
 
 /**
  * Tenant-wide fallback service used when a technician adds time to a ticket and
@@ -19,6 +21,8 @@ import { getServices } from '../../../actions/serviceActions';
  */
 const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
+  // One read for the whole General tab; on its own, this card still loads for itself.
+  const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [serviceId, setServiceId] = React.useState<string>('');
   const [options, setOptions] = React.useState<Array<{ value: string; label: string }>>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -29,19 +33,39 @@ const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
   const tRef = React.useRef(t);
   tRef.current = t;
 
+  // The settings: shared with the rest of the tab, and re-read when a sibling
+  // card saves so this one never shows the value that was replaced.
   React.useEffect(() => {
     let cancelled = false;
     const loadSettings = async () => {
       try {
-        const [settings, servicesResult] = await Promise.all([
-          getDefaultBillingSettings(),
-          getServices(1, 999, { item_kind: 'service', is_active: true, billing_method: 'hourly' }),
-        ]);
+        const settings = await loadBillingSettings();
         if (cancelled) return;
 
         if (!isActionMessageError(settings) && !isActionPermissionError(settings)) {
           setServiceId(settings.defaultTimeEntryServiceId ?? '');
         }
+      } catch (error) {
+        if (cancelled) return;
+        handleError(error, tRef.current('general.timeEntryService.errors.load', {
+          defaultValue: 'Failed to load default time-entry service',
+        }));
+      }
+    };
+
+    loadSettings();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadBillingSettings]);
+
+  // The service options: this card's own, loaded once.
+  React.useEffect(() => {
+    let cancelled = false;
+    const loadServices = async () => {
+      try {
+        const servicesResult = await getServices(1, 999, { item_kind: 'service', is_active: true, billing_method: 'hourly' });
+        if (cancelled) return;
 
         const services =
           servicesResult && !isActionMessageError(servicesResult) && !isActionPermissionError(servicesResult)
@@ -58,7 +82,7 @@ const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
       }
     };
 
-    loadSettings();
+    loadServices();
     return () => {
       cancelled = true;
     };
@@ -80,6 +104,7 @@ const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
       }
       if (result.success) {
         setServiceId(value);
+        applySaved({ defaultTimeEntryServiceId: value || null });
         toast.success(t('general.timeEntryService.toast.updated', {
           defaultValue: 'Default time-entry service updated.',
         }));
@@ -92,7 +117,12 @@ const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
   };
 
   return (
-    <div className="space-y-2">
+    <SettingsField
+      help={t('general.timeEntryService.help', {
+        defaultValue:
+          'Used for new ticket time entries when the client has no default of its own. The service must still be active and covered by the client contract.',
+      })}
+    >
       <CustomSelect
         id="default-time-entry-service"
         options={options}
@@ -106,15 +136,9 @@ const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
         label={t('general.timeEntryService.label', {
           defaultValue: 'Default time-entry service',
         })}
-        className="!w-fit"
+        containerClassName="mb-0"
       />
-      <p className="text-sm text-muted-foreground">
-        {t('general.timeEntryService.help', {
-          defaultValue:
-            'Used for new ticket time entries when the client has no default of its own. The service must still be active and covered by the client contract.',
-        })}
-      </p>
-    </div>
+    </SettingsField>
   );
 };
 

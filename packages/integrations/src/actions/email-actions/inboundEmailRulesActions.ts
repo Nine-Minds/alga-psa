@@ -20,6 +20,7 @@ import {
   actionError,
   actionErrorFromValidationIssue,
   permissionError,
+  type ActionMessageParams,
   type ActionMessageErrorShape,
   type ActionMessageError,
   type ActionPermissionError,
@@ -63,7 +64,7 @@ class ExpectedInboundEmailRuleError extends Error {
     message: string,
     readonly kind: 'action' | 'permission' = 'action',
     readonly messageKey?: string,
-    readonly messageParams?: Record<string, string | number>,
+    readonly messageParams?: ActionMessageParams,
   ) {
     super(message);
     this.name = 'ExpectedInboundEmailRuleError';
@@ -77,7 +78,7 @@ function throwInboundEmailRulePermissionError(message: string, messageKey: strin
 function throwInboundEmailRuleActionError(
   message: string,
   messageKey: string,
-  messageParams?: Record<string, string | number>,
+  messageParams?: ActionMessageParams,
 ): never {
   throw new ExpectedInboundEmailRuleError(message, 'action', messageKey, messageParams);
 }

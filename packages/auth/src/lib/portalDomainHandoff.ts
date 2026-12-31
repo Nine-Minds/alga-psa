@@ -4,7 +4,8 @@ import {
     normalizeHandoffReturnPath,
     surfaceForUserType,
 } from "@alga-psa/shared/core/portalDomainSurface";
-import { getPortalDomain, getPortalDomainByHostname } from "./PortalDomainModel";
+import { getPortalDomain } from "./PortalDomainModel";
+import { resolveActivePortalDomain } from "./portalDomainTenant";
 import { issuePortalDomainOtt } from "./PortalDomainSessionToken";
 
 function applyPortToVanityUrl(url: URL, portCandidate: string | undefined, protocol: string): void {
@@ -20,6 +21,11 @@ function applyPortToVanityUrl(url: URL, portCandidate: string | undefined, proto
     }
 
     url.port = portCandidate;
+}
+
+/** Sign-in destinations are web pages; the login form navigates to whatever this module returns. */
+export function isWebUrl(url: URL): boolean {
+    return url.protocol === 'https:' || url.protocol === 'http:';
 }
 
 /** The surface-neutral page that exchanges a handoff OTT for a session on a custom domain. */
@@ -69,6 +75,9 @@ export async function computeVanityRedirect({
 
     const base = new URL(baseUrl);
     const target = new URL(url, baseUrl);
+    if (!isWebUrl(target)) {
+        return null;
+    }
 
     const userIdCandidate = token.id ?? token.sub;
     if (typeof userIdCandidate !== 'string' || userIdCandidate.length === 0) {
@@ -117,30 +126,16 @@ export async function computeVanityRedirect({
             return portalDomain;
         };
 
-        const fetchPortalDomainForHost = async (hostname: string, port?: string) => {
-            const candidates = [hostname];
-            if (port && port.length > 0 && port !== '80' && port !== '443') {
-                candidates.unshift(`${hostname}:${port}`);
-            }
-
-            for (const candidate of candidates) {
-                const portalDomain = await getPortalDomainByHostname(knex, candidate);
-                if (!portalDomain || !isPortalDomainHandoffTarget(portalDomain, surface)) {
-                    continue;
-                }
-                if (portalDomain.tenant !== tenantId) {
-                    continue;
-                }
-                return portalDomain;
-            }
-
-            return null;
-        };
+        const fetchPortalDomainForHost = (host: string) =>
+            resolveActivePortalDomain(
+                host,
+                (portalDomain) => isPortalDomainHandoffTarget(portalDomain, surface) && portalDomain.tenant === tenantId
+            );
 
         const protocol = isSameOrigin ? base.protocol : target.protocol;
         const portalDomain = isSameOrigin
             ? await fetchPortalDomainForTenant()
-            : await fetchPortalDomainForHost(target.hostname, target.port);
+            : await fetchPortalDomainForHost(target.host);
 
         if (!portalDomain) {
             console.log('[computeVanityRedirect] portal domain not found', {

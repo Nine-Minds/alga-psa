@@ -2,10 +2,10 @@
 
 import { useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '../../context/PostHogClientContext';
 
 export function PostHogUserIdentifier() {
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const { data: session } = useSession();
   const lastIdentifiedRef = useRef<string | null>(null);
 

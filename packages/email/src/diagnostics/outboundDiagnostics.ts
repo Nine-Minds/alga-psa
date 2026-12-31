@@ -33,6 +33,7 @@ import type { EmailProviderConfig as InboundEmailProviderConfig } from '@alga-ps
 import { TenantEmailService } from '../TenantEmailService';
 import { resolveDefaultFromAddress, resolveTenantCompanyName } from '../senderIdentity';
 import { EmailProviderManager } from '../providers/EmailProviderManager';
+import { verifyProviderSecretFingerprint } from '@alga-psa/core/providerConnectionIdentity';
 import { buildMicrosoftOutboundSteps, microsoftOutboundRecommendations } from './microsoftOutboundSteps';
 import { buildSmtpOutboundSteps } from './smtpOutboundSteps';
 import { buildResendOutboundSteps } from './resendOutboundSteps';
@@ -325,7 +326,7 @@ function liveSendRecommendations(
       if (
         ['ECONNECTION', 'ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ESOCKET', 'EHOSTUNREACH', 'EAI_AGAIN'].includes(code)
       ) {
-        return ['AlgaPSA could not reach the mail server. Check SMTP Host and Port. If they are correct, ask your network administrator to check access to the server.'];
+        return ['AlgaPSA could not reach the mail server. Check SMTP host and Port. If they are correct, ask your network administrator to check access to the server.'];
       }
       if (
         code === 'EENVELOPE' ||
@@ -414,7 +415,7 @@ function buildLiveSendStep(): OutboundStepDefinition {
       if (!ctx.effectiveSender) {
         return {
           status: 'fail',
-          error: { message: 'No sending address is configured. Save a From Address in email settings before sending a test email.' },
+          error: { message: 'No sending address is configured. Save a From address in email settings before sending a test email.' },
         };
       }
 
@@ -544,12 +545,17 @@ export async function runOutboundEmailDiagnosticsWithSettings(
   if (!settings) {
     resolution = { error: 'No outbound email settings are configured.' };
   } else {
-    try {
-      resolution = await resolveProvider({ tenant, knex, settings });
-    } catch (error) {
-      resolution = {
-        error: error instanceof Error ? error.message : 'Failed to resolve the outbound provider.',
-      };
+    const secretBindingError = verifyProviderSecretFingerprint(settings);
+    if (secretBindingError) {
+      resolution = { error: secretBindingError };
+    } else {
+      try {
+        resolution = await resolveProvider({ tenant, knex, settings });
+      } catch (error) {
+        resolution = {
+          error: error instanceof Error ? error.message : 'Failed to resolve the outbound provider.',
+        };
+      }
     }
   }
   const resolved = 'error' in resolution ? null : resolution;

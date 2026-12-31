@@ -10,6 +10,12 @@
  * recurring job schedule. Gating mirrors the per-client Hudu actions: EE tier +
  * `asset` create/update for the runs, `system_settings`
  * update for the toggle.
+ *
+ * The engine also runs the Phase 3 contact and KB phases, which write contacts,
+ * documents and records inside Hudu — work every contact/KB action gates on
+ * `system_settings` update. A caller holding only `asset` rights therefore gets
+ * an asset-scoped run (see tenantRunOptions) rather than reaching the other two
+ * phases through this door.
  */
 
 import logger from '@alga-psa/core/logger';
@@ -19,7 +25,7 @@ import { TIER_FEATURES } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { createTenantKnex } from 'server/src/lib/db';
 import { runHuduTenantSync } from '../../integrations/hudu/tenantSync';
-import type { HuduTenantSyncSummary } from '../../integrations/hudu/tenantSync';
+import type { HuduTenantSyncSummary, RunHuduTenantSyncOptions } from '../../integrations/hudu/tenantSync';
 import { mergeHuduSettings } from '../../integrations/hudu/huduIntegrationRepository';
 import { huduActionErrorMessage } from './huduActionErrors';
 
@@ -63,12 +69,33 @@ function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/**
+ * What this caller's run is allowed to cover.
+ *
+ * These two buttons are `asset`-gated, but the engine behind them also runs the
+ * contact and KB phases — which create contacts, create documents and write
+ * people/articles into Hudu. Every action that configures or triggers those
+ * phases demands `system_settings` update, so a caller without it gets the
+ * asset phase only. An admin who holds it passes no phase scope at all, which
+ * leaves the full-run path (and its stored summary) exactly as it was.
+ */
+async function tenantRunOptions(
+  user: IUserWithRoles,
+  importNew: boolean
+): Promise<RunHuduTenantSyncOptions> {
+  const options: RunHuduTenantSyncOptions = { importNew, actorUserId: user.user_id };
+  if (!(await hasPermission(user, 'system_settings', 'update'))) {
+    options.phases = { assets: true, contacts: false, kb: false };
+  }
+  return options;
+}
+
 /** Import every mapped client's unmatched Hudu assets, then refresh existing. */
 export const importAllHuduClients = withHuduAccess(
   { resource: 'asset', action: 'create' },
   async (user, { tenant }): Promise<HuduTenantSyncActionResult> => {
     try {
-      const summary = await runHuduTenantSync(tenant, { importNew: true, actorUserId: user.user_id });
+      const summary = await runHuduTenantSync(tenant, await tenantRunOptions(user, true));
       return { success: true, data: summary };
     } catch (error) {
       logger.error('[HuduTenantSyncActions] importAllHuduClients failed', { tenant, error: toErrorMessage(error) });
@@ -82,7 +109,7 @@ export const syncAllHuduClients = withHuduAccess(
   { resource: 'asset', action: 'update' },
   async (user, { tenant }): Promise<HuduTenantSyncActionResult> => {
     try {
-      const summary = await runHuduTenantSync(tenant, { importNew: false, actorUserId: user.user_id });
+      const summary = await runHuduTenantSync(tenant, await tenantRunOptions(user, false));
       return { success: true, data: summary };
     } catch (error) {
       logger.error('[HuduTenantSyncActions] syncAllHuduClients failed', { tenant, error: toErrorMessage(error) });

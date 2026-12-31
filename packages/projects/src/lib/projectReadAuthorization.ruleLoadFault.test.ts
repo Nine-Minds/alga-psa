@@ -66,7 +66,7 @@ describe('project reads when bundle rules cannot be loaded (T006)', () => {
     await expect(decide(project)).resolves.toEqual({ allowed: false, redactedFields: [], governed: false });
 
     const authorizeUpdate = await createProjectReadAuthorizer(conn, 't1', user, 'update');
-    await expect(authorizeUpdate(project)).resolves.toBe(false);
+    await expect(authorizeUpdate(project)).resolves.toMatchObject({ allowed: false });
 
     await expect(assertProjectReadAllowed(conn, 't1', user, 'p1')).rejects.toThrow('Permission denied: Cannot read project');
     expect(state.loadCalls).toBe(3);

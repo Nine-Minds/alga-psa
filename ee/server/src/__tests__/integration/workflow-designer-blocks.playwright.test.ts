@@ -193,7 +193,7 @@ test.describe('Workflow Designer UI - control blocks', () => {
 
       await expect(page.locator(`#call-workflow-id-${stepId}`)).toBeVisible();
       await expect(page.locator(`#call-workflow-version-${stepId}`)).toHaveValue('1');
-      await expect(page.locator(`#workflow-step-select-${stepId}`).getByText('Call Workflow')).toBeVisible();
+      await expect(page.locator(`#workflow-step-select-${stepId}`).getByText('Call workflow')).toBeVisible();
       await expect(page.getByText('No mappings yet.')).toHaveCount(2);
 
       await page.locator(`#call-workflow-input-${stepId}-add`).click();

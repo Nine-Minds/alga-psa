@@ -10,7 +10,7 @@ exports.seed = async function (knex) {
         .then(() => {
             return db.table('roles').insert([
                 // MSP Roles
-                { tenant: tenantId, role_name: 'Admin', description: 'Full system administrator access', msp: true, client: false },
+                { tenant: tenantId, role_name: 'Admin', description: 'Full system administrator access', msp: true, client: false, system_role_key: 'msp_admin' },
                 { tenant: tenantId, role_name: 'Manager', description: 'Manage tickets and users', msp: true, client: false },
                 { tenant: tenantId, role_name: 'Technician', description: 'Technical support and ticket management', msp: true, client: false },
                 { tenant: tenantId, role_name: 'Finance', description: 'Financial operations and billing management', msp: true, client: false },

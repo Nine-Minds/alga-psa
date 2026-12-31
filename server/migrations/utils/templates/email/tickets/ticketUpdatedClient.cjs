@@ -9,6 +9,7 @@
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const { buildChangesBoxHtml, buildChangesText } = require('../../_shared/changesBox.cjs');
 const {
   BADGE_BG,
   BRAND_DARK,
@@ -130,6 +131,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Seu ticket foi atualizado • {{ticket.title}}';
+SUBJECTS.af = 'U ondersteuningskaartjie is bygewerk • {{ticket.title}}';
 SUBJECTS.sv = 'Ditt ärende har uppdaterats • {{ticket.title}}';
 COPY.pt = {
   headerLabel: 'Ticket atualizado',
@@ -144,6 +146,20 @@ COPY.pt = {
   textHeader: 'Seu ticket foi atualizado',
   textChanges: 'O que mudou',
   textView: 'Ver ticket',
+};
+COPY.af = {
+  headerLabel: 'Ondersteuningskaartjie bygewerk',
+  intro: 'U ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> is bygewerk. Hier is ’n opsomming van die wysigings.',
+  badgePrefix: 'Ondersteuningskaartjie #',
+  priority: 'Prioriteit',
+  status: 'Status',
+  assignedTo: 'Toegewys aan',
+  changesLabel: 'Wat verander het',
+  viewButton: 'Bekyk ondersteuningskaartjie',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'U ondersteuningskaartjie is bygewerk',
+  textChanges: 'Wat verander het',
+  textView: 'Bekyk ondersteuningskaartjie',
 };
 COPY.sv = {
   headerLabel: 'Ärende uppdaterat',
@@ -162,9 +178,6 @@ COPY.sv = {
 
 /* eslint-enable max-len */
 
-const CHANGES_BOX_BG = '#fff9e6';
-const CHANGES_BOX_BORDER = '#ffe4a3';
-const CHANGES_LABEL_COLOR = '#92400e';
 
 function buildBodyHtml(c) {
   return `<p style="margin:0 0 16px 0;font-size:15px;color:#1f2933;line-height:1.5;">${c.intro}</p>
@@ -187,10 +200,7 @@ function buildBodyHtml(c) {
                     <td style="padding:12px 0;">{{ticket.assignedToName}}</td>
                   </tr>
                 </table>
-                <div style="margin:28px 0 16px 0;padding:18px 20px;border-radius:12px;background:${CHANGES_BOX_BG};border:1px solid ${CHANGES_BOX_BORDER};">
-                  <div style="font-weight:600;color:${CHANGES_LABEL_COLOR};margin-bottom:8px;">${c.changesLabel}</div>
-                  <div style="color:#475467;line-height:1.5;">{{{ticket.changes}}}</div>
-                </div>
+                ${buildChangesBoxHtml({ label: c.changesLabel, itemsPath: 'ticket.changeItems', grouped: true })}
                 <a href="{{ticket.url}}" style="display:inline-block;background:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:600;">${c.viewButton}</a>`;
 }
 
@@ -204,7 +214,7 @@ ${c.status}: {{ticket.status}}
 ${c.assignedTo}: {{ticket.assignedToName}}
 
 ${c.textChanges}:
-{{{ticket.changes}}}
+${buildChangesText({ itemsPath: 'ticket.changeItems', grouped: true })}
 
 ${c.textView}: {{ticket.url}}`;
 }

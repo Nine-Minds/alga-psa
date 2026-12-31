@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   createConfiguration: vi.fn(),
+  lockTenantBilling: vi.fn(),
+  insertMembership: vi.fn(),
   createTenantKnex: vi.fn(),
   deleteConfiguration: vi.fn(),
   getConfigurationForService: vi.fn(),
@@ -22,7 +24,7 @@ const makeBuilder = (table: string) => {
     }
     return builder;
   });
-  builder.select = vi.fn(() => builder);
+  builder.select = vi.fn(() => table === 'client_contracts' ? Promise.resolve([]) : builder);
   builder.forUpdate = vi.fn(() => builder);
   builder.first = vi.fn(async () => {
     if (table === 'contract_template_lines') return undefined;
@@ -49,7 +51,7 @@ const makeBuilder = (table: string) => {
     if (table === 'contract_line_service_configuration') return undefined;
     throw new Error(`Unexpected first() on ${table}`);
   });
-  builder.insert = vi.fn(async () => undefined);
+  builder.insert = table === 'contract_line_services' ? mocks.insertMembership : vi.fn();
   builder.delete = vi.fn(async () => 1);
   builder.whereIn = vi.fn(() => builder);
   return builder;
@@ -57,6 +59,8 @@ const makeBuilder = (table: string) => {
 
 const trx: any = vi.fn((table: string) => makeBuilder(table));
 trx.fn = { now: vi.fn(() => new Date('2026-07-15T00:00:00Z')) };
+
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: mocks.lockTenantBilling }));
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: unknown[]) => mocks.createTenantKnex(...args),
@@ -152,6 +156,8 @@ describe('applyContractLineServiceMembershipChanges', () => {
     }
 
     expect(mocks.withTransaction).toHaveBeenCalledOnce();
+    expect(mocks.lockTenantBilling).toHaveBeenCalledWith(trx, 'tenant-1');
+    expect(mocks.lockTenantBilling).toHaveBeenCalledBefore(mocks.insertMembership);
     expect(mocks.createConfiguration).toHaveBeenCalledTimes(2);
     expect(mocks.transactionConnections).toEqual([trx, trx]);
   });

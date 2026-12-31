@@ -65,7 +65,9 @@ vi.mock('../../services/accountingMappingResolver', () => ({
       metadata: { name: 'Discount', accountCode: '200', taxType: 'NONE', qbdItem: 'Discount' }
     }));
     resolveTaxCodeMapping = vi.fn(async () => null);
-    resolvePaymentTermMapping = vi.fn(async () => null);
+    resolvePaymentTermMapping = vi.fn(async ({ paymentTermId }) =>
+      paymentTermId === 'net_30' ? { external_entity_id: '42' } :
+      paymentTermId === FIRST_OF_NEXT_MONTH ? { external_entity_id: '43' } : null);
     resolveClientMapping = vi.fn(async () => null);
     ensureCompanyMapping = vi.fn(async () => null);
     static create = vi.fn(async () => new this());
@@ -112,6 +114,7 @@ const TENANT = 'tenant-x';
 const REALM = 'realm-1';
 const CLIENT = 'client-1';
 const INVOICE = 'invoice-1';
+const FIRST_OF_NEXT_MONTH = '5af55ee8-717a-466d-a1e6-d9be5f712fd6';
 const CHARGE = 'charge-1';
 const BILL = 'bill-1';
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -236,6 +239,89 @@ beforeEach(() => {
 });
 
 describe('QuickBooks Online adapter scales money by the document currency', () => {
+  it('exports a legacy client mapping without looking up its QuickBooks rule', async () => {
+    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+    const { QboClientService } = await import('@alga-psa/integrations/lib/qbo/qboClientService');
+    const adapter = new QuickBooksOnlineAdapter();
+    const lines = seedInvoice('USD', [{ quantity: 1, unitPrice: 500, netAmount: 500, taxAmount: 0 }]);
+    Object.assign(harness.rows.invoices[0], { payment_term_id: null, due_date: '2026-01-06' });
+    harness.rows.clients[0].payment_terms = 'net_30';
+    const result = await adapter.transform(context('invoice', adapter.type, lines));
+    expect((result.documents[0].payload as any).invoice).toMatchObject({
+      SalesTermRef: { value: '42' }, DueDate: '2026-01-06',
+    });
+    expect(QboClientService.create).not.toHaveBeenCalled();
+  });
+
+  it('checks the profile snapshot against the live term on each export', async () => {
+    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+    const { QboClientService } = await import('@alga-psa/integrations/lib/qbo/qboClientService');
+    const read = vi.fn().mockResolvedValueOnce({ Type: 'STANDARD', DueDays: 30 })
+      .mockResolvedValueOnce({ Type: 'STANDARD', DueDays: 20 });
+    vi.mocked(QboClientService.create).mockResolvedValue({ read } as any);
+    const adapter = new QuickBooksOnlineAdapter();
+    const lines = seedInvoice('USD', [{ quantity: 1, unitPrice: 500, netAmount: 500, taxAmount: 0 }]);
+    Object.assign(harness.rows.invoices[0], {
+      payment_term_source: 'profile', payment_term_name: 'Net 30', payment_term_id: 'net_30',
+      payment_term_rule: { kind: 'days', days: 30 }, due_date_overridden: false,
+    });
+    const transform = async () => {
+      const result = await adapter.transform(context('invoice', adapter.type, lines));
+      return (result.documents[0].payload as any).invoice;
+    };
+    expect(await transform()).toMatchObject({ SalesTermRef: { value: '42' }, DueDate: '2026-02-04' });
+    expect(read).toHaveBeenCalledWith('Term', '42');
+    const changed = await transform();
+    expect(changed.SalesTermRef).toBeUndefined();
+    expect(changed.DueDate).toBe('2026-02-04');
+  });
+
+  it('retries a failed QuickBooks connection for the next invoice in the batch', async () => {
+    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+    const { QboClientService } = await import('@alga-psa/integrations/lib/qbo/qboClientService');
+    vi.mocked(QboClientService.create).mockRejectedValueOnce(new Error('Connection failed'))
+      .mockResolvedValueOnce({ read: async () => ({ Type: 'STANDARD', DueDays: 30 }) } as any);
+    const adapter = new QuickBooksOnlineAdapter();
+    const lines = seedInvoice('USD', [{ quantity: 1, unitPrice: 500, netAmount: 500, taxAmount: 0 }]);
+    const first = Object.assign(harness.rows.invoices[0], {
+      payment_term_source: 'profile', payment_term_name: 'Net 30', payment_term_id: 'net_30',
+      payment_term_rule: { kind: 'days', days: 30 }, due_date_overridden: false,
+    });
+    harness.rows.invoices.push({ ...first, invoice_id: 'invoice-2', invoice_number: 'INV-0002' });
+    harness.rows.invoice_charges.push({ ...harness.rows.invoice_charges[0], invoice_id: 'invoice-2', item_id: 'charge-2' });
+    lines.push({ ...lines[0], document_id: 'invoice-2', document_line_id: 'charge-2' });
+
+    const result = await adapter.transform(context('invoice', adapter.type, lines));
+    const invoices = result.documents.map(doc => (doc.payload as any).invoice);
+    expect(invoices[0].DueDate).toBe('2026-02-04');
+    expect(invoices[0]).not.toHaveProperty('SalesTermRef');
+    expect(invoices[1]).toMatchObject({ DueDate: '2026-02-04', SalesTermRef: { value: '42' } });
+  });
+
+  it('exports a cached QuickBooks term only on invoices where both rules give the stored due date', async () => {
+    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+    const { QboClientService } = await import('@alga-psa/integrations/lib/qbo/qboClientService');
+    const read = vi.fn().mockResolvedValue({ Type: 'DATE_DRIVEN', DayOfMonthDue: 1, DueNextMonthDays: 0 });
+    vi.mocked(QboClientService.create).mockResolvedValue({ read } as any);
+    const adapter = new QuickBooksOnlineAdapter();
+    const lines = seedInvoice('USD', [{ quantity: 1, unitPrice: 500, netAmount: 500, taxAmount: 0 }]);
+    const first = Object.assign(harness.rows.invoices[0], {
+      invoice_date: '2027-02-15', due_date: '2027-03-01', due_date_overridden: false,
+      payment_term_source: 'profile', payment_term_name: 'First of next month',
+      payment_term_id: FIRST_OF_NEXT_MONTH, payment_term_rule: { kind: 'next_month_day', days: 1 },
+    });
+    harness.rows.invoices.push({ ...first, invoice_id: 'invoice-2', invoice_number: 'INV-0002', invoice_date: '2027-02-01' });
+    harness.rows.invoice_charges.push({ ...harness.rows.invoice_charges[0], invoice_id: 'invoice-2', item_id: 'charge-2' });
+    lines.push({ ...lines[0], document_id: 'invoice-2', document_line_id: 'charge-2' });
+
+    const result = await adapter.transform(context('invoice', adapter.type, lines));
+    const invoices = result.documents.map(doc => (doc.payload as any).invoice);
+    expect(invoices[0]).toMatchObject({ TxnDate: '2027-02-15', DueDate: '2027-03-01', SalesTermRef: { value: '43' } });
+    expect(invoices[1]).toMatchObject({ TxnDate: '2027-02-01', DueDate: '2027-03-01' });
+    expect(invoices[1]).not.toHaveProperty('SalesTermRef');
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it('exports a JPY invoice in whole yen and a USD invoice in dollars', async () => {
     const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
     const adapter = new QuickBooksOnlineAdapter();
@@ -243,6 +329,8 @@ describe('QuickBooks Online adapter scales money by the document currency', () =
     const jpyLines = seedInvoice('JPY', [{ quantity: 2, unitPrice: 5000, netAmount: 10000, taxAmount: 800 }]);
     const jpy = await adapter.transform(context('invoice', adapter.type, jpyLines));
     const jpyInvoice = (jpy.documents[0].payload as any).invoice;
+    expect(jpyInvoice.SalesTermRef).toBeUndefined();
+    expect(jpyInvoice.DueDate).toBe('2026-02-04');
     expect(jpyInvoice.CurrencyRef).toEqual({ value: 'JPY' });
     expect(jpyInvoice.Line[0].Amount).toBe(10000);
     expect(jpyInvoice.Line[0].SalesItemLineDetail.UnitPrice).toBe(5000);
@@ -275,6 +363,16 @@ describe('QuickBooks Online adapter scales money by the document currency', () =
 });
 
 describe('QuickBooks CSV adapter formats money with the document currency digits', () => {
+  it('uses the tenant default key for a legacy client with unrecognized terms', async () => {
+    const { QuickBooksCSVAdapter } = await import('./quickBooksCSVAdapter');
+    const adapter = new QuickBooksCSVAdapter();
+    const lines = seedInvoice('USD', [{ quantity: 1, unitPrice: 500, netAmount: 500, taxAmount: 0 }]);
+    harness.rows.clients[0].payment_terms = 'Old description';
+    harness.rows.default_billing_settings = [{ default_payment_terms: 'net_7' }];
+    const result = await adapter.transform(context('invoice', adapter.type, lines));
+    expect((result.documents[0].payload as any).csvRows[0].Terms).toBe('net_7');
+  });
+
   it('emits whole-yen strings for JPY and two-decimal strings for USD', async () => {
     const { QuickBooksCSVAdapter } = await import('./quickBooksCSVAdapter');
     const adapter = new QuickBooksCSVAdapter();
@@ -282,6 +380,8 @@ describe('QuickBooks CSV adapter formats money with the document currency digits
     const jpyLines = seedInvoice('JPY', [{ quantity: 2, unitPrice: 5000, netAmount: 10000, taxAmount: 800 }]);
     const jpy = await adapter.transform(context('invoice', adapter.type, jpyLines));
     const jpyRow = (jpy.documents[0].payload as any).csvRows[0];
+    expect(jpyRow.Terms).toBe('42');
+    expect(jpyRow['*DueDate']).toBe('02/04/2026');
     expect(jpyRow['*ItemQuantity']).toBe('2');
     expect(jpyRow['*ItemRate']).toBe('5000');
     expect(jpyRow['*ItemAmount']).toBe('10000');
@@ -304,6 +404,7 @@ describe('Xero CSV adapter formats unit amounts with the document currency digit
     const jpyLines = seedInvoice('JPY', [{ quantity: 2, unitPrice: 5000, netAmount: 10000, taxAmount: 800 }]);
     const jpy = await adapter.transform(context('invoice', adapter.type, jpyLines));
     const jpyRow = (jpy.documents[0].payload as any).rows[0];
+    expect(jpyRow['*DueDate']).toBe('02/04/2026');
     expect(jpyRow['*Quantity']).toBe('2');
     expect(jpyRow['*UnitAmount']).toBe('5000');
     expect(jpyRow.Currency).toBe('JPY');

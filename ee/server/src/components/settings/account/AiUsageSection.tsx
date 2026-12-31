@@ -14,15 +14,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Progress } from '@alga-psa/ui/components/Progress';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import {
   Table,
   TableBody,
@@ -32,6 +34,7 @@ import {
   TableRow,
 } from '@alga-psa/ui/components/Table';
 import { RefreshCw, Sparkles, Zap, AlertTriangle } from 'lucide-react';
+import { toastBillingCustomerUnverified } from '@ee/components/licensing/BillingCustomerUnverifiedNotice';
 import {
   getAiAccountSummary,
   getAiUsageHistory,
@@ -48,6 +51,7 @@ import type {
   AiSubscriptionStatus,
   AiUsageEvent,
 } from '../../../lib/aiGateway/types';
+import { subscriptionStatusLabel } from './subscriptionStatusLabel';
 
 const AI_FEATURES: AiFeature[] = [
   'chat',
@@ -76,11 +80,21 @@ function formatFull(value: number): string {
   return fullNumberFormatter.format(value);
 }
 
-function featureLabel(feature: string): string {
-  return feature
-    .split('-')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+type TranslateFn = ReturnType<typeof useTranslation>['t'];
+
+// A feature this build does not know is still shown, as sent.
+function featureLabel(t: TranslateFn, feature: string): string {
+  const labels: Partial<Record<string, string>> = {
+    chat: t('aiUsage.features.chat', { defaultValue: 'Chat' }),
+    'chat-title': t('aiUsage.features.chatTitle', { defaultValue: 'Chat title' }),
+    'email-reply-ack': t('aiUsage.features.emailReplyAck', { defaultValue: 'Email reply ack' }),
+    'email-rule-classifier': t('aiUsage.features.emailRuleClassifier', { defaultValue: 'Email rule classifier' }),
+    'opportunity-drafting': t('aiUsage.features.opportunityDrafting', { defaultValue: 'Opportunity drafting' }),
+    'workflow-inference': t('aiUsage.features.workflowInference', { defaultValue: 'Workflow inference' }),
+    'inventory-classifier': t('aiUsage.features.inventoryClassifier', { defaultValue: 'Inventory classifier' }),
+    'document-assist': t('aiUsage.features.documentAssist', { defaultValue: 'Document assist' }),
+  };
+  return labels[feature] ?? feature;
 }
 
 function statusBadgeVariant(
@@ -136,6 +150,7 @@ interface AiUsageSectionProps {
 
 export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps): React.JSX.Element {
   const { t } = useTranslation('msp/account');
+  const { t: tLicensing } = useTranslation('msp/licensing');
 
   const [summary, setSummary] = useState<AiAccountSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -149,7 +164,22 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
   const [events, setEvents] = useState<AiUsageEvent[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingUsage, setLoadingUsage] = useState(false);
-  const [featureFilter, setFeatureFilter] = useState<'all' | AiFeature>('all');
+  const list = useListController({
+    id: 'ai-usage',
+    filters: [
+      selectFilter({
+        key: 'feature',
+        name: t('aiUsage.history.feature', { defaultValue: 'Feature' }),
+        options: [
+          { value: 'all', label: t('aiUsage.history.allFeatures', { defaultValue: 'All features' }) },
+          ...AI_FEATURES.map((value) => ({ value, label: featureLabel(t, value) })),
+        ],
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'usage.' },
+  });
+  const { feature } = list.query.values;
 
   const [autoEnabled, setAutoEnabled] = useState(false);
   const [autoThreshold, setAutoThreshold] = useState('');
@@ -206,7 +236,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
       try {
         const page = await getAiUsageHistory({
           limit: USAGE_PAGE_SIZE,
-          ...(featureFilter !== 'all' ? { feature: featureFilter } : {}),
+          ...(feature !== 'all' ? { feature } : {}),
           ...(fromCursor ? { cursor: fromCursor } : {}),
         });
         if (page.status !== 'ok') {
@@ -221,7 +251,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
         setLoadingUsage(false);
       }
     },
-    [featureFilter, t],
+    [feature, t],
   );
 
   // (Re)load the first page when subscribed or when the feature filter changes.
@@ -238,6 +268,11 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
     setSubscribing(true);
     try {
       const result = await startAiAddonCheckout();
+      if (result.status === 'refused') {
+        toastBillingCustomerUnverified(tLicensing);
+        setSubscribing(false);
+        return;
+      }
       if (result.status !== 'ok') {
         setUnavailable(true);
         setSubscribing(false);
@@ -248,13 +283,18 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
       toast.error(t('aiUsage.errors.subscribe', { defaultValue: 'Failed to start checkout' }));
       setSubscribing(false);
     }
-  }, [t]);
+  }, [t, tLicensing]);
 
   const handleTopup = useCallback(
     async (priceId: string) => {
       setTopupPendingPriceId(priceId);
       try {
         const result = await startAiTopupCheckout(priceId);
+        if (result.status === 'refused') {
+          toastBillingCustomerUnverified(tLicensing);
+          setTopupPendingPriceId(null);
+          return;
+        }
         if (result.status !== 'ok') {
           setUnavailable(true);
           setTopupPendingPriceId(null);
@@ -266,7 +306,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
         setTopupPendingPriceId(null);
       }
     },
-    [t],
+    [t, tLicensing],
   );
 
   const handleSaveAutoTopup = useCallback(
@@ -302,14 +342,6 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
     [autoEnabled, autoThreshold, autoPack, summary, t],
   );
 
-  const featureOptions = useMemo(
-    () => [
-      { value: 'all', label: t('aiUsage.history.allFeatures', { defaultValue: 'All features' }) },
-      ...AI_FEATURES.map((feature) => ({ value: feature, label: featureLabel(feature) })),
-    ],
-    [t],
-  );
-
   const packOptions = useMemo(
     () =>
       packs.map((pack) => ({
@@ -334,92 +366,73 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
 
   if (loading) {
     return (
-      <Card id="ai-usage-section">
-        <CardContent className="flex items-center justify-center py-12">
-          <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
-        </CardContent>
-      </Card>
+      <SettingsSection
+        id="ai-usage-section"
+        title={t('aiUsage.title', { defaultValue: 'AI usage' })}
+        description={t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
+      >
+        <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
+      </SettingsSection>
     );
   }
 
   if (!summary) {
     return (
-      <Card id="ai-usage-section">
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-100 rounded-lg">
-              <Sparkles className="h-5 w-5 text-indigo-600" />
-            </div>
-            <div>
-              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
-              <CardDescription>
-                {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Alert variant="warning" showIcon={false}>
-            <AlertDescription>
-              {t('aiUsage.errors.unavailable', {
-                defaultValue: 'AI usage details are currently unavailable. Please try again shortly.',
-              })}
-            </AlertDescription>
-          </Alert>
-        </CardContent>
-      </Card>
+      <SettingsSection
+        id="ai-usage-section"
+        title={t('aiUsage.title', { defaultValue: 'AI usage' })}
+        description={t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
+      >
+        <Alert variant="warning" showIcon={false}>
+          <AlertDescription>
+            {t('aiUsage.errors.unavailable', {
+              defaultValue: 'AI usage details are currently unavailable. Please try again shortly.',
+            })}
+          </AlertDescription>
+        </Alert>
+      </SettingsSection>
     );
   }
 
   // --- Subscribe (upsell) state ---------------------------------------------
   if (!isSubscribed) {
     return (
-      <Card id="ai-usage-section">
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-100 rounded-lg">
-              <Sparkles className="h-5 w-5 text-indigo-600" />
-            </div>
-            <div>
-              <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
-              <CardDescription>
-                {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="text-center py-8">
-            <Sparkles className="h-12 w-12 text-indigo-300 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-gray-800 mb-2">
-              {t('aiUsage.upsell.heading', { defaultValue: 'Add AI to your workspace' })}
-            </h3>
-            <p className="text-gray-500 mb-6 max-w-lg mx-auto">
-              {t('aiUsage.upsell.body', {
-                defaultValue:
-                  'Subscribe to the AI add-on to unlock Alga AI across chat, email triage, and more. Your monthly plan includes a credit allotment; buy one-time top-ups or enable auto top-up any time.',
-              })}
-            </p>
-            <Button
-              id="ai-usage-subscribe-button"
-              onClick={handleSubscribe}
-              disabled={subscribing}
-            >
-              {subscribing ? (
-                <>
-                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                  {t('aiUsage.upsell.subscribing', { defaultValue: 'Redirecting…' })}
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4 mr-2" />
-                  {t('aiUsage.upsell.subscribe', { defaultValue: 'Subscribe to AI add-on' })}
-                </>
-              )}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection
+        id="ai-usage-section"
+        title={t('aiUsage.title', { defaultValue: 'AI usage' })}
+        description={t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
+      >
+        <div className="space-y-title">
+          <h4 className="font-semibold">
+            {t('aiUsage.upsell.heading', { defaultValue: 'Add AI to your workspace' })}
+          </h4>
+          <p className="max-w-prose text-sm text-muted-foreground">
+            {t('aiUsage.upsell.body', {
+              defaultValue:
+                'Subscribe to the AI add-on to unlock Alga AI across chat, email triage, and more. Your monthly plan includes a credit allotment; buy one-time top-ups or enable auto top-up any time.',
+            })}
+          </p>
+        </div>
+        <SettingsRow>
+          <Button
+            id="ai-usage-subscribe-button"
+            onClick={handleSubscribe}
+            disabled={subscribing}
+          >
+            {subscribing ? (
+              <>
+                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                {t('aiUsage.upsell.subscribing', { defaultValue: 'Redirecting…' })}
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4 mr-2" />
+                {t('aiUsage.upsell.subscribe', { defaultValue: 'Subscribe to AI add-on' })}
+              </>
+            )}
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
     );
   }
 
@@ -430,42 +443,31 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
   const { percent: cyclePercent, resetsInDays } = cycleProgress(summary.cycleStartedAt);
 
   return (
-    <div id="ai-usage-section" className="space-y-6">
-      {/* Balance card */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-indigo-100 rounded-lg">
-                <Sparkles className="h-5 w-5 text-indigo-600" />
-              </div>
-              <div>
-                <CardTitle>{t('aiUsage.title', { defaultValue: 'AI Usage' })}</CardTitle>
-                <CardDescription>
-                  {t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
-                </CardDescription>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
+    <div id="ai-usage-section">
+      <SettingsSections>
+        {/* Balance card */}
+        <SettingsSection
+          title={(
+            <span className="flex flex-wrap items-center gap-2">
+              {t('aiUsage.title', { defaultValue: 'AI usage' })}
               <Badge variant={statusBadgeVariant(summary.subscriptionStatus)}>
-                {t(`aiUsage.status.${summary.subscriptionStatus}`, {
-                  defaultValue: featureLabel(summary.subscriptionStatus),
-                })}
+                {subscriptionStatusLabel(t, summary.subscriptionStatus)}
               </Badge>
-              <button
-                id="ai-usage-refresh"
-                type="button"
-                className="rounded p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800"
-                onClick={() => void loadSummary()}
-                aria-label={t('aiUsage.refresh', { defaultValue: 'Refresh' })}
-                title={t('aiUsage.refresh', { defaultValue: 'Refresh' })}
-              >
-                <RefreshCw className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-6">
+            </span>
+          )}
+          description={t('aiUsage.subtitle', { defaultValue: 'Credit-based billing for Alga AI features' })}
+          actions={(
+            <Button
+              id="ai-usage-refresh"
+              variant="ghost"
+              onClick={() => void loadSummary()}
+              aria-label={t('aiUsage.refresh', { defaultValue: 'Refresh' })}
+              title={t('aiUsage.refresh', { defaultValue: 'Refresh' })}
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          )}
+        >
           {inGrace && (
             <Alert variant="warning" showIcon={false} id="ai-usage-grace-alert">
               <AlertDescription>
@@ -504,8 +506,8 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
             </Alert>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className={`rounded-lg border p-4 ${inGrace || lowBalance ? 'border-warning/50 bg-warning/5' : ''}`}>
+          <div className="grid grid-cols-1 gap-field sm:grid-cols-3">
+            <div className={`rounded-lg border p-tile ${inGrace || lowBalance ? 'border-warning/50 bg-warning/5' : ''}`}>
               <p className="text-sm text-gray-500">
                 {t('aiUsage.balance.total', { defaultValue: 'Total balance' })}
               </p>
@@ -516,7 +518,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 {t('aiUsage.balance.creditsUnit', { defaultValue: 'credits' })}
               </p>
             </div>
-            <div className="rounded-lg border p-4">
+            <div className="rounded-lg border p-tile">
               <p className="text-sm text-gray-500">
                 {t('aiUsage.balance.included', { defaultValue: 'Included (monthly)' })}
               </p>
@@ -527,7 +529,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 {t('aiUsage.balance.resetsMonthly', { defaultValue: 'resets each cycle' })}
               </p>
             </div>
-            <div className="rounded-lg border p-4">
+            <div className="rounded-lg border p-tile">
               <p className="text-sm text-gray-500">
                 {t('aiUsage.balance.topup', { defaultValue: 'Top-up (persists)' })}
               </p>
@@ -555,27 +557,15 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
             </div>
             <Progress value={cyclePercent} />
           </div>
-        </CardContent>
-      </Card>
+        </SettingsSection>
 
-      {/* Top-up card */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-emerald-100 rounded-lg">
-              <Zap className="h-5 w-5 text-emerald-600" />
-            </div>
-            <div>
-              <CardTitle>{t('aiUsage.topup.title', { defaultValue: 'Buy top-up credits' })}</CardTitle>
-              <CardDescription>
-                {t('aiUsage.topup.description', {
-                  defaultValue: 'One-time credit packs that never expire.',
-                })}
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
+        {/* Top-up card */}
+        <SettingsSection
+          title={t('aiUsage.topup.title', { defaultValue: 'Buy top-up credits' })}
+          description={t('aiUsage.topup.description', {
+            defaultValue: 'One-time credit packs that never expire.',
+          })}
+        >
           {packs.length === 0 ? (
             <p className="text-sm text-gray-500">
               {t('aiUsage.topup.noPacks', {
@@ -583,7 +573,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
               })}
             </p>
           ) : (
-            <div className="flex flex-wrap gap-3">
+            <SettingsRow>
               {packs.map((pack) => (
                 <Button
                   key={pack.priceId}
@@ -606,113 +596,88 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                     : pack.label}
                 </Button>
               ))}
-            </div>
+            </SettingsRow>
           )}
-        </CardContent>
-      </Card>
+        </SettingsSection>
 
-      {/* Auto top-up card */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('aiUsage.autoTopup.title', { defaultValue: 'Auto top-up' })}</CardTitle>
-          <CardDescription>
-            {t('aiUsage.autoTopup.description', {
-              defaultValue: 'Automatically buy a pack when your balance drops below a threshold.',
+        {/* Auto top-up card */}
+        <SettingsSection
+          title={t('aiUsage.autoTopup.title', { defaultValue: 'Auto top-up' })}
+          description={t('aiUsage.autoTopup.description', {
+            defaultValue: 'Automatically buy a pack when your balance drops below a threshold.',
+          })}
+        >
+          <SettingsSwitchField
+            id="ai-usage-autotopup-toggle"
+            checked={autoEnabled}
+            onCheckedChange={(checked) => {
+              setAutoEnabled(checked);
+              void handleSaveAutoTopup(checked);
+            }}
+            label={t('aiUsage.autoTopup.enable', { defaultValue: 'Enable auto top-up' })}
+            help={t('aiUsage.autoTopup.enableHelp', {
+              defaultValue: 'Uses your saved payment method for off-session charges.',
             })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label>{t('aiUsage.autoTopup.enable', { defaultValue: 'Enable auto top-up' })}</Label>
-              <p className="text-sm text-gray-500">
-                {t('aiUsage.autoTopup.enableHelp', {
-                  defaultValue: 'Uses your saved payment method for off-session charges.',
-                })}
-              </p>
-            </div>
-            <Switch
-              id="ai-usage-autotopup-toggle"
-              checked={autoEnabled}
-              onCheckedChange={(checked) => {
-                setAutoEnabled(checked);
-                void handleSaveAutoTopup(checked);
-              }}
-              disabled={savingAuto}
-            />
-          </div>
+            disabled={savingAuto}
+          />
 
           {autoEnabled && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="ai-usage-autotopup-threshold">
-                  {t('aiUsage.autoTopup.threshold', { defaultValue: 'Threshold (credits)' })}
-                </Label>
-                <Input
-                  id="ai-usage-autotopup-threshold"
-                  type="number"
-                  min={0}
-                  value={autoThreshold}
-                  onChange={(event) => setAutoThreshold(event.target.value)}
+            <>
+              <SettingsRow>
+                <SettingsField
+                  label={t('aiUsage.autoTopup.threshold', { defaultValue: 'Threshold (credits)' })}
+                  htmlFor="ai-usage-autotopup-threshold"
+                >
+                  <NumericInput
+                    id="ai-usage-autotopup-threshold"
+                    disabled={savingAuto}
+                    maxDecimals={0}
+                    min={0}
+                    value={textToNumber(autoThreshold)}
+                    onChange={(value) => setAutoThreshold(numberToText(value))}
+                  />
+                </SettingsField>
+                <SettingsField
+                  label={t('aiUsage.autoTopup.pack', { defaultValue: 'Pack to purchase' })}
+                  htmlFor="ai-usage-autotopup-pack"
+                >
+                  <CustomSelect
+                    id="ai-usage-autotopup-pack"
+                    options={packOptions}
+                    value={autoPack}
+                    onValueChange={setAutoPack}
+                    placeholder={t('aiUsage.autoTopup.selectPack', { defaultValue: 'Select a pack' })}
+                    disabled={savingAuto || packOptions.length === 0}
+                  />
+                </SettingsField>
+              </SettingsRow>
+              <SettingsRow>
+                <Button
+                  id="ai-usage-autotopup-save"
+                  onClick={() => void handleSaveAutoTopup()}
                   disabled={savingAuto}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>{t('aiUsage.autoTopup.pack', { defaultValue: 'Pack to purchase' })}</Label>
-                <CustomSelect
-                  id="ai-usage-autotopup-pack"
-                  options={packOptions}
-                  value={autoPack}
-                  onValueChange={setAutoPack}
-                  placeholder={t('aiUsage.autoTopup.selectPack', { defaultValue: 'Select a pack' })}
-                  disabled={savingAuto || packOptions.length === 0}
-                  className="w-full"
-                />
-              </div>
-            </div>
+                >
+                  {savingAuto ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      {t('common:actions.saving')}
+                    </>
+                  ) : (
+                    t('aiUsage.autoTopup.save', { defaultValue: 'Save auto top-up' })
+                  )}
+                </Button>
+              </SettingsRow>
+            </>
           )}
+        </SettingsSection>
 
-          {autoEnabled && (
-            <div className="flex justify-end">
-              <Button
-                id="ai-usage-autotopup-save"
-                onClick={() => void handleSaveAutoTopup()}
-                disabled={savingAuto}
-              >
-                {savingAuto ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                    {t('aiUsage.autoTopup.saving', { defaultValue: 'Saving…' })}
-                  </>
-                ) : (
-                  t('aiUsage.autoTopup.save', { defaultValue: 'Save auto top-up' })
-                )}
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Usage history card */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <CardTitle>{t('aiUsage.history.title', { defaultValue: 'Usage history' })}</CardTitle>
-              <CardDescription>
-                {t('aiUsage.history.description', { defaultValue: 'Per-request credit consumption.' })}
-              </CardDescription>
-            </div>
-            <CustomSelect
-              id="ai-usage-history-feature-filter"
-              options={featureOptions}
-              value={featureFilter}
-              onValueChange={(value) => setFeatureFilter(value as 'all' | AiFeature)}
-              className="w-52"
-            />
-          </div>
-        </CardHeader>
-        <CardContent>
+        {/* Usage history card */}
+        <SettingsSection
+          wide
+          title={t('aiUsage.history.title', { defaultValue: 'Usage history' })}
+          description={t('aiUsage.history.description', { defaultValue: 'Per-request credit consumption.' })}
+        >
+          <ListFilterToolbar controller={list} />
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -741,7 +706,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                       <TableCell className="whitespace-nowrap">
                         {new Date(event.createdAt).toLocaleString()}
                       </TableCell>
-                      <TableCell>{featureLabel(event.feature)}</TableCell>
+                      <TableCell>{featureLabel(t, event.feature)}</TableCell>
                       <TableCell className="text-gray-500">{event.model}</TableCell>
                       <TableCell className="text-right">{formatCompact(event.totalTokens)}</TableCell>
                       <TableCell className="text-right font-medium">
@@ -754,11 +719,10 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
             </Table>
           </div>
           {cursor && (
-            <div className="flex justify-center pt-4">
+            <SettingsRow>
               <Button
                 id="ai-usage-history-load-more"
                 variant="outline"
-                size="sm"
                 onClick={() => void loadUsagePage(cursor, false)}
                 disabled={loadingUsage}
               >
@@ -771,10 +735,10 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                   t('aiUsage.history.loadMore', { defaultValue: 'Load more' })
                 )}
               </Button>
-            </div>
+            </SettingsRow>
           )}
-        </CardContent>
-      </Card>
+        </SettingsSection>
+      </SettingsSections>
     </div>
   );
 }

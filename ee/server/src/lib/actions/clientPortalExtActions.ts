@@ -2,6 +2,7 @@
 
 import { createTenantKnex } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
+import { withAuth } from '@alga-psa/auth';
 
 export type ClientPortalMenuItem = {
   id: string;    // registry_id
@@ -11,10 +12,10 @@ export type ClientPortalMenuItem = {
 /**
  * Return enabled extension installs for the current tenant that expose a clientPortalMenu hook.
  * Uses Postgres JSON operators to filter on ev.ui.hooks.clientPortalMenu.label.
+ * Login only, with no extension:read check: client-portal users need this menu to open extensions.
  */
-export async function listClientPortalMenuItemsForTenant(): Promise<ClientPortalMenuItem[]> {
-  const { knex, tenant } = await createTenantKnex();
-  if (!tenant) throw new Error('Tenant not found');
+export const listClientPortalMenuItemsForTenant = withAuth(async (_user, { tenant }): Promise<ClientPortalMenuItem[]> => {
+  const { knex } = await createTenantKnex(tenant);
 
   // Query: enabled installs where extension_version.ui contains hooks.clientPortalMenu.label (non-empty)
   const rows = await tenantDb(knex, tenant).table('tenant_extension_install as ti')
@@ -32,4 +33,4 @@ export async function listClientPortalMenuItemsForTenant(): Promise<ClientPortal
   return (rows || [])
     .map((r: any) => ({ id: String(r.id), label: String(r.label || '') }))
     .filter((r: any) => r.label.length > 0);
-}
+});

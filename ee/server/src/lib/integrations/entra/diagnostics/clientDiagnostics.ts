@@ -66,12 +66,19 @@ interface ClientRecommendationState {
 
 async function loadMappingPortalConfig(
   tenant: string,
-  managedTenantId: string
+  mapping: Pick<ConfirmedEntraMapping, 'managedTenantId' | 'clientId'> & { mappingId?: string }
 ): Promise<MappingPortalConfig> {
   const { knex } = await createTenantKnex();
+  const whereClause = mapping.mappingId
+    ? { mapping_id: mapping.mappingId, is_active: true }
+    : {
+        managed_tenant_id: mapping.managedTenantId,
+        client_id: mapping.clientId,
+        is_active: true,
+      };
   const row = (await tenantDb(knex, tenant)
     .table('entra_client_tenant_mappings')
-    .where({ managed_tenant_id: managedTenantId, is_active: true })
+    .where(whereClause)
     .first([
       'client_portal_entitlement_group_id',
       'client_portal_entitlement_membership_mode',
@@ -251,7 +258,7 @@ async function runDirectClient(options: DirectClientOptions): Promise<ClientRunO
   const { tenant, mapping, boundClientId, includeUserYield, signal, deadline } = options;
   const runner = createEntraStepRunner();
   const recState: ClientRecommendationState = { recommendations: [] };
-  const portal = await loadMappingPortalConfig(tenant, mapping.managedTenantId);
+  const portal = await loadMappingPortalConfig(tenant, mapping);
   await runner.runStep('shared_mailbox_detection', 'Shared mailbox detection', {}, async () => {
     const rec: DiagnosticsRecommendation = { code: 'shared_mailbox_detection_unavailable', severity: 'warn', text: 'Shared mailbox detection is unavailable in Direct mode; no users were classified as shared mailboxes.', messageKey: 'sharedMailboxDetectionUnavailable' };
     recState.recommendations.push(rec);
@@ -623,6 +630,7 @@ async function runDirectClient(options: DirectClientOptions): Promise<ClientRunO
         };
         return {
           pending: {
+            ...(mapping.mappingId ? { mappingId: mapping.mappingId } : {}),
             clientId: mapping.clientId,
             managedTenantId: mapping.managedTenantId,
             entraTenantId: mapping.entraTenantId,
@@ -938,7 +946,33 @@ export async function runEntraClientAccessDiagnostics(
   }
 
   const allMappings = await listConfirmedEntraMappings(tenant);
-  const mappingByClientId = new Map(allMappings.map((m) => [m.clientId, m]));
+  const mappingById = new Map<string, ConfirmedEntraMapping>();
+  const mappingByDirClient = new Map<string, ConfirmedEntraMapping>();
+  const mappingsByClientId = new Map<string, ConfirmedEntraMapping[]>();
+  for (const m of allMappings) {
+    if (m.mappingId) {
+      mappingById.set(m.mappingId, m);
+    }
+    mappingByDirClient.set(`${m.managedTenantId}:${m.clientId}`, m);
+    const list = mappingsByClientId.get(m.clientId) || [];
+    list.push(m);
+    mappingsByClientId.set(m.clientId, list);
+  }
+
+  const resolveMapping = (ref: {
+    mappingId?: string;
+    managedTenantId?: string;
+    clientId: string;
+  }): ConfirmedEntraMapping | undefined => {
+    if (ref.mappingId) {
+      return mappingById.get(ref.mappingId);
+    }
+    if (ref.managedTenantId) {
+      const byPair = mappingByDirClient.get(`${ref.managedTenantId}:${ref.clientId}`);
+      if (byPair) return byPair;
+    }
+    return mappingsByClientId.get(ref.clientId)?.[0];
+  };
 
   let payload: EntraClientContinuationPayload | null = null;
   if (input.continuation) {
@@ -954,13 +988,15 @@ export async function runEntraClientAccessDiagnostics(
     }
     const changed: string[] = [];
     for (const selection of payload.selection) {
-      const current = mappingByClientId.get(selection.clientId);
+      const current = resolveMapping(selection);
       if (
         !current ||
+        (selection.mappingId && current.mappingId !== selection.mappingId) ||
+        current.clientId !== selection.clientId ||
         current.managedTenantId !== selection.managedTenantId ||
         current.entraTenantId !== selection.entraTenantId
       ) {
-        changed.push(selection.clientId);
+        changed.push(selection.mappingId || selection.clientId);
       }
     }
     if (changed.length > 0) {
@@ -1008,18 +1044,19 @@ export async function runEntraClientAccessDiagnostics(
           unique.length
         );
       }
-      const foreign = unique.filter((id) => !mappingByClientId.has(id));
+      const foreign = unique.filter((id) => !mappingsByClientId.has(id));
       if (foreign.length > 0) {
         return emptyContinuation(
           'The selection included clients that are not mapped in this workspace.',
           unique.length
         );
       }
-      chosen = unique.map((id) => mappingByClientId.get(id)!);
+      chosen = unique.flatMap((id) => mappingsByClientId.get(id) ?? []);
     } else {
       return emptyContinuation('clientIds must be an array of client ids.');
     }
     selection = chosen.map((m) => ({
+      ...(m.mappingId ? { mappingId: m.mappingId } : {}),
       clientId: m.clientId,
       managedTenantId: m.managedTenantId,
       entraTenantId: m.entraTenantId,
@@ -1111,7 +1148,7 @@ export async function runEntraClientAccessDiagnostics(
   // Resume a pending yield first, else start at the next finalized offset.
   let cursor = offset;
   if (pending) {
-    const mapping = mappingByClientId.get(pending.clientId);
+    const mapping = resolveMapping(pending);
     if (!mapping) {
       return emptyContinuation('The pending client mapping no longer exists. Restart the run.', total);
     }
@@ -1142,7 +1179,7 @@ export async function runEntraClientAccessDiagnostics(
 
   while (cursor < selection.length && newResults.length < MAX_CLIENTS_PER_REQUEST && Date.now() < deadline) {
     const entry = selection[cursor];
-    const mapping = mappingByClientId.get(entry.clientId);
+    const mapping = resolveMapping(entry);
     if (!mapping) {
       cursor += 1;
       continue;

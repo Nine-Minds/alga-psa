@@ -256,6 +256,18 @@ describe('portal domain session exchange (surface-neutral)', () => {
     expect((await response.json()).redirectTo).toBe('/msp/tickets?view=mine');
   });
 
+  it.each([
+    ['/client-portal/tickets?id=1', '/client-portal/tickets?id=1'],
+    ['//unregistered.test/client-portal', '/client-portal/dashboard'],
+    ['/\\\\unregistered.test', '/client-portal/dashboard'],
+    ['https://unregistered.test/', '/client-portal/dashboard'],
+  ])('answers return path %s with %s', async (returnPath, expected) => {
+    const response = await POST(buildRequest({ ott: 'ott-token-123', returnPath }));
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).redirectTo).toBe(expected);
+  });
+
   it('serves the same handler on the legacy client-portal path', async () => {
     const legacy = await import('../../client-portal/domain-session/route');
     expect(legacy.POST).toBe(POST);

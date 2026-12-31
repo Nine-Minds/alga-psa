@@ -61,6 +61,8 @@ export interface BundleStatusPropagationContext {
 
 export interface PropagateBundleMasterStatusOptions {
   propagateToChildren?: boolean;
+  suppressContactNotifications?: boolean;
+  suppressInternalNotifications?: boolean;
 }
 
 export interface PropagateBundleMasterStatusResult {

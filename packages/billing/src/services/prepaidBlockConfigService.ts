@@ -242,7 +242,7 @@ async function findOtherActiveLineWarnings(
 
   const query = db.table('client_contracts as cc')
     .whereIn('cc.client_id', clientIds)
-    .where({ 'cc.is_active': true })
+    .where({ 'cc.is_active': true, 'cl.is_active': true })
     .where((b) => b.whereNull('cc.start_date').orWhere('cc.start_date', '<=', today))
     .where((b) => b.whereNull('cc.end_date').orWhere('cc.end_date', '>=', today));
   db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cc.contract_id');

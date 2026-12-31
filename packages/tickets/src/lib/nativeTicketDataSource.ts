@@ -86,12 +86,16 @@ const externalLinksExternalLinkActionsModule = actionModule(() => import('../act
 const ticketActivityActionsModule = actionModule(() => import('../actions/ticketActivityActions'));
 const emailActionsModule = actionModule(() => import('@alga-psa/email/actions'));
 const materialCatalogActionsModule = actionModule(() => import('../actions/materialCatalogActions'));
+const ticketFixedFeeActionsModule = actionModule(() => import('../actions/ticketFixedFeeActions'));
 const inventoryActionsAvailabilityActionsModule = actionModule(() => import('@alga-psa/inventory/actions/availabilityActions'));
 const ticketBentoActionsModule = actionModule(() => import('../actions/ticketBentoActions'));
 const tagsActionsModule = actionModule(() => import('@alga-psa/tags/actions'));
 const ticketAvatarActionsModule = actionModule(() => import('../actions/ticketAvatarActions'));
 const ticketLayoutPreferenceModule = actionModule(() => import('../actions/ticketLayoutPreference'));
 const ticketDisplaySettingsModule = actionModule(() => import('../actions/ticketDisplaySettings'));
+const ticketConversationActionsModule = actionModule(() => import('../actions/ticketConversationActions'));
+const ticketConversationDraftActionsModule = actionModule(() => import('../actions/ticketConversationDraftActions'));
+const ticketConversationComposerActionsModule = actionModule(() => import('../actions/ticketConversationComposerActions'));
 
 /**
  * Stable module-level singleton. Never recreate it per render: components put
@@ -142,10 +146,10 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     getContactByContactNameId: lazy(clientLookupActionsModule, 'getContactByContactNameId'),
     getContactsByClient: lazy(clientLookupActionsModule, 'getContactsByClient'),
     getClientById: lazy(clientLookupActionsModule, 'getClientById'),
-    getAllClients: lazy(clientLookupActionsModule, 'getAllClients'),
     getClientLocations: lazy(clientLookupActionsModule, 'getClientLocations'),
     getClientBillingProfiles: lazy(clientLookupActionsModule, 'getClientBillingProfiles'),
     getContactEffectiveLocation: lazy(clientLookupActionsModule, 'getContactEffectiveLocation'),
+    listTicketContactGroupOptions: lazy(clientLookupActionsModule, 'listTicketContactGroupOptions'),
     searchClientsForPicker: lazy(clientLookupActionsModule, 'searchClientsForPicker'),
   }),
 
@@ -178,6 +182,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
   }),
 
   bundles: Object.freeze({
+    fetchBundleChildrenForMaster: lazy(optimizedTicketActionsModule, 'fetchBundleChildrenForMaster'),
     previewBundleStatusPropagationAction: lazy(ticketBundleActionsModule, 'previewBundleStatusPropagationAction'),
     addChildrenToBundleAction: lazy(ticketBundleActionsModule, 'addChildrenToBundleAction'),
     findTicketByNumberAction: lazy(ticketBundleActionsModule, 'findTicketByNumberAction'),
@@ -221,10 +226,23 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     listTicketMaterials: lazy(materialCatalogActionsModule, 'listTicketMaterials'),
     addTicketMaterial: lazy(materialCatalogActionsModule, 'addTicketMaterial'),
     deleteTicketMaterial: lazy(materialCatalogActionsModule, 'deleteTicketMaterial'),
+    updateTicketMaterial: lazy(materialCatalogActionsModule, 'updateTicketMaterial'),
+    listClientActiveContractsForMaterial: lazy(materialCatalogActionsModule, 'listClientActiveContractsForMaterial'),
     searchServiceCatalogForPicker: lazy(materialCatalogActionsModule, 'searchServiceCatalogForPicker'),
+    getTicketCatalogCategories: lazy(materialCatalogActionsModule, 'getTicketCatalogCategories'),
     getServicePrices: lazy(materialCatalogActionsModule, 'getServicePrices'),
     listAvailableStockUnitsForMaterial: lazy(materialCatalogActionsModule, 'listAvailableStockUnitsForMaterial'),
     getProductAvailability: lazy(inventoryActionsAvailabilityActionsModule, 'getProductAvailability'),
+  }),
+
+  fixedFees: Object.freeze({
+    listTicketFixedFeeServices: lazy(ticketFixedFeeActionsModule, 'listTicketFixedFeeServices'),
+    addTicketFixedFeeService: lazy(ticketFixedFeeActionsModule, 'addTicketFixedFeeService'),
+    deleteTicketFixedFeeService: lazy(ticketFixedFeeActionsModule, 'deleteTicketFixedFeeService'),
+    updateTicketFixedFeeService: lazy(ticketFixedFeeActionsModule, 'updateTicketFixedFeeService'),
+    searchTicketFixedFeeServiceCatalog: lazy(ticketFixedFeeActionsModule, 'searchTicketFixedFeeServiceCatalog'),
+    getTicketFixedFeeCatalogCategories: lazy(ticketFixedFeeActionsModule, 'getTicketFixedFeeCatalogCategories'),
+    getTicketFixedFeeServicePrices: lazy(ticketFixedFeeActionsModule, 'getTicketFixedFeeServicePrices'),
   }),
 
   tiles: Object.freeze({
@@ -233,6 +251,7 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     getTicketBillingRollup: lazy(ticketBentoActionsModule, 'getTicketBillingRollup'),
     getTicketAppointmentRequests: lazy(ticketBentoActionsModule, 'getTicketAppointmentRequests'),
     getTicketSlaPolicyName: lazy(ticketBentoActionsModule, 'getTicketSlaPolicyName'),
+    getTicketSlaDeadlineExplanation: lazy(ticketBentoActionsModule, 'getTicketSlaDeadlineExplanation'),
   }),
 
   tags: Object.freeze({
@@ -242,6 +261,41 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
 
   responsibility: Object.freeze({
     handTicketToClientIt: lazy(() => import('../actions/ticketResponsibilityActions'), 'handTicketToClientIt'),
+  }),
+
+  namedConversations: Object.freeze({
+    sharing: Object.freeze({
+      prepareTicketConversationShare: lazy(ticketConversationDraftActionsModule, 'prepareTicketConversationShare'),
+      listTicketConversationShareDetails: lazy(ticketConversationDraftActionsModule, 'listTicketConversationShareDetails'),
+      consumePreparedTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'consumePreparedTicketConversationDraft'),
+      listTicketConversationShareFiles: lazy(ticketConversationDraftActionsModule, 'listTicketConversationShareFiles'),
+    }),
+    canReadTicketConversationAnchor: lazy(ticketConversationActionsModule, 'canReadTicketConversationAnchor'),
+    getTicketConversationActivity: lazy(ticketConversationActionsModule, 'getTicketConversationActivity'),
+    getTicketConversationAttention: lazy(ticketConversationActionsModule, 'getTicketConversationAttention'),
+    acknowledgeTicketConversationMessages: lazy(ticketConversationActionsModule, 'acknowledgeTicketConversationMessages'),
+    setTicketConversationFollowing: lazy(ticketConversationActionsModule, 'setTicketConversationFollowing'),
+    setTicketConversationStatus: lazy(ticketConversationActionsModule, 'setTicketConversationStatus'),
+    // A slow advisory read must not queue ahead of ticket writes in the Server Action dispatcher.
+    countOpenTicketEmailConversations: async (ticketId: string, signal: AbortSignal) => {
+      const response = await fetch(`/api/tickets/${encodeURIComponent(ticketId)}/open-email-conversations`, {
+        cache: 'no-store', signal,
+      });
+      if (!response.ok) return 0;
+      const { count } = await response.json();
+      return Number.isSafeInteger(count) && count > 0 ? count : 0;
+    },
+    listTicketConversations: lazy(ticketConversationActionsModule, 'listTicketConversations'),
+    getTicketConversation: lazy(ticketConversationActionsModule, 'getTicketConversation'),
+    getTicketConversationCreationAudiences: lazy(ticketConversationActionsModule, 'getTicketConversationCreationAudiences'),
+    createTicketConversation: lazy(ticketConversationActionsModule, 'createTicketConversation'),
+    getTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'getTicketConversationDraft'),
+    saveTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'saveTicketConversationDraft'),
+    discardTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'discardTicketConversationDraft'),
+    publishTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'publishTicketConversationDraft'),
+    uploadTicketConversationFile: lazy(ticketConversationComposerActionsModule, 'uploadTicketConversationFile'),
+    describeTicketConversationFiles: lazy(ticketConversationComposerActionsModule, 'describeTicketConversationFiles'),
+    searchTicketConversationMentions: lazy(ticketConversationComposerActionsModule, 'searchTicketConversationMentions'),
   }),
 
   avatars: Object.freeze({

@@ -147,3 +147,103 @@ describe('quote create response', () => {
     expect(JSON.stringify(body)).not.toContain('Secret client');
   });
 });
+
+describe('ordered quote import response', () => {
+  const body = {
+    source: { system: 'salesbuildr', external_quote_id: 'x-1' },
+    client_id: '11111111-1111-4111-8111-111111111111',
+    currency_code: 'USD',
+    title: 'Import',
+    accepted_at: '2026-12-10T15:00:00Z',
+    accepted_by: { name: 'Dana' },
+    lines: [{ service_id: '22222222-2222-4222-8222-222222222222', description: 'Item', quantity: 1, unit_price: 500 }],
+  };
+  const imported = {
+    outcome: 'imported', complete: true, content_differs: false, options_differ: false,
+    source: { system: 'salesbuildr', external_quote_id: 'x-1', external_number: null, url: null },
+    quote: { quote_id: 'q1', quote_number: 'Q-1', status: 'accepted', currency_code: 'USD', subtotal: 500, discount_total: 0, tax: 0, total_amount: 500 },
+    products_created: [{ line: 0, service_id: 's1', name: 'Item', sku: null, needs: 'catalog_price', quoted_unit_price: 500, currency_code: 'USD' }],
+    materials: [{ material_id: 'm1', quote_item_id: 'i1', service_id: 's1', quantity: 1, rate: 500, parent_type: 'ticket', parent_id: 't1' }],
+    contract: null, sales_order: null, opportunity: null, steps: {},
+    not_converted: [{ line: 0, quote_item_id: 'i1', description: 'Confidential', code: 'not_requested', reason: 'Not asked for' }],
+    warnings: [],
+  };
+  async function importAs(result: Record<string, unknown> = imported) {
+    const instance = controller();
+    instance.runWithApiKeyContext = async (_req: unknown, callback: () => Promise<any>) => callback();
+    instance.quoteService.importOrdered = async () => result;
+    const response = await instance.importOrdered()(new NextRequest('http://localhost/api/v1/quotes/import-ordered', {
+      method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' },
+    }));
+    return { status: response.status, data: (await response.json()).data };
+  }
+
+  it('returns the full result to an unrestricted caller, 201 first and 200 on a repeat', async () => {
+    state.decision = { allowed: true, redactedFields: [] };
+    expect(await importAs()).toEqual({ status: 201, data: imported });
+    expect((await importAs({ ...imported, outcome: 'already_imported' })).status).toBe(200);
+  });
+
+  it('hides line prices and descriptions the caller may not see on the quote', async () => {
+    state.decision = { allowed: true, redactedFields: ['quote_items.unit_price', 'quote_items.description'] };
+    const { data } = await importAs();
+    expect(data.products_created[0]).toMatchObject({ service_id: 's1', quoted_unit_price: null });
+    expect(data.materials[0]).toMatchObject({ material_id: 'm1', rate: null });
+    expect(data.not_converted[0]).toMatchObject({ code: 'not_requested', description: null });
+    expect(JSON.stringify(data)).not.toContain('Confidential');
+  });
+
+  it('says only that the import happened when the caller may not read the quote, so it is not retried', async () => {
+    state.decision = { allowed: false, redactedFields: [] };
+    expect(await importAs()).toEqual({
+      status: 201,
+      data: { outcome: 'imported', complete: true, content_differs: false, options_differ: false, quote: null },
+    });
+  });
+});
+
+describe('tax area changes on a client change (alga-2026-0003921)', () => {
+  const changes = {
+    changed: [{ quote_item_id: 'i1', from: 'US-NY', to: 'US-CA' }],
+    kept: [{ quote_item_id: 'i2', tax_region: 'US-TX' }],
+  };
+  const activity = {
+    activity_id: 'a1',
+    description: 'Tax areas matched to the new client',
+    metadata: { tax_area_changes: changes, cleared_locations: [{ quote_item_id: 'i1', location_id: 'loc-old' }] },
+  };
+
+  async function updated(redactedFields: string[]) {
+    state.decision = { allowed: true, redactedFields };
+    const instance = controller();
+    instance.validateData = async () => ({});
+    instance.service = {
+      update: async () => ({ quote_id: 'q1', quote_number: 'Q-1', tax_area_changes: changes, quote_activities: [activity] }),
+    };
+    const response = await instance.update()(new NextRequest('http://localhost/api/v1/quotes/q1', { method: 'PUT' }));
+    expect(response.status).toBe(200);
+    return (await response.json()).data;
+  }
+
+  it('returns the report to a caller with nothing hidden', async () => {
+    const data = await updated([]);
+    expect(data.tax_area_changes).toEqual(changes);
+    expect(data.quote_activities).toEqual([activity]);
+  });
+
+  it('nulls the areas when the line tax region is hidden, in the report and in the audit row', async () => {
+    const data = await updated(['quote_items.tax_region']);
+    expect(data.tax_area_changes).toEqual({
+      changed: [{ quote_item_id: 'i1', from: null, to: null }],
+      kept: [{ quote_item_id: 'i2', tax_region: null }],
+    });
+    expect(JSON.stringify(data)).not.toMatch(/US-(NY|CA|TX)/);
+    expect(JSON.stringify(data)).toContain('loc-old');
+  });
+
+  it('names no line when the quote lines are hidden', async () => {
+    const data = await updated(['quotes.quote_items']);
+    expect(data.tax_area_changes).toEqual({ changed: [], kept: [] });
+    expect(JSON.stringify(data)).not.toMatch(/US-(NY|CA|TX)|loc-old/);
+  });
+});

@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ExternalSystemDefinition } from '@alga-psa/types';
-import { renderExternalLinkUrl } from '../../lib/externalSystems';
+import { externalRealmFromUrl, renderExternalLinkUrl } from '../../lib/externalSystems';
 import type { ExternalSystemOption } from '../../actions/externalLinks/externalLinkActions';
 
 /**
@@ -70,7 +70,7 @@ export function ExternalLinkFields({
   const { t } = useTranslation('features/tickets');
 
   const systemOptions = useMemo(() => {
-    const optionFor = (system: ExternalSystemOption) => ({ value: system.key, label: system.label });
+    const optionFor = (system: ExternalSystemOption) => ({ value: system.key, label: system.key === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : system.label });
     const builtIns = systems.filter((system) => !system.isCustom).map(optionFor);
     const customs = systems.filter((system) => system.isCustom).map(optionFor);
     const options: { value: string; label: string; disabled?: boolean }[] = [];
@@ -105,13 +105,32 @@ export function ExternalLinkFields({
     if (!selectedSystem) return null;
     const needsRealm = selectedSystem.urlTemplate?.includes('{realm}') ?? false;
     if (!selectedSystem.realmLabel && !needsRealm) return null;
-    return { label: selectedSystem.realmLabel ?? t('externalLinks.fields.realm', 'Realm') };
+    return { label: selectedSystem.realmLabelKey
+      ? t(selectedSystem.realmLabelKey, selectedSystem.realmLabel ?? 'Realm')
+      : selectedSystem.realmLabel ?? t('externalLinks.fields.realm', 'Realm') };
   }, [selectedSystem, t]);
 
   const previewHref = useMemo(
     () => resolveExternalLinkPreview(selectedSystem, value),
     [selectedSystem, value],
   );
+
+  // Fills the site from the URL while the user has not typed one. A value filled here keeps following
+  // the URL, so replacing the URL cannot leave the previous record's site behind.
+  const filledRealm = useRef<string | null>(null);
+  const changeIdentity = (patch: Partial<ExternalLinkFieldsValue>) => {
+    const next = { ...value, ...patch };
+    const typed = next.realm.trim() !== '' && next.realm !== filledRealm.current;
+    if (lockIdentity || typed) return onChange(patch);
+    const system = systems.find((candidate) => candidate.key === next.system) ?? null;
+    const fromUrl = externalRealmFromUrl(system as unknown as ExternalSystemDefinition | null, {
+      external_id: next.externalId,
+      url: next.url,
+    });
+    const realm = fromUrl ?? (next.url.trim() ? '' : next.realm);
+    filledRealm.current = realm || null;
+    onChange(realm === next.realm ? patch : { ...patch, realm });
+  };
 
   return (
     <>
@@ -121,7 +140,7 @@ export function ExternalLinkFields({
           id={`${id}-system`}
           options={systemOptions}
           value={value.system}
-          onValueChange={(next) => onChange({ system: next })}
+          onValueChange={(next) => changeIdentity({ system: next })}
           placeholder={
             systemsLoading
               ? t('externalLinks.fields.loadingSystems', 'Loading systems...')
@@ -137,7 +156,7 @@ export function ExternalLinkFields({
         <Input
           id={`${id}-external-id`}
           value={value.externalId}
-          onChange={(event) => onChange({ externalId: event.target.value })}
+          onChange={(event) => changeIdentity({ externalId: event.target.value })}
           disabled={disabled || lockIdentity}
           placeholder={t('externalLinks.fields.externalIdPlaceholder', 'e.g. 42 or 1234567890')}
         />
@@ -149,7 +168,10 @@ export function ExternalLinkFields({
           <Input
             id={`${id}-realm`}
             value={value.realm}
-            onChange={(event) => onChange({ realm: event.target.value })}
+            onChange={(event) => {
+              filledRealm.current = null;
+              onChange({ realm: event.target.value });
+            }}
             disabled={disabled || lockIdentity}
           />
         </div>
@@ -161,10 +183,10 @@ export function ExternalLinkFields({
           id={`${id}-url`}
           type="url"
           value={value.url}
-          onChange={(event) => onChange({ url: event.target.value })}
+          onChange={(event) => changeIdentity({ url: event.target.value })}
           disabled={disabled}
           placeholder={
-            selectedSystem?.urlTemplate
+            (selectedSystem?.urlTemplate || selectedSystem?.allowTextIdentity)
               ? t('externalLinks.fields.urlOptional', 'Optional override')
               : t('externalLinks.fields.urlRequired', 'https://...')
           }

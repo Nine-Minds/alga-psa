@@ -56,6 +56,7 @@ export const startClientEntraSync = withAuth(async (
     tenantId: tenant,
     managedTenantId: String(mapping.managed_tenant_id),
     clientId,
+    inputVersion: 2,
     actor: { userId: (user as { user_id?: string } | undefined)?.user_id },
   });
 

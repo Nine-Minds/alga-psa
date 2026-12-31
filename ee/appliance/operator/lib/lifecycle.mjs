@@ -5,7 +5,6 @@ function nowStamp() {
 }
 
 const LIFECYCLE_PHASE_PATTERNS = [
-  { phase: 'Talos', re: /(Talos|talosctl|maintenance API|secure Talos API)/i },
   { phase: 'Kubernetes', re: /(Kubernetes API|kubeconfig|node .*Ready|kubectl)/i },
   { phase: 'Storage', re: /(local-path|storage smoke|install-storage|provisioner|pvc)/i },
   { phase: 'Flux', re: /(flux|GitRepository|Kustomization|source-controller|kustomize-controller)/i },
@@ -17,7 +16,7 @@ const LIFECYCLE_PHASE_PATTERNS = [
 
 const FAILURE_CLASSIFIERS = [
   { layer: 'kubernetes', re: /(Kubernetes API|kubeconfig|Unable to connect to the server|dial tcp .*:6443)/i },
-  { layer: 'host', re: /(Talos|maintenance API|secure Talos API|talosctl|no route to host|connection refused)/i },
+  { layer: 'host', re: /(no route to host|connection refused)/i },
   { layer: 'flux', re: /(flux|GitRepository|Kustomization|source-controller|kustomize-controller)/i },
   { layer: 'helm', re: /(helmrelease|Helm|chart|install|upgrade failed)/i },
   { layer: 'workload', re: /(deployment|statefulset|pod|CrashLoopBackOff|ImagePullBackOff|rollout|job)/i },
@@ -140,8 +139,6 @@ export async function runReset(env, options = {}) {
 export async function runSupportBundle(env, options = {}) {
   const args = buildScriptArgs({
     kubeconfig: options.kubeconfig || env.paths.kubeconfig,
-    talosconfig: options.talosconfig || env.paths.talosconfig,
-    'node-ip': options.nodeIp || env.nodeIp,
     'site-id': options.siteId || env.site.siteId,
     'output-dir': options.outputDir || process.cwd(),
   });

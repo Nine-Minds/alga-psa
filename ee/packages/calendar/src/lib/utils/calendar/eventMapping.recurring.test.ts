@@ -8,6 +8,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({ table: () => ({ whereIn: () => ({ select: async () => [] }), whereRaw: () => ({ select: async () => [] }) }) }),
 }));
 
+import { generateOccurrences } from '@alga-psa/shared/utils/recurrenceUtils';
 import { mapExternalEventToScheduleEntry } from './eventMapping';
 import { GoogleCalendarAdapter } from '../../services/calendar/providers/GoogleCalendarAdapter';
 import {
@@ -191,7 +192,7 @@ describe('graphRecurrenceToRRULE', () => {
         pattern: { type: 'weekly', interval: 2, daysOfWeek: ['monday', 'wednesday'] },
         range: { type: 'endDate', startDate: '2026-10-01', endDate: '2027-01-01' },
       })
-    ).toBe('RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20270101');
+    ).toBe('RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20270101;WKST=SU');
 
     expect(
       graphRecurrenceToRRULE({
@@ -324,11 +325,34 @@ describe('Microsoft event mapping for recurring series', () => {
     expect(mapped.instanceType).toBe('master');
   });
 
-  it('prefers AlgaRRULE over the placeholder recurrence createEvent posts', async () => {
-    // The real shape of an Alga-exported series in Outlook: createEvent writes a
-    // stand-in native recurrence (daily/noEnd) next to the true rule, and
-    // updateEvent only refreshes the property. Reading the native object here
-    // would turn a weekly entry into a daily one and push that back as AlgaRRULE.
+  it('round-trips an exported EXDATE through the Graph recurrence property', async () => {
+    const adapter = new MicrosoftCalendarAdapter(providerConfig('microsoft'));
+    vi.spyOn(adapter as any, 'ensureValidToken').mockResolvedValue(undefined);
+    const post = vi.spyOn((adapter as any).httpClient, 'post').mockImplementation(async (_url, body: any) => ({
+      data: { ...body, id: 'graph-alga-master', type: 'seriesMaster' },
+    }));
+    const slot = { id: 'graph-instance-2', originalStart: '2027-01-05T03:00:00.000Z' };
+    vi.spyOn((adapter as any).httpClient, 'get').mockResolvedValue({ data: { value: [slot] } });
+    const remove = vi.spyOn((adapter as any).httpClient, 'delete').mockResolvedValue({ status: 204 });
+    const first = new Date('2027-01-04T03:00:00Z');
+    const second = new Date('2027-01-05T03:00:00Z');
+    const exported = await adapter.createEvent({
+      id: '', provider: 'microsoft', title: 'Follow up',
+      start: { dateTime: first.toISOString(), timeZone: 'UTC' },
+      end: { dateTime: '2027-01-04T03:30:00Z', timeZone: 'UTC' },
+      recurrence: ['FREQ=DAILY;COUNT=2', 'EXDATE:20270105T030000Z'],
+    });
+    expect(post).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledWith('/me/calendar/events/graph-instance-2');
+    const entry = await mapExternalEventToScheduleEntry(exported, 'tenant-1', 'microsoft');
+    expect(generateOccurrences({
+      scheduled_start: new Date(entry.scheduled_start!),
+      is_all_day: entry.is_all_day,
+      recurrence_pattern: entry.recurrence_pattern,
+    }, first, second, { includeMaster: true })).toEqual([first]);
+  });
+
+  it('prefers AlgaRRULE over the native placeholder in older exports', async () => {
     const placeholder = {
       pattern: { type: 'daily', interval: 1 },
       range: { type: 'noEnd', startDate: '2026-10-05T10:15:00' },

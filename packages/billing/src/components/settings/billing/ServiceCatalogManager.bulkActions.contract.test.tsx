@@ -46,6 +46,10 @@ const tMock = vi.hoisted(() => (
   }
 ));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('react-hot-toast', () => ({
   default: toastMock,
   toast: toastMock,
@@ -67,6 +71,10 @@ vi.mock('../../../actions/serviceActions', () => ({
 
 vi.mock('../../../actions/servicePriceRolloutActions', () => ({
   getServiceContractUsage: (...args: unknown[]) => getServiceContractUsageMock(...args),
+  getServiceContractUsageBatch: async (ids: string[]) =>
+    Object.fromEntries(
+      await Promise.all((ids ?? []).map(async (id) => [id, await getServiceContractUsageMock(id)])),
+    ),
   applyServicePriceChange: vi.fn(async () => ({ success: true })),
   previewServicePriceChange: vi.fn(),
 }));
@@ -269,6 +277,9 @@ async function renderCatalog() {
   await screen.findByTestId('data-row-svc-1');
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('ServiceCatalogManager bulk selection', () => {
   it('ticks one row into the selection without opening the edit dialog', async () => {
     await renderCatalog();
@@ -278,7 +289,7 @@ describe('ServiceCatalogManager bulk selection', () => {
 
     await screen.findByText('1 selected');
     // The row click is what opens the editor; the checkbox must not inherit it.
-    expect(screen.queryByText('Edit Service')).not.toBeInTheDocument();
+    expect(screen.queryByText('Edit service')).not.toBeInTheDocument();
     expect(screen.getByTestId('data-row-svc-1')).toHaveClass('bg-table-selected');
     expect(screen.getByTestId('data-row-svc-2')).not.toHaveClass('bg-table-selected');
   });
@@ -378,7 +389,7 @@ describe('ServiceCatalogManager bulk delete', () => {
     fireEvent.click(barButton('delete'));
 
     // Destructive: nothing is issued until the dialog is confirmed.
-    await screen.findByText('Delete Services');
+    await screen.findByText('Delete services');
     expect(deleteServiceMock).not.toHaveBeenCalled();
 
     fireEvent.click(
@@ -401,7 +412,7 @@ describe('ServiceCatalogManager bulk delete', () => {
     await screen.findByText('2 selected');
 
     fireEvent.click(barButton('delete'));
-    await screen.findByText('Delete Services');
+    await screen.findByText('Delete services');
     fireEvent.click(
       document.getElementById('service-catalog-bulk-delete-dialog-confirm') as HTMLButtonElement,
     );

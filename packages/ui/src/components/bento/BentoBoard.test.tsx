@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BentoBoard, type BentoBoardTile } from './BentoBoard';
 import { BentoCollapseEmptyTiles, BentoTile, BentoTileEmpty, BentoTileEmptyScope } from './BentoTile';
+import { ContentCard } from '../ContentCard';
 
 /**
  * The board measures its own width (not the viewport) to pick a tier. jsdom has
@@ -85,11 +86,41 @@ describe('BentoBoard tiers', () => {
       <BentoBoard
         id="board"
         main={<div />}
-        tiles={[plainTile('contact', 'start', 'customer', 10)]}
-        breakpoints={{ medium: 760, wide: 1440 }}
+        tiles={[plainTile('contact', 'start', 'customer', 10), plainTile('time', 'end', 'work', 20)]}
       />,
     );
     expect(document.getElementById('board')).toHaveAttribute('data-tier', tier);
+  });
+
+  it('keeps one side column when every tile belongs to the same side', () => {
+    setBoardWidth(1500);
+    render(<BentoBoard id="board" main={<div />} tiles={[plainTile('timeline', 'end', 'work', 10)]} />);
+    expect(document.getElementById('board')).toHaveAttribute('data-tier', 'medium');
+  });
+
+  it('keeps the side columns in view, and only those beside the main column', () => {
+    const tiles = [
+      plainTile('contact', 'start', 'customer', 10), plainTile('client', 'start', 'customer', 11),
+      plainTile('time', 'end', 'work', 20), plainTile('sla', 'end', 'work', 21),
+    ];
+    const columnOf = (key: string) => screen.getByTestId(`tile-${key}`).parentElement!.parentElement!;
+    for (const width of [1500, 900]) {
+      setBoardWidth(width);
+      render(<BentoBoard id={`board-${width}`} main={<div />} tiles={tiles} />);
+      ['contact', 'time'].forEach((key) => expect(columnOf(key)).toHaveClass('sticky', 'overflow-y-auto'));
+      cleanup();
+    }
+    setBoardWidth(500);
+    render(<BentoBoard id="board-500" main={<div />} tiles={tiles} />);
+    ['contact', 'time'].forEach((key) => expect(columnOf(key)).not.toHaveClass('sticky'));
+  });
+
+  it('lets a lone tile scroll its own list instead of the column', () => {
+    setBoardWidth(900);
+    render(<BentoBoard id="board" main={<div />} tiles={[plainTile('timeline', 'end', 'work', 10)]} />);
+    const column = screen.getByTestId('tile-timeline').parentElement!.parentElement!;
+    expect(column).toHaveClass('sticky');
+    expect(column).not.toHaveClass('overflow-y-auto');
   });
 
   it('orders a single rail by group, then rank, with one label per group', () => {
@@ -104,7 +135,6 @@ describe('BentoBoard tiers', () => {
           plainTile('contact', 'start', 'customer', 10),
           plainTile('sla', 'end', 'work', 20),
         ]}
-        breakpoints={{ medium: 760, wide: 1440 }}
       />,
     );
     // CSS `order` sets the visual sequence; read it back per element.
@@ -209,6 +239,56 @@ describe('BentoBoard empty-section shelf', () => {
     expect(screen.getByText('report.pdf')).toBeVisible();
     expect(scrollIntoView).not.toHaveBeenCalled();
     expect(slot.contains(document.activeElement)).toBe(false);
+  });
+});
+
+describe('BentoBoard column without content', () => {
+  function endColumn(node: React.ReactNode) {
+    setBoardWidth(1500);
+    render(
+      <BentoBoard
+        id="board"
+        main={<div />}
+        groups={groups}
+        emptyShelfLabel="Nothing here yet"
+        tiles={[plainTile('contact', 'start', 'customer', 10), { key: 'checklist', zone: 'end', group: 'work', rank: 24, node }]}
+      />,
+    );
+    return document.getElementById('board-slot-checklist')!.parentElement!;
+  }
+
+  /** jsdom has no Tailwind: match the column against the selector its `hidden` variant compiles to. */
+  function isHidden(column: HTMLElement) {
+    const selector = column.className.match(/\[(&:not\S+)\]:hidden/)?.[1];
+    expect(selector).toBeDefined();
+    return column.matches(selector!.replace('&', '*'));
+  }
+
+  function Checklist({ items }: { items: string[] }) {
+    return (
+      <ContentCard id="checklist" collapsible title="Checklist" count={items.length}>
+        <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
+      </ContentCard>
+    );
+  }
+
+  it('shows a column that holds only a ContentCard', () => {
+    const column = endColumn(<Checklist items={['Check backups']} />);
+    expect(screen.getByText('Check backups')).toBeInTheDocument();
+    expect(isHidden(column)).toBe(false);
+  });
+
+  it('keeps the column when its only ContentCard is opened from the shelf', () => {
+    const column = endColumn(<Checklist items={[]} />);
+    expect(isHidden(column)).toBe(false);
+    fireEvent.click(document.getElementById('checklist-open')!);
+    expect(document.getElementById('checklist-toggle')).not.toBeNull();
+    expect(isHidden(column)).toBe(false);
+  });
+
+  it('hides a column whose only tile renders nothing', () => {
+    const Nothing = () => null;
+    expect(isHidden(endColumn(<Nothing />))).toBe(true);
   });
 });
 

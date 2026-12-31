@@ -4,7 +4,8 @@ import type { ITag, IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { assertProjectReadAllowed } from '../lib/projectReadAuthorization';
+import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
+import { readProjectRecord } from '../lib/projectReadAuthorization';
 import { findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
 import { Knex } from 'knex';
@@ -204,7 +205,7 @@ function taskToRow(
 
   return {
     task_name: task.task_name || '',
-    description: extractTaskDescriptionText(task.description_rich_text ?? task.description) || '',
+    description: extractTaskDescriptionText(task.description_rich_text ?? task.description, true) || '',
     phase: phaseName,
     status: statusName,
     is_closed: isClosed,
@@ -379,7 +380,7 @@ export const exportProjectTasksToCSV = withAuth(async (
 
       // project:read is tenant-wide; the export dumps one project's tasks, so the
       // caller also has to be allowed to read that specific project record.
-      await assertProjectReadAllowed(trx, tenant, _user as IUserWithRoles, projectId);
+      const { decision } = await readProjectRecord(trx, tenant, _user as IUserWithRoles, projectId);
 
       let tasks: TaskRow[];
 
@@ -461,18 +462,26 @@ export const exportProjectTasksToCSV = withAuth(async (
 
       // Use selected fields if provided, otherwise all fields
       const allFieldKeys = CSV_FIELDS as readonly string[];
-      const fields = selectedFields
+      const requestedFields = selectedFields
         ? selectedFields.filter(f => allFieldKeys.includes(f))
         : [...CSV_FIELDS] as string[];
 
-      if (fields.length === 0) {
+      const hiddenFields = new Set(requestedFields.filter(field =>
+        isRecordFieldHidden('task', field, decision.redactedFields)
+        || (field === 'phase' && isRecordFieldHidden('phase', 'phase_name', decision.redactedFields))
+        || (field === 'assigned_team' && isRecordFieldHidden('task', 'assigned_team_id', decision.redactedFields))
+        || (field === 'priority' && isRecordFieldHidden('task', 'priority_id', decision.redactedFields))
+        || (field === 'status' && isRecordFieldHidden('task', 'status_name', decision.redactedFields))
+      ));
+
+      if (requestedFields.length === 0) {
         return { csv: '', count: 0 };
       }
 
       // Build header row using friendly names
-      const headerRow = fields.map(f => CSV_HEADERS[f] || f);
+      const headerRow = requestedFields.map(f => CSV_HEADERS[f] || f);
       const dataRows = rows.map(row =>
-        fields.map(f => row[f] || '')
+        requestedFields.map(f => hiddenFields.has(f) ? '' : row[f] || '')
       );
 
       const escapeField = (field: string): string => {

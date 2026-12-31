@@ -31,6 +31,8 @@ export interface PublicQuoteReviewProps {
   quote: PublicQuoteReviewQuote;
   items: PublicQuoteReviewItem[];
   locations: PublicQuoteReviewLocation[];
+  /** Line pictures as embedded data, by `publicRef`. */
+  images?: Record<string, string>;
   locale: SupportedLocale;
   resources?: PreloadedNamespaceResources;
   branding: { name: string | null; logoUrl: string | null };
@@ -47,7 +49,7 @@ export interface PublicQuoteReviewProps {
   defaultSignerName?: string;
 }
 
-function Inner({ quote, items, locations, branding, pdfHref, decidedNotice, token, agreement, quoteFingerprint, defaultSignerName }: PublicQuoteReviewProps) {
+function Inner({ quote, items, locations, images, branding, pdfHref, decidedNotice, token, agreement, quoteFingerprint, defaultSignerName }: PublicQuoteReviewProps) {
   const { t } = useTranslation('features/billing');
 
   // Optional-item selection is local until Accept commits it (same model as the portal).
@@ -152,6 +154,7 @@ function Inner({ quote, items, locations, branding, pdfHref, decidedNotice, toke
         quote={displayQuote}
         items={previewItems}
         locations={locations}
+        images={images}
         totals={totals}
         preview={preview}
         selection={{

@@ -3,7 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
 import type { IRecurringServicePeriodRecord, ISO8601String } from '@alga-psa/types';
 import { commercialTimeEntrySql } from '@alga-psa/types';
-import { getClientBillingCycleAnchor } from '@shared/billingClients/billingSchedule';
+import { getLineBillingCycleAnchor } from '@shared/billingClients/billingSchedule';
 import { materializeClientCadenceServicePeriods } from '@shared/billingClients/materializeClientCadenceServicePeriods';
 import { materializeContractCadenceServicePeriods } from '@shared/billingClients/materializeContractCadenceServicePeriods';
 import { buildScheduleSourceRuleVersion } from '@shared/billingClients/clientCadenceScheduleRegeneration';
@@ -222,7 +222,7 @@ async function loadArrearsCandidateForServicePeriod(
 
   if (period.cadence_owner === 'client') {
     if (!line.owner_client_id) return null;
-    const schedule = await getClientBillingCycleAnchor(trx, tenant, line.owner_client_id);
+    const schedule = await getLineBillingCycleAnchor(trx, tenant, line.owner_client_id, line.contract_line_id);
     const plan = materializeClientCadenceServicePeriods({
       asOf: start,
       materializedAt: materializedAt as ISO8601String,

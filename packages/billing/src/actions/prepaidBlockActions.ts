@@ -26,6 +26,8 @@ import {
   type PrepaidBlockConfigInput,
   type PrepaidBlockConfigWarning,
 } from '../services/prepaidBlockConfigService';
+import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
+import { resolvePrepaidBlockBusinessDate } from '../lib/prepaidBlockDates';
 import { supersedeScheduledExpiryForManualIssue } from '../services/prepaidBlockLifecycleService';
 
 /**
@@ -194,6 +196,8 @@ export type ContractLinePrepaidBlockSummary = {
    * issuing and shows the "contract ended" state.
    */
   assignment_ended: boolean;
+  /** False once the line was removed or deactivated; the panel then disables issuing. */
+  line_is_active: boolean;
   config: IContractLinePrepaidBlock | null;
   /** contracts.currency_code of the line's contract (never defaulted). */
   currency_code: string | null;
@@ -265,7 +269,7 @@ export const getContractLinePrepaidBlockSummary = withAuth(async (
 
       const line = await db.table('contract_lines')
         .where({ contract_line_id: contractLineId })
-        .first('contract_line_id', 'contract_id', 'contract_line_type');
+        .first('contract_line_id', 'contract_id', 'contract_line_type', 'is_active');
       if (!line) throw new Error('Cannot load prepaid block summary: contract line not found');
       const contract = await db.table('contracts').where({ contract_id: line.contract_id }).first('currency_code');
       const config = await db.table('contract_line_prepaid_blocks')
@@ -273,12 +277,12 @@ export const getContractLinePrepaidBlockSummary = withAuth(async (
         .first() as IContractLinePrepaidBlock | undefined;
       const displayKinds = await resolveContractLineDisplayKinds(trx, tenant, [line]);
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = await resolvePrepaidBlockBusinessDate(trx, tenant);
       const blockQuery = db.table('hour_blocks as hb');
       db.tenantJoin(blockQuery, 'invoices as inv', 'inv.invoice_id', 'hb.source_invoice_id', { type: 'left' });
       db.tenantJoin(blockQuery, 'contract_line_block_issuances as iss', 'iss.issuance_id', 'hb.issuance_id', { type: 'left' });
       const blocks = await (blockQuery as any)
-        .where('hb.contract_line_id', contractLineId)
+        .whereRaw('? = ?', [blockOwnerAtDate(trx, tenant, today, 'contract_line_id'), contractLineId])
         .orderBy('hb.created_at', 'desc')
         .select(
           'hb.block_id', 'hb.status', 'hb.total_minutes', 'hb.remaining_minutes', 'hb.purchase_amount',
@@ -338,6 +342,7 @@ export const getContractLinePrepaidBlockSummary = withAuth(async (
       return {
         contract_line_id: contractLineId,
         assignment_ended: assignmentEnded,
+        line_is_active: line.is_active !== false,
         display_kind: displayKinds.get(contractLineId) ?? line.contract_line_type,
         config: config ?? null,
         currency_code: contract?.currency_code ?? null,
@@ -405,15 +410,18 @@ export const issueNextPrepaidBlock = withAuth(async (
 
       const today = new Date().toISOString().slice(0, 10);
       const contractQuery = db.table('client_contracts as cc')
-        .select('cc.client_contract_id', 'cc.client_id')
+        .select('cc.client_contract_id', 'cc.client_id', 'cl.is_active as line_is_active')
         .where({ 'cc.is_active': true })
         .where((b) => b.whereNull('cc.start_date').orWhere('cc.start_date', '<=', today))
         .where((b) => b.whereNull('cc.end_date').orWhere('cc.end_date', '>=', today));
       db.tenantJoin(contractQuery, 'contract_lines as cl', 'cl.contract_id', 'cc.contract_id');
       contractQuery.where('cl.contract_line_id', contractLineId);
-      const [clientContract] = await contractQuery as Array<{ client_contract_id: string; client_id: string }>;
+      const [clientContract] = await contractQuery as Array<{ client_contract_id: string; client_id: string; line_is_active: boolean }>;
       if (!clientContract) {
         throw new Error('Cannot issue a block: the contract line has no active client contract');
+      }
+      if (clientContract.line_is_active === false) {
+        throw new Error('Cannot issue a block: the contract line is not active');
       }
 
       const open = await db.table('contract_line_block_issuances')

@@ -27,7 +27,13 @@ import {
   buildPaymentRecordedPayload,
   buildPaymentRefundedPayload,
 } from '../../../../lib/api/services/paymentWorkflowEvents';
-import { buildExternalPaymentRecordedPayload } from '../../../../../../packages/billing/src/lib/paymentRecordedEvent';
+import {
+  buildExternalPaymentAppliedPayload,
+  buildExternalPaymentFailedPayload,
+  buildExternalPaymentRecordedPayload,
+  buildExternalPaymentRefundedPayload,
+  buildExternalPaymentReversedPayload,
+} from '../../../../../../packages/billing/src/lib/paymentRecordedEvent';
 import type { EmitterContracts } from '../registryTypes';
 import { NO_EMITTER_UMBRELLA_TICKET } from '../registryTypes';
 import { IDS, NOW, EARLIER } from '../fixtures';
@@ -44,6 +50,8 @@ import { IDS, NOW, EARLIER } from '../fixtures';
 const INVOICE_SERVICE = 'server/src/lib/api/services/InvoiceService.ts';
 const PAYMENT_SERVICE = 'ee/server/src/lib/payments/PaymentService.ts';
 const RECORD_EXTERNAL_PAYMENT = 'packages/billing/src/services/accountingSync/recordExternalPayment.ts';
+const MONEY_POSTING_HANDLERS = 'packages/billing/src/services/algapay/moneyPostingHandlers.ts';
+const INVOICE_PAYMENT_ACTIONS = 'packages/billing/src/actions/invoicePaymentActions.ts';
 const AUTOPAY = 'ee/server/src/lib/payments/AutopayService.ts';
 const BILLING = 'packages/billing/src/actions';
 const CLIENT_CONTRACTS = 'packages/clients/src/actions/clientContractActions.ts';
@@ -60,6 +68,7 @@ type BillingEventType =
   | 'PAYMENT_APPLIED'
   | 'PAYMENT_FAILED'
   | 'PAYMENT_REFUNDED'
+  | 'PAYMENT_REVERSED'
   | 'CREDIT_NOTE_CREATED'
   | 'CREDIT_NOTE_APPLIED'
   | 'CREDIT_NOTE_VOIDED'
@@ -316,6 +325,27 @@ export const billingContracts = {
             applications: [{ invoiceId, amountApplied: 500 }],
           }),
       },
+      {
+        site: `${INVOICE_PAYMENT_ACTIONS}#publishPaymentApplied`,
+        ctx: { ...user, occurredAt: NOW },
+        build: () =>
+          buildExternalPaymentAppliedPayload({
+            paymentId: IDS.payment,
+            appliedAt: NOW,
+            appliedByUserId: IDS.user,
+            applications: [{ invoiceId, amountApplied: 500 }],
+          }),
+      },
+      {
+        site: `${MONEY_POSTING_HANDLERS}#applyPaymentSucceeded`,
+        ctx: { ...system, occurredAt: NOW },
+        build: () =>
+          buildExternalPaymentAppliedPayload({
+            paymentId: IDS.payment,
+            appliedAt: NOW,
+            applications: [{ invoiceId, amountApplied: 500 }],
+          }),
+      },
     ],
   },
   PAYMENT_FAILED: {
@@ -366,6 +396,22 @@ export const billingContracts = {
             retryable: true,
           }),
       },
+      {
+        site: `${MONEY_POSTING_HANDLERS}#applyPaymentFailed`,
+        ctx: { ...system, occurredAt: NOW },
+        build: () =>
+          buildExternalPaymentFailedPayload({
+            invoiceId,
+            clientId: IDS.client,
+            failedAt: NOW,
+            amount: 500,
+            currency: 'USD',
+            method: 'algapay',
+            failureCode: 'ach_return',
+            failureMessage: 'Insufficient funds',
+            retryable: true,
+          }),
+      },
     ],
   },
   PAYMENT_REFUNDED: {
@@ -394,6 +440,51 @@ export const billingContracts = {
             amount: 100,
             currency: 'USD',
             reason: 'Stripe refund via charge.refunded',
+          }),
+      },
+      {
+        site: `${MONEY_POSTING_HANDLERS}#applyReversalCorrection`,
+        ctx: { ...system, occurredAt: NOW },
+        build: () =>
+          buildExternalPaymentRefundedPayload({
+            paymentId: IDS.payment,
+            refundedAt: NOW,
+            amount: 100,
+            currency: 'USD',
+            reason: 'AlgaPay refund succeeded',
+          }),
+      },
+    ],
+  },
+  PAYMENT_REVERSED: {
+    status: 'covered',
+    cases: [
+      {
+        site: `${INVOICE_PAYMENT_ACTIONS}#reverseInvoicePayment`,
+        ctx: { ...user, occurredAt: NOW },
+        build: () =>
+          buildExternalPaymentReversedPayload({
+            paymentId: IDS.payment,
+            invoiceId,
+            reversedAt: NOW,
+            reversedByUserId: IDS.user,
+            amount: 500,
+            currency: 'USD',
+            reason: 'Linked to the wrong QuickBooks invoice',
+            unlinkedFromProvider: true,
+          }),
+      },
+      {
+        site: `${MONEY_POSTING_HANDLERS}#applyReversalCorrection`,
+        ctx: { ...system, occurredAt: NOW },
+        build: () =>
+          buildExternalPaymentReversedPayload({
+            paymentId: IDS.payment,
+            invoiceId,
+            reversedAt: NOW,
+            amount: 500,
+            currency: 'USD',
+            reason: 'AlgaPay payment returned',
           }),
       },
     ],

@@ -121,6 +121,12 @@ describe('TicketModel.createTicket historical invariants', () => {
     ).rejects.toThrow(/\[closed_at\].*before entered_at/);
   });
 
+  it('rejects a closure earlier within the same millisecond', async () => {
+    h.statusIsClosed = true;
+    await expect(create({ entered_at: '2025-03-14T09:30:00.123900Z', closed_at: '2025-03-14T09:30:00.123100Z' }))
+      .rejects.toThrow(/before entered_at/);
+  });
+
   it('rejects a future closed_at', async () => {
     h.statusIsClosed = true;
     await expect(

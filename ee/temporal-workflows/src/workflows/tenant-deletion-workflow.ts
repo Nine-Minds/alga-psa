@@ -13,6 +13,7 @@ import {
 } from '@temporalio/workflow';
 import type * as activities from '../activities/tenant-deletion-activities';
 import type * as coManagedDeletionActivities from '../activities/co-managed-tenant-deletion-activities';
+import type * as stripeActivities from '../activities/stripe-activities';
 import type {
   TenantDeletionInput,
   TenantDeletionResult,
@@ -65,6 +66,18 @@ const {
   },
 });
 
+// Outlasts a storage outage of a few hours. The activity keeps its progress between attempts.
+const { removeTenantConversationFileObjects } = proxyActivities<typeof activities>({
+  startToCloseTimeout: '30 minutes',
+  retry: {
+    maximumAttempts: 24,
+    backoffCoefficient: 2.0,
+    initialInterval: '10 seconds',
+    maximumInterval: '15 minutes',
+    nonRetryableErrorTypes: ['ValidationError'],
+  },
+});
+
 const { endTenantCoManagedSponsorships } = proxyActivities<typeof coManagedDeletionActivities>({
   startToCloseTimeout: '10 minutes',
   retry: {
@@ -75,6 +88,45 @@ const { endTenantCoManagedSponsorships } = proxyActivities<typeof coManagedDelet
     nonRetryableErrorTypes: ['ValidationError'],
   },
 });
+
+const { stampStripeCustomerTenant } = proxyActivities<typeof stripeActivities>({
+  startToCloseTimeout: '1 minute',
+  retry: {
+    maximumAttempts: 8,
+    backoffCoefficient: 2.0,
+    initialInterval: '2 seconds',
+    maximumInterval: '1 minute',
+  },
+});
+
+const { recordStripeCustomerStampAlert } = proxyActivities<typeof stripeActivities>({
+  startToCloseTimeout: '2 minutes',
+  retry: { maximumAttempts: 3, backoffCoefficient: 2.0, initialInterval: '1 second', maximumInterval: '30 seconds' },
+});
+
+/** Stamp the reactivated tenant's Stripe customer; alerts instead of failing. */
+async function stampReactivationStripeCustomer(tenantId: string, stripeCustomerId: string): Promise<void> {
+  let reason: string;
+  let detail: string | undefined;
+  try {
+    const result = await stampStripeCustomerTenant({ tenantId, stripeCustomerId });
+    if (result.outcome !== 'refused') return;
+    reason = result.reason;
+  } catch (error) {
+    reason = 'stamp_retries_exhausted';
+    detail = error instanceof Error ? error.message : 'Unknown error';
+  }
+
+  log.error('Reactivated tenant Stripe customer was not stamped', { tenantId, reason, detail });
+  try {
+    await recordStripeCustomerStampAlert({ tenantId, stripeCustomerId, reason, detail, source: 'reactivation' });
+  } catch (alertError) {
+    log.error('Failed to record Stripe customer stamp alert', {
+      tenantId,
+      error: alertError instanceof Error ? alertError.message : 'Unknown error',
+    });
+  }
+}
 
 // Signals for workflow control
 export const confirmDeletionSignal = defineSignal<[ConfirmDeletionSignal]>('confirmDeletion');
@@ -482,6 +534,19 @@ export async function tenantDeletionWorkflow(
         throw new Error(error);
       }
     }
+    if (patched('tenant-deletion-conversation-files-v1')) {
+      // Must succeed: the rows deleted next are the only record of these objects.
+      try {
+        await removeTenantConversationFileObjects(input.tenantId);
+      } catch (fileError) {
+        const cause = fileError instanceof Error ? (fileError.cause as Error | undefined)?.message ?? fileError.message : 'Unknown error';
+        const error = `Could not remove stored conversation files: ${cause}`;
+        state.status = 'failed';
+        state.error = error;
+        await updateDeletionStatus({ deletionId, status: 'failed', error });
+        throw new Error(error);
+      }
+    }
     const deleteResult = await deleteTenantData(input.tenantId, deletionId);
 
     if (!deleteResult.success) {
@@ -634,6 +699,10 @@ async function handleRollback(
         tenantId,
         stripeSubscriptionId: rollbackSignal.reactivation.stripeSubscriptionId,
       });
+
+      if (patched('tenant-reactivation-stamp-stripe-customer-v1')) {
+        await stampReactivationStripeCustomer(tenantId, rollbackSignal.reactivation.stripeCustomerId);
+      }
 
       if (rollbackSignal.reactivation.sendPasswordReset !== false) {
         try {

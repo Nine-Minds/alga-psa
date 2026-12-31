@@ -5,7 +5,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('auth.team.setup.layout.title', { defaultValue: 'Team Setup' }),
+    title: t('auth.team.setup.layout.title', { defaultValue: 'Team setup' }),
   };
 }
 

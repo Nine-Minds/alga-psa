@@ -54,11 +54,17 @@ vi.mock('@alga-psa/auth/withAuth', () => authModuleMock());
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: async () => permissionState.allowed,
 }));
+vi.mock('@shared/services/productAccessGuard', () => ({
+  assertPsaOnlyTenantAccess: async () => undefined,
+  ProductAccessError: class ProductAccessError extends Error {},
+}));
 vi.mock('server/src/lib/analytics/posthog', () => ({
   analytics: { capture: vi.fn(), identify: vi.fn(), trackPerformance: vi.fn(), getClient: () => null },
 }));
 
 import { tenantDb } from '@alga-psa/db';
+import ClientTaxSettings from '@alga-psa/billing/models/clientTaxSettings';
+import { deleteTaxRate } from '@alga-psa/billing/actions/taxRateActions';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import {
   ensureDefaultBillingProfile,
@@ -75,9 +81,12 @@ import {
 } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import {
   applyCatalogTaxRateBackfill,
+  deleteTaxComponent,
+  deleteTaxRateThreshold,
   getTenantTaxSettings,
   previewCatalogTaxRateBackfill,
   updateDefaultTaxRateSetting,
+  updateTaxRateThreshold,
 } from '@alga-psa/billing/actions/taxSettingsActions';
 
 const HOOK_TIMEOUT = 300_000;
@@ -186,7 +195,7 @@ async function setConfiguredDefault(tenant: string, taxRateId: string | null): P
 describe('tenant default tax rate assignment', () => {
   beforeAll(async () => {
     process.env.APP_ENV = process.env.APP_ENV || 'test';
-    db = await createTestDbConnection({ databaseName: 'test_db_default_tax_rate' });
+    db = await createTestDbConnection({ databaseName: `${process.env.TEST_DB_NAME || 'test_db'}_default_tax_rate` });
 
     tenantA = uuidv4();
     tenantB = uuidv4();
@@ -692,6 +701,55 @@ describe('tenant default tax rate assignment', () => {
   });
 
   describe('migration integrity', () => {
+    it('scopes threshold changes through the owning rate before writing the reference table', async () => {
+      await createRegion(tenantA, 'AU-BRACKET');
+      const tax_rate_id = await createRate({ tenant: tenantA, regionCode: 'AU-BRACKET', percentage: 5 });
+      const first = uuidv4();
+      const second = uuidv4();
+      await tenantDb(db, tenantA).insertParentScoped('tax_rate_thresholds',
+        [first, second].map(tax_rate_threshold_id => ({ tax_rate_threshold_id, tax_rate_id, rate: 5 })));
+      mockState.tenantId = tenantB;
+      await expect(updateTaxRateThreshold(first, { rate: 10 }))
+        .resolves.toMatchObject({ messageKey: 'msp/billing-settings:errors.tax.bracketNotFound' });
+      await expect(deleteTaxRateThreshold(first))
+        .resolves.toMatchObject({ messageKey: 'msp/billing-settings:errors.tax.bracketNotFound' });
+      mockState.tenantId = tenantA;
+      await expect(updateTaxRateThreshold(first, { rate: 10 })).resolves.toMatchObject({ rate: '10' });
+      await expect(deleteTaxRateThreshold(first)).resolves.toBeUndefined();
+      await expect(deleteTaxRate(tax_rate_id)).resolves.toMatchObject({ success: true });
+      const rows = await tenantDb(db, tenantA).unscoped('tax_rate_thresholds', 'Verify no orphan thresholds')
+        .where({ tax_rate_id });
+      expect(rows).toHaveLength(0);
+    });
+
+    it('protects mapped tax components even without a Citus foreign key', async () => {
+      await createRegion(tenantA, 'AU-COMPOSITE');
+      const tax_rate_id = await createRate({ tenant: tenantA, regionCode: 'AU-COMPOSITE', percentage: 5 });
+      const composite = await createRate({ tenant: tenantA, regionCode: 'AU-COMPOSITE', percentage: 10 });
+      const component = {
+        tenant: tenantA, tax_component_id: uuidv4(), tax_rate_id, name: 'State',
+        rate: 5, sequence: 1, is_compound: false,
+      };
+      await table(tenantA, 'tax_components').insert(component);
+      await ClientTaxSettings.updateCompositeTax(composite, { is_composite: true }, [component]);
+
+      mockState.tenantId = tenantB;
+      await expect(deleteTaxComponent(component.tax_component_id))
+        .resolves.toMatchObject({ messageKey: 'msp/billing-settings:errors.tax.componentNotFound' });
+      mockState.tenantId = tenantA;
+      await expect(deleteTaxComponent(component.tax_component_id))
+        .resolves.toMatchObject({ messageKey: 'msp/billing-settings:errors.tax.componentInUse' });
+      await expect(deleteTaxRate(tax_rate_id)).resolves.toMatchObject({
+        success: false, dependencies: [expect.objectContaining({ type: 'composite_tax_mapping' })],
+      });
+      expect(await ClientTaxSettings.getCompositeTaxComponents(composite))
+        .toMatchObject([{ tax_component_id: component.tax_component_id }]);
+
+      await ClientTaxSettings.updateCompositeTax(composite, { is_composite: false }, []);
+      await expect(deleteTaxComponent(component.tax_component_id)).resolves.toBeUndefined();
+      expect(await table(tenantA, 'tax_components').where({ tax_rate_id })).toHaveLength(0);
+    });
+
     it('rejects a cross-tenant default via the composite FK', async () => {
       await createRegion(tenantA, 'AU-FK');
       const rateA = await createRate({ tenant: tenantA, regionCode: 'AU-FK', percentage: 10 });

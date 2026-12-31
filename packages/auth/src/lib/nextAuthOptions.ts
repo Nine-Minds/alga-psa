@@ -18,7 +18,7 @@ import {
 } from "./session";
 import { isInteractiveUserType, type ProductCode } from "@alga-psa/types";
 import { assertInteractiveUser } from "./assertInteractiveUser";
-import { computeVanityRedirect, isHandoffPathname } from "./portalDomainHandoff";
+import { computeVanityRedirect, isHandoffPathname, isWebUrl } from "./portalDomainHandoff";
 import { applySubscriptionClaims, mintSessionToken } from "./sessionTokenMinting";
 import { buildTenantPortalSlug, isValidTenantSlug } from "@alga-psa/validation";
 import { isEnterprise } from "@alga-psa/core/features";
@@ -37,6 +37,7 @@ import {
     type MspSsoHandoffPayload,
 } from "./sso/mspSsoHandoff";
 import { SSO_LINK_STATE_COOKIE, SSO_PROFILE_TAB_URL } from "./sso/linkStateCookie";
+import { resolveEffectiveMicrosoftProviderAccountId } from "./sso/microsoftOAuthLinkIdentity";
 import {
     buildMicrosoftSsoEmulatorProvider,
     isMicrosoftSsoEmulatorEnabled,
@@ -69,10 +70,10 @@ import { isTokenRevokedByLoginPolicy } from "./passwordLoginGate";
 import { getClientIp } from "./ipAddress";
 import { generateDeviceFingerprint, getDeviceInfo } from "./deviceFingerprint";
 import { getConnection, tenantDb } from "@alga-psa/db";
-import { getPortalDomainByHostname } from "./PortalDomainModel";
+import { resolveActivePortalDomain } from "./portalDomainTenant";
 import { resolveMicrosoftConsumerProfileConfig } from "./microsoftConsumerProfileResolution";
 
-async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string): Promise<boolean> {
+export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string): Promise<boolean> {
     let target: URL;
     let base: URL;
     try {
@@ -82,7 +83,7 @@ async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string):
         return false;
     }
 
-    if (!isHandoffPathname(target.pathname)) {
+    if (!isWebUrl(target) || !isHandoffPathname(target.pathname)) {
         return false;
     }
 
@@ -90,25 +91,8 @@ async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string):
         return true;
     }
 
-    try {
-        const { getAdminConnection } = await import('@alga-psa/db/admin');
-        const knex = await getAdminConnection();
-        const candidates = [target.hostname];
-        if (target.port && target.port.length > 0 && target.port !== '80' && target.port !== '443') {
-            candidates.unshift(`${target.hostname}:${target.port}`);
-        }
-
-        for (const candidate of candidates) {
-            const portalDomain = await getPortalDomainByHostname(knex, candidate);
-            if (portalDomain?.status === 'active') {
-                return true;
-            }
-        }
-    } catch (error) {
-        console.warn('[auth-redirect] failed to validate client portal handoff host', { error });
-    }
-
-    return false;
+    // `URL.host` already omits a default port.
+    return (await resolveActivePortalDomain(target.host)) !== null;
 }
 
 const SESSION_MAX_AGE = getSessionMaxAge();
@@ -126,7 +110,7 @@ const SESSION_COOKIE = getSessionCookieConfig();
  */
 type TrackedSessionVerdict = 'live' | 'revoked' | 'unverified';
 
-async function logTrackedSessionRejection(reason: string): Promise<void> {
+async function logTrackedSessionRejection(reason: string, sessionId?: string): Promise<void> {
     let requestId = 'unavailable';
     try {
         const requestHeaders = await headers();
@@ -134,6 +118,7 @@ async function logTrackedSessionRejection(reason: string): Promise<void> {
         if (/^[A-Za-z0-9._:-]{1,128}$/.test(candidate)) requestId = candidate;
     } catch { /* Auth callbacks can also run outside a request context. */ }
     console.warn('[auth] session_rejected', { reason, requestId });
+    if (sessionId) UserSession.logLifecycle?.('rejected', sessionId, reason);
 }
 
 async function checkTrackedSession(
@@ -152,7 +137,10 @@ async function checkTrackedSession(
         || typeof userType !== 'string'
         || !isInteractiveUserType(userType)
     ) {
-        await logTrackedSessionRejection('missing_identity_claims');
+        await logTrackedSessionRejection(
+            'missing_identity_claims',
+            typeof sessionId === 'string' && sessionId.length > 0 ? sessionId : undefined,
+        );
         return 'revoked';
     }
 
@@ -162,12 +150,12 @@ async function checkTrackedSession(
             userType,
         });
         if (rejectionReason) {
-            await logTrackedSessionRejection(`durable_session_${rejectionReason}`);
+            await logTrackedSessionRejection(`durable_session_${rejectionReason}`, sessionId);
             return 'revoked';
         }
         return 'live';
     } catch {
-        await logTrackedSessionRejection('durable_session_lookup_unavailable');
+        await logTrackedSessionRejection('durable_session_lookup_unavailable', sessionId);
         return 'unverified';
     }
 }
@@ -424,7 +412,7 @@ async function resolveSafeAuthRedirect({
 
         const base = new URL(baseUrl);
         const target = new URL(url, baseUrl);
-        if (target.origin === base.origin) {
+        if (isWebUrl(target) && target.origin === base.origin) {
             return target.toString();
         }
 
@@ -991,7 +979,7 @@ async function resolveOAuthFailureRedirect(
         linkMode: Boolean(linkState),
     });
 
-    if (linkState) {
+    if (linkState && !isClientUserType(userType)) {
         const linkParams = new URLSearchParams({ linkError: code });
         if (providerEmail) {
             linkParams.set('providerEmail', providerEmail);
@@ -1064,6 +1052,168 @@ function extractProviderAccountId(
     return undefined;
 }
 
+function parseOAuthAccountMetadataRecord(raw: unknown): Record<string, unknown> {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        return { ...(raw as Record<string, unknown>) };
+    }
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                return { ...(parsed as Record<string, unknown>) };
+            }
+        } catch {
+            return {};
+        }
+    }
+    return {};
+}
+
+async function checkUnmappedMicrosoftClientPortalContinuity(
+    registry: ReturnType<typeof getSSORegistry>,
+    tenant: string,
+    userId: string,
+    providerId: string,
+    contextLabel: string,
+): Promise<boolean> {
+    if (typeof registry.canUseUnmappedMicrosoftClientPortalContinuity !== 'function') {
+        return false;
+    }
+
+    try {
+        return (
+            (await registry.canUseUnmappedMicrosoftClientPortalContinuity({
+                tenant,
+                userId,
+            })) === true
+        );
+    } catch (error) {
+        console.warn(`[oauth] Unmapped Microsoft client portal continuity check failed (${contextLabel}); failing closed`, {
+            providerId,
+            userId,
+            tenant,
+            error,
+        });
+        return false;
+    }
+}
+
+async function handleMissingMicrosoftClientPortalOid(params: {
+    user: ExtendedUser;
+    tenant: string;
+    metadata: OAuthAccountMetadata;
+    providerId: string;
+}): Promise<boolean> {
+    const { user, tenant, metadata, providerId } = params;
+    const cookieState =
+        !metadata.linkNonce || !metadata.linkNonceSignature
+            ? await consumeLinkStateCookie(user.id)
+            : undefined;
+
+    if (cookieState) {
+        metadata.linkMode = metadata.linkMode ?? 'link';
+        metadata.linkNonce = metadata.linkNonce ?? cookieState.nonce;
+        metadata.linkNonceIssuedAt = metadata.linkNonceIssuedAt ?? cookieState.issuedAt;
+        metadata.linkNonceSignature = metadata.linkNonceSignature ?? cookieState.signature;
+    }
+
+    const linkNonce = toOptionalString(metadata.linkNonce);
+    const linkMode = toOptionalString(metadata.linkMode);
+    const linkUserId = cookieState?.userId ?? user.id;
+    const linkingAuthorized = validateLinkSignature(
+        linkUserId,
+        linkNonce,
+        metadata.linkNonceIssuedAt,
+        toOptionalString(metadata.linkNonceSignature),
+    );
+
+    if (linkingAuthorized || linkMode === 'link' || Boolean(cookieState) || Boolean(linkNonce)) {
+        console.warn('[oauth] Missing Microsoft oid for client portal explicit link flow; failing closed', {
+            providerId,
+            userId: linkUserId,
+            tenant,
+        });
+        return false;
+    }
+
+    const registry = getSSORegistry();
+    try {
+        const autoLinkEnabled = await registry.isAutoLinkEnabledForTenant(tenant, 'client');
+        if (autoLinkEnabled) {
+            console.warn('[oauth] Missing Microsoft oid for client portal auto-link flow; failing closed', {
+                providerId,
+                userId: user.id,
+                tenant,
+            });
+            return false;
+        }
+    } catch (error) {
+        console.warn('[oauth] Failed to evaluate client auto-link setting when Microsoft oid is missing; failing closed', {
+            providerId,
+            userId: user.id,
+            tenant,
+            error,
+        });
+        return false;
+    }
+
+    if (typeof registry.listOAuthAccountLinksForUser === 'function') {
+        try {
+            const existingUserLinks = await registry.listOAuthAccountLinksForUser(
+                tenant,
+                linkUserId,
+            );
+            if (
+                existingUserLinks.some(
+                    (link) =>
+                        link.provider === 'microsoft' &&
+                        Boolean(
+                            resolveEffectiveMicrosoftProviderAccountId(
+                                link.provider_account_id,
+                                link.user_id ?? linkUserId,
+                            ),
+                        ),
+                )
+            ) {
+                console.warn('[oauth] Missing Microsoft oid for already-linked client portal user; failing closed', {
+                    providerId,
+                    userId: linkUserId,
+                    tenant,
+                });
+                return false;
+            }
+        } catch (error) {
+            console.warn('[oauth] Failed to inspect existing Microsoft links when oid is missing; failing closed', {
+                providerId,
+                userId: linkUserId,
+                tenant,
+                error,
+            });
+            return false;
+        }
+    }
+
+    const allowUnmappedClientContinuity = await checkUnmappedMicrosoftClientPortalContinuity(
+        registry,
+        tenant,
+        user.id,
+        providerId,
+        'missing_oid',
+    );
+    if (allowUnmappedClientContinuity) {
+        // Option B: allow read-only email-match continuity for definitively unmapped,
+        // unlinked client-portal users without writing `user_auth_accounts`.
+        return true;
+    }
+
+    console.warn('[oauth] Missing Microsoft oid for client portal sign-in; failing closed', {
+        providerId,
+        userId: user.id,
+        tenant,
+    });
+    return false;
+}
+
 async function ensureOAuthAccountLink(
     user: ExtendedUser | undefined,
     account: Record<string, unknown> | null | undefined,
@@ -1083,6 +1233,19 @@ async function ensureOAuthAccountLink(
     }
 
     const metadata = extractOAuthAccountMetadata(account);
+    const isMicrosoftClientPortal =
+        normalizedProvider === 'microsoft' && user.user_type === 'client';
+    const microsoftOid = toOptionalString(metadata.idTokenClaims?.oid);
+
+    if (isMicrosoftClientPortal && !microsoftOid) {
+        return handleMissingMicrosoftClientPortalOid({
+            user,
+            tenant: user.tenant,
+            metadata,
+            providerId,
+        });
+    }
+
     const providerAccountId = extractProviderAccountId(account, metadata);
     if (!providerAccountId) {
         console.warn('[oauth] Missing provider account identifier', {
@@ -1118,16 +1281,33 @@ async function ensureOAuthAccountLink(
         toOptionalString(metadata.linkNonceSignature),
     );
 
-    const existingLink = await getSSORegistry().findOAuthAccountLink(
+    const registry = getSSORegistry();
+    const existingLink = await registry.findOAuthAccountLink(
         normalizedProvider,
         providerAccountId,
         user.tenant,
     );
-    const existingLinkMatchesUser = existingLink?.user_id === user.id;
+    const existingLinkOwnedByUser = existingLink?.user_id === user.id;
+    const existingLinkMatchesUser =
+        normalizedProvider === 'microsoft'
+            ? existingLinkOwnedByUser &&
+              Boolean(
+                  resolveEffectiveMicrosoftProviderAccountId(
+                      existingLink?.provider_account_id,
+                      existingLink?.user_id ?? user.id,
+                  ),
+              ) &&
+              Boolean(
+                  resolveEffectiveMicrosoftProviderAccountId(
+                      providerAccountId,
+                      linkUserId,
+                  ),
+              )
+            : existingLinkOwnedByUser;
     const existingLinkConflictsWithUser =
         Boolean(existingLink?.user_id) &&
         existingLink?.tenant === user.tenant &&
-        !existingLinkMatchesUser;
+        !existingLinkOwnedByUser;
     if (existingLinkConflictsWithUser) {
         console.warn('[oauth] account already linked to another user', {
             providerId,
@@ -1136,28 +1316,121 @@ async function ensureOAuthAccountLink(
         });
         return false;
     }
+
+    // Guard the forward direction strictly for Microsoft: never allow sign-in or
+    // auto-linking to silently overwrite a user's existing Microsoft link to a
+    // different Entra object ID. Non-Microsoft providers keep existing behavior.
+    if (
+        normalizedProvider === 'microsoft' &&
+        typeof registry.listOAuthAccountLinksForUser === 'function'
+    ) {
+        const existingUserLinks = await registry.listOAuthAccountLinksForUser(
+            user.tenant,
+            linkUserId,
+        );
+        const conflictingUserLink = existingUserLinks.find((link) => {
+            if (link.provider !== 'microsoft') {
+                return false;
+            }
+            const storedId = resolveEffectiveMicrosoftProviderAccountId(
+                link.provider_account_id,
+                link.user_id ?? linkUserId,
+            );
+            if (!storedId) {
+                return false;
+            }
+            return storedId.toLowerCase() !== providerAccountId.toLowerCase();
+        });
+        if (conflictingUserLink) {
+            console.warn('[oauth] user already linked to a different provider account', {
+                providerId,
+                providerAccountId,
+                userId: linkUserId,
+            });
+            return false;
+        }
+    }
+
     let autoLinkAuthorized = false;
     if (!linkingAuthorized && !existingLinkMatchesUser) {
-        autoLinkAuthorized = await getSSORegistry().isAutoLinkEnabledForTenant(
+        autoLinkAuthorized = await registry.isAutoLinkEnabledForTenant(
             typeof user.tenant === "string" ? user.tenant : undefined,
             (user.user_type as "internal" | "client") || "internal",
         );
     }
     if (!linkingAuthorized && !existingLinkMatchesUser && !autoLinkAuthorized) {
+        if (normalizedProvider === 'microsoft' && user.user_type === 'client') {
+            let hasVerifiedCanonicalContactLink = false;
+            if (typeof registry.hasVerifiedCanonicalEntraContactLink === 'function') {
+                try {
+                    hasVerifiedCanonicalContactLink =
+                        (await registry.hasVerifiedCanonicalEntraContactLink({
+                            tenant: user.tenant,
+                            userId: user.id,
+                            microsoftObjectId: providerAccountId,
+                            microsoftTenantId: toOptionalString(metadata.idTokenClaims?.tid),
+                        })) === true;
+                } catch (error) {
+                    console.warn('[oauth] canonical Entra contact link verification failed; failing closed', {
+                        providerId,
+                        providerAccountId,
+                        userId: user.id,
+                        tenant: user.tenant,
+                        error,
+                    });
+                    return false;
+                }
+            }
+            if (hasVerifiedCanonicalContactLink) {
+                return true;
+            }
+
+            const allowUnmappedClientContinuity =
+                await checkUnmappedMicrosoftClientPortalContinuity(
+                    registry,
+                    user.tenant,
+                    user.id,
+                    providerId,
+                    'auto_link_disabled',
+                );
+            if (allowUnmappedClientContinuity) {
+                // Option B: preserve origin/main email-match continuity for definitively
+                // unmapped, unlinked clients without writing `user_auth_accounts`.
+                return true;
+            }
+
+            console.warn('[oauth] denying unbound Microsoft client portal sign-in because client auto-linking is disabled', {
+                providerId,
+                providerAccountId,
+                userId: user.id,
+                tenant: user.tenant,
+            });
+            return false;
+        }
         // Skip linking when not authorized and auto-linking is disabled.
         return true;
     }
 
     const { linkNonceIssuedAt, linkNonceSignature, ...metadataForStorage } = metadata;
 
-    const finalMetadata = {
-        ...metadataForStorage,
+    const existingOwnershipMetadata = existingLinkMatchesUser
+        ? parseOAuthAccountMetadataRecord(existingLink?.metadata)
+        : {};
+    const mergedMetadata: Record<string, unknown> = { ...existingOwnershipMetadata };
+    for (const [key, value] of Object.entries(metadataForStorage)) {
+        if (value !== undefined) {
+            mergedMetadata[key] = value;
+        }
+    }
+
+    const finalMetadata: Record<string, unknown> = {
+        ...mergedMetadata,
         linkMode: linkingAuthorized
             ? linkMode ?? 'link'
             : autoLinkAuthorized
             ? 'auto-link'
             : linkMode ?? 'login',
-        linkNonce: linkingAuthorized ? linkNonce : undefined,
+        ...(linkingAuthorized && linkNonce !== undefined ? { linkNonce } : {}),
     };
 
     try {
@@ -1185,6 +1458,15 @@ async function ensureOAuthAccountLink(
             userId: user.id,
             error,
         });
+
+        if (
+            normalizedProvider === 'microsoft' &&
+            user.user_type === 'client' &&
+            !existingLinkMatchesUser &&
+            (autoLinkAuthorized || linkingAuthorized)
+        ) {
+            return false;
+        }
     }
 
     return true;
@@ -1405,7 +1687,7 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
             async authorize(credentials, request): Promise<ExtendedUser | null> {
                 const { getAdminConnection } = await import("@alga-psa/db/admin");
                 const logger = (await import('@alga-psa/core/logger')).default;
-                const { authenticateUser } = await import('../actions/auth');
+                const { authenticateUserForAuth } = await import('./authenticateUserForAuth');
                 const { completePasswordLoginSecondFactor } = await import('./passwordLoginGate');
                 const {
                     enforceLoginProtection,
@@ -1467,7 +1749,7 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
 
                     console.log('Attempting to authenticate user:', credentials.email);
                     console.log('user type', credentials.userType);
-                    const user = await authenticateUser(
+                    const user = await authenticateUserForAuth(
                         credentials.email as string,
                         credentials.password as string,
                         credentials.userType as string,
@@ -1553,7 +1835,10 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                         tenant: user.tenant,
                         user_type: user.user_type,
                         clientId: clientId ?? undefined,
-                        contactId: user.contact_id,
+                        // A database contact link on an internal user is not
+                        // client-portal identity. Only client users may carry
+                        // client-scoped claims into a fresh session.
+                        contactId: user.user_type === 'client' ? user.contact_id : undefined,
                         tenantSlug: tenantSlugForUser,
                     };
 
@@ -1637,6 +1922,15 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
         maxAge: SESSION_MAX_AGE,
     },
     cookies: NEXTAUTH_COOKIES,
+    events: {
+        async signOut({ token }: any) {
+            const sessionId = token?.session_id;
+            if (typeof sessionId === 'string' && sessionId.length > 0) {
+                // Auth.js clears the browser cookie here; durable revocation is a separate action.
+                UserSession.logLifecycle?.('signed_out', sessionId);
+            }
+        },
+    },
     callbacks: {
         async signIn({ user, account, credentials, profile, ...context }: any) {
             const providerId = account?.provider;
@@ -1925,6 +2219,13 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                 return token;
             }
 
+            // Keep long-lived/refreshed tokens on the same identity contract
+            // as fresh credentials sessions. Internal users may have a legacy
+            // database contact link, but it never grants portal identity.
+            if (token.user_type === 'internal') {
+                delete token.clientId;
+                delete token.contactId;
+            }
             // Tenant login policy: an internal password session issued before SSO became
             // required is revoked (break-glass users excepted). A policy lookup that
             // cannot complete leaves the cookie alone, like the session lookup above.
@@ -2044,8 +2345,16 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                 user.tenant = token.tenant as string;
                 user.tenantSlug = token.tenantSlug as string | undefined;
                 user.user_type = token.user_type as string;
-                user.clientId = token.clientId as string;
-                user.contactId = token.contactId as string;
+                if (typeof token.clientId === 'string' && token.clientId.length > 0) {
+                    user.clientId = token.clientId;
+                } else {
+                    delete user.clientId;
+                }
+                if (typeof token.contactId === 'string' && token.contactId.length > 0) {
+                    user.contactId = token.contactId;
+                } else {
+                    delete user.contactId;
+                }
                 user.plan = token.plan as string | undefined;
                 user.product_code = (token.product_code as ProductCode | undefined) ?? 'psa';
                 (user as any).addons = (token.addons as string[] | undefined) ?? [];

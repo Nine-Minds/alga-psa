@@ -1,10 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { ArrowLeft } from 'lucide-react';
 import { ProviderCredentialsWorkbench } from '@alga-psa/integrations/components/settings/integrations/ProviderCredentialsWorkbench';
 
 /**
@@ -27,21 +25,20 @@ export default function CoManagedProviderSetup(): React.JSX.Element {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-6 py-6">
-      <Button id="co-managed-providers-back-to-email" variant="ghost" size="sm" asChild className="h-auto px-0">
-        <Link href="/msp/settings/email">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t('coManaged.providers.backToEmail', { defaultValue: 'Back to Email settings' })}
-        </Link>
-      </Button>
       <Card>
         <CardHeader>
-          <CardTitle>{t('coManaged.providers.title', { defaultValue: 'Email and identity providers' })}</CardTitle>
-          <CardDescription>
-            {t('coManaged.providers.description', {
-              defaultValue:
-                'Register your own Google or Microsoft application for inbound email, and staff sign-in. These credentials belong to your workspace.',
-            })}
-          </CardDescription>
+          <div className="flex items-center gap-3">
+            <BackNav id="co-managed-providers-back-to-email" href="/msp/settings/email" backTo="emailSettings" />
+            <div className="min-w-0 space-y-1.5">
+              <CardTitle>{t('coManaged.providers.title', { defaultValue: 'Email and identity providers' })}</CardTitle>
+              <CardDescription>
+                {t('coManaged.providers.description', {
+                  defaultValue:
+                    'Register your own Google or Microsoft application for inbound email, and staff sign-in. These credentials belong to your workspace.',
+                })}
+              </CardDescription>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <ProviderCredentialsWorkbench canUseTeams={isEnterpriseEdition} isEnterpriseEdition={isEnterpriseEdition} />

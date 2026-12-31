@@ -16,6 +16,7 @@
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
+import { preloadEnterprisePaymentsModule } from '../enterprisePaymentsBridge';
 
 export interface InvoiceTerminalStatusParams {
   knex: Knex;
@@ -29,6 +30,8 @@ export interface InvoiceTerminalStatusParams {
    * credit application must not leave a full-balance Checkout session live.
    */
   balanceDue?: number;
+  /** During flag-off credit preflight, retire only provider-verified legacy sessions. */
+  verifyLegacyCheckoutBeforeCredit?: boolean;
   /**
    * The payment reference that just settled. EE handlers use it as a secondary
    * match for the settling Stripe session's own link (its
@@ -72,12 +75,13 @@ async function ensureTerminalStatusHandlerRegistered(): Promise<void> {
     return;
   }
   terminalStatusHandlerLoad ??= (async () => {
-    try {
-      await import('@enterprise/lib/payments');
-    } catch (error) {
+    const result = await preloadEnterprisePaymentsModule();
+    // `in` narrows the union under every tsconfig (non-strict consumers do not
+    // narrow on the boolean discriminant).
+    if ('error' in result) {
       logger.debug(
         '[billing/invoiceTerminalStatusHandlers] enterprise payments module not available; terminal-status handlers stay unregistered',
-        { error }
+        { error: result.error }
       );
     }
   })();

@@ -183,7 +183,12 @@ export async function upsertLicenseContract(
     updated_at: knex.fn.now(),
   });
 
-  // Insert a license contract_line (informational — tier + seats)
+  // Insert a license contract_line (informational — tier + seats).
+  // The licence term is a property of THIS contract (annual for airgap), so the
+  // line bills on the contract's own schedule. Left on the storage default
+  // (client cadence) the engine would derive its periods from the client's
+  // billing cycle and ignore the frequency entirely — an annual licence on a
+  // monthly client would come round every month.
   const lineId = uuidv4();
   await db.table('contract_lines').insert({
     contract_line_id: lineId,
@@ -192,6 +197,7 @@ export async function upsertLicenseContract(
     contract_line_name: `Enterprise ${input.tier} — ${input.seats ?? 'unlimited'} seats`,
     contract_line_type: 'Fixed',
     billing_frequency: isAirgap ? 'annually' : 'monthly',
+    cadence_owner: 'contract',
     created_at: knex.fn.now(),
     updated_at: knex.fn.now(),
   });

@@ -29,6 +29,22 @@ export async function assertDocumentUploadAllowed(
   knex: Knex,
   options: DocumentUploadAuthorizationOptions,
 ): Promise<ActionPermissionError | null> {
+  if (options.commentAttachmentDraft) {
+    if (options.ticketId) {
+      if (!await hasPermission(user, 'ticket', 'update') ||
+          !await canWriteAttachmentTicket(knex, tenant, user.user_id, options.ticketId)) {
+        throw new Error('Permission denied: Cannot attach files to this ticket');
+      }
+    } else if (options.projectTaskId) {
+      const canWriteTaskComment = await hasPermission(user, 'project_task', 'create') ||
+        await hasPermission(user, 'project_task', 'update');
+      if (!canWriteTaskComment) throw new Error('Permission denied: Cannot attach files to this project task');
+    } else {
+      throw new Error('Comment attachment drafts require a ticket or project task');
+    }
+  }
+
+  // The target gate also checks that a project task exists and that its owning project allows the update.
   if (!await canUploadDocument(user, options)) {
     return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
   }
@@ -37,10 +53,6 @@ export async function assertDocumentUploadAllowed(
   }
 
   if (options.commentAttachmentDraft) {
-    if (!options.ticketId || !await hasPermission(user, 'ticket', 'update') ||
-        !await canWriteAttachmentTicket(knex, tenant, user.user_id, options.ticketId)) {
-      throw new Error('Permission denied: Cannot attach files to this ticket');
-    }
     await expireCommentAttachmentDrafts(knex, tenant);
   }
   return null;
