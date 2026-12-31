@@ -9,7 +9,7 @@ vi.mock('./kernel/builtinRuleResolvers', async (original) => ({
   resolveAppliedBuiltinResolvers: () => (state.governed ? [{}] : []),
 }));
 
-import { canSearchProjectLinks } from './projectReadAuthorization';
+import { canSearchProjectLinks } from './projectSearchAuthorization';
 
 const ask = (user_type: string) => canSearchProjectLinks({} as any, 'tenant-a', { user_id: 'viewer', user_type });
 

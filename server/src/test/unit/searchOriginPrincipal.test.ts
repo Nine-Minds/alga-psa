@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ canSearchTicketOrigins: vi.fn(), canSearchProjectLinks: vi.fn() }));
 vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => mocks);
-vi.mock('@alga-psa/authorization/projectReadAuthorization', () => mocks);
+vi.mock('@alga-psa/authorization/projectSearchAuthorization', () => mocks);
 vi.mock('@alga-psa/db/models/user', () => ({ default: {
   getUserRolesWithPermissions: async () => [{ role_name: 'Technician', msp: true, client: true,
     permissions: [{ resource: 'ticket', action: 'read', msp: true, client: true }] }],

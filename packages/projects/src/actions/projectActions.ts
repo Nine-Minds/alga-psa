@@ -58,7 +58,7 @@ import { assertProjectCreateAllowed, createProjectReadAuthorizer, readProjectRec
 import { resolveProjectDeletionEffects, type ProjectDeletionRoot } from '../lib/projectDeletionFootprint';
 import { assertProjectChildFieldsWritable, assertProjectFieldsWritable, authorizeAndProjectProjectRecords, authorizeProjectRecordsForDisplay, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted, projectAuthorizedRecord, projectRecord, PROJECT_SEARCH_INDEX_FIELD_SOURCES, PROJECT_SEARCH_INDEX_TYPES, type ProjectReadDecision } from '../lib/projectReadProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
-import { canSearchProjectLinks } from '@alga-psa/authorization/projectReadAuthorization';
+import { canSearchProjectLinks } from '@alga-psa/authorization/projectSearchAuthorization';
 import { restrictProjectLinkSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
 import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';

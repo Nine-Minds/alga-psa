@@ -58,6 +58,10 @@
       "import": "./dist/projectReadAuthorization.js",
       "types": "./src/projectReadAuthorization.ts"
     },
+    "./projectSearchAuthorization": {
+      "import": "./dist/projectSearchAuthorization.js",
+      "types": "./src/projectSearchAuthorization.ts"
+    },
     "./assetReadAuthorization": {
       "import": "./dist/assetReadAuthorization.js",
       "types": "./src/assetReadAuthorization.ts"

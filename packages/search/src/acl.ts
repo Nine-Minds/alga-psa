@@ -1,6 +1,6 @@
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
-import { canSearchProjectLinks } from '@alga-psa/authorization/projectReadAuthorization';
+import { canSearchProjectLinks } from '@alga-psa/authorization/projectSearchAuthorization';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { tenantDb } from '@alga-psa/db';
 import User from '@alga-psa/db/models/user';
