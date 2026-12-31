@@ -3,6 +3,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import AddCreditButton from '../src/components/credits/AddCreditButton';
 import TransferCreditDialog from '../src/components/credits/TransferCreditDialog';
 import QuickInvoiceTicketDialog from '../src/components/ticket/QuickInvoiceTicketDialog';
@@ -78,6 +79,30 @@ it('waits for the selected currency and grants only once while submitting', asyn
   submit();
   expect(actions.grantCredit).toHaveBeenCalledTimes(1);
   expect(actions.grantCredit).toHaveBeenCalledWith('client', 100, undefined, undefined);
+});
+
+it('does not fall back to USD after a failed client lookup', async () => {
+  actions.getClientByIdForBilling.mockRejectedValueOnce(new Error('Lookup failed'));
+  render(<AddCreditButton />);
+  click('New credit');
+  await act(async () => { click('Choose'); });
+  fireEvent.change(screen.getByLabelText('USD'), { target: { value: '100' } });
+  submit();
+  expect(actions.grantCredit).not.toHaveBeenCalled();
+  expect(screen.getByText('Failed to load clients. Please try again.')).toBeTruthy();
+});
+
+it('shows the localized balance and links a currency mismatch to the target client', async () => {
+  actions.getClientByIdForBilling.mockResolvedValueOnce({ default_currency_code: 'USD' });
+  const credit = { credit_id: 'credit', remaining_amount: 123456, currency_code: 'EUR' } as CreditRow;
+  render(<TransferCreditDialog credit={credit} onClose={vi.fn()} />);
+  const balance = formatCurrencyFromMinorUnits(123456, 'de-DE', 'EUR');
+  expect(document.body.textContent).toContain(balance);
+  await act(async () => { click('Choose'); });
+  submit();
+  expect(actions.transferCreditToClient).not.toHaveBeenCalled();
+  expect(document.querySelector('[data-field-link]')?.textContent).toBe('To client');
+  expect(screen.getByText('Select a client that uses the same currency.')).toBeTruthy();
 });
 
 it.each([['JPY', 1000], ['KWD', 1]] as const)('transfers the full %s balance in its own units', async (currency, major) => {
