@@ -1,0 +1,67 @@
+[
+  {
+    "id": "F001",
+    "description": "contract_lines.cadence_anchor is text NOT NULL with default 'assignment'. A NOT VALID CHECK ('assignment', 'line') is added and then validated in a separate non-transactional migration.",
+    "implemented": true,
+    "prdRefs": [
+      "Decisions"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "Shared types CADENCE_ANCHORS / CadenceAnchor and IContractLine.cadence_anchor.",
+    "implemented": true,
+    "prdRefs": [
+      "Change map"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "resolveContractCadenceAnchorStart returns the assignment start by default. For 'line' it returns the later of the assignment and line starts. A null line start inherits the assignment start. Unknown anchors throw.",
+    "implemented": true,
+    "prdRefs": [
+      "Decisions"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "The billing engine, period materialization and regeneration, arrears repair, coverage audit and seat revisions all anchor contract-owned periods through the shared resolver.",
+    "implemented": true,
+    "prdRefs": [
+      "Decisions",
+      "Change map"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "The edit save validates the anchor and treats an anchor change as a change to the period shape, which regenerates periods.",
+    "implemented": true,
+    "prdRefs": [
+      "Decisions"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "Custom-line creation offers Client schedule, Contract anniversary and Contract line schedule, and persists the selected anchor before the service-period sync. The choice is hidden for templates.",
+    "implemented": true,
+    "prdRefs": [
+      "Decisions"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "The Contract line schedule label is translated in every msp/contracts locale.",
+    "implemented": true,
+    "prdRefs": [
+      "Change map"
+    ]
+  },
+  {
+    "id": "F008",
+    "description": "Prepaid blocks on a line-anchored line list under that line's line-anchored service period, not the assignment anniversary.",
+    "implemented": true,
+    "prdRefs": [
+      "Decisions"
+    ]
+  }
+]
