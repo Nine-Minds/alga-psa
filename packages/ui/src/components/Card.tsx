@@ -62,7 +62,7 @@ export function CardContent({
   ref,
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }) {
-  return <div ref={ref} className={`p-card pt-0 ${className ?? ''}`} {...props} />;
+  return <div ref={ref} className={cn('p-card pt-0', className)} {...props} />;
 }
 
 export function CardTitle({

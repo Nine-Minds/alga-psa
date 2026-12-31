@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Provperioden för Pro är aktiv – {{count}} dagar kvar.",
     "trialDaysRemaining_many": "Provperioden för Pro är aktiv – {{count}} dagar kvar.",
     "trialExpiresIn_few": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna.",
-    "trialExpiresIn_many": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna."
+    "trialExpiresIn_many": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna.",
+    "trialWithWrongTenantLicense": "Provperioden för Pro är aktiv till {{date}}. Den sparade licensen utfärdades för en annan installation och tar inte över efter det. Aktivera rätt licens för att behålla Pro."
   },
   "nav": {
     "dashboard": "Översikt",
@@ -1782,7 +1783,7 @@
       "documentTitle": "Ge {{client}} behörighet",
       "consentTitle": "Ge åtkomst",
       "consentRequest": "<strong>{{client}}</strong> begär åtkomst till AlgaPSA <em>i ditt namn</em>.",
-      "consentScope": "Den kommer att kunna använda MCP-verktygen med dina behörigheter i den här arbetsytan. Du kan när som helst koppla från den via Inställningar → MCP.",
+      "consentScope": "Den kommer att kunna använda MCP-verktygen med dina behörigheter i den här arbetsytan. Du kan när som helst koppla från den via Profil → API och MCP.",
       "approve": "Godkänn",
       "deny": "Neka"
     },
@@ -2651,7 +2652,9 @@
     "boards": "Tillbaka till tavlor",
     "clients": "Tillbaka till kunder",
     "contacts": "Tillbaka till kontakter",
+    "contact": "Tillbaka till kontakten",
     "assets": "Tillbaka till tillgångar",
+    "asset": "Tillbaka till tillgången",
     "siteAudits": "Tillbaka till inventeringar på plats",
     "licenses": "Tillbaka till licenser",
     "projects": "Tillbaka till projekt",
@@ -2677,6 +2680,8 @@
     "taxRates": "Tillbaka till skattesatser",
     "quickBooksSettings": "Tillbaka till QuickBooks-inställningar",
     "serviceRequests": "Tillbaka till tjänsteförfrågningar",
+    "serviceRequest": "Tillbaka till tjänsteförfrågan",
+    "surveyTemplates": "Tillbaka till enkätmallar",
     "myRequests": "Tillbaka till mina förfrågningar",
     "knowledgeBase": "Tillbaka till kunskapsbasen",
     "articles": "Tillbaka till artiklar",

@@ -197,7 +197,7 @@ export function EmailProviderList({
         controller={list}
         end={(
           <Button id="refresh-providers" variant="outline" onClick={onRefresh}>
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className="h-4 w-4 mr-toolbar" />
             {t('list.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
         )}

@@ -194,7 +194,7 @@ export function CannedResponsesPage() {
                 <Button
                   id={`canned-response-actions-menu-${record.canned_response_id}`}
                   variant="ghost"
-                  className="h-8 w-8 p-0"
+                  className="h-control w-control p-0"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">{t('actions.openMenu', 'Open menu')}</span>
@@ -206,7 +206,7 @@ export function CannedResponsesPage() {
                   id={`favorite-canned-response-menu-item-${record.canned_response_id}`}
                   onClick={(event) => { event.stopPropagation(); void toggleFavorite(record); }}
                 >
-                  <Star className="h-4 w-4 mr-2" />
+                  <Star className="h-4 w-4 mr-toolbar" />
                   {record.is_favorite
                     ? t('cannedResponses.actions.unfavorite', 'Remove from favorites')
                     : t('cannedResponses.actions.favorite', 'Add to favorites')}
@@ -219,7 +219,7 @@ export function CannedResponsesPage() {
                       openRecord(`/msp/tickets/canned-responses/${record.canned_response_id}`);
                     }}
                   >
-                    <Pencil className="h-4 w-4 mr-2" />
+                    <Pencil className="h-4 w-4 mr-toolbar" />
                     {t('cannedResponses.actions.edit', 'Edit')}
                   </DropdownMenuItem>
                 )}
@@ -228,7 +228,7 @@ export function CannedResponsesPage() {
                     id={`toggle-active-canned-response-menu-item-${record.canned_response_id}`}
                     onClick={(event) => { event.stopPropagation(); void toggleActive(record); }}
                   >
-                    <Power className="h-4 w-4 mr-2" />
+                    <Power className="h-4 w-4 mr-toolbar" />
                     {record.is_active
                       ? t('cannedResponses.actions.deactivate', 'Deactivate')
                       : t('cannedResponses.actions.activate', 'Activate')}
@@ -240,7 +240,7 @@ export function CannedResponsesPage() {
                     className="text-destructive"
                     onClick={(event) => { event.stopPropagation(); setPendingDelete(record); }}
                   >
-                    <Trash2 className="h-4 w-4 mr-2" />
+                    <Trash2 className="h-4 w-4 mr-toolbar" />
                     {t('cannedResponses.actions.delete', 'Delete')}
                   </DropdownMenuItem>
                 )}

@@ -86,7 +86,7 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
   if (loading && !service) {
     return (
       <Card className="w-full">
-        <CardContent className="pt-6">
+        <CardContent className="pt-card-y">
           <div className="flex justify-center items-center h-40">
             <p className="text-muted-foreground">
               {t('serviceDetail.loading', { defaultValue: 'Loading service configuration...' })}
@@ -100,7 +100,7 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
   if (error || !service) {
     return (
       <Card className="w-full">
-        <CardContent className="pt-6">
+        <CardContent className="pt-card-y">
           <div className="flex justify-center items-center h-40">
             <p className="text-red-500">
               {error || t('serviceDetail.errors.notFound', { defaultValue: 'Service not found' })}
@@ -112,7 +112,7 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       <Card className="w-full">
         <CardHeader>
           <CardTitle>
@@ -128,9 +128,9 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
             <div>
-              <h3 className="text-lg font-medium mb-2">
+              <h3 className="text-lg font-medium mb-head">
                 {t('serviceDetail.sections.unitOfMeasure', {
                   defaultValue: 'Unit of measure',
                 })}
@@ -152,10 +152,10 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
             </div>
             
             <div>
-              <h3 className="text-lg font-medium mb-2">
+              <h3 className="text-lg font-medium mb-title">
                 {t('serviceDetail.sections.baseRate', { defaultValue: 'Base rate' })}
               </h3>
-              <p className="text-sm text-muted-foreground mb-2">
+              <p className="text-sm text-muted-foreground mb-head">
                 {t('serviceDetail.baseRate.summary', {
                   rate: service.default_rate == null ? '—' : formatCurrency(
                     service.default_rate,

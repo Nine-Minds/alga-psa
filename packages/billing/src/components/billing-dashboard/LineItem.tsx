@@ -353,7 +353,7 @@ export const LineItem: React.FC<LineItemProps> = ({
       <div
         id={itemDomId}
         onClick={onToggleExpand}
-        className={`p-3 border rounded-lg mb-2 cursor-pointer hover:bg-muted flex justify-between items-center ${
+        className={`p-tile border rounded-lg mb-2 cursor-pointer hover:bg-muted flex justify-between items-center ${
           editState.isRemoved ? 'opacity-50 bg-muted' : ''
         } ${editState.is_discount ? 'border-primary/30 bg-primary/10' : ''} ${
           isSearchHighlighted ? 'search-highlight ring-2 ring-yellow-400 bg-yellow-50' : ''
@@ -407,7 +407,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             </>
           )}
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-block">
           {!editState.is_discount && (
             <span className="text-muted-foreground">{editState.quantity} × {currencySymbol}{toMajorText(editState.rate)}</span>
           )}
@@ -427,13 +427,13 @@ export const LineItem: React.FC<LineItemProps> = ({
   }
 
   return (
-    <div id={itemDomId} className={`p-4 border rounded-lg space-y-3 mb-2 ${
+    <div id={itemDomId} className={`p-tile border rounded-lg space-y-field mb-field ${
       editState.isRemoved ? 'opacity-50 bg-muted' : ''
     } ${editState.is_discount ? 'border-primary/30 bg-primary/10' : ''} ${
       isSearchHighlighted ? 'search-highlight ring-2 ring-yellow-400 bg-yellow-50' : ''
     }`}>
       <div className="flex justify-between items-center">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <h3 className="text-sm font-medium">
             {isQuantityCredit
               ? t('lineItem.expanded.credit', { defaultValue: 'Credit' })
@@ -450,7 +450,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             </span>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id='collapse-line-item-button'
             type="button"
@@ -475,14 +475,14 @@ export const LineItem: React.FC<LineItemProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-field">
         {!editState.is_discount ? (
           // Regular line item fields
           <>
             <div>
               <label
                 htmlFor={`service-select-${item.item_id ?? index}`}
-                className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+                className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
               >
                 {t('lineItem.fields.service', { defaultValue: 'Service' })}
               </label>
@@ -498,7 +498,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('lineItem.fields.quantity', { defaultValue: 'Quantity' })}
               </label>
               <NumericInput
@@ -516,7 +516,7 @@ export const LineItem: React.FC<LineItemProps> = ({
           // fixed discount-like row, but stays quantity-editable.
           <>
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('lineItem.fields.quantity', { defaultValue: 'Quantity' })}
               </label>
               <NumericInput
@@ -530,7 +530,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('lineItem.fields.creditUnit', {
                   defaultValue: 'Unit credit ({{currencySymbol}})',
                   currencySymbol,
@@ -551,7 +551,7 @@ export const LineItem: React.FC<LineItemProps> = ({
           // Discount fields
           <>
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('lineItem.fields.discountType', { defaultValue: 'Discount type' })}
               </label>
               <CustomSelect
@@ -565,7 +565,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {editState.discount_type === 'percentage'
                   ? t('lineItem.fields.percentage', { defaultValue: 'Percentage' })
                   : t('lineItem.fields.amount', {
@@ -609,7 +609,7 @@ export const LineItem: React.FC<LineItemProps> = ({
         {editState.is_discount ? (
           <>
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {isQuantityCredit
                   ? t('lineItem.fields.description', { defaultValue: 'Description' })
                   : t('lineItem.fields.discountDescription', { defaultValue: 'Discount description' })}
@@ -631,7 +631,7 @@ export const LineItem: React.FC<LineItemProps> = ({
 
             {!isQuantityCredit && invoiceItems && invoiceItems.length > 0 && (
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                   {t('lineItem.fields.applyDiscountTo', { defaultValue: 'Apply discount to' })}
                 </label>
                 <CustomSelect
@@ -660,7 +660,7 @@ export const LineItem: React.FC<LineItemProps> = ({
         ) : (
           <>
             <div className="col-span-1">
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                 {t('lineItem.fields.rate', {
                   defaultValue: 'Rate ({{currencySymbol}})',
                   currencySymbol,
@@ -679,7 +679,7 @@ export const LineItem: React.FC<LineItemProps> = ({
 
              {taxRateOptions && taxRateOptions.length > 0 && (
                <div className="col-span-1">
-                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                    {t('lineItem.fields.taxTreatment', { defaultValue: 'Tax treatment' })}
                  </label>
                  <CustomSelect
@@ -707,7 +707,7 @@ export const LineItem: React.FC<LineItemProps> = ({
 
              {locationOptions && locationOptions.length > 0 && (
               <div className="col-span-1">
-                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                   {t('lineItem.fields.location', { defaultValue: 'Location' })}
                 </label>
                 <CustomSelect
@@ -729,7 +729,7 @@ export const LineItem: React.FC<LineItemProps> = ({
 
             {billingProfileOptions && billingProfileOptions.length > 0 && (
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
                   {t('lineItem.fields.billingProfile', { defaultValue: 'Billing profile' })}
                 </label>
                 <CustomSelect
@@ -754,7 +754,7 @@ export const LineItem: React.FC<LineItemProps> = ({
 
       {!editState.is_discount && (
         <div>
-          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
             {t('lineItem.fields.description', { defaultValue: 'Description' })}
           </label>
           <Input
@@ -766,7 +766,7 @@ export const LineItem: React.FC<LineItemProps> = ({
             disabled={editState.isRemoved}
           />
           {editState.isRemoved && (
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-help text-xs text-muted-foreground">
               {t('lineItem.hints.removed', { defaultValue: 'This item will be removed when you save changes' })}
             </p>
           )}

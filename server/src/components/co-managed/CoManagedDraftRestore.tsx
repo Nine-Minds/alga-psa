@@ -59,16 +59,16 @@ export default function CoManagedDraftRestore({ resource, version, refreshKey, o
     setBusy(null);
     if (result && !result.ok) fail(draft.operationId, result.code); else void refresh();
   };
-  return <section id="co-managed-draft-restore" aria-labelledby="co-managed-draft-restore-title" className="space-y-3">
+  return <section id="co-managed-draft-restore" aria-labelledby="co-managed-draft-restore-title" className="space-y-field">
     <h3 id="co-managed-draft-restore-title" className="text-sm font-medium">{t('coManaged.conversation.drafts.title')}</h3>
     <p className="text-xs text-muted-foreground">{t('coManaged.conversation.drafts.help')}</p>
     {drafts.map(draft => {
       const id = `co-managed-draft-${draft.operationId}`, missing = missingDraftFiles(draft);
-      return <div key={draft.operationId} id={id} className="space-y-2 rounded border p-3">
+      return <div key={draft.operationId} id={id} className="space-y-2 rounded border p-tile">
         <p className="whitespace-pre-wrap text-sm">{draftPreviewText(draft)}</p>
         <p className="text-xs text-muted-foreground">{t('coManaged.conversation.audience')}: {t(`coManaged.conversation.audiences.${draft.audience}`)}</p>
-        <ul className="space-y-1">
-          {draft.files.map(file => <li key={file.attachmentId} className="flex justify-between gap-2 text-sm">
+        <ul className="space-y-fact">
+          {draft.files.map(file => <li key={file.attachmentId} className="flex justify-between gap-toolbar text-sm">
             <span className="truncate">{file.fileName}</span>
             <span className="text-xs text-muted-foreground">{draft.uploadedAttachmentIds.includes(file.attachmentId) ? t('coManaged.conversation.drafts.fileReady') : t('coManaged.conversation.drafts.fileMissing')}</span>
           </li>)}
@@ -76,7 +76,7 @@ export default function CoManagedDraftRestore({ resource, version, refreshKey, o
         {missing.length > 0 && <Input id={`${id}-files`} type="file" multiple preserveCursor={false} disabled={busy !== null} label={t('coManaged.conversation.drafts.choose')}
           onChange={event => { setPicked(value => ({ ...value, [draft.operationId]: Array.from(event.target.files ?? []) })); setErrors(value => ({ ...value, [draft.operationId]: '' })); }} />}
         {errors[draft.operationId] && <p role="alert" className="text-sm text-destructive">{t(errors[draft.operationId])}</p>}
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button id={`${id}-send`} size="sm" disabled={busy !== null} onClick={() => void send(draft)}>{t('coManaged.conversation.drafts.resume')}</Button>
           <Button id={`${id}-discard`} size="sm" variant="outline" disabled={busy !== null} onClick={() => void discard(draft)}>{t('coManaged.conversation.drafts.discard')}</Button>
         </div>

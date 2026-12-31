@@ -151,12 +151,12 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
           aria-labelledby={headingId}
           className="mt-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
         >
-          <p id={headingId} className="mb-2 text-xs text-[rgb(var(--color-text-600))]">
+          <p id={headingId} className="mb-head text-xs text-[rgb(var(--color-text-600))]">
             {t('expressionEditor.syntaxHelp.intro', {
               defaultValue: 'Expressions compute a value from workflow data. Common patterns:',
             })}
           </p>
-          <dl className="space-y-1.5">
+          <dl className="space-y-field">
             {EXPRESSION_SYNTAX_EXAMPLES.map((entry) => (
               <div key={entry.key} className="min-w-0">
                 <dt className="text-xs font-medium text-[rgb(var(--color-text-700))]">
@@ -175,10 +175,10 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
           </dl>
           {functions.length > 0 && (
             <>
-              <p className="mb-1 mt-3 text-xs font-medium text-[rgb(var(--color-text-700))]">
+              <p className="mb-label mt-block text-xs font-medium text-[rgb(var(--color-text-700))]">
                 {t('expressionEditor.syntaxHelp.functionsHeading', { defaultValue: 'Functions' })}
               </p>
-              <dl className="space-y-1.5">
+              <dl className="space-y-field">
                 {functions.map((fn) => (
                   <div key={fn.name} className="min-w-0">
                     <dt className="min-w-0 overflow-x-auto">
@@ -195,7 +195,7 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
               </dl>
             </>
           )}
-          <p id={`${idPrefix}-syntax-help-transforms`} className="mt-3 text-[11px] text-[rgb(var(--color-text-500))]">
+          <p id={`${idPrefix}-syntax-help-transforms`} className="mt-block text-[11px] text-[rgb(var(--color-text-500))]">
             {t('expressionEditor.syntaxHelp.transformsPointer', {
               defaultValue:
                 'For heavier text work, add a Transform step instead: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace and more. Search the palette for "text" or "regex".',

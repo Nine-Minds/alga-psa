@@ -6027,13 +6027,19 @@
       "empty": "Aucun client connecté.",
       "meta": "{{host}} · connecté le {{date}}",
       "disconnect": "Déconnecter",
+      "serverUrl": {
+        "label": "Adresse du serveur MCP",
+        "help": "Ajoutez cette adresse dans votre application d'IA pour la connecter.",
+        "copied": "Adresse copiée",
+        "copyFailed": "L'adresse n'a pas pu être copiée."
+      },
       "errors": {
         "load": "Échec du chargement des connexions.",
         "disconnect": "Échec de la déconnexion."
       },
       "dialog": {
         "title": "Déconnecter le client",
-        "message": "Déconnecter « {{name}} » ? Il perdra immédiatement l'accès et devra être autorisé de nouveau pour se reconnecter.",
+        "message": "Déconnecter « {{name}} » ? Son accès sera immédiatement révoqué et ses abonnements aux événements seront supprimés. Vous devrez autoriser à nouveau ce client pour le reconnecter.",
         "confirm": "Déconnecter",
         "cancel": "Annuler"
       }

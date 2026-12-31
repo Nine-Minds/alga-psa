@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Card } from '@alga-psa/ui/components/Card';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { resolvePayLink, type PayLinkFallbackReason } from '@alga-psa/billing/actions/payLinkResolver';
 
@@ -43,30 +44,32 @@ export default async function PublicInvoicePayPage({ params }: { params: Promise
   };
 
   return (
-    <main className="mx-auto max-w-lg p-6">
-      <Card className="p-6" id="pay-link-fallback">
-        <h1 className="text-xl font-semibold">
-          {t('account.billing.payLink.heading', { defaultValue: "This payment link can't be used" })}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {messages[resolution.reason]}
-        </p>
-        {resolution.portalUrl ? (
-          <p className="mt-4">
-            <a
-              id="pay-link-view-in-portal"
-              href={resolution.portalUrl}
-              className="text-sm font-medium text-primary-600 underline"
-            >
-              {t('account.billing.payLink.viewInPortal', { defaultValue: 'View invoice in the client portal' })}
-            </a>
+    <main>
+      <PublicPage width="message">
+        <Card className="p-card" id="pay-link-fallback">
+          <h1 className="text-xl font-semibold">
+            {t('account.billing.payLink.heading', { defaultValue: "This payment link can't be used" })}
+          </h1>
+          <p className="mt-title text-sm text-muted-foreground">
+            {messages[resolution.reason]}
           </p>
-        ) : (
-          <p className="mt-4 text-sm text-muted-foreground">
-            {t('account.billing.payLink.contactProvider', { defaultValue: 'Please contact your billing provider for a new link.' })}
-          </p>
-        )}
-      </Card>
+          {resolution.portalUrl ? (
+            <p className="mt-block">
+              <a
+                id="pay-link-view-in-portal"
+                href={resolution.portalUrl}
+                className="text-sm font-medium text-primary-600 underline"
+              >
+                {t('account.billing.payLink.viewInPortal', { defaultValue: 'View invoice in the client portal' })}
+              </a>
+            </p>
+          ) : (
+            <p className="mt-block text-sm text-muted-foreground">
+              {t('account.billing.payLink.contactProvider', { defaultValue: 'Please contact your billing provider for a new link.' })}
+            </p>
+          )}
+        </Card>
+      </PublicPage>
     </main>
   );
 }

@@ -437,7 +437,7 @@ export default function AssetStatusesManager() {
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <label className="block text-sm font-medium" htmlFor="asset-status-label-input">
               {t('assetStatusSettings.fields.label', { defaultValue: 'Label' })}
               <Input
@@ -455,7 +455,7 @@ export default function AssetStatusesManager() {
                 value={kind}
                 onValueChange={(value) => setKind(value as AssetStatusKind)}
                 options={kindOptions}
-                className="mt-1"
+                className="mt-label"
               />
             </div>
           </div>

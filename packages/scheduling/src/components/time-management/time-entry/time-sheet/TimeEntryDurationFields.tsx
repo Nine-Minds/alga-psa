@@ -48,8 +48,8 @@ export function TimeEntryDurationFields({
   const minutesLabel = t('common.units.minutesShort', { defaultValue: 'm' });
   const durationLabel = t('timeEntryForm.labels.duration', { defaultValue: 'Duration' });
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-toolbar">
+      <div className="flex items-center gap-toolbar">
         <NumericInput
           id={hoursId}
           maxDecimals={0}
@@ -75,7 +75,7 @@ export function TimeEntryDurationFields({
         />
       </div>
       {billable && (
-        <div className="inline-flex h-control items-center gap-3 px-1">
+        <div className="inline-flex h-control items-center gap-toolbar px-1">
           <Switch
             id={billable.id}
             checked={billable.checked}

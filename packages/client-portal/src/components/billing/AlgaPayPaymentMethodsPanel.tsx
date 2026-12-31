@@ -310,7 +310,7 @@ export default function AlgaPayPaymentMethodsPanel({
   }
 
   return (
-    <div id="portal-algapay-payment-methods" className="space-y-4">
+    <div id="portal-algapay-payment-methods" className="space-y-block">
       {statusMessage && (
         <Alert id="portal-algapay-status-alert">
           <AlertDescription>{statusMessage}</AlertDescription>
@@ -349,9 +349,9 @@ export default function AlgaPayPaymentMethodsPanel({
 
         return (
           <Card key={profile.billingProfileId} className="border-border">
-            <CardHeader className="pb-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-2 text-base">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                <CardTitle className="flex items-center gap-toolbar text-base">
                   <ShieldCheck className="h-4 w-4 text-primary" />
                   <span>
                     {t('account.billing.algapay.cardTitle', {
@@ -370,8 +370,8 @@ export default function AlgaPayPaymentMethodsPanel({
               </p>
             </CardHeader>
 
-            <CardContent className="space-y-4">
-              <dl className="grid grid-cols-1 gap-3 rounded-md border border-border bg-muted/30 p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <CardContent className="space-y-field">
+              <dl className="grid grid-cols-1 gap-field rounded-md border border-border bg-muted/30 p-tile text-sm sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <dt className="text-xs text-muted-foreground">
                     {t('account.billing.algapay.fields.savedMethod', { defaultValue: 'Saved method' })}
@@ -420,7 +420,7 @@ export default function AlgaPayPaymentMethodsPanel({
                 </div>
               </dl>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-field sm:grid-cols-3">
                 <div>
                   <CurrencyInput
                     id={`portal-algapay-cap-${profile.billingProfileId}`}
@@ -438,7 +438,7 @@ export default function AlgaPayPaymentMethodsPanel({
                       }))
                     }
                   />
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-help text-xs text-muted-foreground">
                     {t('account.billing.algapay.controls.approvalCapHelp', {
                       defaultValue: 'Invoices above this amount require explicit payer approval.',
                     })}
@@ -501,7 +501,7 @@ export default function AlgaPayPaymentMethodsPanel({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-toolbar">
                 {profile.canManage && (
                   <Button
                     id={`portal-algapay-launch-hosted-${profile.billingProfileId}`}
@@ -514,7 +514,7 @@ export default function AlgaPayPaymentMethodsPanel({
                       )
                     }
                   >
-                    <ExternalLink className="mr-2 h-4 w-4" />
+                    <ExternalLink className="mr-toolbar h-4 w-4" />
                     {profile.consentStatus === 'active'
                       ? t('account.billing.algapay.actions.manageHosted', {
                           defaultValue: 'Manage saved method on AlgaPay',
@@ -531,7 +531,7 @@ export default function AlgaPayPaymentMethodsPanel({
                   disabled={isBusy}
                   onClick={() => void handleSavePolicy(profile)}
                 >
-                  <Save className="mr-2 h-4 w-4" />
+                  <Save className="mr-toolbar h-4 w-4" />
                   {t('account.billing.algapay.actions.savePolicy', {
                     defaultValue: 'Save auto-pay settings',
                   })}
@@ -544,7 +544,7 @@ export default function AlgaPayPaymentMethodsPanel({
                     disabled={isBusy}
                     onClick={() => setRevokeTarget(profile)}
                   >
-                    <Ban className="mr-2 h-4 w-4" />
+                    <Ban className="mr-toolbar h-4 w-4" />
                     {t('account.billing.algapay.actions.revokeConsent', {
                       defaultValue: 'Revoke consent',
                     })}
@@ -605,7 +605,7 @@ export default function AlgaPayPaymentMethodsPanel({
         })}
         className="max-w-lg"
       >
-        <DialogContent className="space-y-3">
+        <DialogContent className="space-y-field">
           <p className="text-sm text-muted-foreground">
             {t('account.billing.algapay.hostedDialog.body', {
               profile: hostedSessionDialog?.profileName ?? '',
@@ -635,7 +635,7 @@ export default function AlgaPayPaymentMethodsPanel({
                 window.open(hostedSessionDialog.hostedUrl, '_blank', 'noopener,noreferrer');
               }}
             >
-              <ExternalLink className="mr-2 h-4 w-4" />
+              <ExternalLink className="mr-toolbar h-4 w-4" />
               {t('account.billing.algapay.hostedDialog.open', {
                 defaultValue: 'Open hosted page',
               })}

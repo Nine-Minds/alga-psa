@@ -139,7 +139,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="cancel-status-button"
         type="button"
@@ -178,9 +178,9 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
     >
       <DialogContent>
         <form id="status-dialog-form" onSubmit={handleSubmit}>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-label">
                 {t('statusDialog.nameLabel', 'Status name')}
               </label>
               <Input
@@ -193,7 +193,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
             </div>
             
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-label">
                 {t('statusDialog.orderLabel', 'Order number (1-100, lower numbers appear first)')}
               </label>
               <NumericInput
@@ -205,13 +205,13 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
                 value={statusOrder}
                 onChange={setStatusOrder}
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-help">
                 {t(
                   'statusDialog.orderHelp',
                   'Controls the order in which statuses appear in dropdown menus throughout the platform.',
                 )}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-fact">
                 {(() => {
                   const statusesOfType = existingStatuses.filter(s => s.status_type === selectedStatusType);
                   const usedOrders = statusesOfType
@@ -229,7 +229,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
               </p>
             </div>
             
-            <div className="space-y-3">
+            <div className="space-y-field">
               <Checkbox
                 id="status-is-closed"
                 label={t('statusDialog.markClosed', 'Mark as closed status')}
@@ -253,7 +253,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
                     onChange={(e) => setIsDefault((e.target as HTMLInputElement).checked)}
                   />
                   {isClosed && (
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-xs text-gray-500 mt-help">
                       {t('statusDialog.defaultClosedHelp', 'A closed status cannot be the default for new items.')}
                     </p>
                   )}

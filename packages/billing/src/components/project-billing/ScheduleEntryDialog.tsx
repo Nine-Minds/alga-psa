@@ -176,7 +176,7 @@ export default function ScheduleEntryDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id="billing-entry-cancel" variant="outline" onClick={onClose} disabled={saving}>
         {t('common:actions.cancel', 'Cancel')}
       </Button>
@@ -201,7 +201,7 @@ export default function ScheduleEntryDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-field">
           <div>
             <Label htmlFor="billing-entry-description">{t('billing.entry.description', 'Description')}</Label>
             <Input
@@ -212,7 +212,7 @@ export default function ScheduleEntryDialog({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <div>
               <Label htmlFor="billing-entry-type">{t('billing.entry.type', 'Type')}</Label>
               <CustomSelect
@@ -252,7 +252,7 @@ export default function ScheduleEntryDialog({
                 onChange={(amount) => setAmountText(numberToText(amount))}
               />
               {!isEdit && Number(amountText) > 0 && (
-                <div className="mt-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+                <div className="mt-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
                   <Checkbox
                     id="billing-entry-increase-total"
                     checked={increaseTotal}
@@ -262,7 +262,7 @@ export default function ScheduleEntryDialog({
                       'Increase project total by this amount',
                     )}
                   />
-                  <p className="mt-1 pl-6 text-xs text-[rgb(var(--color-text-500))]">
+                  <p className="mt-help pl-6 text-xs text-[rgb(var(--color-text-500))]">
                     {t(
                       'billing.entry.increaseTotalHint',
                       'For add-on / scope-change work. The project total increases and existing percentage allocations are recalculated against the new total.',
@@ -325,7 +325,7 @@ export default function ScheduleEntryDialog({
             </div>
           )}
 
-          <div className="rounded-md border border-[rgb(var(--color-border-200))] p-3">
+          <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
             <Checkbox
               id="billing-entry-requires-payment"
               checked={requiresPaymentBeforeWork}
@@ -335,7 +335,7 @@ export default function ScheduleEntryDialog({
                 'Payment required before continuing work',
               )}
             />
-            <p className="mt-1 pl-6 text-xs text-[rgb(var(--color-text-500))]">
+            <p className="mt-help pl-6 text-xs text-[rgb(var(--color-text-500))]">
               {t(
                 'billing.entry.requiresPaymentBeforeWorkHint',
                 'Show a warning to technicians until the linked invoice is paid. This warning does not block work.',

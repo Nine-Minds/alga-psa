@@ -13,8 +13,8 @@ export function QueueSection({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className="mb-8">
-      <div className="mb-2.5 flex items-center gap-2">
+    <section id={id} className="mb-block">
+      <div className="mb-head flex items-center gap-toolbar">
         <span className="text-xs font-semibold uppercase tracking-widest text-[rgb(var(--color-text-400))]">
           {label}
         </span>
