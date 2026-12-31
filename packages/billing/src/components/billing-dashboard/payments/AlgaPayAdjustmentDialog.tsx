@@ -2,6 +2,7 @@
 
 import { formatExactCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
@@ -168,7 +169,7 @@ function AdjustmentDialogSession({
   }
 
   return (
-    <DialogContent className="space-y-4">
+    <DialogContent className="space-y-block">
       <DialogDescription>
         {t(`${namespace}.sourceDescription`, {
           invoice: discovery.invoiceNumber ?? label('invoice'),
@@ -197,11 +198,15 @@ function AdjustmentDialogSession({
         />
       )}
       {needsDiscovery ? (
-        admissionClosed ? <p role="alert" className="text-destructive">{label('disabled')}</p> : switchFailure ? (
-          <div className="space-y-2">
-            <p role="alert" className="text-destructive">
-              {label(switchFailure === 'previewUnavailable' ? 'discoveryFailed' : switchFailure)}
-            </p>
+        admissionClosed ? (
+          <Alert variant="destructive"><AlertDescription>{label('disabled')}</AlertDescription></Alert>
+        ) : switchFailure ? (
+          <div className="space-y-head">
+            <Alert variant="destructive">
+              <AlertDescription>
+                {label(switchFailure === 'previewUnavailable' ? 'discoveryFailed' : switchFailure)}
+              </AlertDescription>
+            </Alert>
             <Button id={`retry-adjustment-allocation-discovery-${id}`} variant="outline"
               onClick={() => selectAllocation(selectedKey)}>
               {label('retryDiscovery')}
@@ -526,7 +531,7 @@ function AdjustmentAllocation({
 
   return (
     <>
-      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-toolbar text-sm sm:grid-cols-4">
         <div><dt>{label('profile')}</dt><dd>{settlement.billingProfileName}</dd></div>
         <div><dt>{label('currency')}</dt><dd>{settlement.source.currency}</dd></div>
         <div><dt>{label('paymentDate')}</dt><dd>{formatAlgaPayTimestamp(settlement.settledAt, locale) ?? '—'}</dd></div>
@@ -535,14 +540,14 @@ function AdjustmentAllocation({
         <div><dt>{label('paymentReferenceLabel')}</dt><dd>{settlement.paymentDisplayReference}</dd></div>
         <div><dt>{label('paymentStatus')}</dt><dd>{label('settled')}</dd></div>
       </dl>
-      {visibleMessage && <p role="alert" className="text-sm text-destructive">{visibleMessage}</p>}
+      {visibleMessage && <Alert variant="destructive"><AlertDescription>{visibleMessage}</AlertDescription></Alert>}
       {!admissionClosed && !showReceipt && (!recovery || recovery.phase === 'ready') && (
         <AlgaPayAdjustmentEditor id={id} settlement={settlement} locale={locale} restore={recovery?.restore}
           discovered={discovered} eligibilityRefresh={eligibilityRefresh} onQuote={onQuote}
           checkingEligibility={checkingEligibility} discoveryFailure={discoveryFailure}
           onRefreshDiscovery={onRefreshDiscovery} onAdmissionClosed={admission.close} onConfirm={confirm} />
       )}
-      <section className="space-y-3">
+      <section className="space-y-block">
         {showReceipt && <h3 tabIndex={-1} ref={phaseHeading} className="font-semibold">{label('receipt')}</h3>}
         <div role="status" aria-live="polite" aria-atomic="true">
           {receipt ? (
@@ -572,19 +577,19 @@ function AdjustmentAllocation({
           && <p role="alert">{label('receiptRefreshFailed')}</p>}
         {showReceipt && !admissionClosed && checkingEligibility && <p role="status">{label('checkingEligibility')}</p>}
         {retry && !checkingReceipt && (
-          <section aria-labelledby={retryHeading} className="space-y-2 rounded border p-3">
+          <section aria-labelledby={retryHeading} className="space-y-head rounded border p-tile">
             <h4 id={retryHeading} className="font-semibold">{label('retryRequest')}</h4>
             <div id={retryDetails}>
               <p>{t(`${namespace}.paymentReference`, { reference: settlement.paymentDisplayReference })}</p>
               <p className="font-medium">{label(`mode.${retry.payload.mode}`)}</p>
-              <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+              <dl className="grid grid-cols-2 gap-toolbar text-sm sm:grid-cols-3">
                 <div><dt>{label('gross')}</dt><dd>{money(retry.payload.gross, retry.currency)}</dd></div>
                 {retry.payload.cash > 0 && <div><dt>{label('cash')}</dt><dd>{money(retry.payload.cash, retry.currency)}</dd></div>}
                 {retry.payload.futureCredit > 0 && <div><dt>{label('futureCredit')}</dt><dd>{money(retry.payload.futureCredit, retry.currency)}</dd></div>}
               </dl>
             </div>
             {repaymentRetry && (
-              <div id={retryWarning} className="space-y-1 border-l-4 border-destructive pl-3 font-medium">
+              <div id={retryWarning} className="space-y-fact border-l-4 border-destructive pl-block font-medium">
                 <p>{label('repaymentWarning')}</p>
                 {retry.repaymentDue !== undefined && Number.isSafeInteger(retry.repaymentDue) && retry.repaymentDue >= 0 && (
                   <p>{t(`${namespace}.repaymentDue`, { due: money(retry.repaymentDue, retry.currency), currency: retry.currency })}</p>
@@ -593,7 +598,7 @@ function AdjustmentAllocation({
             )}
           </section>
         )}
-        {viewedKey && (showReceipt || savedIssue) && <div className="flex flex-wrap gap-2">
+        {viewedKey && (showReceipt || savedIssue) && <div className="flex flex-wrap gap-toolbar">
           <Button id={`refresh-adjustment-${id}`} variant="outline" disabled={actionsBusy} onClick={async () => {
             const result = await checkReceipt(viewedKey);
             setDraftLookupMissed(result === 'unavailable' || result === 'denied');

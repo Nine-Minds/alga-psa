@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { decimalTextToMinorUnits, formatExactCurrencyFromMinorUnits, minorUnitsToDecimalText } from '@alga-psa/core/formatters';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyTextInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -295,10 +296,12 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
   if (checkingEligibility || refreshState === 'checking') return <p role="status">{label('checkingEligibility')}</p>;
   if (discoveryFailure || refreshState === 'failed') {
     return (
-      <div className="space-y-2">
-        <p role="alert" className="text-destructive">
-          {discoveryFailure ? label(discoveryFailure === 'previewUnavailable' ? 'discoveryFailed' : discoveryFailure) : error}
-        </p>
+      <div className="space-y-head">
+        <Alert variant="destructive">
+          <AlertDescription>
+            {discoveryFailure ? label(discoveryFailure === 'previewUnavailable' ? 'discoveryFailed' : discoveryFailure) : error}
+          </AlertDescription>
+        </Alert>
         <Button id={`retry-adjustment-editor-discovery-${id}`} variant="outline"
           onClick={() => { setError(undefined); void refreshEligibility(); }}>
           {label('retryDiscovery')}
@@ -308,10 +311,10 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
   }
 
   return (
-    <form className="space-y-4" onSubmit={event => { event.preventDefault(); void preview(); }}>
+    <form className="space-y-block" onSubmit={event => { event.preventDefault(); void preview(); }}>
       <RadioGroup id={`adjustment-mode-${id}`} name={`adjustment-mode-${id}`} label={label('compensation')}
         options={ordinaryModes.map(option)} value={mode} onChange={value => change(() => setMode(value as Mode))} />
-      <section className="space-y-2 border-t pt-3" aria-label={label('repaymentSection')}>
+      <section className="space-y-head border-t pt-block" aria-label={label('repaymentSection')}>
         <RadioGroup id={`adjustment-repayment-${id}`} name={`adjustment-mode-${id}`} label={label('repaymentSection')}
           options={[option('repayment')]} value={mode} onChange={() => change(() => setMode('repayment'))} />
         <p className="text-sm">{label('repaymentWarning')}</p>
@@ -329,7 +332,7 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
               onChange={value => change(() => setSelection(value as typeof selection))} />
           )}
           {mode !== 'repayment' && selection === 'lines' ? (
-            <fieldset className="space-y-3">
+            <fieldset className="space-y-field">
               <legend className="font-medium">{label('originalLines')}</legend>
               {settlement.lineLimits.map((line, index) => {
                 const edit = edits[line.lineId] ?? { kind: 'none' };
@@ -337,7 +340,7 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
                 const fieldId = `adjustment-line-${id}-${index}`;
                 const update = (next: LineEdit) => change(() => setEdits(current => ({ ...current, [line.lineId]: next })));
                 return (
-                  <div key={line.lineId} className="grid gap-2 rounded border p-3 sm:grid-cols-2">
+                  <div key={line.lineId} className="grid gap-toolbar rounded border p-tile sm:grid-cols-2">
                     <div>
                       <p className="font-medium">{name}</p>
                       <p className="text-sm">{t(`${namespace}.remainingLine`, {
@@ -363,7 +366,7 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
               value={gross} onChange={amount => change(() => setGross(amount))} />
           )}
           {mode === 'split' && (
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-toolbar sm:grid-cols-2">
               <CurrencyTextInput id={`adjustment-cash-${id}`} label={label('cash')} currencyCode={currency}
                 value={cash} onChange={amount => change(() => setCash(amount))} />
               {selection === 'custom' ? (
@@ -384,12 +387,16 @@ export function AlgaPayAdjustmentEditor({ id, settlement, discovered, locale, re
           </Button>
         </>
       )}
-      {error && <p role="alert" className="text-destructive">
-          {discoveryFailure ? label(discoveryFailure === 'previewUnavailable' ? 'discoveryFailed' : discoveryFailure) : error}
-        </p>}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {discoveryFailure ? label(discoveryFailure === 'previewUnavailable' ? 'discoveryFailed' : discoveryFailure) : error}
+          </AlertDescription>
+        </Alert>
+      )}
       <div role="status" aria-live="polite">{loading && label('loadingPreview')}</div>
       {review && (
-        <section className="space-y-3 rounded border p-3">
+        <section className="space-y-block rounded border p-tile">
           <h3 tabIndex={-1} ref={heading} className="font-semibold">{label('projected')}</h3>
           <AdjustmentPreview quote={review.quote} settlement={settlement} locale={locale} />
           {mode === 'repayment' && (
@@ -426,13 +433,13 @@ function AdjustmentPreview({ quote, settlement, locale }: { quote: Quote; settle
   ] as const;
   return (
     <>
-      <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[1fr_auto] gap-x-block gap-y-fact text-sm">
         {rows.map(([key, minor]) => (
           <div key={key} className="contents"><dt>{t(`${namespace}.${key}`)}</dt><dd className="text-right tabular-nums">{money(minor)}</dd></div>
         ))}
       </dl>
       {quote.lines.length > 0 && (
-        <ul className="space-y-2 border-t pt-2 text-sm" aria-label={t(`${namespace}.quotedLines`)}>
+        <ul className="space-y-head border-t pt-head text-sm" aria-label={t(`${namespace}.quotedLines`)}>
           {quote.lines.map(line => {
             const index = settlement.lineLimits.findIndex(original => original.lineId === line.lineId);
             return (
@@ -442,7 +449,7 @@ function AdjustmentPreview({ quote, settlement, locale }: { quote: Quote; settle
                 {Number(line.quantity) > 0 && ` · ${t(`${namespace}.quotedQuantity`, {
                   quantity: new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(Number(line.quantity)),
                 })}`}
-                <ul className="pl-4">
+                <ul className="pl-tile-x">
                   <li>{t(`${namespace}.quotedRevenue`, { amount: money(line.revenue) })}</li>
                   {line.taxes.map((tax, taxIndex) => (
                     <li key={tax.taxId}>{t(`${namespace}.quotedTax`, { number: taxIndex + 1, amount: money(tax.amount) })}</li>

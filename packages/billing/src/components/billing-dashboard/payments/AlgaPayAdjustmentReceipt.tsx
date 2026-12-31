@@ -2,6 +2,7 @@
 
 import { formatExactCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import Link from 'next/link';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { readAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
 import { formatAlgaPayTimestamp } from './algaPayFormatting';
@@ -14,11 +15,11 @@ export function AlgaPayAdjustmentReceipt({ receipt, locale }: { receipt: Adjustm
   const money = (amount: number) => formatExactCurrencyFromMinorUnits(amount, receipt.currency, locale);
   const invoice = `/msp/invoices/${encodeURIComponent(receipt.source.invoiceId)}`;
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       <p>{t('payments.adjustments.paymentReference', { reference: receipt.paymentDisplayReference })}</p>
       <p className="font-semibold">{label(`mode.${receipt.mode}`)} · {money(receipt.gross)}</p>
       <p className="font-medium">{label(`outcome.${receipt.outcome}`)} · {formatAlgaPayTimestamp(receipt.createdAt, locale)}</p>
-      <dl className="space-y-2">
+      <dl className="space-y-head">
         {receipt.legs.map(leg => {
           const effectKind = leg.kind === 'cash' ? 'cash_reversal' : 'credit_issuance';
           const posted = leg.effects.find(effect => effect.kind === effectKind);
@@ -26,7 +27,7 @@ export function AlgaPayAdjustmentReceipt({ receipt, locale }: { receipt: Adjustm
           const postedFully = posted && (leg.kind !== 'cash' || receipt.mode === 'repayment' || offset);
           const state = leg.state === 'succeeded' && !postedFully ? 'unknown' : leg.state;
           return (
-            <div key={leg.legId} className="rounded border p-2">
+            <div key={leg.legId} className="rounded border p-head">
               <dt className="font-medium">{label(leg.kind)}</dt>
               <dd>{money(leg.amount)} · {label(`state.${state}`)}</dd>
               {posted && <dd>{label(leg.kind === 'cash' ? 'returned' : 'issued')} · {money(posted.amount)}</dd>}
@@ -48,7 +49,7 @@ export function AlgaPayAdjustmentReceipt({ receipt, locale }: { receipt: Adjustm
         })}
         <div><dt className="font-medium">{label('accounting')}</dt><dd>{label('accountingUnavailable')}</dd></div>
       </dl>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-block">
         <Link className="underline" href={invoice}>{label('viewInvoice')}</Link>
         <Link className="underline" href={`${invoice}#algapay-invoice-timeline-panel`}>{label('viewPaymentActivity')}</Link>
         <Link className="underline" href="/msp/billing?tab=payments">{label('viewPayments')}</Link>
@@ -60,9 +61,11 @@ export function AlgaPayAdjustmentReceipt({ receipt, locale }: { receipt: Adjustm
 export function ReceiptRefreshWarning({ receipt }: { receipt: AdjustmentReceipt }) {
   const { t } = useTranslation('msp/billing');
   return (
-    <p role="alert" className="text-sm text-destructive">
-      {t('payments.adjustments.receiptRefreshFailed')} {' '}
-      {t('payments.adjustments.lastKnownOutcome', { outcome: t(`payments.adjustments.outcome.${receipt.outcome}`) })}
-    </p>
+    <Alert variant="destructive">
+      <AlertDescription>
+        {t('payments.adjustments.receiptRefreshFailed')} {' '}
+        {t('payments.adjustments.lastKnownOutcome', { outcome: t(`payments.adjustments.outcome.${receipt.outcome}`) })}
+      </AlertDescription>
+    </Alert>
   );
 }

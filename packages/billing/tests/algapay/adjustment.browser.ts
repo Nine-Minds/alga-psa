@@ -1705,7 +1705,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       const dialog = await open(page, messages.title);
       await dialog.getByRole('radio', { name: messages.mode.repayment, exact: true }).check();
       await dialog.getByLabel(messages.gross, { exact: true }).fill('75');
-      await dialog.getByLabel(messages.reason, { exact: true }).fill('Remboursement approuvé');
+      await dialog.getByRole('textbox', { name: messages.reason, exact: true }).fill('Remboursement approuvé');
       await dialog.getByRole('button', { name: messages.preview, exact: true }).click();
       await dialog.getByRole('button', { name: messages.confirmRepayment, exact: true }).click();
       await browserExpect(dialog.getByRole('alert')).toContainText(messages.uncertain);
@@ -1730,7 +1730,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
         await browserExpect(dialog.getByRole('status').filter({ hasText: messages.recoveryUsesOriginalKey })).toBeVisible();
         await dialog.getByRole('radio', { name: messages.mode.repayment, exact: true }).check();
         await dialog.getByLabel(messages.gross, { exact: true }).fill('75');
-        await dialog.getByLabel(messages.reason, { exact: true }).fill('Remboursement approuvé');
+        await dialog.getByRole('textbox', { name: messages.reason, exact: true }).fill('Remboursement approuvé');
         await dialog.getByRole('button', { name: messages.preview, exact: true }).click();
         await dialog.getByRole('button', { name: messages.confirmRepayment, exact: true }).click();
       } else {
@@ -2956,7 +2956,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s translations', surfa
       await dialog.getByRole('radio', { name: messages.mode.repayment, exact: true }).check();
       await browserExpect(dialog.getByText(messages.repaymentWarning, { exact: true })).toBeVisible();
       await dialog.getByLabel(messages.gross, { exact: true }).fill('75');
-      await dialog.getByLabel(messages.reason, { exact: true }).fill('Approved payment correction');
+      await dialog.getByRole('textbox', { name: messages.reason, exact: true }).fill('Approved payment correction');
       const preview = dialog.getByRole('button', { name: messages.preview, exact: true });
       await preview.click();
       const confirm = dialog.getByRole('button', { name: messages.confirmRepayment, exact: true });

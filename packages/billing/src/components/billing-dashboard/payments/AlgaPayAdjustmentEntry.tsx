@@ -87,7 +87,7 @@ function AdjustmentEntry({
       {admissionClosed && legacy}
       {!admissionClosed && checkingDiscovery && <p role="status" className="text-sm">{t('payments.adjustments.checkingEligibility')}</p>}
       {!admissionClosed && (discoveryFailed || (!canOpen && wasOffered.current)) && (
-        <div className="space-y-1">
+        <div className="space-y-help">
           {discoveryFailed && !checkingDiscovery
             && <p role="alert" className="text-sm">{t('payments.adjustments.discoveryFailed')}</p>}
           <Button id={`retry-adjustment-discovery-${id}`} variant="outline" size="sm" disabled={checkingDiscovery}
@@ -118,7 +118,7 @@ function AdjustmentEntry({
         admission={admission}
       />}
       {failedKeys.size > 0 && (
-        <div className="space-y-1">
+        <div className="space-y-help">
           {retryingReceipts
             ? <p role="status" className="text-sm">{t('payments.adjustments.checkingSubmission')}</p>
             : <p role="alert" className="text-sm">{t('payments.adjustments.savedReceiptsFailed')}</p>}
@@ -174,7 +174,7 @@ function SavedReceiptButton({ receipt, submissionKey, failed, store, locale }: {
       </Button>
       <Dialog id={`recovered-adjustment-${id}`} isOpen={open} onClose={() => setOpen(false)}
         title={label('receipt')} forceModal>
-        <DialogContent className="space-y-3">
+        <DialogContent className="space-y-field">
           <div role="status" aria-atomic="true">
             {!opening && <AlgaPayAdjustmentReceipt receipt={receipt} locale={locale} />}
             {refreshing && <p>{label('checkingSubmission')}</p>}
