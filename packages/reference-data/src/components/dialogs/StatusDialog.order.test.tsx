@@ -10,7 +10,8 @@ vi.mock('@alga-psa/reference-data/actions', () => ({
   isStatusActionError: () => false,
   statusActionErrorMessage: () => '',
 }));
-const t = (_key: string, fallback?: string) => fallback ?? _key;
+const t = (key: string, fallback?: string | { defaultValue?: string }) =>
+  typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key;
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useOptionalI18n: () => undefined,
   useTranslation: () => ({ t }),
@@ -49,6 +50,7 @@ it('an emptied order stays empty and the form asks for it', () => {
   expect(order().value).toBe('');
   expect((document.getElementById('status-dialog-form') as HTMLFormElement).checkValidity()).toBe(false);
   fireEvent.click(document.getElementById('save-status-button')!);
+  expect(document.querySelector('[data-field-link]')?.textContent).toContain('Order number');
   expect(updateStatus).not.toHaveBeenCalled();
 });
 

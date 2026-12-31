@@ -12,6 +12,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import {
   SettingsFact,
@@ -505,7 +506,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
 
   const handleCreateConnection = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selectedProvider) return;
+    if (!selectedProvider || submittingSetup) return;
     setSubmittingSetup(true);
     setError(null);
     setActionNotice(null);
@@ -600,7 +601,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
 
   const handleAddSource = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!addSourceConnection) return;
+    if (!addSourceConnection || submittingSource) return;
     const provider = providersByKey.get(addSourceConnection.providerKey);
     const stream = provider?.streams.find((s) => s.streamKey === newSourceStreamKey);
     if (!stream) return;
@@ -1658,11 +1659,6 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             mode="create"
             cancelId="marketplace-setup-cancel-button"
             saveId="marketplace-setup-submit-button"
-            saveLabel={submittingSetup
-                ? t('common:actions.saving')
-                : t('integrations.marketplace.setupDialog.create', {
-                  defaultValue: 'Create connection',
-                })}
             onCancel={() => setSetupOpen(false)}
             isSaving={submittingSetup}
           />
@@ -1671,24 +1667,19 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         <DialogContent>
           <Form id="marketplace-setup-form" onSubmit={handleCreateConnection}>
             <FormField label={t('integrations.marketplace.setupDialog.provider', { defaultValue: 'Provider' })} required error={selectedProvider ? null : t('common:form.missing.selectOption')}>
-              <select
+              <CustomSelect
                 id="marketplace-provider-select"
                 value={selectedProviderKey}
-                onChange={(e) => {
-                  const key = e.target.value;
+                onValueChange={(key) => {
                   setSelectedProviderKey(key);
                   setSecretRefs({});
-                  const p = providersByKey.get(key);
-                  setInitialStreamKey(p?.streams[0]?.streamKey ?? '');
+                  setInitialStreamKey(providersByKey.get(key)?.streams[0]?.streamKey ?? '');
                 }}
-                className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
-              >
-                {providers.map((p) => (
-                  <option key={p.providerKey} value={p.providerKey}>
-                    {p.displayName} ({p.readerKinds.map((kind) => readerKindLabel(t, kind)).join(', ')})
-                  </option>
-                ))}
-              </select>
+                options={providers.map((provider) => ({
+                  value: provider.providerKey,
+                  label: `${provider.displayName} (${provider.readerKinds.map((kind) => readerKindLabel(t, kind)).join(', ')})`,
+                }))}
+              />
             </FormField>
 
             <FormField label={t('integrations.marketplace.setupDialog.connectionName', {
@@ -1712,23 +1703,23 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   })}
                 </p>
                 {selectedProvider.credentialRequirements.map((req) => (
-                  <div key={req.key} className="space-y-label">
-                    <FormField label={req.required
-                        ? `${req.label} *`
-                        : t('integrations.marketplace.setupDialog.optionalField', {
-                          defaultValue: '{{label}} (optional)',
-                          label: req.label,
-                        })} required={req.required} help={req.description}>
-                      <Input
+                  <FormField
+                    key={req.key}
+                    label={req.required ? req.label : t('integrations.marketplace.setupDialog.optionalField', {
+                      defaultValue: '{{label}} (optional)',
+                      label: req.label,
+                    })}
+                    required={req.required}
+                    help={req.description}
+                    error={req.required && !secretRefs[req.key]?.trim() ? t('common:form.missing.enterValue') : null}
+                  >
+                    <Input
                       id={`marketplace-secret-ref-${req.key}`}
                       value={secretRefs[req.key] ?? ''}
-                      onChange={(e) =>
-                        setSecretRefs((prev) => ({ ...prev, [req.key]: e.target.value }))
-                      }
+                      onChange={(e) => setSecretRefs((prev) => ({ ...prev, [req.key]: e.target.value }))}
                       placeholder={`secret-ref:${req.key}`}
                     />
-                    </FormField>
-                  </div>
+                  </FormField>
                 ))}
               </div>
             )}
@@ -1741,18 +1732,15 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   })}
                 </p>
                 <FormField label={t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}>
-                  <select
+                  <CustomSelect
                     id="marketplace-initial-stream-select"
                     value={initialStreamKey}
-                    onChange={(e) => setInitialStreamKey(e.target.value)}
-                    className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
-                  >
-                    {selectedProvider.streams.map((s) => (
-                      <option key={s.streamKey} value={s.streamKey}>
-                        {s.displayName} ({readerKindLabel(t, s.readerKind)})
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={setInitialStreamKey}
+                    options={selectedProvider.streams.map((stream) => ({
+                      value: stream.streamKey,
+                      label: `${stream.displayName} (${readerKindLabel(t, stream.readerKind)})`,
+                    }))}
+                  />
                 </FormField>
                 <FormRow>
                   <FormField label={t('integrations.marketplace.sourceFields.accountScope', {
@@ -1815,22 +1803,15 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         <DialogContent>
           <Form id="marketplace-add-source-form" onSubmit={handleAddSource}>
             <FormField label={t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })} required error={String((newSourceStreamKey) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
-              <select
+              <CustomSelect
                 id="marketplace-source-stream-select"
                 value={newSourceStreamKey}
-                onChange={(e) => setNewSourceStreamKey(e.target.value)}
-                className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
-              >
-                {(
-                  (addSourceConnection
-                    ? providersByKey.get(addSourceConnection.providerKey)?.streams
-                    : []) ?? []
-                ).map((s) => (
-                  <option key={s.streamKey} value={s.streamKey}>
-                    {s.displayName} ({readerKindLabel(t, s.readerKind)})
-                  </option>
-                ))}
-              </select>
+                onValueChange={setNewSourceStreamKey}
+                options={(addSourceConnection ? providersByKey.get(addSourceConnection.providerKey)?.streams ?? [] : []).map((stream) => ({
+                  value: stream.streamKey,
+                  label: `${stream.displayName} (${readerKindLabel(t, stream.readerKind)})`,
+                }))}
+              />
             </FormField>
             <FormField label={t('integrations.marketplace.sourceFields.accountScope', {
                   defaultValue: 'Account scope',

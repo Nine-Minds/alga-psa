@@ -347,7 +347,7 @@ describe('AccountingMappingModuleView metadata handling on save', () => {
 
     const editItem = await screen.findByRole('menuitem', { name: /^Edit$/i });
     fireEvent.click(editItem);
-    return screen.findByRole('button', { name: /Save mapping/i });
+    return screen.findByRole('button', { name: /Save changes/i });
   }
 
   it('clears metadata when the JSON editor is emptied', async () => {

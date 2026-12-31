@@ -75,11 +75,11 @@ describe('AccountingMappingDialog metadata fields', () => {
 
   it('seeds the field from stored metadata and saves it alongside the other metadata keys', async () => {
     const { onSubmit } = renderDialog([itemField]);
-    const input = screen.getByLabelText('Desktop item name') as HTMLInputElement;
+    const input = screen.getByRole('textbox', { name: 'Desktop item name' }) as HTMLInputElement;
     expect(input.value).toBe('Old Item');
 
     fireEvent.change(input, { target: { value: '  Managed Backup  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
       algaEntityId: 'svc-1',
@@ -91,17 +91,18 @@ describe('AccountingMappingDialog metadata fields', () => {
 
   it('blocks saving while a required field is empty', async () => {
     const { onSubmit } = renderDialog([itemField]);
-    fireEvent.change(screen.getByLabelText('Desktop item name'), { target: { value: '   ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Desktop item name' }), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Please enter desktop item name.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desktop item name' })).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('drops an optional field key when it is cleared', async () => {
     const { onSubmit } = renderDialog([{ key: 'qbdItem', label: 'Desktop item name' }]);
-    fireEvent.change(screen.getByLabelText('Desktop item name'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Desktop item name' }), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       metadata: { qbdCreateInBatch: 'batch-1' }

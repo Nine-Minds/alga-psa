@@ -90,6 +90,7 @@ export default function AllowedDownloadHostsCard() {
   };
 
   const submitAdd = async () => {
+    if (busy) return;
     setBusy(true);
     setAddError(null);
     try {
@@ -257,14 +258,13 @@ export default function AllowedDownloadHostsCard() {
             mode="create"
             cancelId="download-host-add-cancel"
             saveId="download-host-add-submit"
-            saveLabel={t('mcpServer.downloadHosts.add', { defaultValue: 'Add host' })}
             onCancel={closeAdd}
             isSaving={busy}
           />
         }
       >
         <DialogContent>
-          <Form id="allowed-download-hosts-card-form" onSubmit={() => void (submitAdd)()}>
+          <Form id="allowed-download-hosts-card-form" onSubmit={submitAdd} error={addError}>
           <div className="space-y-field">
             <FormField label={t('mcpServer.downloadHosts.fields.host', { defaultValue: 'Host' })} required error={!hostInput.trim() ? t('common:form.missing.enterValue') : null} help={t('mcpServer.downloadHosts.fields.hostHelp', {
                   defaultValue: 'A hostname, or *.example.com to allow every subdomain.',
@@ -279,11 +279,6 @@ export default function AllowedDownloadHostsCard() {
             <FormField label={t('mcpServer.downloadHosts.fields.note', { defaultValue: 'Note (optional)' })}>
               <Input id="download-host-note" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
             </FormField>
-            {addError && (
-              <p id="download-host-add-error" className="text-sm text-[rgb(var(--badge-error-text))]">
-                {addError}
-              </p>
-            )}
           </div>
           </Form>
         </DialogContent>

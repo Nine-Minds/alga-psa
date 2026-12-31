@@ -185,46 +185,25 @@ export function AccountingMappingDialog({
 
   const hasExternalOptions = externalOptions.length > 0;
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const metadata = useMemo(() => {
+    if (!module.metadata?.enableJsonEditor || !metadataInput.trim()) return { value: null };
+    try {
+      return { value: JSON.parse(metadataInput) as Record<string, unknown> };
+    } catch {
+      return { value: null, error: t('integrations.accounting.dialog.errors.invalidJson', { defaultValue: 'Invalid JSON format for metadata.' }) };
+    }
+  }, [module.metadata?.enableJsonEditor, metadataInput, t]);
+
+  const trimmedExternalId = selectedExternalId.trim();
+  const externalError = trimmedExternalId ? null : hasExternalOptions
+    ? t('integrations.accounting.dialog.errors.selectExternal', { defaultValue: 'Please select {{field}}.', field: fieldInSentence(module.labels.dialog.externalField) })
+    : t('integrations.accounting.dialog.errors.enterExternal', { defaultValue: 'Please enter {{field}}.', field: fieldInSentence(module.labels.dialog.externalField) });
+
+  const handleSubmit = async () => {
+    if (isSaving) return;
     setIsSaving(true);
     setError(null);
-
-    let parsedMetadata: Record<string, unknown> | null = null;
-    if (module.metadata?.enableJsonEditor && metadataInput.trim()) {
-      try {
-        parsedMetadata = JSON.parse(metadataInput);
-      } catch (parseError) {
-        setError(t('integrations.accounting.dialog.errors.invalidJson', { defaultValue: 'Invalid JSON format for metadata.' }));
-        setIsSaving(false);
-        return;
-      }
-    }
-
-    // Validate Alga entity selection
-    if (!selectedAlgaId) {
-      setError(t('integrations.accounting.dialog.errors.selectAlga', { defaultValue: 'Please select {{field}}.', field: fieldInSentence(module.labels.dialog.algaField) }));
-      setIsSaving(false);
-      return;
-    }
-
-    const trimmedExternalId = selectedExternalId.trim();
-    if (!trimmedExternalId) {
-      setError(
-        hasExternalOptions
-          ? t('integrations.accounting.dialog.errors.selectExternal', { defaultValue: 'Please select {{field}}.', field: fieldInSentence(module.labels.dialog.externalField) })
-          : t('integrations.accounting.dialog.errors.enterExternal', { defaultValue: 'Please enter {{field}}.', field: fieldInSentence(module.labels.dialog.externalField) })
-      );
-      setIsSaving(false);
-      return;
-    }
-
-    const missingField = metadataFields.find((field) => field.required && !(fieldValues[field.key] ?? '').trim());
-    if (missingField) {
-      setError(t('integrations.accounting.dialog.errors.enterExternal', { defaultValue: 'Please enter {{field}}.', field: fieldInSentence(missingField.label) }));
-      setIsSaving(false);
-      return;
-    }
+    let parsedMetadata = metadata.value;
     if (metadataFields.length > 0) {
       // Fields own only their keys; everything else the mapping carries (set by
       // exports or other modules) is kept.
@@ -257,25 +236,9 @@ export function AccountingMappingDialog({
     }
   };
 
-  const renderExternalFieldHelpText = () => {
-    // Show module-specific help text if available
-    if (module.labels.dialog.helpText) {
-      return (
-        <p className="text-xs text-muted-foreground">
-          {module.labels.dialog.helpText}
-        </p>
-      );
-    }
-    // Fallback for manual entry when no catalog data
-    if (!hasExternalOptions) {
-      return (
-        <p className="text-xs text-muted-foreground">
-          {t('integrations.accounting.dialog.manualEntryHelp', { defaultValue: 'Enter the identifier exactly as it appears in your accounting system.' })}
-        </p>
-      );
-    }
-    return null;
-  };
+  const externalHelp = module.labels.dialog.helpText || (!hasExternalOptions
+    ? t('integrations.accounting.dialog.manualEntryHelp', { defaultValue: 'Enter the identifier exactly as it appears in your accounting system.' })
+    : undefined);
 
   const formId = `${dialogId}-form`;
 
@@ -283,12 +246,9 @@ export function AccountingMappingDialog({
     <FormActions
       id="accounting-mapping-dialog"
       form={formId}
-      mode="create"
+      mode={isEditing ? 'edit' : 'create'}
       cancelId={cancelButtonId}
       saveId={saveButtonId}
-      saveLabel={isSaving
-          ? t('common:actions.saving')
-          : t('integrations.accounting.dialog.saveMapping', { defaultValue: 'Save mapping' })}
       onCancel={onClose}
       isSaving={isSaving}
     />
@@ -296,9 +256,12 @@ export function AccountingMappingDialog({
 
   return (
     <Dialog id={dialogId} isOpen={isOpen} onClose={onClose} title={dialogTitle} footer={footer}>
-      <DialogContent className="sm:max-w-[520px]">
-        <Form id={formId} onSubmit={handleSubmit}>
-          <FormField label={module.labels.dialog.algaField}>
+      <DialogContent>
+        <Form id={formId} onSubmit={handleSubmit} error={error}>
+          <FormField label={module.labels.dialog.algaField} required
+            error={selectedAlgaId ? null : t('integrations.accounting.dialog.errors.selectAlga', {
+              defaultValue: 'Please select {{field}}.', field: fieldInSentence(module.labels.dialog.algaField),
+            })}>
             {AlgaPicker ? (
               <AlgaPicker
                 id={`${module.id}-alga-select`}
@@ -314,8 +277,6 @@ export function AccountingMappingDialog({
                 value={selectedAlgaId}
                 onChange={(value: string) => setSelectedAlgaId(value || '')}
                 placeholder={algaPlaceholder}
-                required
-                className="w-full"
                 dropdownMode="overlay"
               />
             )}
@@ -334,12 +295,11 @@ export function AccountingMappingDialog({
                   setSelectedExternalId('');
                 }}
                 placeholder={t('integrations.accounting.dialog.selectPlaceholder', { defaultValue: 'Select {{field}}...', field: targetConfig.label })}
-                className="w-full"
               />
             </FormField>
           ) : null}
 
-          <FormField label={module.labels.dialog.externalField}>
+          <FormField label={module.labels.dialog.externalField} required error={externalError} help={externalHelp}>
             {hasExternalOptions || targetConfig ? (
               // With a multi-catalog target config the picker is catalog-backed
               // only — no free-text fallback, so an arbitrary string, display
@@ -353,8 +313,6 @@ export function AccountingMappingDialog({
                   if (value) setStaleTarget(false);
                 }}
                 placeholder={t('integrations.accounting.dialog.selectPlaceholder', { defaultValue: 'Select {{field}}...', field: module.labels.dialog.externalField })}
-                required
-                className="w-full"
                 dropdownMode="overlay"
               />
             ) : (
@@ -363,8 +321,6 @@ export function AccountingMappingDialog({
                 value={selectedExternalId}
                 onChange={(event) => setSelectedExternalId(event.target.value)}
                 placeholder={t('integrations.accounting.dialog.enterPlaceholder', { defaultValue: 'Enter {{field}}...', field: module.labels.dialog.externalField })}
-                className="w-full"
-                required
               />
             )}
             {targetConfig && !hasExternalOptions ? (
@@ -382,24 +338,22 @@ export function AccountingMappingDialog({
                 {targetConfig.invalidNotice}
               </p>
             ) : null}
-            {renderExternalFieldHelpText()}
           </FormField>
 
           {metadataFields.map((field) => (
-            <div key={field.key} className="space-y-label">
-              <FormField label={field.label} required={field.required}>
-                <Input
+            <FormField key={field.key} label={field.label} required={field.required} help={field.helpText}
+              error={field.required && !fieldValues[field.key]?.trim()
+                ? t('integrations.accounting.dialog.errors.enterExternal', {
+                    defaultValue: 'Please enter {{field}}.', field: fieldInSentence(field.label),
+                  })
+                : null}>
+              <Input
                 id={`${module.id}-field-${field.key}`}
                 value={fieldValues[field.key] ?? ''}
                 onChange={(event) => setFieldValues((previous) => ({ ...previous, [field.key]: event.target.value }))}
                 placeholder={field.placeholder}
-                className="w-full"
               />
-              </FormField>
-              {field.helpText ? (
-                <p className="text-xs text-muted-foreground">{field.helpText}</p>
-              ) : null}
-            </div>
+            </FormField>
           ))}
 
           {context.realmId || context.realmDisplayValue ? (
@@ -415,7 +369,7 @@ export function AccountingMappingDialog({
           ) : null}
 
           {module.metadata?.enableJsonEditor ? (
-            <FormField label={t('integrations.accounting.dialog.metadataLabel', { defaultValue: 'Metadata (JSON)' })}>
+            <FormField label={t('integrations.accounting.dialog.metadataLabel', { defaultValue: 'Metadata (JSON)' })} error={metadata.error}>
               <TextArea
                 id={`${module.id}-metadata`}
                 value={metadataInput}
@@ -426,7 +380,6 @@ export function AccountingMappingDialog({
             </FormField>
           ) : null}
 
-          {error ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p> : null}
         </Form>
       </DialogContent>
     </Dialog>

@@ -59,6 +59,7 @@ export function EmailSenderAddressesCard({
   const { t: translate } = useTranslation('msp/admin');
   const t: Translate = (key, fallback) => translate(key, { defaultValue: fallback });
   const { senders, loadError, reload } = useContext(SenderStateContext);
+  const [emailInvalid, setEmailInvalid] = useState(false);
   const [emailAddress, setEmailAddress] = useState('');
   const [localPart, setLocalPart] = useState('');
   const [domain, setDomain] = useState(verifiedDomains[0] ?? '');
@@ -73,6 +74,7 @@ export function EmailSenderAddressesCard({
   const [dialogError, setDialogError] = useState<string | null>(null);
 
   const addSender = async () => {
+    if (busy) return false;
     setBusy(true);
     setDialogError(null);
     try {
@@ -186,12 +188,11 @@ export function EmailSenderAddressesCard({
               mode="create"
               cancelId="email-sender-add-cancel"
               saveId="email-sender-add"
-              saveLabel={t('email.senderIdentities.actions.add', 'Add sender')}
               onCancel={() => setAddOpen(false)}
               isSaving={busy}
               />}>
       <DialogContent>
-        <Form id="email-sender-routing-cards-form" onSubmit={() => { void addSender().then(success => { if (success) setAddOpen(false); }); }}>
+        <Form id="email-sender-routing-cards-form" error={dialogError} onSubmit={() => { void addSender().then(success => { if (success) setAddOpen(false); }); }}>
       <DialogDescription>{t('email.senderIdentities.addresses.description', 'Create named addresses to use across your outbound email.')}</DialogDescription>
       <div className="grid gap-field rounded-md border border-border p-tile md:grid-cols-2">
         {transport === 'resend' ? <>
@@ -202,8 +203,11 @@ export function EmailSenderAddressesCard({
             <CustomSelect id="email-sender-domain" value={domain} onValueChange={setDomain} options={verifiedDomains.map(item => ({ value: item, label: item }))} />
           </FormField>
         </> : <>
-          <FormField label={t('email.senderIdentities.fields.address', 'Email address')} required error={emailAddress.trim() ? null : t('common:form.missing.enterValue', 'Enter a value.')}>
-            <Input id="email-sender-address" type="email" value={emailAddress} onChange={(event) => setEmailAddress(event.target.value)} placeholder="support@example.com" />
+          <FormField label={t('email.senderIdentities.fields.address', 'Email address')} required error={!emailAddress.trim() ? t('common:form.missing.enterValue', 'Enter a value.') : emailInvalid ? t('common:messages.invalidEmail', 'Invalid email address') : null}>
+            <Input id="email-sender-address" type="email" value={emailAddress} onChange={(event) => {
+              setEmailAddress(event.target.value);
+              setEmailInvalid(event.target.validity.typeMismatch);
+            }} placeholder="support@example.com" />
           </FormField>
           {transport === 'microsoft' && <FormField label={t('email.senderIdentities.fields.sendThrough', 'Send through')} required error={microsoftProviderId ? null : t('common:form.missing.selectOption', 'Select an option.')}>
                                           <CustomSelect id="email-sender-mailbox" value={microsoftProviderId} onValueChange={setMicrosoftProviderId} options={microsoftMailboxes.map(item => ({ value: item.providerId, label: item.mailbox }))} />
@@ -214,7 +218,6 @@ export function EmailSenderAddressesCard({
         </FormField>
         {transport === 'smtp' && <p className="text-xs text-muted-foreground md:col-span-2">{t('email.senderIdentities.smtpHelp', 'Your SMTP relay must allow this address.')}</p>}
         {transport === 'microsoft' && <p className="text-xs text-muted-foreground md:col-span-2">{t('email.senderIdentities.microsoftHelp', 'The connected mailbox needs Exchange Send As permission for this address.')}</p>}
-        {dialogError && <p role="alert" className="text-sm text-destructive md:col-span-2">{dialogError}</p>}
       </div>
         </Form>
       </DialogContent>

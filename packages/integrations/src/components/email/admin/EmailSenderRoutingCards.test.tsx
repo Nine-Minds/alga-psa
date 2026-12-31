@@ -43,14 +43,14 @@ describe('outbound email sender cards', () => {
     actionMocks.list.mockResolvedValue({ senders: [], routes: [] });
     const { rerender } = renderCards(<EmailSenderAddressesCard transport="resend" verifiedDomains={['example.test']} />, null);
     fireEvent.click(screen.getAllByText('Add sender')[0]);
-    expect(screen.getByLabelText('Address name')).toBeInTheDocument();
-    expect(screen.getByLabelText('Verified domain')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Address name' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Verified domain' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Cancel'));
     rerender(<EmailSenderCardsProvider><EmailSenderAddressesCard transport="smtp" /></EmailSenderCardsProvider>);
     await waitFor(() => expect(screen.getByText('Sender addresses')).toBeInTheDocument());
     fireEvent.click(screen.getAllByText('Add sender')[0]);
-    expect(screen.getByLabelText('Email address')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Email address' })).toBeInTheDocument();
     expect(screen.getByText('Your SMTP relay must allow this address.')).toBeInTheDocument();
   });
 
@@ -59,10 +59,10 @@ describe('outbound email sender cards', () => {
     actionMocks.create.mockRejectedValue(Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' }));
     const { container } = renderCards(<EmailSenderAddressesCard transport="smtp" />, null);
     fireEvent.click(container.querySelector('#email-sender-add-open')!);
-    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'duplicate@example.test' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: 'duplicate@example.test' } });
     const addDialog = container.querySelector<HTMLElement>('#email-sender-add-dialog');
     expect(addDialog).toBeInTheDocument();
-    fireEvent.click(within(addDialog!).getByRole('button', { name: 'Add sender' }));
+    fireEvent.click(within(addDialog!).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(within(addDialog!).getByRole('alert')).toHaveTextContent('This sender address already exists.'));
     expect(addDialog).toContainElement(within(addDialog!).getByRole('alert'));
 
@@ -109,7 +109,7 @@ describe('outbound email sender cards', () => {
     const { container } = renderCards(<EmailSenderAddressesCard transport="smtp" />, <EmailSenderRoutingCard />);
     await waitFor(() => expect(actionMocks.list).toHaveBeenCalled());
     fireEvent.click(container.querySelector('#email-sender-add-open')!);
-    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: sender.email_address } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: sender.email_address } });
     fireEvent.click(container.querySelector('#email-sender-add')!);
     await waitFor(() => expect(screen.getAllByRole('option', { name: sender.email_address }).length).toBeGreaterThan(0));
   });

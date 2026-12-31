@@ -17,7 +17,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
   const t = (key: string, options: Record<string, unknown> = {}) => {
-    const template = String(options.defaultValue ?? key);
+    const template = typeof options === 'string' ? options : String(options.defaultValue ?? key);
     return `⟦${template.replace(/\{\{(\w+)\}\}/g, (_m, name) => String(options[name] ?? ''))}⟧`;
   };
   const { formatCalendarDateValue, formatDateValue } = await import('@alga-psa/ui/lib/i18n/formatDateValue');
@@ -458,7 +458,7 @@ describe('marketplace screens show no hard-coded English', () => {
               streams: [
                 { streamKey: 'stream', displayName: DATA.stream, readerKind: 'consumption', feedMode: 'delta' },
               ],
-              credentialRequirements: [{ key: 'secret', label: DATA.subject, required: false }],
+              credentialRequirements: [{ key: 'secret', label: DATA.subject, required: true }],
             },
           ],
           connections: [
@@ -510,7 +510,9 @@ describe('marketplace screens show no hard-coded English', () => {
     expectOnlyTranslatedText();
 
     fireEvent.click(screen.getByRole('button', { name: /Add connection/ }));
-    await screen.findByText('⟦Create connection⟧');
+    const save = await screen.findByRole('button', { name: '⟦Save⟧' });
+    fireEvent.click(save);
+    expect(document.querySelectorAll('[data-field-link]')).toHaveLength(2);
     expectOnlyTranslatedText();
     fireEvent.click(screen.getByRole('button', { name: '⟦Cancel⟧' }));
 

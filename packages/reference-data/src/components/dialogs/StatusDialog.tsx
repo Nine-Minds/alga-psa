@@ -61,34 +61,27 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
       setIsClosed(false);
       setIsDefault(false);
     }
-  }, [editingStatus, existingStatuses, selectedStatusType]);
+  }, [editingStatus, existingStatuses, selectedStatusType, open]);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    
-    if (!statusName.trim()) {
-      toast.error(t('statusDialog.nameRequired', 'Status name is required'));
-      return;
-    }
-
-    // Check if order number is already taken
-    const existingWithOrder = existingStatuses.find(s => 
-      s.status_type === selectedStatusType && 
-      s.order_number === statusOrder &&
-      s.status_id !== editingStatus?.status_id
-    );
-    
-    if (existingWithOrder) {
-      toast.error(
-        t(
+  const [saving, setSaving] = useState(false);
+  const existingWithOrder = existingStatuses.find(s =>
+    s.status_type === selectedStatusType &&
+    s.order_number === statusOrder &&
+    s.status_id !== editingStatus?.status_id
+  );
+  const orderError = statusOrder === undefined
+    ? t('form.missing.enterDisplayOrder')
+    : existingWithOrder
+      ? t(
           'statusDialog.orderTaken',
           'Order number {{order}} is already taken by "{{name}}". Please choose a different order number.',
           { order: statusOrder, name: existingWithOrder.name },
-        ),
-      );
-      return;
-    }
+        )
+      : null;
 
+  const handleSubmit = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
       if (editingStatus) {
         const updatedStatus = await updateStatus(editingStatus.status_id, {
@@ -137,6 +130,8 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
             : t('statusDialog.createFailed', 'Failed to create status'),
         );
       }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -147,6 +142,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
       mode={editingStatus ? 'edit' : 'create'}
       cancelId="cancel-status-button"
       saveId="save-status-button"
+      isSaving={saving}
       onCancel={() => {
           onOpenChange(false);
           setStatusName('');
@@ -168,7 +164,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
       <DialogContent>
         <Form id="status-dialog-form" onSubmit={handleSubmit}>
           <div className="space-y-field">
-            <FormField label={t('statusDialog.nameLabel', 'Status name')} required error={String((statusName) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+            <FormField label={t('statusDialog.nameLabel', 'Status name')} required error={statusName.trim() ? null : t('statusDialog.nameRequired', 'Status name is required')}>
               <Input
                 id="status-name"
                 value={statusName}
@@ -190,7 +186,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
                     });
                   }
                   return t('statusDialog.noUsedOrders', 'No order numbers used yet');
-                })()} error={String((statusOrder) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                })()} error={orderError}>
               <NumericInput
                 id="status-order"
                 maxDecimals={0}
