@@ -17,6 +17,7 @@ import {
   readConfiguredDefaultTaxRateId,
 } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/productAccessGuard';
+import { PRICING_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import {
   actionError,
   permissionError,
@@ -163,7 +164,7 @@ export const getTaxRatePermissions = withAuth(async (user, { tenant }): Promise<
 export const getTaxRates = withAuth(async (user, { tenant }): Promise<ITaxRate[] | TaxRateActionError> => {
   try {
     await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'billing_actions');
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, PRICING_BILLING_AREA)) {
       return permissionError('Permission denied: Cannot read tax rates', 'msp/billing-settings:errors.permissions.readTaxRates');
     }
 

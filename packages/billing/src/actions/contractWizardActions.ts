@@ -13,6 +13,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth/withAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -726,8 +727,8 @@ export const createContractTemplateFromWizard = withAuth(async (
   const isBypass = process.env.E2E_AUTH_BYPASS === 'true';
 
   if (!isBypass) {
-    const canCreateBilling = await hasPermission(user, 'billing', 'create');
-    const canUpdateBilling = await hasPermission(user, 'billing', 'update');
+    const canCreateBilling = await hasPermission(user, 'billing', 'create', undefined, CONTRACTS_BILLING_AREA);
+    const canUpdateBilling = await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA);
     if (!canCreateBilling || !canUpdateBilling) {
       return permissionError('Permission denied: Cannot create billing templates', 'msp/contracts:errors.wizard.permissions.createTemplates');
     }
@@ -2064,7 +2065,7 @@ async function runClientContractWizardSave(
       const templateAmounts = await resolveTemplateAmounts(trx, tenant, templateId, contractCurrency);
 
       const saveTemplateAmounts = submission.save_template_amounts === true && templateAmounts.source !== 'base';
-      if (saveTemplateAmounts && !(await hasPermission(user, 'billing', 'update', trx))) {
+      if (saveTemplateAmounts && !(await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA))) {
         throw new Error('Permission denied: Cannot save amounts to the contract template');
       }
 
@@ -3033,7 +3034,7 @@ export const listContractTemplatesForWizard = withAuth(async (
   user,
   { tenant }
 ): Promise<TemplateOption[] | ContractWizardActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
     return permissionError('Permission denied: Cannot list contract templates', 'msp/contracts:errors.wizard.permissions.listTemplates');
   }
   const { knex } = await createTenantKnex();
@@ -3168,7 +3169,7 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
   clientId?: string,
   billingProfileId?: string | null
 ): Promise<ClientTemplateLinesView | ContractWizardActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
     return permissionError('Permission denied: Cannot view contract template snapshot', 'msp/contracts:errors.wizard.permissions.viewSnapshot');
   }
   const { knex } = await createTenantKnex();
@@ -3208,7 +3209,7 @@ export const getContractTemplateLinesForClientWizard = withAuth(async (
     client_billing_cycle: clientBillingCycle,
     template_currency: amounts.template_currency,
     amount_source: amounts.source,
-    can_save_template_amounts: await hasPermission(user, 'billing', 'update'),
+    can_save_template_amounts: await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA),
     lines,
   };
 });
@@ -3332,8 +3333,8 @@ export const getDraftContractForResume = withAuth(async (
   const isBypass = process.env.E2E_AUTH_BYPASS === 'true';
 
   if (!isBypass) {
-    const canCreateBilling = await hasPermission(user, 'billing', 'create');
-    const canUpdateBilling = await hasPermission(user, 'billing', 'update');
+    const canCreateBilling = await hasPermission(user, 'billing', 'create', undefined, CONTRACTS_BILLING_AREA);
+    const canUpdateBilling = await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA);
     if (!canCreateBilling || !canUpdateBilling) {
       return permissionError('Permission denied: Cannot resume billing contracts', 'msp/contracts:errors.wizard.permissions.resumeContracts');
     }

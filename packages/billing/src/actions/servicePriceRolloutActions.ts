@@ -30,6 +30,7 @@ import {
   type RateProvenance,
 } from '../lib/billing/pricing/resolveFixedLineRate';
 import type { InvoicedPeriod } from '../lib/billing/pricing/isPeriodAlreadyInvoiced';
+import { PRICING_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import {
   calendarDate,
   loadLineIdsForServices,
@@ -106,7 +107,7 @@ export const getServiceContractUsage = withAuth(
     { tenant },
     serviceId: string,
   ): Promise<ServiceContractUsage | ServicePriceRolloutActionError> => {
-    if (!(await hasPermission(user, 'billing', 'read'))) {
+    if (!(await hasPermission(user, 'billing', 'read', undefined, PRICING_BILLING_AREA))) {
       return permissionError(
         'Permission denied: Cannot inspect service usage',
         'msp/billing:errors.permissions.billingRead',
@@ -171,7 +172,7 @@ export const getServiceContractUsageBatch = withAuth(
     { tenant },
     serviceIds: string[],
   ): Promise<Record<string, ServiceContractUsage> | ServicePriceRolloutActionError> => {
-    if (!(await hasPermission(user, 'billing', 'read'))) {
+    if (!(await hasPermission(user, 'billing', 'read', undefined, PRICING_BILLING_AREA))) {
       return permissionError(
         'Permission denied: Cannot inspect service usage',
         'msp/billing:errors.permissions.billingRead',
@@ -265,7 +266,7 @@ export const previewServicePriceChange = withAuth(
     effectiveDate?: string,
     currency?: string,
   ): Promise<ServicePriceChangePreview | ServicePriceRolloutActionError> => {
-    if (!(await hasPermission(user, 'billing', 'read'))) {
+    if (!(await hasPermission(user, 'billing', 'read', undefined, PRICING_BILLING_AREA))) {
       return permissionError(
         'Permission denied: Cannot preview price changes',
         'msp/billing:errors.permissions.billingRead',

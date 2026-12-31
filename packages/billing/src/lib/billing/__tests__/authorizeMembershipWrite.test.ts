@@ -53,14 +53,14 @@ describe('authorizeMembershipWrite', () => {
     allow('update');
     await expect(authorizeMembershipWrite(trx, 't1', user, LINE, SERVICE))
       .resolves.toEqual({ membershipExists: true, configurationExists: true });
-    expect(hasPermission).toHaveBeenCalledWith(user, 'billing', 'update', trx);
+    expect(hasPermission).toHaveBeenCalledWith(user, 'billing', 'update', trx, { billingAreas: ['contracts'] });
   });
 
   it('requires billing:create when the membership row is missing', async () => {
     rows = { ...live };
     allow('update');
     await expect(authorizeMembershipWrite(trx, 't1', user, LINE, SERVICE)).rejects.toThrow(/billing:create/);
-    expect(hasPermission).toHaveBeenCalledWith(user, 'billing', 'create', trx);
+    expect(hasPermission).toHaveBeenCalledWith(user, 'billing', 'create', trx, { billingAreas: ['contracts'] });
   });
 
   it('requires billing:create when only the configuration row is missing', async () => {

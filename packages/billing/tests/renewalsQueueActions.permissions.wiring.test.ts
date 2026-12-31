@@ -9,7 +9,8 @@ const source = readFileSync(
 describe('renewalsQueueActions permission wiring', () => {
   it('enforces billing update permission for queue mutation actions', () => {
     expect(source).toContain("const requireBillingUpdatePermission = async (user: unknown, tenant: string): Promise<ActionPermissionError | null> =>");
-    expect(source).toContain("if (!await hasPermission(user as any, 'billing', action)) {");
+    // The renewals queue is contract work, so a billing-area bundle that grants contracts admits it.
+    expect(source).toContain("if (!await hasPermission(user as any, 'billing', action, undefined, CONTRACTS_BILLING_AREA)) {");
     expect(source).toContain("requireMspBillingPermission(user, tenant, 'update', 'update renewals queue', 'msp/contracts:errors.renewals.permissions.update')");
     // The renewals queue is an MSP surface: billing:update alone (the client-portal Admin
     // role holds it) never reaches it, and never across tenants.

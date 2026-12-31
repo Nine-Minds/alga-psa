@@ -6,6 +6,7 @@ import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentT
 import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { createTenantKnex, resolveTenantToday, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { withSerializableAuth } from './serializableAuth';
 import { permissionError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -31,8 +32,8 @@ import { withProfileCadenceSync } from '@alga-psa/shared/billingClients/billingP
 // which throws ReferenceError at module evaluation once the type is erased.
 export type { ClientBillingProfileRow } from '@alga-psa/shared/billingClients/billingProfiles';
 
-async function assertBillingUpdate(user: any): Promise<void> {
-  if (!(await hasPermission(user, 'billing', 'update'))) {
+async function assertBillingUpdate(user: any, options?: { billingAreas?: readonly string[] }): Promise<void> {
+  if (!(await hasPermission(user, 'billing', 'update', undefined, options))) {
     throw new Error('Permission denied: Cannot assign billing profiles');
   }
 }
@@ -48,7 +49,7 @@ export const getClientBillingProfilesForBilling = withSerializableAuth(withAuth(
   { tenant },
   clientId: string,
 ): Promise<ClientBillingProfileRow[] | ActionPermissionError> => {
-  if (!(await hasPermission(user, 'billing', 'read'))) {
+  if (!(await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA))) {
     return permissionError('Permission denied: Cannot read billing profiles', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex } = await createTenantKnex();
@@ -66,7 +67,7 @@ export const assignContractBillingProfile = withAuth(async (
   { tenant },
   input: { clientContractId: string; billingProfileId: string | null },
 ): Promise<{ success: true }> => {
-  await assertBillingUpdate(user);
+  await assertBillingUpdate(user, CONTRACTS_BILLING_AREA);
   const { knex } = await createTenantKnex();
   await withTransaction(knex, async (trx: Knex.Transaction) => {
     const db = tenantDb(trx, tenant);
@@ -106,7 +107,7 @@ export const assignContractLineBillingProfile = withAuth(async (
   { tenant },
   input: { contractLineId: string; billingProfileId: string | null },
 ): Promise<{ success: true }> => {
-  await assertBillingUpdate(user);
+  await assertBillingUpdate(user, CONTRACTS_BILLING_AREA);
   const { knex } = await createTenantKnex();
   await withTransaction(knex, async (trx: Knex.Transaction) => {
     await assertContractLineClientScope(trx, tenant, user, input.contractLineId);

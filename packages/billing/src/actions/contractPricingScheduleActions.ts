@@ -5,6 +5,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { IContractPricingSchedule } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { toCalendarDateString } from '@alga-psa/core';
 import {
   actionError,
@@ -212,7 +213,7 @@ export const getPricingScheduleLineScopes = withAuth(async (
   { tenant },
   contractId: string
 ): Promise<PricingScheduleLineScope[] | PricingScheduleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex } = await createTenantKnex();
@@ -261,7 +262,7 @@ export const getPricingSchedulesByContract = withAuth(async (
   { tenant },
   contractId: string
 ): Promise<IContractPricingSchedule[] | PricingScheduleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex } = await createTenantKnex();
@@ -291,7 +292,7 @@ export const getPricingScheduleById = withAuth(async (
   { tenant },
   scheduleId: string
 ): Promise<IContractPricingSchedule | null | PricingScheduleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
+  if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex } = await createTenantKnex();
@@ -361,7 +362,7 @@ export const createPricingSchedule = withAuth(async (
   { tenant },
   scheduleData: Omit<IContractPricingSchedule, 'schedule_id' | 'tenant' | 'created_at' | 'updated_at' | 'created_by' | 'updated_by'>
 ): Promise<PricingScheduleMutationResult> => {
-  if (!await hasPermission(user, 'billing', 'create')) {
+  if (!await hasPermission(user, 'billing', 'create', undefined, CONTRACTS_BILLING_AREA)) {
     return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
   }
   const { knex } = await createTenantKnex();
@@ -465,7 +466,7 @@ export const updatePricingSchedule = withAuth(async (
   scheduleId: string,
   scheduleData: Partial<Omit<IContractPricingSchedule, 'schedule_id' | 'tenant' | 'contract_id' | 'created_at' | 'updated_at' | 'created_by' | 'updated_by'>>
 ): Promise<PricingScheduleMutationResult> => {
-  if (!await hasPermission(user, 'billing', 'update')) {
+  if (!await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA)) {
     return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
   }
   const { knex } = await createTenantKnex();
@@ -595,7 +596,7 @@ export const deletePricingSchedule = withAuth(async (
   { tenant },
   scheduleId: string
 ): Promise<PricingScheduleDeleteResult> => {
-  if (!await hasPermission(user, 'billing', 'delete')) {
+  if (!await hasPermission(user, 'billing', 'delete', undefined, CONTRACTS_BILLING_AREA)) {
     return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
   }
   const { knex } = await createTenantKnex();

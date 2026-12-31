@@ -6,6 +6,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth/withAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import {
   actionError,
   permissionError,
@@ -165,7 +166,7 @@ export const listBucketPoolsForLine = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot read bucket pools');
       }
       return loadPoolSnapshot(trx, tenant, contractLineId);
@@ -186,7 +187,7 @@ export const listBucketBusinessHoursSchedules = withAuth(async (
 ): Promise<BucketBusinessHoursScheduleSummary[]> => {
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
-    if (!await hasPermission(user, 'billing', 'read', trx)) {
+    if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
       throw new Error('Permission denied: Cannot read bucket pool schedules');
     }
 
@@ -244,7 +245,7 @@ export const createBucketPool = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot create bucket pools');
       }
 
@@ -336,7 +337,7 @@ export const updateBucketPool = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot update bucket pools');
       }
       const db = tenantDb(trx, tenant);
@@ -391,7 +392,7 @@ export const addBucketPoolMember = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot update bucket pools');
       }
       const db = tenantDb(trx, tenant);
@@ -421,7 +422,7 @@ export const removeBucketPoolMember = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot update bucket pools');
       }
       const db = tenantDb(trx, tenant);
@@ -454,7 +455,7 @@ export const deleteBucketPool = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'delete', trx)) {
+      if (!await hasPermission(user, 'billing', 'delete', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot delete bucket pools');
       }
       const db = tenantDb(trx, tenant);
@@ -486,7 +487,7 @@ export const setBucketPoolAfterHoursRule = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot update bucket pools');
       }
       const db = tenantDb(trx, tenant);

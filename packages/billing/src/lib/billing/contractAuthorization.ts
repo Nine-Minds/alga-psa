@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from './billingAreaPermission';
 import { isClientUserType, isMspPrincipalUserType, type IUser } from '@alga-psa/types';
 
 export class ContractScopeError extends Error {
@@ -23,7 +24,7 @@ export async function assertMspContractBillingPermission(
   }
   // Test bypass never bypasses principal or tenant isolation.
   if (process.env.E2E_AUTH_BYPASS === 'true') return;
-  if (!await hasPermission(user, 'billing', action, trx)) {
+  if (!await hasPermission(user, 'billing', action, trx, CONTRACTS_BILLING_AREA)) {
     throw new ContractScopeError(`Permission denied: Cannot ${context}`);
   }
 }

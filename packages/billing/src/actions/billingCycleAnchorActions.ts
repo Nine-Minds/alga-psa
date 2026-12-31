@@ -18,6 +18,7 @@ import {
 } from '../lib/billing/billingCycleAnchors';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import {
   actionError,
   permissionError,
@@ -68,7 +69,7 @@ export const getClientBillingCycleAnchor = withAuth(async (
   clientId: string,
   contract?: NewLineContract
 ): Promise<ClientBillingCycleAnchorConfig | BillingCycleAnchorActionError> => {
-  if (!await hasPermission(user as any, 'billing', 'read')) {
+  if (!await hasPermission(user as any, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex } = await createTenantKnex();

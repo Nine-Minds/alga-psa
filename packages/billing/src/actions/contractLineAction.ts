@@ -11,6 +11,7 @@ import ContractLineFixedConfig from '../models/contractLineFixedConfig'; // Adde
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
@@ -51,7 +52,7 @@ export const hasContractLineProtectedHistory = withAuth(async (
 ): Promise<boolean | ContractLineActionError> => {
     const { knex } = await createTenantKnex();
     if (!tenant) throw new Error('tenant context not found');
-    if (!await hasPermission(user, 'billing', 'update', knex)) throw new Error('Permission denied: Cannot update contract lines');
+    if (!await hasPermission(user, 'billing', 'update', knex, CONTRACTS_BILLING_AREA)) throw new Error('Permission denied: Cannot update contract lines');
     const bounds = await getProtectedContractLinePeriods(knex, tenant, contractLineId);
     return Boolean(bounds.earliestStart || bounds.latestEnd);
 });
@@ -69,7 +70,7 @@ export const getContractLines = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!isBypass && !await hasPermission(user, 'billing', 'read', trx)) {
+            if (!isBypass && !await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
                 throw new Error('Permission denied: Cannot read contract lines');
             }
 
@@ -103,7 +104,7 @@ export const getContractLineById = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!isBypass && !await hasPermission(user, 'billing', 'read', trx)) {
+            if (!isBypass && !await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
                 throw new Error('Permission denied: Cannot read contract lines');
             }
 
@@ -166,7 +167,7 @@ export const createContractLine = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'create', trx)) {
+            if (!await hasPermission(user, 'billing', 'create', trx, CONTRACTS_BILLING_AREA)) {
                 throw new Error('Permission denied: Cannot create contract lines');
             }
 
@@ -243,7 +244,7 @@ export const updateContractLine = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
+            if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
                 throw new Error('Permission denied: Cannot update contract lines');
             }
 
@@ -302,7 +303,7 @@ export const upsertContractLineTerms = withAuth(async (
         }
 
         await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
+            if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
                 throw new Error('Permission denied: Cannot update contract line terms');
             }
 
@@ -364,7 +365,7 @@ export const deleteContractLine = withAuth(async (
         }
 
         const result = await withTransaction(knex, async (trx: Knex.Transaction): Promise<DeletionValidationResult & { deleted?: boolean }> => {
-            if (!await hasPermission(user, 'billing', 'delete', trx)) {
+            if (!await hasPermission(user, 'billing', 'delete', trx, CONTRACTS_BILLING_AREA)) {
                 throw new Error('Permission denied: Cannot delete contract lines');
             }
 
@@ -443,7 +444,7 @@ export const getCombinedFixedPlanConfiguration = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'read', trx)) {
+            if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
                 throw new Error('Permission denied: Cannot read contract line configurations');
             }
 
@@ -512,7 +513,7 @@ export const getContractLineFixedConfig = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!isBypass && !await hasPermission(user, 'billing', 'read', trx)) {
+            if (!isBypass && !await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
                 throw new Error('Permission denied: Cannot read contract line configurations');
             }
 
@@ -547,7 +548,7 @@ export const updateContractLineFixedConfig = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
+            if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
                 throw new Error('Permission denied: Cannot update contract line configurations');
             }
 

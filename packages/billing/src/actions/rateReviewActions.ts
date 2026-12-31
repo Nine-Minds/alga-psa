@@ -17,6 +17,7 @@ import { withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA, PRICING_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import {
   actionError,
   permissionError,
@@ -146,7 +147,7 @@ export const previewRateReclassification = withAuth(
     { tenant },
     options: { period?: RateReviewPeriod } = {},
   ): Promise<RateReviewPreview | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'read'))) {
+    if (!(await hasPermission(user, 'billing', 'read', undefined, PRICING_BILLING_AREA))) {
       return permissionError(
         'Permission denied: Cannot review contract rates',
         'msp/billing:errors.permissions.billingRead',
@@ -238,7 +239,7 @@ export const applyRateReclassification = withAuth(
     decisions: RateReviewDecision[],
     options: { period?: RateReviewPeriod } = {},
   ): Promise<RateReviewApplyResult | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
+    if (!(await hasPermission(user, 'billing', 'update', undefined, PRICING_BILLING_AREA))) {
       return permissionError(
         'Permission denied: Cannot reclassify contract rates',
         'msp/billing:errors.permissions.billingUpdate',
@@ -340,7 +341,7 @@ export const previewContractLineRateReset = withAuth(
     contractLineId: string,
     options: { period?: RateReviewPeriod } = {},
   ): Promise<ContractLineRateResetPreview | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'read'))) {
+    if (!(await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA))) {
       return permissionError(
         'Permission denied: Cannot inspect contract rates',
         'msp/billing:errors.permissions.billingRead',
@@ -415,7 +416,7 @@ export const resetContractLineRateToStandard = withAuth(
     contractLineId: string,
     options: { period?: RateReviewPeriod } = {},
   ): Promise<RateReviewApplyResult | RateReviewActionError> => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
+    if (!(await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA))) {
       return permissionError(
         'Permission denied: Cannot reset contract rates',
         'msp/billing:errors.permissions.billingUpdate',

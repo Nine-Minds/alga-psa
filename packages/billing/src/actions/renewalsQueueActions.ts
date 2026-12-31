@@ -5,6 +5,7 @@ import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutati
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import {
   BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
   isBundledServiceRateNotAllowedError,
@@ -69,7 +70,7 @@ const requireMspBillingPermission = async (
   if (!principal || principal.tenant !== tenant || !isMspPrincipalUserType(principal.user_type as any)) {
     return permissionError(`Permission denied: Cannot ${context}`, translationKey);
   }
-  if (!await hasPermission(user as any, 'billing', action)) {
+  if (!await hasPermission(user as any, 'billing', action, undefined, CONTRACTS_BILLING_AREA)) {
     return permissionError(`Permission denied: Cannot ${context}`, translationKey);
   }
   return null;

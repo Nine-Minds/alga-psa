@@ -21,6 +21,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
     actionError,
@@ -155,7 +156,7 @@ export const getInvoiceTemplates = withAuth(async (
     user,
     { tenant }
 ): Promise<IInvoiceTemplate[] | InvoiceTemplateActionError> => {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
         return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
 

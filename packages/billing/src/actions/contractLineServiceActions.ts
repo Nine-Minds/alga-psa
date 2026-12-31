@@ -33,6 +33,7 @@ import { deleteTemplateServicePrices } from '@alga-psa/shared/billingClients/tem
 import { fetchCurrencyCatalogRates } from '../repositories/contractLineRepository';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import {
   actionError,
   isActionMessageError,
@@ -119,7 +120,7 @@ export const getContractLineServices = withAuth(async (
   contractLineId: string
 ): Promise<IContractLineService[] | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
@@ -165,7 +166,7 @@ export const getContractLineServicesWithNames = withAuth(async (
   contractLineId: string
 ): Promise<Array<IContractLineService & { service_name?: string }> | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
@@ -205,7 +206,7 @@ export const getContractLineService = withAuth(async (
   serviceId: string
 ): Promise<IContractLineService | ContractLineServiceActionError | null> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
@@ -255,7 +256,7 @@ export const getTemplateServicePriceCurrencies = withAuth(async (
   serviceId: string
 ): Promise<string[] | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
@@ -341,7 +342,7 @@ export const updateContractLineService = withAuth(async (
   rateTiers?: IContractLineServiceRateTier[] // Add rateTiers here
 ): Promise<boolean | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     const { knex: db } = await createTenantKnex();
@@ -398,7 +399,7 @@ export const updateContractLineService = withAuth(async (
         updates.typeConfig &&
         typeof (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate !== 'undefined';
       if (upsertHourly) {
-        if (!await hasPermission(user, 'billing', 'create', trx)) {
+        if (!await hasPermission(user, 'billing', 'create', trx, CONTRACTS_BILLING_AREA)) {
           return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
         }
         await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
@@ -441,7 +442,7 @@ export const removeServiceFromContractLine = withAuth(async (
   serviceId: string
 ): Promise<boolean | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'delete')) {
+    if (!await hasPermission(user, 'billing', 'delete', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
     }
     const { knex: db } = await createTenantKnex();
@@ -474,10 +475,10 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
   changes: ContractLineServiceMembershipChanges,
 ): Promise<boolean | ContractLineServiceActionError> => {
   try {
-    if (changes.additions.length > 0 && !await hasPermission(user, 'billing', 'create')) {
+    if (changes.additions.length > 0 && !await hasPermission(user, 'billing', 'create', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
-    if (changes.removals.length > 0 && !await hasPermission(user, 'billing', 'delete')) {
+    if (changes.removals.length > 0 && !await hasPermission(user, 'billing', 'delete', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
     }
     if (!tenant) {
@@ -523,7 +524,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
   effectiveDate?: string,
 ): Promise<ContractLineServiceWithConfiguration[] | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const costPolicy = await catalogCostPolicyForUser(user);
@@ -749,7 +750,7 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
   templateLineId: string
 ): Promise<TemplateLineServiceWithConfiguration[] | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'read')) {
+    if (!await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA)) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const costPolicy = await catalogCostPolicyForUser(user);

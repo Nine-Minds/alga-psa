@@ -7,6 +7,7 @@ import { resolveNextUnbilledSeatBoundary } from '../lib/billing/seatRevisions';
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { revalidatePath } from 'next/cache';
 import { UsageMeasurementMode } from '@alga-psa/types';
 import {
@@ -51,7 +52,7 @@ export const setUsageMeasurementMode = withAuth(
       effective_period_start?: string;
     },
   ): Promise<{ measurement_mode: UsageMeasurementMode } | ContractLineSemanticsActionError> => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
+    if (!(await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA))) {
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     if (input.measurement_mode !== 'additive' && input.measurement_mode !== 'period_total') {
@@ -80,7 +81,7 @@ export const setUsageMeasurementMode = withAuth(
 );
 
 export const getNextContractServiceBoundary = withAuth(async (user, {tenant}, contractLineId: string) => {
-  if (!(await hasPermission(user, 'billing', 'read'))) {
+  if (!(await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA))) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {

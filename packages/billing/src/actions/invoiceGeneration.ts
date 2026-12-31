@@ -8,6 +8,7 @@ import { requireTenantId } from '@alga-psa/db';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import { BillingEngine, UnresolvedCatalogPricingError } from '../lib/billing/billingEngine';
 import {
@@ -1898,7 +1899,7 @@ export type RecurringRevisionInvoiceImpact = {
 export const previewRecurringRevisionInvoiceImpact = withAuth(async (
   user, { tenant }, input: IContractLineUnitPricingRevisionInput,
 ): Promise<RecurringRevisionInvoiceImpact> => {
-  if (!await hasPermission(user, 'billing', 'update') ||
+  if (!await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA) ||
       (!await hasPermission(user, 'invoice', 'create') && !await hasPermission(user, 'invoice', 'generate'))) {
     return { success: false, error: 'Permission denied: billing update and invoice preview access required.' };
   }

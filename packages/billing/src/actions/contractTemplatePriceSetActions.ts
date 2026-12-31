@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -75,7 +76,7 @@ export const getContractTemplatePricing = withAuth(async (
   { tenant },
   templateId: string,
 ): Promise<ContractTemplatePricing | ContractTemplatePriceSetActionError> => {
-  if (!(await hasPermission(user, 'billing', 'read'))) {
+  if (!(await hasPermission(user, 'billing', 'read', undefined, CONTRACTS_BILLING_AREA))) {
     return permissionError('Permission denied: Cannot view template pricing');
   }
   const { knex } = await createTenantKnex();
@@ -110,7 +111,7 @@ export const getContractTemplatePricing = withAuth(async (
       base_currency: summary?.base ?? resolved.template_currency,
       slots: resolved.slots,
       sets,
-      can_edit: await hasPermission(user, 'billing', 'update'),
+      can_edit: await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA),
     };
   } catch (error) {
     const expected = errorFrom(error);
@@ -126,7 +127,7 @@ export const saveContractTemplatePriceSet = withAuth(async (
   currency: string,
   amounts: Record<string, number | null>,
 ): Promise<{ success: true } | ContractTemplatePriceSetActionError> => {
-  if (!(await hasPermission(user, 'billing', 'update'))) {
+  if (!(await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA))) {
     return permissionError('Permission denied: Cannot edit template pricing');
   }
   const code = normalizeCurrency(currency);
@@ -150,7 +151,7 @@ export const deleteContractTemplatePriceSet = withAuth(async (
   templateId: string,
   currency: string,
 ): Promise<{ success: true } | ContractTemplatePriceSetActionError> => {
-  if (!(await hasPermission(user, 'billing', 'delete'))) {
+  if (!(await hasPermission(user, 'billing', 'delete', undefined, CONTRACTS_BILLING_AREA))) {
     return permissionError('Permission denied: Cannot delete template pricing');
   }
   const code = normalizeCurrency(currency);
@@ -180,7 +181,7 @@ export const updateContractTemplateCurrency = withAuth(async (
   templateId: string,
   newCurrency: string,
 ): Promise<{ success: true; currency_code: string } | ContractTemplatePriceSetActionError> => {
-  if (!(await hasPermission(user, 'billing', 'update'))) {
+  if (!(await hasPermission(user, 'billing', 'update', undefined, CONTRACTS_BILLING_AREA))) {
     return permissionError('Permission denied: Cannot edit template pricing');
   }
   const code = normalizeCurrency(newCurrency);

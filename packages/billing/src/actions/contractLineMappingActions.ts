@@ -9,6 +9,7 @@ import { IContractLineMapping } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import { assertLiveLineMatchesTemplateCurrency } from '@alga-psa/shared/billingClients/templateAmounts';
 import { resolveCadenceOwner } from '@alga-psa/shared/billingClients/recurringTiming';
@@ -510,7 +511,7 @@ export const getContractLineMappings = withAuth(async (user, { tenant }, contrac
     const { knex } = await createTenantKnex();
 
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
         throw new ContractLineMappingDomainError('Permission denied: Cannot read contract line mappings');
       }
 
@@ -554,7 +555,7 @@ export const getDetailedContractLines = withAuth(async (user, { tenant }, contra
     const { knex } = await createTenantKnex();
 
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
         throw new ContractLineMappingDomainError('Permission denied: Cannot read detailed contract lines');
       }
 
@@ -627,7 +628,7 @@ export const addContractLine = withAuth(async (
     const { knex } = await createTenantKnex();
 
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'create', trx)) {
+      if (!await hasPermission(user, 'billing', 'create', trx, CONTRACTS_BILLING_AREA)) {
         throw new ContractLineMappingDomainError('Permission denied: Cannot add contract lines');
       }
 
@@ -712,7 +713,7 @@ export const removeContractLine = withAuth(async (user, { tenant }, contractId: 
     const { knex } = await createTenantKnex();
 
     await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'delete', trx)) {
+      if (!await hasPermission(user, 'billing', 'delete', trx, CONTRACTS_BILLING_AREA)) {
         throw new ContractLineMappingDomainError('Permission denied: Cannot remove contract lines');
       }
 
@@ -855,7 +856,7 @@ export const isContractLineAttached = withAuth(async (user, { tenant }, contract
     const { knex } = await createTenantKnex();
 
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
         throw new ContractLineMappingDomainError('Permission denied: Cannot check contract line associations');
       }
 
