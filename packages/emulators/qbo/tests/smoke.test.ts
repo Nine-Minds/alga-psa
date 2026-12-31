@@ -461,6 +461,21 @@ describe('qbo emulator', { shuffle: false }, () => {
     expect(((await unmodeled.json()) as any).Fault.Error[0].code).toBe('SIM_UNSUPPORTED');
   });
 
+  it('answers the bulk mapping Id lookup with inactive items only when asked, and omits unknown ids', async () => {
+    await controlPost('/control/qbo/seed/item', { id: '7001', name: 'Bulk Active', type: 'Service' });
+    await controlPost('/control/qbo/seed/item', { id: '7002', name: 'Bulk Retired', type: 'Service', active: false });
+    const run = async (q: string) =>
+      (await (await fetch(api(`/query?query=${encodeURIComponent(q)}`), { headers: authed })).json()) as any;
+    const where = `SELECT Id FROM Item WHERE Id IN ('7001', '7002', '99999999')`;
+
+    const all = await run(`${where} AND Active IN (true, false) MAXRESULTS 1000`);
+    expect(all.QueryResponse.Item).toEqual([{ Id: '7001' }, { Id: '7002' }]);
+    const activeOnly = await run(`${where} MAXRESULTS 1000`);
+    expect(activeOnly.QueryResponse.Item).toEqual([{ Id: '7001' }]);
+    const capped = await run(`${where} AND Active IN (true, false) MAXRESULTS 1`);
+    expect(capped.QueryResponse.Item).toHaveLength(1);
+  });
+
   it('reads catalog items by ID through the vendor endpoint with realm isolation and missing-object faults', async () => {
     for (const realmId of ['catalog-one', 'catalog-two']) {
       await controlPost('/control/qbo/seed/realm', { realmId });

@@ -591,6 +591,20 @@ export class QboSimulator {
         .filter((item) => includeInactive || item.Active !== false);
       return rows.slice(startPosition - 1, startPosition - 1 + maxResults).map((item) => ({ ...item }));
     }
+    // Bulk mapping existence check: one Id-only lookup for a list of items.
+    const itemById = selectQuery.match(
+      /^SELECT\s+Id\s+FROM\s+Item\s+WHERE\s+Id\s+IN\s+\(([^)]*)\)(\s+AND\s+Active\s+IN\s+\(\s*true\s*,\s*false\s*\))?\s+MAXRESULTS\s+(\d+)\s*$/i
+    );
+    if (itemById) {
+      const ids = new Set(itemById[1].split(',').map((id) => id.trim().replace(/^'|'$/g, '')));
+      const includeInactive = Boolean(itemById[2]);
+      return Array.from(this.stores.Item.values())
+        .filter((item) => !item.deleted && ids.has(String(item.Id)))
+        // QBO returns ACTIVE rows only unless Active is filtered explicitly.
+        .filter((item) => includeInactive || item.Active !== false)
+        .slice(0, Number(itemById[3]))
+        .map((item) => ({ Id: item.Id }));
+    }
     // Tax-code catalog. SELECT * because the nested SalesTaxRateList is the
     // only place the rate components appear.
     const taxCodePage = selectQuery.match(
@@ -827,6 +841,8 @@ export class QboSimulator {
   }
 
   seedItem(params: {
+    /** Real QBO ids are numeric strings; pass one when the caller checks that. */
+    id?: string;
     name: string;
     type: 'Service' | 'NonInventory' | 'Inventory' | 'Category';
     sku?: string;
@@ -843,7 +859,7 @@ export class QboSimulator {
   }): QboSimEntity {
     const at = this.tick();
     const entity: QboSimEntity = {
-      Id: this.allocateId('Item'),
+      Id: params.id ?? this.allocateId('Item'),
       SyncToken: '0',
       Name: params.name,
       Type: params.type,
