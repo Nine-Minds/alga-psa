@@ -319,6 +319,15 @@ describe('buildProactiveTicketChannelCard (F023)', () => {
     );
   });
 
+  it('names the tenant\'s own app in the open button', () => {
+    const card = buildProactiveTicketChannelCard({
+      payload: makePayload(),
+      allowedActions: [],
+      brandName: 'Contoso IT Desk',
+    });
+    expect(card.content.actions?.map((action) => action.title)).toEqual(['Open in Contoso IT Desk']);
+  });
+
   it('hides actions not granted in tenant allowedActions and renders only Open in AlgaPSA when allowedActions is empty', () => {
     const emptyAllowed = buildProactiveTicketChannelCard({
       payload: makePayload(),

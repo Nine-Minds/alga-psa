@@ -39,6 +39,45 @@ describe('document adapter: tickets a document is attached to', () => {
   });
 });
 
+describe('document adapter: audience column and attached project tasks (S6)', () => {
+  const taskSql = (projectIds: string[], a = adapter) => {
+    const builder = knex('documents as d');
+    a.applyAttachedProjectTasks!(builder, projectIds);
+    return builder.toSQL().toNative();
+  };
+
+  it('maps the audience column to documents.audience', () => {
+    expect(adapter.audienceColumn).toBe('d.audience');
+  });
+
+  it('is NOT EXISTS over an attached task through tasks, phases and projects, tenant-matched at every join', () => {
+    const { sql: text, bindings } = taskSql(['p1', 'p2']);
+    expect(text).toContain('not exists (select 1 from "document_associations" as "scope_dp" inner join "project_tasks" as "scope_pt"');
+    expect(text).toContain('"scope_pt"."tenant" = "scope_dp"."tenant" and "scope_pt"."task_id" = "scope_dp"."entity_id"');
+    expect(text).toContain('inner join "project_phases" as "scope_pp" on "scope_pp"."tenant" = "scope_pt"."tenant" and "scope_pp"."phase_id" = "scope_pt"."phase_id"');
+    expect(text).toContain('inner join "projects" as "scope_p" on "scope_p"."tenant" = "scope_pp"."tenant" and "scope_p"."project_id" = "scope_pp"."project_id"');
+    expect(text).toContain('"scope_dp"."tenant" = "d"."tenant"');
+    expect(text).toContain('"scope_dp"."document_id" = "d"."document_id"');
+    // An unresolved project is outside the list, not unknown.
+    expect(text).toContain('not coalesce(scope_pp.project_id::text = any($');
+    expect(bindings).toContain('project_task');
+    expect(bindings).toContainEqual(['p1', 'p2']);
+  });
+
+  it('an empty list is bound as an empty array, so every attached task is outside it', () => {
+    expect(taskSql([]).bindings).toContainEqual([]);
+  });
+
+  it('pins every relation to the tenant when one is given', () => {
+    const tenant = '00000000-0000-0000-0000-0000000000aa';
+    const pinned = createDocumentRelationshipSqlAdapter({ documentAlias: 'd', tenant });
+    const builder = knex('documents as d');
+    pinned.applyAttachedProjectTasks!(builder, ['p1']);
+    const text = builder.toString();
+    for (const alias of ['scope_dp', 'scope_pt', 'scope_pp', 'scope_p']) expect(text).toContain(`"${alias}"."tenant" = '${tenant}'`);
+  });
+});
+
 // Production runs on Citus, which plans a query on one shard only when every relation is visibly restricted to the
 // same tenant value. A seat's document list put these subqueries under an OR beside a NOT EXISTS, Citus could not
 // carry the `tenant = d.tenant` correlation into them, and the list failed with "complex joins are only supported

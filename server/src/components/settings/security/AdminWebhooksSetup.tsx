@@ -1,18 +1,23 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsList, SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import Drawer from '@alga-psa/ui/components/Drawer';
 import {
@@ -555,8 +560,6 @@ function InboundWebhooksListView() {
     limit: number;
     total: number;
   } | null>(null);
-  const [inboundDeliveryPageNumber, setInboundDeliveryPageNumber] = useState(1);
-  const [inboundDeliveryStatusFilter, setInboundDeliveryStatusFilter] = useState<InboundWebhookDispatchStatus | 'all'>('all');
   const [selectedInboundDelivery, setSelectedInboundDelivery] = useState<InboundWebhookDelivery | null>(null);
   const [testDialogOpen, setTestDialogOpen] = useState(false);
   const [testBodyText, setTestBodyText] = useState('{\n  "id": "sample-1"\n}');
@@ -564,9 +567,8 @@ function InboundWebhooksListView() {
   const [lastDeliveries, setLastDeliveries] = useState<Record<string, InboundWebhookDelivery | null>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
+  // Held here because the table is unmounted while a delivery log is open.
   const [tableCurrentPage, setTableCurrentPage] = useState(1);
-  const [tablePageSize, setTablePageSize] = useState(10);
   const [identityDialogOpen, setIdentityDialogOpen] = useState(false);
   const [identityForm, setIdentityForm] = useState<InboundWebhookIdentityFormState>({
     name: '',
@@ -601,6 +603,28 @@ function InboundWebhooksListView() {
   const [isReplayInFlight, setIsReplayInFlight] = useState(false);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const neverLabel = t('security.webhooks.common.never');
+
+  // One list for the delivery log on the page and the one in the webhook dialog: only one is open.
+  const deliveryList = useListController({
+    id: 'inbound-webhook-deliveries',
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('security.webhooks.inbound.deliveryLog.columns.status'),
+        options: [
+          { value: 'all', label: t('security.webhooks.inbound.deliveryLog.allStatuses') },
+          { value: 'pending', label: t('security.webhooks.inbound.deliveryLog.status.pending') },
+          { value: 'dispatched', label: t('security.webhooks.inbound.deliveryLog.status.dispatched') },
+          { value: 'duplicate', label: t('security.webhooks.inbound.deliveryLog.status.duplicate') },
+          { value: 'failed', label: t('security.webhooks.inbound.deliveryLog.status.failed') },
+        ],
+        all: 'all',
+      }),
+    ],
+    address: false,
+  });
+  const { setFilter: setDeliveryFilter } = deliveryList;
+  const { page: inboundDeliveryPageNumber, values: { status: inboundDeliveryStatus } } = deliveryList.query;
 
   const loadInboundWebhooks = useCallback(async () => {
     try {
@@ -696,19 +720,17 @@ function InboundWebhooksListView() {
 
     if (!activeWebhookId) {
       setInboundDeliveryPage(null);
-      setInboundDeliveryPageNumber(1);
-      setInboundDeliveryStatusFilter('all');
+      setDeliveryFilter('status', 'all');
       return;
     }
 
-    void loadInboundDialogDeliveries(activeWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatusFilter);
-  }, [identityDialogOpen, identityForm.inboundWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatusFilter, inboundViewMode, loadInboundDialogDeliveries, viewWebhookId]);
+    void loadInboundDialogDeliveries(activeWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatus);
+  }, [identityDialogOpen, identityForm.inboundWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatus, inboundViewMode, loadInboundDialogDeliveries, setDeliveryFilter, viewWebhookId]);
 
   const handleInboundViewClick = useCallback(async (webhook: InboundWebhookConfig) => {
     setViewWebhookId(webhook.inboundWebhookId);
     setInboundViewMode('deliveries');
-    setInboundDeliveryPageNumber(1);
-    setInboundDeliveryStatusFilter('all');
+    setDeliveryFilter('status', 'all');
     try {
       await loadInboundDialogDeliveries(webhook.inboundWebhookId, 1, 'all');
       setError(null);
@@ -716,7 +738,7 @@ function InboundWebhooksListView() {
       console.error('Failed to load inbound webhook deliveries:', loadError);
       setError(t('security.webhooks.inbound.messages.loadFailed'));
     }
-  }, [loadInboundDialogDeliveries, t]);
+  }, [loadInboundDialogDeliveries, setDeliveryFilter, t]);
 
   const handleBackToInboundList = useCallback(() => {
     setInboundViewMode('list');
@@ -728,7 +750,7 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.name'),
       dataIndex: 'name',
-      minWidth: '220px',
+      kind: 'name',
       render: (_value, webhook) => (
         <div>
           <div className="font-medium text-gray-900">{webhook.name}</div>
@@ -742,7 +764,8 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.handler'),
       dataIndex: 'handlerType',
-      minWidth: '150px',
+      kind: 'text',
+      keep: 2,
       render: (_value, webhook) => (
         <div>
           <div className="text-sm text-gray-900">{formatInboundHandlerLabel(webhook, t)}</div>
@@ -755,7 +778,8 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.lastDelivery'),
       dataIndex: 'updatedAt',
-      minWidth: '120px',
+      kind: 'date',
+      keep: 3,
       render: (_value, webhook) => formatDateTime(
         (lastDeliveries[webhook.inboundWebhookId]?.receivedAt as string | undefined) ?? null,
         locale,
@@ -765,7 +789,8 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.active'),
       dataIndex: 'isActive',
-      minWidth: '90px',
+      kind: 'status',
+      keep: 1,
       render: (_value, webhook) => (
         <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
           webhook.isActive
@@ -781,9 +806,9 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.list.columns.actions'),
       dataIndex: 'inboundWebhookId',
+      keep: 'always',
+      kind: 'actions',
       sortable: false,
-      width: '64px',
-      minWidth: '64px',
       render: (_value, webhook) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -851,11 +876,6 @@ function InboundWebhooksListView() {
       ),
     },
   ], [handleInboundViewClick, lastDeliveries, locale, neverLabel, t]);
-
-  const handleTablePageSizeChange = useCallback((newPageSize: number) => {
-    setTablePageSize(newPageSize);
-    setTableCurrentPage(1);
-  }, []);
 
   const handleNewInboundWebhook = useCallback(() => {
     setSlugManuallyEdited(false);
@@ -941,13 +961,14 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.received'),
       dataIndex: 'receivedAt',
-      minWidth: '130px',
+      kind: 'date',
       render: (value) => formatDateTime(value as string | null, locale, neverLabel),
     },
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.status'),
       dataIndex: 'dispatchStatus',
-      minWidth: '110px',
+      kind: 'status',
+      keep: 1,
       render: (value) => (
         <Badge
           variant={getInboundDeliveryStatusBadgeVariant(value as InboundWebhookDispatchStatus)}
@@ -960,13 +981,15 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.response'),
       dataIndex: 'responseStatus',
-      minWidth: '100px',
+      kind: 'number',
+      keep: 2,
       render: (value) => value ?? t('security.webhooks.deliveries.noResponseCode'),
     },
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.duration'),
       dataIndex: 'durationMs',
-      minWidth: '90px',
+      kind: 'number',
+      keep: 3,
       render: (value) => value == null
         ? t('security.webhooks.deliveries.noResponseCode')
         : t('security.webhooks.inbound.deliveryLog.durationMs', { duration: value as number }),
@@ -974,9 +997,9 @@ function InboundWebhooksListView() {
     {
       title: t('security.webhooks.inbound.deliveryLog.columns.actions'),
       dataIndex: 'deliveryId',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
-      width: '80px',
-      minWidth: '80px',
       render: (_value, delivery) => (
         <Button
           id={`inbound-webhook-delivery-view-${delivery.deliveryId}`}
@@ -989,14 +1012,6 @@ function InboundWebhooksListView() {
       ),
     },
   ], [locale, neverLabel, t]);
-
-  const inboundDeliveryStatusOptions = useMemo(() => [
-    { value: 'all', label: t('security.webhooks.inbound.deliveryLog.allStatuses') },
-    { value: 'pending', label: t('security.webhooks.inbound.deliveryLog.status.pending') },
-    { value: 'dispatched', label: t('security.webhooks.inbound.deliveryLog.status.dispatched') },
-    { value: 'duplicate', label: t('security.webhooks.inbound.deliveryLog.status.duplicate') },
-    { value: 'failed', label: t('security.webhooks.inbound.deliveryLog.status.failed') },
-  ], [t]);
 
   const samplePathOptions = useMemo(
     () => buildWebhookPayloadExpressionPathOptions(identityForm.samplePayload, { includeRootPaths: true }),
@@ -1108,7 +1123,7 @@ function InboundWebhooksListView() {
       setSelectedInboundDelivery(replayed);
       const reloadTargetId = viewWebhookId ?? identityForm.inboundWebhookId;
       if (reloadTargetId) {
-        await loadInboundDialogDeliveries(reloadTargetId, inboundDeliveryPageNumber, inboundDeliveryStatusFilter);
+        await loadInboundDialogDeliveries(reloadTargetId, inboundDeliveryPageNumber, inboundDeliveryStatus);
       }
       setError(null);
       setReplayConfirmDeliveryId(null);
@@ -1118,7 +1133,7 @@ function InboundWebhooksListView() {
     } finally {
       setIsReplayInFlight(false);
     }
-  }, [identityForm.inboundWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatusFilter, loadInboundDialogDeliveries, replayConfirmDeliveryId, t, viewWebhookId]);
+  }, [identityForm.inboundWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatus, loadInboundDialogDeliveries, replayConfirmDeliveryId, t, viewWebhookId]);
 
   const handleSendInboundTest = useCallback(async () => {
     if (!identityForm.inboundWebhookId) {
@@ -1138,13 +1153,13 @@ function InboundWebhooksListView() {
       }
       setSelectedInboundDelivery(delivery);
       setTestDialogOpen(false);
-      await loadInboundDialogDeliveries(identityForm.inboundWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatusFilter);
+      await loadInboundDialogDeliveries(identityForm.inboundWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatus);
       setError(null);
     } catch (testError) {
       console.error('Failed to send inbound webhook test:', testError);
       setError(testError instanceof Error ? testError.message : t('security.webhooks.inbound.test.sendFailed'));
     }
-  }, [identityForm.inboundWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatusFilter, loadInboundDialogDeliveries, t, testBodyText, testHeadersText]);
+  }, [identityForm.inboundWebhookId, inboundDeliveryPageNumber, inboundDeliveryStatus, loadInboundDialogDeliveries, t, testBodyText, testHeadersText]);
 
   const handleSaveInboundWebhook = useCallback(async () => {
     // Pre-submit validation surfaces friendly errors instead of raw Zod issue arrays.
@@ -1223,6 +1238,7 @@ function InboundWebhooksListView() {
     <SettingsSections>
       {inboundViewMode === 'list' ? (
         <SettingsSection
+          wide
           title={t('security.webhooks.inbound.title')}
           description={t('security.webhooks.inbound.description')}
         >
@@ -1249,19 +1265,16 @@ function InboundWebhooksListView() {
                 pagination
                 currentPage={tableCurrentPage}
                 onPageChange={setTableCurrentPage}
-                pageSize={tablePageSize}
-                onItemsPerPageChange={handleTablePageSizeChange}
               />
             )}
             <SettingsRow>
-              <Button id="inbound-webhooks-new" onClick={handleNewInboundWebhook}>
-                {t('security.webhooks.inbound.newWebhook')}
-              </Button>
+              <CreateButton id="inbound-webhooks-new" onClick={handleNewInboundWebhook} label={t('security.webhooks.inbound.newWebhook')} />
             </SettingsRow>
           </SettingsPart>
         </SettingsSection>
       ) : (
         <SettingsSection
+          wide
           title={(
             <span className="flex items-center gap-2">
               <BackNav id="inbound-webhook-deliveries-back" onBack={handleBackToInboundList} backTo="inboundWebhooks" />
@@ -1275,18 +1288,7 @@ function InboundWebhooksListView() {
             </>
           ) : undefined}
         >
-          <SettingsRow>
-            <CustomSelect
-              id="inbound-webhook-deliveries-status-filter"
-              label={t('security.webhooks.inbound.deliveryLog.columns.status')}
-              value={inboundDeliveryStatusFilter}
-              onValueChange={(value) => {
-                setInboundDeliveryStatusFilter(value as InboundWebhookDispatchStatus | 'all');
-                setInboundDeliveryPageNumber(1);
-              }}
-              options={inboundDeliveryStatusOptions}
-            />
-          </SettingsRow>
+          <ListFilterToolbar controller={deliveryList} />
 
           {error ? (
             <Alert variant="destructive">
@@ -1301,7 +1303,7 @@ function InboundWebhooksListView() {
               columns={inboundDeliveryColumns}
               pagination
               currentPage={inboundDeliveryPageNumber}
-              onPageChange={setInboundDeliveryPageNumber}
+              onPageChange={deliveryList.setPage}
               pageSize={inboundDeliveryPage.limit}
             />
           ) : (
@@ -1587,17 +1589,14 @@ function InboundWebhooksListView() {
                 }}
               />
             </div>
-            <Input
+            <NumericInput
               id="inbound-webhook-idempotency-window"
               label={t('security.webhooks.inbound.idempotency.windowSeconds')}
-              type="number"
+              maxDecimals={0}
               min={60}
               value={identityForm.idempotencyWindowSeconds}
-              onChange={(event) => {
-                setIdentityForm((current) => ({
-                  ...current,
-                  idempotencyWindowSeconds: Number(event.target.value) || 86400,
-                }));
+              onChange={(value) => {
+                setIdentityForm((current) => ({ ...current, idempotencyWindowSeconds: value || 86400 }));
               }}
             />
             <div className="border-t border-gray-200 pt-4">
@@ -1884,51 +1883,42 @@ function InboundWebhooksListView() {
             )}
             {identityForm.inboundWebhookId ? (
               <div className="border-t border-gray-200 pt-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-gray-900">
-                      {t('security.webhooks.inbound.deliveryLog.title')}
-                    </h3>
-                    <p className="mt-1 text-sm text-gray-500">
-                      {t('security.webhooks.inbound.deliveryLog.help')}
-                    </p>
+                <SettingsList>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-semibold text-gray-900">
+                        {t('security.webhooks.inbound.deliveryLog.title')}
+                      </h3>
+                      <p className="mt-1 text-sm text-gray-500">
+                        {t('security.webhooks.inbound.deliveryLog.help')}
+                      </p>
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {inboundDeliveryPage
+                        ? t('security.webhooks.inbound.deliveryLog.pageSummary', {
+                          page: inboundDeliveryPage.page,
+                          total: Math.max(1, Math.ceil(inboundDeliveryPage.total / inboundDeliveryPage.limit)),
+                        })
+                        : null}
+                    </div>
                   </div>
-                  <div className="text-xs text-gray-500">
-                    {inboundDeliveryPage
-                      ? t('security.webhooks.inbound.deliveryLog.pageSummary', {
-                        page: inboundDeliveryPage.page,
-                        total: Math.max(1, Math.ceil(inboundDeliveryPage.total / inboundDeliveryPage.limit)),
-                      })
-                      : null}
-                  </div>
-                </div>
-                <div className="mb-3 max-w-xs">
-                  <CustomSelect
-                    id="inbound-webhook-delivery-status-filter"
-                    label={t('security.webhooks.inbound.deliveryLog.columns.status')}
-                    value={inboundDeliveryStatusFilter}
-                    onValueChange={(value) => {
-                      setInboundDeliveryStatusFilter(value as InboundWebhookDispatchStatus | 'all');
-                      setInboundDeliveryPageNumber(1);
-                    }}
-                    options={inboundDeliveryStatusOptions}
-                  />
-                </div>
-                {inboundDeliveryPage && inboundDeliveryPage.data.length > 0 ? (
-                  <DataTable<InboundWebhookDelivery>
-                    id="inbound-webhook-deliveries-table"
-                    data={inboundDeliveryPage.data}
-                    columns={inboundDeliveryColumns}
-                    pagination
-                    currentPage={inboundDeliveryPageNumber}
-                    onPageChange={setInboundDeliveryPageNumber}
-                    pageSize={inboundDeliveryPage.limit}
-                  />
-                ) : (
-                  <div className="rounded-lg border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-500">
-                    {t('security.webhooks.inbound.deliveryLog.empty')}
-                  </div>
-                )}
+                  <ListFilterToolbar controller={deliveryList} />
+                  {inboundDeliveryPage && inboundDeliveryPage.data.length > 0 ? (
+                    <DataTable<InboundWebhookDelivery>
+                      id="inbound-webhook-deliveries-table"
+                      data={inboundDeliveryPage.data}
+                      columns={inboundDeliveryColumns}
+                      pagination
+                      currentPage={inboundDeliveryPageNumber}
+                      onPageChange={deliveryList.setPage}
+                      pageSize={inboundDeliveryPage.limit}
+                    />
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-500">
+                      {t('security.webhooks.inbound.deliveryLog.empty')}
+                    </div>
+                  )}
+                </SettingsList>
               </div>
             ) : null}
           </div>
@@ -2107,10 +2097,7 @@ function InboundWebhooksListView() {
 function OutboundWebhooksSetup() {
   const { t } = useTranslation('msp/profile');
   const { locale } = useFormatters();
-  const searchParams = useSearchParams();
-  const [ownerScope, setOwnerScope] = useState<'tenant' | 'mcp'>(() =>
-    isEnterprise && searchParams?.get('owner') === 'mcp' ? 'mcp' : 'tenant');
-  const [ownerUserId, setOwnerUserId] = useState(ALL_OWNERS);
+  const [ownerScope, setOwnerScope] = useAddressView('owner', isEnterprise ? ['tenant', 'mcp'] : ['tenant']);
   const [owners, setOwners] = useState<McpSubscriptionOwnerOption[]>([]);
   const latestLoad = useRef(0);
   const [webhooks, setWebhooks] = useState<WebhookSettingsView[]>([]);
@@ -2130,11 +2117,30 @@ function OutboundWebhooksSetup() {
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
   const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'deliveries'>('list');
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  const [tableCurrentPage, setTableCurrentPage] = useState(1);
-  const [tablePageSize, setTablePageSize] = useState(10);
-
   const isMcpView = ownerScope === 'mcp';
+  const list = useListController({
+    id: 'webhooks',
+    filters: isMcpView
+      ? [
+          selectFilter({
+            key: 'ownerUser',
+            name: t('security.webhooks.mcp.ownerFilter'),
+            options: [
+              { value: ALL_OWNERS, label: t('security.webhooks.mcp.allOwners') },
+              ...owners.map((owner) => ({
+                value: owner.ownerUserId,
+                label: owner.ownerName ?? t('security.webhooks.mcp.unknownOwner'),
+              })),
+            ],
+            all: ALL_OWNERS,
+            optionsLoadLater: true,
+          }),
+        ]
+      : [],
+    address: { prefix: 'hooks.' },
+  });
+  const { setFilter } = list;
+  const ownerUserId = (isMcpView && list.query.values.ownerUser) || ALL_OWNERS;
   const neverLabel = t('security.webhooks.common.never');
   const noResponseCodeLabel = t('security.webhooks.deliveries.noResponseCode');
 
@@ -2196,7 +2202,7 @@ function OutboundWebhooksSetup() {
       }
       setOwners(nextOwners);
       if (owner && !nextOwners.some((option) => option.ownerUserId === owner)) {
-        setOwnerUserId(ALL_OWNERS);
+        setFilter('ownerUser', ALL_OWNERS);
       }
       setWebhooks(nextWebhooks);
       setEventOptions(nextEventOptions);
@@ -2224,23 +2230,21 @@ function OutboundWebhooksSetup() {
     } finally {
       if (load === latestLoad.current) setLoading(false);
     }
-  }, [loadDeliveries, ownerScope, ownerUserId, resetForm, t]);
+  }, [loadDeliveries, ownerScope, ownerUserId, resetForm, setFilter, t]);
 
   useEffect(() => {
     void loadData(null);
   }, [loadData]);
 
-  const showOwner = useCallback((scope: 'tenant' | 'mcp', owner: string = ALL_OWNERS) => {
+  const showScope = useCallback((scope: 'tenant' | 'mcp') => {
+    if (scope === ownerScope) return;
     setOwnerScope(scope);
-    setOwnerUserId(owner);
-    setTableCurrentPage(1);
+    setFilter('ownerUser', ALL_OWNERS);
     setStatusMessage(null);
-    if (scope !== ownerScope) {
-      setWebhooks([]);
-      setStats(null);
-      setLoading(true);
-    }
-  }, [ownerScope]);
+    setWebhooks([]);
+    setStats(null);
+    setLoading(true);
+  }, [ownerScope, setFilter, setOwnerScope]);
 
   const handleNewClick = useCallback(() => {
     resetForm();
@@ -2519,7 +2523,7 @@ function OutboundWebhooksSetup() {
     {
       title: t('security.webhooks.list.columns.name'),
       dataIndex: 'name',
-      minWidth: '170px',
+      kind: 'name',
       render: (_value, webhook) => (
         <div>
           <div className="font-medium text-gray-900">{webhook.name}</div>
@@ -2535,7 +2539,8 @@ function OutboundWebhooksSetup() {
     {
       title: t('security.webhooks.list.columns.status'),
       dataIndex: 'healthStatus',
-      minWidth: '90px',
+      kind: 'status',
+      keep: 1,
       render: (_value, webhook) => (
         <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getHealthBadgeClasses(webhook.healthStatus)}`}>
           {t(`security.webhooks.health.${webhook.healthStatus}`, { defaultValue: webhook.healthStatus })}
@@ -2545,21 +2550,23 @@ function OutboundWebhooksSetup() {
     {
       title: t('security.webhooks.list.columns.lastDelivery'),
       dataIndex: 'lastDeliveryAt',
-      minWidth: '100px',
+      kind: 'date',
+      keep: 3,
       render: (value) => formatDateTime(value as string | null, locale, neverLabel),
     },
     {
       title: t('security.webhooks.list.columns.success'),
       dataIndex: 'successRate',
-      minWidth: '90px',
+      kind: 'number',
+      keep: 2,
       render: (value) => formatPercent(value as number),
     },
     {
       title: t('security.webhooks.list.columns.actions'),
       dataIndex: 'webhookId',
+      keep: 'always',
+      kind: 'actions',
       sortable: false,
-      width: '64px',
-      minWidth: '64px',
       render: (_value, webhook) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -2605,29 +2612,27 @@ function OutboundWebhooksSetup() {
       {
         title: t('security.webhooks.mcp.columns.owner'),
         dataIndex: 'ownerName',
-        minWidth: '120px',
+        kind: 'person',
+        keep: 4,
         render: (_value, webhook) => <McpSubscriptionOwner subscription={webhook} />,
       },
       {
         title: t('security.webhooks.mcp.columns.connection'),
         dataIndex: 'connectionName',
-        minWidth: '100px',
+        kind: 'text',
+        keep: 6,
         render: (value) => (value as string | null) ?? '—',
       },
       {
         title: t('security.webhooks.mcp.columns.expires'),
         dataIndex: 'expiresAt',
-        minWidth: '110px',
+        kind: 'date',
+        keep: 5,
         render: (value) => <McpSubscriptionExpiry expiresAt={value as string | null} />,
       },
       ...otherColumns.filter((column) => column.dataIndex !== 'successRate'),
     ];
   }, [isMcpView, t, webhookColumns]);
-
-  const handleTablePageSizeChange = useCallback((newPageSize: number) => {
-    setTablePageSize(newPageSize);
-    setTableCurrentPage(1);
-  }, []);
 
   const webhookList = webhooks.length === 0 && !loading ? (
     <p className="text-sm text-muted-foreground">
@@ -2641,10 +2646,7 @@ function OutboundWebhooksSetup() {
       data={webhooks}
       columns={visibleColumns}
       pagination
-      currentPage={tableCurrentPage}
-      onPageChange={setTableCurrentPage}
-      pageSize={tablePageSize}
-      onItemsPerPageChange={handleTablePageSizeChange}
+      {...list.paging}
       rowClassName={(record) =>
         selectedWebhookId === record.webhookId ? 'bg-primary-50/50' : ''
       }
@@ -2659,7 +2661,7 @@ function OutboundWebhooksSetup() {
           <div id="webhooks-owner-scope" className="w-fit">
             <ViewSwitcher
               currentView={ownerScope}
-              onChange={(scope) => showOwner(scope)}
+              onChange={showScope}
               options={[
                 { value: 'tenant', label: t('security.webhooks.mcp.scope.webhooks'), id: 'webhooks-owner-scope-tenant' },
                 { value: 'mcp', label: t('security.webhooks.mcp.scope.subscriptions'), id: 'webhooks-owner-scope-mcp' },
@@ -2670,6 +2672,7 @@ function OutboundWebhooksSetup() {
           </div>
         ) : null}
         <SettingsSection
+          wide
           title={t(isMcpView ? 'security.webhooks.mcp.title' : 'security.webhooks.title')}
           description={t(isMcpView ? 'security.webhooks.mcp.description' : 'security.webhooks.description')}
         >
@@ -2702,21 +2705,7 @@ function OutboundWebhooksSetup() {
 
           {isMcpView ? (
             <>
-              <SettingsRow>
-                <CustomSelect
-                  id="webhooks-owner-filter"
-                  label={t('security.webhooks.mcp.ownerFilter')}
-                  value={ownerUserId}
-                  onValueChange={(owner) => showOwner('mcp', owner)}
-                  options={[
-                    { value: ALL_OWNERS, label: t('security.webhooks.mcp.allOwners') },
-                    ...owners.map((owner) => ({
-                      value: owner.ownerUserId,
-                      label: owner.ownerName ?? t('security.webhooks.mcp.unknownOwner'),
-                    })),
-                  ]}
-                />
-              </SettingsRow>
+              <ListFilterToolbar controller={list} />
               {loading ? (
                 <p className="text-sm text-muted-foreground">{t('security.webhooks.list.loading')}</p>
               ) : null}
@@ -2731,9 +2720,7 @@ function OutboundWebhooksSetup() {
             >
               {webhookList}
               <SettingsRow>
-                <Button id="admin-webhooks-new" onClick={handleNewClick}>
-                  {t('security.webhooks.newWebhook')}
-                </Button>
+                <CreateButton id="admin-webhooks-new" onClick={handleNewClick} label={t('security.webhooks.newWebhook')} />
               </SettingsRow>
             </SettingsPart>
           )}

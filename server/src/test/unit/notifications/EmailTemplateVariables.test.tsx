@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   getLocale: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: mocks.session }),
 }));
@@ -43,6 +44,7 @@ vi.mock('@alga-psa/user-composition/hooks', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
   useTranslation: () => ({
     t: (key: string, fallback?: string | { defaultValue?: string }) =>
       typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key,

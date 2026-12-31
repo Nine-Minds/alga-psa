@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function IntegrationsSettingsRoute() {
   return (
-    <SettingsTab tabId="integrations">
+    <SettingsTab tabId="integrations" ownFrame>
       <IntegrationsSettingsBody />
     </SettingsTab>
   );

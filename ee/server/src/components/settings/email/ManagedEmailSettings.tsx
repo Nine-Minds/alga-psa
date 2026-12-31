@@ -16,6 +16,8 @@ import {
   SettingsSwitchField,
 } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
@@ -577,13 +579,12 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                 value={newDomain}
                 onChange={(e) => setNewDomain(e.target.value)}
               />
-              <Button
+              <CreateButton
                 id="add-managed-domain-button"
                 onClick={handleAddDomain}
                 disabled={!newDomain.trim() || busyDomain !== null}
-              >
-                {t('managed.outbound.addDomainButton')}
-              </Button>
+                label={t('managed.outbound.addDomainButton')}
+              />
             </SettingsRow>
           </SettingsField>
 
@@ -657,12 +658,13 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                     label={t('managed.outbound.smtp.portLabel')}
                     htmlFor="smtp-port"
                   >
-                    <Input
+                    <NumericInput
                       id="smtp-port"
-                      type="number"
+                      maxDecimals={0}
+                      min={1}
+                      max={65535}
                       value={smtpConfig?.config.port || 587}
-                      placeholder="587"
-                      onChange={(e) => updateSmtpField('port', parseInt(e.target.value) || 587)}
+                      onChange={(value) => updateSmtpField('port', value ?? 587)}
                     />
                   </SettingsField>
                 </div>
@@ -693,7 +695,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                       />
                       <button
                         type="button"
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                        className="absolute inset-y-0 right-3 flex items-center"
                         onClick={() => setShowSmtpPassword(!showSmtpPassword)}
                       >
                         {showSmtpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -801,10 +803,10 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
                     </Button>
                   </SettingsRow>
                   {smtpTestResult && (
-                    <div className={`flex items-start gap-2 text-sm ${smtpTestResult.success ? 'text-green-600' : 'text-red-600'}`}>
+                    <div className={`flex items-start gap-toolbar text-sm ${smtpTestResult.success ? 'text-green-600' : 'text-red-600'}`}>
                       {smtpTestResult.success
-                        ? <CheckCircle className="h-4 w-4 mt-0.5 shrink-0" />
-                        : <XCircle className="h-4 w-4 mt-0.5 shrink-0" />}
+                        ? <CheckCircle className="h-5 w-4 shrink-0" />
+                        : <XCircle className="h-5 w-4 shrink-0" />}
                       <span>{smtpTestResult.success ? smtpTestResult.message : smtpTestResult.error}</span>
                     </div>
                   )}
@@ -829,6 +831,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
       {emailSettings && (
         <SettingsSection
           title={t('managed.outbound.diagnosticsButton', 'Run outbound diagnostics')}
+          description={t('managed.outbound.diagnosticsDescription', 'Check the saved outbound settings step by step. You can also send a test message.')}
         >
           <Button
             id="open-outbound-diagnostics"

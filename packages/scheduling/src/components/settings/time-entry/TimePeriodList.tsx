@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ITimePeriodSettings, ITimePeriodView } from '@alga-psa/types';
 import TimePeriodForm from './TimePeriodForm';
 import { getTimePeriodSettings, fetchAllTimePeriods } from '@alga-psa/scheduling/actions/timePeriodsActions';
@@ -119,17 +120,22 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
     {
       title: t('timeEntry.periods.columns.startDate'),
       dataIndex: 'start_date',
+      kind: 'date',
       render: (value) => value.slice(0, 10)
     },
     {
       title: t('timeEntry.periods.columns.endDate'),
       dataIndex: 'end_date',
+      kind: 'date',
+      keep: 1,
       // Show the last inclusive day (end_date is exclusive - the day AFTER the period)
       render: (value) => formatPeriodLastDay(value)
     },
     ...(canEdit ? [{
       title: t('timeEntry.periods.columns.actions'),
       dataIndex: 'period_id' as const,
+      kind: 'actions' as const,
+      keep: 'always' as const,
       render: (_: unknown, record: ITimePeriodView) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -191,16 +197,15 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
       />
       {permissions.create && (
         <SettingsRow>
-          <Button
+          <CreateButton
             id="create-time-period-button"
             onClick={() => {
               setMode('create');
               setSelectedPeriod(null);
               setIsFormOpen(true);
             }}
-          >
-            {t('timeEntry.periods.create')}
-          </Button>
+            label={t('timeEntry.periods.create')}
+          />
         </SettingsRow>
       )}
       <TimePeriodForm

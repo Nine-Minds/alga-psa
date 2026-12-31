@@ -38,6 +38,7 @@ import { withAuth } from '@alga-psa/auth';
 import { buildInvoiceEmailJobPayload } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { isClientUserType, JobStatus } from '@alga-psa/types';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
+import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import { queryClientHourBlockBalances } from '@alga-psa/shared/billingClients/hourBlockReadQueries';
 import { blockOwnerAtDate, computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
 import { getAvailableCredit } from '@alga-psa/billing/lib/creditBalance';
@@ -267,7 +268,13 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
       return plan;
     }
 
-    return plan ? normalizeLiveRecurringStorage(plan as any) as IClientContractLine : null;
+    if (!plan) return null;
+    // A billing profile with its own cycle bills the line on that one.
+    const cycleOverrides = await loadLineCycleOverrides(knex, tenant, { contractLineIds: [plan.contract_line_id] });
+    return normalizeLiveRecurringStorage({
+      ...(plan as any),
+      client_billing_cycle: cycleOverrides.get(plan.contract_line_id) ?? (plan as any).client_billing_cycle,
+    }) as IClientContractLine;
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {

@@ -75,6 +75,7 @@ const i18nStubs = vi.hoisted(() => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => i18nStubs.formatters,
   useTranslation: () => i18nStubs.translation,
+  useOptionalI18n: () => null,
 }));
 
 import QuoteDocumentTemplateEditor from './QuoteDocumentTemplateEditor';
@@ -203,10 +204,11 @@ describe('quote layout editor header row', () => {
     const version = byId<HTMLInputElement>('quote-template-version-input');
     expect(version.value).toBe('3');
 
-    // A number input hands the component whatever was typed; the clamp is what keeps it legal.
-    for (const typed of ['0', '-4', 'abc']) {
+    // The shared number field applies its bounds when it is left, and takes no minus sign here.
+    for (const [typed, kept] of [['0', '1'], ['abc', '1'], ['2.7', '2'], ['-4', '4']]) {
       fireEvent.change(version, { target: { value: typed } });
-      expect(byId<HTMLInputElement>('quote-template-version-input').value).toBe('1');
+      fireEvent.blur(version);
+      expect(version.value).toBe(kept);
     }
   });
 

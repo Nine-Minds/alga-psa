@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, Layers } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -80,17 +81,15 @@ export function BucketPoolDraftEditor({
             defaultValue: 'Bucket pools for this line',
           })}
         </Label>
-        <Button
+        <CreateButton
           id="wizard-add-bucket-pool-button"
           type="button"
           variant="outline"
           size="sm"
           disabled={hasCatchAll && pools.length > 0 && unpooledLineServices.length === 0}
           onClick={() => setShowCreate(!showCreate)}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
-        </Button>
+          label={t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
+        />
       </div>
 
       <SellHourBlockNote id="wizard-bucket-pools-sell-hour-block-note" />

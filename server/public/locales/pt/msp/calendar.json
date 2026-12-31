@@ -7,8 +7,6 @@
         "description": "Conecte seu calendário pessoal do Google ou Microsoft para sincronizar as entradas de programação atribuídas. Os eventos que você criar no Alga aparecerão em seu calendário externo quando você for atribuído a eles."
       },
       "buttons": {
-        "googleCalendar": "Google Agenda",
-        "outlookCalendar": "Calendário do Outlook",
         "addGoogleCalendar": "Adicionar Google Agenda",
         "addOutlookCalendar": "Adicionar calendário do Outlook"
       },
@@ -107,6 +105,9 @@
       },
       "errors": {
         "notAuthorized": "Este provedor de calendário ainda não concluiu a autorização OAuth. Abra as configurações, clique em Autorizar e sincronize novamente."
+      },
+      "connection": {
+        "description": "Como este calendário está conectado, em que direção ele sincroniza e quando foi sincronizado pela última vez."
       }
     },
     "sync": {

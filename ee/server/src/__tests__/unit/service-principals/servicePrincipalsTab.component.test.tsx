@@ -43,6 +43,7 @@ const stableT = vi.hoisted(() => ({ t: (key: string, options?: { defaultValue?: 
   return String(options?.defaultValue ?? shared).replace(/\{\{(\w+)\}\}/g, (_m, n) => String(options?.[n] ?? ''));
 } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => stableT,
   useFormatters: () => ({ formatDate: (d: Date) => d.toISOString().slice(0, 10) }),
 }));

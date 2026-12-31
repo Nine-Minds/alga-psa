@@ -533,6 +533,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "Kit: {{kit}}",
       "AlgaPay",
       "Aa",
       "ACME Corp",
@@ -644,7 +645,6 @@
       "Contract.pdf",
       "Minimum",
       "Maximum",
-      "+ Filter",
       "Operator",
       "{{name}} (standard)",
       "{{type}} {{qty}} × {{name}}",

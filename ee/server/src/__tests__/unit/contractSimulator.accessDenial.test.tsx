@@ -33,7 +33,7 @@ vi.mock("@alga-psa/ui/lib/i18n/client", () => ({
 vi.mock("server/src/context/TierContext", () => ({ useTierFeature: () => true }));
 vi.mock("@alga-psa/billing/actions/contractSimulationActions", () => actions);
 vi.mock("@alga-psa/billing/actions/invoiceTemplates", () => ({
-  getInvoiceTemplates: vi.fn(async () => []),
+  getClientInvoiceTemplate: vi.fn(async () => null),
 }));
 vi.mock("@alga-psa/ui/components/Button", () => ({
   Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (

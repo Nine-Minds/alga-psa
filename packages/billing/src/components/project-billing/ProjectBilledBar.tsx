@@ -36,10 +36,10 @@ export default function ProjectBilledBar({
   const denominator = totalCents && totalCents > 0 ? totalCents : captured;
 
   return (
-    <div className="flex items-center space-x-2">
-      <h5 className="font-bold text-gray-800 dark:text-gray-200">{t('billing.billed.label', 'Billed:')}</h5>
-      <div className="flex items-center space-x-3">
-        <span className="whitespace-nowrap text-base text-gray-800 dark:text-gray-200">
+    <div className="flex items-center gap-label">
+      <span className="font-semibold">{t('billing.billed.label', 'Billed:')}</span>
+      <div className="flex items-center gap-toolbar">
+        <span className="whitespace-nowrap">
           {totalCents != null
             ? t('billing.billed.ofTotal', '{{invoiced}} of {{total}}', {
               invoiced: money(invoicedCents, currency ?? undefined),

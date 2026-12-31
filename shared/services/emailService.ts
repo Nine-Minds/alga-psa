@@ -123,38 +123,6 @@ function getDefaultPhoneNumber(contact: {
     || contact.phone_numbers.find((phoneNumber) => phoneNumber.is_default)?.phone_number;
 }
 
-export interface CreateTicketFromEmailInput {
-  title: string;
-  description: string;
-  client_id?: string;
-  contact_id?: string;
-  source: string;
-  board_id: string;
-  status_id: string;
-  priority_id: string;
-  email_metadata: {
-    messageId: string;
-    threadId?: string;
-    from: {
-      email: string;
-      name?: string;
-    };
-    inReplyTo?: string;
-    references?: string[];
-    providerId: string;
-  };
-}
-
-export interface CreateTicketFromEmailOutput {
-  ticket_id: string;
-  ticket_number: string;
-  title: string;
-  description: string;
-  status: string;
-  priority: string;
-  created_at: string;
-}
-
 export interface CreateCommentFromEmailInput {
   ticket_id: string;
   content: string;
@@ -358,67 +326,6 @@ export class EmailService {
       };
     } catch (error: any) {
       logger.error('Error finding ticket by email thread:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Create ticket from email
-   */
-  async createTicketFromEmail(input: CreateTicketFromEmailInput): Promise<CreateTicketFromEmailOutput> {
-    try {
-      const ticketId = uuidv4();
-      const now = new Date();
-
-      // Generate ticket number
-      const db = this.db();
-      const nextNumber = await db.table('next_number')
-        .select('next_number')
-        .where({ entity_type: 'tickets' })
-        .first();
-
-      const ticketNumber = nextNumber?.next_number || 1;
-
-      // Update next number
-      await db.table('next_number')
-        .where({ entity_type: 'tickets' })
-        .update({ next_number: ticketNumber + 1 });
-
-      // Create ticket
-      await db.table('tickets').insert({
-        ticket_id: ticketId,
-        tenant: this.tenant,
-        ticket_number: ticketNumber,
-        title: input.title,
-        description: input.description,
-        client_id: input.client_id,
-        contact_name_id: input.contact_id,
-        board_id: input.board_id,
-        status_id: input.status_id,
-        priority_id: input.priority_id,
-        source: input.source,
-        email_metadata: JSON.stringify(input.email_metadata),
-        created_at: now,
-        updated_at: now
-      });
-
-      // Get status and priority names for response
-      const [status, priority] = await Promise.all([
-        db.table('statuses').select('status_name').where('status_id', input.status_id).first(),
-        db.table('priorities').select('priority_name').where('priority_id', input.priority_id).first()
-      ]);
-
-      return {
-        ticket_id: ticketId,
-        ticket_number: ticketNumber.toString(),
-        title: input.title,
-        description: input.description,
-        status: status?.status_name || 'Unknown',
-        priority: priority?.priority_name || 'Unknown',
-        created_at: now.toISOString()
-      };
-    } catch (error: any) {
-      logger.error('Error creating ticket from email:', error);
       throw error;
     }
   }

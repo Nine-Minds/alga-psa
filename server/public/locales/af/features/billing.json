@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Benoemde betalingsvoorwaardes",
     "help": "Wysigings geld vir toekomstige fakture. Geargiveerde voorwaardes bly van krag waar dit reeds toegeken is. U kan ’n geargiveerde naam hergebruik.",
-    "add": "Voeg voorwaarde by",
+    "add": "Nuwe betalingsvoorwaarde",
     "name": "Naam van voorwaarde",
     "rule": "Reël vir vervaldatum",
     "days": "Dae ná faktuurdatum",
@@ -136,7 +136,6 @@
       "subtotal": "Subtotaal vir ligging",
       "unassigned": "Items sonder ’n ligging",
       "pickerPlaceholder": "Kies ’n ligging",
-      "addLocationButton": "+ Voeg ligging by",
       "removeGroup": "Verwyder ligging",
       "emptyGroup": "Daar is nog geen items vir hierdie ligging nie.",
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om vir meer as een ligging te kan faktureer.",
@@ -230,7 +229,6 @@
       "notSet": "Geen ligging gekies nie",
       "groupHeading": "Ligging",
       "pickerPlaceholder": "Kies ’n ligging",
-      "addLocationButton": "+ Voeg ligging by",
       "removeGroup": "Verwyder ligging",
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
       "emptyGroup": "Daar is nog geen items vir hierdie ligging nie.",
@@ -313,7 +311,7 @@
       },
       "changed": {
         "title": "Hierdie kwotasie het verander",
-        "body": "Hierdie kwotasie het verander sedert u dit oopgemaak het. Kontak ons asseblief."
+        "body": "Hierdie kwotasie het verander sedert u dit oopgemaak het. Herlaai asseblief die bladsy om die bygewerkte totaal te sien."
       },
       "optionalItems": "Opsionele items",
       "optionalHint": "Kies die opsionele items wat u wil hê. U keuses word gestuur wanneer u die kwotasie aanvaar.",
@@ -451,7 +449,6 @@
       "mixBoth": "herhalend en eenmalig",
       "mixRecurring": "herhalend",
       "mixOneTime": "eenmalig",
-      "addLocation": "+ Voeg ligging by",
       "fromTemplate": "+ Uit sjabloon"
     },
     "clientFacing": {

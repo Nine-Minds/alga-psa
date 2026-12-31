@@ -5,7 +5,7 @@ import tsParser from "@typescript-eslint/parser";
 import pluginReact from "eslint-plugin-react";
 import pluginReactHooks from "eslint-plugin-react-hooks";
 import customRules from "./eslint-plugin-custom-rules/index.js";
-import { UI_CHROME_EXEMPT, UI_CHROME_FILES, UI_CHROME_RULES } from "./eslint-plugin-custom-rules/ui-chrome-scope.js";
+import { UI_RULE_GROUPS } from "./eslint-plugin-custom-rules/ui-chrome-scope.js";
 import { fileURLToPath } from 'url';
 import path from 'path';
 // Ensure tsconfig resolution works regardless of process.cwd()
@@ -228,16 +228,17 @@ export default [
             }
         }
     },
-    // Page-chrome ratchet: per-file ceilings in eslint-plugin-custom-rules/ui-chrome-baseline.json
-    // may fall, never rise. See docs/ui/design_guidelines.md#page-chrome.
-    {
-        files: UI_CHROME_FILES,
-        ignores: [...TS_IGNORES, ...UI_CHROME_EXEMPT],
+    // Page chrome and table columns. For the ratchets, per-file ceilings in
+    // eslint-plugin-custom-rules/ui-chrome-baseline.json may fall, never rise; the other rules have
+    // none. See docs/ui/design_guidelines.md#page-chrome and #tables-column-widths.
+    ...UI_RULE_GROUPS.map(({ files, ignores, rules }) => ({
+        files,
+        ignores: [...TS_IGNORES, ...ignores],
         plugins: {
             "custom-rules": customRules,
         },
-        rules: Object.fromEntries(UI_CHROME_RULES.map((rule) => [`custom-rules/${rule}`, "error"])),
-    },
+        rules: Object.fromEntries(rules.map((rule) => [`custom-rules/${rule}`, "error"])),
+    })),
     // Add plugin-specific configurations with warnings
     {
         ...pluginJs.configs.recommended,

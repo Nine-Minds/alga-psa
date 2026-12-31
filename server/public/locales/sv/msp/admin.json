@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Användarnamn",
@@ -321,7 +320,7 @@
       "description": "Konfigurera standardvärden för ärenden som skapas från e-post"
     },
     "actions": {
-      "addDefaults": "Lägg till standardinställningar"
+      "addDefaults": "Nya standardinställningar"
     },
     "form": {
       "editTitle": "Redigera standardinställningar för ärenden",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Så fungerar det",
+      "description": "När de här standardvärdena gäller för ett ärende.",
       "items": {
         "providerReference": "• Varje e-postleverantör kan hänvisa till en konfiguration med standardinställningar för ärenden",
         "requiredValues": "• När ett e-postmeddelande skapar ett ärende anger dessa standardinställningar värden för obligatoriska fält",
@@ -702,10 +702,8 @@
       "startDate": "Startdatum",
       "endDate": "Slutdatum",
       "status": "Status",
-      "recipient": "Mottagare",
-      "recipientPlaceholder": "Sök e-postadress…",
-      "ticket": "Ärende",
-      "ticketPlaceholder": "Ärende nr …",
+      "recipientPlaceholder": "Sök på mottagare…",
+      "ticket": "Ärendenummer",
       "statusOptions": {
         "all": "Alla",
         "sent": "Skickat",

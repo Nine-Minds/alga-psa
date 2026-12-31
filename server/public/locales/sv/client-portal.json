@@ -3,6 +3,7 @@
     "paymentMethods": "Betalningsmetoder och automatisk betalning"
   },
   "invoice": {
+    "bankPaymentPending": "Bankbetalningen behandlas",
     "autopayWillCharge": "Debiteras {{date}} på {{brand}} •••• {{last4}}",
     "algapayApproved": "Automatisk betalning godkänd för den här fakturan.",
     "algapayApproveFailed": "Det gick inte att godkänna automatisk betalning. Försök igen.",
@@ -91,7 +92,6 @@
       "allTypes": "Alla typer",
       "allStatuses": "Alla statusar"
     },
-    "clearFilters": "Rensa filter",
     "columns": {
       "name": "Namn",
       "type": "Typ",
@@ -102,7 +102,7 @@
     },
     "notAvailable": "Saknas",
     "detailsTitle": "Enhetsdetaljer",
-    "createTicket": "Skapa ärende",
+    "createTicket": "Lägg till ärende",
     "createTicketForDevice": "Skapa ett ärende för den här enheten",
     "rowActionsLabel": "Radåtgärder",
     "loadFailed": "Det gick inte att läsa in enheterna"
@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Snabbåtgärder",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Nytt ärende",
       "requestAppointment": "Begär bokning",
       "viewLatestInvoice": "Visa senaste fakturan",
       "newServiceRequest": "Ny tjänsteförfrågan",
@@ -611,6 +611,14 @@
       }
     },
     "billing": {
+      "bankAccount": "Amerikanskt bankkonto",
+      "bankVerification": {
+        "pending": "Verifiering väntar",
+        "expired": "Verifieringen har gått ut",
+        "update": "Uppdatera eller förnya medgivandet",
+        "usdOnly": "Automatisk betalning kräver fakturering i USD"
+      },
+      "cardStopped": "Kan inte debiteras. Lägg till kortet igen eller använd ett annat.",
       "loadError": "Det gick inte att läsa in faktureringsuppgifterna",
       "addPaymentError": "Det gick inte att lägga till betalningsmetoden",
       "removePaymentError": "Det gick inte att ta bort betalningsmetoden",
@@ -629,6 +637,7 @@
         "paysFor": "Betalar för {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Lägg till amerikanskt bankkonto",
         "setDefault": "Ange som standard",
         "remove": "Ta bort",
         "addPaymentMethod": "Lägg till betalningsmetod",
@@ -640,11 +649,16 @@
         "error": "Det gick inte att spara kortet. Försök igen."
       },
       "autopay": {
+        "bankConsent": "Jag godkänner återkommande bankdebiteringar för fastställda fakturor.",
+        "changeBankAccount": "Använd det här bankkontot för automatisk betalning",
+        "noPaymentMethods": "Lägg till en giltig betalningsmetod för att aktivera automatisk betalning.",
         "title": "Betalningsmetoder och automatisk betalning",
         "loading": "Läser in betalningsmetoder…",
         "profileUnavailable": "Inställningar för betalningsmetod och automatisk betalning är inte tillgängliga för den här faktureringsprofilen.",
         "cardFallback": "Kort",
         "enrolled": "Automatisk betalning är aktiverad.",
+        "notCollecting": "Automatisk betalning drar inga pengar: {{method}} behöver ett nytt medgivande. Lägg till betalningsmetoden igen och välj den sedan för automatisk betalning.",
+        "notCollectingCard": "Automatisk betalning drar inga pengar: {{method}} kan inte debiteras. Lägg till kortet igen eller använd ett annat och välj det sedan för automatisk betalning.",
         "disable": "Stäng av automatisk betalning",
         "consent": "Jag godkänner återkommande debiteringar på det här kortet för fastställda fakturor.",
         "enable": "Aktivera automatisk betalning",
@@ -665,7 +679,8 @@
         "notPayable": "Den här fakturan kan inte längre betalas med den här länken. Den kan redan vara betald eller inte längre öppen för onlinebetalning.",
         "unavailable": "Vi kunde inte öppna betalningssidan just nu. Försök igen om några minuter.",
         "viewInPortal": "Visa fakturan i kundportalen",
-        "contactProvider": "Kontakta din faktureringsleverantör för en ny länk."
+        "contactProvider": "Kontakta din faktureringsleverantör för en ny länk.",
+        "paymentPending": "En bankbetalning för den här fakturan behandlas redan."
       },
       "fields": {
         "cardNumber": "Kortnummer",
@@ -745,6 +760,11 @@
           "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
         },
         "loadError": "Det gick inte att läsa in betalningsinställningarna för AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Kontrollera e-postmeddelandet från Stripe för att slutföra verifieringen av ditt bankkonto.",
+        "verified": "Bankkontot har verifierats och sparats.",
+        "unavailable": "Ditt bankkonto är inte tillgängligt för automatisk betalning. Verifiera det eller lägg till ett bankkonto igen."
       }
     }
   },
@@ -952,6 +972,7 @@
       "title": "Användarhantering",
       "searchUsers": "Sök användare",
       "addNewUser": "Lägg till ny användare",
+      "newUser": "Ny användare",
       "addUser": "Lägg till användare",
       "editUser": "Redigera användare",
       "removeUser": "Ta bort användare",
@@ -1108,6 +1129,7 @@
       "deleteSharedRequestsNote": "Medlemmarna ser inte längre varandras tjänsteförfrågningar, om ingen annan grupp delar dem.",
       "deleteAllRequestsNote": "Medlemmarna ser då bara sina egna tjänsteförfrågningar och de från medarbetare som rapporterar till dem, om ingen annan grupp delar fler.",
       "deleteForms": "Formulär för tjänstebegäran som erbjuds gruppen: {{count}}. Gruppen tas bort från dem.",
+      "deleteDefault": "Det här är standardgruppen för nya ärenden. Nya ärenden delas därefter inte längre automatiskt med någon grupp.",
       "deleteTickets": "Ärenden som delas med gruppen: {{count}}. Gruppen tas bort från dem.",
       "showMembers": "Visa medlemmar",
       "hideMembers": "Dölj medlemmar",
@@ -1188,21 +1210,11 @@
     "needsAttention": "Kräver åtgärd ({{count}})",
     "lowPriority": "Låg prioritet ({{count}})",
     "filters": {
-      "title": "Filtrera aviseringar",
-      "description": "Välj kriterier för att filtrera aviseringsaktiviteter.",
-      "statusLabel": "Status",
-      "unreadOnly": "Endast olästa",
-      "showRead": "Visa lästa",
       "categoryLabel": "Kategori",
       "allCategories": "Alla kategorier",
-      "categoryPlaceholder": "Välj kategori…",
       "dateRangeLabel": "Datumintervall",
       "priorityLabel": "Prioritet",
-      "allPriorities": "Alla prioriteter",
-      "priorityPlaceholder": "Välj prioritet…",
-      "reset": "Återställ",
-      "cancel": "Avbryt",
-      "apply": "Tillämpa filter"
+      "allPriorities": "Alla prioriteter"
     },
     "card": {
       "unread": "Oläst",
@@ -1425,6 +1437,8 @@
       "invoiceData": "Du har inte behörighet att komma åt fakturauppgifterna",
       "billingData": "Du har inte behörighet att komma åt faktureringsuppgifterna",
       "settingsUpdate": "Du har inte behörighet att uppdatera de här inställningarna.",
+      "settingsRead": "Du har inte behörighet att visa de här inställningarna.",
+      "mspOnly": "Meddelanden i kundportalen kan bara hanteras av MSP-användare.",
       "billingSegment": "Du har inte behörighet att komma åt det faktureringssegmentet",
       "warrantyReport": "Åtkomst nekad: rapporten om garantins slut är inte aktiverad för ditt konto",
       "auditReport": "Åtkomst nekad: rapporten om inventeringar på plats är inte aktiverad för ditt konto",
@@ -1540,7 +1554,6 @@
       "description": "Vad en rundvandring på din plats hittade, vad den inte hittade och vad som inte hörde dit.",
       "detailTitle": "Inventering på plats",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Varje inventering listar enheterna som hittades på en plats, och de som inte hittades.",
       "empty": "Din IT-leverantör har inte delat någon inventering på plats med dig än.",
       "emptyRestricted": "En inventering på plats omfattar alla enheter på en plats och visas därför bara för personer som kan se alla dina enheter. Din åtkomst är begränsad till en del av dem.",
       "truncated": "Visar {{count}} enheter, saknade och oväntade först; antalen ovan omfattar hela inventeringen.",

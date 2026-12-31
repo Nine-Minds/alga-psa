@@ -34,13 +34,9 @@
     "description": "Main contacts management page with search, filters, list view, and bulk actions",
     "heading": "Contacts",
     "sharedMailbox": "Shared mailbox",
-    "addContact": "+ Add contact",
+    "addContact": "New contact",
     "actions": "Actions",
     "searchPlaceholder": "Search contacts, notes, and interactions",
-    "clientFilter": {
-      "placeholder": "All clients"
-    },
-    "resetFilters": "Reset",
     "loadFailed": "Could not load contacts.",
     "unknownClient": "Unknown client",
     "noClient": "No client",
@@ -656,7 +652,6 @@
       "portalInvitation": "Portal invitation"
     },
     "filter": {
-      "show": "Show:",
       "active": "Active contacts",
       "inactive": "Inactive contacts",
       "all": "All contacts",
@@ -790,12 +785,7 @@
       "addTicket": "Add ticket",
       "empty": "No tickets found for this contact",
       "filters": {
-        "allAssignees": "All assignees",
-        "allPriorities": "All priorities",
-        "categoryPlaceholder": "Filter by category",
-        "reset": "Reset",
-        "searchPlaceholder": "Search tickets...",
-        "statusPlaceholder": "Select status"
+        "searchPlaceholder": "Search tickets..."
       },
       "loadMore": {
         "label": "Load more tickets",
@@ -860,9 +850,9 @@
       "phone": "Phone",
       "primaryMeta": "primary",
       "noEmails": "No email addresses",
-      "addEmail": "Add an email",
+      "addEmail": "Add email",
       "noPhones": "No phone numbers",
-      "addPhone": "Add a phone number"
+      "addPhone": "Add phone number"
     },
     "portalChip": {
       "deactivated": "Portal · deactivated",
@@ -890,8 +880,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Create ticket",
-      "createFirst": "Create a ticket",
+      "create": "Add ticket",
       "empty": "No tickets yet",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -906,7 +895,6 @@
     "documents": {
       "title": "Documents",
       "add": "Add document",
-      "addFirst": "Add a document",
       "empty": "No documents yet",
       "fallbackTitle": "Document",
       "dialogTitle": "Contact documents"

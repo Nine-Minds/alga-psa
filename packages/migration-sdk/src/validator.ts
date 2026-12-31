@@ -16,6 +16,7 @@ import {
   AMP_28_TABLES,
   AMP_29_TABLES,
   AMP_211_TABLES,
+  AMP_212_TABLES,
   AMP_SOURCE_REFERENCES,
   ampContentFields,
   parseAmpContentUri,
@@ -30,6 +31,12 @@ import {
   tablesRequiringAmp29,
   tablesRequiringAmp210,
   tablesRequiringAmp211,
+  tablesRequiringAmp212,
+  tablesRequiringAmp213,
+  tablesRequiringAmp214,
+  AMP_DOCUMENT_AUDIENCES,
+  AMP_PROTECTED_FILE_AUDIENCES,
+  AMP_PROTECTED_FILE_ID_PREFIX,
   unsupportedVersionReason,
   type AmpEntityType,
   type AmpErrorCode,
@@ -296,6 +303,9 @@ export function validateAmpPackage(
             ['2.9.0', 'AMP_29_REQUIRED', tablesRequiringAmp29(manifest.format_version)],
             ['2.10.0', 'AMP_210_REQUIRED', tablesRequiringAmp210(manifest.format_version)],
             ['2.11.0', 'AMP_211_REQUIRED', tablesRequiringAmp211(manifest.format_version)],
+            ['2.12.0', 'AMP_212_REQUIRED', tablesRequiringAmp212(manifest.format_version)],
+            ['2.13.0', 'AMP_213_REQUIRED', tablesRequiringAmp213(manifest.format_version)],
+            ['2.14.0', 'AMP_214_REQUIRED', tablesRequiringAmp214(manifest.format_version)],
           ] as const) {
             for (const table of tables) {
               if (presentTables.includes(table)) diagnostics.push({
@@ -431,6 +441,13 @@ export function validateAmpPackage(
       const other = Object.values(columns).find(column => column !== named && row[column] != null);
       if (other) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: `"${other}" does not belong to a record whose "${kindColumn}" is "${String(row[kindColumn])}".`, table, recordId: String(row.package_record_id), field: other });
     }
+    for (const table of ['documents', 'document_folders'] as const) for (const row of entityRows[table] ?? []) {
+      if (row.audience != null && !(AMP_DOCUMENT_AUDIENCES as readonly unknown[]).includes(row.audience)) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Unknown audience. It must be one of ${AMP_DOCUMENT_AUDIENCES.join(', ')}.`, table, recordId: String(row.package_record_id), field: 'audience' });
+    }
+    for (const row of entityRows.audit_entries ?? []) {
+      if (row.record_package_record_id == null) continue;
+      if (!idsByTable[row.record_entity as AmpEntityType]?.has(String(row.record_package_record_id))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'The record of an audit entry does not resolve to an included entity.', table: 'audit_entries', recordId: String(row.package_record_id), field: 'record_package_record_id' });
+    }
     const attachmentRows = { [Symbol.iterator]: () => presentTables.includes('attachments') ? reader.readRows('attachments') : [][Symbol.iterator]() };
     const attachmentIndex = new Map<string, number>();
     db.exec('CREATE TEMP TABLE amp_attachment_index (sha TEXT PRIMARY KEY, size INTEGER) WITHOUT ROWID');
@@ -464,6 +481,14 @@ export function validateAmpPackage(
       const indexed = fileAttachment.get(file.package_record_id) as { count: number; size: unknown } | undefined;
       if (indexed?.count !== 1 || indexed.size !== file.size) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'A file record must own exactly one attachment of the same size.', table: 'files', recordId: String(file.package_record_id) });
     }
+    validateProtectedFiles(reader, presentTables, idsByTable, limits, diagnostics, rowCounts,
+      (sha, size) => {
+        const prior = (previousAttachment.get(sha) as { size: number } | undefined)?.size;
+        saveAttachment.run(sha, size);
+        const present = reader.attachmentPath(sha) !== undefined;
+        if (present) attachmentIndex.set(sha, size);
+        return { present, conflicting: prior !== undefined && prior !== size };
+      });
     const attachmentHash = createHash('sha256');
     for (const row of db.prepare('SELECT sha, size FROM amp_attachment_index ORDER BY sha').iterate()) attachmentHash.update(`${row.sha}\t${row.size}\n`, 'utf8');
     const indexedHash = attachmentHash.digest('hex');
@@ -655,9 +680,9 @@ function validateEntityRow(
     // that uses it. A table whose own spec declares the field as `number`
     // means it: a billing line's `quantity` is a measure (1.5 hours, half a
     // unit), not the count of discrete items `product_stock.quantity` is.
-    // The records of 2.8, 2.9 and 2.11 are a tenant's own history and setup, not an import list: a landed
+    // The records of 2.8, 2.9, 2.11 and 2.12 are a tenant's own history and setup, not an import list: a landed
     // cost is a movement of zero items and a usage total can be zero. Only the kind was checked above.
-    if (declared[field]?.kind === 'number' || ([...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_211_TABLES] as readonly string[]).includes(table)) {
+    if (declared[field]?.kind === 'number' || ([...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_211_TABLES, ...AMP_212_TABLES] as readonly string[]).includes(table)) {
       continue;
     }
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < range.min || value > range.max) {
@@ -890,7 +915,7 @@ function validateAuxiliaryTables(
 
       // These tables have their own validation pass after the generic entity
       // references have been collected.
-      if (table === 'attachments' || table === 'exclusions') continue;
+      if (table === 'attachments' || table === 'exclusions' || table === 'protected_files') continue;
 
       if (!(AMP_ENTITY_TABLES as readonly string[]).includes(String(entityType))) {
         diagnostics.push({
@@ -939,6 +964,83 @@ function validateAuxiliaryTables(
           diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'value_json must be valid JSON within the allowed nesting depth.', table, recordId, field: 'value_json' });
         }
       }
+    }
+  }
+}
+
+/**
+ * Protected files have no owning entity. Beyond their own shape, no other row may name one: a
+ * record that does is passing a protected file off as an ordinary one, which an import would make
+ * readable. A package that drops the protected row and renames the record cannot be told apart from
+ * one that carries an ordinary file.
+ */
+function validateProtectedFiles(
+  reader: AmpSqliteReader,
+  presentTables: string[],
+  idsByTable: Partial<Record<AmpEntityType, { has(id: string): boolean }>>,
+  limits: AmpLimits,
+  diagnostics: AmpDiagnostic[],
+  rowCounts: Partial<Record<AmpTable, number>>,
+  indexBlob: (sha: string, size: number) => { present: boolean; conflicting: boolean },
+): void {
+  const db = reader.validationDatabase;
+  const table = 'protected_files';
+  const relabelled = (message: string, inTable: string, recordId: unknown) =>
+    diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message, table: inTable, recordId: String(recordId ?? '') });
+  // Holds even when the protected rows were removed: the ids are reserved.
+  for (const other of ['attachments', 'files', 'documents'] as const) {
+    if (!presentTables.includes(other)) continue;
+    const columns = reader.columnNames(other).filter(column => ['package_record_id', 'source_record_id', 'entity_package_record_id'].includes(column));
+    const where = columns.map(column => `"${column}" LIKE '%${AMP_PROTECTED_FILE_ID_PREFIX}%'`).join(' OR ');
+    for (const row of db.prepare(`SELECT package_record_id FROM ${other} WHERE ${where} LIMIT 500`).iterate()) {
+      relabelled('A record uses an id reserved for protected files.', other, row.package_record_id);
+    }
+  }
+  if (!presentTables.includes(table)) return;
+  rowCounts[table] = reader.rowCount(table);
+  if (rowCounts[table]! > limits.rowsPerEntity) {
+    diagnostics.push({ code: 'AMP_LIMIT_EXCEEDED', message: `Table "${table}" has ${rowCounts[table]} rows; the per-entity limit is ${limits.rowsPerEntity}.`, table });
+    return;
+  }
+  db.exec('CREATE TEMP TABLE amp_protected_ids (id TEXT PRIMARY KEY) WITHOUT ROWID');
+  const claim = db.prepare('INSERT OR IGNORE INTO amp_protected_ids VALUES (?)');
+  for (const row of reader.readRows(table)) {
+    const recordId = String(row.package_record_id ?? '');
+    const invalid = (field: string, message: string) => diagnostics.push({ code: 'AMP_INVALID_VALUE', message, table, recordId, field });
+    for (const [field, limit] of [['file_id', limits.opaqueIdBytes], ['conversation_id', limits.opaqueIdBytes], ['ticket_source_record_id', limits.opaqueIdBytes],
+      ['file_name', limits.textBytes], ['media_type', limits.textBytes]] as const) {
+      const value = row[field];
+      if (typeof value !== 'string' || !value || Buffer.byteLength(value, 'utf8') > limit) invalid(field, `"${field}" must be a non-empty string of at most ${limit} bytes.`);
+    }
+    if (recordId !== `${AMP_PROTECTED_FILE_ID_PREFIX}${String(row.file_id)}`) invalid('package_record_id', 'A protected file record id must name its file.');
+    if (typeof row.file_id === 'string' && (claim.run(row.file_id) as { changes: number }).changes === 0) {
+      diagnostics.push({ code: 'AMP_DUPLICATE_RECORD_ID', message: 'A protected file appears more than once.', table, recordId });
+    }
+    if (!(AMP_PROTECTED_FILE_AUDIENCES as readonly string[]).includes(String(row.audience))) invalid('audience', 'Unknown protected file audience.');
+    if (row.ticket_package_record_id != null && !idsByTable.tickets?.has(String(row.ticket_package_record_id))) {
+      diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Protected file ticket does not resolve to an included ticket.', table, recordId, field: 'ticket_package_record_id' });
+    }
+    const sha = row.sha256, size = row.size;
+    if (typeof sha !== 'string' || !/^[a-f0-9]{64}$/.test(sha) || !Number.isSafeInteger(size) || Number(size) < 0 || Number(size) > limits.attachmentBytes) {
+      invalid('sha256', 'Protected file sha256 and size are invalid.');
+      continue;
+    }
+    const { present, conflicting } = indexBlob(sha, Number(size));
+    if (conflicting) invalid('size', 'A repeated attachment digest declares conflicting sizes.');
+    if (!present) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: `Attachment ${sha} has no ZIP entry.`, table, recordId });
+    else if (reader.attachmentSize(sha) !== Number(size)) invalid('size', `Attachment ${sha} size does not match its ZIP content.`);
+  }
+  // An ordinary file record, or an attachment, carrying a protected file's own id.
+  for (const [other, column] of [['files', 'source_record_id'], ['documents', 'source_record_id']] as const) {
+    if (!presentTables.includes(other)) continue;
+    for (const row of db.prepare(`SELECT r.package_record_id FROM ${other} r JOIN amp_protected_ids p ON r.${column} = p.id LIMIT 500`).iterate()) {
+      relabelled('A protected file also appears as an ordinary record.', other, row.package_record_id);
+    }
+  }
+  if (presentTables.includes('attachments')) {
+    for (const row of db.prepare(`SELECT a.package_record_id FROM attachments a JOIN amp_protected_ids p
+      ON a.package_record_id IN ('file-content:' || p.id, 'conversation-file:' || p.id) LIMIT 500`).iterate()) {
+      relabelled('A protected file also appears as an ordinary attachment.', 'attachments', row.package_record_id);
     }
   }
 }

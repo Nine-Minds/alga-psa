@@ -629,7 +629,7 @@ const AppearanceSettings = () => {
         >
           {tenantId && (
             <>
-              <p className="max-w-prose text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {t('appearance.whiteLabel.logoHelp', {
                   defaultValue:
                     'The square mark is used wherever the space is square — the collapsed side menu and circular frames. Drop a wide logo into a square slot and you pick which part becomes the mark; once a wide logo is uploaded you can also cut the mark straight from it. The optional wide logo replaces the mark and the name in the expanded side menu, so upload one that already contains your company name. The side menu follows its own background: dark-background variants on a dark menu, light ones on a light menu, falling back to whichever variant you uploaded.',
