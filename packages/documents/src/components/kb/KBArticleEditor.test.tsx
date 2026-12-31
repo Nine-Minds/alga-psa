@@ -212,8 +212,18 @@ describe('KBArticleEditor', () => {
     Element.prototype.releasePointerCapture ??= () => {};
     Element.prototype.scrollIntoView ??= () => {};
   });
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    // clearAllMocks keeps implementations, so a failing-save or dirty-editor
+    // setup from an earlier test would otherwise leak into later ones.
+    const collab = await import('../../actions/collaborativeEditingActions');
+    const blocks = await import('../../actions/documentBlockContentActions');
+    vi.mocked(collab.syncCollabSnapshot).mockReset().mockResolvedValue({ success: true } as any);
+    vi.mocked(blocks.updateBlockContent).mockReset().mockResolvedValue({ success: true } as any);
+    editorMocks.mounts = 0;
+    editorMocks.fallbackDirty = false;
+    editorMocks.fallbackLoadedCleanly = true;
+    editorMocks.emitCollabStatus = null;
   });
   afterEach(() => {
     cleanup();

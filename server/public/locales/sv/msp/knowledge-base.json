@@ -139,9 +139,7 @@
       "submitForReview": "Skicka in för granskning",
       "publish": "Publicera",
       "archive": "Arkivera",
-      "delete": "Radera permanent",
-      "saving": "Sparar…",
-      "saveContent": "Spara"
+      "delete": "Radera permanent"
     },
     "feedback": {
       "permissionDenied": "Åtkomst nekad",

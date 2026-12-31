@@ -139,9 +139,7 @@
       "submitForReview": "Prześlij do recenzji",
       "publish": "Publikuj",
       "archive": "Archiwizuj",
-      "saving": "Zapisywanie...",
-      "delete": "Usuń trwale",
-      "saveContent": "Zapisz"
+      "delete": "Usuń trwale"
     },
     "feedback": {
       "permissionDenied": "Odmowa pozwolenia",

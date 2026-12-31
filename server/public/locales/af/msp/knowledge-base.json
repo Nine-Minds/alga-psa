@@ -139,15 +139,12 @@
       "submitForReview": "Dien vir hersiening in",
       "publish": "Publiseer",
       "archive": "Argiveer",
-      "saving": "Stoor...",
-      "delete": "Skrap permanent",
-      "saveContent": "Stoor"
+      "delete": "Skrap permanent"
     },
     "feedback": {
       "permissionDenied": "Toestemming geweier",
       "notFound": "Artikel nie gevind nie",
       "loadError": "Die artikel kon nie gelaai word nie.",
-      "noChanges": "Daar is geen wysigings om te stoor nie.",
       "saveError": "Die artikel kon nie gestoor word nie.",
       "saveSuccess": "Die artikel is gestoor.",
       "publishError": "Die artikel kon nie gepubliseer word nie.",

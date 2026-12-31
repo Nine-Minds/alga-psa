@@ -139,9 +139,7 @@
       "submitForReview": "Enviar para revisión",
       "publish": "Publicar",
       "archive": "Archivar",
-      "saving": "Guardando...",
-      "delete": "Eliminar permanentemente",
-      "saveContent": "Guardar"
+      "delete": "Eliminar permanentemente"
     },
     "feedback": {
       "permissionDenied": "Permiso denegado",

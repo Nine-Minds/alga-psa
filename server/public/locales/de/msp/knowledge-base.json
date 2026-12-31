@@ -139,9 +139,7 @@
       "submitForReview": "Zur Überprüfung einreichen",
       "publish": "Veröffentlichen",
       "archive": "Archivieren",
-      "saving": "Speichern...",
-      "delete": "Endgültig löschen",
-      "saveContent": "Speichern"
+      "delete": "Endgültig löschen"
     },
     "feedback": {
       "permissionDenied": "Zugriff verweigert",
