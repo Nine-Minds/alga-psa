@@ -1,10 +1,12 @@
 import { expect, it, vi } from 'vitest';
 
-const { run, configure } = vi.hoisted(() => ({
+const { run, configure, registerInbound } = vi.hoisted(() => ({
   run: vi.fn<() => Promise<void>>(),
   configure: vi.fn<(signal: AbortSignal) => Promise<void>>(),
+  registerInbound: vi.fn(async () => {}),
 }));
 
+vi.mock('../conversationInboundBoot.js', () => ({ registerConversationInboundAtBoot: registerInbound }));
 vi.mock('@temporalio/worker', () => ({
   Runtime: { install: vi.fn() },
   NativeConnection: { connect: vi.fn() },
@@ -33,6 +35,8 @@ it('runs pollers while Temporal schedule setup is still pending and aborts it wh
   try {
     await vi.waitFor(() => expect(configure).toHaveBeenCalledOnce());
     expect(run.mock.calls.length).toBeGreaterThan(0);
+    expect(registerInbound).toHaveBeenCalledOnce();
+    expect(registerInbound.mock.invocationCallOrder[0]).toBeLessThan(run.mock.invocationCallOrder[0]);
     expect(run.mock.invocationCallOrder.at(-1)!).toBeLessThan(configure.mock.invocationCallOrder[0]);
     polling.resolve();
     await started;
