@@ -1,4 +1,6 @@
 import { SERVICE_REQUEST_EXECUTION_MODES } from 'server/src/lib/service-requests/domain';
+import { tenantDb } from '@alga-psa/db';
+import { ServiceRequestExecutionRetryLaterError } from 'server/src/lib/service-requests/providers/contracts';
 import type {
   ServiceRequestExecutionProvider,
   ServiceRequestExecutionResult,
@@ -20,6 +22,7 @@ import {
   INTERACTIVE_ENGINE_CONNECT_TIMEOUT_MS,
   isWorkflowRunLaunchError,
   launchPublishedWorkflowRun,
+  WorkflowRunStartPendingError,
 } from '@alga-psa/workflows/lib/workflowRunLauncher';
 import { WorkflowRunModelV2 } from '@alga-psa/workflows/persistence';
 import {
@@ -179,6 +182,8 @@ async function executeWorkflowSubmission(input: {
       executionKey: `service-request:${input.submissionId}`,
       // The requester is waiting on this call.
       engineConnectTimeoutMs: INTERACTIVE_ENGINE_CONNECT_TIMEOUT_MS,
+      // A retried request picks up its own run, starting it if the engine never got it.
+      resumeExistingRun: true,
     });
     if (!launch.created) {
       // The fire key matched a run from an earlier attempt for this submission. It is not proof
@@ -199,6 +204,12 @@ async function executeWorkflowSubmission(input: {
       workflowExecutionId: launch.runId,
     };
   } catch (error) {
+    if (error instanceof WorkflowRunStartPendingError) {
+      throw new ServiceRequestExecutionRetryLaterError(error.message, {
+        createdTicketId: input.createdTicketId,
+        workflowExecutionId: error.runId,
+      });
+    }
     return {
       status: 'failed',
       errorSummary: workflowLaunchErrorSummary(error),
@@ -383,6 +394,12 @@ const licenseOrderTemplateProvider: ServiceRequestTemplateProvider = {
   ],
 };
 
+/** Stripe may forget an idempotency key after 24 hours; retrying past this could open a second checkout. */
+const STRIPE_IDEMPOTENCY_SAFE_SECONDS = 23 * 60 * 60;
+
+const isLicenseOrderStamp = (stamp: string): boolean =>
+  stamp.startsWith('stripe_session_') || stamp.startsWith('license-issued-');
+
 /**
  * Execution provider for license-order service requests.
  *
@@ -399,6 +416,15 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.WORKFLOW_ONLY,
   validateConfig: () => ({ isValid: true }),
   async execute(context): Promise<ServiceRequestExecutionResult> {
+    // Read fresh: an earlier attempt, or issuance itself, may already have stamped the order.
+    const stored = await tenantDb(context.knex, context.tenant)
+      .table('service_request_submissions')
+      .where({ submission_id: context.submissionId })
+      .first<{ workflow_execution_id: string | null } | undefined>('workflow_execution_id');
+    if (stored?.workflow_execution_id && isLicenseOrderStamp(stored.workflow_execution_id)) {
+      return { status: 'succeeded', workflowExecutionId: stored.workflow_execution_id };
+    }
+
     try {
       const tier = String(context.payload.tier ?? '') as ApplianceLicenseTier;
       const seats = Number.parseInt(String(context.payload.seats ?? ''), 10);
@@ -420,11 +446,25 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
         redirectUrl: checkoutUrl,
       };
     } catch (error) {
+      // Another attempt is creating this session right now; that is not an outcome yet.
+      if ((error as { code?: string } | null)?.code === 'idempotency_key_in_use') {
+        throw new ServiceRequestExecutionRetryLaterError('Checkout creation is already in progress.');
+      }
       return {
         status: 'failed',
         errorSummary: error instanceof Error ? error.message : 'Checkout creation failed.',
       };
     }
+  },
+  getRecoveryBlocker({ ageSeconds, firstAttemptUntracked, workflowExecutionId }) {
+    if (workflowExecutionId && isLicenseOrderStamp(workflowExecutionId)) {
+      return null;
+    }
+    if (firstAttemptUntracked || ageSeconds > STRIPE_IDEMPOTENCY_SAFE_SECONDS) {
+      return 'This license order was interrupted and a checkout may already exist, so it was not '
+        + 'retried. Check Stripe for this request before ordering again.';
+    }
+    return null;
   },
   /**
    * A license order is the only in-app record of money and of the license it bought: the

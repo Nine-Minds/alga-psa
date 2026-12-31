@@ -41,6 +41,30 @@ export interface ServiceRequestExecutionResult {
   errorSummary?: string;
 }
 
+/**
+ * Thrown by a provider that cannot tell yet what happened, typically because an
+ * earlier attempt for the same submission is still in flight. The submission
+ * stays pending and the recovery sweep tries again, within its retry limit.
+ */
+export class ServiceRequestExecutionRetryLaterError extends Error {
+  constructor(
+    message: string,
+    /** What the attempt already produced, stored so staff can find it if retries run out. */
+    readonly references: { createdTicketId?: string; workflowExecutionId?: string } = {}
+  ) {
+    super(message);
+    this.name = 'ServiceRequestExecutionRetryLaterError';
+  }
+}
+
+export interface ServiceRequestRecoveryContext {
+  /** Time since the submission was recorded. */
+  ageSeconds: number;
+  /** No attempt was tracked: the row predates recovery, so its attempt may have lacked today's safeguards. */
+  firstAttemptUntracked: boolean;
+  workflowExecutionId: string | null;
+}
+
 export interface ServiceRequestSubmissionDeleteContext {
   tenant: string;
   submissionId: string;
@@ -72,6 +96,11 @@ export interface ServiceRequestExecutionProvider {
   executionMode: ServiceRequestExecutionMode;
   validateConfig(config: Record<string, unknown>): ServiceRequestProviderValidationResult;
   execute(context: ServiceRequestExecutionContext): Promise<ServiceRequestExecutionResult>;
+  /**
+   * Refuse to re-run a pending submission whose side effect could not be repeated safely.
+   * The returned reason, shown to staff, settles the submission as failed.
+   */
+  getRecoveryBlocker?(context: ServiceRequestRecoveryContext): string | null;
   /**
    * Refuse to destroy one of this provider's submissions. A provider whose execution left
    * state the submission row is the only in-app record of — a payment still to correlate, an
