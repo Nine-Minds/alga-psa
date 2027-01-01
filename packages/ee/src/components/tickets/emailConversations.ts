@@ -1,3 +1,2 @@
-import type { EmailConversationExtension } from '@alga-psa/tickets/components/ticket/conversation/emailConversationTypes';
-
-export const emailConversationExtension: EmailConversationExtension | null = null;
+/** Community has no email conversations. Typed by the tickets package, which this one must not import. */
+export const emailConversationExtension = null;

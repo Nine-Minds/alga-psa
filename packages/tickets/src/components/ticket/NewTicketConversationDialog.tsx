@@ -10,7 +10,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { emailConversationExtension } from '@enterprise/components/tickets/emailConversations';
+import { emailConversationExtension } from './conversation/emailConversationExtension';
 import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';
 import type { ConversationCreationChoice } from './conversation/emailConversationTypes';
 

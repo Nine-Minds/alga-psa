@@ -14,7 +14,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useCapability } from '@alga-psa/ui/hooks/useCapability';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ConversationToolbar as EditionToolbar } from '@enterprise/components/tickets/conversationToolbar';
-import { emailConversationExtension } from '@enterprise/components/tickets/emailConversations';
+import { emailConversationExtension } from './conversation/emailConversationExtension';
 import type { TicketConversationViewDetail } from '../../actions/ticketConversationActions';
 import type { TicketConversationActivityEntry } from '../../lib/conversations/ticketConversationActivity';
 import type { TicketNamedConversationMethods } from '../../lib/ticketDataSource';

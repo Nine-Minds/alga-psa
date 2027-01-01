@@ -1,6 +1,6 @@
 import { lazy } from 'react';
 import { conversationComposerModes as editionComposerModes } from '@enterprise/components/tickets/conversationComposerModes';
-import { emailConversationExtension } from '@enterprise/components/tickets/emailConversations';
+import { emailConversationExtension } from './emailConversationExtension';
 import type { ConversationComposer, ConversationComposerModes } from './composerTypes';
 
 // Loaded on demand: the editor stays out of ticket screens that never open a named conversation.
