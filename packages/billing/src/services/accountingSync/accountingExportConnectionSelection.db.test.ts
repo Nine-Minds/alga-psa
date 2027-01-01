@@ -79,6 +79,7 @@ vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: unknown) => fn }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+// eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- create real disconnect state through the provider repository in this integration test
 import { createDisconnectRecord } from '@alga-psa/integrations/lib/providerDisconnect/repository';
 import { resolveGuardedSyncTarget } from './syncTarget';
 import * as dbModule from '@alga-psa/db';

@@ -57,8 +57,9 @@ vi.mock('@alga-psa/integrations/lib/qbo/qboClientService', () => ({
   }
 }));
 
+const getQboCustomersMock = vi.hoisted(() => vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]));
 vi.mock('@alga-psa/integrations/actions/qboActions', () => ({
-  getQboCustomers: vi.fn(async () => [])
+  getQboCustomers: getQboCustomersMock
 }));
 
 // The shared, audited mapping update is what a re-link must retarget through.
@@ -101,7 +102,6 @@ vi.mock('../services/accountingSync/accountingSync.types', () => ({
 }));
 
 import { checkMultiplePermissions } from '@alga-psa/auth/rbac';
-import { getQboCustomers } from '@alga-psa/integrations/actions/qboActions';
 import { createTenantKnex } from '@alga-psa/db';
 import {
   bulkLinkHistoricalInvoices,
@@ -663,7 +663,7 @@ describe('onboarding read authorization', () => {
         table === 'clients' ? clients : table === 'client_billing_profiles' ? profiles : [],
       )),
     } as any);
-    vi.mocked(getQboCustomers).mockResolvedValueOnce([{ id: 'remote-client', name: 'Example Company', active: true }]);
+    getQboCustomersMock.mockResolvedValueOnce([{ id: 'remote-client', name: 'Example Company', active: true }]);
     await expect(getCustomerMatchCandidates()).resolves.toMatchObject({
       rows: [{ clientId: 'local-client', suggestion: { externalId: 'remote-client', exact: true } }],
     });
@@ -696,6 +696,6 @@ describe('onboarding read authorization', () => {
     await expect(read()).rejects.toThrow('Forbidden');
     expect(createTenantKnex).not.toHaveBeenCalled();
     expect(QboClientService.create).not.toHaveBeenCalled();
-    expect(getQboCustomers).not.toHaveBeenCalled();
+    expect(getQboCustomersMock).not.toHaveBeenCalled();
   });
 });
