@@ -2218,6 +2218,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "dd",
+      "mm",
       "Kit: {{kit}}",
       "[Product] {{name}}",
       "AlgaPay",

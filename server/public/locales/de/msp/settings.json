@@ -2959,6 +2959,7 @@
         "settings": "Anzeigeeinstellungen und Standardwerte",
         "conditions": "Bedingungen",
         "opportunity": "verknüpfte Verkaufschance",
+        "invoice_numbering": "wer die Rechnungsnummer vergeben hat (eine Nummer, die noch auf Xero wartet, kommt als normale Rechnungsnummer an, mit der vorläufigen Nummer, die sie hatte)",
         "additional_fields": "weitere Felder",
         "billing_layout": "gewähltes Layout",
         "contract_template": "ursprüngliche Vertragsvorlage",

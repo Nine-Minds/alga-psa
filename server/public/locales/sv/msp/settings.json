@@ -2959,6 +2959,7 @@
         "settings": "visningsinställningar och standardvärden",
         "conditions": "villkor",
         "opportunity": "länkad affärsmöjlighet",
+        "invoice_numbering": "vem som tilldelade fakturanumret (ett nummer som fortfarande väntar på Xero kommer som ett vanligt fakturanummer, med det preliminära numret det hade)",
         "additional_fields": "ytterligare fält",
         "billing_layout": "vald layout",
         "contract_template": "ursprunglig avtalsmall",

@@ -7,10 +7,11 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Input } from '@alga-psa/ui/components/Input';
 import { SettingsField, SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import type {
   MigrationJobDetails,
   MigrationPullFeedStatus,
@@ -241,12 +242,12 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
                 defaultValue: 'The date only filters tickets and their comments, time entries and attachments.',
               })}
             >
-              <Input
+              <DatePicker
                 id="amp-pull-since"
-                type="date"
-                value={since.slice(0, 10)}
+                clearable
+                value={dateFromString(since.slice(0, 10))}
                 disabled={busy !== null}
-                onChange={(event) => setSince(event.target.value)}
+                onChange={(date) => setSince(dateToString(date))}
               />
             </SettingsField>
 

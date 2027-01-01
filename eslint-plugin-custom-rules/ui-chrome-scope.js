@@ -10,7 +10,6 @@ export const UI_CHROME_RATCHETS = [
   "ui-list-filter",
   "ui-list-spacing",
   "ui-list-view-control",
-  "ui-native-date",
   "ui-overlay-spacing",
   "ui-page-heading",
   "ui-page-spacing",
@@ -25,7 +24,7 @@ export const UI_CHROME_RATCHETS = [
 ];
 
 // No baseline: every occurrence is an error.
-export const UI_CHROME_PLAIN_RULES = ["ui-raw-choice", "ui-raw-number-field"];
+export const UI_CHROME_PLAIN_RULES = ["ui-native-date", "ui-raw-choice", "ui-raw-number-field"];
 
 export const UI_CHROME_RULES = [...UI_CHROME_RATCHETS, ...UI_CHROME_PLAIN_RULES];
 

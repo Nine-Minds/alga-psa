@@ -1157,7 +1157,8 @@
       "edit": "Edit",
       "upload": "Upload",
       "closePreview": "Close preview",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "close": "Close"
     },
     "viewMode": {
       "grid": "Grid",
@@ -1648,12 +1649,42 @@
       "system": "System"
     }
   },
+  "datePicker": {
+    "clear": "Clear",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "selectToday": "Select today",
+    "openCalendar": "Open calendar",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "monthAndYear": "Select month and year",
+    "format": {
+      "day": "dd",
+      "month": "mm",
+      "year": "yyyy"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Close",
+    "empty": "nothing",
+    "footerBoth": "Pick a day to keep going, pick a time to save and close",
+    "footerDateOnly": "Pick a day to save and close",
+    "footerTimeOnly": "Pick a time to save and close",
+    "invalidDate": "Not a date — kept {{value}}",
+    "invalidTime": "Not a time — kept {{value}}",
+    "unavailableDate": "That day can’t be chosen — kept {{value}}"
+  },
   "timePicker": {
     "placeholder": "Select time",
-    "hour": "Hour",
-    "minute": "Minute",
-    "period": "Period",
-    "open": "Open time picker"
+    "open": "Open time picker",
+    "heading": "Time",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Select timezone...",

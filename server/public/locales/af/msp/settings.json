@@ -2959,6 +2959,7 @@
         "settings": "vertooninstellings en verstekwaardes",
         "conditions": "voorwaardes",
         "opportunity": "gekoppelde verkoopsgeleentheid",
+        "invoice_numbering": "wie die fakruurnommer toegeken het (’n nommer wat nog op Xero wag, kom aan as ’n gewone fakruurnommer, met die voorlopige nommer wat dit gehad het)",
         "additional_fields": "bykomende velde",
         "billing_layout": "gekose uitleg",
         "contract_template": "oorspronklike kontraksjabloon",

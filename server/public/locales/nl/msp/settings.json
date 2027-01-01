@@ -2959,6 +2959,7 @@
         "settings": "weergave-instellingen en standaardwaarden",
         "conditions": "voorwaarden",
         "opportunity": "gekoppelde verkoopkans",
+        "invoice_numbering": "wie het factuurnummer heeft toegekend (een nummer dat nog op Xero wacht, komt aan als gewoon factuurnummer, met het voorlopige nummer dat het had)",
         "additional_fields": "aanvullende velden",
         "billing_layout": "gekozen indeling",
         "contract_template": "oorspronkelijk contractsjabloon",

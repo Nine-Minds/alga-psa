@@ -2959,6 +2959,7 @@
         "settings": "paramètres d’affichage et valeurs par défaut",
         "conditions": "conditions",
         "opportunity": "opportunité liée",
+        "invoice_numbering": "qui a attribué le numéro de facture (un numéro encore en attente de Xero arrive comme un numéro de facture ordinaire, avec le numéro provisoire qu’il avait)",
         "additional_fields": "champs supplémentaires",
         "billing_layout": "mise en page choisie",
         "contract_template": "modèle de contrat d’origine",
