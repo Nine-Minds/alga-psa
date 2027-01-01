@@ -14,6 +14,8 @@ const CLIENT_ID = '11111111-1111-4111-8111-111111111111';
 const TAG_ID = '22222222-2222-4222-8222-222222222222';
 const NOTICE_ID = '33333333-3333-4333-8333-333333333333';
 
+const viewer = vi.hoisted(() => ({ language: 'en' }));
+
 const actions = vi.hoisted(() => ({
   list: vi.fn(),
   get: vi.fn(),
@@ -73,7 +75,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
     return text;
   };
   return {
-    useTranslation: () => ({ t: translate, i18n: { language: 'en' } }),
+    useTranslation: () => ({ t: translate, i18n: { language: viewer.language } }),
     useFormatters: () => ({ formatDate: (d: Date | string) => new Date(d).toISOString().slice(0, 10) }),
     useI18n: () => ({ locale: 'en', t: translate, i18n: { language: 'en' } }),
     useOptionalI18n: () => ({ locale: 'en', t: translate, i18n: { language: 'en' } }),
@@ -116,6 +118,7 @@ async function openAddDialog() {
 describe('ClientPortalNoticesSettings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    viewer.language = 'en';
     actions.list.mockResolvedValue([]);
     actions.preview.mockResolvedValue([]);
     actions.findTags.mockResolvedValue([
@@ -294,6 +297,24 @@ describe('ClientPortalNoticesSettings', () => {
       expect(within(frame).getByText('Texte français')).toBeInTheDocument();
       fireEvent.change(document.getElementById('client-portal-notice-preview-locale')!, { target: { value: 'de' } });
       expect(within(frame).getByText('Default text')).toBeInTheDocument();
+    });
+  });
+
+  describe('preview default choice', () => {
+    it('shows the default text for Default even when the viewer speaks a translated locale', async () => {
+      viewer.language = 'fr';
+      const user = await openAddDialog();
+      await user.type(document.getElementById('client-portal-notice-entry-default-message')!, 'Default text');
+      await user.click(document.getElementById('client-portal-notice-add-translation-button')!);
+      fireEvent.change(document.getElementById('client-portal-notice-entry-en-locale')!, { target: { value: 'fr' } });
+      await user.type(document.getElementById('client-portal-notice-entry-fr-message')!, 'Texte français');
+
+      const frame = document.getElementById('client-portal-notice-preview-frame')!;
+      fireEvent.change(document.getElementById('client-portal-notice-preview-locale')!, { target: { value: 'default' } });
+      expect(within(frame).getByText('Default text')).toBeInTheDocument();
+      expect(within(frame).queryByText('Texte français')).not.toBeInTheDocument();
+      fireEvent.change(document.getElementById('client-portal-notice-preview-locale')!, { target: { value: 'fr' } });
+      expect(within(frame).getByText('Texte français')).toBeInTheDocument();
     });
   });
 

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { LOCALE_CONFIG, filterPseudoLocales, type SupportedLocale } from '@alga-psa/core/i18n/config';
-import { isNoticeDismissible } from '@alga-psa/client-portal/lib/clientPortalNotices';
+import { NOTICE_DEFAULT_LOCALE_KEY, isNoticeDismissible } from '@alga-psa/client-portal/lib/clientPortalNotices';
 import type { PortalNotice } from '@alga-psa/client-portal/lib/clientPortalNoticesPortalDb';
 import { ClientPortalNoticeBarView } from '@alga-psa/client-portal/components/layout/ClientPortalNoticeBar';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -71,7 +71,8 @@ export function ClientPortalNoticePreview({ form }: ClientPortalNoticePreviewPro
         {notice && !hidden ? (
           <ClientPortalNoticeBarView
             notices={[notice]}
-            locale={choice === DEFAULT_CHOICE ? null : choice}
+            // 'default' is not a locale, so it resolves to the default entry and never to the viewer's language.
+            locale={choice === DEFAULT_CHOICE ? NOTICE_DEFAULT_LOCALE_KEY : choice}
             onDismiss={() => setHidden(true)}
           />
         ) : (
