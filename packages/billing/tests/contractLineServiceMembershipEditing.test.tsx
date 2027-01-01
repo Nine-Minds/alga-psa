@@ -623,6 +623,35 @@ describe('contract line service membership editing', () => {
     expect(actionMocks.updateContractLine).not.toHaveBeenCalled();
   });
 
+  it('adds a parts-priced kit to the draft with an empty rate', async () => {
+    actionMocks.getServices.mockResolvedValueOnce({
+      services: [{
+        service_id: 'parts-kit', service_name: 'Parts-priced kit', item_kind: 'product',
+        unit_of_measure: 'kit', default_rate: 0, prices: [{ currency_code: 'USD', rate: 0 }],
+      }],
+      partsPricedKitIds: ['parts-kit'],
+    });
+    const onServicesSelected = vi.fn();
+    render(
+      <ServiceSelectionDialog
+        isOpen
+        onClose={vi.fn()}
+        contractLineType="Fixed"
+        currencyCode="USD"
+        existingServiceIds={['existing-service']}
+        onServicesSelected={onServicesSelected}
+      />
+    );
+
+    fireEvent.click(await screen.findByText('Parts-priced kit'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected services' }));
+
+    expect(actionMocks.getServices).toHaveBeenCalledWith(1, 999, expect.objectContaining({ includePartsPricedKitIds: true }));
+    expect(onServicesSelected).toHaveBeenCalledWith([
+      expect.objectContaining({ customRate: null, typeConfig: expect.objectContaining({ base_rate: null }) }),
+    ]);
+  });
+
   it('preserves the selected base rate when creating a usage-service configuration', async () => {
     const onServicesSelected = vi.fn();
     render(

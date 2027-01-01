@@ -52,7 +52,7 @@ export function ServiceSelectionDialog({
   onServicesSelected,
   existingServiceIds = []
 }: ServiceSelectionDialogProps) {
-  const { t } = useTranslation('msp/service-catalog');
+  const { t } = useTranslation(['msp/service-catalog', 'msp/contracts']);
   const { formatCurrency } = useFormatters();
   const [partsPricedKitIds, setPartsPricedKitIds] = useState<Set<string>>(new Set());
   const [services, setServices] = useState<IService[]>([]);
@@ -66,6 +66,7 @@ export function ServiceSelectionDialog({
 
   // Fetch services when dialog opens
   useEffect(() => {
+    let cancelled = false;
     const fetchServices = async () => {
       if (!isOpen) return;
       
@@ -79,6 +80,7 @@ export function ServiceSelectionDialog({
           ...(contractLineType === 'Fixed' ? { includePartsPricedKitIds: true } : {}),
         });
 
+        if (cancelled) return;
         if (isReturnedActionError(servicesResponse)) {
           setError(getErrorMessage(servicesResponse));
           return;
@@ -104,14 +106,16 @@ export function ServiceSelectionDialog({
         setServices(availableServices);
         setFilteredServices(availableServices);
       } catch (err) {
+        if (cancelled) return;
         console.error('Error fetching services:', err);
         setError(t('serviceSelection.errors.load', { defaultValue: 'Failed to load services' }));
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    fetchServices();
+    void fetchServices();
+    return () => { cancelled = true; };
   }, [contractLineType, existingServiceIds, isOpen, t]);
 
   // Filter services based on search query and selected category
@@ -249,7 +253,7 @@ export function ServiceSelectionDialog({
             <Button
               id="add-selected-services-button"
               onClick={handleAddServices}
-              disabled={selectedServices.length === 0 || adding}
+              disabled={selectedServices.length === 0 || loading || adding || Boolean(error)}
             >
               {adding
                 ? t('serviceSelection.actions.adding', { defaultValue: 'Adding...' })
@@ -364,7 +368,10 @@ export function ServiceSelectionDialog({
                         {(() => {
                           const rate = resolveRate(service);
                           return rate === null
-                            ? t('serviceSelection.table.noCatalogPrice', { defaultValue: 'No catalog price' })
+                            ? t('msp/contracts:wizardProducts.validation.noCurrencyPriceEnterUnitPrice', {
+                                defaultValue: 'No {{currency}} price in the catalog. Enter a unit price.',
+                                currency: currencyCode,
+                              })
                             : formatCurrency(rate / 100, currencyCode);
                         })()}
                       </TableCell>
