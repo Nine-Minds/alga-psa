@@ -1,5 +1,4 @@
 import { SERVICE_REQUEST_EXECUTION_MODES } from 'server/src/lib/service-requests/domain';
-import { tenantDb } from '@alga-psa/db';
 import { ServiceRequestExecutionRetryLaterError } from 'server/src/lib/service-requests/providers/contracts';
 import type {
   ServiceRequestExecutionProvider,
@@ -394,12 +393,6 @@ const licenseOrderTemplateProvider: ServiceRequestTemplateProvider = {
   ],
 };
 
-/** Stripe may forget an idempotency key after 24 hours; retrying past this could open a second checkout. */
-const STRIPE_IDEMPOTENCY_SAFE_SECONDS = 23 * 60 * 60;
-
-const isLicenseOrderStamp = (stamp: string): boolean =>
-  stamp.startsWith('stripe_session_') || stamp.startsWith('license-issued-');
-
 /**
  * Execution provider for license-order service requests.
  *
@@ -416,15 +409,6 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
   executionMode: SERVICE_REQUEST_EXECUTION_MODES.WORKFLOW_ONLY,
   validateConfig: () => ({ isValid: true }),
   async execute(context): Promise<ServiceRequestExecutionResult> {
-    // Read fresh: an earlier attempt, or issuance itself, may already have stamped the order.
-    const stored = await tenantDb(context.knex, context.tenant)
-      .table('service_request_submissions')
-      .where({ submission_id: context.submissionId })
-      .first<{ workflow_execution_id: string | null } | undefined>('workflow_execution_id');
-    if (stored?.workflow_execution_id && isLicenseOrderStamp(stored.workflow_execution_id)) {
-      return { status: 'succeeded', workflowExecutionId: stored.workflow_execution_id };
-    }
-
     try {
       const tier = String(context.payload.tier ?? '') as ApplianceLicenseTier;
       const seats = Number.parseInt(String(context.payload.seats ?? ''), 10);
@@ -446,25 +430,26 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
         redirectUrl: checkoutUrl,
       };
     } catch (error) {
-      // Another attempt is creating this session right now; that is not an outcome yet.
-      if ((error as { code?: string } | null)?.code === 'idempotency_key_in_use') {
-        throw new ServiceRequestExecutionRetryLaterError('Checkout creation is already in progress.');
-      }
       return {
         status: 'failed',
         errorSummary: error instanceof Error ? error.message : 'Checkout creation failed.',
       };
     }
   },
-  getRecoveryBlocker({ ageSeconds, firstAttemptUntracked, workflowExecutionId }) {
-    if (workflowExecutionId && isLicenseOrderStamp(workflowExecutionId)) {
-      return null;
+  /**
+   * Never run again: the checkout URL is not stored, so a second run could not send the
+   * customer to pay. Only an issued license makes an interrupted order a success.
+   */
+  settleInterrupted({ workflowExecutionId }) {
+    if (workflowExecutionId?.startsWith('license-issued-')) {
+      return { status: 'succeeded' };
     }
-    if (firstAttemptUntracked || ageSeconds > STRIPE_IDEMPOTENCY_SAFE_SECONDS) {
-      return 'This license order was interrupted and a checkout may already exist, so it was not '
-        + 'retried. Check Stripe for this request before ordering again.';
-    }
-    return null;
+    return {
+      status: 'failed',
+      errorSummary:
+        'This license order was interrupted before the customer was sent to the payment page. '
+        + 'Check Stripe for this request. If it was not paid, the customer can order again.',
+    };
   },
   /**
    * A license order is the only in-app record of money and of the license it bought: the

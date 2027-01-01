@@ -63,7 +63,6 @@ vi.mock('@alga-psa/workflows/lib/workflowRuntimeV2Temporal', async (importOrigin
 
 const stripe = vi.hoisted(() => ({
   calls: [] as Array<{ params: any; options: any }>,
-  failWith: null as (Error & { code?: string }) | null,
 }));
 vi.mock('stripe', () => ({
   default: class {
@@ -71,7 +70,6 @@ vi.mock('stripe', () => ({
       sessions: {
         create: async (params: any, options: any) => {
           stripe.calls.push({ params, options });
-          if (stripe.failWith) throw stripe.failWith;
           return { id: 'cs_test_recovery', url: 'https://checkout.stripe.com/c/pay/cs_test_recovery' };
         },
       },
@@ -79,11 +77,22 @@ vi.mock('stripe', () => ({
   },
 }));
 
-const published = vi.hoisted(() => ({ submitted: [] as Array<{ submissionId: string; executionStatus: string }> }));
+const published = vi.hoisted(() => ({
+  submitted: [] as Array<{ submissionId: string; executionStatus: string }>,
+  searchUpdates: [] as Array<{ submissionId: string; executionStatus: string }>,
+}));
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/event-bus/publishers')>();
   return {
     ...actual,
+    publishEvent: vi.fn(async (event: any) => {
+      if (event.eventType === 'SERVICE_REQUEST_SUBMISSION_UPDATED') {
+        published.searchUpdates.push({
+          submissionId: event.payload.submissionId,
+          executionStatus: event.payload.executionStatus,
+        });
+      }
+    }),
     publishWorkflowEvent: vi.fn(async (event: any) => {
       if (event.eventType === 'SERVICE_REQUEST_SUBMITTED') {
         published.submitted.push({
@@ -203,6 +212,24 @@ async function providerContext(scenario: Scenario, submissionId: string) {
 
 const past = (ms = 60_000) => new Date(Date.now() - ms);
 
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60_000;
+
+/** Backdates a submission and makes it due, as a tracked attempt or as one with no lease. */
+async function makeDue(
+  scenario: Scenario,
+  submissionId: string,
+  { ageMs, leased = true }: { ageMs: number; leased?: boolean }
+) {
+  await tenantTable(scenario.fixture.tenant, 'service_request_submissions')
+    .where({ submission_id: submissionId })
+    .update({
+      created_at: past(ageMs),
+      execution_lease_until: leased ? past() : null,
+      execution_next_retry_at: leased ? past() : null,
+      ...(leased ? {} : { execution_attempts: 0, execution_last_attempt_at: null }),
+    });
+}
+
 async function expireLease(scenario: Scenario, submissionId: string) {
   await tenantTable(scenario.fixture.tenant, 'service_request_submissions')
     .where({ submission_id: submissionId })
@@ -283,8 +310,8 @@ describe('service request execution recovery', () => {
     engine.failWith = null;
     engine.onStart = null;
     stripe.calls.length = 0;
-    stripe.failWith = null;
     published.submitted.length = 0;
+    published.searchUpdates.length = 0;
     auditFault.failSucceededTimes = 0;
     job.enterpriseAvailable = true;
   });
@@ -309,10 +336,10 @@ describe('service request execution recovery', () => {
       const scenario = await createScenario(mode);
       const { id } = await record(scenario);
 
-      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, abandoned: 0, errors: 0 });
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
       await expireLease(scenario, id);
-      await expect(sweep(scenario)).resolves.toEqual({ retried: 1, abandoned: 0, errors: 0 });
-      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, abandoned: 0, errors: 0 });
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 1, completed: 0, abandoned: 0, errors: 0 });
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
 
       const row = await submissionRow(scenario, id);
       expect(row).toMatchObject({
@@ -424,87 +451,188 @@ describe('service request execution recovery', () => {
     });
   });
 
-  describe('license orders', () => {
-    const asDistributor = (scenario: Scenario) =>
-      vi.stubEnv('MASTER_BILLING_TENANT_ID', scenario.fixture.tenant);
+  describe('a request left unfinished for more than 7 days', () => {
+    const cases = (['ticket-only', 'workflow-only', 'ticket-plus-workflow'] as const).flatMap(
+      (mode) => [[mode, 'with a lease', true], [mode, 'with no lease', false]] as const
+    );
 
-    it.each(['stripe_session_cs_earlier', 'license-issued-ABC'])(
-      'an order already stamped %s settles without calling checkout',
-      async (stamp) => {
-        const scenario = await createScenario('license-order-stripe');
-        asDistributor(scenario);
-        const { id } = await recordOrder(scenario);
-        await tenantTable(scenario.fixture.tenant, 'service_request_submissions')
-          .where({ submission_id: id })
-          .update({ workflow_execution_id: stamp });
+    it.each(cases)('%s %s, just over: fails without running anything', async (mode, _name, leased) => {
+      const scenario = await createScenario(mode);
+      const { id } = await record(scenario);
+      await makeDue(scenario, id, { ageMs: SEVEN_DAYS_MS + 60_000, leased });
 
-        await expireLease(scenario, id);
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 1, errors: 0 });
+
+      const row = await submissionRow(scenario, id);
+      expect(row).toMatchObject({
+        execution_status: 'failed',
+        execution_lease_until: null,
+        execution_next_retry_at: null,
+      });
+      expect(row.execution_error_summary).toBe(
+        'This request was left unfinished for more than 7 days, so it was not run automatically. '
+          + 'Check whether the work is still needed before submitting it again.'
+      );
+      expect(await tickets(scenario)).toHaveLength(0);
+      expect(await runs(scenario)).toHaveLength(0);
+      expect(engine.starts).toHaveLength(0);
+      expect(await outcomeAudits(scenario, id)).toEqual(['failed']);
+      expect(published.searchUpdates).toEqual([{ submissionId: id, executionStatus: 'failed' }]);
+      expect(published.submitted).toEqual([]);
+    });
+
+    it.each(cases)('%s %s, just under: is recovered', async (mode, _name, leased) => {
+      const scenario = await createScenario(mode);
+      const { id } = await record(scenario);
+      await makeDue(scenario, id, { ageMs: SEVEN_DAYS_MS - 60_000, leased });
+
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 1, completed: 0, abandoned: 0, errors: 0 });
+
+      expect((await submissionRow(scenario, id)).execution_status).toBe('succeeded');
+      expect(await tickets(scenario)).toHaveLength(mode === 'workflow-only' ? 0 : 1);
+      expect(await runs(scenario)).toHaveLength(mode === 'ticket-only' ? 0 : 1);
+      expect(engine.starts).toHaveLength(mode === 'ticket-only' ? 0 : 1);
+      expect(published.submitted).toEqual([{ submissionId: id, executionStatus: 'succeeded' }]);
+    });
+
+    it.each(['ticket-only', 'ticket-plus-workflow'] as const)(
+      '%s: keeps and mentions the ticket already recorded',
+      async (mode) => {
+        const scenario = await createScenario(mode);
+        const { id } = await record(scenario);
+        const done = await ticketOnlyExecutionProvider.execute(await providerContext(scenario, id));
+        await makeDue(scenario, id, { ageMs: SEVEN_DAYS_MS + 60_000 });
+
         await sweep(scenario);
 
-        expect(await submissionRow(scenario, id)).toMatchObject({
-          execution_status: 'succeeded',
-          workflow_execution_id: stamp,
-        });
-        expect(stripe.calls).toHaveLength(0);
+        const row = await submissionRow(scenario, id);
+        expect(row).toMatchObject({ execution_status: 'failed', created_ticket_id: done.createdTicketId });
+        expect(row.execution_error_summary).toContain('A ticket is already recorded on it.');
+        expect(row.execution_error_summary).not.toContain('workflow run');
+        expect(await tickets(scenario)).toHaveLength(1);
+        expect(await runs(scenario)).toHaveLength(0);
+        expect(published.submitted).toEqual([]);
       }
     );
 
-    it('a retry without a stamp sends Stripe the same idempotency key and request', async () => {
-      const scenario = await createScenario('license-order-stripe');
-      asDistributor(scenario);
-      const { id } = await recordOrder(scenario);
-      // The first attempt reaches Stripe and stops before saving the outcome.
-      const context = await providerContext(scenario, id);
-      const provider = (await getServiceRequestEnterpriseProviderRegistrations()).executionProviders!
-        .find((candidate) => candidate.key === 'license-order-stripe')!;
-      const firstResult = await provider.execute(context);
-      expect(firstResult, firstResult.errorSummary).toMatchObject({ status: 'succeeded' });
+    it('keeps and mentions a workflow run already recorded', async () => {
+      const scenario = await createScenario('workflow-only');
+      const { id } = await record(scenario);
+      const runId = await insertRecordedRun(scenario, id, false);
+      await tenantTable(scenario.fixture.tenant, 'service_request_submissions')
+        .where({ submission_id: id })
+        .update({ workflow_execution_id: runId });
+      await makeDue(scenario, id, { ageMs: SEVEN_DAYS_MS + 60_000 });
 
-      await expireLease(scenario, id);
       await sweep(scenario);
 
-      expect(stripe.calls).toHaveLength(2);
-      expect(stripe.calls[0].options).toEqual({ idempotencyKey: `service-request:${id}` });
-      expect(stripe.calls[1]).toEqual(stripe.calls[0]);
-      expect(await submissionRow(scenario, id)).toMatchObject({
-        execution_status: 'succeeded',
-        workflow_execution_id: 'stripe_session_cs_test_recovery',
-      });
+      const row = await submissionRow(scenario, id);
+      expect(row).toMatchObject({ execution_status: 'failed', workflow_execution_id: runId });
+      expect(row.execution_error_summary).toContain('A workflow run is already recorded on it.');
+      expect(await runs(scenario)).toHaveLength(1);
+      expect(engine.starts).toHaveLength(0);
     });
+  });
 
-    it('stays pending while Stripe is still handling the same key', async () => {
+  describe('license orders', () => {
+    const INTERRUPTED =
+      'This license order was interrupted before the customer was sent to the payment page. '
+      + 'Check Stripe for this request. If it was not paid, the customer can order again.';
+
+    async function interruptedOrder(stamp: string | null) {
       const scenario = await createScenario('license-order-stripe');
-      asDistributor(scenario);
-      const { id } = await recordOrder(scenario);
-      stripe.failWith = Object.assign(new Error('Keys for idempotent requests are in use'), {
-        code: 'idempotency_key_in_use',
-      });
-
-      await expireLease(scenario, id);
-      await sweep(scenario);
-
-      expect((await submissionRow(scenario, id)).execution_status).toBe('pending');
-      expect(await outcomeAudits(scenario, id)).toEqual([]);
-    });
-
-    it.each([
-      ['untracked', { execution_attempts: 0, execution_lease_until: null, execution_next_retry_at: null, created_at: past(11 * 60_000) }],
-      ['too old', { created_at: past(24 * 60 * 60_000), execution_lease_until: past(), execution_next_retry_at: past() }],
-    ])('an order that is %s fails with its reason and never calls checkout', async (_name, state) => {
-      const scenario = await createScenario('license-order-stripe');
-      asDistributor(scenario);
+      vi.stubEnv('MASTER_BILLING_TENANT_ID', scenario.fixture.tenant);
       const { id } = await recordOrder(scenario);
       await tenantTable(scenario.fixture.tenant, 'service_request_submissions')
         .where({ submission_id: id })
-        .update(state);
+        .update({ workflow_execution_id: stamp });
+      return { scenario, id };
+    }
 
-      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, abandoned: 1, errors: 0 });
+    it.each([
+      ['with no stamp', null, 'failed'],
+      ['with a checkout stamp', 'stripe_session_cs_earlier', 'failed'],
+      ['with an issued license', 'license-issued-ABC', 'succeeded'],
+    ] as const)('an interrupted order %s settles without calling Stripe', async (_name, stamp, status) => {
+      const { scenario, id } = await interruptedOrder(stamp);
+      await expireLease(scenario, id);
 
-      const row = await submissionRow(scenario, id);
-      expect(row.execution_status).toBe('failed');
-      expect(row.execution_error_summary).toContain('Check Stripe for this request');
+      await expect(sweep(scenario)).resolves.toEqual({
+        retried: 0,
+        completed: status === 'succeeded' ? 1 : 0,
+        abandoned: status === 'failed' ? 1 : 0,
+        errors: 0,
+      });
+
+      expect(await submissionRow(scenario, id)).toMatchObject({
+        execution_status: status,
+        execution_error_summary: status === 'failed' ? INTERRUPTED : null,
+        workflow_execution_id: stamp,
+      });
       expect(stripe.calls).toHaveLength(0);
-      expect(await outcomeAudits(scenario, id)).toEqual(['failed']);
+      expect(await outcomeAudits(scenario, id)).toEqual([status]);
+      expect(published.submitted).toEqual([{ submissionId: id, executionStatus: status }]);
+    });
+
+    it.each([null, 'stripe_session_cs_earlier'])(
+      'an unissued order over 7 days old (stamp %s) gives both reasons',
+      async (stamp) => {
+        const { scenario, id } = await interruptedOrder(stamp);
+        await makeDue(scenario, id, { ageMs: SEVEN_DAYS_MS + 60_000 });
+
+        await sweep(scenario);
+
+        const row = await submissionRow(scenario, id);
+        expect(row).toMatchObject({ execution_status: 'failed', workflow_execution_id: stamp });
+        expect(row.execution_error_summary).toBe(
+          'This request was left unfinished for more than 7 days, so it was not run automatically. '
+            + `Check whether the work is still needed before submitting it again. ${INTERRUPTED}`
+        );
+        expect(stripe.calls).toHaveLength(0);
+        expect(published.searchUpdates).toEqual([{ submissionId: id, executionStatus: 'failed' }]);
+        expect(published.submitted).toEqual([]);
+      }
+    );
+
+    it('an issued order over 7 days old succeeds without announcing a submission', async () => {
+      const { scenario, id } = await interruptedOrder('license-issued-ABC');
+      await makeDue(scenario, id, { ageMs: SEVEN_DAYS_MS + 60_000, leased: false });
+
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 1, abandoned: 0, errors: 0 });
+
+      expect((await submissionRow(scenario, id)).execution_status).toBe('succeeded');
+      expect(stripe.calls).toHaveLength(0);
+      expect(published.searchUpdates).toEqual([{ submissionId: id, executionStatus: 'succeeded' }]);
+      expect(published.submitted).toEqual([]);
+    });
+
+    it('an issued order with its attempts used up succeeds', async () => {
+      const { scenario, id } = await interruptedOrder('license-issued-ABC');
+      await tenantTable(scenario.fixture.tenant, 'service_request_submissions')
+        .where({ submission_id: id })
+        .update({ execution_attempts: MAX_EXECUTION_ATTEMPTS });
+      await expireLease(scenario, id);
+
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 1, abandoned: 0, errors: 0 });
+
+      expect((await submissionRow(scenario, id)).execution_status).toBe('succeeded');
+      expect(stripe.calls).toHaveLength(0);
+    });
+
+    it('a live order sends Stripe an idempotency key for the submission', async () => {
+      const { scenario, id } = await interruptedOrder(null);
+      const provider = (await getServiceRequestEnterpriseProviderRegistrations()).executionProviders!
+        .find((candidate) => candidate.key === 'license-order-stripe')!;
+
+      // The live submit's call; the fixture's form has no order questions to submit through.
+      await expect(provider.execute(await providerContext(scenario, id))).resolves.toMatchObject({
+        status: 'succeeded',
+        workflowExecutionId: 'stripe_session_cs_test_recovery',
+        redirectUrl: 'https://checkout.stripe.com/c/pay/cs_test_recovery',
+      });
+
+      expect(stripe.calls).toHaveLength(1);
+      expect(stripe.calls[0].options).toEqual({ idempotencyKey: `service-request:${id}` });
     });
   });
 
@@ -539,7 +667,7 @@ describe('service request execution recovery', () => {
             .where({ submission_id: id })
             .forUpdate()
             .first();
-          await expect(sweep(scenario)).resolves.toEqual({ retried: 0, abandoned: 0, errors: 0 });
+          await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
         });
       } finally {
         await other.destroy();
@@ -556,12 +684,12 @@ describe('service request execution recovery', () => {
       const first = execute();
       await hold.reached;
 
-      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, abandoned: 0, errors: 0 });
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
 
       // The lease lapses while the first attempt is inside the engine hand-off. The takeover
       // cannot confirm the run, so it neither starts it again nor fails it.
       await expireLease(scenario, id);
-      await expect(sweep(scenario)).resolves.toEqual({ retried: 1, abandoned: 0, errors: 0 });
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 1, completed: 0, abandoned: 0, errors: 0 });
       const [taken] = await runs(scenario);
       expect(taken.status).toBe('RUNNING');
       expect(await submissionRow(scenario, id)).toMatchObject({
@@ -625,7 +753,7 @@ describe('service request execution recovery', () => {
 
       await cancelServiceRequestSubmission({ knex: db, tenant: scenario.fixture.tenant, submissionId: id });
       await expireLease(scenario, id);
-      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, abandoned: 0, errors: 0 });
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
 
       hold.release();
       await expect(first).resolves.toMatchObject({ executionStatus: 'cancelled' });
@@ -666,7 +794,7 @@ describe('service request execution recovery', () => {
       expect(await waitMinutes()).toBe(wait);
       // The lease has lapsed but the backoff has not.
       await expireLeaseOnly();
-      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, abandoned: 0, errors: 0 });
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
     }
     await expireLease(scenario, id);
     await sweep(scenario);
@@ -677,7 +805,7 @@ describe('service request execution recovery', () => {
     });
 
     await expireLeaseOnly();
-    await expect(sweep(scenario)).resolves.toEqual({ retried: 0, abandoned: 1, errors: 0 });
+    await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 1, errors: 0 });
 
     const detail = await getServiceRequestSubmissionDetailForDefinition(
       db,
@@ -724,7 +852,7 @@ describe('service request execution recovery', () => {
     await expireLease(scenario, id);
     const before = await submissionRow(scenario, id);
 
-    await expect(sweep(scenario)).resolves.toEqual({ retried: 0, abandoned: 0, errors: 0 });
+    await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
 
     expect(await submissionRow(scenario, id)).toEqual(before);
     expect(await tickets(scenario)).toHaveLength(0);

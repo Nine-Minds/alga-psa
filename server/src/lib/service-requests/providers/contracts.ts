@@ -58,12 +58,14 @@ export class ServiceRequestExecutionRetryLaterError extends Error {
 }
 
 export interface ServiceRequestRecoveryContext {
-  /** Time since the submission was recorded. */
-  ageSeconds: number;
-  /** No attempt was tracked: the row predates recovery, so its attempt may have lacked today's safeguards. */
-  firstAttemptUntracked: boolean;
+  /** Whatever was stamped on the submission before it was interrupted. */
   workflowExecutionId: string | null;
 }
+
+/** How an interrupted submission ends when it is not run again. */
+export type ServiceRequestInterruptedOutcome =
+  | { status: 'succeeded' }
+  | { status: 'failed'; errorSummary: string };
 
 export interface ServiceRequestSubmissionDeleteContext {
   tenant: string;
@@ -97,10 +99,10 @@ export interface ServiceRequestExecutionProvider {
   validateConfig(config: Record<string, unknown>): ServiceRequestProviderValidationResult;
   execute(context: ServiceRequestExecutionContext): Promise<ServiceRequestExecutionResult>;
   /**
-   * Refuse to re-run a pending submission whose side effect could not be repeated safely.
-   * The returned reason, shown to staff, settles the submission as failed.
+   * For a provider whose side effect recovery must never repeat: says from what was left
+   * behind how an interrupted submission ends. `execute` is then not called again.
    */
-  getRecoveryBlocker?(context: ServiceRequestRecoveryContext): string | null;
+  settleInterrupted?(context: ServiceRequestRecoveryContext): ServiceRequestInterruptedOutcome;
   /**
    * Refuse to destroy one of this provider's submissions. A provider whose execution left
    * state the submission row is the only in-app record of — a payment still to correlate, an

@@ -1,13 +1,15 @@
 /**
  * Recovery for service request submissions left 'pending' because the process
  * running them stopped. Each one is run again through the same path as a live
- * submit (providers are safe to repeat) or, when that is not possible, settled as
- * failed with a reason staff can read.
+ * submit (providers are safe to repeat) or settled without running it: as its
+ * provider says when the side effect must not be repeated, or as failed, with a
+ * reason staff can read, when it is too old or cannot be run.
  */
 
 import type { Knex } from 'knex';
 import { tenantDb, type TenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
+import type { ServiceRequestInterruptedOutcome } from './providers/contracts';
 import { getServiceRequestExecutionProvider } from './providers/registry';
 import { publishServiceRequestSubmissionSearchEvent } from './searchEvents';
 import {
@@ -31,6 +33,9 @@ export const MAX_EXECUTION_ATTEMPTS = RETRY_BACKOFF_MS.length + 1;
  * code during a rollout. They are taken over only once clearly abandoned.
  */
 const UNTRACKED_GRACE_MS = 10 * 60_000;
+
+/** Older requests are failed rather than run: the work may no longer be wanted. */
+const MAX_RECOVERY_AGE_DAYS = 7;
 
 const DEFAULT_BATCH_SIZE = 25;
 
@@ -81,8 +86,7 @@ interface PendingSubmissionRow {
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
   execution_attempts: number;
-  execution_lease_until: Date | null;
-  age_seconds: string | number;
+  aged_out: boolean;
 }
 
 interface VersionRow {
@@ -95,12 +99,26 @@ interface VersionRow {
 
 type Claim =
   | { kind: 'execute'; submission: ExecutableSubmission }
-  | { kind: 'failed'; submission: ExecutableSubmission | null; row: PendingSubmissionRow }
+  | {
+      kind: 'settled';
+      outcome: ServiceRequestInterruptedOutcome;
+      submission: ExecutableSubmission | null;
+      row: PendingSubmissionRow;
+    }
   | null;
+
+function agedOutReason(recorded: { ticketId: string | null; workflowRunId: string | null }): string {
+  return [
+    `This request was left unfinished for more than ${MAX_RECOVERY_AGE_DAYS} days, so it was not run automatically.`,
+    'Check whether the work is still needed before submitting it again.',
+    ...(recorded.ticketId ? ['A ticket is already recorded on it.'] : []),
+    ...(recorded.workflowRunId ? ['A workflow run is already recorded on it.'] : []),
+  ].join(' ');
+}
 
 /**
  * Takes the oldest due submission in one short transaction: either counts a new
- * attempt on it, or settles it as failed when it cannot be run again.
+ * attempt on it, or settles it without running it.
  */
 async function claimNextSubmission(
   knex: Knex,
@@ -126,8 +144,9 @@ async function claimNextSubmission(
         'created_ticket_id',
         'workflow_execution_id',
         'execution_attempts',
-        'execution_lease_until',
-        trx.raw('EXTRACT(EPOCH FROM (now() - created_at)) AS age_seconds')
+        trx.raw('created_at < ? AS aged_out', [
+          fromDbNow(trx, -MAX_RECOVERY_AGE_DAYS * 24 * 60 * 60_000),
+        ])
       );
     if (!row) return null;
     // Remembered before anything can throw, so one bad row does not stop the sweep.
@@ -168,34 +187,57 @@ async function claimNextSubmission(
         }
       : null;
 
-    let failure: string | null = null;
-    if (!submission) {
-      failure = 'This request can no longer be run: its client or published form is gone.';
-    } else if (previousAttempts >= MAX_EXECUTION_ATTEMPTS) {
-      failure =
-        `This request was tried ${MAX_EXECUTION_ATTEMPTS} times without finishing. `
-        + 'Check for a ticket, workflow run or order before submitting it again.';
-    } else {
-      failure = getServiceRequestExecutionProvider(submission.definition.executionProvider)
-        ?.getRecoveryBlocker?.({
-          ageSeconds: Number(row.age_seconds),
-          firstAttemptUntracked: row.execution_lease_until === null,
+    // First match wins. A provider that says how an interrupted submission ends
+    // comes before the limits, so an issued license is never reported as failed.
+    let outcome: ServiceRequestInterruptedOutcome | null =
+      (version
+        && getServiceRequestExecutionProvider(version.execution_provider)?.settleInterrupted?.({
           workflowExecutionId: row.workflow_execution_id,
-        }) ?? null;
+        })) || null;
+    if (outcome) {
+      if (outcome.status === 'failed' && row.aged_out) {
+        const aged = agedOutReason({ ticketId: null, workflowRunId: null });
+        outcome = { status: 'failed', errorSummary: `${aged} ${outcome.errorSummary}` };
+      }
+    } else if (row.aged_out) {
+      outcome = {
+        status: 'failed',
+        errorSummary: agedOutReason({
+          ticketId: row.created_ticket_id,
+          workflowRunId: row.workflow_execution_id,
+        }),
+      };
+    } else if (!submission) {
+      outcome = {
+        status: 'failed',
+        errorSummary: 'This request can no longer be run: its client or published form is gone.',
+      };
+    } else if (previousAttempts >= MAX_EXECUTION_ATTEMPTS) {
+      outcome = {
+        status: 'failed',
+        errorSummary:
+          `This request was tried ${MAX_EXECUTION_ATTEMPTS} times without finishing. `
+          + 'Check for a ticket, workflow run or order before submitting it again.',
+      };
     }
 
-    if (failure) {
-      await recordSubmissionExecutionOutcome(trx, tenant, {
+    if (outcome) {
+      const recorded = {
         submissionId: row.submission_id,
         attempt: row.execution_attempts,
         actorUserId: row.submitted_by_user_id ?? row.requester_user_id,
         executionProvider: version?.execution_provider ?? 'unknown',
-        executionStatus: 'failed',
-        errorSummary: failure,
         createdTicketId: row.created_ticket_id,
         workflowExecutionId: row.workflow_execution_id,
-      });
-      return { kind: 'failed', submission, row };
+      };
+      await recordSubmissionExecutionOutcome(
+        trx,
+        tenant,
+        outcome.status === 'succeeded'
+          ? { ...recorded, executionStatus: 'succeeded' }
+          : { ...recorded, executionStatus: 'failed', errorSummary: outcome.errorSummary }
+      );
+      return { kind: 'settled', outcome, submission, row };
     }
 
     const backoff = RETRY_BACKOFF_MS[attempt - 1];
@@ -215,6 +257,9 @@ async function claimNextSubmission(
 
 export interface ServiceRequestRecoveryResult {
   retried: number;
+  /** Settled as succeeded without running anything. */
+  completed: number;
+  /** Settled as failed without running anything. */
   abandoned: number;
   errors: number;
 }
@@ -230,7 +275,7 @@ export async function recoverPendingServiceRequestSubmissions(input: {
   batchSize?: number;
 }): Promise<ServiceRequestRecoveryResult> {
   const { knex, tenant, batchSize = DEFAULT_BATCH_SIZE } = input;
-  const result: ServiceRequestRecoveryResult = { retried: 0, abandoned: 0, errors: 0 };
+  const result: ServiceRequestRecoveryResult = { retried: 0, completed: 0, abandoned: 0, errors: 0 };
   const seen = new Set<string>();
 
   for (let taken = 0; taken < batchSize; taken += 1) {
@@ -245,22 +290,25 @@ export async function recoverPendingServiceRequestSubmissions(input: {
         continue;
       }
 
-      result.abandoned += 1;
-      if (claim.submission) {
-        await publishSettlementEvents(claim.submission, {
-          executionStatus: 'failed',
-          createdTicketId: claim.row.created_ticket_id,
-          workflowExecutionId: claim.row.workflow_execution_id,
+      const { outcome, submission, row } = claim;
+      result[outcome.status === 'succeeded' ? 'completed' : 'abandoned'] += 1;
+      // SERVICE_REQUEST_SUBMITTED can start automations, which must not fire for
+      // an old request.
+      if (submission && !row.aged_out) {
+        await publishSettlementEvents(submission, {
+          executionStatus: outcome.status,
+          createdTicketId: row.created_ticket_id,
+          workflowExecutionId: row.workflow_execution_id,
         });
       } else {
         await publishServiceRequestSubmissionSearchEvent(
           'SERVICE_REQUEST_SUBMISSION_UPDATED',
           tenant,
-          claim.row.submission_id,
+          row.submission_id,
           {
-            definitionId: claim.row.definition_id,
-            clientId: claim.row.client_id,
-            executionStatus: 'failed',
+            definitionId: row.definition_id,
+            clientId: row.client_id,
+            executionStatus: outcome.status,
             changedFields: ['execution_status', 'execution_error_summary'],
           }
         );

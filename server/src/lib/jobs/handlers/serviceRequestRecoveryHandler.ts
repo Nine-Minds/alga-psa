@@ -27,7 +27,7 @@ export async function serviceRequestRecoveryHandler({ tenantId }: BaseJobData): 
   const result = await runWithTenant(tenantId, () =>
     recoverPendingServiceRequestSubmissions({ knex, tenant: tenantId })
   );
-  if (result.retried || result.abandoned || result.errors) {
+  if (result.retried || result.completed || result.abandoned || result.errors) {
     logger.info('[serviceRequestRecovery] Run finished', { tenantId, ...result });
   }
 }
