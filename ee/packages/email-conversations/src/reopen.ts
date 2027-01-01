@@ -32,7 +32,9 @@ export async function prepareConversationReplyReopen(
     const board = await db.table('boards').where({ board_id: policy.boardId }).first(BOARD_SWITCH);
     const internalUser = await findInternalUserByEmail(db, sender);
     return {
-      policy, sideEnabled: Boolean(board?.[BOARD_SWITCH]), receivedAt: emailData.receivedAt, automated,
+      policy, sideEnabled: Boolean(board?.[BOARD_SWITCH]), receivedAt: emailData.receivedAt,
+      // A conversation reply is only ever automated in the narrow sense.
+      automaticMail: automated, automated,
       senderIsInternal: Boolean(internalUser), internalUserId: internalUser?.user_id as string | undefined,
     };
   };
