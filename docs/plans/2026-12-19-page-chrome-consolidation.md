@@ -1023,7 +1023,7 @@ moved to `LIST_ROW_DENSITY_CLASSES` in `ListToolbar`, beside the filter band's.
 buttons are 34, 24 or 16 px, so a table row with a row menu is 40 px high instead of 48. Text areas open
 at 96 or 144 px. Plain tables have the distances of `DataTable`. Chips are badges of one size. Controls
 that touched stand 8 px apart. Cards of different heights leave no holes. Documents folder view: two columns
-of cards. In 25 files the action of a card stands at the right end of its heading, where it stood centred
+of cards. Documents list view: the table scrolls inside its frame, the page no longer scrolls sideways. In 25 files the action of a card stands at the right end of its heading, where it stood centred
 under it.
 
 The sweep does not see a button while it is busy. Read from the code, 19 buttons in 13 files held a
@@ -1055,7 +1055,22 @@ A second sweep on 2027-01-01, on the seeded database of the development app at 1
 | Routes | 212 of 232; the other 20 had no record | 0. Documents was 640 px wider before the fix |
 | Tabs and views of a side menu, without "New" and "Add" | 139 | 0 |
 
-It found no older page that is too wide. 1024 px and the dark theme were not run again. It did find these:
+It opened each page in one view only, so it missed an older fault: Documents in List view, with both side
+panes open, was 506 px wider than the window. A long file name made its column grow. That is older than this
+card and fixed here. The other pages with a second view were then measured in each of their views with the
+same `measurePage()`, at 1440 px in light:
+
+| Page | Views | Wider than the window |
+|---|---|---|
+| Documents, both panes open | Grid, List; page 2, another page size and the loading placeholders in both | 0; List was 506 px wider before the fix |
+| Clients | Cards, Table | 0 |
+| Opportunities, work queue | Cards, Table | 0 |
+| User activities | Cards, Table | 0 |
+| Assets, maintenance | List, Calendar, plan queue, history | 0 |
+| Project | Kanban, List, Timeline, Billing | 0; the board and the chart scroll in their own frame |
+| Portal project | Kanban, List | 0; the board scrolls in its own frame |
+
+1024 px and the dark theme were not run again. Both looks also found these:
 
 | Page | What | Value | Now |
 |---|---|---|---|
@@ -1063,6 +1078,8 @@ It found no older page that is too wide. 1024 px and the dark theme were not run
 | Settings, Entra, connection | "Import" beside a select in a table row | 24 and 34 high | Open |
 | Ticket page | Name of an asset, a link in a sentence, beside "Remove" | 20 and 34 high | Left: text beside a button |
 | Maintenance, month at a glance | Days of a small calendar | 1 apart | Left: as before this card |
+| Project, Timeline | "Legend" icon beside "Export image" | 24 and 34 high | Open: unequal before this card too |
+| Opportunities, work queue, Cards | A next action of one unbroken word of 62 letters runs out of its card | 257 wider than the card | Open: it did not wrap before this card either |
 
 The two routes the first four runs did not measure, `/msp/co-management/customer-tickets/[relationshipId]/[ticketId]`
 and `/msp/co-management/tasks/[customerTenant]/[relationshipId]/[taskId]`, only send the visitor on, and need a
