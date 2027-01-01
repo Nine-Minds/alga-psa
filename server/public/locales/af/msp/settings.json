@@ -752,7 +752,7 @@
         },
         "inboundReplyReopen": {
           "emailConversationsLabel": "Pas die heropeningsbeleid op e-posgesprekke toe",
-          "emailConversationsHelp": "Geld slegs wanneer Heropen geslote kaartjies by inkomende antwoorde aangeskakel is.",
+          "emailConversationsHelp": "Hierdie instelling geld slegs as die bord opgestel is om geslote kaartjies by inkomende antwoorde te heropen.",
           "enabledLabel": "Heropen geslote ondersteuningskaartjies wanneer antwoorde inkom",
           "enabledHelp": "Geld vir antwoorde in gesprekke wat met reeds geslote ondersteuningskaartjies op hierdie bord verbind word.",
           "cutoffHoursLabel": "Tydperk vir heropening (ure)",

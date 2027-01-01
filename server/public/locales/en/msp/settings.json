@@ -752,7 +752,7 @@
         },
         "inboundReplyReopen": {
           "emailConversationsLabel": "Apply the reopen policy to email conversations",
-          "emailConversationsHelp": "Applies only when Reopen closed tickets on inbound replies is enabled.",
+          "emailConversationsHelp": "This setting only takes effect when the board is configured to reopen tickets on inbound replies.",
           "enabledLabel": "Reopen closed tickets on inbound replies",
           "enabledHelp": "Applies to threaded replies matched to already closed tickets on this board.",
           "cutoffHoursLabel": "Reopen cutoff (hours)",

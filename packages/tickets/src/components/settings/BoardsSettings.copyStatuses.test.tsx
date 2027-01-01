@@ -16,16 +16,20 @@ const conversationLabel = 'ticketing.boards.fields.inboundReplyReopen.emailConve
 const isPro = vi.hoisted(() => vi.fn(async () => false));
 const rollout = vi.fn(async () => false);
 
-// Use the Enterprise control and its authenticated availability action in this suite.
-// The boardTypeSwitch suite exercises the regular Community alias without this override.
+// Load the real Enterprise control. The tickets Vitest config resolves @ee to
+// Community stubs, which the boardTypeSwitch suite exercises separately.
 vi.mock('@enterprise/components/settings/boards/EmailConversationReopenSetting', () =>
-  vi.importActual('@ee/components/settings/boards/EmailConversationReopenSetting')
+  vi.importActual('../../../../../ee/server/src/components/settings/boards/EmailConversationReopenSetting')
 );
 vi.mock('@alga-psa/licensing', () => ({ isTicketConversationsProAvailable: isPro }));
 vi.mock('@alga-psa/auth', async (load) => ({
   ...await load<typeof import('@alga-psa/auth')>(),
   withAuth: (action: (...args: any[]) => unknown) => () =>
     action({ user_type: 'internal' }, { tenant: 'tenant-board-editor' }),
+  hasPermission: async (_user: unknown, resource: string, action: string) => {
+    const [result] = await checkCurrentUserPermissionsMock([{ resource, action }]);
+    return result.granted;
+  },
 }));
 
 
