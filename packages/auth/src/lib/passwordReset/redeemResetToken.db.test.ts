@@ -49,7 +49,7 @@ beforeAll(async () => {
     t.timestamp('updated_at');
     t.primary(['tenant', 'user_id']);
   });
-  const migration = await import(fileURLToPath(new URL('../../../../../server/migrations/20261231150000_create_remember_device_tokens.cjs', import.meta.url)));
+  const migration = await import(fileURLToPath(new URL('../../../../../server/migrations/20261231170000_create_remember_device_tokens.cjs', import.meta.url)));
   await (migration.default ?? migration).up(holder.knex);
 });
 

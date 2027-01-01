@@ -62,7 +62,7 @@ beforeAll(async () => {
   await admin.raw(`CREATE DATABASE ${dbName}`);
   await admin.destroy();
   holder.knex = knexFactory(cfg(dbName));
-  const migration = await import(fileURLToPath(new URL('../../../../server/migrations/20261231150000_create_remember_device_tokens.cjs', import.meta.url)));
+  const migration = await import(fileURLToPath(new URL('../../../../server/migrations/20261231170000_create_remember_device_tokens.cjs', import.meta.url)));
   await (migration.default ?? migration).up(holder.knex);
 });
 
