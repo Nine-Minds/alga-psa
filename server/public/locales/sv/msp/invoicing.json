@@ -1100,6 +1100,20 @@
         "return": "Returavgift",
         "dispute": "Tvistavgift",
         "payout": "Utbetalningsavgift"
+      },
+      "repaymentWait": {
+        "queued": "En återbetalning på {{amount}} väntar. Alga har köat den och skickar den inom kort.",
+        "closing_request": "En återbetalning på {{amount}} väntar. Alga stänger den gamla betalningsbegäran och skickar återbetalningen när AlgaPay bekräftar att den är stängd.",
+        "active_payment": "En återbetalning på {{amount}} väntar. En betalning på den gamla begäran pågår fortfarande. Alga stänger begäran och skickar återbetalningen när den betalningen är klar.",
+        "request_mismatch": "En återbetalning på {{amount}} väntar. Betalningsbegäran i AlgaPay stämmer inte med den här fakturan, så återbetalningen har inte skickats. Kontrollera begäran i AlgaPay.",
+        "close_not_permitted": "En återbetalning på {{amount}} väntar. Alga får inte stänga den gamla betalningsbegäran. Auktorisera AlgaPay-anslutningen på nytt med behörigheter för betalningsbegäranden.",
+        "connection_unavailable": "En återbetalning på {{amount}} väntar. AlgaPay kan inte nås via den här anslutningen. Kontrollera AlgaPay-anslutningen om detta fortsätter.",
+        "refund_failed": "En återbetalning på {{amount}} misslyckades. Försök återbetala igen eller frisläpp indrivningen av det oförändrade saldot.",
+        "needs_review": "En återbetalning på {{amount}} har stoppats och fortsätter inte av sig själv. Granska betalningen innan du vidtar fler åtgärder.",
+        "actionRequired": "Åtgärd från personalen krävs.",
+        "noAction": "Ingen åtgärd behövs.",
+        "since": "Väntat sedan {{date}}.",
+        "nextCheck": "Nästa kontroll {{date}}."
       }
     },
     "acceptTaxDialog": {
