@@ -3496,6 +3496,8 @@
       "subcategory": "sottocategoria",
       "client": "cliente",
       "contact": "contatto",
+      "location": "sede",
+      "billingProfile": "profilo di fatturazione",
       "contactGroup": "gruppo di contatti",
       "dueDate": "scadenza",
       "responseState": "stato risposta",

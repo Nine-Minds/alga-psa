@@ -1563,6 +1563,7 @@
         "duplicate-customer-in-input": "Dezelfde Stripe-klant komt voor in meer dan één rij",
         "duplicate-profile-in-input": "Hetzelfde factureringsprofiel komt voor met meer dan één Stripe-klant",
         "customer-claimed-by-other": "Stripe-klant is al gekoppeld aan een andere klant of een ander factureringsprofiel",
+        "customer-import-in-progress": "Iemand anders importeert deze Stripe-klant op dit moment. Probeer het zo dadelijk opnieuw.",
         "customer-metadata-owned-by-other": "Metadata van de Stripe-klant noemen een andere tenant, klant of ander factureringsprofiel",
         "profile-mapped-to-other-customer": "Dit factureringsprofiel gebruikt al een andere Stripe-klant",
         "client-not-found": "Klant niet gevonden",

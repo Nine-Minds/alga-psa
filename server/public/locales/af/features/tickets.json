@@ -3496,6 +3496,8 @@
       "subcategory": "subkategorie",
       "client": "kliënt",
       "contact": "kontakpersoon",
+      "location": "ligging",
+      "billingProfile": "faktureringsprofiel",
       "contactGroup": "kontakgroep",
       "dueDate": "sperdatum",
       "responseState": "antwoordstatus",

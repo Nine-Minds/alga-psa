@@ -751,6 +751,8 @@
           "portalSelectable": "Os usuários do portal do cliente podem selecionar este status"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Aplicar a política de reabertura às conversas por e-mail",
+          "emailConversationsHelp": "Só se aplica quando a reabertura de tickets fechados ao receber respostas está ativada.",
           "enabledLabel": "Reabrir tickets fechados em respostas recebidas",
           "enabledHelp": "Aplica-se a respostas encadeadas correspondentes a tickets já fechados neste quadro.",
           "cutoffHoursLabel": "Reabertura de corte (horas)",

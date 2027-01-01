@@ -1564,6 +1564,7 @@
         "duplicate-customer-in-input": "El mismo cliente de Stripe aparece en más de una fila",
         "duplicate-profile-in-input": "El mismo perfil de facturación aparece con más de un cliente de Stripe",
         "customer-claimed-by-other": "El cliente de Stripe ya está asignado a otro cliente o perfil de facturación",
+        "customer-import-in-progress": "Otra persona está importando este cliente de Stripe en este momento. Inténtelo de nuevo en unos instantes.",
         "customer-metadata-owned-by-other": "Los metadatos del cliente de Stripe indican otro inquilino, cliente o perfil de facturación",
         "profile-mapped-to-other-customer": "Este perfil de facturación ya usa un cliente de Stripe diferente",
         "client-not-found": "Cliente no encontrado",

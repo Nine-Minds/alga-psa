@@ -118,6 +118,13 @@ export async function hasAlgaPayPendingPayment(
   }
 }
 
+/** Accepted repayments continue to suppress collection when the admission flag is off. */
+export async function hasAlgaPayRepaymentHold(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
+  const delegation = await algapayTables(conn, tenant).invoiceDelegations()
+    .where({ invoice_id: invoiceId }).first('coordination_state');
+  return Boolean(delegation?.coordination_state?.repayment_hold_adjustment_id);
+}
+
 function minorOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
   const num = Number(value);
@@ -187,7 +194,7 @@ export async function verifyDirectDelegatedCollection(
     if (!invoice || !isAlgaPayCollectibleInvoice(invoice)) return null;
     const delegation = await algapayTables(trx, tenant).invoiceDelegations()
       .where({ invoice_id: invoiceId }).forUpdate().first<AlgapayInvoiceDelegationRow>();
-    if (!delegation) return null;
+    if (!delegation || delegation.coordination_state?.repayment_manual_request_revision) return null;
     const amounts = await readCurrentInvoiceAmounts(trx, tenant, invoiceId, invoice);
     if (!amounts) return null;
     const block = await verifyAlgaPayCollection(trx, tenant, delegation, amounts.balanceDue, undefined, options);
@@ -202,6 +209,7 @@ export function getAlgaPayCollectionBlock(
   now = new Date(),
 ): AlgaPayHostedLinkUnavailableReason | null {
   if (balanceDue <= 0) return 'nothing_due';
+  if (row.coordination_state?.repayment_hold_adjustment_id) return 'reconciliation_required';
   if (isAlgaPayPaymentPending(row)) return 'payment_pending';
   const coord = row.coordination_state;
   if (requiresAlgaPayReconciliation(coord)) return 'reconciliation_required';
@@ -405,7 +413,7 @@ export async function lookupAlgaPayInvoiceHostedLink(
     .forUpdate()
     .first<AlgapayInvoiceDelegationRow>();
 
-  if (!row || TERMINAL_DELEGATION_STATES.has(row.state)) {
+  if (!row || (TERMINAL_DELEGATION_STATES.has(row.state) && !row.coordination_state?.repayment_hold_adjustment_id)) {
     return { status: 'not_found' };
   }
 
