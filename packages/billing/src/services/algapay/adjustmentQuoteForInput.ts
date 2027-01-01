@@ -6,6 +6,7 @@ import type { adjustmentQuoteInput } from './adjustmentActionInput';
 import { quoteAlgaPayAdjustment, type AdjustmentQuoteResult } from './adjustmentQuote';
 import { readAlgaPayAdjustmentQuoteMapping } from './adjustmentQuoteMapping';
 import { RefundCreateCommandPayloadSchema } from './refundHandlers';
+import { REPAYMENT_CLOSE_GRANTS } from './repaymentRequestClosure';
 import { sanitizeSyncDetail } from './syncPolicy';
 import { assertDelegationMatchesMapping } from './routing';
 import { ALGAPAY_PROVIDER, AlgaPayPublishGateError, isAlgaPayConnectionUsable } from './types';
@@ -20,6 +21,7 @@ export type CashEligibilityError =
   | 'refund_connection_unavailable'
   | 'refunds_disabled'
   | 'missing_refund_grant'
+  | 'missing_request_grant'
   | 'refund_writer_unavailable'
   | 'invalid_refund_payload';
 
@@ -50,6 +52,7 @@ export function cashRefundPayload(quote: CashRoute, reason: string) {
 /** Check local route evidence. Submission holds the route stable until commit. */
 export async function cashEligibilityError(
   trx: Knex.Transaction, tenant: string, quote: CashRoute, reason: string, lockRoute: boolean,
+  mode: Input['mode'],
 ): Promise<CashEligibilityError | null> {
   const { source } = quote;
   const pay = algapayTables(trx, tenant);
@@ -73,6 +76,10 @@ export async function cashEligibilityError(
   if (connection.capabilities?.enabled?.refunds !== true) return 'refunds_disabled';
   const grants = connection.grants?.granted;
   if (!Array.isArray(grants) || !grants.includes('refunds:write')) return 'missing_refund_grant';
+  // A repayment closes the old payment request first. Without these it would wait forever.
+  if (mode === 'repayment' && !REPAYMENT_CLOSE_GRANTS.every(grant => grants.includes(grant))) {
+    return 'missing_request_grant';
+  }
 
   const delegationQuery = pay.invoiceDelegations().where({
     connection_id: source.connectionId, delegation_id: source.delegationId, invoice_id: source.invoiceId,
@@ -137,7 +144,7 @@ export async function quoteAlgaPayAdjustmentForInput(
     });
   if (mode !== 'credit') {
     if (result.kind === 'quoted') {
-      const code = await cashEligibilityError(trx, tenant, result.quote, input.reason, lockRoute);
+      const code = await cashEligibilityError(trx, tenant, result.quote, input.reason, lockRoute, mode);
       if (code) return { kind: 'cash_unavailable', code };
     } else if (result.kind === 'unavailable' && result.code === 'ineligible_settlement'
       && await isPendingAlgaPayAdjustmentAch(trx, tenant, source)) {

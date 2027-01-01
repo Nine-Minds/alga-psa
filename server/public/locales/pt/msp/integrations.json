@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignorado",
           "mapped": "Mapeado",
+          "connectionLost": "A ligação foi perdida ou excedeu o tempo limite antes de esta linha ser confirmada. Aguarde um minuto e guarde novamente. As linhas já guardadas aparecerão como mapeadas.",
           "noResult": "Nenhum resultado foi devolvido para esta linha.",
           "pending": "Pendente",
           "saved": "Guardado",

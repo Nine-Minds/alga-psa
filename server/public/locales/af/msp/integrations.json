@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Geïgnoreer",
           "mapped": "Gekarteer",
+          "connectionLost": "Die verbinding is verbreek of het uitgetel voordat hierdie ry bevestig is. Wag 'n minuut en stoor dan weer. Rye wat reeds gestoor is, sal as gekarteer wys.",
           "noResult": "Geen resultaat is vir hierdie ry teruggestuur nie.",
           "pending": "Hangende",
           "saved": "Gestoor",

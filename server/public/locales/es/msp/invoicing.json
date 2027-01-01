@@ -1143,6 +1143,20 @@
         "return": "Comisión por devolución",
         "dispute": "Comisión por disputa",
         "payout": "Comisión por liquidación"
+      },
+      "repaymentWait": {
+        "queued": "Hay un reembolso de {{amount}} en espera. Alga lo ha puesto en cola y lo enviará en breve.",
+        "closing_request": "Hay un reembolso de {{amount}} en espera. Alga está cerrando la solicitud de pago anterior y enviará el reembolso cuando AlgaPay confirme que está cerrada.",
+        "active_payment": "Hay un reembolso de {{amount}} en espera. Todavía hay un pago en curso en la solicitud anterior. Alga cerrará la solicitud y enviará el reembolso cuando termine ese pago.",
+        "request_mismatch": "Hay un reembolso de {{amount}} en espera. La solicitud de pago en AlgaPay no coincide con esta factura, por lo que el reembolso no se ha enviado. Revise la solicitud en AlgaPay.",
+        "close_not_permitted": "Hay un reembolso de {{amount}} en espera. Alga no tiene permiso para cerrar la solicitud de pago anterior. Vuelva a autorizar la conexión de AlgaPay con permisos de solicitudes de pago.",
+        "connection_unavailable": "Hay un reembolso de {{amount}} en espera. No se puede acceder a AlgaPay a través de esta conexión. Revise la conexión de AlgaPay si esto continúa.",
+        "refund_failed": "Ha fallado un reembolso de {{amount}}. Reintente el reembolso o libere el cobro del saldo sin cambios.",
+        "needs_review": "Un reembolso de {{amount}} está retenido y no continuará por sí solo. Revise el pago antes de realizar otras acciones.",
+        "actionRequired": "Se requiere la intervención del personal.",
+        "noAction": "No se requiere ninguna acción.",
+        "since": "En espera desde {{date}}.",
+        "nextCheck": "Próxima comprobación: {{date}}."
       }
     }
   },
