@@ -2483,6 +2483,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   : t('dashboard.exportAction', { defaultValue: 'Export CSV' }),
                 onSelect: () => navigateAwayTo('/msp/tickets/export'),
                 disabled: !hasSelection,
+                closeOnSelect: true,
                 separator: true,
               },
               ...(workspaceReadOnly ? [] : [{

@@ -326,6 +326,7 @@ export default function QualifiedTicketList({ view, idPrefix = 'customer-tickets
               label: t('coManaged.queue.export', 'Export CSV'),
               onSelect: exportTickets,
               disabled: !result || exportRun.active || exportRun.starting,
+              closeOnSelect: true,
             }]}
           />
         )}

@@ -127,6 +127,8 @@ test.describe('list exports', () => {
   /** After the start: leaves for another page, comes back, and returns the downloaded rows by column name. */
   async function leaveReturnAndDownload(page: Page, path: string, idPrefix: string): Promise<Array<Record<string, string>>> {
     await expect(visible(page, `${idPrefix}-export-status`)).toBeVisible({ timeout: 60_000 });
+    // An open menu would block the buttons of the notice.
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await goto(page, '/msp/profile');
     await goto(page, path);
     await expect(visible(page, `${idPrefix}-export-status`)).toHaveAttribute('data-state', 'completed', { timeout: 180_000 });
