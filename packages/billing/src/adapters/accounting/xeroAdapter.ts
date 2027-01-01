@@ -164,6 +164,12 @@ interface XeroDocumentPayload {
    * InvoiceNumber and settled (Xero's number written back) on every delivery.
    */
   numberSource?: 'alga' | 'pending_external' | 'external';
+  /**
+   * Set on a draft stored as `pending_external` that the setting would now
+   * number in Alga. An earlier create may have reached Xero, so `deliver`
+   * returns it to `alga` only after the Reference lookup finds no live match.
+   */
+  useAlgaNumberIfNotInXero?: boolean;
   /** The Alga number the invoice carried when exported (provisional while pending). */
   provisionalInvoiceNumber?: string | null;
   /** invoices.updated_at at transform time; feeds the idempotency key. */
@@ -453,8 +459,9 @@ export class XeroAdapter implements AccountingExportAdapter {
       // number source now, with finalize's own resolver, so the first create
       // already omits InvoiceNumber when Xero is to number it. Only a first
       // export: an invoice already in Xero was numbered by whoever created it.
+      let useAlgaNumberIfNotInXero = false;
       if (!existingMapping) {
-        invoice = await this.resolveDraftNumberSource(knex, tenantId, invoice);
+        ({ invoice, useAlgaNumberIfNotInXero } = await this.resolveDraftNumberSource(knex, tenantId, invoice));
       }
       const storedChargeLineMappings = Array.isArray(
         (existingMapping?.metadata as any)?.chargeLineMappings
@@ -857,6 +864,7 @@ export class XeroAdapter implements AccountingExportAdapter {
         numberSource: invoice.invoice_number_source === 'pending_external'
           ? 'pending_external'
           : invoice.invoice_number_source === 'external' ? 'external' : 'alga',
+        ...(useAlgaNumberIfNotInXero ? { useAlgaNumberIfNotInXero } : {}),
         provisionalInvoiceNumber: invoice.invoice_number ?? null,
         invoiceUpdatedAt: invoice.updated_at ? new Date(invoice.updated_at).toISOString() : null,
         mapping: {
@@ -1167,7 +1175,8 @@ export class XeroAdapter implements AccountingExportAdapter {
    * - exactly one live match with the same contact, not already mapped to another
    *   Alga invoice in this Xero organisation: adopt it (the create becomes an
    *   update by InvoiceID, carrying the existing line ids);
-   * - none: create as normal;
+   * - none: create as normal. A draft flagged `useAlgaNumberIfNotInXero` first
+   *   goes back to `alga` numbering, so the create carries the Alga number;
    * - several, one under another contact, or one already mapped to a different
    *   Alga invoice: fail that document and never create or update anything.
    *   Returns the ids of documents that must not be posted.
@@ -1225,6 +1234,18 @@ export class XeroAdapter implements AccountingExportAdapter {
       );
 
       if (matches.length === 0) {
+        if (payload.useAlgaNumberIfNotInXero && !(await this.returnDraftToAlgaNumber(trx, tenantId, payload))) {
+          skipped.add(document.documentId);
+          failedDocuments.push({
+            documentId: document.documentId,
+            lineIds: document.lineIds,
+            code: 'XERO_INVOICE_ALREADY_NUMBERED',
+            message:
+              'Another export gave this invoice its Xero number while this one was running. ' +
+              'Nothing was sent to Xero. Check the invoice in Xero, then export it again.',
+            metadata: { remoteDocumentCreated: true }
+          });
+        }
         continue;
       }
 
@@ -1273,6 +1294,44 @@ export class XeroAdapter implements AccountingExportAdapter {
     }
 
     return skipped;
+  }
+
+  /**
+   * Xero has no live invoice for this flagged draft, so number it in Alga after
+   * all. Written on the delivery transaction: if the create's reply is lost, the
+   * rollback leaves the draft pending and the retry looks it up again.
+   *
+   * Returns false when the invoice has since taken Xero's number. The payload
+   * carries no InvoiceID for it, so posting it could create a second invoice.
+   */
+  private async returnDraftToAlgaNumber(
+    trx: Knex.Transaction,
+    tenantId: string,
+    payload: XeroDocumentPayload
+  ): Promise<boolean> {
+    const invoiceId = payload.invoice.invoiceId;
+    const updated = await tenantDb(trx, tenantId).table('invoices')
+      .where({ invoice_id: invoiceId, invoice_number_source: 'pending_external' })
+      .whereNull('finalized_at')
+      .update({ invoice_number_source: 'alga', updated_at: trx.fn.now() });
+
+    if (!updated) {
+      const current = await tenantDb(trx, tenantId).table<DbInvoice>('invoices')
+        .where({ invoice_id: invoiceId })
+        .select('invoice_number_source')
+        .first();
+      if (current?.invoice_number_source === 'external') {
+        return false;
+      }
+      // Finalized while still pending: Xero numbers it, as the payload says.
+      if (current?.invoice_number_source === 'pending_external') {
+        return true;
+      }
+    }
+
+    payload.numberSource = 'alga';
+    payload.invoice.invoiceNumber = payload.provisionalInvoiceNumber ?? null;
+    return true;
   }
 
   /** The other Alga invoice (if any) whose live mapping already points at this Xero InvoiceID in this organisation. */
@@ -1448,23 +1507,27 @@ export class XeroAdapter implements AccountingExportAdapter {
   }
 
   /**
-   * For a not-yet-finalized invoice with delegated tax that is `alga`-numbered
-   * and not yet in Xero: ask finalize's resolver what the number source will be
-   * and, when it is `pending_external`, record it on the draft so this export
-   * (and finalize afterwards, which keeps a resolved source) agree. A finalized
-   * invoice already has its source from finalize.
+   * For a not-yet-finalized invoice with delegated tax that is not yet mapped
+   * to Xero: ask finalize's resolver what the number source will be and, when it
+   * is `pending_external`, record it on the draft so this export (and finalize
+   * afterwards, which keeps a resolved source) agree. A finalized invoice
+   * already has its source from finalize.
+   *
+   * A stored `pending_external` mark that now resolves to `alga` is not written
+   * here: a missing mapping does not prove Xero never received the invoice (the
+   * create's reply may have been lost). It is flagged for `deliver` to decide
+   * after the Reference lookup.
    */
   private async resolveDraftNumberSource(
     knex: Knex,
     tenantId: string,
     invoice: DbInvoice
-  ): Promise<DbInvoice> {
+  ): Promise<{ invoice: DbInvoice; useAlgaNumberIfNotInXero: boolean }> {
+    const unchanged = { invoice, useAlgaNumberIfNotInXero: false };
     const source = invoice.invoice_number_source ?? 'alga';
     if (invoice.finalized_at || invoice.tax_source !== 'pending_external' || source === 'external') {
-      return invoice;
+      return unchanged;
     }
-    // Called only for an invoice with no Xero mapping, so a stored pending mark
-    // is a leftover of an earlier attempt that never reached Xero: decide again.
     const resolved = await resolveInitialInvoiceNumberSource(
       knex,
       tenantId,
@@ -1472,13 +1535,16 @@ export class XeroAdapter implements AccountingExportAdapter {
       classifyInvoiceCreditHandling({ ...invoice, total_amount: Number(invoice.total_amount ?? 0) })
     );
     if (resolved === source || (resolved === 'external')) {
-      return invoice;
+      return unchanged;
+    }
+    if (source === 'pending_external') {
+      return { invoice, useAlgaNumberIfNotInXero: true };
     }
     const updated = await tenantDb(knex, tenantId).table('invoices')
       .where({ invoice_id: invoice.invoice_id, invoice_number_source: source })
       .whereNull('finalized_at')
       .update({ invoice_number_source: resolved, updated_at: knex.fn.now() });
-    return updated ? { ...invoice, invoice_number_source: resolved } : invoice;
+    return updated ? { ...unchanged, invoice: { ...invoice, invoice_number_source: resolved } } : unchanged;
   }
 
   private async loadInvoices(
