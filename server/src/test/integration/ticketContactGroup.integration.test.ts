@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { setContactGroups } from '../../../test-utils/contactGroups';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { useNativeCoManagedVerdict } from '../../../../shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
@@ -101,6 +102,8 @@ describe('ticket contact group (migrated database)', () => {
     ref.knex = db;
     ref.tenant = await createTenant(db, `Ticket groups ${uuidv4().slice(0, 8)}`);
     const user_id = await createUser(db, ref.tenant, { user_type: 'internal', first_name: 'Dorothy', last_name: 'Gale' });
+    // The locked ticket authorizer reads persisted permissions in the write transaction.
+    await grantUserPermissions(db, ref.tenant, user_id, ['create', 'read', 'update'].map(action => ({ resource: 'ticket', action })));
     ref.user = { user_id, user_type: 'internal', tenant: ref.tenant, roles: [], email: 'dorothy@example.com' };
     fx.acme = await createClient(db, ref.tenant, 'Acme');
     fx.globex = await createClient(db, ref.tenant, 'Globex');

@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { useNativeCoManagedVerdict } from '../../../../shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
@@ -128,6 +129,8 @@ describe('client default contact group (migrated database)', () => {
     ref.knex = db;
     ref.tenant = await createTenant(db, `Default groups ${uuidv4().slice(0, 8)}`);
     const user_id = await createUser(db, ref.tenant, { user_type: 'internal', first_name: 'Dorothy', last_name: 'Gale' });
+    // The locked ticket authorizer reads persisted permissions in the write transaction.
+    await grantUserPermissions(db, ref.tenant, user_id, ['create', 'read', 'update'].map(action => ({ resource: 'ticket', action })));
     staff = { user_id, user_type: 'internal', tenant: ref.tenant, roles: [], email: 'dorothy@example.com' };
     ref.user = staff;
     fx.acme = await createClient(db, ref.tenant, 'Acme');
@@ -149,6 +152,7 @@ describe('client default contact group (migrated database)', () => {
     fx.ann = uuidv4();
     await table('contacts').insert({ tenant: ref.tenant, contact_name_id: fx.ann, client_id: fx.acme, full_name: 'Ann', email: 'ann@example.com' });
     const portalId = await createUser(db, ref.tenant, { user_type: 'client', first_name: 'Ann', last_name: 'Portal' });
+    await grantUserPermissions(db, ref.tenant, portalId, [{ resource: 'ticket', action: 'create' }], 'client');
     await table('users').where({ user_id: portalId }).update({ contact_id: fx.ann });
     portalUser = { user_id: portalId, user_type: 'client', tenant: ref.tenant, roles: [], email: 'ann@example.com', contact_id: fx.ann, clientId: fx.acme };
     fx.approvers = await insertGroup(fx.acme, 'Approvers');
