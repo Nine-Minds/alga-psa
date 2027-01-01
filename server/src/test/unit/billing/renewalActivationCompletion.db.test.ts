@@ -289,6 +289,8 @@ describe.runIf(enabled)('renewal completion through the UI activation path', () 
   });
 
   it('keeps source work covered before a future handoff and successor work covered from its start', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T15:00:00Z'));
     const w = await setup();
     const blockId = await insertBlock(w);
     const ticketId = uuidv4();
