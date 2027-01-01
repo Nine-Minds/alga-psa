@@ -8,7 +8,7 @@ import {
   completePortalSetup, getPortalInvitations, getPortalInvitationStatesForClient,
   sendBulkPortalInvitations, sendPortalInvitation, verifyPortalToken,
 } from '@alga-psa/portal-shared/actions/portalInvitationActions';
-import { PortalInvitationService } from '@alga-psa/portal-shared/services/PortalInvitationService';
+import { PortalInvitationService } from '../../../../packages/portal-shared/src/services/PortalInvitationService';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createContact, createTenant, createUser } from '../../../test-utils/testDataFactory';
