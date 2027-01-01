@@ -302,7 +302,16 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
-vi.mock('@alga-psa/db', () => ({
+vi.mock('@alga-psa/db', async () => {
+  const { localDateForInstant } = await vi.importActual<typeof import('../../../../../packages/db/src/lib/workDate')>(
+    '../../../../../packages/db/src/lib/workDate',
+  );
+  const { Temporal } = await import('@js-temporal/polyfill');
+
+  return {
+  localDateForInstant,
+  resolveTenantToday: async () =>
+    localDateForInstant(Temporal.Now.instant(), await mocks.resolveEffectiveTimeZone()),
   tenantDb: (conn: any, _tenant: string) => ({
     table: (t: string) => conn(t),
     scoped: (t: string) => conn(t),
@@ -320,9 +329,10 @@ vi.mock('@alga-psa/db', () => ({
   resolveEffectiveTimeZone: mocks.resolveEffectiveTimeZone,
   runWithTenant: vi.fn(async (_tenant: string, callback: () => Promise<unknown>) => callback()),
   getTenantContext: vi.fn(async () => 'tenant-1'),
-}));
+  };
+});
 
-const { getAvailableRecurringDueWork } = await import(
+const { getAvailableRecurringDueWork, getAvailableBillingPeriods } = await import(
   '../../../../../packages/billing/src/actions/billingAndTax'
 );
 
@@ -862,6 +872,95 @@ describe('recurring due-work reader', () => {
     );
     expect(candidate).toMatchObject({
       monthEndCloseEligible: false,
+    });
+  });
+
+  // Each instant falls on a different calendar day for the tenant and the server.
+  // `boundary` is the later of the two days, so the server's clock and the
+  // tenant's calendar give opposite answers for something dated on it.
+  describe.each([
+    {
+      label: 'Sydney tenant, ahead of a UTC server',
+      tenantZone: 'Australia/Sydney', serverZone: 'UTC', now: '2027-01-15T14:00:00.000Z',
+      tenantDay: '2027-01-16', boundary: '2027-01-16',
+    },
+    {
+      label: 'Honolulu tenant, behind a UTC server',
+      tenantZone: 'Pacific/Honolulu', serverZone: 'UTC', now: '2027-01-15T05:00:00.000Z',
+      tenantDay: '2027-01-14', boundary: '2027-01-15',
+    },
+    {
+      // resolveEffectiveTimeZone returns UTC for a tenant with no saved zone.
+      label: 'tenant with no timezone (UTC), behind a Sydney server',
+      tenantZone: 'UTC', serverZone: 'Australia/Sydney', now: '2027-01-15T14:00:00.000Z',
+      tenantDay: '2027-01-15', boundary: '2027-01-16',
+    },
+  ])('tenant-local cutoffs: $label', ({ tenantZone, serverZone, now, tenantDay, boundary }) => {
+    const originalServerZone = process.env.TZ;
+
+    beforeEach(() => {
+      process.env.TZ = serverZone;
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(now));
+      mocks.resolveEffectiveTimeZone.mockResolvedValue(tenantZone);
+      mocks.rowsByTable.client_contracts = [];
+    });
+
+    afterEach(() => {
+      if (originalServerZone === undefined) delete process.env.TZ;
+      else process.env.TZ = originalServerZone;
+    });
+
+    async function dueWorkCandidate(dateRange?: { to: string }) {
+      installMarchArrearsClient3Row();
+      mocks.rowsByTable.client_billing_cycles = [];
+      Object.assign(mocks.rowsByTable.recurring_service_periods[0], {
+        service_period_start: '2026-12-16',
+        service_period_end: boundary,
+        invoice_window_start: boundary,
+        invoice_window_end: '2027-02-16',
+      });
+      const result = await getAvailableRecurringDueWork({ page: 1, pageSize: 10, dateRange });
+      return result.invoiceCandidates[0];
+    }
+
+    it('dates the default as-of day on the tenant calendar', async () => {
+      const ready = tenantDay >= boundary;
+
+      expect(await dueWorkCandidate()).toMatchObject({
+        windowStart: boundary,
+        canGenerate: ready,
+        notYetDue: !ready,
+      });
+    });
+
+    it('lets an explicit to-date win over the tenant calendar', async () => {
+      const dayBefore = new Date(Date.parse(boundary) - 86_400_000).toISOString().slice(0, 10);
+
+      expect(await dueWorkCandidate({ to: boundary })).toMatchObject({ canGenerate: true, notYetDue: false });
+      expect(await dueWorkCandidate({ to: dayBefore })).toMatchObject({ canGenerate: false, notYetDue: true });
+    });
+
+    it('flags early billing periods against the tenant calendar', async () => {
+      mocks.rowsByTable.client_billing_cycles = [
+        {
+          tenant: 'tenant-1',
+          client_id: 'client-3',
+          client_name: 'Wonder Co',
+          billing_cycle_id: 'cycle-boundary',
+          billing_cycle: 'monthly',
+          period_start_date: '2026-12-16',
+          period_end_date: boundary,
+          effective_date: '2026-12-16',
+          invoice_id: null,
+        },
+      ];
+
+      const result = await getAvailableBillingPeriods({});
+
+      expect(result.periods).toEqual([
+        expect.objectContaining({ period_end_date: boundary, is_early: boundary > tenantDay }),
+      ]);
     });
   });
 
