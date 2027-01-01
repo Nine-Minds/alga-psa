@@ -127,7 +127,7 @@ export async function getApplianceWorkflowStatus(workflowId: string): Promise<Ap
     }
     const memo = (description?.memo ?? {}) as Record<string, unknown>;
     const auditLogId = typeof memo.auditLogId === 'string' ? memo.auditLogId : null;
-    return mapDescriptionToStatus(workflowId, description?.status?.name, auditLogId, () => handle.result());
+    return await mapDescriptionToStatus(workflowId, description?.status?.name, auditLogId, () => handle.result());
   } finally {
     await connection.close().catch(() => undefined);
   }

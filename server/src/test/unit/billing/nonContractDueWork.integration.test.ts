@@ -209,7 +209,13 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
-vi.mock('@alga-psa/db', () => ({
+vi.mock('@alga-psa/db', async () => {
+  const { localDateForInstant } = await vi.importActual<typeof import('../../../../../packages/db/src/lib/workDate')>(
+    '../../../../../packages/db/src/lib/workDate',
+  );
+
+  return {
+  localDateForInstant,
   tenantDb: (conn: any, _tenant: string) => ({
     table: (t: string) => conn(t),
     scoped: (t: string) => conn(t),
@@ -227,7 +233,8 @@ vi.mock('@alga-psa/db', () => ({
   resolveEffectiveTimeZone: mocks.resolveEffectiveTimeZone,
   runWithTenant: vi.fn(async (_tenant: string, callback: () => Promise<unknown>) => callback()),
   getTenantContext: vi.fn(async () => 'tenant-1'),
-}));
+  };
+});
 
 const { getAvailableRecurringDueWork } = await import('../../../../../packages/billing/src/actions/billingAndTax');
 

@@ -243,6 +243,19 @@ export async function planAdjustmentDelivery(
   return planDelivery(scope, readAdjustmentAccountingConnections, schedule, includeCashNoteRefund);
 }
 
+export async function findAdjustmentInvoiceVoidHold(
+  scope: import('@alga-psa/billing/services/accountingSync/accountingSync.types').AdjustmentSyncScope,
+  invoiceId: string,
+) {
+  const { findInvoiceVoidHold } = await loadDeliveryModule();
+  return findInvoiceVoidHold(scope, invoiceId);
+}
+
+export async function hasAdjustmentCreditInAccounting(trx: Knex.Transaction, tenant: string, invoiceId: string) {
+  const { hasCreditDrawInAccounting } = await loadDeliveryModule();
+  return hasCreditDrawInAccounting(trx, tenant, invoiceId);
+}
+
 export async function filterConfirmedAdjustmentEchoes(
   scope: import('@alga-psa/billing/services/accountingSync/accountingSync.types').AdjustmentSyncScope,
   changes: import('@alga-psa/types').AccountingExternalChange[],
