@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inspectPublishedImage } from '../inspect-published-image.mjs';
+import { RETRY_DELAYS_MS } from '../registry-retry.mjs';
 
 test('waits for a pushed digest to become visible and returns the registry manifest', async () => {
   const calls = [];
@@ -27,6 +28,7 @@ test('waits for a pushed digest to become visible and returns the registry manif
 
 test('fails after the bounded retry window when the registry never serves the digest', async () => {
   let calls = 0;
+  let waited = 0;
 
   await assert.rejects(
     inspectPublishedImage('ghcr.io/example/worker', 'sha256:missing', {
@@ -34,9 +36,19 @@ test('fails after the bounded retry window when the registry never serves the di
         calls += 1;
         return { status: 1, stdout: '', stderr: 'not found' };
       },
-      sleep: async () => {},
+      sleep: async (ms) => { waited += ms; },
     }),
     /not found/,
   );
-  assert.equal(calls, 6);
+  assert.equal(calls, RETRY_DELAYS_MS.length + 1);
+  assert.equal(waited, 292_000);
+});
+
+test('an authentication error fails at once', async () => {
+  let calls = 0;
+  await assert.rejects(inspectPublishedImage('ghcr.io/example/worker', 'sha256:manifest', {
+    inspect: () => { calls += 1; return { status: 1, stdout: '', stderr: 'unexpected status: 401 Unauthorized' }; },
+    sleep: async () => assert.fail('must not wait'),
+  }), /401 Unauthorized/);
+  assert.equal(calls, 1);
 });
