@@ -15,9 +15,13 @@
  *     tenant+invoice, so the owner is pinned):
  *       a. an initial credit hold blocks direct collection. Recovery records
  *          the winning provider before making any amount collectible;
- *       b. a release to direct or an outstanding direct attempt/session
+ *       b. a repayment hold, or the manual request that released it, is
+ *          manual-only: `autopay` gets `none` (conflict) and every other purpose
+ *          `algapay`. It outranks a mandate, outstanding direct activity, a
+ *          pending collection and an earlier credit release to direct;
+ *       c. a release to direct or an outstanding direct attempt/session
  *          pins direct. An enabled mandate alone pins only legacy delegations;
- *       c. otherwise `algapay`.
+ *       d. otherwise `algapay`.
  *  3. Check / bank-transfer snapshot -> `offline` (ignored for `purpose: 'autopay'`:
  *     today's auto-pay is driven by enrollment alone).
  *  4. EE build with an enabled, configured provider -> `direct`.
@@ -77,11 +81,18 @@ interface DirectCreditRelease {
   legacyMandate?: true;
 }
 
+/** A repayment hold, or its released manual request: nothing may be charged automatically. */
+interface ManualOnlyCollection {
+  manualOnly: true;
+  initialCreditResolved?: true;
+}
+
 export interface CollectionOwnerDeps {
   /** Distinguishes unresolved credit, committed release, and legacy precedence. */
   getDelegationCollectionState(
     tenantId: string, invoiceId: string, knex?: unknown,
-  ): Promise<'held' | 'algapay' | 'legacy' | 'resolved-withdrawn' | 'collection-pending-after-credit' | DirectCreditRelease | undefined>;
+  ): Promise<'held' | 'algapay' | 'legacy' | 'resolved-withdrawn' | 'collection-pending-after-credit'
+    | DirectCreditRelease | ManualOnlyCollection | undefined>;
   /** Is a direct attempt/session already outstanding for this invoice? */
   /** `activeLinksOnly` ignores unfinished Checkout claims, counting only reusable links. */
   hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown, activeLinksOnly?: boolean): Promise<boolean>;
@@ -210,7 +221,13 @@ const defaultDeps: CollectionOwnerDeps = {
 
     if (!row) return undefined;
     if (row.initial_credit_hold) return 'held';
-    if (row.coordination_state?.initial_credit_resolved || row.coordination_state?.initial_credit_released_to_direct) {
+    const creditHistory = Boolean(row.coordination_state?.initial_credit_resolved
+      || row.coordination_state?.initial_credit_released_to_direct);
+    // Before any pending or released-to-direct state: a reopened repayment must not be debited again.
+    if (row.coordination_state?.repayment_hold_adjustment_id || row.coordination_state?.repayment_manual_request_revision) {
+      return { manualOnly: true, ...(creditHistory && { initialCreditResolved: true as const }) };
+    }
+    if (creditHistory) {
       if (isAlgaPayPaymentPending(row)) return 'collection-pending-after-credit';
       const reservation = await db.table('algapay_attempt_reservations')
         .where({ connection_id: row.connection_id, delegation_id: row.delegation_id })
@@ -359,6 +376,12 @@ export async function resolveInvoiceCollectionOwner(
     // lookup can establish that the invoice has no delegation.
     const delegation = await deps.getDelegationCollectionState(tenantId, invoiceId, knex);
     if (delegation === 'held') return { owner: 'algapay', reason: 'credit-held' };
+    if (typeof delegation === 'object' && 'manualOnly' in delegation) {
+      const history = delegation.initialCreditResolved ? { initialCreditResolved: true as const } : {};
+      return autopay
+        ? { owner: 'none', reason: 'algapay-collection-conflict', ...history }
+        : { owner: 'algapay', reason: 'delegated', ...history };
+    }
     if (delegation === 'collection-pending-after-credit') {
       // Confirmation dispatch rechecks ownership of its own reservation.
       // Leave it with AlgaPay unless there is outstanding direct activity.

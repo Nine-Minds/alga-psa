@@ -5661,6 +5661,55 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
       await expectCheckoutLedger(tenant, invoiceId, partial ? [partial, 45_000 - partial] : [45_000]);
     });
 
+    it.each(['no attempt', 'scheduled attempt', 'unsubmitted claim', 'reserved submission'] as const)(
+      'a repayment hold over released credit starts no direct autopay (%s)', async (state) => {
+        const { tenant, invoiceId, autopay, attemptId } = await recoveredCheckoutFixture();
+        const attempts = () => db('invoice_autopay_attempts').where({ tenant, invoice_id: invoiceId });
+        const delegation = () => db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId });
+        if (state === 'no attempt') await attempts().delete();
+        if (state === 'unsubmitted claim') {
+          directPayment.prepareCharge.mockRejectedValueOnce(new Error('Stopped before Stripe submission'));
+          await expect(autopay.executeAttempt(attemptId)).rejects.toThrow('Stopped before Stripe submission');
+        }
+        if (state === 'reserved submission') {
+          directPayment.charge.mockRejectedValueOnce(new Error('Synthetic lost charge response'));
+          expect(await autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+          directPayment.retrieveIntent.mockResolvedValue(null);
+        }
+        const chargedBefore = directPayment.charge.mock.calls.length;
+        expect((await delegation().first()).coordination_state)
+          .toMatchObject({ initial_credit_released_to_direct: true });
+        await delegation().update({
+          coordination_state: db.raw('coordination_state || ?::jsonb', [
+            JSON.stringify({ repayment_hold_adjustment_id: randomUUID() }),
+          ]),
+        });
+
+        const claimed = state === 'unsubmitted claim' || state === 'reserved submission';
+        expect(await autopay.listAutopayReconcileWork()).toEqual(
+          claimed ? [{ invoiceId, hasOpenAttempt: true, resumeProtectedAttempt: true }] : [],
+        );
+        expect(await autopay.prepareInvoiceAutopay(invoiceId)).toMatchObject(
+          claimed ? { attemptId } : { status: 'skip', reason: 'not_direct_owner' },
+        );
+        if (state === 'scheduled attempt') {
+          expect(await autopay.createRetryAttempt(attemptId, new Date().toISOString())).toEqual({ status: 'skip' });
+          expect(await autopay.executeAttempt(attemptId)).toMatchObject({ status: 'cancelled' });
+        }
+        if (state === 'unsubmitted claim') {
+          expect(await autopay.executeAttempt(attemptId)).toMatchObject({ status: 'cancelled' });
+        }
+        if (state === 'reserved submission') {
+          expect(await autopay.reconcileAttempt(attemptId)).toMatchObject({ status: 'unresolved' });
+          expect(await autopay.executeAttempt(attemptId)).toMatchObject({ status: 'processing' });
+        }
+        expect(directPayment.charge).toHaveBeenCalledTimes(chargedBefore);
+        expect((await attempts()).map((row) => row.status)).toEqual(
+          state === 'no attempt' ? [] : [state === 'reserved submission' ? 'processing' : 'cancelled'],
+        );
+        await expectCheckoutLedger(tenant, invoiceId, []);
+      });
+
     it.each(['recovery', 'verified'] as const)('keeps one Checkout claim when the %s path claims first', async (first) => {
       const { tenant, invoiceId, service } = await recoveredCheckoutFixture();
       const { listOutstandingInvoicePaymentLinks } = await import('@alga-psa/billing/services/directCollectionState');

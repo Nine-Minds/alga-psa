@@ -14,6 +14,7 @@ import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEma
 import {
   getAlgaPayInvoiceEmailCollection,
   hasAlgaPayPendingPayment,
+  hasAlgaPayRepaymentHold,
 } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { fetchTenantParty } from '@alga-psa/billing/lib/adapters/tenantPartyAdapter';
 import {
@@ -282,7 +283,12 @@ export class InvoiceEmailHandler {
           });
           const readCollection = async () => {
             if (!algaPayEnabled) {
-              return { balanceDue: null, isPaidReceipt: legacyPaidReceipt, reason: null, delegation: undefined, suppressPaymentLink: false };
+              const held = data.communicationKind !== 'receipt' && await hasAlgaPayRepaymentHold(knex, tenantId, invoiceId);
+              return {
+                balanceDue: null, isPaidReceipt: legacyPaidReceipt,
+                reason: held ? 'reconciliation_required' as const : null,
+                delegation: undefined, suppressPaymentLink: held,
+              };
             }
             return getAlgaPayInvoiceEmailCollection(knex, tenantId, invoiceId, data.communicationKind);
           };

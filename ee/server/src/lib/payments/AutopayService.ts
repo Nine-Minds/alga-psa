@@ -1531,6 +1531,9 @@ export class AutopayService {
     if (existingRetry) return { attemptId: existingRetry.attempt_id, scheduledFor: new Date(existingRetry.scheduled_for).toISOString() };
     if ((previous.submission_pending != null && !['scheduled', 'failed', 'requires_action'].includes(previous.status)) ||
         (previous.status === 'cancelled' && previous.failure_code === 'no_intent_found')) {
+      // A repayment hold also cancels claims that carry the recovery marker. A job
+      // queued before the hold ends as a skip instead of failing on every retry.
+      if ((await this.verifyCollection(previous.invoice_id)).reason === 'algapay-collection-conflict') return { status: 'skip' };
       throw new Error('Cannot retry a closed recovered autopay attempt');
     }
     const collection = await this.requiresCollectionVerification(previous.invoice_id)

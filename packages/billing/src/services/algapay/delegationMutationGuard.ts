@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import {
-  tenantDb,
+  algapayTables, tenantDb,
   type AlgapayAttemptReservationRow,
   type AlgapayCommandOutboxRow,
   type AlgapayConnectionRow,
@@ -197,6 +197,7 @@ export function isAlgaPayDelegationGuardBlocked(
 export interface AlgaPayRenewalPreconditionResult {
   allowed: boolean;
   code?:
+    | 'repayment_collection_held'
     | 'renewal_terminal_state'
     | 'renewal_awaiting_remote_publish'
     | 'renewal_blocked_active_reservation'
@@ -225,6 +226,19 @@ export async function readPostedAlgaPayAmount(
   tenant: string,
   invoiceId: string,
 ): Promise<number> {
+  const ledger = algapayTables(trx, tenant);
+  const delegation = await ledger.invoiceDelegations().where({ invoice_id: invoiceId }).first();
+  if (delegation?.coordination_state?.repayment_manual_request_revision && delegation.remote_request_id) {
+    const totals = await ledger.transactionIdentities().where({
+      connection_id: delegation.connection_id, delegation_id: delegation.delegation_id,
+    }).whereRaw("metadata->>'request_id' = ?", [delegation.remote_request_id])
+      .whereNotNull('applied_at')
+      .whereIn('transaction_kind', ['payment', 'payment_return'])
+      .groupBy('transaction_kind')
+      .select('transaction_kind').sum('amount_minor as total') as unknown as Array<{ transaction_kind: string; total: string }>;
+    return Math.max(0, totals.reduce((amount, row) =>
+      amount + (row.transaction_kind === 'payment' ? Number(row.total) : -Number(row.total)), 0));
+  }
   const payments = await tenantDb(trx, tenant)
     .table('invoice_payments')
     .where({ invoice_id: invoiceId, payment_method: ALGAPAY_PROVIDER })
@@ -330,6 +344,14 @@ export function evaluateRenewalPreconditions(input: {
 }): AlgaPayRenewalPreconditionResult {
   const { delegation, activeReservations, openCommands, ignoreCommandId } = input;
   const state = String(delegation.state ?? '').trim().toLowerCase();
+
+  if (delegation.coordination_state?.repayment_hold_adjustment_id) {
+    return {
+      allowed: false,
+      code: 'repayment_collection_held',
+      message: 'Repayment requires a fresh manual payment request.',
+    };
+  }
 
   if (state === 'paid' || state === 'withdrawn') {
     return {
@@ -440,6 +462,34 @@ export function buildDelegationPatchFromRemoteRequest(
   const prevPending = parseMinorAmount(existing?.pending_amount_minor);
   const remoteEffective = remote.state === 'withdrawn' ? 0 : remote.amount_remaining;
   const unresolvedMismatch = hasUnresolvedOutsideSettlementMismatch(prevCoord);
+
+  if (prevCoord.repayment_hold_adjustment_id) {
+    const reconciliationRequired = Boolean(prevCoord.reconciliation_required || options.markReconciliationRequired);
+    return {
+      remote_request_id: remote.request_id,
+      hosted_url: null,
+      revision: remote.revision,
+      state: remote.state,
+      authority_expires_at: new Date(remote.collection.authority_until),
+      ...(options.writerGeneration !== undefined ? { writer_generation: options.writerGeneration } : {}),
+      effective_amount_minor: remoteEffective,
+      coordination_state: {
+        ...prevCoord,
+        reconciliation_required: reconciliationRequired,
+        blocked_reason: options.blockedReasonOverride ?? prevCoord.blocked_reason,
+        repayment_remote_status: {
+          adjustment_id: prevCoord.repayment_hold_adjustment_id,
+          revision: remote.revision,
+          state: remote.state,
+          currency: remote.currency,
+          amount_paid: remote.amount_paid,
+          amount_remaining: remote.amount_remaining,
+          active_attempt_id: remote.active_attempt_id,
+        },
+        last_reconciled_at: nowIso,
+      },
+    };
+  }
 
   let nextPendingAmount: number | null = prevPending;
   let nextPendingAction = prevCoord.pending_action ?? null;
@@ -569,6 +619,17 @@ export function buildDelegationPatchFromLifecycleEvent(
   const remoteEffective = payload.state === 'withdrawn' ? 0 : payload.amount_remaining;
   const remotePaid = Math.max(0, payload.amount - payload.amount_remaining);
   const unresolvedMismatch = hasUnresolvedOutsideSettlementMismatch(prevCoord);
+
+  if (prevCoord.repayment_hold_adjustment_id) {
+    // Lifecycle events omit the active attempt and may be replayed out of order.
+    return {
+      remote_request_id: payload.request_id,
+      hosted_url: null,
+      revision: payload.revision,
+      state: payload.state,
+      effective_amount_minor: remoteEffective,
+    };
+  }
 
   let nextPendingAmount = prevPending;
   let nextPendingAction = prevCoord.pending_action ?? null;
@@ -1428,6 +1489,19 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
       code: 'delegation_state_conflict',
       message:
         'Cannot apply credit while an AlgaPay collection is pending settlement. Wait for settlement to complete.',
+    };
+  }
+
+  if (prevCoord.repayment_hold_adjustment_id &&
+      ['credit_apply', 'credit_reversal', 'refund', 'payment_reversal'].includes(mutationKind)) {
+    await updateDelegationInTx(trx, tenant, connectionId, delegationId, {
+      hosted_url: null,
+      pending_amount_minor: newBalanceDue,
+    }, now);
+    return {
+      delegated: true, allowed: true, delegationId, connectionId, action: 'noop',
+      pendingAmountMinor: newBalanceDue, effectiveAmountMinor,
+      reconciliationRequired: Boolean(prevCoord.reconciliation_required),
     };
   }
 

@@ -187,6 +187,19 @@ describe('resolveInvoiceCollectionOwner', () => {
     expect(ownerPermitsDirectAutopay({ owner: 'offline', reason: 'offline-method' })).toBe(false);
     expect(ownerPermitsDirectAutopay({ owner: 'algapay', reason: 'delegated' })).toBe(false);
   });
+
+  it('allows undelegated direct autopay and rejects a manual-only repayment even with a direct mandate', async () => {
+    const undelegated = await resolve(base, deps(), { purpose: 'autopay' });
+    expect(ownerPermitsDirectAutopay(undelegated)).toBe(true);
+    const ce = await resolve(base, deps({ isEnterpriseBuild: () => false }), { purpose: 'autopay' });
+    expect(ownerPermitsDirectAutopay(ce)).toBe(true);
+    const manual = await resolve(base, deps({
+      getDelegationCollectionState: async () => ({ manualOnly: true }),
+      hasDirectMandate: async () => true,
+    }), { purpose: 'autopay' });
+    expect(manual).toEqual({ owner: 'none', reason: 'algapay-collection-conflict' });
+    expect(ownerPermitsDirectAutopay(manual)).toBe(false);
+  });
 });
 
 describe('existing direct mandate pins a delegated invoice to direct', () => {
@@ -251,9 +264,11 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
       process.env.EDITION = 'ee';
     });
 
-    function collectionTable(name: string, fallback: (name: string) => object) {
+    function collectionTable(
+      name: string, fallback: (name: string) => object, delegation: object = { state: 'published' },
+    ) {
       if (name === 'algapay_invoice_delegations as d') {
-        return { where: () => ({ first: async () => ({ state: 'published' }) }) };
+        return { where: () => ({ first: async () => delegation }) };
       }
       if (name === 'algapay_command_outbox as c') {
         const query = {
@@ -263,6 +278,49 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
       }
       return fallback(name);
     }
+
+    // Every competing direct claim is present: an enrolled mandate and a
+    // processing attempt. A repayment hold must still outrank all of them.
+    function stubRepayment(delegation: object) {
+      const rows: Record<string, object> = {
+        invoices: { billing_profile_id: 'bp1', client_id: 'c1' },
+        billing_profile_autopay: { billing_profile_id: 'bp1' },
+        invoice_autopay_attempts: { attempt_id: 'a1' },
+      };
+      dbMocks.tenantDb.mockImplementation(() => ({
+        table: (name: string) => collectionTable(name, () => {
+          const query = { where: () => query, whereIn: () => query, first: async () => rows[name] };
+          return query;
+        }, delegation),
+      }));
+    }
+
+    const held = { repayment_hold_adjustment_id: 'adj-1' };
+    const releasedManually = { repayment_manual_request_revision: 3 };
+    const releasedToDirect = { initial_credit_resolved: true, initial_credit_released_to_direct: true };
+
+    it.each([
+      ['a direct mandate', { state: 'open', coordination_state: held }, false],
+      ['credit released to direct', { state: 'withdrawn', coordination_state: { ...releasedToDirect, ...held } }, true],
+      ['resolved credit', { state: 'open', coordination_state: { initial_credit_resolved: true, ...releasedManually } }, true],
+      ['a pending collection after credit', {
+        state: 'collection_pending', coordination_state: { initial_credit_resolved: true, ...held },
+      }, true],
+    ])('a repayment hold over %s is manual-only', async (_case, delegation, history) => {
+      stubRepayment(delegation);
+      const credit = history ? { initialCreditResolved: true } : {};
+      const autopay = await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' });
+      expect(autopay).toStrictEqual({ owner: 'none', reason: 'algapay-collection-conflict', ...credit });
+      expect(ownerPermitsDirectAutopay(autopay)).toBe(false);
+      expect(await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', invoice: base }))
+        .toStrictEqual({ owner: 'algapay', reason: 'delegated', ...credit });
+    });
+
+    it('an unresolved credit hold still outranks the repayment hold', async () => {
+      stubRepayment({ state: 'pending', coordination_state: held, initial_credit_hold: 'cmd-1' });
+      expect(await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' }))
+        .toStrictEqual({ owner: 'algapay', reason: 'credit-held' });
+    });
 
     it('invoice profile with an enabled mandate -> direct', async () => {
       stubDb({ invoices: { billing_profile_id: 'bp1', client_id: 'c1' }, billing_profile_autopay: { billing_profile_id: 'bp1' } });

@@ -5,7 +5,7 @@ const { getTemporalClientMock, getConnectionMock, createServiceMock, reconcileAc
   getConnectionMock: vi.fn(),
   createServiceMock: vi.fn(),
   reconcileAchMock: vi.fn(async () => undefined),
-  resolveOwnerMock: vi.fn(async () => ({ owner: 'direct' })),
+  resolveOwnerMock: vi.fn<() => Promise<{ owner: string; reason?: string }>>(async () => ({ owner: 'direct' })),
   heldMock: vi.fn(async (_knex: unknown, _tenant: string) => false),
   loggerErrorMock: vi.fn(),
 }));
@@ -206,6 +206,10 @@ describe('listAutopayReconcileWork', () => {
 
     await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-not-direct' });
 
+    resolveOwnerMock.mockResolvedValueOnce({ owner: 'none', reason: 'algapay-collection-conflict' });
+    await startInvoiceAutopayWorkflow({ tenantId: 'tenant-1', invoiceId: 'inv-repayment' });
+
+    expect(getTemporalClientMock).not.toHaveBeenCalled();
     expect(startMock).not.toHaveBeenCalled();
   });
 

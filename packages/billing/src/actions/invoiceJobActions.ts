@@ -30,6 +30,7 @@ import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
 import {
   getAlgaPayInvoiceEmailCollection,
   hasAlgaPayPendingPayment,
+  hasAlgaPayRepaymentHold,
 } from '../services/algapay/hostedLinkResolver';
 import { buildInvoiceEmailJobPayload, isInvoicePaidReceipt, type InvoiceCopyOptions } from '../lib/invoiceEmailJobPayload';
 import {
@@ -708,7 +709,12 @@ export const sendInvoiceEmailAction = withAuth(async (
         userId: user.user_id,
       });
       const readCollection = async () => {
-        if (!algaPayEnabled) return null;
+        if (!algaPayEnabled) {
+          if (communicationKind !== 'receipt' && await hasAlgaPayRepaymentHold(knex, tenant, invoiceId)) {
+            throw new Error('Invoice email is suppressed while repayment collection is held.');
+          }
+          return null;
+        }
         const collection = await getAlgaPayInvoiceEmailCollection(knex, tenant, invoiceId, communicationKind);
         if (collection.reason) {
           throw new Error(`Invoice email cannot be sent while collection is blocked (${collection.reason}). Refresh the invoice before retrying.`);
