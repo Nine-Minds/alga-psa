@@ -3,10 +3,12 @@
 // Auth-owned permissions matrix UI.
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
-import { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
@@ -81,10 +83,8 @@ export default function PermissionsMatrix() {
   tRef.current = t;
   const [permissions, setPermissions] = useState<IPermission[]>([]);
   const [roles, setRoles] = useState<IRole[]>([]);
-  const [selectedRole, setSelectedRole] = useState<string>('all');
   const [rolePermissions, setRolePermissions] = useState<string[]>([]);
-  const [viewMode, setViewMode] = useState<ViewMode>('msp');
-  const [selectedResource, setSelectedResource] = useState<string>('all');
+  const [viewMode, setViewMode] = useAddressView<ViewMode>('perms.view', ['msp', 'client']);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,12 +134,6 @@ export default function PermissionsMatrix() {
     fetchRoles();
   }, [fetchPermissions, fetchRoles]);
 
-  useEffect(() => {
-    if (selectedRole && selectedRole !== 'all') {
-      fetchRolePermissions(selectedRole);
-    }
-  }, [selectedRole, fetchRolePermissions]);
-
   // Filter permissions by view mode
   const filteredPermissions = useMemo(() => {
     return permissions.filter(p => viewMode === 'msp' ? p.msp : p.client);
@@ -151,6 +145,52 @@ export default function PermissionsMatrix() {
       .filter(r => viewMode === 'msp' ? r.msp : r.client)
       .sort((a, b) => a.role_name.localeCompare(b.role_name));
   }, [roles, viewMode]);
+
+  const list = useListController({
+    id: 'permissions',
+    filters: [
+      selectFilter({
+        key: 'role',
+        name: t('permissions.columns.role', { defaultValue: 'Role' }),
+        options: [
+          { value: 'all', label: t('permissions.filters.allRoles', { defaultValue: 'All roles' }) },
+          ...filteredRoles.map(role => ({
+            value: role.role_id,
+            label: isManagedRole(role) ? `${role.role_name} · ${t('managedRole.badge')}` : role.role_name
+          })),
+        ],
+        all: 'all',
+        optionsLoadLater: true,
+      }),
+      selectFilter({
+        key: 'resource',
+        name: t('permissions.columns.resource', { defaultValue: 'Resource' }),
+        options: [
+          { value: 'all', label: t('permissions.filters.allResources', { defaultValue: 'All resources' }) },
+          ...Array.from(new Set(filteredPermissions.map(p => p.resource))).sort()
+            .map(resource => ({ value: resource, label: resourceLabel(resource) })),
+        ],
+        all: 'all',
+        optionsLoadLater: true,
+      }),
+    ],
+    address: { prefix: 'perms.' },
+  });
+  const { resource: selectedResource, role } = list.query.values;
+  // The address may name a role that is gone, not loaded yet or of the other view. The matrix must
+  // never edit a role that the role control does not name.
+  const selectedRole = filteredRoles.some(r => r.role_id === role) ? role : 'all';
+
+  const showView = (view: ViewMode) => {
+    setViewMode(view);
+    if (!roles.some(r => r.role_id === role && r[view])) list.setFilter('role', 'all');
+  };
+
+  useEffect(() => {
+    if (selectedRole && selectedRole !== 'all') {
+      fetchRolePermissions(selectedRole);
+    }
+  }, [selectedRole, fetchRolePermissions]);
 
   const roleIsManaged = useCallback(
     (roleId: string) => roles.some(r => r.role_id === roleId && isManagedRole(r)),
@@ -197,22 +237,6 @@ export default function PermissionsMatrix() {
       fetchAllRolePermissions();
     }
   }, [filteredRoles, fetchAllRolePermissions]);
-
-  // Get unique resources for dropdown
-  const resourceOptions = useMemo((): SelectOption[] => {
-    const resources = new Set<string>();
-    filteredPermissions.forEach(p => resources.add(p.resource));
-    
-    const sortedResources = Array.from(resources).sort();
-    
-    return [
-      { value: 'all', label: t('permissions.filters.allResources', { defaultValue: 'All resources' }) },
-      ...sortedResources.map(resource => ({
-        value: resource,
-        label: resourceLabel(resource)
-      }))
-    ];
-  }, [filteredPermissions, resourceLabel, t]);
 
   // Create permission rows (one per resource)
   const permissionRows = useMemo((): PermissionRow[] => {
@@ -570,7 +594,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.resource', { defaultValue: 'Resource' }),
       dataIndex: 'resource',
-      width: '30%',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium capitalize">
           {resourceLabel(value)}
@@ -580,7 +604,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.create', { defaultValue: 'Create' }),
       dataIndex: 'create',
-      width: '10%',
+      kind: 'selection',
+      keep: 2,
       render: (value: IPermission | undefined) => (
         <div>
           {renderPermissionCheckbox(value)}
@@ -590,7 +615,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.read', { defaultValue: 'Read' }),
       dataIndex: 'read',
-      width: '10%',
+      kind: 'selection',
+      keep: 1,
       render: (value: IPermission | undefined) => (
         <div>
           {renderPermissionCheckbox(value)}
@@ -600,7 +626,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.update', { defaultValue: 'Update' }),
       dataIndex: 'update',
-      width: '10%',
+      kind: 'selection',
+      keep: 3,
       render: (value: IPermission | undefined) => (
         <div>
           {renderPermissionCheckbox(value)}
@@ -610,7 +637,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.delete', { defaultValue: 'Delete' }),
       dataIndex: 'delete',
-      width: '10%',
+      kind: 'selection',
+      keep: 4,
       render: (value: IPermission | undefined) => (
         <div>
           {renderPermissionCheckbox(value)}
@@ -620,7 +648,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.specialActions', { defaultValue: 'Special actions' }),
       dataIndex: 'specialActions',
-      width: '30%',
+      kind: 'longText',
+      keep: 5,
       render: (value: IPermission[], record: PermissionRow) => {
         if (value.length === 0) {
           return <span className="text-sm text-gray-400">{t('permissions.none', { defaultValue: 'None' })}</span>;
@@ -663,7 +692,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.role', { defaultValue: 'Role' }),
       dataIndex: 'role_name',
-      width: '30%',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium">
           {value}
@@ -673,7 +702,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.create', { defaultValue: 'Create' }),
       dataIndex: 'create',
-      width: '10%',
+      kind: 'selection',
+      keep: 2,
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
         <div>
           {renderPermissionCheckboxForRole(value, record.role_id, record.rolePermissions)}
@@ -683,7 +713,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.read', { defaultValue: 'Read' }),
       dataIndex: 'read',
-      width: '10%',
+      kind: 'selection',
+      keep: 1,
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
         <div>
           {renderPermissionCheckboxForRole(value, record.role_id, record.rolePermissions)}
@@ -693,7 +724,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.update', { defaultValue: 'Update' }),
       dataIndex: 'update',
-      width: '10%',
+      kind: 'selection',
+      keep: 3,
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
         <div>
           {renderPermissionCheckboxForRole(value, record.role_id, record.rolePermissions)}
@@ -703,7 +735,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.delete', { defaultValue: 'Delete' }),
       dataIndex: 'delete',
-      width: '10%',
+      kind: 'selection',
+      keep: 4,
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
         <div>
           {renderPermissionCheckboxForRole(value, record.role_id, record.rolePermissions)}
@@ -713,7 +746,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.specialActions', { defaultValue: 'Special actions' }),
       dataIndex: 'specialActions',
-      width: '30%',
+      kind: 'longText',
+      keep: 5,
       render: (value: IPermission[], record: RolePermissionRow) => {
         if (value.length === 0) {
           return <span className="text-sm text-gray-400">{t('permissions.none', { defaultValue: 'None' })}</span>;
@@ -752,152 +786,109 @@ export default function PermissionsMatrix() {
   ];
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          {/* Left: Title and Description */}
-          <div>
-            <CardTitle>{t('permissions.title', { defaultValue: 'Manage permissions' })}</CardTitle>
-            <CardDescription>
-              {t('permissions.description', { defaultValue: 'Configure access permissions for different roles and resources' })}
-            </CardDescription>
-          </div>
-          
-          {/* Right: MSP/Client Portal Switcher */}
-          <ViewSwitcher
-            currentView={viewMode}
-            onChange={setViewMode}
-            options={buildViewOptions(t)}
-          />
+    <SettingsSection
+      wide
+      title={t('permissions.title', { defaultValue: 'Manage permissions' })}
+      description={t('permissions.description', { defaultValue: 'Configure access permissions for different roles and resources' })}
+      actions={(
+        <ViewSwitcher
+          currentView={viewMode}
+          onChange={showView}
+          options={buildViewOptions(t)}
+        />
+      )}
+    >
+      <ListFilterToolbar controller={list} />
+
+      {/* A capability-owned role is inspected here, never edited. */}
+      {selectedManagedRole && <ManagedRoleNotice role={selectedManagedRole} roleName={selectedManagedRole.role_name} />}
+
+      {/* Stats */}
+      <div className="text-sm text-muted-foreground">
+        {viewType === 'empty' ? t('permissions.stats.empty', { defaultValue: 'Select a role or resource to view permissions' }) :
+         viewType === 'all-roles-specific-resource' ? t('permissions.stats.rolesForResource', { defaultValue: '{{count}} roles for {{resource}}', count: tableData.length, resource: resourceLabel(selectedResource) }) :
+         t('permissions.stats.resourcesAndPermissions', { defaultValue: '{{count}} resources • {{assigned}}/{{total}} permissions', count: tableData.length, assigned: stats.assigned, total: stats.total })}
+      </div>
+
+      {/* Error Message */}
+      {error && (
+        <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm">
+          {error}
         </div>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Controls Row */}
-        <div className="flex items-center gap-4">
-          {/* Role Selector */}
-          <div className="w-64">
-            <CustomSelect
-              value={selectedRole}
-              onValueChange={setSelectedRole}
-              options={[
-                { value: 'all', label: t('permissions.filters.allRoles', { defaultValue: 'All roles' }) },
-                ...filteredRoles.map(role => ({
-                  value: role.role_id,
-                  label: isManagedRole(role) ? `${role.role_name} · ${t('managedRole.badge')}` : role.role_name
-                }))
-              ]}
-              placeholder={t('permissions.filters.selectRole', { defaultValue: 'Select a role' })}
-              className="w-full"
-            />
-          </div>
+      )}
 
-          {/* Resource Filter */}
-          <div className="w-64">
-            <CustomSelect
-              value={selectedResource}
-              onValueChange={setSelectedResource}
-              options={resourceOptions}
-              placeholder={t('permissions.filters.filterByResource', { defaultValue: 'Filter by resource' })}
-              className="w-full"
-              customStyles={{
-                content: 'max-h-[256px]'
-              }}
-            />
-          </div>
+      {/* Permissions Table */}
+      {viewType === 'empty' ? (
+        <div className="text-sm text-muted-foreground">
+          {t('permissions.selectPrompt', { defaultValue: 'Please select a role or resource to manage permissions' })}
         </div>
+      ) : viewType === 'all-roles-specific-resource' ? (
+        <DataTable
+          id="permissions-matrix-table"
+          data={tableData as RolePermissionRow[]}
+          columns={resourceColumns}
+          pagination={false}
+          pageSize={999}
+        />
+      ) : (
+        <DataTable
+          id="permissions-matrix-table"
+          data={tableData as PermissionRow[]}
+          columns={roleColumns}
+          pagination={false}
+          pageSize={999}
+        />
+      )}
 
-        {/* A capability-owned role is inspected here, never edited. */}
-        {selectedManagedRole && <ManagedRoleNotice role={selectedManagedRole} roleName={selectedManagedRole.role_name} />}
-
-        {/* Stats */}
-        <div className="text-sm text-gray-600">
-          {viewType === 'empty' ? t('permissions.stats.empty', { defaultValue: 'Select a role or resource to view permissions' }) :
-           viewType === 'all-roles-specific-resource' ? t('permissions.stats.rolesForResource', { defaultValue: '{{count}} roles for {{resource}}', count: tableData.length, resource: resourceLabel(selectedResource) }) :
-           t('permissions.stats.resourcesAndPermissions', { defaultValue: '{{count}} resources • {{assigned}}/{{total}} permissions', count: tableData.length, assigned: stats.assigned, total: stats.total })}
-        </div>
-
-        {/* Error Message */}
-        {error && (
-          <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm">
-            {error}
-          </div>
-        )}
-
-        {/* Permissions Table */}
-        {viewType === 'empty' ? (
-          <div className="text-center py-12 text-gray-500">
-            {t('permissions.selectPrompt', { defaultValue: 'Please select a role or resource to manage permissions' })}
-          </div>
-        ) : viewType === 'all-roles-specific-resource' ? (
-          <DataTable
-            id="permissions-matrix-table"
-            data={tableData as RolePermissionRow[]}
-            columns={resourceColumns}
-            pagination={false}
-            pageSize={999}
-          />
-        ) : (
-          <DataTable
-            id="permissions-matrix-table"
-            data={tableData as PermissionRow[]}
-            columns={roleColumns}
-            pagination={false}
-            pageSize={999}
-          />
-        )}
-
-        {/* Save/Cancel Buttons */}
-        {hasUnsavedChanges && (
-          <div className="flex items-center justify-between mt-6 pt-6 border-t">
-            <div className="text-sm text-muted-foreground">
-              {hasAdminRoleChanges
-                ? t('permissions.messages.adminLocked', { defaultValue: 'Admin role permissions cannot be modified' })
-                : t('permissions.unsavedChanges', { defaultValue: 'You have unsaved changes' })}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                id="cancel-changes-button"
-                variant="ghost"
-                onClick={handleCancelChanges}
-                disabled={isSaving}
-              >
-                {t('permissions.actions.cancel', { defaultValue: 'Cancel' })}
-              </Button>
-              {hasAdminRoleChanges ? (
-                <Tooltip content={t('permissions.adminLockedTooltip', { defaultValue: 'Admin role permissions are system-defined and cannot be changed' })}>
-                  <span>
-                    <Button
-                      id="save-changes-button"
-                      disabled={true}
-                      className="flex items-center gap-2"
-                    >
-                      {t('common:actions.saveChanges')}
-                    </Button>
-                  </span>
-                </Tooltip>
-              ) : (
+      {/* Save/Cancel Buttons */}
+      {hasUnsavedChanges && (
+        <SettingsRow className="items-center">
+          <Button
+            id="cancel-changes-button"
+            variant="ghost"
+            onClick={handleCancelChanges}
+            disabled={isSaving}
+          >
+            {t('permissions.actions.cancel', { defaultValue: 'Cancel' })}
+          </Button>
+          {hasAdminRoleChanges ? (
+            <Tooltip content={t('permissions.adminLockedTooltip', { defaultValue: 'Admin role permissions are system-defined and cannot be changed' })}>
+              <span>
                 <Button
                   id="save-changes-button"
-                  onClick={handleSaveChanges}
-                  disabled={isSaving}
+                  disabled={true}
                   className="flex items-center gap-2"
                 >
-                  {isSaving ? (
-                    <>
-                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                      {t('common:actions.saving')}
-                    </>
-                  ) : (
-                    <>
-                      {t('common:actions.saveChanges')}
-                    </>
-                  )}
+                  {t('common:actions.saveChanges')}
                 </Button>
+              </span>
+            </Tooltip>
+          ) : (
+            <Button
+              id="save-changes-button"
+              onClick={handleSaveChanges}
+              disabled={isSaving}
+              className="flex items-center gap-2"
+            >
+              {isSaving ? (
+                <>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  {t('common:actions.saving')}
+                </>
+              ) : (
+                <>
+                  {t('common:actions.saveChanges')}
+                </>
               )}
-            </div>
+            </Button>
+          )}
+          <div className="text-sm text-muted-foreground">
+            {hasAdminRoleChanges
+              ? t('permissions.messages.adminLocked', { defaultValue: 'Admin role permissions cannot be modified' })
+              : t('permissions.unsavedChanges', { defaultValue: 'You have unsaved changes' })}
           </div>
-        )}
-      </CardContent>
+        </SettingsRow>
+      )}
       
       {/* Confirmation Dialog */}
       <ConfirmationDialog
@@ -910,6 +901,6 @@ export default function PermissionsMatrix() {
         cancelLabel={t('permissions.actions.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isSaving}
       />
-    </Card>
+    </SettingsSection>
   );
 }

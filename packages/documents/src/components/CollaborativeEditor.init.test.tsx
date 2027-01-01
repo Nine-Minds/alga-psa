@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { render, waitFor, screen } from '@testing-library/react';
-import { CollaborativeEditor } from './CollaborativeEditor';
+import { CollaborativeEditor, type CollaborativeEditorHandle } from './CollaborativeEditor';
 import { prosemirrorJSONToYXmlFragment } from 'y-prosemirror';
 import { blockNoteJsonToProsemirrorJson } from '../lib/blockContentFormat';
 import { getBlockContent, updateBlockContent } from '../actions/documentBlockContentActions';
@@ -58,10 +58,6 @@ const mockCollaborationCaret = vi.hoisted(() => ({
   }),
 }));
 
-const mockLink = vi.hoisted(() => ({
-  configure: vi.fn(() => ({})),
-}));
-
 const insertContentMock = vi.hoisted(() => vi.fn());
 const insertUploadedImagesMock = vi.hoisted(() => vi.fn(async () => undefined));
 const toastErrorMock = vi.hoisted(() => vi.fn());
@@ -93,10 +89,6 @@ vi.mock('@tiptap/react', () => ({
   EditorContent: () => null,
 }));
 
-vi.mock('@tiptap/extension-link', () => ({
-  default: mockLink,
-}));
-
 vi.mock('@tiptap/extension-collaboration', () => ({
   default: mockCollaboration,
 }));
@@ -113,13 +105,12 @@ vi.mock('./EditorToolbar', () => ({
   EditorToolbar: () => <div data-testid="editor-toolbar" />,
 }));
 
-vi.mock('@alga-psa/ui/editor', () => ({
-  Emoticon: {},
-  AiResponseBlock: {},
+// The real nodes: stored content is checked against the schema they build.
+vi.mock('@alga-psa/ui/editor', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/ui/editor')>()),
   createYjsProvider: (...args: any[]) => createYjsProvider(...args),
   EmojiSuggestionExtension: { configure: vi.fn(() => ({})) },
   EmojiSuggestionPopup: () => null,
-  MentionNode: {},
   MentionSuggestionExtension: { configure: vi.fn(() => ({})) },
   MentionSuggestionPopup: () => null,
 }));
@@ -303,6 +294,77 @@ describe('CollaborativeEditor initialization', () => {
     });
   });
 
+  describe('stored content that cannot be loaded in full', () => {
+    const text = { type: 'paragraph', content: [{ type: 'text', text: 'Kept text' }] };
+    const degraded = { type: 'doc', content: [text, { type: 'callout', content: [text] }] };
+    const blockNote = [{ type: 'paragraph', content: [{ type: 'text', text: 'Old', styles: {} }] }];
+    const unreadable = { version: 9, content: [{ kind: 'p', text: 'Rescued' }] };
+
+    const mount = (initialContent?: unknown) => {
+      const editorRef = { current: null as CollaborativeEditorHandle | null };
+      render(
+        <CollaborativeEditor
+          documentId="doc-lossy"
+          tenantId="tenant-1"
+          userId="user-1"
+          userName="User One"
+          editorRef={editorRef}
+          initialContent={initialContent}
+        />
+      );
+      return editorRef;
+    };
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      vi.mocked(console.error).mockRestore();
+    });
+
+    const expectNothingWritten = (editorRef: { current: CollaborativeEditorHandle | null }) => {
+      expect(prosemirrorJSONToYXmlFragment).not.toHaveBeenCalled();
+      expect(updateBlockContent).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('editor-toolbar')).toBeNull();
+      expect(editorRef.current!.loadedCleanly()).toBe(false);
+      expect(editorRef.current!.getJSON()).toBeNull();
+    };
+
+    it.each([
+      ['degraded', degraded],
+      ['unreadable', unreadable],
+    ])('%s, handed in: says so, and neither seeds the room nor offers an editor', async (_name, stored) => {
+      const editorRef = mount(stored);
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expectNothingWritten(editorRef);
+      expect(getBlockContent).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['degraded', degraded],
+      ['unreadable', unreadable],
+    ])('%s, fetched: says so, and neither seeds the room nor offers an editor', async (_name, stored) => {
+      vi.mocked(getBlockContent).mockResolvedValue({ block_data: stored } as any);
+      const editorRef = mount();
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expectNothingWritten(editorRef);
+    });
+
+    it('treats a refused read the same way', async () => {
+      vi.mocked(getBlockContent).mockResolvedValue({ permissionError: 'Permission denied' } as any);
+      const editorRef = mount();
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expectNothingWritten(editorRef);
+    });
+
+    it('still opens content that only needs converting', async () => {
+      const editorRef = mount(blockNote);
+      await waitFor(() => expect(prosemirrorJSONToYXmlFragment).toHaveBeenCalled());
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(editorRef.current!.loadedCleanly()).toBe(true);
+    });
+  });
+
   it('T024: shows connected users in the lifted presence bar', async () => {
     mockProvider.awareness.getStates.mockReturnValue(new Map([
       [1, { user: { id: 'user-1', name: 'User One', color: '#111111' } }],
@@ -363,10 +425,8 @@ describe('CollaborativeEditor initialization', () => {
       />
     );
 
-    expect(mockLink.configure).toHaveBeenCalledWith(expect.objectContaining({
-      autolink: true,
-      linkOnPaste: true,
-    }));
+    const link = editorOptionsRef.current?.extensions.find((extension: any) => extension.name === 'link');
+    expect(link?.options).toMatchObject({ openOnClick: false, autolink: true, linkOnPaste: true });
   });
 
   it('configures Yjs collaboration for real-time sync', () => {

@@ -1,6 +1,7 @@
 import PgBoss, { Job } from 'pg-boss';
 import logger from '@alga-psa/core/logger';
 import { getPostgresConnection } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { JobService } from '../../../services/job.service';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { JobStatus } from '../../../types/job';
@@ -200,11 +201,12 @@ export class PgBossJobRunner implements IJobRunner {
             : undefined;
 
           // Replacing a handler updates execution without creating another worker.
-          await (this.handlers.get(config.name) ?? config).handler(jobData.jobServiceId || job.id, {
+          const current = this.handlers.get(config.name) ?? config;
+          await runWithWriteOrigin({ kind: 'system' }, () => current.handler(jobData.jobServiceId || job.id, {
             ...jobData,
             jobExecutionId: job.id,
             jobScheduledAt
-          });
+          }));
 
           // Update status to completed. For cron-driven recurring jobs the
           // record represents the schedule (one row per schedule, not per

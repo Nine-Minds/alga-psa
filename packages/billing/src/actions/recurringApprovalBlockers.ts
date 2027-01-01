@@ -207,6 +207,7 @@ async function getUniquelyAssignableServiceIdsForLine(params: {
   const query = db.table('client_contracts as cc')
     .where({
       'cc.client_id': params.clientId,
+      'cl.is_active': true,
     })
     .whereIn('cls.service_id', params.serviceIds)
     .where('cc.start_date', '<', params.servicePeriodEndExclusive)

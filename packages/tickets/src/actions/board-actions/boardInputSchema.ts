@@ -56,6 +56,7 @@ const writableBoardColumns = {
   inbound_reply_ai_ack_suppression_enabled: z.boolean().optional(),
   enable_live_ticket_timer: z.boolean().nullable().optional(),
   client_portal_visible: z.boolean().nullable().optional(),
+  use_client_default_contact_group: z.boolean().optional(),
   is_pinned: z.boolean().optional(),
   ticket_statuses: z.array(boardTicketStatusInputSchema).optional(),
 };

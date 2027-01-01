@@ -37,7 +37,7 @@ export function ShortcutHelpDialog({ isOpen, onClose, disabledActionIds = [] }: 
       className="max-w-3xl"
     >
       <DialogContent>
-        <div className="space-y-5 max-h-[60vh] overflow-auto pr-1">
+        <div className="space-y-block max-h-[60vh] overflow-auto pr-1">
           {Array.from(groups.entries()).map(([groupKey, actions]) => (
             <section key={groupKey} aria-labelledby={`keyboard-shortcuts-help-group-${groupKey}`}>
               <h3
@@ -48,7 +48,7 @@ export function ShortcutHelpDialog({ isOpen, onClose, disabledActionIds = [] }: 
               </h3>
               <div className="space-y-2">
                 {actions.map((action) => (
-                  <div key={action.id} className="flex items-center justify-between gap-4 text-sm">
+                  <div key={action.id} className="flex items-center justify-between gap-block text-sm">
                     <span>{t(action.labelKey)}</span>
                     <span className="flex items-center gap-1">
                       {(shortcuts?.getResolvedBindings(action.id) ?? getDefaultBindingsForPlatform(action, platform)).map((binding) => (

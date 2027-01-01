@@ -17,10 +17,11 @@ import {
 // layer wires Microsoft Graph access here instead: scheduling may import EE (non-vertical),
 // and reaches clients via dynamic import (the sanctioned cross-vertical idiom).
 type CaptureModule = typeof import('@alga-psa/clients/lib/onlineMeetingArtifactCapture');
+type CaptureMeetingArtifactsResult = Awaited<ReturnType<CaptureModule['captureMeetingArtifacts']>>;
 type CaptureDeps = NonNullable<Parameters<CaptureModule['fetchAndPersistMeetingArtifacts']>[1]>;
 
 interface EeTeamsArtifactModule {
-  fetchMeetingArtifacts?: CaptureDeps['fetchArtifacts'];
+  fetchMeetingArtifactsDetailed?: CaptureDeps['fetchArtifacts'];
   resolveTeamsMeetingGraphConfig?: (tenantId: string) => Promise<{
     clientId: string;
     clientSecret: string;
@@ -48,17 +49,7 @@ async function loadEeTeamsModule(): Promise<EeTeamsArtifactModule> {
   }
 }
 
-function teamsRecordingDownloadActionError(error: unknown): ActionMessageError | null {
-  if (!(error instanceof Error)) {
-    return null;
-  }
-
-  const match = error.message.match(/^Teams recording download returned HTTP status (\d+)$/);
-  if (!match) {
-    return null;
-  }
-
-  const status = Number(match[1]);
+function teamsRecordingDownloadActionError(status: number): ActionMessageError {
   if (status === 401 || status === 403) {
     return actionError('Microsoft Graph denied access to the Teams recording. Check recording permissions and try again.', 'msp/schedule:errors.meetingArtifacts.graphForbidden');
   }
@@ -77,6 +68,38 @@ function teamsRecordingDownloadActionError(error: unknown): ActionMessageError |
 }
 
 /**
+ * What to tell the technician when a manual refresh did not get the recording.
+ * A refused transcript is not an error here: the meeting carries the reason in
+ * `error_code` and the interaction shows it next to what was fetched.
+ */
+function refreshActionError(
+  { meeting, failures }: CaptureMeetingArtifactsResult,
+): ActionMessageError | null {
+  const refreshFailed = () =>
+    actionError('Failed to refresh meeting recordings. Please try again.', 'msp/schedule:errors.meetingArtifacts.refreshFailed');
+
+  const notStored = failures.find((failure) => failure.artifactType === 'recording' && failure.stage !== 'list');
+  if (notStored) {
+    return notStored.status ? teamsRecordingDownloadActionError(notStored.status) : refreshFailed();
+  }
+
+  const listFailures = failures.filter((failure) => failure.stage === 'list');
+  const unreachable = (['recording', 'transcript'] as const).every((artifactType) =>
+    listFailures.some((failure) => failure.artifactType === artifactType && !failure.permanent));
+  if (unreachable) {
+    return refreshFailed();
+  }
+
+  const recordingList = listFailures.find((failure) => failure.artifactType === 'recording');
+  if (recordingList && !meeting.artifacts?.length) {
+    return recordingList.permanent && recordingList.status
+      ? teamsRecordingDownloadActionError(recordingList.status)
+      : refreshFailed();
+  }
+  return null;
+}
+
+/**
  * Graph-backed capture dependencies injected into the clients-layer orchestrator. Keeping
  * the EE wiring here is what breaks the clients -> ee-microsoft-teams dependency.
  */
@@ -84,7 +107,7 @@ export async function buildTeamsArtifactCaptureDeps(): Promise<CaptureDeps> {
   const ee = await loadEeTeamsModule();
 
   const fetchArtifacts: CaptureDeps['fetchArtifacts'] = async (input) =>
-    (ee.fetchMeetingArtifacts ? ee.fetchMeetingArtifacts(input) : []);
+    (ee.fetchMeetingArtifactsDetailed ? ee.fetchMeetingArtifactsDetailed(input) : []);
 
   const downloadRecording: CaptureDeps['downloadRecording'] = async (input) => {
     if (!input.artifact.contentUrl) {
@@ -106,7 +129,10 @@ export async function buildTeamsArtifactCaptureDeps(): Promise<CaptureDeps> {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!response.ok) {
-      throw new Error(`Teams recording download returned HTTP status ${response.status}`);
+      throw Object.assign(
+        new Error(`Teams recording download returned HTTP status ${response.status}`),
+        { graphStatus: response.status },
+      );
     }
     const buffer = Buffer.from(await response.arrayBuffer());
     const file = await StorageService.uploadFile(
@@ -155,22 +181,26 @@ export const refreshMeetingRecordings = withAuth(async (
   }
 
   try {
-    const { fetchAndPersistMeetingArtifacts } = await import('@alga-psa/clients/lib/onlineMeetingArtifactCapture');
+    const { captureMeetingArtifacts } = await import('@alga-psa/clients/lib/onlineMeetingArtifactCapture');
     const deps = await buildTeamsArtifactCaptureDeps();
-    return await fetchAndPersistMeetingArtifacts(
+    const result = await captureMeetingArtifacts(
       { tenantId: tenant, meetingId, actorUserId: user.user_id },
       deps,
     );
+    if (result.failures.length > 0) {
+      logger.warn('[OnlineMeetingArtifacts] Meeting recordings refreshed with failures', {
+        tenant,
+        meetingId,
+        failures: result.failures.map(({ code, message }) => ({ code, message })),
+      });
+    }
+    return refreshActionError(result) ?? result.meeting;
   } catch (error) {
     logger.error('[OnlineMeetingArtifacts] Failed to refresh meeting recordings', {
       tenant,
       meetingId,
       error,
     });
-    const downloadError = teamsRecordingDownloadActionError(error);
-    if (downloadError) {
-      return downloadError;
-    }
     return actionError('Failed to refresh meeting recordings. Please try again.', 'msp/schedule:errors.meetingArtifacts.refreshFailed');
   }
 });

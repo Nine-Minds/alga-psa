@@ -64,6 +64,7 @@ vi.mock('../../actions/ticketFormActions', () => ({
 }));
 
 vi.mock('../../actions/clientLookupActions', () => ({
+  listTicketContactGroupOptions: async () => [],
   getContactsByClient: (...args: unknown[]) => getContactsByClientMock(...args),
   getClientLocations: vi.fn().mockResolvedValue([
     { location_id: 'warehouse', location_name: 'Warehouse', is_default: false, is_active: true },
@@ -304,11 +305,6 @@ vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
 
 vi.mock('@alga-psa/ui/editor', () => ({
   TextEditor: () => <div data-testid="text-editor" />,
-}));
-
-vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({

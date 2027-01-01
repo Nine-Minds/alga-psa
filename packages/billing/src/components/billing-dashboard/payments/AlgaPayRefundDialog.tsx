@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -118,6 +119,7 @@ export function AlgaPayRefundDialog({
       const result = await refundAlgaPayPaymentAction({
         invoiceId,
         paymentId: selectedPayment.paymentId,
+        transactionId: selectedPayment.transactionId,
         amountMinor: parsedMinor,
         reason: reason.trim(),
       });
@@ -163,7 +165,7 @@ export function AlgaPayRefundDialog({
       title={t('payments.refund.title', { defaultValue: 'Issue AlgaPay refund' })}
       className="max-w-lg"
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id={`${idPrefix}-cancel-button`}
             type="button"
@@ -195,9 +197,9 @@ export function AlgaPayRefundDialog({
       }
     >
       <DialogContent>
-        <form id={formId} onSubmit={(e) => void handleSubmit(e)} className="mt-2 space-y-4">
-          <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3 text-xs text-[rgb(var(--color-text-600))]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <form id={formId} onSubmit={(e) => void handleSubmit(e)} className="space-y-field">
+          <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-xs text-[rgb(var(--color-text-600))]">
+            <div className="flex flex-wrap items-center justify-between gap-toolbar">
               <span className="font-semibold text-[rgb(var(--color-text-900))]">
                 {invoiceNumber}
                 {clientName ? ` · ${clientName}` : ''}
@@ -216,7 +218,7 @@ export function AlgaPayRefundDialog({
               ) : null}
             </div>
             {selectedPayment ? (
-              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              <div className="mt-1 flex flex-wrap gap-x-block gap-y-1">
                 <span>
                   {t('payments.refund.originalGross', { defaultValue: 'Original payment:' })}{' '}
                   {formatMinorAmount(
@@ -247,7 +249,7 @@ export function AlgaPayRefundDialog({
                 ) : null}
                 <span>
                   {t('payments.refund.paymentRef', { defaultValue: 'Reference:' })}{' '}
-                  {selectedPayment.paymentId}
+                  {selectedPayment.paymentDisplayReference ?? selectedPayment.paymentId}
                 </span>
               </div>
             ) : null}
@@ -262,7 +264,7 @@ export function AlgaPayRefundDialog({
               options={eligiblePayments.map((p) => ({
                 value: p.paymentId,
                 label: t('payments.refund.paymentOption', {
-                  paymentId: p.paymentId,
+                  paymentId: p.paymentDisplayReference ?? p.paymentId,
                   amount: formatMinorAmount(p.remainingRefundableMinor, p.currencyCode, locale),
                   defaultValue: '{{paymentId}} — {{amount}} remaining',
                 }),
@@ -271,22 +273,23 @@ export function AlgaPayRefundDialog({
           ) : null}
 
           {selectedPayment ? (
-            <div className="space-y-1">
-              <div className="flex items-end gap-2">
+            <div className="space-y-fact">
+              <div className="flex items-end gap-toolbar">
                 <div className="flex-1">
-                  <Input
+                  <CurrencyInput
                     id={`${idPrefix}-amount-input`}
                     label={t('payments.refund.amountLabel', {
                       currency: selectedPayment.currencyCode,
                       defaultValue: `Refund amount (${selectedPayment.currencyCode})`,
                     })}
-                    value={amountInput}
-                    onChange={(e) => {
-                      setAmountInput(e.target.value);
+                    required
+                    currencyCode={selectedPayment.currencyCode}
+                    min={0}
+                    value={textToNumber(amountInput)}
+                    onChange={(amount) => {
+                      setAmountInput(numberToText(amount));
                       setErrorText(null);
                     }}
-                    inputMode="decimal"
-                    required
                   />
                 </div>
                 <Button

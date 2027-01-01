@@ -20,8 +20,8 @@ export interface ActivitySectionFeed<T extends Activity> {
  * the shared activities cache) narrowed to a single type. This is what keeps the cards and the
  * table at the same filter semantics.
  *
- * No `sortBy` is sent, so the server's default sort (priority, then due date, then newest) —
- * the table's default — applies.
+ * Without a `sortBy` in the filters, which a saved view may bring, the server's default sort
+ * (priority, then due date, then newest) — the table's default — applies.
  *
  * `options.enabled` is the gate for late-resolving filters: while false nothing is requested
  * and `loading` stays true, so the section never queries with provisional filters and then

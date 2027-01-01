@@ -151,7 +151,7 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
   if (!config && !editing) {
     if (isReadOnly || coveredServices.length === 0) return null;
     return (
-      <div className="mt-3">
+      <div className="mt-block">
         <Button id={`${idPrefix}-setup`} type="button" variant="outline" size="sm" onClick={() => startEdit(false)}>
           <Plus className="mr-1 h-3 w-3" />
           {t('templateDetail.prepaidBlock.setup', { defaultValue: 'Sell as a prepaid block' })}
@@ -161,13 +161,13 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
   }
 
   return (
-    <div id={`${idPrefix}-panel`} className="mt-3 space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-card p-3">
-      <div className="flex items-center justify-between gap-2">
+    <div id={`${idPrefix}-panel`} className="mt-field space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-card p-tile">
+      <div className="flex items-center justify-between gap-toolbar">
         <h4 className="text-sm font-semibold">
           {t('prepaidBlock.heading', { defaultValue: 'Prepaid block' })}
         </h4>
         {!isReadOnly && !editing && config && (
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button id={`${idPrefix}-edit`} type="button" variant="outline" size="sm" disabled={busy} onClick={() => startEdit(true)}>
               <Pencil className="mr-1 h-3 w-3" />
               {t('prepaidBlock.actions.edit', { defaultValue: 'Edit' })}
@@ -187,7 +187,7 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
       )}
 
       {editing && draft ? (
-        <div className="space-y-3">
+        <div className="space-y-field">
           <PrepaidBlockConfigFields
             idPrefix={`${idPrefix}-edit`}
             value={draft}
@@ -209,7 +209,7 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
         </div>
       ) : (
         config && (
-          <dl id={`${idPrefix}-config`} className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3">
+          <dl id={`${idPrefix}-config`} className="grid gap-x-field gap-y-field text-sm md:grid-cols-3">
             <div>
               <dt className="text-muted-foreground">{t('prepaidBlock.summary.block', { defaultValue: 'Block' })}</dt>
               <dd id={`${idPrefix}-config-block`}>

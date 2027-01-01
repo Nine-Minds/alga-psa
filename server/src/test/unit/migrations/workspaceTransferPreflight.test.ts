@@ -86,6 +86,42 @@ describe('read-only full-transfer preflight', () => {
     expect(JSON.stringify(older.issues)).not.toMatch(/tag_links|attribute_definitions|requires AMP 2\.10/);
   });
 
+  it('asks a 2.10 package for no contract templates', async () => {
+    const record = (package_record_id: string, more = {}) => ({ package_record_id, source_record_id: package_record_id, external_identifier_namespace: 'alga:source', ...more });
+    const manifest = { format_version: '2.10.0', producer_name: 'alga-export', producer_version: '1.0.0', source_instance_id: 'source' };
+    const everyColumn = new Proxy({}, { get: () => ({}) });
+    const report = await preflightWorkspaceTransfer(database(undefined, undefined, everyColumn).db, await pkg(manifest, {
+      workspaces: [record('source', { name: 'MSP', extension_json: JSON.stringify({ profile: 'tenant_owner', files: true, currency: 'USD', numbering: [] }) })],
+    }), randomUUID());
+    expect(report.issues.map(({ code }) => code)).not.toContain('TRANSFER_CAPABILITY_MISSING');
+    expect(JSON.stringify(report.issues)).not.toMatch(/contract_template|contract_line_preset|requires AMP 2\.11/);
+  });
+
+  it('leaves the records of a missing optional domain in the package, and asks for the domain only when it is required', async () => {
+    const record = (package_record_id: string, more = {}) => ({ package_record_id, source_record_id: package_record_id, external_identifier_namespace: 'alga:source', ...more });
+    const now = '2026-12-01T00:00:00.000Z';
+    const marketplace_pricing_policies = ['one', 'two'].map(id => record(id, { key: id, name: id, state: 'active', metadata: '{}', created_at: now, updated_at: now }));
+    const service_policies = [record('gold', { name: 'Gold' })];
+    // The same installation twice: it has neither the marketplace nor the SLA tables.
+    const preflight = async (rows: object) => {
+      const { db } = database();
+      vi.mocked(db.schema.hasTable).mockImplementation(async table => !/^(marketplace_|sla_policies)/.test(table));
+      return preflightWorkspaceTransfer(db, await pkg({}, rows), randomUUID());
+    };
+    const missing = (report: Awaited<ReturnType<typeof preflight>>) => report.issues.filter(({ code }) => code === 'TRANSFER_DOMAIN_MISSING').map(issue => issue.entity);
+
+    const without = await preflight({});
+    expect([missing(without), without.gaps, without.notCarried]).toEqual([[], [], []]);
+
+    const withRows = await preflight({ marketplace_pricing_policies });
+    expect(missing(withRows)).toEqual([]);
+    expect(withRows.gaps.map(({ code, entity, count }) => [code, entity, count])).toEqual([['DOMAIN_NOT_PROVISIONED', 'marketplace_pricing_policies', 2]]);
+    expect(withRows.stagedCounts.marketplace_pricing_policies).toBe(0);
+    expect(withRows.notCarried).toEqual([expect.stringContaining('marketplace_pricing_policies: 2 record(s) stay in the package')]);
+
+    expect(missing(await preflight({ marketplace_pricing_policies, service_policies }))).toEqual(['service_policies']);
+  });
+
   it('refuses an unrelated existing target but recognizes a server-admitted same-package resume', async () => {
     const target = randomUUID();
     const path = await pkg();
@@ -162,7 +198,8 @@ describe('read-only full-transfer preflight', () => {
   });
 
   it('refuses newer formats before any destination lookup', async () => {
-    const path = await pkg({ format_version: '2.11.0' });
+    // One minor past what this build reads, so the case stays "newer" as the format grows.
+    const path = await pkg({ format_version: `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor + 1}.0` });
     const { db, reads } = database();
     const result = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));

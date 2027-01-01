@@ -278,6 +278,25 @@ describe('TicketConversation audience composer', () => {
     expect(onAddNewComment.mock.calls[0]).toHaveLength(6);
   });
 
+  it('an open public draft falls back to Private when the ticket becomes co-managed', async () => {
+    const onAddNewComment = vi.fn().mockResolvedValue(true);
+    const withConfig = (config: TicketConversationConfig) => (
+      <TicketDataSourceProvider dataSource={composeTicketDataSource(nativeTicketDataSource, { conversation: config })}>
+        <TicketConversation {...defaultProps} onAddNewComment={onAddNewComment} />
+      </TicketDataSourceProvider>
+    );
+    const { container, rerender } = render(withConfig({}));
+    open(container);
+    expect(container.querySelector<HTMLInputElement>('#ticket-conversation-internal-toggle')!.checked).toBe(false);
+
+    rerender(withConfig(seatConversationConfig('msp', 'Private')));
+    expect(audienceSelect(container).value).toBe('organization_private');
+    fireEvent.click(submit(container));
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][0]).toBe(true);
+    expect(onAddNewComment.mock.calls[0][6]).toBe('organization_private');
+  });
+
   describe('seat arrangement composers (F060, F061)', () => {
     const options = (container: HTMLElement) => Array.from(audienceSelect(container).options).map((o) => [o.value, o.textContent]);
 

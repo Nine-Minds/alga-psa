@@ -4,12 +4,18 @@ const {
   createTenantKnexMock,
   hasPermissionMock,
   initializeWorkflowRuntimeV2Mock,
-  schemaRegistryHasMock
+  schemaRegistryHasMock,
+  isTicketConversationsOpenMock,
 } = vi.hoisted(() => ({
   createTenantKnexMock: vi.fn(),
   hasPermissionMock: vi.fn(async () => true),
   initializeWorkflowRuntimeV2Mock: vi.fn(),
-  schemaRegistryHasMock: vi.fn()
+  schemaRegistryHasMock: vi.fn(),
+  isTicketConversationsOpenMock: vi.fn(async (_tenant: string, _use: string) => false),
+}));
+
+vi.mock('@alga-psa/conversations/server', () => ({
+  isTicketConversationsOpen: isTicketConversationsOpenMock,
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -36,8 +42,10 @@ vi.mock('@alga-psa/workflows/runtime', () => ({
   initializeWorkflowRuntimeV2: (...args: unknown[]) => initializeWorkflowRuntimeV2Mock(...args),
   getSchemaRegistry: () => ({
     has: (...args: unknown[]) => schemaRegistryHasMock(...args),
+    toJsonSchema: () => ({ type: 'object' }),
     listRefs: () => [
       'payload.TicketCreated.v1',
+      'payload.TicketConversationMessageAdded.v1',
       'payload.MarketplaceIssueOpened.v1',
       'payload.MarketplaceRenewalWindowDue.v1',
     ],
@@ -63,6 +71,7 @@ import { createWorkflowDefinitionAction } from '@alga-psa/workflows/actions/work
 import {
   buildTriggerForCatalogEvent,
   createWorkflowFromEventAction,
+  getEventSchemaByRefAction,
   listEventCatalogCategoriesV2Action,
   listEventCatalogOptionsV2Action,
   listSchemaRegistryRefsAction,
@@ -203,7 +212,9 @@ describe('buildTriggerForCatalogEvent', () => {
   beforeEach(() => {
     createTenantKnexMock.mockReset();
     hasPermissionMock.mockReset();
+    schemaRegistryHasMock.mockReset();
     hasPermissionMock.mockResolvedValue(true);
+    schemaRegistryHasMock.mockImplementation((schemaRef: string) => schemaRef !== 'payload.Unknown.v1');
     createTenantKnexMock.mockResolvedValue({ knex: vi.fn(), tenant: 'tenant-1' });
   });
 
@@ -240,6 +251,43 @@ describe('buildTriggerForCatalogEvent', () => {
     expect(result.payloadSchemaRef).toBe(schemaRef);
     expect(result.trigger).toMatchObject({ type: 'date', source });
     expect(result.dateSourceId).toBe(source);
+  });
+
+  it('applies the conversation capability to search, trigger lookup, and schema lookup', async () => {
+    const eventName = 'TICKET_CONVERSATION_MESSAGE_ADDED';
+    const schemaRef = 'payload.TicketConversationMessageAdded.v1';
+    const entry = {
+      event_id: 'evt-named-message',
+      tenant: null,
+      event_type: eventName,
+      name: 'Ticket Conversation Message Added',
+      category: 'Tickets',
+      payload_schema_ref: schemaRef,
+      status: 'active',
+    } as any;
+    const list = vi.spyOn(EventCatalogModel, 'getAll').mockResolvedValue([entry]);
+    const lookup = vi.spyOn(EventCatalogModel, 'getByEventType').mockResolvedValue(entry);
+    try {
+      isTicketConversationsOpenMock.mockResolvedValue(false);
+      expect((await listEventCatalogOptionsV2Action({ search: 'Conversation Message' })).events).toEqual([]);
+      await expect(buildTriggerForCatalogEvent({ eventName })).rejects.toThrow('Unknown workflow event');
+      expect(lookup).not.toHaveBeenCalledWith(expect.anything(), eventName, 'tenant-1');
+      expect((await listSchemaRegistryRefsAction()).refs).not.toContain(schemaRef);
+      expect(await getEventSchemaByRefAction({ schemaRef })).toEqual({ ref: schemaRef, schema: null });
+
+      isTicketConversationsOpenMock.mockImplementation(async (tenant, use) => tenant === 'tenant-1' && use === 'serve');
+      expect((await listEventCatalogOptionsV2Action({ search: 'Conversation Message' })).events)
+        .toEqual([expect.objectContaining({ event_type: eventName })]);
+      expect(await buildTriggerForCatalogEvent({ eventName })).toMatchObject({
+        payloadSchemaRef: schemaRef, trigger: { type: 'event', eventName },
+      });
+      expect((await listSchemaRegistryRefsAction()).refs).toContain(schemaRef);
+      expect(await getEventSchemaByRefAction({ schemaRef })).toEqual({ ref: schemaRef, schema: { type: 'object' } });
+    } finally {
+      isTicketConversationsOpenMock.mockResolvedValue(false);
+      list.mockRestore();
+      lookup.mockRestore();
+    }
   });
 
   it('hides MARKETPLACE_ISSUE_OPENED and MARKETPLACE_RENEWAL_WINDOW_DUE when marketplace-core is off and exposes them when enabled', async () => {

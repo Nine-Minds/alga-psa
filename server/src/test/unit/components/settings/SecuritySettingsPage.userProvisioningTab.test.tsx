@@ -14,6 +14,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.search),
 }));
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'authenticated' }) }));
 // Answers like an install that cannot reach PostHog: every flag reads as off.
 vi.mock('@alga-psa/ui/hooks', () => ({ useFeatureFlag: mocks.useFeatureFlag }));
 
@@ -25,7 +26,8 @@ async function renderSecuritySettings(edition: string, search = '') {
   const { default: SecuritySettingsPage } = await import(
     '@/components/settings/security/SecuritySettingsPage'
   );
-  render(<SecuritySettingsPage />);
+  const { ProductProvider } = await import('@/context/ProductContext');
+  render(<ProductProvider productCode="psa"><SecuritySettingsPage /></ProductProvider>);
 }
 
 const isSelected = (name: string) =>

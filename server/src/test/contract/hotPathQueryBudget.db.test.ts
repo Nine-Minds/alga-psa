@@ -247,6 +247,44 @@ describe('hot-path query budget', () => {
     vi.useRealTimers();
   });
 
+  it.each([false, true])(
+    'keeps native ticket query budgets with conversation admission %s and no named conversations',
+    async (admitted) => {
+      const restoreRegistry = snapshotCapabilityRegistry();
+      const flagEnv = 'FEATURE_FLAG_TENANTS__TICKET_CONVERSATIONS';
+      const previousTargeting = process.env[flagEnv];
+      try {
+        const { registerTicketConversationsParticipation } = await import('@alga-psa/conversations/server');
+        const { evaluateCapability, invalidateCapability } = await import('@alga-psa/core/capability');
+        registerTicketConversationsParticipation();
+        const runs = await measureStable(connection, {
+          afterFixture: async (tenant) => {
+            process.env[flagEnv] = admitted ? tenant : '';
+            invalidateCapability('ticket-conversations', tenant);
+            // Probe the real decision and participation resolver outside measured steps.
+            const decision = await evaluateCapability('ticket-conversations', tenant);
+            expect(decision.forced).toBeNull();
+            expect(decision.admitted).toBe(admitted);
+            expect(decision.served).toBe(false);
+            expect(decision.reasons.served).toBe('not-participating');
+          },
+        });
+        const fencedSteps = new Set(['ticket.open', 'comment.add', 'portal.ticketView']);
+        const counts = (steps: Snapshot['steps']) =>
+          steps.filter(({ name }) => fencedSteps.has(name)).map(({ name, statements, locks }) => ({ name, statements, locks }));
+        const expected = counts(readSnapshot().steps);
+        expect(expected).toHaveLength(fencedSteps.size);
+        console.table(counts(runs[0].steps));
+        for (const run of runs) expect(counts(run.steps)).toEqual(expected);
+      } finally {
+        if (previousTargeting === undefined) delete process.env[flagEnv];
+        else process.env[flagEnv] = previousTargeting;
+        restoreRegistry();
+      }
+    },
+    HOOK_TIMEOUT,
+  );
+
   it(
     'measures the committed budget when the job runs on the last day of a month',
     async () => {
@@ -283,6 +321,15 @@ describe('hot-path query budget', () => {
       const measured = runs[0];
       console.table(measured.steps.map(({ name, statements, locks }) => ({ name, statements, locks })));
       expect(measured.steps.map((s) => s.name)).toEqual([...STEP_NAMES]);
+
+      for (const run of runs) {
+        const inbound = run.steps.find((step) => step.name === 'inbound.replyHandling')!;
+        expect(inbound.tables).toContain('email_providers');
+        expect(inbound.tables).not.toContain('conversations');
+        expect(inbound.tables).not.toContain('inbound_email_quarantine');
+        expect(inbound.tables).not.toContain('email_conversation_outbound_routes');
+        expect(inbound.tables).not.toContain('email_conversation_inbound_receipts');
+      }
 
       // The new-table denylist applies to what the scenario actually touched.
       const touched = new Set(runs.flatMap((r) => r.steps.flatMap((s) => s.tables)));

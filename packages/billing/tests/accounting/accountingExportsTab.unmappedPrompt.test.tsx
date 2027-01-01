@@ -27,6 +27,14 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
+// Without an i18next instance `t` is a new function on every render, and the tab reloads whenever `t` changes.
+const translate = vi.hoisted(() => (key: string, options?: Record<string, unknown>) =>
+  String(options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (match, name: string) => String(options?.[name] ?? match)));
+vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/ui/lib/i18n/client')>()),
+  useTranslation: () => ({ t: translate }),
+}));
+
 vi.mock('@alga-psa/auth/hooks/useAccountingCapabilities', () => ({
   useAccountingCapabilities: () => mocks.capabilities,
 }));

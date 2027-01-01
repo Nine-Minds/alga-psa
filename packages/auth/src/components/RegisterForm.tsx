@@ -189,8 +189,8 @@ export default function RegisterForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
-      <div className="space-y-2">
+    <form onSubmit={onSubmit} className="space-y-field" noValidate>
+      <div className="space-y-label">
         <Label htmlFor="registration-email-input">{t('auth.register.emailLabel')} *</Label>
         <div className="relative">
           <Input
@@ -245,7 +245,7 @@ export default function RegisterForm() {
         </div>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
           <Label htmlFor="registration-password-input">{t('auth.password')} *</Label>
           <div className="relative">
             <Input
@@ -285,7 +285,7 @@ export default function RegisterForm() {
           
         <div id="password-requirements" className="text-sm mt-1">
           <p className="text-gray-500">{t('auth.register.passwordMustContain')}</p>
-          <ul className="list-disc list-inside space-y-1">
+          <ul className="list-disc list-inside space-y-fact">
             <li className={password.length >= 8 ? 'text-green-500' : 'text-gray-500'}>
               {t('auth.portalSetup.requirements.minLength')}
             </li>
@@ -306,10 +306,10 @@ export default function RegisterForm() {
       </div>
 
       {hasAttemptedSubmit && missingFields.length > 0 && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('auth.register.completeRequiredFields')}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('auth.register.completeRequiredFields')}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {missingFields.map((field, index) => (
                 <li key={index}>{field}</li>
               ))}
@@ -319,7 +319,7 @@ export default function RegisterForm() {
       )}
 
       {hasAttemptedSubmit && error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -335,7 +335,7 @@ export default function RegisterForm() {
       >
         {isLoading ? (
           <>
-            <span className="animate-spin mr-2">⚬</span>
+            <span className="animate-spin mr-toolbar">⚬</span>
             {t('auth.register.creatingAccount')}
           </>
         ) : t('auth.register.createAccount')}
