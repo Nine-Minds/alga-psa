@@ -141,47 +141,55 @@ async function decryptWithVault(ciphertext: string, cfg: TransitConfig): Promise
 
 // ============ AES-256-GCM ============
 
-let aesKeyPromise: Promise<Buffer> | null = null;
+type CredentialEncryptionState = {
+  aesKeyPromise: Promise<Buffer> | null;
+  writesBlocked: boolean;
+};
 
-async function getAesKey(): Promise<Buffer> {
-  if (!aesKeyPromise) {
-    aesKeyPromise = (async () => {
-      const secret = await getSecret('credential_encryption_key', 'CREDENTIAL_ENCRYPTION_KEY');
-      if (!secret) {
-        throw new Error(
-          'Credential vault encryption key is not configured. Set CREDENTIAL_ENCRYPTION_KEY ' +
-            '(or provision the `credential_encryption_key` secret) or configure Vault Transit. ' +
-            'There is deliberately no fallback to NEXTAUTH_SECRET for credentials.'
-        );
-      }
-      return crypto.createHash('sha256').update(secret).digest();
-    })();
+declare global {
+  // eslint-disable-next-line no-var
+  var __algaCredentialEncryptionState: CredentialEncryptionState | undefined;
+}
+
+// Instrumentation and server actions can load separate copies of this module.
+const encryptionState = globalThis.__algaCredentialEncryptionState ??= {
+  aesKeyPromise: null,
+  writesBlocked: false,
+};
+
+async function loadAesKey(): Promise<Buffer> {
+  const secret = await getSecret('credential_encryption_key', 'CREDENTIAL_ENCRYPTION_KEY');
+  if (!secret) {
+    throw new Error(
+      'Credential vault encryption key is not configured. Set CREDENTIAL_ENCRYPTION_KEY ' +
+        '(or provision the `credential_encryption_key` secret) or configure Vault Transit. ' +
+        'There is deliberately no fallback to NEXTAUTH_SECRET for credentials.'
+    );
   }
-  return aesKeyPromise;
+  return crypto.createHash('sha256').update(secret).digest();
 }
 
-/** Reset the cached AES key — test hook and a re-provisioning backstop. */
+function getAesKey(): Promise<Buffer> {
+  return encryptionState.aesKeyPromise ??= loadAesKey();
+}
+
+/** Clear the cached key without lifting a failed validation's write block. */
 export function resetCredentialAesKeyCache(): void {
-  aesKeyPromise = null;
-  startupValidationFailed = false;
+  encryptionState.aesKeyPromise = null;
 }
 
-let startupValidationFailed = false;
-
-/** Validate the active write scheme and, when available, a stored ciphertext. */
+/** Validate the configured write key and, when available, a stored ciphertext. */
 export async function assertCredentialEncryptionConfigured(
   loadSample?: (scheme: CredentialEncryptionScheme) => Promise<string | null>,
 ): Promise<void> {
-  try {
-    const scheme = schemeForNewWrites();
-    const transit = resolveTransitConfig();
-    if (scheme === CREDENTIAL_SCHEME_AES_GCM) await getAesKey();
+  encryptionState.writesBlocked = true;
+  const transit = resolveTransitConfig();
+  if (transit) {
     if (loadSample) {
-      const sample = await loadSample(scheme);
+      const sample = await loadSample(CREDENTIAL_SCHEME_VAULT_TRANSIT);
       if (sample) {
-        if (transit) await decryptWithVault(sample, transit);
-        else decryptAesGcm(sample, await getAesKey());
-      } else if (transit) {
+        await decryptWithVault(sample, transit);
+      } else {
         const probe = 'credential vault startup validation';
         const encrypted = await encryptWithVault(probe, transit);
         if (await decryptWithVault(encrypted, transit) !== probe) {
@@ -189,11 +197,13 @@ export async function assertCredentialEncryptionConfigured(
         }
       }
     }
-    startupValidationFailed = false;
-  } catch (error) {
-    startupValidationFailed = true;
-    throw error;
+  } else {
+    const key = await loadAesKey();
+    const sample = await loadSample?.(CREDENTIAL_SCHEME_AES_GCM);
+    if (sample) decryptAesGcm(sample, key);
+    encryptionState.aesKeyPromise = Promise.resolve(key);
   }
+  encryptionState.writesBlocked = false;
 }
 
 /** Pure AES-256-GCM encrypt; payload layout `enc:{b64(iv(12)+tag(16)+ct)}`. */
@@ -232,7 +242,7 @@ export async function encryptCredentialValues(values: CredentialValueSet): Promi
     return { passwordCiphertext: null, otpSecretCiphertext: null, scheme: schemeForNewWrites() };
   }
 
-  if (startupValidationFailed) {
+  if (encryptionState.writesBlocked) {
     throw new Error('Credential vault encryption is unavailable. Check the configured key and restart the application.');
   }
   const scheme = schemeForNewWrites();

@@ -33,6 +33,9 @@ const REAL_ENV = { ...process.env };
 
 beforeEach(() => {
   resetCredentialAesKeyCache();
+  if (globalThis.__algaCredentialEncryptionState) {
+    globalThis.__algaCredentialEncryptionState.writesBlocked = false;
+  }
   getSecretMock.mockReset();
   getSecretMock.mockResolvedValue('test-credential-encryption-key-12345');
 });
@@ -148,6 +151,37 @@ describe('credential encryption — startup configuration guard', () => {
       await expect(verify).rejects.toThrow();
       await expect(encryptCredentialValues({ password: 'next', otpSecret: null })).rejects.toThrow(/vault encryption is unavailable/);
     }
+  });
+
+  it('blocks writes across module instances until a corrected key validates', async () => {
+    delete process.env.ALGA_VAULT_ADDR;
+    delete process.env.VAULT_ADDR;
+    getSecretMock.mockResolvedValue('test-known-key');
+    const { passwordCiphertext } = await encryptCredentialValues({ password: 'test-sample', otpSecret: null });
+    resetCredentialAesKeyCache();
+
+    vi.resetModules();
+    const startup = await import('@ee/lib/credentials/encryption');
+    vi.resetModules();
+    const action = await import('@ee/lib/credentials/encryption');
+    expect(action.encryptCredentialValues).not.toBe(startup.encryptCredentialValues);
+
+    getSecretMock.mockResolvedValue('test-other-key');
+    const loadSample = async () => passwordCiphertext;
+    await expect(startup.assertCredentialEncryptionConfigured(loadSample)).rejects.toThrow();
+    await expect(action.encryptCredentialValues({ password: 'next', otpSecret: null }))
+      .rejects.toThrow(/vault encryption is unavailable/);
+
+    getSecretMock.mockResolvedValue('test-known-key');
+    await expect(startup.assertCredentialEncryptionConfigured(loadSample)).resolves.toBeUndefined();
+    const recovered = await action.encryptCredentialValues({ password: 'next', otpSecret: null });
+    await expect(decryptCredentialValue(recovered.passwordCiphertext, recovered.scheme)).resolves.toBe('next');
+
+    getSecretMock.mockResolvedValue('test-other-key');
+    await expect(startup.assertCredentialEncryptionConfigured(loadSample)).rejects.toThrow();
+    action.resetCredentialAesKeyCache();
+    await expect(action.encryptCredentialValues({ password: 'next', otpSecret: null }))
+      .rejects.toThrow(/vault encryption is unavailable/);
   });
 
   it('passes when Vault Transit is configured even without an AES key', async () => {
