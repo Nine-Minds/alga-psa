@@ -2,8 +2,8 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
 
 /**
- * A ticket's Client changes on the open screen (by this user, by another user's live update, or while the live
- * connection was down): the co-managed staff lists, the responsibility chip and the effort card are server
+ * A ticket's Client changes on the open screen (by this user, by another user's live update, or unseen until the
+ * screen next re-reads the ticket): the co-managed staff lists, the responsibility chip and the effort card are server
  * projections for the ticket's current client, so the screen soft-refreshes once and follows the new props.
  * Drives the real container, ticket screen, seat capability hook, responsibility control and effort card.
  */
@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
   updateTicketWithCache: vi.fn(),
   getTicketById: vi.fn(),
   getClientById: vi.fn(),
+  handToClientIt: vi.fn(),
   live: { enabled: true, reconnectVersion: 0, lastRemoteUpdate: null as any },
 }));
 const { toastMock, handleErrorMock, addCommentMock, findCommentsMock, launchTimeEntryMock } = vi.hoisted(() => h);
@@ -122,11 +123,12 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 // The real dialog and select pull in Radix measurement APIs jsdom lacks; these
 // stand-ins keep the spec on the prompt's wiring.
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ id, isOpen, title, children }: { id?: string; isOpen?: boolean; title?: string; children?: React.ReactNode }) =>
+  Dialog: ({ id, isOpen, title, children, footer }: { id?: string; isOpen?: boolean; title?: string; children?: React.ReactNode; footer?: React.ReactNode }) =>
     isOpen ? (
       <div id={id}>
         <div>{title}</div>
         {children}
+        {footer}
       </div>
     ) : null,
   DialogContent: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -275,6 +277,7 @@ vi.mock('../../../actions/ticketActions', () => ({
   updateTicket: h.updateTicket,
   deleteTicket: vi.fn(),
 }));
+vi.mock('../../../actions/ticketResponsibilityActions', () => ({ handTicketToClientIt: h.handToClientIt }));
 vi.mock('../../../actions/checklists/ticketChecklistActions', () => ({ getTicketChecklistItems: vi.fn(async () => []) }));
 vi.mock('../../../actions/ticketLayoutPreference', () => ({
   getTicketLayoutPreference: vi.fn(async () => ({ layout: 'entry', timelineOrder: 'asc' })),
@@ -295,10 +298,12 @@ vi.mock('@alga-psa/ui/components/UserPicker', () => ({
 
 const ids = (agents: any[] | undefined) => (agents ?? []).map((agent) => agent.user_id).join(',');
 let saveBatch: (changes: Record<string, unknown>) => Promise<boolean>;
+let saveField: (field: string, value: string | null) => Promise<void>;
 vi.mock('../TicketInfo', () => ({
   __esModule: true,
   default: (props: any) => {
     saveBatch = props.onSaveChanges;
+    saveField = props.onSelectChange;
     return (
       <div data-testid="assignee" data-assigned={props.ticket.assigned_to ?? ''}>
         <div data-testid="staff-info" data-agents={ids(props.users)} data-client-it={(props.clientItUserIds ?? []).join(',')} />
@@ -310,7 +315,7 @@ vi.mock('../TicketProperties', () => ({
   __esModule: true,
   default: (props: any) => (
     <div>
-      {['client-plain', 'client-a', 'client-b'].map((clientId) => (
+      {['client-plain', 'client-plain-2', 'client-a', 'client-b'].map((clientId) => (
         <button key={clientId} type="button" onClick={() => props.onChangeClient(clientId)}>{`move to ${clientId}`}</button>
       ))}
       <div data-testid="staff-properties" data-agents={ids(props.availableAgents)} />
@@ -347,11 +352,12 @@ const responsibility = (technician: string) => ({
   responsibility: 'msp' as const, revision: 1, technicians: [{ user_id: technician, display_name: technician }],
 });
 
+const ordinary = { availableAgents: [agent('staff')], seatTicket: null, seatResponsibility: undefined, seatEffort: null };
+
 /** What the server's ticket-detail load returns for each kind of client. */
 const CLIENTS = {
-  'client-plain': {
-    availableAgents: [agent('staff')], seatTicket: null, seatResponsibility: undefined, seatEffort: null,
-  },
+  'client-plain': ordinary,
+  'client-plain-2': ordinary,
   'client-a': {
     availableAgents: [agent('staff'), agent('tech-a')],
     seatTicket: { viewer: 'msp' as const, arrangement: true, clientTechnicians: ['tech-a'] },
@@ -435,10 +441,22 @@ function expectSurfaces(clientId: ClientId) {
   expect(info.dataset.clientIt).toBe(expected.seatTicket?.clientTechnicians.join(',') ?? '');
   expect(screen.getByTestId('staff-properties').dataset.agents).toBe(agents);
 }
+const offeredTechnicians = () =>
+  [...document.querySelectorAll<HTMLOptionElement>('#ticket-hand-to-client-it-technician option')]
+    .map((option) => option.value).filter(Boolean);
+/** The chip, and the technicians its handoff dialog offers: two co-managed clients differ only in the latter. */
 function expectBadge(clientId: ClientId) {
-  const coManaged = Boolean(CLIENTS[clientId].seatResponsibility);
-  expect(Boolean(document.getElementById('ticket-responsibility-chip'))).toBe(coManaged);
-  expect(Boolean(document.getElementById('ticket-hand-to-client-it'))).toBe(coManaged);
+  const state = CLIENTS[clientId].seatResponsibility;
+  const handoff = document.getElementById('ticket-hand-to-client-it');
+  if (!state) {
+    expect(document.getElementById('ticket-responsibility-chip')).toBeNull();
+    expect(handoff).toBeNull();
+    return;
+  }
+  expect(document.getElementById('ticket-responsibility-chip')).toBeInTheDocument();
+  fireEvent.click(handoff!);
+  expect(offeredTechnicians()).toEqual(state.technicians.map((technician) => technician.user_id));
+  fireEvent.click(document.getElementById('ticket-hand-to-client-it-cancel')!);
 }
 function expectEffort(clientId: ClientId) {
   const effort = CLIENTS[clientId].seatEffort;
@@ -451,6 +469,7 @@ const DIRECTIONS: Array<[string, ClientId, ClientId]> = [
   ['ordinary to co-managed', 'client-plain', 'client-a'],
   ['co-managed to ordinary', 'client-a', 'client-plain'],
   ['co-managed A to co-managed B', 'client-a', 'client-b'],
+  ['ordinary to ordinary', 'client-plain', 'client-plain-2'],
 ];
 
 beforeEach(() => {
@@ -488,7 +507,55 @@ describe.each(DIRECTIONS)('client change: %s', (_name, from, to) => {
   });
 });
 
+// Live updates off: the first this screen hears of another user's move is the re-read after its own save.
+describe.each(DIRECTIONS)("another user's client change found by saving another field: %s", (_name, from, to) => {
+  it.each([
+    ['a single field', () => saveField('assigned_to', 'staff')],
+    ['a batch', () => saveBatch({ assigned_to: 'staff' })],
+  ])('refreshes once and updates every surface after saving %s', async (_save, save) => {
+    h.live.enabled = false;
+    const view = await open(from);
+    expectSurfaces(from);
+    expectBadge(from);
+    expectEffort(from);
+    serverMoves(to, { assigned_to: 'staff' });
+    await act(async () => { await save(); });
+    await settle();
+    expect(h.updateTicketWithCache).toHaveBeenCalledTimes(1);
+    expect(h.updateTicketWithCache.mock.calls[0][1]).not.toHaveProperty('client_id');
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+
+    await view.refreshed(to, { assigned_to: 'staff' });
+    expectSurfaces(to);
+    expectBadge(to);
+    expectEffort(to);
+
+    // The screen has caught up: the next save of a field is not another client change.
+    h.refresh.mockClear();
+    await act(async () => { await saveField('assigned_to', 'staff'); });
+    await settle();
+    expect(h.refresh).not.toHaveBeenCalled();
+  });
+});
+
 describe('client change refresh', () => {
+  it("refreshes once when a handoff to client IT finds another user's client change", async () => {
+    h.live.enabled = false;
+    const view = await open('client-a');
+    serverMoves('client-b');
+    h.handToClientIt.mockResolvedValue({ state: { ...responsibility('tech-b'), responsibility: 'client_it', revision: 2 } });
+    fireEvent.click(document.getElementById('ticket-hand-to-client-it')!);
+    fireEvent.change(screen.getByLabelText('Shared note for client IT'), { target: { value: 'Over to you' } });
+    fireEvent.click(document.getElementById('ticket-hand-to-client-it-confirm')!);
+    await waitFor(() => expect(h.refresh).toHaveBeenCalled());
+    await settle();
+    expect(h.handToClientIt).toHaveBeenCalledTimes(1);
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    await view.refreshed('client-b');
+    expectSurfaces('client-b');
+    expectEffort('client-b');
+  });
+
   it('refreshes once for a change found on reconnect', async () => {
     const view = await open('client-plain');
     serverMoves('client-a');
@@ -501,10 +568,13 @@ describe('client change refresh', () => {
     expect(h.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('refreshes once for a batch save that includes the client', async () => {
+  it.each([
+    ['the client', { client_id: 'client-a' }],
+    ['the client and the assignee', { client_id: 'client-a', assigned_to: 'staff' }],
+  ])('refreshes once for a batch save that includes %s', async (_name, changes) => {
     await open('client-plain');
-    serverMoves('client-a');
-    await act(async () => { await saveBatch({ client_id: 'client-a' }); });
+    serverMoves('client-a', changes);
+    await act(async () => { await saveBatch(changes); });
     await settle();
     expect(h.updateTicketWithCache).toHaveBeenCalledTimes(1);
     expect(h.refresh).toHaveBeenCalledTimes(1);
@@ -569,6 +639,7 @@ describe('client change refresh', () => {
     fireEvent.click(document.getElementById('ticket-hand-to-client-it')!);
     expect(screen.getByLabelText('Shared note for client IT')).toHaveValue('');
     expect(document.getElementById('ticket-hand-to-client-it-technician')).toHaveValue('');
+    expect(offeredTechnicians()).toEqual(['tech-b']);
   });
 
   it('renders without looping when no available agents are supplied', async () => {

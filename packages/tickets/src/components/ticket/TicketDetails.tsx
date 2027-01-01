@@ -510,6 +510,17 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         (mode: 'soft' | 'reload' = 'soft') => runTicketRefresh(dataSource, mode, router),
         [dataSource, router],
     );
+    // Seat staff, responsibility and effort are server projections for the ticket's client, so the screen
+    // refreshes once per new client, however it learns of the change: own save, live update or re-read.
+    const screenClientIdRef = useRef(initialTicket.client_id);
+    useEffect(() => {
+        screenClientIdRef.current = initialTicket.client_id;
+    }, [initialTicket.client_id]);
+    const refreshScreenForClient = useCallback((clientId: ITicket['client_id']) => {
+        if (clientId === screenClientIdRef.current) return;
+        screenClientIdRef.current = clientId;
+        refreshScreen('soft');
+    }, [refreshScreen]);
     // Capability gates: a section the data source cannot back is absent, never a placeholder.
     const effectiveHideSlaStatus = hideSlaStatus || !capabilities.sla;
     const effectiveHideBilling = hideBilling || !capabilities.billing;
@@ -1298,14 +1309,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const refreshTicketSnapshot = useCallback(async (
         updatedFields: string[] = [],
-        remoteUpdatedBy?: { userId: string | null; displayName: string }
+        remoteUpdatedBy?: { userId: string | null; displayName: string },
+        // The save that led here has already refreshed the screen.
+        screenRefreshed = false
     ) => {
         if (!ticket.ticket_id) {
             return { refreshed: false as const };
         }
 
-        // Reported even when a follow-up lookup fails: the screen already shows the new client.
-        let clientChanged = false;
         try {
             const latestTicket = await getTicketById(ticket.ticket_id);
             if (isReturnedActionError(latestTicket)) {
@@ -1321,7 +1332,12 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 setAdditionalAgents(resources);
             }
             setTicket(latestTicket);
-            clientChanged = latestTicket.client_id !== ticket.client_id;
+            // Before the lookups below: the screen already shows the new client, even if one of them fails.
+            if (screenRefreshed) {
+                screenClientIdRef.current = latestTicket.client_id;
+            } else {
+                refreshScreenForClient(latestTicket.client_id);
+            }
             // Resolve who made the latest write. The live-update payload carries the
             // actor's display name; without it keep the name only if it still matches.
             setUpdatedByUser((previous) => {
@@ -1337,7 +1353,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             setItilUrgency(latestTicket.itil_urgency || undefined);
             setSavedBoardId(latestTicket.board_id ?? null);
 
-            const shouldRefreshClientContext = normalizedUpdatedFields.has('client_id') || clientChanged;
+            const shouldRefreshClientContext =
+                normalizedUpdatedFields.has('client_id') || latestTicket.client_id !== ticket.client_id;
             const shouldRefreshContactContext =
                 normalizedUpdatedFields.has('contact_name_id') || latestTicket.contact_name_id !== ticket.contact_name_id;
             const shouldRefreshLocationContext =
@@ -1392,7 +1409,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 setReactionRefreshVersion((value) => value + 1);
             }
 
-            return { refreshed: true as const, latestTicket, clientChanged };
+            return { refreshed: true as const, latestTicket };
         } catch (error) {
             if (isRemoteUpdateAccessError(error)) {
                 router.push(ticketsListHref);
@@ -1400,7 +1417,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             }
 
             console.warn('Failed to refresh live ticket snapshot', error);
-            return { refreshed: false as const, error, clientChanged };
+            return { refreshed: false as const, error };
         }
     }, [
         getClientLocations,
@@ -1409,6 +1426,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         getContactsByClient,
         getTicketResources,
         isRemoteUpdateAccessError,
+        refreshScreenForClient,
         router,
         ticketsListHref,
         ticket.client_id,
@@ -1443,10 +1461,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         const nonOverlappingFields = updatedFields.filter((field) => !dirtyFields.has(field));
 
         const refreshResult = await refreshTicketSnapshot(pendingUpdate.updatedFields, pendingUpdate.updatedBy);
-        // Seat staff, responsibility and effort are server projections for the ticket's client.
-        if (refreshResult.clientChanged) {
-            refreshScreen('soft');
-        }
         if (!refreshResult.refreshed) {
             return;
         }
@@ -1489,7 +1503,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     .replace('{{field}}', getLiveFieldLabel(nonOverlappingFields[0]))
             );
         }
-    }, [getLiveFieldLabel, highlightLiveFields, refreshScreen, refreshTicketSnapshot, t]);
+    }, [getLiveFieldLabel, highlightLiveFields, refreshTicketSnapshot, t]);
 
     const queueRemoteUpdate = useCallback((update: TicketLiveRemoteUpdate) => {
         const currentPendingUpdate = pendingRemoteUpdateRef.current;
@@ -1522,12 +1536,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             return;
         }
 
-        void refreshTicketSnapshot().then((result) => {
-            if (result.clientChanged) {
-                refreshScreen('soft');
-            }
-        });
-    }, [refreshScreen, refreshTicketSnapshot, ticketLive.enabled, ticketLive.reconnectVersion]);
+        void refreshTicketSnapshot();
+    }, [refreshTicketSnapshot, ticketLive.enabled, ticketLive.reconnectVersion]);
 
     useEffect(() => {
         const remoteUpdate = ticketLive.lastRemoteUpdate;
@@ -3295,7 +3305,7 @@ const handleClose = () => {
                     needsAssignmentRefresh(Object.keys(changes))
                     || settlesItilFields(Object.keys(changes), hasItilAssessment)
                 ) {
-                    await refreshTicketSnapshot(Object.keys(changes));
+                    await refreshTicketSnapshot(Object.keys(changes), undefined, true);
                 }
                 onSaved?.();
             }
@@ -3546,10 +3556,7 @@ const handleClose = () => {
             });
             // The client change is durable; notify even if follow-up fetches fail.
             onSaved?.();
-            // The seat staff lists, responsibility and effort come from the server for the ticket's client.
-            if (newClientId !== ticket.client_id) {
-                refreshScreen('soft');
-            }
+            refreshScreenForClient(newClientId);
             
             const [clientData, contactsData, locationData] = await Promise.all([
                 getClientById(newClientId),
