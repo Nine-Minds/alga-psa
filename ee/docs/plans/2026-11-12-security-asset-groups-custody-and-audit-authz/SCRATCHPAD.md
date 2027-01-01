@@ -635,6 +635,38 @@ status or reset mark and the resulting counts. The out-of-snapshot test compares
 the same database rows after refusals and verifies the explicit mark and
 registration in the database.
 
+### Verification
+
+- All three repaired CI suites passed in a focused 19-suite server run (231
+  tests). The post-merge follow-up on quote and asset authorization passed 112
+  tests, including the relationship templates and principal mapper.
+- The mobile audit screen and API suites passed 19 tests. The final mobile
+  typecheck and scoped lint passed.
+- The asset API and asset-group suites passed 19 and 13 tests on migrated
+  PostgreSQL, including T006, T007, T011 and T014. Five custody and group
+  regression suites passed 83 tests. Seven inventory, warranty and key-guard
+  suites passed 102 tests. The charge regression uses a published client-scope
+  bundle against a real stock case.
+- Authorization and assets package builds, server typecheck, the supplemental
+  test-inclusive typecheck, scoped ESLint and `git diff --check origin/main`
+  passed. ESLint reported existing warnings and zero errors. The PR carries no
+  migration.
+- Run the offline Enterprise build with `NEXT_BUILD_CPUS=2`,
+  `NODE_OPTIONS=--max-old-space-size=14336` and a dedicated `NEXT_DIST_DIR`.
+  The workflow dossier records the build result and the external CI state at
+  the published head.
+- All disposable databases and both schema templates created for this run
+  were dropped. The catalog returned zero matching databases. Review
+  fixtures were kept on their original database.
+- The app was active at intake and was stopped through the workspace wrapper.
+  A queued reconciliation began building an image and was stopped before
+  it could start the app. Source reconciliation and board app recovery
+  remain suspended for the offline step.
+
+The workspace transfer preflight, service-period reader inventory and designer
+translation failures also reproduce in main CI run `53114823913`. They are
+tracked separately in #5305 and #5306.
+
 ### Prepare Human Review
 
 Review the merged projection, the separate mobile confirmation, and the

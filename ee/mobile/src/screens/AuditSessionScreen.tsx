@@ -146,14 +146,14 @@ export function AuditSessionScreen({ navigation, route }: Props) {
         return;
       }
       const updated = response.data.data;
+      // The returned audit can include changes made by another operator.
+      const recorded = updated.items?.find((item) => item.asset_id === assetId)?.result ?? "present";
       setAudit(updated);
       if (result === "unexpected") {
         setUnexpectedAssetId(null);
-        setSegment("unexpected");
+        setSegment(recorded === "unexpected" ? "unexpected" : "present");
         setSearch("");
       }
-      // Read the recorded result from the server's updated audit.
-      const recorded = updated.items?.find((item) => item.asset_id === assetId)?.result ?? "present";
       // Same short buzz the Inventory scanner gives on a successful resolve.
       Vibration.vibrate(30);
       showToast({

@@ -29,7 +29,7 @@ vi.mock('@alga-psa/db', async (orig) => ({
   withTransaction: (db: Knex, fn: (trx: Knex.Transaction) => Promise<unknown>) => db.transaction(fn),
 }));
 
-import { deadUnitsOwedReport, getRmaCase, listRmaCases } from './rmaActions';
+import { chargeForUnreturned, deadUnitsOwedReport, getRmaCase, listRmaCases } from './rmaActions';
 import { listRmaCaseEvents } from './rmaWarrantyActions';
 import { listClientRmas } from './clientEquipmentActions';
 import { getInventoryDashboardData } from './inventoryDashboardActions';
@@ -177,6 +177,28 @@ beforeEach(() => { holder.grants = null; holder.userId = USERS.unrestricted; });
 afterAll(async () => { await knex?.destroy(); });
 
 describe('RMA read authorization', () => {
+  it('conceals a stock case outside client scope before preparing a customer charge', async () => {
+    const { rmaId, unitId } = await newStockCase({
+      clientId: CLIENT_B, serial: 'SN-SCOPED-CHARGE', mac: 'AA:AA:AA:00:00:12',
+      cost: 100, dueInDays: -1, withEvent: false,
+    });
+    const loadCase = () => knex('rma_cases').where({ tenant: holder.tenant, rma_id: rmaId }).first();
+    try {
+      const before = await loadCase();
+      as('limitedA');
+      const missing = await chargeForUnreturned(randomUUID());
+      expect(missing).toMatchObject({ messageKey: 'features/inventory:errors.rma.caseNotFound' });
+      expect(await chargeForUnreturned(rmaId)).toEqual(missing);
+      expect(await loadCase()).toEqual(before);
+
+      as('unrestricted');
+      expect(ok(await chargeForUnreturned(rmaId))).toMatchObject({ status: 'charged' });
+      expect(await loadCase()).toMatchObject({ status: 'charged' });
+    } finally {
+      await removeCase(rmaId, unitId);
+    }
+  });
+
   it('1. report: a user limited to client A gets A rows only, and nothing of client B anywhere in the response', async () => {
     as('limitedA');
     const rows = await report();
