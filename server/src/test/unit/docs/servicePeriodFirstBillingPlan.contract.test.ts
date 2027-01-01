@@ -553,6 +553,9 @@ const servicePeriodPostInventoryRefs = new Set([
   // Recurring invoice service-principal API integration test (PR #4651) seeds
   // persisted service-period boundaries to verify preview/generation end to end.
   'server/src/test/integration/api/recurringInvoiceApiKey.integration.test.ts',
+  // Recurring tax refusal coverage (PR #5268) seeds persisted service-period
+  // rows to verify generation is refused when tax cannot be resolved.
+  'server/src/test/integration/billing/recurringTaxRefusal.db.test.ts',
   // Marketplace pricing publication, contract-binding, quantity-application, invoice-protection, evidence-snapshot, S17 action/auth & customer-presentation suites/contracts (plan pl-1c2265e9, S7/S8/S10/S11/S12/S17/S18)
   // seed or reference persisted service-period / billing-cycle fixtures to verify billed-period, hold, and closed-invoice protection behavior.
   'packages/ee/src/lib/actions/marketplace/marketplaceClientAndContractActions.ts',
