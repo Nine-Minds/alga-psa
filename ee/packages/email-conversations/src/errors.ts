@@ -11,6 +11,8 @@ const messages = {
   EMAIL_SEND_NOT_RETRYABLE: 'This email is not waiting for a decision.',
   EMAIL_DUPLICATE_WARNING_REQUIRED: 'Confirm that the recipients may receive this email twice.',
   EMAIL_MAILBOX_CHANGED: 'The mailbox settings changed since this email was reviewed.',
+  EMAIL_HELD_SOURCE_FORBIDDEN: 'Permission denied.',
+  EMAIL_HELD_SOURCE_CORRUPT: 'The held message failed verification.',
 } as const;
 
 export class EmailConversationError extends Error {

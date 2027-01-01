@@ -1,3 +1,5 @@
+import { adoptLegacyAssetMapping } from '@alga-psa/shared/inboundWebhooks/adoptLegacyAssetMapping';
+import { inboundAssetMappingNamespace } from '@alga-psa/shared/inboundWebhooks/assetMappingNamespace';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { ingestNormalizedRmmDeviceSnapshot } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import type { NormalizedRmmExternalDeviceSnapshot } from '@alga-psa/shared/rmm/contracts';
@@ -91,6 +93,8 @@ const upsertAssetByExternalIdAction: InboundActionDefinition<UpsertAssetByExtern
       const result = await ingestNormalizedRmmDeviceSnapshot({
         tenant: ctx.tenant,
         snapshot,
+        webhookSlug: ctx.webhookSlug,
+        webhookDeliveryId: ctx.deliveryId,
         resolvedClientId,
         knex,
       });
@@ -117,13 +121,21 @@ const upsertAssetByExternalIdAction: InboundActionDefinition<UpsertAssetByExtern
       };
     }
 
+    const namespace = inboundAssetMappingNamespace(ctx.webhookSlug);
     const asset = await withTransaction(knex, async (trx) => {
+      await adoptLegacyAssetMapping(trx, {
+        tenant: ctx.tenant,
+        webhookSlug: ctx.webhookSlug,
+        deliveryId: ctx.deliveryId,
+        externalId: mappedValues.external_id,
+        feed: { kind: 'plain' },
+      });
       const lookup = await lookupAlgaEntityByExternalId(
         ctx.tenant,
-        ctx.webhookSlug,
+        namespace,
         'asset',
         mappedValues.external_id,
-        { knex: trx },
+        { knex: trx, externalRealmId: null },
       );
       const now = new Date().toISOString();
       const payload: Record<string, unknown> = {
@@ -155,8 +167,9 @@ const upsertAssetByExternalIdAction: InboundActionDefinition<UpsertAssetByExtern
         })
         .returning<{ asset_id: string; name: string }[]>(['asset_id', 'name']);
 
-      await writeEntityMapping(ctx.tenant, ctx.webhookSlug, 'asset', created.asset_id, mappedValues.external_id, {
+      await writeEntityMapping(ctx.tenant, namespace, 'asset', created.asset_id, mappedValues.external_id, {
         knex: trx,
+        externalRealmId: null,
         metadata: { source: 'inbound_webhook', delivery_id: ctx.deliveryId },
       });
 

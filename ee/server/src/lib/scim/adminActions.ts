@@ -2,14 +2,20 @@
 
 import type { Knex } from 'knex';
 import { withAuth, hasPermission, type AuthContext } from '@alga-psa/auth';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import {
+  createTenantKnex,
+  isUserRoleFloorRejected,
+  lockUserRoleFloor,
+  tenantDb,
+  withKnexTransaction,
+} from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { assertTierAccess, TierAccessError } from 'server/src/lib/tier-gating/assertTierAccess';
-import { deleteMcpWebhooksForOwner } from 'server/src/lib/webhooks/ownerLifecycle';
 
 import { writeScimAudit } from './audit';
 import { generateScimToken } from './credentials';
+import { deactivateScimUser } from './lifecycle';
 import { normalizeEmail, ScimError } from './protocol';
 
 const TOKEN_OVERLAP_HOURS = 24;
@@ -415,7 +421,9 @@ export const resolveScimIdentity = withAuth(guardScimAction('resolveScimIdentity
   confirmEmailMismatch: boolean
 ): Promise<void> => {
   const knex = await requireScimPermission(user, tenant, 'update');
-  const deactivated = await knex.transaction(async (trx): Promise<boolean> => {
+  await withKnexTransaction(knex, async (trx) => {
+    // Before any row lock: see deactivateScimUser for the lock order.
+    await lockUserRoleFloor(trx, tenant);
     const db = tenantDb(trx, tenant);
     const unresolved = await db.table('scim_unresolved_identities')
       .where({ unresolved_id: unresolvedId, resolution_state: 'open' })
@@ -462,18 +470,8 @@ export const resolveScimIdentity = withAuth(guardScimAction('resolveScimIdentity
     }).returning('*');
 
     if (!unresolved.observed_active) {
-      await db.table('users').where('user_id', targetUserId).update({
-        is_inactive: true,
-        updated_at: trx.fn.now(),
-      });
-      await db.table('sessions')
-        .where('user_id', targetUserId)
-        .whereNull('revoked_at')
-        .update({
-          revoked_at: trx.fn.now(),
-          revoked_reason: 'scim',
-          updated_at: trx.fn.now(),
-        });
+      const floor = await deactivateScimUser(trx, tenant, targetUserId);
+      if (isUserRoleFloorRejected(floor)) throw new ScimAdminError(floor.message);
     }
 
     await db.table('scim_unresolved_identities')
@@ -500,7 +498,5 @@ export const resolveScimIdentity = withAuth(guardScimAction('resolveScimIdentity
       userId: targetUserId,
       emailMismatchConfirmed: mismatch,
     });
-    return !unresolved.observed_active;
   });
-  if (deactivated) await deleteMcpWebhooksForOwner(tenant, { ownerUserId: targetUserId });
 }));

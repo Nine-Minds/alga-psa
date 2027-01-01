@@ -285,6 +285,7 @@
     "matchMode": "Passing",
     "excludingLabel": "Sluit {{label}} uit",
     "droppedFromLink": "Sommige filters in hierdie skakel is ongeldig en is geïgnoreer.",
+    "invalidReportLink": "Hierdie verslagskakel is ongeldig. Maak die verslag oop om ’n nuwe skakel te kry.",
     "clearFilters": "Vee filters uit",
     "location": "Ligging",
     "requesterLocation": "Versoeker se ligging"
@@ -725,6 +726,19 @@
     "uploadFile": "Laai lêer op"
   },
   "dashboard": {
+    "stats": {
+      "title": "Kaartjiestatistiek",
+      "open": "Oop",
+      "unassigned": "Ontoegewys",
+      "slaAtRisk": "SLA in gevaar",
+      "slaBreached": "SLA oorskry",
+      "awaitingCustomer": "Wag op kliënt",
+      "clear": "Verwyder filter {{filter}}",
+      "loading": "Laai kaartjietellings…",
+      "unavailable": "Kaartjietellings is nie vir hierdie aansig beskikbaar nie.",
+      "reports": "Verslae",
+      "reportFilter": "Verslagfilter toegepas"
+    },
     "title": "Kontrolepaneel vir ondersteuningskaartjies",
     "addTicket": "Nuwe ondersteuningskaartjie",
     "shareTooltip": "Druk, voer in en voer uit",

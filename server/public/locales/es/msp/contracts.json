@@ -678,7 +678,9 @@
       "protectedEndDate": "La fecha de fin debe ser el {{boundary}} o posterior para incluir el historial protegido.",
       "protectedCadenceOwner": "Esta línea de contrato ya se ha facturado o bloqueado, por lo que no se puede cambiar el calendario según el que se factura. Su frecuencia de facturación todavía se puede confirmar como el ciclo de facturación con el que se factura.",
       "cannotEditWithInvoices": "No se puede editar la línea de contrato: este contrato tiene facturas asociadas. Las líneas de contrato no se pueden editar una vez que se han generado facturas.",
-      "reloadLatest": "Cargar la última versión"
+      "reloadLatest": "Cargar la última versión",
+      "ignoredRatesChanged": "Los precios de servicios ignorados cambiaron desde que se mostraron. No se cambió nada. Revíselos e inténtelo de nuevo.",
+      "failedToClearIgnoredRates": "No se pudieron borrar los precios de servicios ignorados"
     },
     "loading": {
       "contractLines": "Cargando líneas de contrato",
@@ -805,6 +807,12 @@
     "inactive": "Inactiva",
     "marketplaceBinding": {
       "openPanel": "Vinculación de mercado, reglas de precios y vista previa de impacto"
+    },
+    "ignoredRates": {
+      "notice": "La facturación ignora estos precios personalizados de los servicios del paquete. Borrarlos no cambia la factura. Mientras no se borren, esta línea no se puede renovar ni copiar.",
+      "clear": "Borrar precios ignorados",
+      "resetIntro": "Tras el restablecimiento, la facturación ignora estos precios personalizados de los servicios del paquete. Borrarlos no cambia la factura.",
+      "alsoClear": "Borrar también estos precios"
     }
   },
   "contractLineEdit": {

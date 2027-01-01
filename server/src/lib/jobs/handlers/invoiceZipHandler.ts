@@ -6,13 +6,18 @@ import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
 import { getConnection, tenantDb, withTransaction } from '@alga-psa/db';
 import { Document as DocumentModel, DocumentAssociation } from '@alga-psa/documents/models';
-import type { IDocument } from '@alga-psa/types';
+import type { IDocument, IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import fs from 'fs/promises';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { ZipGenerationService } from 'server/src/services/zip-generation.service';
-import { PDFGenerationService, createPDFGenerationService } from '@alga-psa/billing/services';
+import {
+  PDFGenerationService,
+  authorizeInvoicesForZip,
+  createPDFGenerationService,
+  InvoiceZipAccessDeniedError,
+} from '@alga-psa/billing/services';
 import { JobStatus } from 'server/src/types/job';
 
 export interface InvoiceZipJobData extends Record<string, unknown> {
@@ -61,7 +66,7 @@ export class InvoiceZipJobHandler {
     this.zipService = new ZipGenerationService(storageService);
   }
 
-  private async processSingleInvoice(invoiceId: string, tenant: string, requesterId: string): Promise<{file_id: string, storage_path: string, invoice_number: string}> {
+  private async processSingleInvoice(invoiceId: string, tenant: string, userId: string): Promise<{file_id: string, storage_path: string, invoice_number: string}> {
     // Use the factory function to create the PDF generation service
     const pdfService = createPDFGenerationService(tenant);
 
@@ -78,7 +83,7 @@ export class InvoiceZipJobHandler {
       invoiceId,
       invoiceNumber: invoice.invoice_number,
       version: 1,
-      userId: requesterId
+      userId
     });
 
     return {
@@ -133,17 +138,27 @@ export class InvoiceZipJobHandler {
         tenantId: data.tenantId,
         userId: data.requesterId ?? data.metadata?.user_id,
       },
-      () => this.executeInvoiceZipJob(pgBossJobId, data)
+      (user) => this.executeInvoiceZipJob(pgBossJobId, data, user)
     );
   }
 
-  private async executeInvoiceZipJob(pgBossJobId: string, data: InvoiceZipJobData): Promise<void> {
+  private async executeInvoiceZipJob(
+    pgBossJobId: string,
+    data: InvoiceZipJobData,
+    user: IUserWithRoles
+  ): Promise<void> {
     const { jobServiceId, invoiceIds, tenantId, steps } = data;
     let zipDetailId: string | undefined;
     
     console.log(`Starting ZIP bundle job: Processing ${invoiceIds.length} invoice(s) for tenant ${tenantId}`);
 
     try {
+      // The whole list is checked before the first job detail or PDF.
+      const authorizationKnex = await getConnection(tenantId);
+      if (!await authorizeInvoicesForZip(authorizationKnex, tenantId, user, invoiceIds)) {
+        throw new InvoiceZipAccessDeniedError();
+      }
+
       const fileRecords: {file_id: string, storage_path: string, invoice_number: string}[] = [];
       
       // Process individual invoices
@@ -176,7 +191,7 @@ export class InvoiceZipJobHandler {
           }
         });
         
-        const fileRecord = await this.processSingleInvoice(invoiceId, tenantId, data.requesterId);
+        const fileRecord = await this.processSingleInvoice(invoiceId, tenantId, user.user_id);
         fileRecords.push(fileRecord);
         
         // Complete invoice processing
@@ -253,14 +268,14 @@ export class InvoiceZipJobHandler {
       }
 
       // Read zip file contents and store the archive as a document owned by
-      // the user who requested the export.
+      // the user the export was authorized for.
       const zipBuffer = await fs.readFile(zipFilePath);
       const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
       const fileName = `invoice_bundle_${timestamp}.zip`;
 
       const storedFile = await StorageService.uploadFile(tenantId, zipBuffer, fileName, {
         mime_type: 'application/zip',
-        uploaded_by_id: data.requesterId,
+        uploaded_by_id: user.user_id,
         origin: 'system-artifact',
       });
 
@@ -271,8 +286,8 @@ export class InvoiceZipJobHandler {
           ...(zipDocumentType ?? { type_id: null }),
           document_id: documentId,
           document_name: fileName,
-          user_id: data.requesterId,
-          created_by: data.requesterId,
+          user_id: user.user_id,
+          created_by: user.user_id,
           order_number: 0,
           tenant: tenantId,
           file_id: storedFile.file_id,

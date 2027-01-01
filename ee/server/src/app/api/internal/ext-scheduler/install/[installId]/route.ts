@@ -153,7 +153,7 @@ function ensureRunnerAuth(req: NextRequest): void {
 
 async function getInstallContext(installId: string): Promise<InstallContext> {
   const config = await getInstallConfigByInstallId(installId);
-  if (!config) {
+  if (!config || config.bundleRefused) {
     throw new SchedulerApiError('NOT_FOUND', 'Install not found');
   }
 

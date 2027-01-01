@@ -25,6 +25,7 @@ import {
   bootExtensionAuth, bucket, foreignKeys, manifest, registryCounts, seedEntry, signOut, stagingKey,
   type ExtensionAuthHarness, type TestUser,
 } from './helpers/extensionAuthHarness';
+import { makeBundle } from '../helpers/extensionBundleFixtures';
 import { bundle, MANIFEST, tarEntry } from '../unit/helpers/bundleFixtures';
 
 type RequestHeaders = Record<string, string>;
@@ -131,8 +132,8 @@ describe('ext-bundles with an authorized key', () => {
     const headers: RequestHeaders = {
       'x-api-key': publisherKey, 'x-alga-admin': 'true', ...(withTenant ? { 'x-tenant-id': h.tenant } : {}),
     };
-    const data = Buffer.from(new Uint8Array(200_000).map((_, i) => (i * 7) % 251));
-    const bytes = bundle(tarEntry('assets/data.bin', data));
+    const manifestJson = manifest();
+    const bytes = await makeBundle(manifestJson, { 'asset.txt': 'abcdefg'.repeat(30_000) });
 
     const uploaded = await uploadBundle(headers, bytes);
     expect(uploaded.status).toBe(200);
@@ -141,7 +142,7 @@ describe('ext-bundles with an authorized key', () => {
     expect(staged.key).toMatch(new RegExp(`^tenants/${h.tenant}/_staging/[0-9a-f-]{36}/bundle\\.tar\\.zst$`));
     expect(bucket.objects.get(staged.key)!.equals(bytes)).toBe(true);
 
-    const finalized = await finalizeBundle(headers, staged.key);
+    const finalized = await finalizeBundle(headers, staged.key, manifestJson);
     expect(finalized.status).toBe(200);
     const result = await finalized.json();
     const hash = createHash('sha256').update(bytes).digest('hex');
@@ -155,8 +156,10 @@ describe('ext-bundles with an authorized key', () => {
 
   const publish = async (apiKey: string, name: string, version: string) => {
     const headers = { 'x-api-key': apiKey };
-    const { upload: staged } = await (await uploadBundle(headers, bundle(tarEntry('ui/index.html', randomUUID())))).json();
-    const response = await finalizeBundle(headers, staged.key, manifest(name, { version }));
+    const manifestJson = manifest(name, { version });
+    const bytes = await makeBundle(manifestJson, { nonce: randomUUID() });
+    const { upload: staged } = await (await uploadBundle(headers, bytes)).json();
+    const response = await finalizeBundle(headers, staged.key, manifestJson);
     return { status: response.status, body: await response.json() };
   };
 

@@ -21,6 +21,7 @@ import { withAuth, hasPermission } from '@alga-psa/auth';
 import { buildTicketCommunicationWorkflowEvents, publishTicketCommunicationWorkflowEvent } from '../../lib/workflowTicketCommunicationEvents';
 import { applyCommentResponseState, resolveCommentAuthor } from '@alga-psa/shared/lib/tickets/responseState';
 import { publishTicketUpdate } from '../../lib/liveUpdates';
+import { lockPortalCommentForMutation, PortalCommentRefusedError } from '../../lib/portalCommentMutationGate';
 import { resolveCommentMergeTokens } from '../../lib/cannedResponses/commentMerge';
 import {
   TICKET_ACTIVITY_ACTOR,
@@ -668,6 +669,25 @@ export const createComment = withAuth(async (
 });
 
 /**
+ * A client may change only a comment they can still see. Every refusal reads as
+ * a missing comment. Call first in the transaction, before any other check.
+ */
+async function assertClientStillSeesComment(
+  trx: Knex.Transaction,
+  user: { user_id: string; user_type: string; contact_id?: string | null },
+  commentId: string,
+  tenant: string,
+  operation: 'edit' | 'delete',
+): Promise<void> {
+  if (!isClientUserType(user.user_type)) return;
+  await lockPortalCommentForMutation(trx, { tenant, userId: user.user_id, contactId: user.contact_id, commentId, operation })
+    .catch((error: unknown) => {
+      if (error instanceof PortalCommentRefusedError) throw new Error(`Comment with id ${commentId} not found`);
+      throw error;
+    });
+}
+
+/**
  * Who may change an existing comment, as on the ticket screen: its author. A
  * user who may update tickets may also correct a comment nobody authored (one
  * that arrived by email). A co-managed collaborator's comment changes only
@@ -770,6 +790,7 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
   }
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      await assertClientStillSeesComment(trx, user, id, commentTenant, 'edit');
       const nativeComment = isConversationUuid(id) ? await Comment.get(trx, commentTenant, id) : undefined;
       const namedTarget = nativeComment ? undefined : await resolveNamedCommentMutationTarget(trx, commentTenant, user, id);
       const existingComment = nativeComment ?? namedTarget?.comment;
@@ -986,6 +1007,8 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
       if (!tenant) {
         throw new Error('Tenant is required to delete comment');
       }
+
+      await assertClientStillSeesComment(trx, user, id, tenant, 'delete');
 
       const nativeComment = isConversationUuid(id) ? await Comment.get(trx, tenant, id) : undefined;
       const existingComment = nativeComment ?? (await resolveNamedCommentMutationTarget(trx, tenant, user, id))?.comment;

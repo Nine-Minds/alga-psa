@@ -16,3 +16,6 @@ export {
   readEmailConversationSendStates, retryEmailConversationSend, closeEmailConversationSend,
   type EmailConversationSendState, type EmailConversationSendStatus,
 } from './sends';
+
+export { HELD_REPLY_SOURCE_RETENTION_DAYS, purgeExpiredHeldReplySources } from './heldSources';
+export { readHeldReplySource, type HeldReply, type HeldReplySourceResult } from './heldSourceAccess';
