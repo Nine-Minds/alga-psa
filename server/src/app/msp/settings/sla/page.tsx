@@ -115,29 +115,7 @@ export default function SlaSettingsPage() {
   // Determine if we're showing the form or the list for the Policies tab
   const showPolicyForm = isAddingPolicy || editingPolicy !== null;
 
-  // Render the policies tab content based on state
   const renderPoliciesContent = () => {
-    if (showPolicyForm) {
-      return (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <BackNav id="back-to-policies-list" onBack={handleFormCancel} backTo="slaPolicies" />
-            <h2 className="text-lg font-medium">
-              {editingPolicy
-                ? tSettings('sla.policyForm.editTitle', { defaultValue: 'Edit SLA policy' })
-                : tSettings('sla.policyForm.createTitle', { defaultValue: 'Create SLA policy' })}
-            </h2>
-          </div>
-          <SlaPolicyForm
-            policyId={editingPolicy?.sla_policy_id}
-            boards={boardOptions}
-            onSave={handleFormSave}
-            onCancel={handleFormCancel}
-          />
-        </div>
-      );
-    }
-
     return (
       <Suspense fallback={
         <div className="flex items-center justify-center py-8">
@@ -220,6 +198,25 @@ export default function SlaSettingsPage() {
     },
   ];
   useTabCrumb(tabs.find((tab) => tab.id === currentTab)?.label);
+
+  // The form takes the place of the whole page, tabs included, and gives it its title.
+  if (showPolicyForm) {
+    return (
+      <SettingsPageFrame
+        back={<BackNav id="back-to-policies-list" onBack={handleFormCancel} backTo="slaPolicies" />}
+        title={editingPolicy
+          ? tSettings('sla.policyForm.editTitle', { defaultValue: 'Edit SLA policy' })
+          : tSettings('sla.policyForm.createTitle', { defaultValue: 'Create SLA policy' })}
+      >
+        <SlaPolicyForm
+          policyId={editingPolicy?.sla_policy_id}
+          boards={boardOptions}
+          onSave={handleFormSave}
+          onCancel={handleFormCancel}
+        />
+      </SettingsPageFrame>
+    );
+  }
 
   return (
     <SettingsPageFrame

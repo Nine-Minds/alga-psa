@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { createRole, updateRole, deleteRole, getInspectableRoles, getRolePermissions } from '../../../actions/policyActions';
@@ -12,7 +13,7 @@ import { isManagedRole } from '../../../lib/managedRoles';
 import { ManagedRoleBadge, ManagedRoleNotice } from './ManagedRoleNotice';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
-import GenericDialog from '@alga-psa/ui/components/GenericDialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -199,7 +200,7 @@ export default function RoleManagement() {
     {
       title: t('roleManagement.columns.roleNameRequired'),
       dataIndex: 'role_name',
-      minWidth: '160px',
+      kind: 'name',
       render: (_: unknown, record: IRole) => (
         <span className="flex items-center gap-2">
           {record.role_name}
@@ -210,13 +211,14 @@ export default function RoleManagement() {
     {
       title: t('roleManagement.fields.description'),
       dataIndex: 'description',
-      minWidth: '180px',
+      kind: 'longText',
+      keep: 2,
     },
     {
       title: t('roleManagement.columns.portal'),
       dataIndex: 'role_id',
-      width: '150px',
-      minWidth: '120px',
+      kind: 'text',
+      keep: 1,
       render: (_, record) => {
         const portals: string[] = [];
         if (record.msp) portals.push(t('roleManagement.portal.mspShort'));
@@ -232,8 +234,10 @@ export default function RoleManagement() {
       title: t('common:common.actions'),
       id: 'actions',
       dataIndex: 'role_id',
+      kind: 'actions',
       sortable: false,
-      width: '64px',
+      // "View details" of a managed role cannot end in "…": wide enough for it in every language.
+      minWidth: roles.some(isManagedRole) ? '230px' : undefined,
       render: (roleId: string, role: IRole) => {
         const isAdminRole = role.role_name.toLowerCase() === 'admin';
         if (isManagedRole(role)) {
@@ -285,24 +289,24 @@ export default function RoleManagement() {
           pageSize={999}
         />
         <SettingsRow>
-          <Button
+          <CreateButton
             id="create-role-btn"
             onClick={() => setIsCreateDialogOpen(true)}
-          >
-            {t('roleManagement.actions.addRole')}
-          </Button>
+            label={t('roleManagement.actions.addRole')}
+          />
         </SettingsRow>
       </SettingsSection>
 
       {/* Read-only inspection of a capability-owned role */}
-      <GenericDialog
+      <Dialog
         isOpen={inspectedRole !== null}
         onClose={() => setInspectedRole(null)}
         title={t('managedRole.detailsTitle', { role: inspectedRole?.role_name ?? '' })}
-        id="inspect-managed-role-dialog"
+        id="inspect-managed-role"
+        className="max-w-md"
       >
         {inspectedRole && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <ManagedRoleNotice role={inspectedRole} />
             <ul className="text-sm columns-2" id="inspect-managed-role-permissions">
               {inspectedPermissions
@@ -312,10 +316,10 @@ export default function RoleManagement() {
             </ul>
           </div>
         )}
-      </GenericDialog>
+      </Dialog>
 
       {/* Create Role Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isCreateDialogOpen}
         onClose={() => {
           setIsCreateDialogOpen(false);
@@ -327,59 +331,10 @@ export default function RoleManagement() {
           });
         }}
         title={t('roleManagement.createDialog.title')}
-        id="create-role-dialog"
-      >
-        <div className="space-y-4">
-          <div>
-            <Label htmlFor="role-name">{t('roleManagement.fields.roleName')}</Label>
-            <Input
-              id="role-name"
-              type="text"
-              placeholder={t('roleManagement.fields.roleNamePlaceholder')}
-              value={newRole.role_name}
-              onChange={(e) => setNewRole({ ...newRole, role_name: e.target.value })}
-            />
-          </div>
-          
-          <div>
-            <Label htmlFor="role-description">{t('roleManagement.fields.description')}</Label>
-            <TextArea
-              id="role-description"
-              placeholder={t('roleManagement.fields.descriptionPlaceholder')}
-              value={newRole.description}
-              onChange={(e) => setNewRole({ ...newRole, description: e.target.value })}
-              rows={3}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t('roleManagement.portal.access')}</Label>
-            <div className="space-y-2">
-              <label className="flex items-center space-x-2">
-                <Checkbox
-                  checked={newRole.msp}
-                  onChange={(e) => 
-                    setNewRole({ ...newRole, msp: e.target.checked })
-                  }
-                />
-                <span>{t('roleManagement.portal.msp')}</span>
-              </label>
-              <label className="flex items-center space-x-2">
-                <Checkbox
-                  checked={newRole.client}
-                  onChange={(e) => 
-                    setNewRole({ ...newRole, client: e.target.checked })
-                  }
-                />
-                <span>{t('roleManagement.portal.client')}</span>
-              </label>
-            </div>
-            <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('roleManagement.portal.required')}
-            </p>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-4">
+        id="create-role"
+        className="max-w-md"
+        footer={
+          <>
             <Button
               id="cancel-create-role-btn"
               variant="outline"
@@ -402,18 +357,82 @@ export default function RoleManagement() {
             >
               {t('roleManagement.actions.createRole')}
             </Button>
+          </>
+        }
+      >
+        <div className="space-y-field">
+          <div>
+            <Label htmlFor="role-name">{t('roleManagement.fields.roleName')}</Label>
+            <Input
+              id="role-name"
+              type="text"
+              placeholder={t('roleManagement.fields.roleNamePlaceholder')}
+              value={newRole.role_name}
+              onChange={(e) => setNewRole({ ...newRole, role_name: e.target.value })}
+            />
+          </div>
+          
+          <div>
+            <Label htmlFor="role-description">{t('roleManagement.fields.description')}</Label>
+            <TextArea
+              id="role-description"
+              placeholder={t('roleManagement.fields.descriptionPlaceholder')}
+              value={newRole.description}
+              onChange={(e) => setNewRole({ ...newRole, description: e.target.value })}
+              rows={3}
+            />
+          </div>
+
+          <div className="space-y-label">
+            <Label>{t('roleManagement.portal.access')}</Label>
+            <div className="space-y-field">
+              <label className="flex items-center space-x-toolbar">
+                <Checkbox
+                  checked={newRole.msp}
+                  onChange={(e) => 
+                    setNewRole({ ...newRole, msp: e.target.checked })
+                  }
+                />
+                <span>{t('roleManagement.portal.msp')}</span>
+              </label>
+              <label className="flex items-center space-x-toolbar">
+                <Checkbox
+                  checked={newRole.client}
+                  onChange={(e) => 
+                    setNewRole({ ...newRole, client: e.target.checked })
+                  }
+                />
+                <span>{t('roleManagement.portal.client')}</span>
+              </label>
+            </div>
+            <p className="text-sm text-[rgb(var(--color-text-500))]">
+              {t('roleManagement.portal.required')}
+            </p>
           </div>
         </div>
-      </GenericDialog>
+      </Dialog>
 
-      <GenericDialog
+      <Dialog
         isOpen={editingRole !== null}
         onClose={closeEditDialog}
         title={t('roleManagement.editDialog.title')}
-        id="edit-role-dialog"
+        id="edit-role"
+        className="max-w-md"
+        footer={
+          <FormActions
+            id="edit-role"
+            cancelId="cancel-edit-role-btn"
+            saveId="confirm-edit-role-btn"
+            mode="edit"
+            isSaving={isSavingEdit}
+            saveDisabled={!editForm.role_name.trim()}
+            onCancel={closeEditDialog}
+            onSave={handleUpdateRole}
+          />
+        }
       >
         {editingRole && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="edit-role-name">{t('roleManagement.fields.roleName')}</Label>
               <Input
@@ -424,7 +443,7 @@ export default function RoleManagement() {
                 onChange={(e) => setEditForm({ ...editForm, role_name: e.target.value })}
               />
               {isBuiltInRoleName(editingRole.role_name) && (
-                <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.builtInNameLocked')}</p>
+                <p className="mt-help text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.builtInNameLocked')}</p>
               )}
             </div>
 
@@ -449,21 +468,9 @@ export default function RoleManagement() {
               </p>
               <p className="text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.portalLocked')}</p>
             </div>
-
-            <FormActions
-              id="edit-role"
-              cancelId="cancel-edit-role-btn"
-              saveId="confirm-edit-role-btn"
-              mode="edit"
-              isSaving={isSavingEdit}
-              saveDisabled={!editForm.role_name.trim()}
-              onCancel={closeEditDialog}
-              onSave={handleUpdateRole}
-              className="pt-4"
-            />
           </div>
         )}
-      </GenericDialog>
+      </Dialog>
 
       <DeleteEntityDialog
         id={roleToDelete ? `delete-role-${roleToDelete.role_id}` : 'delete-role-dialog'}

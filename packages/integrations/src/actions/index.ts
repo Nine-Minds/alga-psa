@@ -222,6 +222,13 @@ export {
   getTeamsAppPackageStatus,
 } from './integrations/teamsPackageActions';
 export {
+  getTeamsBrandingSettings,
+  previewTeamsBrandingIcon,
+  saveTeamsBrandingSettings,
+  type TeamsBrandingSettingsResponse,
+  type TeamsBrandingIconPreviewResponse,
+} from './integrations/teamsBrandingActions';
+export {
   createTelephonyCallIntent,
   getTelephonyCallLinkState,
   type CreateTelephonyCallIntentResult,
@@ -373,6 +380,8 @@ export {
   getXeroItems,
   getXeroTaxRates,
   getXeroTrackingCategories,
+  getXeroInvoiceNumberingMode,
+  setXeroInvoiceNumberingMode,
   type XeroConnectionStatus,
   type XeroAccountOption,
   type XeroItemOption,

@@ -860,7 +860,8 @@
             "scheduled": "Geskeduleer"
           },
           "title": "Sinchronisasiegeskiedenis",
-          "description": "Elke sinchronisasie-uitvoering en wat dit verander het. Filtreer die lys en voer dit as CSV uit."
+          "description": "Elke sinchronisasie-uitvoering en wat dit verander het. Filtreer die lys en voer dit as CSV uit.",
+          "previewsHidden": "Voorskoue versteek"
         },
         "lastRun": {
           "columns": {
@@ -1510,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Voeg toepassingsregistrasie by",
+          "addButton": "Nuwe toepassingsregistrasie",
           "bindFailed": "Kon nie die gekose Microsoft-toepassing vir Entra stoor nie.",
           "emptyBody": "’n Direkte verbinding gebruik u eie Microsoft-toepassingsregistrasie. Registreer ’n toepassing vir veelvuldige huurders in u vennoothuurder, voeg die Entra-herleiding-URI by en verleen as administrateur toestemming vir ManagedTenants.Read.All en Directory.Read.All.",
           "label": "Microsoft-toepassingsregistrasie",
@@ -2476,13 +2477,16 @@
         "callbackUri": "Terugroep-URI vir posbus",
         "complete": {
           "consentDone": "U Microsoft 365-administrateur het dit goedgekeur. U kan nou ’n posbus koppel.",
+          "consentDoneCalendar": "Goedgekeur deur u Microsoft 365-administrateur. U kan nou ’n posbus of ’n kalender koppel.",
           "consentPending": "’n Microsoft 365-administrateur van u organisasie moet toegang goedkeur voordat posbusse gekoppel kan word.",
+          "consentPendingCalendar": "’n Microsoft 365-administrateur van u organisasie moet toegang goedkeur voordat posbusse en kalenders gekoppel kan word.",
           "profileCreated": "Microsoft-e-posprofiel geskep",
           "ready": "Microsoft is gereed",
           "waiting": "Wag op goedkeuring deur ’n administrateur"
         },
         "consent": {
           "confirmedDescription": "Die Microsoft-toepassing is gereed vir posbusmagtiging.",
+          "confirmedDescriptionCalendar": "Die Microsoft-toepassing is gereed vir posbus- en kalendermagtiging.",
           "confirmedTitle": "Administrateurstoestemming bevestig",
           "approvalLink": "Goedkeuringskakel",
           "url": "URL vir administrateurstoestemming",
@@ -2490,6 +2494,7 @@
         },
         "copied": "{{label}} gekopieer",
         "description": "Kies hoe AlgaPSA aan Microsoft koppel. U sal posbusse afsonderlik koppel.",
+        "descriptionCalendar": "Kies hoe AlgaPSA aan Microsoft koppel. U sal posbusse en kalenders afsonderlik koppel.",
         "errors": {
           "automated": "Kon nie die outomatiese skepping van die Microsoft-toepassing begin nie.",
           "generic": "Die opstelling van Microsoft-e-pos is nie voltooi nie.",
@@ -2550,6 +2555,11 @@
           "description": "Koppel Microsoft 365 met die toepassing wat AlgaPSA verskaf. Geen Entra-toepassingsregistrasie is nodig nie.",
           "readyDescription": "Die Microsoft-toepassing is goedgekeur en gereed vir posbusaanmelding.",
           "connectAction": "Koppel ’n posbus →",
+          "suppliedTitle": "Microsoft is gereed om te koppel",
+          "suppliedReadyDescriptionCalendar": "Die Microsoft-toepassing wat AlgaPSA verskaf, is goedgekeur. U kan Outlook-posbusse en -kalenders daarmee koppel.",
+          "connectCalendarAction": "Koppel ’n kalender →",
+          "approveCalendarAction": "Keur kalendertoegang goed",
+          "approveCalendarHint": "Gebruik “Keur kalendertoegang goed” as u Microsoft-administrateur hierdie toepassing goedgekeur het voordat kalender ingesluit is.",
           "unavailableTitle": "Die platform se Microsoft-aanmeldbewyse is onbeskikbaar",
           "unavailableDescription": "Hierdie installasie vereis ’n toepassing wat u organisasie onderhou. Gebruik die gevorderde opstelling hier onder om een by te voeg."
         },
@@ -4121,7 +4131,7 @@
           "labelPlaceholder": "Byvoorbeeld: Acme se netwerkstruktuur",
           "keyField": "API-sleutel",
           "addKey": "Voeg sleutel by",
-          "addAnother": "Voeg nog ’n sleutel by",
+          "addAnother": "Voeg sleutel by",
           "cancel": "Kanselleer",
           "replaceKey": "Vervang sleutel",
           "replaceTitle": "Vervang sleutel: {{label}}",
@@ -4577,7 +4587,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Voeg by",
+          "add": "Voeg domein by",
           "refresh": "Verfris",
           "request": "Versoek",
           "resetChallenge": "Stel verifikasie-uitdaging terug",
@@ -4886,7 +4896,11 @@
             "botProfileManifest": "Genereer die Teams-toepassingspakket opnuut sodat die bot-ID ooreenstem met die Microsoft-profiel wat vir Teams gekies is.",
             "userLinkage": "Koppel u Microsoft-rekening in u profielinstellings.",
             "conversationReference": "Maak die AlgaPSA-bot in Teams oop en stuur eers enige boodskap aan die bot. Probeer dan weer.",
-            "deliveryFailure": "Gaan die mees onlangse mislukte Teams-aflewering na, stel die oorsaak reg en probeer weer."
+            "deliveryFailure": "Gaan die mees onlangse mislukte Teams-aflewering na, stel die oorsaak reg en probeer weer.",
+            "transcriptAccess": "Maak Meetings > Meeting settings > Transcript API access in die Teams-administrasiesentrum oop en skakel \"Microsoft Graph access\" aan.",
+            "speakerAttribution": "Maak Meetings > Meeting settings > Transcript API access in die Teams-administrasiesentrum oop, kies Configure en skakel \"Include speaker attribution\" aan.",
+            "transcriptConsent": "Gee administrateurtoestemming vir OnlineMeetingTranscript.Read.All in Microsoft Entra en gaan die Teams-toepassingstoegangsbeleid vir die vergaderingorganiseerder na.",
+            "recordingConsent": "Gee administrateurtoestemming vir OnlineMeetingRecording.Read.All in Microsoft Entra en gaan die Teams-toepassingstoegangsbeleid vir die vergaderingorganiseerder na."
           },
           "channelReadiness": {
             "title": "Kanaalgereedheid en toetskaart vir ondersteuningskaartjies",
@@ -4929,6 +4943,13 @@
               "eeUnavailable": "Microsoft Teams-integrasie is slegs in Enterprise Edition beskikbaar.",
               "skipped": "Die toetskaart vir die ondersteuningskaartjie in Teams is oorgeslaan."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft weier vergaderingtranskripsies omdat \"Microsoft Graph access\" in die Teams-administrasiesentrum afgeskakel is. Opnames word steeds gestoor.",
+            "speakerAttributionDisabled": "Vergaderingtranskripsies word sonder sprekersname gestoor omdat \"Include speaker attribution\" in die Teams-administrasiesentrum afgeskakel is.",
+            "transcriptPermissionDenied": "Microsoft weier AlgaPSA toegang tot vergaderingtranskripsies.",
+            "recordingPermissionDenied": "Microsoft weier AlgaPSA toegang tot vergaderingopnames.",
+            "affected": "Vergaderings geraak in die afgelope 7 dae: {{total}}."
           }
         },
         "meetings": {
@@ -5067,8 +5088,7 @@
           "filter": {
             "surfaceLabel": "Koppelvlak",
             "surfaceAll": "Alle koppelvlakke",
-            "actionLabel": "Aksie-ID",
-            "actionPlaceholder": "bv. assign_ticket"
+            "actionLabel": "Aksie-ID"
           },
           "surface": {
             "bot": "Bot",
@@ -5146,7 +5166,54 @@
           "title": "Teams-toepassingspakket is verouderd",
           "warning": "U Teams-toepassingspakket is verouderd. Genereer dit opnuut en laai dit weer op.",
           "regenerate": "Genereer pakket opnuut",
-          "regenerating": "Genereer opnuut..."
+          "regenerating": "Genereer opnuut...",
+          "brandingWarning": "Die toepassing se handelsmerk het verander nadat die laaste pakket gegenereer is. Genereer die pakket opnuut en laai dit weer na Teams op, anders wys Teams steeds die ou naam, ikoon en kleur."
+        },
+        "branding": {
+          "title": "Toepassinghandelsmerk",
+          "description": "Wys die Teams-toepassing onder u eie naam, ikoon en kleur. Die uitgewer en die skakels na privaatheid en bepalings bly AlgaPSA.",
+          "enabled": {
+            "label": "Gebruik my handelsmerk",
+            "help": "Wanneer dit af is, wys Teams AlgaPSA. U waardes word behou.",
+            "notConfigured": "Stoor eers die Teams-opstelling hierbo."
+          },
+          "name": {
+            "label": "Toepassingsnaam",
+            "help": "{{used}} van {{max}} karakters. Word gebruik vir die toepassing, sy oortjie en die bot se tekste."
+          },
+          "color": {
+            "label": "Aksentkleur",
+            "help": "Teams kan dit agter die ikoon wys."
+          },
+          "icon": {
+            "label": "Ikoon",
+            "help": "’n Vierkantige prent van minstens 192 x 192 pixels lyk die beste. PNG, JPEG, GIF, WebP of SVG, tot 5 MB.",
+            "tenantLogo": "Huurderlogo",
+            "upload": "Opgelaaide prent",
+            "default": "AlgaPSA-ikoon",
+            "choose": "Kies prent",
+            "unavailable": "Die gestoorde ikoon kan nie gelees word nie, dus gebruik die pakket die AlgaPSA-ikoon. Kies die ikoon weer.",
+            "outlineFallback": "Teams benodig ook ’n klein wit ikoon op ’n deursigtige agtergrond. Dit kan nie van hierdie prent gemaak word nie, dus word ’n eenvoudige spraakborrel daar gebruik. ’n Logo met ’n deursigtige agtergrond vermy dit."
+          },
+          "preview": {
+            "label": "Voorskou",
+            "icon": "Toepassingsikoon",
+            "outline": "Klein toepassingsikoon"
+          },
+          "reset": "Stel terug na huurderhandelsmerk",
+          "save": "Stoor handelsmerk",
+          "saved": "Teams-handelsmerk gestoor.",
+          "errors": {
+            "load": "Kon nie die Teams-handelsmerk laai nie.",
+            "save": "Kon nie die Teams-handelsmerk stoor nie.",
+            "icon": "Kon nie die prent lees nie.",
+            "nameRequired": "Voer ’n naam in.",
+            "nameTooLong": "Teams laat hoogstens {{max}} karakters toe. Verkort die naam.",
+            "color": "Voer ’n kleur in as #RRGGBB.",
+            "iconTooLarge": "Die prent is te groot. Gebruik een van hoogstens 5 MB.",
+            "iconUnsupported": "Hierdie lêer kan nie gebruik word nie. Kies ’n PNG-, JPEG-, GIF-, WebP- of SVG-prent.",
+            "iconMissing": "U huurderhandelsmerk het nie meer ’n logo nie. Kies ’n ander ikoon."
+          }
         }
       },
       "unavailable": {
@@ -5413,7 +5480,33 @@
           "targetPending": "hangende",
           "failedPermanentDescription": "’n Permanente fout het tydens opruiming by die verskaffer voorgekom. U kan weer probeer of afhandeling afdwing om die gestoorde aanmeldbewyse te verwyder en die aksie in die ouditlogboek aan te teken."
         },
-        "credentialsStoredDescription": "Die kliënt-ID en kliëntgeheim word veilig gestoor."
+        "credentialsStoredDescription": "Die kliënt-ID en kliëntgeheim word veilig gestoor.",
+        "invoiceNumbering": {
+          "label": "Laat Xero fakturanommers toeken",
+          "hint": "Nuwe fakture neem die volgende nommer uit hierdie Xero-organisasie. Totdat 'n faktuur uitgevoer is, wys dit 'n voorlopige nommer en kan dit nie aan die kliënt gestuur word nie. Fakture wat reeds in Xero is, behou hul nommers.",
+          "prefixHint": "Voorlopige nommers kom uit billing settings → Numbering. Gebruik 'n voorvoegsel wat Xero nooit gebruik nie, sodat 'n voorlopige nommer nie bots met 'n nommer wat Xero toeken nie.",
+          "enabledMessage": "Fakture wat van nou af gefinaliseer word, sal hul nommer van Xero kry.",
+          "disabledMessage": "Fakture wat van nou af gefinaliseer word, sal die nommer behou wat Alga toeken.",
+          "error": "Kon nie die faktuurnommermodus opdateer nie."
+        },
+        "ownApp": {
+          "description": "AlgaPSA koppel deur ’n Xero-toepassing wat aan u besigheid behoort. Stel dit een keer op en klik dan op “Koppel Xero”.",
+          "stepsTitle": "Stel u Xero-toepassing op",
+          "stepCreate": "Meld aan by die Xero-ontwikkelaarsportaal, klik op “New app” en kies “Web app”.",
+          "openPortal": "Maak die Xero-ontwikkelaarsportaal oop",
+          "stepRedirect": "Voer u maatskappy se webwerf en die herleiding-URI hieronder in en skep dan die toepassing.",
+          "stepCredentials": "Maak die toepassing se “Configuration”-bladsy oop, kopieer die kliënt-ID en genereer ’n kliëntgeheim. Xero wys die geheim net een keer.",
+          "stepSave": "Plak albei waardes in die velde hieronder en stoor dit.",
+          "redirectUriCopied": "Herleiding-URI gekopieer",
+          "redirectUriCopyFailed": "Die herleiding-URI kon nie gekopieer word nie."
+        },
+        "sharedApp": {
+          "title": "Gedeelde AlgaPSA-toepassing",
+          "optionDescription": "U kan ook sonder u eie toepassing koppel. Xero beperk hoeveel organisasies aan die gedeelde toepassing gekoppel kan word en kan dus die verbinding weier.",
+          "connect": "Koppel met die gedeelde toepassing",
+          "connectedTitle": "Die gedeelde AlgaPSA-toepassing word gebruik",
+          "connectedDescription": "Om na u eie Xero-toepassing oor te skakel, ontkoppel eers Xero en voer dan u aanmeldbewyse hier in. Die nuwe verbinding behou nie u huidige karterings nie."
+        }
       }
     },
     "stripe": {

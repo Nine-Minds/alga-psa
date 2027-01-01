@@ -1,4 +1,25 @@
-import { convertProseMirrorToHTML, convertBlockContentToHTML } from './blocknoteUtils';
+import { convertProseMirrorToHTML, convertBlockContentToHTML, flattenBlockContentToPlainText } from './blocknoteUtils';
+
+describe('flattenBlockContentToPlainText', () => {
+  it('projects ProseMirror mention labels while preserving surrounding text and line breaks', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [
+          { type: 'text', text: 'Ask ' },
+          { type: 'mention', attrs: { userId: 'user-1', username: 'Sam', displayName: 'Sam Rivera' } },
+          { type: 'text', text: ' before sending' },
+          { type: 'hardBreak' },
+          { type: 'mention', attrs: { userId: 'user-2', username: ' ', displayName: 'Alex Chen' } },
+          { type: 'mention', attrs: { userId: 'user-3', username: { id: 'user-3' } } },
+        ] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Next paragraph' }] },
+      ],
+    };
+
+    expect(flattenBlockContentToPlainText(doc)).toBe('Ask @Sam before sending\n@[Alex Chen]\nNext paragraph');
+  });
+});
 
 describe('convertProseMirrorToHTML', () => {
   it('renders a simple paragraph', () => {

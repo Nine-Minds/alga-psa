@@ -51,7 +51,6 @@
     "countSummary": "Artiklar: {{count}}",
     "itemLabel": "artiklar",
     "empty": "Inga artiklar hittades",
-    "createFirst": "Skapa din första artikel",
     "table": {
       "title": "Titel",
       "type": "Typ",
@@ -68,6 +67,7 @@
       "notHelpful": "Inte användbar"
     },
     "actions": {
+      "open": "Öppna",
       "edit": "Redigera",
       "submitForReview": "Skicka in för granskning",
       "publish": "Publicera",
@@ -140,16 +140,14 @@
       "submitForReview": "Skicka in för granskning",
       "publish": "Publicera",
       "archive": "Arkivera",
-      "delete": "Radera permanent",
-      "saveMetadata": "Spara metadata"
+      "delete": "Radera permanent"
     },
     "feedback": {
       "permissionDenied": "Åtkomst nekad",
       "notFound": "Artikeln hittades inte",
       "loadError": "Det gick inte att läsa in artikeln",
-      "noChanges": "Inga ändringar att spara",
       "saveError": "Det gick inte att spara artikeln",
-      "saveSuccess": "Artikelns metadata har sparats",
+      "saveSuccess": "Artikeln har sparats",
       "publishError": "Det gick inte att publicera artikeln",
       "publishSuccess": "Artikeln har publicerats",
       "statusChangeError": "Det gick inte att ändra artikelns status",
@@ -159,7 +157,9 @@
       "deleteSuccess": "Artikeln har raderats permanent",
       "snapshotSyncFailed": "Synkroniseringen av ögonblicksbilden misslyckades",
       "contentSaveSuccess": "Artikelns innehåll har sparats",
-      "contentSaveError": "Det gick inte att spara artikelns innehåll"
+      "contentSaveError": "Det gick inte att spara artikelns innehåll",
+      "contentConflict": "Någon annan har sparat en nyare version av den här artikeln. Din text finns kvar i redigeraren och har inte sparats.",
+      "contentNotSyncedYet": "Dina senaste ändringar är inte sparade än. Försök igen när anslutningen har återställts."
     },
     "dialogs": {
       "delete": {
@@ -203,6 +203,11 @@
     "tags": {
       "title": "Taggar"
     }
+  },
+  "reader": {
+    "details": "Detaljer",
+    "reviewCycleDays": "{{days}} dagar",
+    "noTags": "Inga taggar"
   },
   "filters": {
     "title": "Filter",

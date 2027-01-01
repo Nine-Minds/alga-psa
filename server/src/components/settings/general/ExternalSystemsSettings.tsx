@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, MoreVertical } from 'lucide-react';
+import { MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -157,22 +158,21 @@ const ExternalSystemsSettings: React.FC = () => {
     {
       title: t('ticketing.externalSystems.table.label'),
       dataIndex: 'label',
-      width: '35%',
-      minWidth: '160px',
+      kind: 'name',
       render: (value: string) => <span className="font-medium">{value}</span>,
     },
     {
       title: t('ticketing.externalSystems.table.key'),
       dataIndex: 'key',
-      width: '30%',
-      minWidth: '150px',
-      render: (value: string) => <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">{value}</span>,
+      kind: 'identifier',
+      keep: 2,
+      render: (value: string) => <span className="font-identifier text-xs text-[rgb(var(--color-text-600))]">{value}</span>,
     },
     {
       title: t('ticketing.externalSystems.table.urlTemplate'),
       dataIndex: 'url_template',
-      width: '27%',
-      minWidth: '180px',
+      kind: 'longText',
+      keep: 1,
       render: (value: string | null) => value ?? '-',
     },
     {
@@ -181,7 +181,7 @@ const ExternalSystemsSettings: React.FC = () => {
       // data column's dataIndex: DataTable resolves the first matching
       // renderer and would paint the Actions cell with the Key column.
       dataIndex: 'actions',
-      width: '8%',
+      kind: 'actions',
       render: (_value: unknown, record: ExternalSystemOption) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -240,10 +240,7 @@ const ExternalSystemsSettings: React.FC = () => {
           pagination={false}
         />
         <SettingsRow>
-          <Button id="add-external-system-button" type="button" onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t('ticketing.externalSystems.addButton')}
-          </Button>
+          <CreateButton id="add-external-system-button" type="button" onClick={openCreate} label={t('ticketing.externalSystems.addButton')} />
         </SettingsRow>
       </SettingsSection>
 
@@ -278,7 +275,7 @@ const ExternalSystemsSettings: React.FC = () => {
         <DialogContent>
           <form
             id="external-system-form"
-            className="space-y-4"
+            className="space-y-field"
             onSubmit={(event) => {
               event.preventDefault();
               void handleSave();
@@ -290,7 +287,7 @@ const ExternalSystemsSettings: React.FC = () => {
               </Alert>
             ) : null}
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="external-system-key">{t('ticketing.externalSystems.fields.key')}</Label>
               <Input
                 id="external-system-key"
@@ -304,7 +301,7 @@ const ExternalSystemsSettings: React.FC = () => {
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="external-system-label">{t('ticketing.externalSystems.fields.label')}</Label>
               <Input
                 id="external-system-label"
@@ -313,7 +310,7 @@ const ExternalSystemsSettings: React.FC = () => {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="external-system-url-template">
                 {t('ticketing.externalSystems.fields.urlTemplate')}
               </Label>

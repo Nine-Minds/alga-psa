@@ -48,6 +48,10 @@ vi.mock('@alga-psa/ui/ui-reflection/useRegisterUIComponent', () => ({ useRegiste
 vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({ withDataAutomationId: () => ({}) }));
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ children, isOpen }: any) => (isOpen ? <div>{children}</div> : null),
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => (
+    <div>{back}{media}<h2>{title}</h2>{badges}{actions}</div>
+  ),
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('./shared/useAssetStatusOptions', () => ({ useAssetStatusRegistry: () => ({ statuses: [] }) }));
 vi.mock('./AssetDocuments', () => ({ default: () => null }));

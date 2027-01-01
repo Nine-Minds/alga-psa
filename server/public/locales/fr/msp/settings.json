@@ -214,8 +214,7 @@
     "filter": {
       "all": "Tous les utilisateurs",
       "active": "Utilisateurs actifs",
-      "inactive": "Utilisateurs inactifs",
-      "selectStatus": "Sélectionner le statut"
+      "inactive": "Utilisateurs inactifs"
     },
     "tabs": {
       "list": "Liste",
@@ -224,8 +223,8 @@
       "structureDescription": "Visualisez et gérez la hiérarchie organisationnelle."
     },
     "actions": {
-      "createNewUser": "Créer un nouvel utilisateur",
-      "createNewClientUser": "Créer un nouvel utilisateur client",
+      "createNewUser": "Nouvel utilisateur",
+      "createNewClientUser": "Nouvel utilisateur client",
       "copyPortalLink": "Copier le lien de connexion au portail",
       "copying": "Copie en cours...",
       "createUser": "Créer un utilisateur",
@@ -428,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Capacité hebdomadaire (heures)",
-        "placeholder": "p. ex. 40",
         "help": "Utilisé uniquement à défaut d’heures de travail définies ci-dessus."
       },
       "lastLogin": "Dernière connexion",
@@ -489,7 +487,7 @@
     "emptyState": "Veuillez sélectionner une équipe pour gérer les membres",
     "list": {
       "title": "Équipes",
-      "addNewTeam": "Ajouter une nouvelle équipe",
+      "addNewTeam": "Nouvelle équipe",
       "createTeam": "Créer une équipe",
       "cancel": "Annuler",
       "delete": "Supprimer",
@@ -581,7 +579,6 @@
         },
         "initialValue": {
           "label": "Valeur initiale",
-          "placeholder": "Saisir la valeur",
           "help": "Définissez le numéro de départ de la séquence. Ce paramètre ne peut être défini qu'une seule fois."
         },
         "lastUsedNumber": {
@@ -672,7 +669,7 @@
         "hiddenFromPortal": "Masqué du portail"
       },
       "actions": {
-        "addBoard": "Ajouter un tableau",
+        "addBoard": "Nouveau tableau",
         "importStandard": "Importer depuis les tableaux standard",
         "edit": "Modifier",
         "delete": "Supprimer",
@@ -698,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Ordre d'affichage",
-          "placeholder": "Saisir l'ordre d'affichage",
           "help": "Contrôle l'ordre d'apparition des tableaux dans la liste"
         },
         "inactive": "Marquer comme inactif",
@@ -772,6 +768,10 @@
         "clientPortalVisible": {
           "label": "Visible dans le portail client",
           "help": "Si désactivé, ce tableau et ses tickets sont masqués pour tous les utilisateurs du portail client, quels que soient les groupes de contacts."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Partager les nouveaux tickets avec le groupe de contacts par défaut du client",
+          "help": "Si désactivé, les nouveaux tickets de ce tableau ne sont pas partagés avec le groupe de contacts par défaut du client. Un groupe choisi sur le ticket s’applique toujours."
         },
         "defaultBoard": {
           "label": "Tableau par défaut pour les tickets du portail client",
@@ -1069,10 +1069,10 @@
         "pinLabel": "Épingler à l'écran des tickets",
         "pinHelp": "Les tableaux épinglés disposent d'un onglet permanent sur l'écran des tickets. Les tableaux non épinglés restent accessibles depuis « Tous les tickets » et le filtre de tableaux.",
         "savedView": "Vue enregistrée",
-        "inheritsTenant": "Hérite des valeurs par défaut du locataire",
+        "inheritsTenant": "Vue par défaut pour tout le monde",
         "openBoard": "Ouvrir ce tableau",
-        "resetToTenant": "Réinitialiser à la valeur par défaut du locataire",
-        "arrangeNote": "Organisez la vue de ce tableau directement sur le tableau, puis enregistrez-la depuis le menu « Affichage ».",
+        "resetToTenant": "Rétablir pour ce tableau la vue par défaut pour tout le monde",
+        "arrangeNote": "Organisez la vue de ce tableau directement sur le tableau, puis ouvrez-y le bouton de la vue et choisissez « Enregistrer comme vue par défaut de ce tableau ».",
         "preview": "Aperçu",
         "summary": {
           "openOnly": "Ouverts uniquement",
@@ -1164,7 +1164,7 @@
         "projectTask": "Tâche de projet"
       },
       "actions": {
-        "addPriority": "Ajouter une priorité",
+        "addPriority": "Nouvelle priorité",
         "importStandard": "Importer depuis les priorités standard",
         "openMenu": "Ouvrir le menu",
         "edit": "Modifier",
@@ -1235,7 +1235,7 @@
         "inactive": "Inactif"
       },
       "actions": {
-        "addTemplate": "Ajouter un modèle",
+        "addTemplate": "Nouveau modèle",
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
@@ -1348,9 +1348,7 @@
         "unknownClient": "Client inconnu"
       },
       "filter": {
-        "client": "Client",
-        "allClients": "Tous les clients",
-        "clear": "Effacer le filtre"
+        "client": "Client"
       },
       "predicate": {
         "fields": {
@@ -1460,7 +1458,7 @@
         "actions": "Actions"
       },
       "actions": {
-        "addType": "Ajouter un type d'interaction",
+        "addType": "Nouveau type d'interaction",
         "importStandard": "Importer depuis les types d'interaction standard",
         "edit": "Modifier",
         "delete": "Supprimer",
@@ -1518,7 +1516,7 @@
         "openHelp": "Les interactions avec ce statut resteront ouvertes"
       },
       "actions": {
-        "addStatus": "Ajouter un statut",
+        "addStatus": "Nouveau statut",
         "importStandard": "Importer depuis les standards",
         "edit": "Modifier",
         "delete": "Supprimer"
@@ -1559,8 +1557,7 @@
           "placeholder": "ex. : « Appel d'intégration client », « Démonstration commerciale », « Revue de projet »"
         },
         "displayOrder": {
-          "label": "Ordre d'affichage :",
-          "placeholder": "ex. : 1, 2, 3..."
+          "label": "Ordre d'affichage :"
         },
         "icon": {
           "label": "Choisir une icône :"
@@ -2128,8 +2125,7 @@
       },
       "description": "Chaque type d'événement dispose d'un modèle standard personnalisable. Vous pouvez utiliser le modèle standard ou créer une version personnalisée.",
       "filter": {
-        "languages": "Langues",
-        "reset": "Réinitialiser"
+        "languages": "Langues"
       },
       "test": {
         "sentTo": "E-mail de test envoyé à {{recipient}}",
@@ -2433,7 +2429,7 @@
       "title": "Paramètres des périodes",
       "description": "Configurez les périodes de facturation",
       "loading": "Chargement des paramètres de période...",
-      "addNew": "Ajouter un paramètre de période",
+      "addNew": "Nouveau paramètre de période",
       "help": {
         "title": "Comprendre les paramètres de période",
         "intro": "Vous pouvez définir plusieurs paramètres actifs pour créer des cycles de facturation complexes. Le jour de fin est le dernier jour inclus dans la période.",
@@ -2522,7 +2518,7 @@
       "title": "Périodes",
       "description": "Consulter et gérer les périodes d’entrée de temps pour le suivi des heures",
       "loading": "Chargement des périodes...",
-      "create": "Créer une période",
+      "create": "Nouvelle période",
       "openMenu": "Ouvrir le menu",
       "columns": {
         "startDate": "Date de début",
@@ -2573,7 +2569,7 @@
       "title": "Secrets d'accès",
       "description": "Gérez les secrets utilisés dans les workflows. Les secrets sont chiffrés et peuvent être référencés en utilisant { $secret: \"SECRET_NAME\" }",
       "search": "Rechercher des secrets...",
-      "createSecret": "Créer un secret",
+      "createSecret": "Nouveau secret",
       "table": {
         "name": "Nom",
         "description": "Description",
@@ -2589,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Créer un secret",
+      "createTitle": "Nouveau secret",
       "editTitle": "Modifier le secret",
       "deleteTitle": "Supprimer le secret",
       "fields": {
         "name": {
-          "label": "Nom *",
+          "label": "Nom",
           "placeholder": "MY_API_KEY",
           "help": "Utilisez uniquement des lettres majuscules, des chiffres et des tirets bas"
         },
         "value": {
-          "label": "Valeur *",
+          "label": "Valeur",
           "placeholder": "Saisir la valeur du secret",
           "editPlaceholder": "Saisir une nouvelle valeur pour mettre à jour",
-          "editHelp": "Laissez vide pour conserver la valeur actuelle"
+          "editHelp": "Laissez vide pour conserver la valeur actuelle",
+          "show": "Afficher la valeur",
+          "hide": "Masquer la valeur"
         },
         "description": {
           "label": "Description",
@@ -2619,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Annuler",
-        "create": "Créer le secret",
-        "update": "Mettre à jour le secret",
         "delete": "Supprimer le secret",
         "deleting": "Suppression..."
       }
@@ -2635,10 +2631,9 @@
         "loadFailed": "Échec du chargement des secrets",
         "deleteFailed": "Échec de la suppression du secret",
         "saveFailed": "Échec de l'enregistrement du secret",
-        "nameRequired": "Le nom du secret est obligatoire",
-        "valueRequired": "La valeur du secret est obligatoire",
-        "noChanges": "Aucune modification à enregistrer",
-        "fixValidation": "Veuillez corriger les erreurs de validation"
+        "nameRequired": "Saisissez un nom pour le secret.",
+        "valueRequired": "Saisissez une valeur pour le secret.",
+        "noChanges": "Rien n’a changé. Saisissez une nouvelle valeur ou une nouvelle description, ou annulez."
       },
       "permissionDenied": "Vous n’avez pas l’autorisation d’afficher les secrets."
     }
@@ -2775,6 +2770,8 @@
       },
       "detail": {
         "title": "Exportation du {{started}}",
+        "about": "À propos de cet export",
+        "aboutDescription": "Qui l'a lancé, ce qu'il contient et pendant combien de temps ses fichiers peuvent être téléchargés.",
         "startedBy": "Lancée par {{name}}",
         "formats": "Formats : {{formats}}",
         "withFiles": "avec les fichiers",
@@ -2782,13 +2779,18 @@
         "expires": "Les téléchargements expirent le {{expires}}",
         "expired": "Les artefacts de cette exportation ont été supprimés ; la trace de ce qui a été exporté est conservée.",
         "artifacts": "Artefacts",
+        "artifactsDescription": "Les fichiers créés par cet export. La valeur SHA-256 indique si un fichier téléchargé est complet et inchangé.",
         "counts": "Enregistrements exportés",
+        "countsDescription": "Le nombre d'enregistrements de chaque type que contient l'export.",
         "exclusions": "Exclu de cette exportation",
+        "exclusionsDescription": "Ce que l'export ne contient pas, et pourquoi.",
         "downloads": "Historique des téléchargements",
+        "downloadsDescription": "Qui a téléchargé des fichiers de cet export, et quand.",
         "noDownloads": "Personne n’a encore téléchargé cette exportation."
       },
       "invoicePdfs": {
         "title": "PDF des factures et avoirs finalisés",
+        "description": "D'où vient le PDF de chaque facture et avoir finalisé de cet export.",
         "stored": "Le PDF enregistré avec la facture, inchangé",
         "rendered": "Créé pour cette exportation le {{date}}, car aucun PDF enregistré n’a pu être confirmé comme celui émis. Il peut différer de ce que le client a reçu, et le nom du fichier l’indique.",
         "missing": "Aucun PDF : aucun PDF enregistré n’a pu être confirmé comme celui émis et aucun n’a pu être créé. Relancez l’exportation pour réessayer.",
@@ -2814,6 +2816,7 @@
         "CONVERSATION_FILE_PRIVATE": "Une pièce jointe de conversation privée du MSP gestionnaire a été laissée de côté.",
         "CONVERSATION_FILE_UNLINKED": "Une pièce jointe de conversation dont le message ne figure pas dans cet export a été laissée de côté.",
         "CONVERSATION_FILE_UNREADABLE": "Une pièce jointe de conversation était illisible ou dépassait une limite de taille.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} fichier(s) de conversations nommées de tickets : le paquet les contient, et une importation les retient car leurs conversations ne sont pas transférées.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}} : cette installation ne dispose pas de ce type d’enregistrement.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}} : le format ne transporte pas ces enregistrements de facturation. Ils restent dans l’espace de travail exporté.",
         "FIELDS_NOT_PROVISIONED": "{{entity}} : cette installation n’enregistre pas certains détails de ce type d’enregistrement ; ils ont été omis.",
@@ -2888,6 +2891,7 @@
         "ticket_followers": "Observateurs, liens et regroupements de tickets",
         "comment_time": "Liens entre les commentaires de tickets et les entrées de temps",
         "ticket_conversations": "Conversations de ticket nommées",
+        "ticket_conversation_files": "Fichiers des conversations de ticket nommées",
         "board_rules": "Règles de clôture, de notification et d’escalade des tickets",
         "canned_responses": "Réponses prédéfinies",
         "surveys": "Enquêtes et réponses",
@@ -2904,6 +2908,7 @@
         "saved_views": "Rapports personnalisés et vues enregistrées",
         "report_schedules": "Rapports planifiés",
         "report_runs": "Journal des exécutions passées de rapports",
+        "tax_provider_records": "Enregistrements du service externe de calcul des taxes",
         "email_setup": "Modèles d’e-mail et règles d’e-mails entrants",
         "email_senders": "Adresses d’expéditeur et leur routage",
         "notification_settings": "Paramètres de notification",
@@ -2924,7 +2929,8 @@
         "extensions": "Une extension est installée séparément dans chaque espace de travail, et ses données appartiennent à cette installation.",
         "monitoring_alerts": "Les alertes et leurs règles appartiennent à une connexion de supervision, recréée dans chaque espace de travail. Les fenêtres de maintenance ne font que mettre ces alertes en sourdine.",
         "email_senders": "Une adresse est vérifiée pour un seul espace de travail, et le routage dépend des adresses vérifiées.",
-        "report_runs": "Il consigne uniquement les exécutions passées."
+        "report_runs": "Il consigne uniquement les exécutions passées.",
+        "tax_provider_records": "Ils décrivent des documents du compte de la source auprès du service, et les rejouer ailleurs pourrait valider ou annuler ces documents."
       },
       "uncarriedDetails": {
         "notes": "notes de la fiche",
@@ -2950,10 +2956,12 @@
         "settings": "paramètres d’affichage et valeurs par défaut",
         "conditions": "conditions",
         "opportunity": "opportunité liée",
+        "invoice_numbering": "qui a attribué le numéro de facture (un numéro encore en attente de Xero arrive comme un numéro de facture ordinaire, avec le numéro provisoire qu’il avait)",
         "additional_fields": "champs supplémentaires",
         "billing_layout": "mise en page choisie",
         "contract_template": "modèle de contrat d’origine",
         "refund_origin": "lien vers le remboursement en ligne",
+        "tax_provider": "informations du service externe de calcul des taxes",
         "prepaid_origin": "lien vers l’achat d’heures prépayées",
         "pricing_snapshot": "calcul de prix enregistré",
         "adjustment_source": "lien vers la ligne ajustée",
@@ -2967,8 +2975,10 @@
         "check_out": "lien vers le prêt ou la garde de l’actif",
         "asset_holder": "qui les détient",
         "inbound_defaults": "valeurs par défaut des tickets entrants",
+        "contact_group_sharing": "le choix de ne pas partager les nouveaux tickets avec le groupe de contacts par défaut du client (ces tableaux arrivent avec le partage activé)",
         "calendar": "calendrier où ils se trouvent",
         "document_template": "modèle de document dont ils sont issus",
+        "shared_audience": "le partage avec l’équipe informatique du client (ces documents arrivent visibles uniquement par votre équipe)",
         "service_request": "condition de demande de service",
         "provider_offer_costs": "coûts saisis à la main ou depuis un fichier pour les offres d’un fournisseur connecté",
         "provider_cost_calculations": "prix calculés à partir des coûts d’un fournisseur connecté",
@@ -3014,6 +3024,7 @@
       },
       "restore": {
         "title": "Importer dans un autre espace de travail",
+        "description": "Si cet export peut être réimporté et ce qui ne reviendrait pas.",
         "noneText": "Cet export ne contient pas de paquet AMP et ne peut donc pas être réimporté. Lancez pour cela un export avec un paquet AMP.",
         "fullText": "Un administrateur peut importer le paquet AMP dans un nouvel espace de travail et tout récupérer, sauf les identifiants et les connexions.",
         "partialText": "Un administrateur peut importer le paquet AMP dans un nouvel espace de travail, mais tout ne revient pas à l’identique. Conservez cet espace de travail aussi longtemps que vous en avez besoin.",
@@ -3030,7 +3041,6 @@
       "customFields": {
         "required": "obligatoire",
         "title": "Champs de {{name}}",
-        "mapping": "Correspondance des champs personnalisés",
         "description": "Associez les colonnes CSV conservées aux champs de ce type d’actif.",
         "empty": "Aucune colonne personnalisée n’a été conservée pour ce type d’actif.",
         "samples_one": "{{sample}} · {{count}} enregistrement",
@@ -3065,6 +3075,12 @@
         "sizeMismatch": "Le téléversement ne s'est pas terminé. Veuillez réessayer.",
         "noRecognizedHeaders": "Aucune des colonnes de cette feuille de calcul n'a été reconnue. Vérifiez la ligne d'en-tête et réessayez.",
         "storageRejected": "Le serveur a rejeté ce téléversement. Demandez à votre administrateur de vérifier la configuration des types de fichiers du stockage.",
+        "spreadsheetRowWidth": "La ligne {{row}} contient {{actual}} colonnes, mais la ligne d’en-tête en contient {{expected}}. Vérifiez s’il manque un séparateur ou s’il y en a un de trop.",
+        "spreadsheetMalformedQuotes": "Vérifiez les guillemets à la ligne {{row}}. Dans un champ entre guillemets, doublez chaque guillemet qui fait partie de la valeur.",
+        "spreadsheetNoHeader": "La feuille de calcul ne contient pas de ligne d’en-tête. Placez les noms des colonnes sur la première ligne.",
+        "spreadsheetUndetectableDelimiter": "Le séparateur de colonnes n’a pas pu être détecté. Enregistrez le fichier avec des virgules, des points-virgules ou des tabulations entre les colonnes.",
+        "spreadsheetUnreadableWorkbook": "Le classeur n’a pas pu être ouvert. Enregistrez une nouvelle copie XLSX sans protection et importez-la à nouveau.",
+        "spreadsheetNoWorksheet": "Le classeur ne contient aucune feuille. Ajoutez une feuille avec les noms des colonnes sur la première ligne.",
         "spreadsheetFailed": "La feuille de calcul n'a pas pu être importée. Veuillez réessayer.",
         "uploadFailed": "Le paquet n'a pas pu être téléversé. Veuillez réessayer.",
         "unknown": "Le téléversement a échoué. Veuillez réessayer.",
@@ -3374,6 +3390,8 @@
           "sourceColumn": "Colonne du fichier",
           "sampleValues": "Exemples de valeurs",
           "mapsTo": "Correspond à",
+          "savedProposal": "Correspondance enregistrée",
+          "resetAutomatic": "Rétablir la correspondance automatique",
           "extraField": "Conserver comme champ supplémentaire",
           "links": "Une feuille de calcul ne contient qu’un seul type d’enregistrement, ces liens sont donc introuvables : {{fields}}. Une importation avec des valeurs dans une telle colonne est refusée.",
           "shared": "Plusieurs colonnes sont associées au même champ : {{fields}}. Chaque enregistrement ne conserve qu’une seule de leurs valeurs.",
@@ -3517,9 +3535,6 @@
           "description": "Chaque nom de priorité du paquet doit correspondre à une priorité de ce locataire.",
           "empty": "Les tickets du paquet ne comportent aucun nom de priorité."
         },
-        "assets": {
-          "title": "Actifs"
-        },
         "assetTypeMapping": {
           "title": "Correspondance des types d’actifs",
           "description": "Chaque nom de type d’actif du paquet doit correspondre à un type d’actif de ce locataire.",
@@ -3551,7 +3566,6 @@
         },
         "checkouts": {
           "title": "Attributions (personnel MSP)",
-          "userMappingTitle": "Correspondance des utilisateurs MSP",
           "userMappingDescription": "Confirmez quel utilisateur MSP actif détient chaque attribution interne (appariement automatique par e-mail lorsque possible).",
           "userMappingEmpty": "Aucun membre du personnel MSP dans les attributions préparées."
         }
@@ -3606,7 +3620,13 @@
         "findings": "Ce que la validation a trouvé",
         "failureDetails": "Détails de l’échec",
         "conversionNotes": "Ce que la conversion a ignoré ou modifié",
-        "conversionNotesMore": "{{notes}} autres ne sont pas affichés."
+        "conversionNotesMore": "{{notes}} autres ne sont pas affichés.",
+        "steps": "Étapes de la migration",
+        "stepsDescription": "Chaque étape s'ouvre lorsque la précédente est terminée. Sélectionnez une étape ouverte pour y accéder.",
+        "failed": "Échec de la préparation",
+        "failedDescription": "La source n'a pas pu être préparée pour l'import. Rien n'a été importé.",
+        "rejected": "Package refusé",
+        "rejectedDescription": "L'inspection a trouvé des problèmes dans ce package."
       },
       "connectWise": {
         "instructions": "Sélectionnez ensemble les six exports CSV ConnectWise : companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Utilisez les en-têtes de colonnes documentés. Les dates et numéros d’origine des tickets, les dates des commentaires, les références aux contacts et la visibilité sont conservés. Vous pouvez aussi inclure products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -3693,6 +3713,7 @@
         "tooLarge": "Une valeur dépassait la taille autorisée et a été omise.",
         "excludedReference": "Les liens dans {{column}} ont été supprimés car le type cible a été exclu. Lignes concernées : {{count}}.",
         "ambiguousValue": "La valeur dans {{column}} peut désigner un nombre décimal ou des milliers. Elle a été omise.",
+        "encodingAssumed": "Le fichier CSV a été lu en supposant l’encodage {{encoding}}.",
         "fileFormat": "Lecture du fichier CSV : encodage du texte {{encoding}}, séparateur de colonnes {{delimiter}}, séparateur décimal {{decimalMark}}",
         "tab": "tabulation"
       },
@@ -3840,6 +3861,7 @@
         "package_diagnostics": "Notes du paquet",
         "attachments": "Pièces jointes",
         "exclusions": "Éléments exclus",
+        "protected_files": "Fichiers de conversations nommées",
         "billing_profiles": "Profils de facturation",
         "invoice_payments": "Paiements de factures",
         "financial_transactions": "Transactions financières",
@@ -4026,6 +4048,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Enregistrements d’actifs sans les champs personnalisés requis : {{count}}. Complétez ces champs lors de la modification des actifs.",
         "CATALOG_PRICES_DEFERRED": "Téléchargez les prix et importez-les dans les grilles tarifaires pour vérifier leur date d’effet. Cette migration ignore les changements de prix.",
         "ATTACHMENT_FILES_EXCLUDED": "Les pièces jointes des tickets sont indisponibles. Téléchargez la liste des exclusions pour consulter les noms, les tailles et les tickets.",
+        "PROTECTED_FILES_HELD_BACK": "Les fichiers des conversations nommées de tickets sont retenus. Leurs conversations ne font pas partie du paquet, ils ne sont donc pas importés.",
         "AMP_23_REQUIRED": "Cette table nécessite AMP 2.3.0 ou une version ultérieure.",
         "AMP_27_REQUIRED": "Cette table nécessite AMP 2.7.0 ou une version ultérieure.",
         "AMP_28_REQUIRED": "Cette table nécessite AMP 2.8.0 ou une version ultérieure.",
@@ -4034,6 +4057,7 @@
         "AMP_211_REQUIRED": "Cette table nécessite AMP 2.11.0 ou une version ultérieure.",
         "AMP_212_REQUIRED": "Cette table nécessite AMP 2.12.0 ou une version ultérieure.",
         "AMP_213_REQUIRED": "Cette table nécessite AMP 2.13.0 ou une version ultérieure.",
+        "AMP_214_REQUIRED": "Cette table nécessite AMP 2.14.0 ou une version ultérieure.",
         "CONTRACT_DATE_INVALID": "Utilisez des dates de contrat valides au format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Le contrat se termine avant sa date de début.",
         "TIME_ENTRY_DURATION_INVALID": "La durée de l’entrée de temps doit être un nombre entier de minutes compris entre 0 et 2147483647.",
@@ -4059,6 +4083,9 @@
         "packageTooLarge": "Le paquet converti est plus volumineux que ce que cette installation accepte. Découpez l’export en imports plus petits.",
         "sourceUnreadable": "L’un des fichiers envoyés n’a pas pu être lu. Exportez-le à nouveau et réessayez.",
         "sourceMissing": "Les fichiers envoyés ne sont plus disponibles. Renvoyez-les.",
+        "spreadsheetUnreadableWorkbook": "Le classeur n’a pas pu être ouvert. Enregistrez une nouvelle copie XLSX sans protection et importez-la à nouveau.",
+        "spreadsheetNoWorksheet": "Le classeur ne contient aucune feuille. Ajoutez une feuille avec les noms des colonnes sur la première ligne.",
+        "spreadsheetUndetectableDelimiter": "Le séparateur de colonnes n’a pas pu être détecté. Enregistrez le fichier avec des virgules, des points-virgules ou des tabulations entre les colonnes.",
         "spreadsheetUnrecognized": "Aucune colonne de cette feuille de calcul n’a été reconnue. Vérifiez la ligne d’en-tête et renvoyez le fichier.",
         "unsupportedFormat": "Ce paquet utilise un ancien format AMP (un simple fichier SQLite, AMP 1.x) qui n’est plus pris en charge. Exportez-le à nouveau au format AMP 2.",
         "noImportableRecords": "Cet import ne contenait aucun enregistrement exploitable.",
@@ -4182,7 +4209,8 @@
           "changed": "Les comptages ci-dessus correspondent à la sélection précédente. Mettez-les à jour pour voir ce que celle-ci récupérerait.",
           "since": "Enregistrements modifiés à partir du {{date}}",
           "sinceNone": "Toutes les dates",
-          "excluded": "Tableaux exclus : {{count}}"
+          "excluded": "Tableaux exclus : {{count}}",
+          "title": "Ce qu'il faut copier"
         },
         "limit": {
           "entity": "{{feed}} : {{selected}} enregistrements sélectionnés, et un import peut en convertir {{limit}}.",
@@ -4555,7 +4583,9 @@
         "confirm": "En attente de votre confirmation",
         "partial": "Importé en partie",
         "complete": "Importé"
-      }
+      },
+      "title": "Import de l'espace de travail",
+      "description": "Lisez ce qui est repris et ce qui ne l'est pas, lancez l'import, puis confirmez le résultat."
     }
   },
   "email": {
@@ -4619,7 +4649,7 @@
       "required": "Un rôle doit avoir accès à au moins un portail"
     },
     "actions": {
-      "addRole": "Ajouter un rôle",
+      "addRole": "Nouveau rôle",
       "createRole": "Créer le rôle"
     },
     "createDialog": {
@@ -4786,7 +4816,6 @@
       "unlinkSelected": "Délier les utilisateurs sélectionnés",
       "actionPlaceholder": "Sélectionner une action SSO en masse",
       "actionDescription": "La liaison ajoute le fournisseur à chaque utilisateur sélectionné. La déliaison supprime le fournisseur afin que l'utilisateur revienne à la connexion par mot de passe/TOTP jusqu'à ce qu'il se relie.",
-      "searchLabel": "Rechercher des utilisateurs internes",
       "searchPlaceholder": "Rechercher par e-mail ou par nom",
       "noneSelected": "Aucun utilisateur sélectionné pour le moment.",
       "selected_one": "{{count}} utilisateur sélectionné.",
@@ -5320,9 +5349,7 @@
     },
     "filters": {
       "allResources": "Toutes les ressources",
-      "allRoles": "Tous les rôles",
-      "selectRole": "Sélectionner un rôle",
-      "filterByResource": "Filtrer par ressource"
+      "allRoles": "Tous les rôles"
     },
     "columns": {
       "resource": "Ressource",
@@ -5485,10 +5512,6 @@
       "retry": "Réessayer"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Annuler",
-        "create": "Créer la politique"
-      },
       "basics": {
         "assignBoards": "Attribuer aux tableaux",
         "assignClients": "Attribuer aux clients",
@@ -5503,7 +5526,8 @@
         "searchBoards": "Rechercher des tableaux...",
         "searchClients": "Rechercher des clients...",
         "setAsDefault": "Définir comme politique par défaut",
-        "title": "Informations de base"
+        "title": "Informations de base",
+        "groupDescription": "Nommez la politique, choisissez les heures pendant lesquelles son temps est décompté et sélectionnez les tableaux et les clients qui l’utilisent."
       },
       "errors": {
         "loadFailed": "Impossible de charger les données",
@@ -5532,7 +5556,6 @@
         "level1": "Niveau 1 (%)",
         "level2": "Niveau 2 (%)",
         "level3": "Niveau 3 (%)",
-        "minutesPlaceholder": "Minutes",
         "minutesUnit": "minutes",
         "noTarget": "Aucun objectif",
         "notConfigured": "Non configuré",
@@ -5599,7 +5622,7 @@
         "openMenu": "Ouvrir le menu",
         "setDefault": "Définir par défaut"
       },
-      "addPolicy": "Ajouter une politique",
+      "addPolicy": "Nouvelle politique",
       "columns": {
         "actions": "Actions",
         "description": "Description",
@@ -5627,7 +5650,7 @@
         "usageTickets_many": "{{count}} tickets"
       },
       "description": "Gérez les politiques d’accord de niveau de service qui définissent les objectifs de délai de réponse et de résolution",
-      "empty": "Aucune politique SLA trouvée. Cliquez sur \"Ajouter une politique\" pour créer la première.",
+      "empty": "Aucune politique SLA trouvée. Cliquez sur \"Nouvelle politique\" pour créer la première.",
       "errors": {
         "deleteFailed": "Impossible de supprimer la politique. Réessayez.",
         "loadFailed": "Impossible de charger les politiques SLA. Réessayez.",
@@ -5701,8 +5724,7 @@
         "update": "Mettre à jour",
         "adding": "Ajout...",
         "createDefault": "Créer le planning par défaut",
-        "createCustom": "Créer un planning personnalisé",
-        "addSchedule": "Ajouter un planning",
+        "addSchedule": "Nouveau planning",
         "addHoliday": "Ajouter un jour férié"
       },
       "fields": {
@@ -5780,7 +5802,7 @@
         "searchPlaceholder": "Rechercher des types d'actifs…"
       },
       "actions": {
-        "addType": "Ajouter un type d'actif",
+        "addType": "Nouveau type d'actif",
         "edit": "Modifier",
         "delete": "Supprimer",
         "cancel": "Annuler",
@@ -5940,7 +5962,7 @@
         "hide": "Masquer la saisie manuelle"
       },
       "actions": {
-        "add": "Ajouter un agent",
+        "add": "Nouvel agent",
         "change": "Modifier",
         "connectWith": "Se connecter avec {{provider}}",
         "openMenu": "Ouvrir les actions de l'agent",
@@ -6006,13 +6028,19 @@
       "empty": "Aucun client connecté.",
       "meta": "{{host}} · connecté le {{date}}",
       "disconnect": "Déconnecter",
+      "serverUrl": {
+        "label": "Adresse du serveur MCP",
+        "help": "Ajoutez cette adresse dans votre application d'IA pour la connecter.",
+        "copied": "Adresse copiée",
+        "copyFailed": "L'adresse n'a pas pu être copiée."
+      },
       "errors": {
         "load": "Échec du chargement des connexions.",
         "disconnect": "Échec de la déconnexion."
       },
       "dialog": {
         "title": "Déconnecter le client",
-        "message": "Déconnecter « {{name}} » ? Il perdra immédiatement l'accès et devra être autorisé de nouveau pour se reconnecter.",
+        "message": "Déconnecter « {{name}} » ? Son accès sera immédiatement révoqué et ses abonnements aux événements seront supprimés. Vous devrez autoriser à nouveau ce client pour le reconnecter.",
         "confirm": "Déconnecter",
         "cancel": "Annuler"
       }

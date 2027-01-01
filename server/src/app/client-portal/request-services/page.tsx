@@ -87,11 +87,25 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
 
       {/* Success banner: rendered after a redirect from the form-submit action. This is where
           a submit lands, so it is where the form's own success message has to be said. */}
-      {submittedSummary && (
-        <Alert variant="success" className="mb-block">
-          <AlertTitle>{t('detail.submitted')}</AlertTitle>
+      {submittedSummary && (() => {
+        const executionStatus = submittedSummary.execution_status;
+        const succeeded = executionStatus === 'succeeded';
+        // The author's custom success message and the "submitted" heading are only true of a
+        // request that was processed. execution_error_summary is never shown to portal users.
+        const banner =
+          executionStatus === 'failed'
+            ? { variant: 'warning' as const, title: t('submittedBanner.failedTitle'), body: t('submittedBanner.failedBody') }
+            : executionStatus === 'pending'
+              ? { variant: 'info' as const, title: t('submittedBanner.pendingTitle'), body: t('submittedBanner.pendingBody') }
+              : executionStatus === 'cancelled'
+                ? { variant: 'info' as const, title: t('submittedBanner.cancelledTitle'), body: t('submittedBanner.cancelledBody') }
+                : { variant: 'success' as const, title: t('detail.submitted'), body: null };
+        return (
+        <Alert variant={banner.variant} className="mb-block">
+          <AlertTitle>{banner.title}</AlertTitle>
           <AlertDescription>
-            {successMessage ? (
+            {banner.body ? <p className="mb-label">{banner.body}</p> : null}
+            {succeeded && successMessage ? (
               <p className="mb-label">{successMessage}</p>
             ) : null}
             {submittedAt !== undefined && locale && dateFormat ? (
@@ -119,7 +133,8 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
             )}
           </AlertDescription>
         </Alert>
-      )}
+        );
+      })()}
 
       {/* Submit a new request — catalog grid */}
       <section className="space-y-head">

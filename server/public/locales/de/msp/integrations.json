@@ -860,7 +860,8 @@
             "scheduled": "Geplant"
           },
           "title": "Synchronisierungsverlauf",
-          "description": "Jeder Synchronisierungslauf und was er geändert hat. Filtern Sie die Liste und exportieren Sie sie als CSV."
+          "description": "Jeder Synchronisierungslauf und was er geändert hat. Filtern Sie die Liste und exportieren Sie sie als CSV.",
+          "previewsHidden": "Vorschauen ausgeblendet"
         },
         "lastRun": {
           "columns": {
@@ -1510,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "App-Registrierung hinzufügen",
+          "addButton": "Neue App-Registrierung",
           "bindFailed": "Die Microsoft-App-Auswahl für Entra konnte nicht gespeichert werden.",
           "emptyBody": "Die Direktverbindung läuft über die App-Registrierung Ihrer eigenen Organisation. Registrieren Sie eine mandantenfähige App in Ihrer Partnerorganisation, fügen Sie die Entra-Redirect URI hinzu und erteilen Sie die Administratoreinwilligung für ManagedTenants.Read.All und Directory.Read.All.",
           "label": "Microsoft-App-Registrierung",
@@ -2476,13 +2477,16 @@
         "callbackUri": "Postfach-Callback-URI",
         "complete": {
           "consentDone": "Von Ihrem Microsoft 365-Administrator genehmigt. Sie können jetzt ein Postfach verbinden.",
+          "consentDoneCalendar": "Von Ihrem Microsoft 365-Administrator genehmigt. Sie können jetzt ein Postfach oder einen Kalender verbinden.",
           "consentPending": "Ein Microsoft 365-Administrator Ihrer Organisation muss den Zugriff genehmigen, bevor Postfächer verbunden werden können.",
+          "consentPendingCalendar": "Ein Microsoft 365-Administrator Ihrer Organisation muss den Zugriff genehmigen, bevor Postfächer und Kalender verbunden werden können.",
           "profileCreated": "Microsoft Email profile created and bound",
           "ready": "Microsoft ist bereit",
           "waiting": "Warten auf Administratorgenehmigung"
         },
         "consent": {
           "confirmedDescription": "Die Microsoft-App ist für die Postfachautorisierung bereit.",
+          "confirmedDescriptionCalendar": "Die Microsoft-App ist für die Postfach- und Kalenderautorisierung bereit.",
           "confirmedTitle": "Administratoreinwilligung bestätigt",
           "url": "URL für die Administratoreinwilligung",
           "urlLabel": "Einwilligungs-URL",
@@ -2490,6 +2494,7 @@
         },
         "copied": "{{label}} kopiert",
         "description": "Wählen Sie aus, wie AlgaPSA eine Verbindung mit Microsoft herstellt. Die Postfächer verbinden Sie separat.",
+        "descriptionCalendar": "Wählen Sie, wie AlgaPSA sich mit Microsoft verbindet. Postfächer und Kalender verbinden Sie separat.",
         "errors": {
           "automated": "Die automatische Erstellung der Microsoft-App konnte nicht gestartet werden.",
           "generic": "Die Einrichtung von Microsoft-E-Mail wurde nicht abgeschlossen.",
@@ -2550,12 +2555,17 @@
           "description": "Verbinden Sie Microsoft 365 mit der von AlgaPSA bereitgestellten Anwendung. Eine Entra-App-Registrierung ist nicht erforderlich.",
           "readyDescription": "Die Microsoft-App ist genehmigt und für die Postfachanmeldung bereit.",
           "connectAction": "Postfach verbinden →",
+          "suppliedTitle": "Microsoft kann verbunden werden",
+          "suppliedReadyDescriptionCalendar": "Die von AlgaPSA bereitgestellte Microsoft-App ist genehmigt. Sie können damit Outlook-Postfächer und -Kalender verbinden.",
+          "connectCalendarAction": "Kalender verbinden →",
+          "approveCalendarAction": "Kalenderzugriff genehmigen",
+          "approveCalendarHint": "Verwenden Sie „Kalenderzugriff genehmigen“, wenn Ihr Microsoft-Administrator diese App genehmigt hat, bevor der Kalender enthalten war.",
           "unavailableTitle": "Microsoft-Plattformanmeldedaten sind nicht verfügbar",
           "unavailableDescription": "Diese Bereitstellung erfordert eine App, die von Ihrer Organisation verwaltet wird. Fügen Sie über die erweiterte Einrichtung unten eine hinzu."
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Neues Profil",
+          "newProfile": "Neue App-Registrierung",
           "openTeamsSetup": "Teams-Einrichtung öffnen",
           "refresh": "Aktualisieren",
           "resetProviders": "Microsoft-Provider zurücksetzen",
@@ -4098,7 +4108,7 @@
           "labelPlaceholder": "Zum Beispiel: Acme-Fabric",
           "keyField": "API-Schlüssel",
           "addKey": "Schlüssel hinzufügen",
-          "addAnother": "Weiteren Schlüssel hinzufügen",
+          "addAnother": "Schlüssel hinzufügen",
           "cancel": "Abbrechen",
           "replaceKey": "Schlüssel ersetzen",
           "replaceTitle": "Schlüssel ersetzen: {{label}}",
@@ -4554,7 +4564,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Hinzufügen",
+          "add": "Domain hinzufügen",
           "refresh": "Aktualisieren",
           "request": "Anfordern",
           "resetChallenge": "Challenge zurücksetzen",
@@ -4863,7 +4873,11 @@
             "botProfileManifest": "Generieren Sie das Teams-App-Paket neu, damit seine Bot-ID zum für Teams ausgewählten Microsoft-Profil passt.",
             "userLinkage": "Verknüpfen Sie Ihr Microsoft-Konto in Ihren Profileinstellungen.",
             "conversationReference": "Öffnen Sie den AlgaPSA-Bot in Teams und senden Sie ihm zuerst eine beliebige Nachricht, und versuchen Sie es dann erneut.",
-            "deliveryFailure": "Überprüfen Sie den letzten Fehler bei der Teams-Zustellung und versuchen Sie es nach Behebung der Ursache erneut."
+            "deliveryFailure": "Überprüfen Sie den letzten Fehler bei der Teams-Zustellung und versuchen Sie es nach Behebung der Ursache erneut.",
+            "transcriptAccess": "Öffnen Sie im Teams Admin Center Meetings > Meeting settings > Transcript API access und aktivieren Sie \"Microsoft Graph access\".",
+            "speakerAttribution": "Öffnen Sie im Teams Admin Center Meetings > Meeting settings > Transcript API access, wählen Sie Configure und aktivieren Sie \"Include speaker attribution\".",
+            "transcriptConsent": "Erteilen Sie in Microsoft Entra die Administratorzustimmung für OnlineMeetingTranscript.Read.All und prüfen Sie die Teams-Anwendungszugriffsrichtlinie für den Organisator der Besprechung.",
+            "recordingConsent": "Erteilen Sie in Microsoft Entra die Administratorzustimmung für OnlineMeetingRecording.Read.All und prüfen Sie die Teams-Anwendungszugriffsrichtlinie für den Organisator der Besprechung."
           },
           "channelReadiness": {
             "title": "Kanalbereitschaft & Test-Ticketkarte",
@@ -4906,6 +4920,13 @@
               "eeUnavailable": "Die Microsoft Teams-Integration ist nur in der Enterprise Edition verfügbar.",
               "skipped": "Die Teams-Test-Ticketkarte wurde übersprungen."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft verweigert Besprechungstranskripte, weil \"Microsoft Graph access\" im Teams Admin Center deaktiviert ist. Aufzeichnungen werden weiterhin gespeichert.",
+            "speakerAttributionDisabled": "Besprechungstranskripte werden ohne Sprechernamen gespeichert, weil \"Include speaker attribution\" im Teams Admin Center deaktiviert ist.",
+            "transcriptPermissionDenied": "Microsoft verweigert AlgaPSA den Zugriff auf Besprechungstranskripte.",
+            "recordingPermissionDenied": "Microsoft verweigert AlgaPSA den Zugriff auf Besprechungsaufzeichnungen.",
+            "affected": "Betroffene Besprechungen in den letzten 7 Tagen: {{total}}."
           }
         },
         "meetings": {
@@ -5044,8 +5065,7 @@
           "filter": {
             "surfaceLabel": "Oberfläche",
             "surfaceAll": "Alle Oberflächen",
-            "actionLabel": "Aktions-ID",
-            "actionPlaceholder": "z. B. assign_ticket"
+            "actionLabel": "Aktions-ID"
           },
           "surface": {
             "bot": "Bot",
@@ -5123,7 +5143,54 @@
           "title": "Teams-App-Paket ist veraltet",
           "warning": "Ihr Teams-App-Paket ist veraltet — neu erstellen und erneut hochladen.",
           "regenerate": "Paket neu erstellen",
-          "regenerating": "Wird neu erstellt..."
+          "regenerating": "Wird neu erstellt...",
+          "brandingWarning": "Das App-Branding wurde nach dem Generieren des letzten Pakets geändert. Erstellen Sie das Paket neu und laden Sie es erneut in Teams hoch, sonst zeigt Teams weiterhin den alten Namen, das alte Symbol und die alte Farbe an."
+        },
+        "branding": {
+          "title": "App-Branding",
+          "description": "Zeigen Sie die Teams-App unter Ihrem eigenen Namen, Symbol und Ihrer eigenen Farbe an. Der Herausgeber sowie die Links zu Datenschutz und Nutzungsbedingungen bleiben AlgaPSA.",
+          "enabled": {
+            "label": "Eigenes Branding verwenden",
+            "help": "Wenn diese Option deaktiviert ist, zeigt Teams AlgaPSA an. Ihre Werte bleiben erhalten.",
+            "notConfigured": "Speichern Sie zuerst oben die Teams-Einrichtung."
+          },
+          "name": {
+            "label": "App-Name",
+            "help": "{{used}} von {{max}} Zeichen. Wird für die App, ihre Registerkarte und die Texte des Bots verwendet."
+          },
+          "color": {
+            "label": "Akzentfarbe",
+            "help": "Teams kann sie hinter dem Symbol anzeigen."
+          },
+          "icon": {
+            "label": "Symbol",
+            "help": "Am besten eignet sich ein quadratisches Bild mit mindestens 192 x 192 Pixeln. PNG, JPEG, GIF, WebP oder SVG, bis zu 5 MB.",
+            "tenantLogo": "Mandantenlogo",
+            "upload": "Hochgeladenes Bild",
+            "default": "AlgaPSA-Symbol",
+            "choose": "Bild auswählen",
+            "unavailable": "Das gespeicherte Symbol kann nicht gelesen werden, daher verwendet das Paket das AlgaPSA-Symbol. Wählen Sie das Symbol erneut aus.",
+            "outlineFallback": "Teams benötigt zusätzlich ein kleines weißes Symbol auf transparentem Hintergrund. Aus diesem Bild lässt es sich nicht erstellen, daher wird dort eine einfache Sprechblase verwendet. Mit einem Logo mit transparentem Hintergrund lässt sich das vermeiden."
+          },
+          "preview": {
+            "label": "Vorschau",
+            "icon": "App-Symbol",
+            "outline": "Kleines App-Symbol"
+          },
+          "reset": "Auf Mandanten-Branding zurücksetzen",
+          "save": "Branding speichern",
+          "saved": "Teams-Branding gespeichert.",
+          "errors": {
+            "load": "Teams-Branding konnte nicht geladen werden",
+            "save": "Teams-Branding konnte nicht gespeichert werden",
+            "icon": "Das Bild konnte nicht gelesen werden",
+            "nameRequired": "Geben Sie einen Namen ein.",
+            "nameTooLong": "Teams erlaubt höchstens {{max}} Zeichen. Kürzen Sie den Namen.",
+            "color": "Geben Sie eine Farbe im Format #RRGGBB ein.",
+            "iconTooLarge": "Das Bild ist zu groß. Verwenden Sie ein Bild mit höchstens 5 MB.",
+            "iconUnsupported": "Diese Datei kann nicht verwendet werden. Wählen Sie ein PNG-, JPEG-, GIF-, WebP- oder SVG-Bild aus.",
+            "iconMissing": "Ihr Mandanten-Branding enthält kein Logo mehr. Wählen Sie ein anderes Symbol aus."
+          }
         }
       },
       "unavailable": {
@@ -5390,7 +5457,33 @@
           "dangerTitle": "Xero trennen"
         },
         "connectNeedsAttention": "Die Xero-Autorisierung ist abgeschlossen, aber die Verbindung erfordert noch Aufmerksamkeit. Die Synchronisierung bleibt pausiert.",
-        "credentialsStoredDescription": "Client-ID und Client-Geheimnis werden sicher gespeichert."
+        "credentialsStoredDescription": "Client-ID und Client-Geheimnis werden sicher gespeichert.",
+        "invoiceNumbering": {
+          "label": "Xero vergibt die Rechnungsnummern",
+          "hint": "Neue Rechnungen erhalten die nächste Nummer aus dieser Xero-Organisation. Bis eine Rechnung exportiert wurde, zeigt sie eine vorläufige Nummer und kann nicht an den Kunden gesendet werden. Rechnungen, die bereits in Xero sind, behalten ihre Nummern.",
+          "prefixHint": "Vorläufige Nummern stammen aus Abrechnungseinstellungen → Nummerierung. Verwenden Sie ein Präfix, das Xero nie nutzt, damit eine vorläufige Nummer nicht mit einer von Xero vergebenen Nummer kollidiert.",
+          "enabledMessage": "Rechnungen, die ab jetzt abgeschlossen werden, erhalten ihre Nummer von Xero.",
+          "disabledMessage": "Rechnungen, die ab jetzt abgeschlossen werden, behalten die von Alga vergebene Nummer.",
+          "error": "Die Nummerierungsart konnte nicht aktualisiert werden."
+        },
+        "ownApp": {
+          "description": "AlgaPSA verbindet sich über eine Xero-App, die Ihrem Unternehmen gehört. Richten Sie sie einmal ein und klicken Sie dann auf „Xero verbinden“.",
+          "stepsTitle": "Ihre Xero-App einrichten",
+          "stepCreate": "Melden Sie sich im Xero-Entwicklerportal an, klicken Sie auf „New app“ und wählen Sie „Web app“.",
+          "openPortal": "Xero-Entwicklerportal öffnen",
+          "stepRedirect": "Geben Sie die Website Ihres Unternehmens und die unten angezeigte Redirect URI ein und erstellen Sie dann die App.",
+          "stepCredentials": "Öffnen Sie die Seite „Configuration“ der App, kopieren Sie die Client-ID und generieren Sie ein Client Secret. Xero zeigt das Secret nur einmal an.",
+          "stepSave": "Fügen Sie beide Werte in die Felder unten ein und speichern Sie sie.",
+          "redirectUriCopied": "Redirect URI kopiert",
+          "redirectUriCopyFailed": "Die Redirect URI konnte nicht kopiert werden."
+        },
+        "sharedApp": {
+          "title": "Gemeinsame AlgaPSA-App",
+          "optionDescription": "Sie können sich auch ohne eigene App verbinden. Xero begrenzt, wie viele Organisationen mit der gemeinsamen App verknüpft werden können. Daher kann Xero die Verbindung ablehnen.",
+          "connect": "Mit der gemeinsamen App verbinden",
+          "connectedTitle": "Gemeinsame AlgaPSA-App wird verwendet",
+          "connectedDescription": "Um zu Ihrer eigenen Xero-App zu wechseln, trennen Sie zuerst Xero und geben Sie dann Ihre Anmeldedaten hier ein. Die neue Verbindung übernimmt Ihre aktuellen Zuordnungen nicht."
+        }
       }
     },
     "stripe": {

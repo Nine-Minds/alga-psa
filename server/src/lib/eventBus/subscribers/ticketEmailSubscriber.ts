@@ -399,7 +399,7 @@ type TicketEmailRow = Record<string, any> | undefined;
  * The full joined ticket-detail fetch used by every TICKET_* email handler.
  * Filters on (ticket_id, tenant) so Citus prunes to a single shard.
  */
-async function fetchTicketForEmail(
+export async function fetchTicketForEmail(
   db: Knex,
   tenantId: string,
   ticketId: string
@@ -858,6 +858,8 @@ async function sendTicketEmailMessage(
     params = {
       ...params,
       template: resolvedTemplate.template,
+      // Plain value, so it rides the retry queue with the rest of the params.
+      ticketAudience: rendering,
       context: { ...projection.context, ...ticketEmailRecipientVariables(rendering) },
     };
 

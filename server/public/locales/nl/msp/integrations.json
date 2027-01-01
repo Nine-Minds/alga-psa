@@ -860,7 +860,8 @@
             "scheduled": "Gepland"
           },
           "title": "Synchronisatiegeschiedenis",
-          "description": "Elke synchronisatierun en wat die heeft gewijzigd. Filter de lijst en exporteer deze als CSV."
+          "description": "Elke synchronisatierun en wat die heeft gewijzigd. Filter de lijst en exporteer deze als CSV.",
+          "previewsHidden": "Previews verborgen"
         },
         "lastRun": {
           "columns": {
@@ -1510,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "App-registratie toevoegen",
+          "addButton": "Nieuwe app-registratie",
           "bindFailed": "De gekozen Microsoft-app voor Entra kon niet worden opgeslagen.",
           "emptyBody": "De directe verbinding draait op de Microsoft-app-registratie van uw eigen organisatie. Registreer een multitenant-app in uw partnertenant, voeg de Entra-redirect URI toe en verleen beheerderstoestemming voor ManagedTenants.Read.All en Directory.Read.All.",
           "label": "Microsoft-app-registratie",
@@ -2476,13 +2477,16 @@
         "callbackUri": "Callback-URI van postvak",
         "complete": {
           "consentDone": "Goedgekeurd door uw Microsoft 365-beheerder. U kunt nu een postvak verbinden.",
+          "consentDoneCalendar": "Goedgekeurd door uw Microsoft 365-beheerder. U kunt nu een postvak of een agenda verbinden.",
           "consentPending": "Een Microsoft 365-beheerder van uw organisatie moet de toegang goedkeuren voordat postvakken kunnen worden verbonden.",
+          "consentPendingCalendar": "Een Microsoft 365-beheerder van uw organisatie moet toegang goedkeuren voordat postvakken en agenda's kunnen worden verbonden.",
           "profileCreated": "Microsoft-e-mailprofiel aangemaakt en gekoppeld",
           "ready": "Microsoft is gereed",
           "waiting": "Wachten op goedkeuring van de beheerder"
         },
         "consent": {
           "confirmedDescription": "De Microsoft-app is gereed voor postvakautorisatie.",
+          "confirmedDescriptionCalendar": "De Microsoft-app is klaar voor autorisatie van postvakken en agenda's.",
           "confirmedTitle": "Beheerderstoestemming bevestigd",
           "url": "URL voor beheerderstoestemming",
           "urlLabel": "Toestemmings-URL",
@@ -2490,6 +2494,7 @@
         },
         "copied": "{{label}} gekopieerd",
         "description": "Kies hoe AlgaPSA verbinding maakt met Microsoft. U verbindt postvakken afzonderlijk.",
+        "descriptionCalendar": "Kies hoe AlgaPSA verbinding maakt met Microsoft. U verbindt postvakken en agenda's afzonderlijk.",
         "errors": {
           "automated": "Kan het automatisch maken van de Microsoft-app niet starten.",
           "generic": "De configuratie van Microsoft-e-mail is niet voltooid.",
@@ -2550,12 +2555,17 @@
           "description": "Verbind Microsoft 365 met de toepassing die AlgaPSA levert. Er is geen Entra-appregistratie nodig.",
           "readyDescription": "De Microsoft-app is goedgekeurd en gereed voor aanmelding bij het postvak.",
           "connectAction": "Een postvak verbinden →",
+          "suppliedTitle": "Microsoft kan worden gekoppeld",
+          "suppliedReadyDescriptionCalendar": "De Microsoft-app die AlgaPSA levert is goedgekeurd. U kunt er Outlook-postvakken en -agenda's mee verbinden.",
+          "connectCalendarAction": "Een agenda verbinden →",
+          "approveCalendarAction": "Agendatoegang goedkeuren",
+          "approveCalendarHint": "Gebruik \"Agendatoegang goedkeuren\" als uw Microsoft-beheerder deze app heeft goedgekeurd voordat de agenda erbij zat.",
           "unavailableTitle": "Microsoft-platformreferenties zijn niet beschikbaar",
           "unavailableDescription": "Voor deze implementatie is een door uw organisatie beheerde app vereist. Gebruik de geavanceerde configuratie hieronder om er een toe te voegen."
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Nieuw profiel",
+          "newProfile": "Nieuwe app-registratie",
           "openTeamsSetup": "Teams-installatie openen",
           "refresh": "Vernieuwen",
           "resetProviders": "Microsoft-providers resetten",
@@ -4098,7 +4108,7 @@
           "labelPlaceholder": "Bijvoorbeeld: Acme-fabric",
           "keyField": "API-sleutel",
           "addKey": "Sleutel toevoegen",
-          "addAnother": "Nog een sleutel toevoegen",
+          "addAnother": "Sleutel toevoegen",
           "cancel": "Annuleren",
           "replaceKey": "Sleutel vervangen",
           "replaceTitle": "Sleutel vervangen: {{label}}",
@@ -4554,7 +4564,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Toevoegen",
+          "add": "Domein toevoegen",
           "refresh": "Vernieuwen",
           "request": "Aanvragen",
           "resetChallenge": "Challenge resetten",
@@ -4863,7 +4873,11 @@
             "botProfileManifest": "Genereer het Teams-app-pakket opnieuw zodat de bot-ID overeenkomt met het voor Teams geselecteerde Microsoft-profiel.",
             "userLinkage": "Koppel uw Microsoft-account in uw profielinstellingen.",
             "conversationReference": "Open de AlgaPSA-bot in Teams en stuur er eerst een willekeurig bericht naartoe, en probeer het daarna opnieuw.",
-            "deliveryFailure": "Bekijk de meest recente Teams-leveringsfout en probeer het opnieuw nadat u de oorzaak heeft verholpen."
+            "deliveryFailure": "Bekijk de meest recente Teams-leveringsfout en probeer het opnieuw nadat u de oorzaak heeft verholpen.",
+            "transcriptAccess": "Open in het Teams-beheercentrum Meetings > Meeting settings > Transcript API access en schakel \"Microsoft Graph access\" in.",
+            "speakerAttribution": "Open in het Teams-beheercentrum Meetings > Meeting settings > Transcript API access, selecteer Configure en schakel \"Include speaker attribution\" in.",
+            "transcriptConsent": "Verleen in Microsoft Entra beheerderstoestemming voor OnlineMeetingTranscript.Read.All en controleer het Teams-toepassingstoegangsbeleid voor de organisator van de vergadering.",
+            "recordingConsent": "Verleen in Microsoft Entra beheerderstoestemming voor OnlineMeetingRecording.Read.All en controleer het Teams-toepassingstoegangsbeleid voor de organisator van de vergadering."
           },
           "channelReadiness": {
             "title": "Kanaalgereedheid & test-ticketkaart",
@@ -4906,6 +4920,13 @@
               "eeUnavailable": "Microsoft Teams-integratie is alleen beschikbaar in Enterprise Edition.",
               "skipped": "Teams test-ticketkaart is overgeslagen."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft weigert vergadertranscripties omdat \"Microsoft Graph access\" is uitgeschakeld in het Teams-beheercentrum. Opnamen worden nog steeds opgeslagen.",
+            "speakerAttributionDisabled": "Vergadertranscripties worden zonder sprekersnamen opgeslagen omdat \"Include speaker attribution\" is uitgeschakeld in het Teams-beheercentrum.",
+            "transcriptPermissionDenied": "Microsoft weigert AlgaPSA toegang tot vergadertranscripties.",
+            "recordingPermissionDenied": "Microsoft weigert AlgaPSA toegang tot vergaderopnamen.",
+            "affected": "Getroffen vergaderingen in de afgelopen 7 dagen: {{total}}."
           }
         },
         "meetings": {
@@ -5044,8 +5065,7 @@
           "filter": {
             "surfaceLabel": "Oppervlak",
             "surfaceAll": "Alle oppervlakken",
-            "actionLabel": "Actie-id",
-            "actionPlaceholder": "bijv. assign_ticket"
+            "actionLabel": "Actie-id"
           },
           "surface": {
             "bot": "Bot",
@@ -5123,7 +5143,54 @@
           "title": "Teams-app-pakket is verouderd",
           "warning": "Uw Teams-app-pakket is verouderd — genereer het opnieuw en upload het opnieuw.",
           "regenerate": "Pakket opnieuw genereren",
-          "regenerating": "Opnieuw genereren..."
+          "regenerating": "Opnieuw genereren...",
+          "brandingWarning": "De huisstijl van de app is gewijzigd nadat het laatste pakket is gegenereerd. Genereer het pakket opnieuw en upload het opnieuw naar Teams, anders blijft Teams de oude naam, het oude pictogram en de oude kleur tonen."
+        },
+        "branding": {
+          "title": "Huisstijl van de app",
+          "description": "Toon de Teams-app onder uw eigen naam, pictogram en kleur. De uitgever en de links naar privacy en voorwaarden blijven AlgaPSA.",
+          "enabled": {
+            "label": "Mijn huisstijl gebruiken",
+            "help": "Als dit uit staat, toont Teams AlgaPSA. Uw waarden blijven bewaard.",
+            "notConfigured": "Sla eerst hierboven de Teams-installatie op."
+          },
+          "name": {
+            "label": "Naam van de app",
+            "help": "{{used}} van {{max}} tekens. Wordt gebruikt voor de app, het tabblad en de teksten van de bot."
+          },
+          "color": {
+            "label": "Accentkleur",
+            "help": "Teams kan deze achter het pictogram tonen."
+          },
+          "icon": {
+            "label": "Pictogram",
+            "help": "Een vierkante afbeelding van minstens 192 x 192 pixels werkt het best. PNG, JPEG, GIF, WebP of SVG, tot 5 MB.",
+            "tenantLogo": "Tenantlogo",
+            "upload": "Geüploade afbeelding",
+            "default": "AlgaPSA-pictogram",
+            "choose": "Afbeelding kiezen",
+            "unavailable": "Het opgeslagen pictogram kan niet worden gelezen, dus het pakket gebruikt het AlgaPSA-pictogram. Kies het pictogram opnieuw.",
+            "outlineFallback": "Teams heeft ook een klein wit pictogram op een transparante achtergrond nodig. Dat kan niet van deze afbeelding worden gemaakt, dus wordt daar een eenvoudig tekstballonnetje gebruikt. Met een logo met een transparante achtergrond voorkomt u dit."
+          },
+          "preview": {
+            "label": "Voorbeeld",
+            "icon": "App-pictogram",
+            "outline": "Klein app-pictogram"
+          },
+          "reset": "Terugzetten naar tenanthuisstijl",
+          "save": "Huisstijl opslaan",
+          "saved": "Teams-huisstijl opgeslagen.",
+          "errors": {
+            "load": "Teams-huisstijl laden mislukt",
+            "save": "Teams-huisstijl opslaan mislukt",
+            "icon": "De afbeelding kan niet worden gelezen",
+            "nameRequired": "Voer een naam in.",
+            "nameTooLong": "Teams staat maximaal {{max}} tekens toe. Kort de naam in.",
+            "color": "Voer een kleur in als #RRGGBB.",
+            "iconTooLarge": "De afbeelding is te groot. Gebruik er een van maximaal 5 MB.",
+            "iconUnsupported": "Dit bestand kan niet worden gebruikt. Kies een PNG-, JPEG-, GIF-, WebP- of SVG-afbeelding.",
+            "iconMissing": "De huisstijl van uw tenant heeft geen logo meer. Kies een ander pictogram."
+          }
         }
       },
       "unavailable": {
@@ -5390,7 +5457,33 @@
           "dangerTitle": "Xero ontkoppelen"
         },
         "connectNeedsAttention": "De Xero-autorisatie is voltooid, maar de verbinding vereist nog aandacht. Synchronisatie blijft gepauzeerd.",
-        "credentialsStoredDescription": "De client-ID en het clientgeheim worden veilig opgeslagen."
+        "credentialsStoredDescription": "De client-ID en het clientgeheim worden veilig opgeslagen.",
+        "invoiceNumbering": {
+          "label": "Laat Xero factuurnummers toewijzen",
+          "hint": "Nieuwe facturen krijgen het volgende nummer van deze Xero-organisatie. Zolang een factuur niet is geëxporteerd, toont deze een voorlopig nummer en kan deze niet naar de klant worden verzonden. Facturen die al in Xero staan, behouden hun nummer.",
+          "prefixHint": "Voorlopige nummers komen uit factureringsinstellingen → Nummering. Gebruik een voorvoegsel dat Xero nooit gebruikt, zodat een voorlopig nummer niet botst met een door Xero toegewezen nummer.",
+          "enabledMessage": "Facturen die vanaf nu worden afgerond, krijgen hun nummer van Xero.",
+          "disabledMessage": "Facturen die vanaf nu worden afgerond, behouden het nummer dat Alga toewijst.",
+          "error": "Het bijwerken van de factuurnummering is mislukt."
+        },
+        "ownApp": {
+          "description": "AlgaPSA maakt verbinding via een Xero-app die van uw bedrijf is. Stel deze één keer in en klik daarna op “Xero verbinden”.",
+          "stepsTitle": "Uw Xero-app instellen",
+          "stepCreate": "Meld u aan bij de Xero-ontwikkelaarsportal, klik op “New app” en kies “Web app”.",
+          "openPortal": "Xero-ontwikkelaarsportal openen",
+          "stepRedirect": "Voer de website van uw bedrijf en de onderstaande redirect URI in en maak daarna de app aan.",
+          "stepCredentials": "Open de pagina “Configuration” van de app, kopieer de client-ID en genereer een client secret. Xero toont het secret maar één keer.",
+          "stepSave": "Plak beide waarden in de velden hieronder en sla ze op.",
+          "redirectUriCopied": "Redirect URI gekopieerd",
+          "redirectUriCopyFailed": "De redirect URI kon niet worden gekopieerd."
+        },
+        "sharedApp": {
+          "title": "Gedeelde AlgaPSA-app",
+          "optionDescription": "U kunt ook verbinding maken zonder eigen app. Xero beperkt hoeveel organisaties aan de gedeelde app gekoppeld kunnen worden en kan de verbinding dus weigeren.",
+          "connect": "Verbinden met de gedeelde app",
+          "connectedTitle": "De gedeelde AlgaPSA-app wordt gebruikt",
+          "connectedDescription": "Als u wilt overstappen op uw eigen Xero-app, verbreekt u eerst de verbinding met Xero en voert u daarna hier uw inloggegevens in. De nieuwe verbinding behoudt uw huidige toewijzingen niet."
+        }
       }
     },
     "stripe": {

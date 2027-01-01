@@ -2,10 +2,13 @@
 
 import React, { useState } from 'react';
 import { useTheme } from 'next-themes';
+import { DateTimeSample } from './DateTimeSample';
+import { FormSample } from './FormSample';
 import { THEME_PAIRS } from '@alga-psa/tenancy/lib/themePairs';
 
 // Buttons
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 // Badge
 import { Badge } from '@alga-psa/ui/components/Badge';
 
@@ -14,6 +17,7 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 // Card
 import { CardColumns } from '@alga-psa/ui/components/CardColumns';
+import Drawer, { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@alga-psa/ui/components/Card';
 // Input
 import { Input } from '@alga-psa/ui/components/Input';
@@ -32,6 +36,9 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 // DatePicker
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 // SettingsSection
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateFilter, dateRangeFilter, multiSelectFilter, selectFilter, textFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { SettingsFact, SettingsFacts, SettingsField, SettingsRow, SettingsSection, SettingsSections, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 // Tabs
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
@@ -65,11 +72,12 @@ import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 // Alert
 import { Alert, AlertTitle, AlertDescription } from '@alga-psa/ui/components/Alert';
 // Icons
-import { ContentCard } from '@alga-psa/ui/components'; 
+import { ContentCard } from '@alga-psa/ui/components';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
 
   Sun, Moon, Monitor, ChevronDown, Settings,
-  Plus, Trash2, Edit, Check,
+  Trash2, Edit, Check,
   Inbox, MoreVertical, Copy, Download, Share2,                                                               
   Package, Users, Eye, Star 
 } from 'lucide-react';
@@ -89,10 +97,63 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** The filter row of a list. In a narrow window all filters go behind the Filters button. */
+function ListFilterSample() {
+  const list = useListController({
+    id: 'showcase-list',
+    search: { placeholder: 'Search by recipient' },
+    filters: [
+      textFilter({ key: 'ticket', name: 'Ticket number' }),
+      selectFilter({
+        key: 'status',
+        name: 'Status',
+        options: [
+          { value: 'all', label: 'All' },
+          { value: 'sent', label: 'Sent' },
+          { value: 'failed', label: 'Failed' },
+        ],
+        all: 'all',
+      }),
+      dateFilter({ key: 'from', name: 'Start date' }),
+    ],
+    address: false,
+  });
+  return (
+    <ListFilterToolbar
+      controller={list}
+      afterSearch={<Button id="showcase-list-smart-search" variant="outline" disabled={!list.search?.draft}>Smart search</Button>}
+      end={<Button id="showcase-list-columns" variant="outline">Columns</Button>}
+    />
+  );
+}
+
+/** A list without a search field, with a filter for several values, a period and a switch. */
+function ListFilterSampleWithoutSearch() {
+  const list = useListController({
+    id: 'showcase-list-plain',
+    filters: [
+      multiSelectFilter({
+        key: 'languages',
+        name: 'Languages',
+        options: [
+          { value: 'en', label: 'English' },
+          { value: 'de', label: 'German' },
+          { value: 'fr', label: 'French' },
+        ],
+      }),
+      dateRangeFilter({ key: 'period', name: 'Period' }),
+      toggleFilter({ key: 'archived', name: 'Show archived' }),
+    ],
+    address: false,
+  });
+  return <ListFilterToolbar controller={list} />;
+}
+
 /** The shared controls in the product's one set of sizes. */
 function SizesSample() {
   const id = 'sizes';
   const [tab, setTab] = useState('first');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   return (
     <div
       className="min-w-0 space-y-block rounded-lg border border-[rgb(var(--color-border-200))] px-page-edge pb-page-edge pt-page-top"
@@ -151,10 +212,34 @@ function SizesSample() {
             <Button id={`${id}-remove`} variant="destructive">Remove</Button>
           </SettingsRow>
         </SettingsSection>
+        <SettingsSection
+          wide
+          title="Table in a narrow box"
+          description="The button at the right end of the header row shows the hidden columns. Ignore is marked as never hidden; Status leaves first, then Target."
+        >
+          <div className="max-w-md">
+            <DataTable id={`${id}-narrow-table`} data={narrowRows} columns={narrowColumns} pagination={false} />
+          </div>
+        </SettingsSection>
       </SettingsSections>
       <BentoTile id={`${id}-tile`} title="Tile" icon={<Package className="h-4 w-4" />}>
         <p className="text-sm">Tile content</p>
       </BentoTile>
+      <div className="grid gap-board-card sm:grid-cols-2">
+        <Card className="p-card text-sm">Board card</Card>
+        <Card className="p-card text-sm">Board card</Card>
+      </div>
+      <Card className="p-empty text-center text-sm">Empty message</Card>
+      <Button id={`${id}-open-drawer`} variant="outline" onClick={() => setDrawerOpen(true)}>Open drawer</Button>
+      <Drawer id={`${id}-drawer`} isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} title="Drawer title">
+        <div className="space-y-text text-sm">
+          <p>A drawer has the title bar and the button row of a dialog.</p>
+          <p>Only this part scrolls.</p>
+        </div>
+        <DrawerFooter>
+          <Button id={`${id}-drawer-close`} variant="outline" onClick={() => setDrawerOpen(false)}>Close</Button>
+        </DrawerFooter>
+      </Drawer>
       <CardColumns>
         {[2, 5, 1, 3, 2, 1].map((lines, index) => (
           <Card key={index}>
@@ -255,7 +340,7 @@ function ContrastRow({ pair, themeKey }: { pair: ContrastPair; themeKey: string 
            style={{ background: bgCss, color: fgCss }}>
         The quick brown fox — 14px
       </div>
-      <div className="w-16 text-right text-sm font-mono" style={{ color: bandColor }}>
+      <div className="w-16 text-right text-sm tabular-nums" style={{ color: bandColor }}>
         {live === null ? '—' : `${live.toFixed(2)}:1`}
       </div>
       <div className="w-20 text-[10px] uppercase tracking-wide text-[rgb(var(--color-text-400))]">
@@ -263,15 +348,15 @@ function ContrastRow({ pair, themeKey }: { pair: ContrastPair; themeKey: string 
       </div>
       <div className="flex-1 min-w-0 text-xs text-[rgb(var(--color-text-500))]">
         <div className="truncate">
-          <code>{pair.fg.replace('--color-', '')}{pair.fgA ? `/${pair.fgA}` : ''}</code>
+          <Code>{pair.fg.replace('--color-', '')}{pair.fgA ? `/${pair.fgA}` : ''}</Code>
           {' on '}
-          <code>{pair.bg.replace('--color-', '')}{pair.bgA ? `/${pair.bgA}` : ''}</code>
+          <Code>{pair.bg.replace('--color-', '')}{pair.bgA ? `/${pair.bgA}` : ''}</Code>
           <span className="opacity-70"> · worst {pair.staticWorst}:1 in {pair.worstTheme}</span>
         </div>
         <div className="opacity-80 mt-0.5 flex flex-wrap gap-x-3">
           {pair.occ.map((o) => (
             <span key={`${o.file}:${o.line}`} className="whitespace-nowrap">
-              <code>{o.el}</code> in {o.file}:{o.line}
+              <Code>{o.el}</Code> in {o.file}:{o.line}
             </span>
           ))}
         </div>
@@ -291,14 +376,66 @@ const demoRows: DemoRow[] = [
 ];
 
 const demoColumns: ColumnDefinition<DemoRow>[] = [
-  { title: 'Ticket', dataIndex: 'id', width: '20%' },
-  { title: 'Title', dataIndex: 'title' },
-  { title: 'Client', dataIndex: 'client', width: '22%' },
+  { title: 'Ticket', dataIndex: 'id', kind: 'identifier' },
+  { title: 'Title', dataIndex: 'title', kind: 'name', keep: 1 },
+  { title: 'Client', dataIndex: 'client', kind: 'text', keep: 3 },
   {
     title: 'Status',
     dataIndex: 'status',
-    width: '16%',
+    kind: 'status',
+    keep: 2,
     render: (value: string) => <Badge variant="default">{value}</Badge>,
+  },
+];
+
+const narrowRows = [
+  { service: 'Managed IT', kind: 'Account', target: '200 - Sales', ignored: false, status: 'Pending' },
+  { service: 'Backup', kind: 'Item', target: 'BKP-01', ignored: true, status: 'Ignored' },
+];
+
+const narrowColumns: ColumnDefinition<(typeof narrowRows)[number]>[] = [
+  { title: 'Service', dataIndex: 'service', kind: 'name' },
+  { title: 'Kind', dataIndex: 'kind', kind: 'text', keep: 1 },
+  { title: 'Target', dataIndex: 'target', kind: 'text', keep: 2 },
+  {
+    title: 'Ignore',
+    dataIndex: 'ignored',
+    kind: 'selection',
+    keep: 'always',
+    render: (value: boolean, row) => (
+      <Checkbox id={`sizes-ignore-${row.service}`} checked={value} onChange={() => {}} aria-label={`Ignore ${row.service}`} />
+    ),
+  },
+  { title: 'Status', dataIndex: 'status', kind: 'status', keep: 3 },
+];
+
+/** One column of each kind: the width comes from the content, inside the limits of the kind. */
+interface KindRow {
+  id: string; name: string; note: string; group: string; code: string; owner: string;
+  status: string; due: string; amount: string; label: string; plan: string;
+}
+const kindRows: KindRow[] = [
+  { id: 'k1', name: 'Quarterly server maintenance', note: 'Patch the hosts, then check the backups of the last week.', group: 'Servers', code: 'TIC-1041', owner: 'Priya Shah', status: 'Open', due: 'Jan 14, 2027', amount: '$1,250.00', label: 'Urgent', plan: 'one' },
+  { id: 'k2', name: 'New laptop', note: 'Same model as before.', group: 'Hardware', code: 'TIC-1042', owner: 'Marcus Reed', status: 'Waiting on client', due: 'Feb 2, 2027', amount: '$980.00', label: 'Order', plan: 'two' },
+];
+const kindColumns: ColumnDefinition<KindRow>[] = [
+  { title: '', dataIndex: 'id', id: 'pick', kind: 'selection', keep: 'always', sortable: false, render: (_v, row) => <Checkbox id={`kind-pick-${row.id}`} aria-label={row.name} containerClassName="mb-0" /> },
+  { title: 'Name', dataIndex: 'name', kind: 'name', keep: 'always' },
+  { title: 'Long text', dataIndex: 'note', kind: 'longText', keep: 9 },
+  { title: 'Text', dataIndex: 'group', kind: 'text', keep: 8 },
+  { title: 'Identifier', dataIndex: 'code', kind: 'identifier', keep: 7 },
+  { title: 'Person', dataIndex: 'owner', kind: 'person', keep: 3 },
+  { title: 'Status', dataIndex: 'status', kind: 'status', keep: 1, render: (v) => <Badge variant="info">{v}</Badge> },
+  { title: 'Date', dataIndex: 'due', kind: 'date', keep: 2 },
+  { title: 'Number', dataIndex: 'amount', kind: 'number', keep: 4 },
+  { title: 'Tags', dataIndex: 'label', kind: 'tags', keep: 6, render: (v) => <Badge variant="secondary">{v}</Badge> },
+  {
+    title: 'Control', dataIndex: 'plan', kind: 'control', keep: 5, sortable: false,
+    render: (v, row) => <CustomSelect id={`kind-plan-${row.id}`} value={v} onValueChange={() => {}} options={[{ value: 'one', label: 'Option one' }, { value: 'two', label: 'Option two' }]} />,
+  },
+  {
+    title: 'Actions', dataIndex: 'id', kind: 'actions', keep: 'always', sortable: false,
+    render: (_v, row) => <Button id={`kind-menu-${row.id}`} variant="ghost" className="h-8 w-8 p-0" aria-label={`Open menu for ${row.name}`}><MoreVertical className="h-4 w-4" /></Button>,
   },
 ];
 
@@ -569,7 +706,7 @@ export default function ComponentShowcasePage() {
           <SubSection label="Secondary text — the retuned rung">
 
           <p className="text-sm text-[rgb(var(--color-text-500))] -mt-2">
-            Rather than rewrite the ~470 places that read <code>text-500</code>, the rung itself moved in
+            Rather than rewrite the ~470 places that read <Code>text-500</Code>, the rung itself moved in
             the eight pairs that failed AA against their own tinted surfaces (slate, sky, ocean, forest,
             sunset, cappuccino). Worst is now <strong>4.56:1</strong>, was 3.38:1. Ramp order is preserved
             in every pair.
@@ -600,7 +737,7 @@ export default function ComponentShowcasePage() {
             actions={
               <>
                 <Button id="showcase-header-secondary" variant="outline">Start from example</Button>
-                <Button id="showcase-header-primary">Create blank</Button>
+                <CreateButton id="showcase-header-primary" label="New service request" />
               </>
             }
           />
@@ -622,6 +759,11 @@ export default function ComponentShowcasePage() {
               </>
             }
           />
+        </Section>
+
+        <Section title="List filters">
+          <ListFilterSample />
+          <ListFilterSampleWithoutSearch />
         </Section>
 
         <Section title="Buttons">
@@ -651,7 +793,7 @@ export default function ComponentShowcasePage() {
 
           <SubSection label="With icons">
             <div className="flex flex-wrap items-center gap-3">
-              <Button id="btn-icon-left"><Plus className="h-4 w-4 mr-2" /> Add New</Button>
+              <CreateButton id="btn-icon-left" label="New ticket" />
               <Button id="btn-icon-del" variant="destructive"><Trash2 className="h-4 w-4 mr-2" /> Delete</Button>
               <Button id="btn-icon-edit" variant="outline"><Edit className="h-4 w-4 mr-2" /> Edit</Button>
               <Button id="btn-icon-save" variant="soft"><Check className="h-4 w-4 mr-2" /> Save</Button>
@@ -698,8 +840,8 @@ export default function ComponentShowcasePage() {
 
           <p className="text-sm text-[rgb(var(--color-text-500))] -mt-2">
             51 hand-rolled badge/pill/tag styles collapsed into five classes. The fill carries the
-            semantics; the lettering is <code>text-900</code>, which flips with the mode — so there is
-            one rule per family and no <code>dark:</code> variant anywhere. Worst measured pair across
+            semantics; the lettering is <Code>text-900</Code>, which flips with the mode — so there is
+            one rule per family and no <Code>dark:</Code> variant anywhere. Worst measured pair across
             all 18 theme-modes and four surfaces is <strong>9.53:1</strong>; it used to be 1.05:1.
           </p>
           <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated p-4">
@@ -1145,7 +1287,7 @@ export default function ComponentShowcasePage() {
               <p className="text-sm text-[rgb(var(--color-text-700))]">
                 This is a dialog / modal. It overlays the page content and requires user interaction before returning.
               </p>
-              <div className="mt-4 space-y-3">
+              <div className="mt-field space-y-field">
                 <div>
                   <Label htmlFor="dialog-input">Name</Label>
                   <Input id="dialog-input" placeholder="Enter a name" />
@@ -1228,7 +1370,7 @@ export default function ComponentShowcasePage() {
               title="No tickets found"
               description="There are no tickets matching your current filters. Try adjusting your search criteria."
               icon={<Inbox className="h-6 w-6" />}
-              action={<Button id="empty-action" size="sm"><Plus className="h-4 w-4 mr-1" /> Create Ticket</Button>}
+              action={<CreateButton id="empty-action" size="sm" label="New ticket" />}
             />
           </Card>
         </Section>
@@ -1319,71 +1461,17 @@ export default function ComponentShowcasePage() {
         </Section>
 
         {/* ═══════════════════════════════════════════════════════════════════ */}
-        {/* COMBINED FORM EXAMPLE */}
+        {/* FORM */}
         {/* ═══════════════════════════════════════════════════════════════════ */}
-        <Section title="Combined Form Example">
-          <Card className="max-w-2xl">
-            <CardHeader>
-              <CardTitle>Create New Ticket</CardTitle>
-              <CardDescription>Fill in the details below to create a new support ticket.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="form-title" required>Title</Label>
-                  <Input id="form-title" placeholder="Ticket title" />
-                </div>
-                <div>
-                  <Label htmlFor="form-category">Category</Label>
-                  <CustomSelect
-                    options={[
-                      { value: 'bug', label: 'Bug Report' },
-                      { value: 'feature', label: 'Feature Request' },
-                      { value: 'support', label: 'Support' },
-                    ]}
-                    value=""
-                    onValueChange={() => {}}
-                    placeholder="Select category..."
-                  />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="form-desc">Description</Label>
-                <TextArea id="form-desc" placeholder="Describe the issue in detail..." />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label>Priority</Label>
-                  <RadioGroup
-                    options={[
-                      { value: 'low', label: 'Low' },
-                      { value: 'medium', label: 'Medium' },
-                      { value: 'high', label: 'High' },
-                    ]}
-                    value="medium"
-                    onChange={() => {}}
-                    name="form-priority"
-                    orientation="horizontal"
-                  />
-                </div>
-                <div className="flex items-end">
-                  <Checkbox id="form-urgent" label="Mark as urgent" checked={false} onChange={() => {}} />
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="form-notify"
-                  checked={true}
-                  onCheckedChange={() => {}}
-                  label="Send email notification"
-                />
-              </div>
-            </CardContent>
-            <CardFooter className="flex justify-end gap-2">
-              <Button id="form-cancel" variant="outline">Cancel</Button>
-              <Button id="form-submit">Create Ticket</Button>
-            </CardFooter>
-          </Card>
+        <Section title="Form with sections">
+          <FormSample />
+        </Section>
+
+        {/* ═══════════════════════════════════════════════════════════════════ */}
+        {/* DATE AND TIME FIELDS */}
+        {/* ═══════════════════════════════════════════════════════════════════ */}
+        <Section title="Date and time fields">
+          <DateTimeSample />
         </Section>
 
         {/* ═══════════════════════════════════════════════════════════════════ */}
@@ -1415,9 +1503,9 @@ export default function ComponentShowcasePage() {
         {/* ═══════════════════════════════════════════════════════════════════ */}
         <Section title="DataTable">
           <p className="text-sm text-[rgb(var(--color-text-500))] -mt-2">
-            The real <code>DataTable</code>, not swatches — so its card surface, header rule, row
+            The real <Code>DataTable</Code>, not swatches — so its card surface, header rule, row
             dividers, hover and selected states are inspected exactly as they ship. Row tints come
-            from <code>--color-table-*</code>; the container carries <code>.card-elevated</code>.
+            from <Code>--color-table-*</Code>; the container carries <Code>.card-elevated</Code>.
           </p>
           <DataTable
             id="uikit-datatable"
@@ -1426,6 +1514,11 @@ export default function ComponentShowcasePage() {
             pagination={false}
             rowClassName={(r) => (r.state === 'selected' ? 'bg-[rgb(var(--color-table-selected))]' : '')}
           />
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
+            One column of each <Code>kind</Code>. Each is as wide as its content, inside the limits of its
+            kind; text takes the spare room and narrows first, and the table ends where its columns end.
+          </p>
+          <DataTable id="uikit-column-kinds" data={kindRows} columns={kindColumns} pagination={false} />
         </Section>
 
         {/* Everything below exists so the theming work can be inspected in one
@@ -1435,7 +1528,7 @@ export default function ComponentShowcasePage() {
 
         <Section title="Card Elevation">
           <p className="text-sm text-[rgb(var(--color-text-500))] -mt-2">
-            <code>.card-elevated</code> replaces Tailwind&apos;s <code>shadow-*</code> on card surfaces.
+            <Code>.card-elevated</Code> replaces Tailwind&apos;s <Code>shadow-*</Code> on card surfaces.
             Dark carries roughly 8&times; the alpha of light for the same apparent lift — a 5% shadow
             over a near-black page has nothing left to darken.
           </p>
@@ -1493,7 +1586,7 @@ export default function ComponentShowcasePage() {
             The ramp is monotonic in every pair <em>except</em> high contrast, which repurposes
             200/300 as maximum-contrast hairlines &mdash; near-black on white, near-white on black.
             Switch the pair above to see rungs 200/300 invert while 400 drops back to a mid grey.
-            That is intentional for <code>border-*</code>; it means those two rungs are never a fill.
+            That is intentional for <Code>border-*</Code>; it means those two rungs are never a fill.
           </p>
           <div className="flex flex-wrap gap-1">
             {['50', '100', '200', '300', '400', '500', '600', '700', '800', '900'].map((n) => (
@@ -1525,7 +1618,7 @@ export default function ComponentShowcasePage() {
 
         <Section title="Editor Paper">
           <p className="text-sm text-[rgb(var(--color-text-500))] -mt-2">
-            <code>.editor-paper</code> — a shallow well pressed into the card. The tint comes from the
+            <Code>.editor-paper</Code> — a shallow well pressed into the card. The tint comes from the
             running pair&apos;s own primary/secondary, so every theme tints itself.
           </p>
           <Card className="p-4">
@@ -1551,7 +1644,7 @@ export default function ComponentShowcasePage() {
               </div>
             ))}
             {['?', 'g g', '@'].map((k) => (
-              <div key={k} className="h-6 px-2 rounded grid place-items-center text-[11px] font-semibold font-mono"
+              <div key={k} className="h-6 px-2 rounded grid place-items-center text-[11px] font-semibold font-code"
                    style={{ background: 'var(--keycap-flat)', color: 'rgb(var(--color-text-800))',
                             border: '1px solid var(--keycap-edge)' }}>
                 {k}
@@ -1589,8 +1682,8 @@ export default function ComponentShowcasePage() {
 
         <Section title="Skeleton Family">
           <p className="text-sm text-[rgb(var(--color-text-500))] -mt-2">
-            <code>.skeleton-fill</code> and <code>.skeleton-fill-strong</code>. Hand-rolled
-            {' '}<code>bg-gray-200</code> placeholders landed 8.4 luma off the card in dark against the
+            <Code>.skeleton-fill</Code> and <Code>.skeleton-fill-strong</Code>. Hand-rolled
+            {' '}<Code>bg-gray-200</Code> placeholders landed 8.4 luma off the card in dark against the
             token&apos;s 24.9 — technically present, effectively invisible.
           </p>
           <Skeleton className="h-10 w-full" />

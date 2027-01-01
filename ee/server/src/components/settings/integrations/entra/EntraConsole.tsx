@@ -712,21 +712,12 @@ export function EntraConsole({
           ? 'success'
           : 'default';
 
-  /**
-   * One row per client in the last run, worst first.
-   *
-   * Counts take pixel widths: they hold one or two digits at any viewport, and
-   * an explicit pixel width is also the one thing that bypasses DataTable's
-   * natural-width floor — with percentages the header labels alone were wide
-   * enough to push three columns into the "3 columns hidden" state in the right
-   * column of a setting group. The client name takes whatever is left, which is
-   * the column that actually benefits from more room.
-   */
+  /** One row per client in the last run, worst first. */
   const lastRunColumns: ColumnDefinition<EntraSyncRunTenantResult>[] = [
     {
       title: t('integrations.entra.console.lastRun.columns.client'),
       dataIndex: 'managedTenantId',
-      minWidth: '180px',
+      kind: 'name',
       render: (_value, result) => (
         <div className="min-w-0">
           <span className="font-medium">{resultClientName(result)}</span>
@@ -749,7 +740,8 @@ export function EntraConsole({
     {
       title: t('integrations.entra.console.lastRun.columns.result'),
       dataIndex: 'status',
-      width: '112px',
+      keep: 1,
+      kind: 'status',
       render: (_value, result) => {
         const outcome = entraRunResultOutcome(result);
         return (
@@ -770,28 +762,32 @@ export function EntraConsole({
     {
       title: t('integrations.entra.console.lastRun.columns.linked'),
       dataIndex: 'linked',
-      width: '72px',
+      keep: 2,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
     {
       title: t('integrations.entra.console.lastRun.columns.created'),
       dataIndex: 'created',
-      width: '78px',
+      keep: 3,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
     {
       title: t('integrations.entra.console.lastRun.columns.updated'),
       dataIndex: 'updated',
-      width: '84px',
+      keep: 4,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
     {
       title: t('integrations.entra.console.lastRun.columns.inactivated'),
       dataIndex: 'inactivated',
-      width: '110px',
+      keep: 5,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -1554,7 +1550,7 @@ export function EntraConsole({
         isConfirming={disconnectBusy}
         title={t('integrations.entra.settings.disconnectConfirm.title')}
         message={
-          <div className="space-y-2 text-sm text-muted-foreground">
+          <div className="space-y-text text-sm text-muted-foreground">
             <p>{t('integrations.entra.settings.disconnectConfirm.stops')}</p>
             <p>{t('integrations.entra.settings.disconnectConfirm.keeps')}</p>
             <p>{t('integrations.entra.settings.disconnectConfirm.reconnect')}</p>

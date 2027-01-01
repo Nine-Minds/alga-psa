@@ -205,7 +205,7 @@ export function SlaPauseSettings() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('sla.pauseSettings.loading', { defaultValue: 'Loading SLA pause settings...' })}
@@ -217,12 +217,12 @@ export function SlaPauseSettings() {
 
   if (error) {
     return (
-      <div className="p-4 rounded-md bg-red-50 border border-red-200">
+      <div className="p-tile rounded-md bg-red-50 border border-red-200">
         <p className="text-red-700">{error}</p>
         <Button
           id="retry-load-sla-settings"
           variant="outline"
-          className="mt-2"
+          className="mt-head"
           onClick={() => window.location.reload()}
         >
           {t('sla.pauseSettings.retry', { defaultValue: 'Retry' })}
@@ -276,7 +276,7 @@ export function SlaPauseSettings() {
           <>
             <div className="divide-y divide-border">
               {statusPauseStates.map((state) => (
-                <div key={state.statusId} className="flex items-center gap-3 py-line first:pt-0">
+                <div key={state.statusId} className="flex items-center gap-toolbar py-line first:pt-0">
                   <Checkbox
                     id={`status-pause-${state.statusId}`}
                     checked={state.pausesSla}

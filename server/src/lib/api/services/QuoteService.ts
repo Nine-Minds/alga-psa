@@ -89,6 +89,7 @@ function throwQuoteApiError(error: unknown): never {
     message === 'Quote templates do not participate in status transitions' ||
     message.startsWith('Invalid quote status transition from ') ||
     message === 'Quote templates cannot be revised' ||
+    message === 'Quote content can only be edited in draft status' ||
     message === 'Only sent or rejected quotes can be revised' ||
     message.startsWith('Quote templates cannot be converted') ||
     message.startsWith('Only accepted quotes can be converted') ||

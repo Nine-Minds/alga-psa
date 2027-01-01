@@ -144,6 +144,18 @@ export async function reconcileScheduledCommentPublications(rearmFutureSchedules
   } catch {
     console.error('Conversation workflow event recovery failed', { tenantId });
   }
+  try {
+    const { reconcileConversationNotifications } = await import('../../notifications/conversationNotificationDelivery');
+    await reconcileConversationNotifications(root, tenantId);
+  } catch {
+    console.error('Conversation notification recovery failed', { tenantId });
+  }
+  try {
+    const { recoverEmailConversationSends } = await import('@enterprise/lib/conversations/recoverEmailConversationSends');
+    await recoverEmailConversationSends(root, tenantId);
+  } catch {
+    console.error('Email conversation send recovery failed', { tenantId });
+  }
   const scope = (query: any) => { if (tenantId) query.where('tenant', tenantId); };
   const rows = await root('comments').modify(scope).where({ publish_state: 'scheduled' }).whereNull('deleted_at')
     .select('tenant', 'comment_id', 'ticket_id', 'scheduled_publish_at', 'schedule_job_id');

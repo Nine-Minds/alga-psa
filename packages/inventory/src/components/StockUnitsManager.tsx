@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
@@ -20,7 +20,6 @@ import {
   ListPage,
   ListPageActions,
   ListPageHeading,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { PackageSearch } from 'lucide-react';
@@ -40,8 +39,10 @@ import {
   searchUnitsByMac,
   searchUnitsBySerial,
 } from '../actions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
-type SearchMode = 'serial' | 'mac';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isReturnedActionError = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
 
@@ -152,11 +153,6 @@ export function StockUnitsManager({
     [money],
   );
 
-  const SEARCH_MODE_OPTIONS = [
-    { value: 'serial', label: t('stockUnits.searchMode.serial', 'Serial number') },
-    { value: 'mac', label: t('stockUnits.searchMode.mac', 'MAC address') },
-  ];
-
   // Localized display label per raw unit status (statusVariant still keys off the raw value).
   // Unknown values fall back to the humanized raw string so behavior never regresses.
   const UNIT_STATUS_LABELS: Record<string, string> = {
@@ -174,16 +170,7 @@ export function StockUnitsManager({
     return UNIT_STATUS_LABELS[v] ?? v.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
   };
 
-  const STATUS_FILTER_OPTIONS = [
-    { value: '', label: t('stockUnits.filter.allStatuses', 'All statuses') },
-    ...Object.entries(UNIT_STATUS_LABELS).map(([value, label]) => ({ value, label })),
-  ];
-
   const [units, setUnits] = useState<IStockUnit[]>(initialUnits || []);
-  const [searchMode, setSearchMode] = useState<SearchMode>('serial');
-  const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('');
-  const [clientFilter, setClientFilter] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [locations, setLocations] = useState<IStockLocation[] | null>(null);
   const [historyDetail, setHistoryDetail] = useState<UnitDetail | null>(null);
@@ -205,6 +192,54 @@ export function StockUnitsManager({
   const [restockSaving, setRestockSaving] = useState(false);
   const [products, setProducts] = useState<InventoryProduct[]>([]);
 
+  // Client options built from the clients actually present in the loaded units,
+  // so the filter only offers clients that have gear.
+  const clientNames = useMemo(
+    () => Array.from(new Set(units.map((u) => u.client_name).filter((n): n is string => !!n))).sort((a, b) => a.localeCompare(b)),
+    [units],
+  );
+
+  const list = useListController({
+    id: 'stock-units',
+    search: { placeholder: t('stockUnits.searchPlaceholder.serial', 'e.g. SSD990-0007') },
+    filters: [
+      selectFilter({
+        key: 'searchBy',
+        name: t('stockUnits.searchBy', 'Search by'),
+        defaultValue: 'serial',
+        options: [
+          { value: 'serial', label: t('stockUnits.searchMode.serial', 'Serial number') },
+          { value: 'mac', label: t('stockUnits.searchMode.mac', 'MAC address') },
+        ],
+      }),
+      selectFilter({
+        key: 'status',
+        name: t('stockUnits.filter.status', 'Status'),
+        all: '',
+        options: [
+          { value: '', label: t('stockUnits.filter.allStatuses', 'All statuses') },
+          ...Object.entries(UNIT_STATUS_LABELS).map(([value, label]) => ({ value, label })),
+        ],
+      }),
+      selectFilter({
+        key: 'client',
+        name: t('stockUnits.filter.client', 'Client'),
+        all: '',
+        // A search narrows the units, and with them the clients; the chosen one stays.
+        optionsLoadLater: true,
+        options: [
+          { value: '', label: t('stockUnits.filter.allClients', 'All clients') },
+          ...clientNames.map((name) => ({ value: name, label: name })),
+        ],
+      }),
+    ],
+  });
+  const { searchBy: searchMode, status: statusFilter, client: clientFilter } = list.query.values;
+  const term = list.query.search.trim();
+  const toolbar = searchMode === 'mac' && list.search
+    ? { ...list, search: { ...list.search, placeholder: t('stockUnits.searchPlaceholder.mac', 'e.g. AA:BB:CC:00:00:01') } }
+    : list;
+
   // Status/client filters apply client-side over the loaded set (the reader
   // loads all units for the tenant, so this narrows without another round-trip).
   const visibleUnits = useMemo(
@@ -216,28 +251,22 @@ export function StockUnitsManager({
       ),
     [units, statusFilter, clientFilter],
   );
-  const isFiltered = query.trim() !== '' || statusFilter !== '' || clientFilter !== '';
-
-  // Client options built from the clients actually present in the loaded units,
-  // so the filter only offers clients that have gear.
-  const CLIENT_FILTER_OPTIONS = useMemo(() => {
-    const names = Array.from(
-      new Set(units.map((u) => u.client_name).filter((n): n is string => !!n)),
-    ).sort((a, b) => a.localeCompare(b));
-    return [
-      { value: '', label: t('stockUnits.filter.allClients', 'All clients') },
-      ...names.map((n) => ({ value: n, label: n })),
-    ];
-  }, [units, t]);
   const totalValueCents = useMemo(
     () => visibleUnits.reduce((sum, u) => sum + (Number(u.unit_cost) || 0), 0),
     [visibleUnits],
   );
 
+  const lastRequest = useRef(0);
   const reload = useCallback(async () => {
+    const request = ++lastRequest.current;
     setLoading(true);
     try {
-      const result = await listStockUnits({});
+      const result = !term
+        ? await listStockUnits({})
+        : searchMode === 'serial'
+          ? await searchUnitsBySerial(term)
+          : await searchUnitsByMac(term);
+      if (request !== lastRequest.current) return;
       if (isReturnedActionError(result)) {
         setUnits([]);
         toast.error(getErrorMessage(result));
@@ -245,50 +274,24 @@ export function StockUnitsManager({
       }
       setUnits(result);
     } catch (e: any) {
+      if (request !== lastRequest.current) return;
       console.error(e);
-      toast.error(e?.message || t('stockUnits.loadFailed', "Couldn't load stock units. Try Refresh."));
+      toast.error(e?.message || (term
+        ? t('stockUnits.searchFailed', "Couldn't run that search. Check the serial or MAC address and try again.")
+        : t('stockUnits.loadFailed', "Couldn't load stock units. Try Refresh.")));
     } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setLoading(false);
     }
-  }, [t]);
+  }, [searchMode, t, term]);
 
-  const runSearch = useCallback(async () => {
-    const term = query.trim();
-    if (!term) {
-      await reload();
-      return;
-    }
-    setLoading(true);
-    try {
-      const results =
-        searchMode === 'serial'
-          ? await searchUnitsBySerial(term)
-          : await searchUnitsByMac(term);
-      if (isReturnedActionError(results)) {
-        setUnits([]);
-        toast.error(getErrorMessage(results));
-        return;
-      }
-      setUnits(results);
-    } catch (e: any) {
-      console.error(e);
-      toast.error(e?.message || t('stockUnits.searchFailed', "Couldn't run that search. Check the serial or MAC address and try again."));
-    } finally {
-      setLoading(false);
-    }
-  }, [query, searchMode, reload, t]);
-
-  const clearSearch = useCallback(async () => {
-    setQuery('');
-    await reload();
-  }, [reload]);
-
-  const clearFilters = useCallback(async () => {
-    setStatusFilter('');
-    setClientFilter('');
-    setQuery('');
-    await reload();
-  }, [reload]);
+  // The page came with every unit; from then on each search asks the server.
+  const loadedSearch = useRef('');
+  useEffect(() => {
+    const wanted = term && `${searchMode}:${term}`;
+    if (loadedSearch.current === wanted) return;
+    loadedSearch.current = wanted;
+    void reload();
+  }, [reload, searchMode, term]);
 
   // The unit dialog is driven by `?unitId=` so a scanned label (and the row "History" action)
   // land on the same, linkable view. Opening/closing only rewrites that one param.
@@ -556,26 +559,33 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.serialNumber', 'Serial number'),
       dataIndex: 'serial_number',
+      kind: 'identifier',
       render: (value: string | null | undefined) =>
-        value ? <span className="font-mono">{value}</span> : emptyCell,
+        value ? <span className="font-identifier">{value}</span> : emptyCell,
     },
     {
       title: t('stockUnits.columns.product', 'Product'),
       dataIndex: 'product_name',
+      kind: 'text',
+      keep: 1,
       render: (_value: unknown, record: IStockUnit) =>
         record.product_name ? <span>{record.product_name}</span> : emptyCell,
     },
     {
       title: t('stockUnits.columns.macAddress', 'MAC address'),
       dataIndex: 'mac_address',
+      kind: 'identifier',
+      keep: 7,
       render: (value: string | null | undefined) => {
         const mac = fmtMac(value);
-        return mac ? <span className="font-mono">{mac}</span> : emptyCell;
+        return mac ? <span className="font-identifier">{mac}</span> : emptyCell;
       },
     },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (v: any, record: IStockUnit) => (
         <div className="flex flex-col items-start gap-0.5">
           <Badge variant={statusVariant(v)} size="sm">
@@ -594,12 +604,16 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.location', 'Location'),
       dataIndex: 'location_id',
+      kind: 'text',
+      keep: 3,
       render: (_value: unknown, record: IStockUnit) =>
         record.location_name ? <span>{record.location_name}</span> : emptyCell,
     },
     {
       title: t('stockUnits.columns.client', 'Client'),
       dataIndex: 'client_id',
+      kind: 'person',
+      keep: 4,
       render: (_value: unknown, record: IStockUnit) => (
         <ClientNameCell clientId={record.client_id} clientName={record.client_name} />
       ),
@@ -607,6 +621,8 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.warrantyExpires', 'Warranty expires'),
       dataIndex: 'warranty_expires_at',
+      kind: 'date',
+      keep: 5,
       render: (value: string | Date | null | undefined) => {
         const d = fmtDate(value);
         return d ? <span>{d}</span> : emptyCell;
@@ -615,17 +631,22 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.unitCost', 'Unit cost'),
       dataIndex: 'unit_cost',
+      kind: 'number',
+      keep: 6,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (value: number | string | null | undefined, record: IStockUnit) => {
         const c = fmtCost(value, record.cost_currency);
-        return c ? <span className="font-mono">{c}</span> : emptyCell;
+        return c ? <span className="font-identifier">{c}</span> : emptyCell;
       },
     },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
-      width: '300px',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '500px',
       headerClassName: 'text-right',
       sortable: false,
       render: (_value: unknown, rec: IStockUnit) => (
@@ -693,69 +714,28 @@ export function StockUnitsManager({
 
       <ListCard>
         <ListToolbarSurface>
-          <ListToolbarRow className="items-end">
-            <div>
-              <CustomSelect
-                id="stock-units-search-mode"
-                label={t('stockUnits.searchBy', 'Search by')}
-                options={SEARCH_MODE_OPTIONS}
-                value={searchMode}
-                onValueChange={(value) => setSearchMode(value as SearchMode)}
-              />
-            </div>
-            <div>
-              <CustomSelect
-                id="stock-units-status-filter"
-                label={t('stockUnits.filter.status', 'Status')}
-                options={STATUS_FILTER_OPTIONS}
-                value={statusFilter}
-                onValueChange={setStatusFilter}
-              />
-            </div>
-            <div>
-              <CustomSelect
-                id="stock-units-client-filter"
-                label={t('stockUnits.filter.client', 'Client')}
-                options={CLIENT_FILTER_OPTIONS}
-                value={clientFilter}
-                onValueChange={setClientFilter}
-              />
-            </div>
-            <div className="flex-1">
-              <SearchInput
-                id="stock-units-search-input"
-                className="w-full"
-                value={query}
-                loading={loading}
-                onChange={(e) => setQuery(e.target.value)}
-                onClear={clearSearch}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') runSearch();
-                }}
-                placeholder={searchMode === 'serial' ? t('stockUnits.searchPlaceholder.serial', 'e.g. SSD990-0007') : t('stockUnits.searchPlaceholder.mac', 'e.g. AA:BB:CC:00:00:01')}
-              />
-            </div>
-            <Button id="stock-units-search-button" onClick={runSearch} disabled={loading}>
-              {t('common.search', 'Search')}
-            </Button>
-            <Button id="stock-units-export-csv" variant="outline" onClick={exportCsv} disabled={visibleUnits.length === 0}>
-              {t('stockUnits.exportCsv', 'Export CSV')}
-            </Button>
-          </ListToolbarRow>
+          <ListFilterToolbar
+            controller={toolbar}
+            end={
+              <Button id="stock-units-export-csv" variant="outline" onClick={exportCsv} disabled={visibleUnits.length === 0}>
+                {t('stockUnits.exportCsv', 'Export CSV')}
+              </Button>
+            }
+          />
         </ListToolbarSurface>
         <ListCardBody>
           {!loading && visibleUnits.length === 0 ? (
-            isFiltered ? (
+            list.isFiltered ? (
               <EmptyState
                 icon={<PackageSearch size={20} />}
                 title={
-                  query.trim()
-                    ? t('stockUnits.empty.noMatchTitle', 'No units match "{{term}}"', { term: query.trim() })
+                  term
+                    ? t('stockUnits.empty.noMatchTitle', 'No units match "{{term}}"', { term })
                     : t('stockUnits.empty.noFilterMatchTitle', 'No units match this filter')
                 }
                 description={t('stockUnits.empty.noMatchDescription', 'Clear the search and filters to see all units.')}
                 action={
-                  <Button id="stock-units-empty-clear" variant="link" onClick={clearFilters}>
+                  <Button id="stock-units-empty-clear" variant="link" onClick={list.reset}>
                     {t('stockUnits.empty.clearFilters', 'Clear filters')}
                   </Button>
                 }
@@ -768,7 +748,7 @@ export function StockUnitsManager({
               />
             )
           ) : (
-            <DataTable id="stock-units-table" data={visibleUnits} columns={columns} />
+            <DataTable id="stock-units-table" data={visibleUnits} columns={columns} {...list.paging} />
           )}
         </ListCardBody>
       </ListCard>
@@ -780,7 +760,7 @@ export function StockUnitsManager({
           title={t('stockUnits.restock.dialogTitle', 'Restock a returned unit')}
           id="stock-units-restock-dialog"
         >
-          <div className="space-y-4 p-1">
+          <div className="space-y-field">
             <CustomSelect
               id="restock-mode"
               label={t('stockUnits.restock.mode', 'What are you restocking?')}
@@ -843,13 +823,13 @@ export function StockUnitsManager({
                   options={(locations || []).map((loc) => ({ value: loc.location_id, label: loc.name }))}
                   onValueChange={(v) => setRestockLocationId(v)}
                 />
-                <Input
+                <NumericInput
                   id="restock-quantity"
                   label={t('stockUnits.restock.quantity', 'Quantity')}
-                  type="number"
+                  maxDecimals={0}
                   min={1}
-                  value={restockQuantity}
-                  onChange={(e) => setRestockQuantity(e.target.value)}
+                  value={textToNumber(restockQuantity)}
+                  onChange={(value) => setRestockQuantity(numberToText(value))}
                 />
               </>
             )}
@@ -864,7 +844,7 @@ export function StockUnitsManager({
 
             {/* A non-serialized fee needs a client to bill; the serialized path derives it from the unit. */}
             {restockMode === 'quantity' && restockFee.trim() !== '' && Number(restockFee) > 0 && (
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <label className="block text-sm font-medium">{t('stockUnits.restock.feeClient', 'Bill restocking fee to')}</label>
                 <ClientPicker
                   id="restock-client"
@@ -878,14 +858,14 @@ export function StockUnitsManager({
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <DialogFooter>
               <Button id="restock-cancel" variant="outline" onClick={() => setRestockOpen(false)}>
                 {t('common.cancel', 'Cancel')}
               </Button>
               <Button id="restock-save" onClick={submitRestock} disabled={restockSaving}>
                 {restockSaving ? t('stockUnits.restock.restocking', 'Restocking…') : t('stockUnits.restock.submit', 'Restock')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </Dialog>
       )}

@@ -89,7 +89,7 @@ describe('Set to Active activation wiring', () => {
 describe('ClientContractsTab column ids', () => {
   it('gives every client contract column a distinct dataIndex so Actions renders its menu', () => {
     const start = source.indexOf('const clientContractColumns');
-    const end = source.indexOf('const filteredClientContracts');
+    const end = source.indexOf('const contractsList');
     const block = source.slice(start, end);
     const dataIndexes = [...block.matchAll(/^ {6}dataIndex: '([^']+)'/gm)].map((match) => match[1]);
     expect(dataIndexes.length).toBeGreaterThan(5);

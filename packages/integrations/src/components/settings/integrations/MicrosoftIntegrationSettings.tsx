@@ -4,6 +4,7 @@ import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import {
@@ -18,7 +19,8 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { MAILBOX_SETUP_ENTRY_PATH } from '@alga-psa/types';
+import { CALENDAR_SETUP_ENTRY_PATH, MAILBOX_SETUP_ENTRY_PATH } from '@alga-psa/types';
+import { getMicrosoftPlatformAppServedConsumers } from '../../../lib/microsoftPlatformAppServed';
 import {
   archiveMicrosoftProfile,
   getMicrosoftIntegrationStatus,
@@ -49,7 +51,6 @@ import {
   CheckCircle2,
   ExternalLink,
   Pencil,
-  Plus,
   RefreshCw,
   ShieldCheck,
   Star,
@@ -123,6 +124,7 @@ function getTeamsApplicationIdUri(baseUrl?: string, clientId?: string): string |
 type GuidanceItem = {
   label: string;
   value: string;
+  isIdentifier?: boolean;
   /** Stable kebab-case suffix; when set the row gets a copy button (`microsoft-redirect-uri-<id>-copy`). */
   copyId?: string;
 };
@@ -161,7 +163,7 @@ function GuidanceBlock({
             </div>
             <div
               id={item.copyId ? `microsoft-redirect-uri-${item.copyId}-${profileId}` : undefined}
-              className="mt-1 break-all font-mono text-xs"
+              className={`mt-1 text-xs ${item.isIdentifier ? 'break-all font-identifier' : ''}`}
             >
               {item.value}
             </div>
@@ -276,12 +278,17 @@ function getGuidanceBlocks(
   const unavailable = t('integrations.microsoft.settings.guidance.unavailable', { defaultValue: 'Unavailable' });
   const notConfigured = t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' });
 
+  const identifier = (value: string | null | undefined, fallback = unavailable) => ({
+    value: value || fallback,
+    isIdentifier: Boolean(value),
+  });
+
   const blocks: Array<{ title: string; items: GuidanceItem[] }> = [
     {
       title: t('integrations.microsoft.settings.guidance.mspSsoTitle', { defaultValue: 'Staff sign-in' }),
       items: [
-        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), value: status?.redirectUris?.sso || unavailable, copyId: 'sso' },
-        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.sso || []).join(', ') || unavailable },
+        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), ...identifier(status?.redirectUris?.sso), copyId: 'sso' },
+        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.sso || []).join(', ')) },
       ],
     },
   ];
@@ -291,24 +298,24 @@ function getGuidanceBlocks(
       {
         title: t('integrations.microsoft.settings.guidance.emailTitle', { defaultValue: 'Email' }),
         items: [
-          { label: t('integrations.microsoft.settings.guidance.emailRedirect', { defaultValue: 'Inbound email redirect URI' }), value: status?.redirectUris?.email || unavailable, copyId: 'email' },
-          { label: t('integrations.microsoft.settings.guidance.emailSetupRedirect', { defaultValue: 'Email setup redirect URI' }), value: status?.redirectUris?.emailSetup || unavailable, copyId: 'email-setup' },
-          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.email || []).join(', ') || unavailable },
+          { label: t('integrations.microsoft.settings.guidance.emailRedirect', { defaultValue: 'Inbound email redirect URI' }), ...identifier(status?.redirectUris?.email), copyId: 'email' },
+          { label: t('integrations.microsoft.settings.guidance.emailSetupRedirect', { defaultValue: 'Email setup redirect URI' }), ...identifier(status?.redirectUris?.emailSetup), copyId: 'email-setup' },
+          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.email || []).join(', ')) },
         ],
       },
       {
         title: t('integrations.microsoft.settings.guidance.calendarTitle', { defaultValue: 'Calendar' }),
         items: [
-          { label: t('integrations.microsoft.settings.guidance.calendarRedirect', { defaultValue: 'Calendar sync redirect URI' }), value: status?.redirectUris?.calendar || unavailable, copyId: 'calendar' },
-          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.calendar || []).join(', ') || unavailable },
+          { label: t('integrations.microsoft.settings.guidance.calendarRedirect', { defaultValue: 'Calendar sync redirect URI' }), ...identifier(status?.redirectUris?.calendar), copyId: 'calendar' },
+          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.calendar || []).join(', ')) },
         ],
       }
     );
     blocks.push({
       title: t('integrations.microsoft.settings.guidance.entraTitle', { defaultValue: 'Entra Direct' }),
       items: [
-        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), value: status?.redirectUris?.entra || unavailable, copyId: 'entra' },
-        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.entra || []).join(', ') || unavailable },
+        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), ...identifier(status?.redirectUris?.entra), copyId: 'entra' },
+        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.entra || []).join(', ')) },
         { label: t('integrations.microsoft.settings.guidance.entraConsent', { defaultValue: 'Requirement' }), value: t('integrations.microsoft.settings.guidance.entraConsentValue', { defaultValue: 'Register this app as multitenant and grant admin consent in your partner Microsoft tenant.' }) },
       ],
     });
@@ -318,15 +325,15 @@ function getGuidanceBlocks(
     blocks.push({
       title: t('integrations.microsoft.settings.guidance.teamsTitle', { defaultValue: 'Teams' }),
       items: [
-        { label: t('integrations.microsoft.settings.guidance.teamsTabRedirect', { defaultValue: 'Personal tab redirect URI' }), value: status?.redirectUris?.teamsTab || unavailable, copyId: 'teams-tab' },
-        { label: t('integrations.microsoft.settings.guidance.teamsBotRedirect', { defaultValue: 'Personal bot redirect URI' }), value: status?.redirectUris?.teamsBot || unavailable, copyId: 'teams-bot' },
+        { label: t('integrations.microsoft.settings.guidance.teamsTabRedirect', { defaultValue: 'Personal tab redirect URI' }), ...identifier(status?.redirectUris?.teamsTab), copyId: 'teams-tab' },
+        { label: t('integrations.microsoft.settings.guidance.teamsBotRedirect', { defaultValue: 'Personal bot redirect URI' }), ...identifier(status?.redirectUris?.teamsBot), copyId: 'teams-bot' },
         {
           label: t('integrations.microsoft.settings.guidance.teamsMessageRedirect', { defaultValue: 'Message extension redirect URI' }),
-          value: status?.redirectUris?.teamsMessageExtension || unavailable,
+          ...identifier(status?.redirectUris?.teamsMessageExtension),
           copyId: 'teams-message-extension',
         },
-        { label: t('integrations.microsoft.settings.guidance.teamsScopes', { defaultValue: 'Teams scopes' }), value: (status?.scopes?.teams || []).join(', ') || unavailable },
-        { label: t('integrations.microsoft.settings.guidance.applicationIdUri', { defaultValue: 'Application ID URI' }), value: teamsApplicationIdUri || t('integrations.microsoft.settings.guidance.requiresBaseUrl', { defaultValue: 'Requires base URL and client ID' }) },
+        { label: t('integrations.microsoft.settings.guidance.teamsScopes', { defaultValue: 'Teams scopes' }), ...identifier((status?.scopes?.teams || []).join(', ')) },
+        { label: t('integrations.microsoft.settings.guidance.applicationIdUri', { defaultValue: 'Application ID URI' }), ...identifier(teamsApplicationIdUri, t('integrations.microsoft.settings.guidance.requiresBaseUrl', { defaultValue: 'Requires base URL and client ID' })) },
       ],
     });
   }
@@ -334,8 +341,8 @@ function getGuidanceBlocks(
   blocks.push({
     title: t('integrations.microsoft.settings.guidance.currentProfileTitle', { defaultValue: 'Saved app values' }),
     items: [
-      { label: t('integrations.microsoft.settings.guidance.clientId', { defaultValue: 'Client ID' }), value: profile.clientId || notConfigured },
-      { label: t('integrations.microsoft.settings.guidance.tenantId', { defaultValue: 'Microsoft tenant ID' }), value: profile.tenantId },
+      { label: t('integrations.microsoft.settings.guidance.clientId', { defaultValue: 'Client ID' }), ...identifier(profile.clientId, notConfigured) },
+      { label: t('integrations.microsoft.settings.guidance.tenantId', { defaultValue: 'Microsoft tenant ID' }), ...identifier(profile.tenantId) },
     ],
   });
 
@@ -381,6 +388,7 @@ export function MicrosoftIntegrationSettings({
   const hasProfiles = profiles.length > 0;
   const activeProfiles = profiles.filter((profile) => !profile.isArchived);
   const emailSetup = status?.success ? status.emailSetup : undefined;
+  const platformServesCalendar = getMicrosoftPlatformAppServedConsumers().includes('calendar');
   const profileById = React.useMemo(
     () => new Map(profiles.map((profile) => [profile.profileId, profile])),
     [profiles]
@@ -389,6 +397,16 @@ export function MicrosoftIntegrationSettings({
     () => new Map(bindings.map((binding) => [binding.consumerType, binding])),
     [bindings]
   );
+  // The supplied app serves Calendar for this tenant only when the edition serves it AND Calendar is
+  // not bound to a tenant-owned profile. emailSetup.profileId is the supplied-app profile whenever
+  // emailSetup.source === 'platform' (server-derived; no client-id comparison in the browser). An
+  // unbound Calendar counts as supplied: reconcile / consent-time binding attach it (PRD "Existing
+  // platform profiles are reconciled").
+  const calendarBindingProfileId = bindingByConsumer.get('calendar')?.profileId ?? null;
+  const suppliedAppServesCalendar =
+    platformServesCalendar &&
+    emailSetup?.source === 'platform' &&
+    (!calendarBindingProfileId || calendarBindingProfileId === emailSetup.profileId);
   const teamsAvailability = resolveTeamsAvailability({
     isEnterpriseEdition,
     requireTenantContext: false,
@@ -412,14 +430,13 @@ export function MicrosoftIntegrationSettings({
     setLoading(true);
     setError(null);
 
-    const [statusResult, bindingsResult] = await Promise.all([
-      // PURE READ. Loading this page must never write to
-      // microsoft_email_provider_config (the Teams settings page shares this
-      // status action to build its profile picker). The conservative same-client
-      // issuer backfill runs only from the deliberate save/reconnect handler.
-      getMicrosoftIntegrationStatus(),
-      listMicrosoftConsumerBindings(),
-    ]);
+    // Never writes to microsoft_email_provider_config (the Teams settings page
+    // shares this status action to build its profile picker); the same-client
+    // issuer backfill runs only from the deliberate save/reconnect handler. The
+    // status read reconciles a consented supplied-app profile (adds Calendar),
+    // so the bindings are read AFTER it, not in parallel, to see that result.
+    const statusResult = await getMicrosoftIntegrationStatus();
+    const bindingsResult = await listMicrosoftConsumerBindings();
 
     setStatus(statusResult);
     onStatusChange?.(statusResult);
@@ -770,15 +787,15 @@ export function MicrosoftIntegrationSettings({
                 </div>
                 <SettingsFacts>
                   <SettingsFact label={t('integrations.microsoft.settings.profileCard.tenantIdLabel', { defaultValue: 'Microsoft tenant ID' })}>
-                    <span className="font-mono text-xs">{profile.tenantId}</span>
+                    <span className="font-identifier text-xs">{profile.tenantId}</span>
                   </SettingsFact>
                   <SettingsFact label={t('integrations.microsoft.settings.profileCard.clientId', { defaultValue: 'Client ID' })}>
-                    <span className="break-all font-mono text-xs">
+                    <span className={`break-all text-xs ${profile.clientId ? 'font-identifier' : ''}`}>
                       {profile.clientId || t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' })}
                     </span>
                   </SettingsFact>
                   <SettingsFact label={t('integrations.microsoft.settings.profileCard.storedSecret', { defaultValue: 'Stored secret' })}>
-                    <span className="break-all font-mono text-xs">
+                    <span className={`break-all text-xs ${profile.clientSecretMasked ? 'font-identifier' : ''}`}>
                       {profile.clientSecretMasked || t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' })}
                     </span>
                   </SettingsFact>
@@ -813,7 +830,7 @@ export function MicrosoftIntegrationSettings({
                   </SettingsFact>
                   {showTeamsUi && (
                     <SettingsFact label={t('integrations.microsoft.settings.profileCard.teamsAppIdUri', { defaultValue: 'Teams application ID URI' })}>
-                      <span className="break-all font-mono text-xs">
+                      <span className={`break-all text-xs ${getTeamsApplicationIdUri(status?.baseUrl, profile.clientId) ? 'font-identifier' : ''}`}>
                         {getTeamsApplicationIdUri(status?.baseUrl, profile.clientId) ||
                           t('integrations.microsoft.settings.guidance.requiresBaseUrl', { defaultValue: 'Requires base URL and client ID' })}
                       </span>
@@ -908,10 +925,13 @@ export function MicrosoftIntegrationSettings({
         </div>
       )}
       <SettingsRow>
-        <Button id="microsoft-settings-add-profile" type="button" onClick={openCreateDialog} disabled={loading}>
-          <Plus className="mr-2 h-4 w-4" />
-          {t('integrations.microsoft.settings.actions.newProfile', { defaultValue: 'New app registration' })}
-        </Button>
+        <CreateButton
+          id="microsoft-settings-add-profile"
+          type="button"
+          onClick={openCreateDialog}
+          disabled={loading}
+          label={t('integrations.microsoft.settings.actions.newProfile', { defaultValue: 'New app registration' })}
+        />
         <Button
           id="microsoft-entra-console-link"
           type="button"
@@ -1041,7 +1061,56 @@ export function MicrosoftIntegrationSettings({
           </Alert>
         )}
 
-        {emailSetup?.state === 'ready' && (
+        {emailSetup?.state === 'ready' && emailSetup.source === 'platform' && (
+          <Alert variant="success" id="microsoft-email-setup-ready">
+            <AlertDescription>
+              <div className="font-medium">
+                {t('integrations.microsoft.settings.platform.suppliedTitle', { defaultValue: 'Microsoft is ready to connect' })}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                {suppliedAppServesCalendar
+                  ? t('integrations.microsoft.settings.platform.suppliedReadyDescriptionCalendar', { defaultValue: 'The Microsoft app supplied by AlgaPSA is approved. You can connect Outlook mailboxes and calendars with it.' })
+                  : t('integrations.microsoft.settings.platform.readyDescription', { defaultValue: 'The Microsoft app is approved and ready for mailbox sign-in.' })}
+              </div>
+              <div className="mt-block flex flex-wrap gap-toolbar">
+                <Button
+                  id="microsoft-platform-connect-email"
+                  type="button"
+                  onClick={() => router.push(MAILBOX_SETUP_ENTRY_PATH)}
+                >
+                  {t('integrations.microsoft.settings.platform.connectAction', { defaultValue: 'Connect a mailbox →' })}
+                </Button>
+                {suppliedAppServesCalendar && (
+                  <Button
+                    id="microsoft-platform-connect-calendar"
+                    type="button"
+                    onClick={() => router.push(CALENDAR_SETUP_ENTRY_PATH)}
+                  >
+                    {t('integrations.microsoft.settings.platform.connectCalendarAction', { defaultValue: 'Connect a calendar →' })}
+                  </Button>
+                )}
+                {suppliedAppServesCalendar && (
+                  <Button
+                    id="microsoft-platform-approve-calendar"
+                    type="button"
+                    variant="outline"
+                    onClick={() => void approvePendingEmailSetup()}
+                  >
+                    <ExternalLink className="mr-toolbar h-4 w-4" />
+                    {t('integrations.microsoft.settings.platform.approveCalendarAction', { defaultValue: 'Approve calendar access' })}
+                  </Button>
+                )}
+              </div>
+              {suppliedAppServesCalendar && (
+                <div className="mt-help text-xs text-muted-foreground">
+                  {t('integrations.microsoft.settings.platform.approveCalendarHint', { defaultValue: 'Use "Approve calendar access" if your Microsoft administrator approved this app before calendar was included.' })}
+                </div>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {emailSetup?.state === 'ready' && emailSetup.source !== 'platform' && (
           <Alert variant="success" id="microsoft-email-setup-ready">
             <AlertDescription>
               <div className="font-medium">

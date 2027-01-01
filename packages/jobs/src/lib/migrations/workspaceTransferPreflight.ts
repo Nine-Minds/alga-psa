@@ -4,13 +4,13 @@ import { migrationTargetPolicies } from './types';
 import { stat } from 'node:fs/promises';
 import type { Knex } from 'knex';
 import { registeredManagedRoleIdentities, tenantDb } from '@alga-psa/db';
-import { AMP_COMPATIBILITY, columnsRequiringAmp210, columnsRequiringAmp211, columnsRequiringAmp212, columnsRequiringAmp213, columnsRequiringAmp28, columnsRequiringAmp29, tablesRequiringAmp210, tablesRequiringAmp211, tablesRequiringAmp212, tablesRequiringAmp213, tablesRequiringAmp28, tablesRequiringAmp29, AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_OPTIONAL_DOMAIN_TABLES, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
+import { AMP_COMPATIBILITY, columnsRequiringAmp210, columnsRequiringAmp211, columnsRequiringAmp212, columnsRequiringAmp213, columnsRequiringAmp215, columnsRequiringAmp216, columnsRequiringAmp217, columnsRequiringAmp28, columnsRequiringAmp29, tablesRequiringAmp210, tablesRequiringAmp211, tablesRequiringAmp212, tablesRequiringAmp213, tablesRequiringAmp28, tablesRequiringAmp29, AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_OPTIONAL_DOMAIN_TABLES, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
 import { AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { isParentScoped } from './ownRows';
 import { pricingRows, pricingTables } from './workspacePricing';
 import { ACCEPTABLE_EXCLUSIONS } from './workspaceTableCoverage';
-import { TransferGaps, hasUnfinishedClock, statedId } from './transferBlockers';
+import { TransferGaps, hasUnfinishedClock, heldBackOnArrival, sortedGaps, statedId } from './transferBlockers';
 import { LAYOUT_CHOICES, builtInLayoutCodes, clientInvoiceLayout } from './layoutChoices';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
 import type { TransferGap } from './types';
@@ -64,10 +64,12 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
   const bytes = (await stat(packagePath)).size;
   const sha256 = await workspacePackageDigest(packagePath);
   const validation: PackageValidation = options.validation ?? validateAmpPackage(packagePath);
+  // Protected files are held back, never staged, so they are a gap and not part of what arrives.
+  const { protected_files: _heldBack, ...stagedCounts } = validation.rowCounts;
   const report: WorkspaceTransferPreflight = {
     state: 'blocked',
     package: { sha256, bytes, manifest: validation.manifest ?? undefined, rowCounts: validation.rowCounts },
-    stagedCounts: { ...validation.rowCounts },
+    stagedCounts,
     unfinishedClocks: 0,
     destination: { targetTenant, reader: AMP_COMPATIBILITY }, limits: AMP_LIMITS,
     declaredCapabilities: null,
@@ -110,6 +112,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
   }
   const reader = new AmpSqliteReader(packagePath);
   const gaps = new TransferGaps();
+  let heldBack: string[] = [];
   try {
     for (const exclusion of reader.readRows('exclusions')) {
       report.exclusions.count++;
@@ -134,6 +137,9 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       }
     }
     const tables = new Set(reader.tableNames());
+    if (tables.has('protected_files')) heldBack = reader.allRows('protected_files').map(row => String(row.file_name));
+    // Repeated in the operator's transfer report with what was left at the source.
+    if (heldBack.length) report.notCarried.push(`Files in named ticket conversations held back: ${heldBack.length} (${heldBack.join(', ')}). Their conversations are not part of the package, so nothing here could limit who reads them.`);
     const workspace = validation.rowCounts.workspaces === 1 ? reader.allRows('workspaces')[0] : undefined;
     const profile = JSON.parse(String(workspace?.extension_json ?? 'null'));
     // A package is whole by the minor it was written in; what a later one added was not there to carry.
@@ -143,7 +149,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       && profile?.profile === 'tenant_owner' && (profile.files === true || options.existingTarget) && [...[...AMP_BILLING_TABLES, ...AMP_TENANT_OWNER_TABLES].filter(entity => !later.has(entity)), 'people', 'locations', 'contacts', 'organizations', 'services', 'time_records']
         .every(entity => {
           if (!tables.has(entity)) return false;
-          const columns = new Set([...reader.columnNames(entity), ...columnsRequiringAmp28(manifest.format_version, entity), ...columnsRequiringAmp29(manifest.format_version, entity), ...columnsRequiringAmp210(manifest.format_version, entity), ...columnsRequiringAmp211(manifest.format_version, entity), ...columnsRequiringAmp212(manifest.format_version, entity), ...columnsRequiringAmp213(manifest.format_version, entity)]);
+          const columns = new Set([...reader.columnNames(entity), ...columnsRequiringAmp28(manifest.format_version, entity), ...columnsRequiringAmp29(manifest.format_version, entity), ...columnsRequiringAmp210(manifest.format_version, entity), ...columnsRequiringAmp211(manifest.format_version, entity), ...columnsRequiringAmp212(manifest.format_version, entity), ...columnsRequiringAmp213(manifest.format_version, entity), ...columnsRequiringAmp216(manifest.format_version, entity), ...columnsRequiringAmp217(manifest.format_version, entity)]);
           return AMP_TABLE_COLUMNS[entity as keyof typeof AMP_TABLE_COLUMNS].every(column => columns.has(column));
         });
     if (complete) {
@@ -307,7 +313,10 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
         continue;
       }
       const columns = await knex(mapping.table).columnInfo();
-      const missing = [...new Set([...(isParentScoped(mapping.table) ? [] : ['tenant']), mapping.key, ...(entity === 'recurring_periods' ? ['schedule_key'] : []), ...Object.values(mapping.columns)].filter(column => !columns[column]))];
+      const newerFields = [...columnsRequiringAmp215(manifest.format_version, entity), ...columnsRequiringAmp216(manifest.format_version, entity), ...columnsRequiringAmp217(manifest.format_version, entity)];
+      const mappedColumns = Object.entries(mapping.columns)
+        .filter(([field]) => !newerFields.includes(field)).map(([, column]) => column);
+      const missing = [...new Set([...(isParentScoped(mapping.table) ? [] : ['tenant']), mapping.key, ...(entity === 'recurring_periods' ? ['schedule_key'] : []), ...mappedColumns].filter(column => !columns[column]))];
       if (missing.length) issue('TRANSFER_FIELDS_MISSING', `The destination lacks mapped fields for ${entity}.`, 'Upgrade and migrate the destination to a compatible schema before retrying.', { entity, fields: missing });
     }
     for (const [entity, { table, columns }] of Object.entries(CORE_DETAIL_MAPPING)) {
@@ -323,7 +332,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     }
     issue('TRANSFER_CAPABILITY_MISSING', 'The package lacks the complete tenant-owner transfer schema of AMP 2.7 or later.', 'Upgrade the source and download a new tenant-owner AMP export including files. Older packages remain readable for partial import.');
   }
-  report.gaps = gaps.list();
+  report.gaps = sortedGaps([...gaps.list(), ...heldBackOnArrival({ protected_files: heldBack.length }, heldBack)]);
   report.state = report.issues.length ? 'blocked' : 'ready';
   return report;
 }

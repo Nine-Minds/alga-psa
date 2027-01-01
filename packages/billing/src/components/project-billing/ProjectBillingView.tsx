@@ -7,7 +7,8 @@ import { Loader2, Pencil } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { toast } from 'react-hot-toast';
@@ -71,7 +72,7 @@ export default function ProjectBillingView({
 
   if (loading || !overview) {
     return (
-      <div className="flex items-center justify-center gap-2 py-16 text-sm text-[rgb(var(--color-text-500))]">
+      <div className="flex items-center justify-center gap-toolbar py-empty text-sm text-[rgb(var(--color-text-500))]">
         <Loader2 className="h-4 w-4 animate-spin" />
         {t('billing.loading', 'Loading billing...')}
       </div>
@@ -124,7 +125,7 @@ export default function ProjectBillingView({
   };
 
   return (
-    <div className="flex flex-col gap-3.5 pb-4">
+    <div className="flex flex-col gap-field pb-block">
       {config.invoice_mode === 'standalone' && canManage && (
         <div className="flex justify-end">
           <Button
@@ -192,7 +193,7 @@ export default function ProjectBillingView({
         canManage={canManage}
       />
 
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-block lg:grid-cols-2">
         <BudgetVsActualCard
           config={config}
           rollup={rollup}
@@ -310,19 +311,17 @@ function TermsDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-field">
           <div>
             <Label htmlFor="billing-terms-total">
               {t('billing.setup.total', 'Total price')} ({resolvedCurrency})
             </Label>
-            <Input
+            <CurrencyInput
               id="billing-terms-total"
-              type="number"
-              min="0"
-              step="0.01"
-              value={totalText}
-              onChange={(e) => setTotalText(e.target.value)}
-              onWheel={(e) => (e.target as HTMLInputElement).blur()}
+              currencyCode={resolvedCurrency}
+              min={0}
+              value={textToNumber(totalText)}
+              onChange={(total) => setTotalText(numberToText(total))}
             />
           </div>
           {frozenEntryCount > 0 && (

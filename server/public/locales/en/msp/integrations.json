@@ -860,7 +860,8 @@
             "scheduled": "Scheduled"
           },
           "title": "Sync history",
-          "description": "Every sync run and what it changed. Filter the list and export it as CSV."
+          "description": "Every sync run and what it changed. Filter the list and export it as CSV.",
+          "previewsHidden": "Previews hidden"
         },
         "lastRun": {
           "columns": {
@@ -1510,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Add app registration",
+          "addButton": "New app registration",
           "bindFailed": "Could not save the Microsoft app choice for Entra.",
           "emptyBody": "Direct connect runs on your own Microsoft app registration. Register a multi-tenant app in your partner tenant, add the Entra redirect URI, and grant admin consent for ManagedTenants.Read.All and Directory.Read.All.",
           "label": "Microsoft app registration",
@@ -2476,13 +2477,16 @@
         "callbackUri": "Mailbox callback URI",
         "complete": {
           "consentDone": "Approved by your Microsoft 365 administrator. You can now connect a mailbox.",
+          "consentDoneCalendar": "Approved by your Microsoft 365 administrator. You can now connect a mailbox or a calendar.",
           "consentPending": "A Microsoft 365 administrator for your organization must approve access before mailboxes can connect.",
+          "consentPendingCalendar": "A Microsoft 365 administrator for your organization must approve access before mailboxes and calendars can connect.",
           "profileCreated": "Microsoft email profile created",
           "ready": "Microsoft is ready",
           "waiting": "Waiting for admin approval"
         },
         "consent": {
           "confirmedDescription": "The Microsoft app is ready for mailbox authorization.",
+          "confirmedDescriptionCalendar": "The Microsoft app is ready for mailbox and calendar authorization.",
           "confirmedTitle": "Administrator consent confirmed",
           "approvalLink": "Approval link",
           "url": "Administrator consent URL",
@@ -2490,6 +2494,7 @@
         },
         "copied": "{{label}} copied",
         "description": "Choose how AlgaPSA connects to Microsoft. You will connect mailboxes separately.",
+        "descriptionCalendar": "Choose how AlgaPSA connects to Microsoft. You will connect mailboxes and calendars separately.",
         "errors": {
           "automated": "Could not start automated Microsoft app creation.",
           "generic": "Microsoft email setup did not complete.",
@@ -2550,6 +2555,11 @@
           "description": "Connect Microsoft 365 with the application supplied by AlgaPSA. No Entra app registration is required.",
           "readyDescription": "The Microsoft app is approved and ready for mailbox sign-in.",
           "connectAction": "Connect a mailbox →",
+          "suppliedTitle": "Microsoft is ready to connect",
+          "suppliedReadyDescriptionCalendar": "The Microsoft app supplied by AlgaPSA is approved. You can connect Outlook mailboxes and calendars with it.",
+          "connectCalendarAction": "Connect a calendar →",
+          "approveCalendarAction": "Approve calendar access",
+          "approveCalendarHint": "Use \"Approve calendar access\" if your Microsoft administrator approved this app before calendar was included.",
           "unavailableTitle": "Platform Microsoft credentials are unavailable",
           "unavailableDescription": "This deployment requires an app maintained by your organization. Use the advanced setup below to add one."
         },
@@ -4121,7 +4131,7 @@
           "labelPlaceholder": "For example: Acme fabric",
           "keyField": "API key",
           "addKey": "Add key",
-          "addAnother": "Add another key",
+          "addAnother": "Add key",
           "cancel": "Cancel",
           "replaceKey": "Replace key",
           "replaceTitle": "Replace key: {{label}}",
@@ -4577,7 +4587,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Add",
+          "add": "Add domain",
           "refresh": "Refresh",
           "request": "Request",
           "resetChallenge": "Reset challenge",
@@ -4886,7 +4896,11 @@
             "botProfileManifest": "Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.",
             "userLinkage": "Link your Microsoft account in your profile settings.",
             "conversationReference": "Open the AlgaPSA bot in Teams and send it any message first, then retry.",
-            "deliveryFailure": "Review the most recent Teams delivery failure and retry after correcting the cause."
+            "deliveryFailure": "Review the most recent Teams delivery failure and retry after correcting the cause.",
+            "transcriptAccess": "In the Teams admin center, open Meetings > Meeting settings > Transcript API access and turn on \"Microsoft Graph access\".",
+            "speakerAttribution": "In the Teams admin center, open Meetings > Meeting settings > Transcript API access, select Configure and turn on \"Include speaker attribution\".",
+            "transcriptConsent": "Grant admin consent for OnlineMeetingTranscript.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer.",
+            "recordingConsent": "Grant admin consent for OnlineMeetingRecording.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer."
           },
           "channelReadiness": {
             "title": "Channel readiness & test ticket card",
@@ -4929,6 +4943,13 @@
               "eeUnavailable": "Microsoft Teams integration is only available in Enterprise Edition.",
               "skipped": "Teams test ticket card was skipped."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft refuses meeting transcripts because \"Microsoft Graph access\" is turned off in the Teams admin center. Recordings are still saved.",
+            "speakerAttributionDisabled": "Meeting transcripts are saved without speaker names because \"Include speaker attribution\" is turned off in the Teams admin center.",
+            "transcriptPermissionDenied": "Microsoft denies AlgaPSA access to meeting transcripts.",
+            "recordingPermissionDenied": "Microsoft denies AlgaPSA access to meeting recordings.",
+            "affected": "Meetings affected in the last 7 days: {{total}}."
           }
         },
         "meetings": {
@@ -5067,8 +5088,7 @@
           "filter": {
             "surfaceLabel": "Surface",
             "surfaceAll": "All surfaces",
-            "actionLabel": "Action id",
-            "actionPlaceholder": "e.g. assign_ticket"
+            "actionLabel": "Action id"
           },
           "surface": {
             "bot": "Bot",
@@ -5146,7 +5166,54 @@
           "title": "Teams app package is out of date",
           "warning": "Your Teams app package is out of date — regenerate and re-upload.",
           "regenerate": "Regenerate package",
-          "regenerating": "Regenerating..."
+          "regenerating": "Regenerating...",
+          "brandingWarning": "The app branding changed after the last package was generated. Regenerate the package and upload it to Teams again, otherwise Teams keeps showing the old name, icon and color."
+        },
+        "branding": {
+          "title": "App branding",
+          "description": "Show the Teams app under your own name, icon and color. The publisher and the privacy and terms links stay AlgaPSA.",
+          "enabled": {
+            "label": "Use my branding",
+            "help": "When this is off, Teams shows AlgaPSA. Your values are kept.",
+            "notConfigured": "Save the Teams setup above first."
+          },
+          "name": {
+            "label": "App name",
+            "help": "{{used}} of {{max}} characters. Used for the app, its tab and the texts of the bot."
+          },
+          "color": {
+            "label": "Accent color",
+            "help": "Teams can show it behind the icon."
+          },
+          "icon": {
+            "label": "Icon",
+            "help": "A square image of at least 192 x 192 pixels looks best. PNG, JPEG, GIF, WebP or SVG, up to 5 MB.",
+            "tenantLogo": "Tenant logo",
+            "upload": "Uploaded image",
+            "default": "AlgaPSA icon",
+            "choose": "Choose image",
+            "unavailable": "The saved icon cannot be read, so the package uses the AlgaPSA icon. Choose the icon again.",
+            "outlineFallback": "Teams also needs a small white icon on a transparent background. It cannot be made from this image, so a plain speech bubble is used there. A logo with a transparent background avoids this."
+          },
+          "preview": {
+            "label": "Preview",
+            "icon": "App icon",
+            "outline": "Small app icon"
+          },
+          "reset": "Reset to tenant branding",
+          "save": "Save branding",
+          "saved": "Teams branding saved.",
+          "errors": {
+            "load": "Failed to load Teams branding",
+            "save": "Failed to save Teams branding",
+            "icon": "Failed to read the image",
+            "nameRequired": "Enter a name.",
+            "nameTooLong": "Teams allows up to {{max}} characters. Shorten the name.",
+            "color": "Enter a color as #RRGGBB.",
+            "iconTooLarge": "The image is too large. Use one of up to 5 MB.",
+            "iconUnsupported": "This file cannot be used. Choose a PNG, JPEG, GIF, WebP or SVG image.",
+            "iconMissing": "Your tenant branding has no logo any more. Choose another icon."
+          }
         }
       },
       "unavailable": {
@@ -5413,7 +5480,33 @@
           "targetPending": "pending",
           "failedPermanentDescription": "Provider cleanup hit a permanent error. You can retry, or force-finalize to remove the stored credentials with an audit record."
         },
-        "credentialsStoredDescription": "The Client ID and Client secret are stored securely."
+        "credentialsStoredDescription": "The Client ID and Client secret are stored securely.",
+        "invoiceNumbering": {
+          "label": "Let Xero assign invoice numbers",
+          "hint": "New invoices take the next number from this Xero organisation. Until an invoice has been exported it shows a provisional number and can't be sent to the client. Invoices already in Xero keep their numbers.",
+          "prefixHint": "Provisional numbers come from billing settings → Numbering. Use a prefix that Xero never uses, so a provisional number can't clash with a number Xero assigns.",
+          "enabledMessage": "Invoices finalized from now on will take their number from Xero.",
+          "disabledMessage": "Invoices finalized from now on will keep the number Alga assigns.",
+          "error": "Failed to update invoice numbering mode."
+        },
+        "ownApp": {
+          "description": "AlgaPSA connects through a Xero app that belongs to your business. Set it up once, then click “Connect Xero”.",
+          "stepsTitle": "Set up your Xero app",
+          "stepCreate": "Sign in to the Xero developer portal, click “New app”, and choose “Web app”.",
+          "openPortal": "Open the Xero developer portal",
+          "stepRedirect": "Enter your company website and the redirect URI shown below, then create the app.",
+          "stepCredentials": "Open the app’s “Configuration” page, copy the client ID, and generate a client secret. Xero shows the secret only once.",
+          "stepSave": "Paste both values into the fields below and save them.",
+          "redirectUriCopied": "Redirect URI copied",
+          "redirectUriCopyFailed": "The redirect URI could not be copied."
+        },
+        "sharedApp": {
+          "title": "Shared AlgaPSA app",
+          "optionDescription": "You can also connect without your own app. Xero limits how many organisations the shared app can link, so Xero may refuse the connection.",
+          "connect": "Connect with the shared app",
+          "connectedTitle": "Using the shared AlgaPSA app",
+          "connectedDescription": "To switch to your own Xero app, disconnect Xero first, then enter your credentials here. The new connection does not keep your current mappings."
+        }
       }
     },
     "stripe": {

@@ -97,7 +97,7 @@ export const CustomTypeDetailsPanel: React.FC<CustomTypeDetailsPanelProps> = ({ 
         <div
           key={field.key}
           id={`custom-type-field-${field.key}`}
-          className="flex items-start gap-2 min-h-[24px]"
+          className="flex items-start gap-toolbar min-h-[24px]"
         >
           <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{field.label}:</span>
           <span className="text-sm text-gray-900 flex-1 break-words">

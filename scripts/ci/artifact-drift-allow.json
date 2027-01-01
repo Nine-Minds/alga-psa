@@ -1661,6 +1661,26 @@
   },
   {
     "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/InvoiceSelectorBody/required",
+    "reason": "Billing profiles over REST (alga-2026-0003868): invoice preview/generate now take either selector_input or selector_inputs, so neither can be listed as required. Every body with selector_input is still accepted; exactly-one is enforced by the endpoint."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/InvoiceSelectorBody/required",
+    "reason": "Billing profiles over REST (alga-2026-0003868): invoice preview/generate now take either selector_input or selector_inputs, so neither can be listed as required. Every body with selector_input is still accepted; exactly-one is enforced by the endpoint."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1quotes~1{id}/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "Quote client change (alga-2026-0003921): the quote update response now has its own schema so it can document the optional data.tax_area_changes report. The generic success schema it replaces left data untyped; the quote fields returned are unchanged."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1quotes~1{id}/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "Quote client change (alga-2026-0003921): the quote update response now has its own schema so it can document the optional data.tax_area_changes report. The generic success schema it replaces left data untyped; the quote fields returned are unchanged."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
     "pointer": "/paths/~1api~1v1~1integrations~1rmm/get/responses/200/content/application~1json/schema",
     "reason": "alga-2026-0003858: document the existing data envelope returned by createSuccessResponse for RMM integration routes."
   },
