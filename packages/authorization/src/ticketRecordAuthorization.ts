@@ -13,10 +13,12 @@ import {
   type AuthorizationRecord,
   type AuthorizationEvaluationInput,
   type BundleNarrowingRule,
+  type AuthorizationRequestCache,
   type AuthorizationSubject,
   type RelationshipRule,
 } from './kernel';
 import type { AuthorizationKernel } from './kernel';
+import { createClientScopeContext } from './clientScopeAuthorization';
 import {
   authorizationEvaluationSnapshotQuery, bundleNarrowingRuleFromRow, loadAuthorizationEvaluationSnapshot,
   type AuthorizationEvaluationSnapshot,
@@ -64,6 +66,7 @@ export function toTicketAuthorizationRecord(ticket: Partial<ITicket>): Authoriza
     // `undefined` (column not selected) can never satisfy a profile grant.
     billingProfileId: ticket.billing_profile_id,
     watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
+    contactGroupId: ticket.contact_group_id ?? null,
     teamIds: ticket.assigned_team_id ? [ticket.assigned_team_id] : [],
   };
 }
@@ -72,17 +75,28 @@ export async function resolveClientVisibility(
   trx: Conn,
   tenant: string,
   user: Pick<IUserWithRoles, 'user_type' | 'contact_id'>,
+  requestCache?: AuthorizationRequestCache,
   lock = false,
 ): Promise<ContactVisibilityContext | null | undefined> {
   // `undefined` = internal principal (no portal narrowing).
   if (isMspPrincipalUserType(user.user_type)) return undefined;
   // `null` = client principal whose visibility cannot be established: deny all.
-  if (!user.contact_id) return null;
-  try {
-    return await getClientContactVisibilityContext(trx as Knex.Transaction, tenant, user.contact_id, { lock });
-  } catch {
-    return null;
-  }
+  const contactId = user.contact_id;
+  if (!contactId) return null;
+  const load = async () => {
+    try {
+      return await getClientContactVisibilityContext(trx as Knex.Transaction, tenant, contactId, { lock });
+    } catch {
+      return null;
+    }
+  };
+  if (lock || !requestCache) return load();
+  const key = `portal-contact-visibility:${tenant}:${contactId}`;
+  const cached = requestCache.get<Promise<ContactVisibilityContext | null>>(key);
+  if (cached) return cached;
+  const pending = load();
+  requestCache.set(key, pending);
+  return pending;
 }
 
 interface TicketAuthorizationContext {
@@ -90,7 +104,7 @@ interface TicketAuthorizationContext {
   selectedBoardIds: string[] | undefined;
   contactVisibility: ContactVisibilityContext | null | undefined;
   authorizationKernel: ReturnType<typeof createAuthorizationKernel>;
-  requestCache: RequestLocalAuthorizationCache;
+  requestCache: AuthorizationRequestCache;
   ticketReadBundleNarrowingRules: BundleNarrowingRule[];
 }
 
@@ -122,7 +136,7 @@ export async function createTicketAuthorizationContext(
   trx: Conn,
   tenant: string,
   user: IUserWithRoles,
-  { lock = false }: { lock?: boolean } = {},
+  { lock = false, requestCache = new RequestLocalAuthorizationCache() }: { lock?: boolean; requestCache?: AuthorizationRequestCache } = {},
 ): Promise<TicketAuthorizationContext> {
   const { snapshot, resolverFacts } = await loadSnapshotWithResolverFacts(trx, {
     tenant,
@@ -132,7 +146,7 @@ export async function createTicketAuthorizationContext(
       (user as IUserWithRoles & { api_key_id?: string | null }).api_key_id ??
       null,
   }, lock);
-  const contactVisibility = await resolveClientVisibility(trx, tenant, user, lock);
+  const contactVisibility = await resolveClientVisibility(trx, tenant, user, requestCache, lock);
   // The snapshot is the loaded facts; the subject is assembled by the shared resolver step.
   const authorizationSubject: AuthorizationSubject = assembleAuthorizationSubject({
     tenant,
@@ -164,8 +178,6 @@ export async function createTicketAuthorizationContext(
     }),
     rbacEvaluator: async () => true,
   });
-  const requestCache = new RequestLocalAuthorizationCache();
-
   return {
     authorizationSubject,
     selectedBoardIds,
@@ -184,7 +196,9 @@ export interface TicketRecordRow {
   board_id: string | null;
   assigned_team_id: string | null;
   contact_name_id?: string | null;
+  contact_group_id?: string | null;
   billing_profile_id?: string | null;
+  location_id?: string | null;
   attributes?: Record<string, unknown> | null;
 }
 
@@ -203,83 +217,17 @@ async function resolveTicketRecord(
       'board_id',
       'assigned_team_id',
       'contact_name_id',
+      'contact_group_id',
       'billing_profile_id',
       'attributes',
     )) as TicketRecordRow | undefined;
   return row ?? null;
 }
 
-/**
- * Resolve the owning ticket and evaluate the per-record authorization policy
- * for the given action. Throws `Ticket not found` when the ticket does not
- * exist in the tenant (mapped to 404 upstream) and a `Permission denied` error
- * when the principal is not allowed to access this specific ticket (mapped to
- * 403). Returns the resolved row so callers can reuse it.
- */
-/**
- * The columns of a ticket that decide where it sits (its client, its board and the contact it is for) and which
- * invoice its charges land on (its billing profile).
- */
-export type TicketProposedPlacement = Pick<Partial<ITicket>,
-  'client_id' | 'board_id' | 'contact_name_id' | 'billing_profile_id' | 'assigned_to' | 'assigned_team_id'>;
-
-async function assertProposedPlacementAllowed(
-  trx: Conn,
-  tenant: string,
-  user: IUserWithRoles,
-  context: TicketAuthorizationContext,
-  evaluation: Parameters<AuthorizationKernel['authorizeMutation']>[0],
-  current: TicketRecordRow,
-  proposed: TicketProposedPlacement,
-  { lock = false, requireCreateScope = true } = {},
-): Promise<void> {
-  const next: TicketRecordRow = { ...current };
-  for (const key of ['client_id', 'board_id', 'contact_name_id', 'billing_profile_id', 'assigned_to', 'assigned_team_id'] as const) {
-    if (proposed[key] !== undefined) next[key] = proposed[key] as never;
-  }
-  const record = toTicketAuthorizationRecord(next as Partial<ITicket>);
-  const postImage = { ...evaluation, record };
-  const governed = resolveAppliedBuiltinResolvers(postImage).length > 0;
-  const contactChanged = next.contact_name_id !== current.contact_name_id;
-  const placementChanged = next.client_id !== current.client_id
-    || next.board_id !== current.board_id || next.assigned_to !== current.assigned_to;
-  const scopeChanged = placementChanged || next.assigned_team_id !== current.assigned_team_id;
-  if (!governed && !(lock && (scopeChanged || contactChanged))) return;
-  const decision = await context.authorizationKernel.authorizeMutation(postImage);
-  let allowed = decision.allowed;
-  if (allowed && lock && requireCreateScope && placementChanged) {
-    allowed = (await context.authorizationKernel.authorizeMutation({
-      ...postImage, resource: { type: 'ticket', action: 'create' },
-    })).allowed;
-  }
-  const contactSet = next.contact_name_id && (next.contact_name_id !== current.contact_name_id
-    || (lock && next.client_id !== current.client_id));
-  if (allowed && contactSet) {
-    const query = tenantScopedTable(trx, tenant, 'contacts').where({ contact_name_id: next.contact_name_id });
-    if (lock) query.forShare();
-    const contact = await query.first('client_id');
-    allowed = Boolean(contact && record.clientId && contact.client_id === record.clientId);
-  }
-  if (!allowed) throw new TicketRecordAccessDeniedError();
-
-  // The billing profile decides which invoice the ticket's charges land on. A governed subject (a seat technician)
-  // holds no billing permission, so changing or clearing it needs `billing:update`, and a profile must be the
-  // post-image client's own.
-  const proposedProfile = proposed.billing_profile_id === '' ? null : proposed.billing_profile_id;
-  const currentProfile = current.billing_profile_id ?? null;
-  if (governed && proposedProfile !== undefined && proposedProfile !== currentProfile) {
-    if (!(await hasPermission({ ...user, tenant }, 'billing', 'update', trx, { lock }))) {
-      throw new Error('Permission denied: Cannot change ticket billing profile');
-    }
-    if (proposedProfile !== null) {
-      const profile = await tenantScopedTable(trx, tenant, 'client_billing_profiles')
-        .where({ billing_profile_id: proposedProfile }).first('client_id');
-      if (!profile || !record.clientId || profile.client_id !== record.clientId) {
-        throw new Error('Permission denied: Cannot change ticket billing profile');
-      }
-    }
-  }
-}
+/** The effective client and its linked records, together with board and assignment. */
+export type TicketProposedPlacement = TicketDestinationPatch & Pick<
+  Partial<ITicket>, 'board_id' | 'assigned_to' | 'assigned_team_id'
+>;
 
 export async function authorizeTicketRecordAccess(input: {
   trx: Conn;
@@ -293,8 +241,8 @@ export async function authorizeTicketRecordAccess(input: {
    * The placement an `update` would leave the ticket in. For a subject a built-in rule resolver governs (a
    * co-managed seat technician) the ticket as the write leaves it must also be allowed, and a contact the write
    * sets must belong to the ticket's client (read from the database). The decision above reads the stored row,
-   * so without this a subject could move a ticket they may work to a board or client they may not. Nothing
-   * else is evaluated, and no statement is issued, for any subject no resolver governs.
+   * so without this a subject could move a ticket they may work to a board or client they may not. For any
+   * subject no resolver governs, only a contact group the write sets is checked, against their client scope.
    */
   proposed?: TicketProposedPlacement;
 }): Promise<TicketRecordRow> {
@@ -337,7 +285,9 @@ export async function authorizeTicketRecordAccess(input: {
   }
 
   if (input.action === 'update' && input.proposed) {
-    await assertProposedPlacementAllowed(input.trx, input.tenant, input.user, context, evaluation, ticket, input.proposed);
+    await assertTicketDestinationAllowed({
+      ...input, current: ticket, proposed: input.proposed, evaluation: { context, input: evaluation },
+    });
   }
 
   if (input.action === 'delete' && !(await hasPermission(
@@ -350,6 +300,143 @@ export async function authorizeTicketRecordAccess(input: {
   }
 
   return ticket;
+}
+
+/** The columns of a ticket that name a client, or a record belonging to one. */
+export type TicketDestinationPatch = Pick<
+  Partial<ITicket>,
+  'client_id' | 'contact_name_id' | 'contact_group_id' | 'location_id' | 'billing_profile_id'
+>;
+
+/** Records a ticket points at that must belong to its client. Each column is also its table's id column. */
+const TICKET_CLIENT_RECORDS = [
+  { field: 'contact_name_id', table: 'contacts',
+    message: 'Invalid contact: Contact does not belong to the selected client' },
+  { field: 'location_id', table: 'client_locations',
+    message: 'Invalid location: Location does not belong to the selected client' },
+  { field: 'billing_profile_id', table: 'client_billing_profiles',
+    message: 'Invalid billing profile: Profile does not belong to the selected client' },
+] as const;
+
+const CONTACT_GROUP_REFERENCE = { field: 'contact_group_id', table: 'client_portal_visibility_groups',
+  idColumn: 'group_id', message: "This contact group is not available for the ticket's client. Choose another group." } as const;
+
+export type TicketDestinationClearedFields = Partial<Record<Exclude<keyof TicketDestinationPatch, 'client_id'>, null>>;
+
+/** A write that would leave the ticket pointing at another client's record. `field` is the request key at fault. */
+export class TicketDestinationOwnershipError extends Error {
+  readonly code?: 'TICKET_CONTACT_GROUP_UNAVAILABLE';
+  readonly messageKey?: string;
+
+  constructor(readonly field: keyof TicketDestinationPatch, message: string) {
+    super(message);
+    if (field === 'contact_group_id') {
+      this.code = 'TICKET_CONTACT_GROUP_UNAVAILABLE';
+      this.messageKey = 'features/tickets:errors.action.contactGroupUnavailable';
+    }
+    this.name = 'TicketDestinationOwnershipError';
+  }
+}
+
+/** Evaluate the effective placement using the caller's retained authorization state. */
+export async function assertTicketDestinationAllowed(input: {
+  trx: Conn;
+  tenant: string;
+  user: IUserWithRoles;
+  current: TicketRecordRow;
+  proposed: TicketProposedPlacement;
+  evaluation?: { context: TicketAuthorizationContext; input: AuthorizationEvaluationInput };
+  lock?: boolean;
+  requireCreateScope?: boolean;
+}): Promise<TicketDestinationClearedFields> {
+  const { trx, tenant, user, current, proposed, lock = false, requireCreateScope = false } = input;
+  const next = { ...current };
+  const changed = new Set<keyof TicketProposedPlacement>();
+  for (const key of ['client_id', 'contact_name_id', 'location_id', 'billing_profile_id',
+    'contact_group_id', 'board_id', 'assigned_to', 'assigned_team_id'] as const) {
+    if (proposed[key] === undefined) continue;
+    const value = proposed[key] || null;
+    if (value !== (current[key] ?? null)) changed.add(key);
+    next[key] = value;
+  }
+  if (changed.size === 0) return {};
+  const clientChanged = changed.has('client_id');
+  const clientId = next.client_id ?? null;
+  if (clientChanged && proposed.contact_group_id === undefined) next.contact_group_id = null;
+
+  // May the actor choose this destination? The same client and contact scope the pickers apply.
+  const requestCache = input.evaluation?.context.requestCache ?? new RequestLocalAuthorizationCache();
+  if (clientChanged || (changed.has('contact_name_id') && next.contact_name_id)) {
+    const clientScope = await createClientScopeContext(trx, tenant, user, requestCache);
+    if (clientChanged) {
+      const permitted = clientId ? await clientScope.permits('client', clientId)
+        : !(await clientScope.narrowing('client')).narrowed;
+      if (!permitted) throw new TicketRecordAccessDeniedError();
+    }
+    if (changed.has('contact_name_id') && next.contact_name_id
+      && !(await clientScope.permits('contact', next.contact_name_id))) {
+      throw new TicketRecordAccessDeniedError();
+    }
+  }
+
+  const cleared: TicketDestinationClearedFields = {};
+  let mismatch: TicketDestinationOwnershipError | undefined;
+  for (const reference of [...TICKET_CLIENT_RECORDS, CONTACT_GROUP_REFERENCE]) {
+    const { field, table, message } = reference;
+    if (!clientChanged && !changed.has(field)) continue;
+    const id = next[field];
+    if (!id) continue;
+    const query = tenantScopedTable(trx, tenant, table).where({ ['idColumn' in reference ? reference.idColumn : field]: id });
+    if (lock) query.forShare();
+    const row = await query.first('client_id');
+    if (row && (row.client_id ?? null) === clientId) continue;
+    if (proposed[field] !== undefined) mismatch ??= new TicketDestinationOwnershipError(field, message);
+    else {
+      cleared[field] = null;
+      next[field] = null;
+    }
+  }
+
+  const context = input.evaluation?.context ?? await createTicketAuthorizationContext(trx, tenant, user);
+  const base = input.evaluation?.input ?? ticketEvaluation(trx, context, 'update', current as Partial<ITicket>);
+  const evaluation = { ...base, record: toTicketAuthorizationRecord(next as Partial<ITicket>) };
+  if (!(await context.authorizationKernel.authorizeMutation(evaluation)).allowed) {
+    throw new TicketRecordAccessDeniedError();
+  }
+  if (requireCreateScope && (clientChanged || changed.has('board_id') || changed.has('assigned_to'))) {
+    if (!(await context.authorizationKernel.authorizeMutation({
+      ...evaluation, resource: { type: 'ticket', action: 'create' },
+    })).allowed) throw new TicketRecordAccessDeniedError();
+  }
+  if (changed.has('billing_profile_id') && resolveAppliedBuiltinResolvers(evaluation).length > 0
+    && !(await hasPermission({ ...user, tenant }, 'billing', 'update', trx, { lock }))) {
+    throw new Error('Permission denied: Cannot change ticket billing profile');
+  }
+
+  if (mismatch) throw mismatch;
+
+  if (clientChanged) {
+    // MSP-owned assets are exempt: a loaner can sit on a customer's ticket.
+    const db = tenantDb(trx, tenant);
+    const query = db.table('asset_associations as aa')
+      .where({ 'aa.entity_type': 'ticket', 'aa.entity_id': current.ticket_id, 'a.ownership': 'client' });
+    db.tenantJoin(query, 'assets as a', 'a.asset_id', 'aa.asset_id');
+    if (clientId) {
+      query.where(function otherClients(this: Knex.QueryBuilder) {
+        this.whereNull('a.client_id').orWhere('a.client_id', '<>', clientId);
+      });
+    }
+    const row = await query.countDistinct({ count: 'aa.asset_id' }).first();
+    const count = Number((row as { count?: string | number } | undefined)?.count ?? 0);
+    // A count only: the actor may not be allowed to see the assets.
+    if (count > 0) {
+      throw new TicketDestinationOwnershipError('client_id',
+        `Invalid asset: ${count} linked ${count === 1 ? 'asset belongs' : 'assets belong'} to another client. `
+        + 'Unlink before changing the client.');
+    }
+  }
+
+  return cleared;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -539,7 +626,7 @@ async function lockedTicketContexts(
 }
 
 function ticketEvaluation(
-  trx: Knex.Transaction,
+  trx: Conn,
   context: TicketAuthorizationContext,
   action: 'create' | 'read' | 'update' | 'delete',
   ticket: Partial<ITicket>,
@@ -556,7 +643,7 @@ function ticketEvaluation(
   };
 }
 
-type LockedTicketRow = ITicket & TicketRecordRow & Record<string, unknown> & { escalated?: boolean | null };
+export type LockedTicketRow = ITicket & TicketRecordRow & Record<string, unknown> & { escalated?: boolean | null };
 
 /** See README.ticket-authorization.md for transaction ownership and admission rules. */
 export async function authorizeTicketRecordMutation(input: {
@@ -568,6 +655,7 @@ export async function authorizeTicketRecordMutation(input: {
   viaPrincipalUserId?: string | null;
   conceal?: 'client' | 'all';
   proposed?: TicketProposedPlacement;
+  applyClearedPlacement?: (fields: TicketDestinationClearedFields) => void;
   /** The command clears the team when it unassigns an existing primary assignee. */
   dropTeamOnUnassignment?: boolean;
   requireUpdatePermission?: boolean;
@@ -598,6 +686,7 @@ export async function authorizeTicketRecordMutation(input: {
       ? { ...input.proposed, assigned_team_id: null }
       : input.proposed;
     const contexts = await lockedTicketContexts(trx, tenant, identity, input.viaPrincipalUserId);
+    const cleared: TicketDestinationClearedFields = {};
     for (const { user, context } of contexts) {
       const evaluation = ticketEvaluation(trx, context, action, ticket);
       if (!(await context.authorizationKernel.authorizeResource({
@@ -614,7 +703,10 @@ export async function authorizeTicketRecordMutation(input: {
         throw new Error('Permission denied: Cannot update ticket');
       }
       if (action === 'update' && proposed) {
-        await assertProposedPlacementAllowed(trx, tenant, user, context, evaluation, ticket, proposed, { lock: true });
+        Object.assign(cleared, await assertTicketDestinationAllowed({
+          trx, tenant, user, current: ticket, proposed, evaluation: { context, input: evaluation },
+          lock: true, requireCreateScope: true,
+        }));
       }
       if ('kernel' in principal && user.user_id === principal.subject.userId) {
         if (!(await principal.kernel.authorizeResource({
@@ -624,6 +716,7 @@ export async function authorizeTicketRecordMutation(input: {
         }
       }
     }
+    input.applyClearedPlacement?.(cleared);
     return ticket;
   } catch (error) {
     const permissionDenied = error instanceof Error && error.message.startsWith('Permission denied');
@@ -650,10 +743,12 @@ export async function authorizeResolvedTicketAssignment(input: {
   const { trx, tenant, user, viaPrincipalUserId, lockedTicket, assignedTo, teamId } = input;
   if (!trx.isTransaction) throw new Error('Ticket assignment authorization requires a transaction');
   for (const entry of await lockedTicketContexts(trx, tenant, user, viaPrincipalUserId)) {
-    await assertProposedPlacementAllowed(
-      trx, tenant, entry.user, entry.context, ticketEvaluation(trx, entry.context, 'update', lockedTicket),
-      lockedTicket, { assigned_to: assignedTo, assigned_team_id: teamId }, { lock: true, requireCreateScope: false },
-    );
+    await assertTicketDestinationAllowed({
+      trx, tenant, user: entry.user, current: lockedTicket,
+      proposed: { assigned_to: assignedTo, assigned_team_id: teamId },
+      evaluation: { context: entry.context, input: ticketEvaluation(trx, entry.context, 'update', lockedTicket) },
+      lock: true,
+    });
   }
 }
 
@@ -694,21 +789,20 @@ export async function authorizeTicketRecordCandidate(input: {
       });
       if (decision.scope.denied) throw new RecordCreateDeniedError('ticket', 'ticket');
     }
-    if (resolveAppliedBuiltinResolvers(evaluation).length === 0) continue;
-    if (candidate.contact_name_id) {
-      const contact = await tenantScopedTable(trx, tenant, 'contacts')
-        .where({ contact_name_id: candidate.contact_name_id }).forShare().first('client_id');
-      if (!contact || !candidate.client_id || contact.client_id !== candidate.client_id) {
-        throw new RecordCreateDeniedError('ticket', 'ticket');
-      }
+    if (candidate.billing_profile_id && !input.inheritedBillingProfile
+      && resolveAppliedBuiltinResolvers(evaluation).length > 0
+      && !(await hasPermission(entry.user, 'billing', 'update', trx, { lock: true }))) {
+      throw new Error('Permission denied: Cannot set ticket billing profile');
     }
-    if (candidate.billing_profile_id) {
-      const profile = await tenantScopedTable(trx, tenant, 'client_billing_profiles')
-        .where({ billing_profile_id: candidate.billing_profile_id }).forShare().first('client_id');
-      if (!profile || !candidate.client_id || profile.client_id !== candidate.client_id
-        || (!input.inheritedBillingProfile && !(await hasPermission(entry.user, 'billing', 'update', trx, { lock: true })))) {
-        throw new Error('Permission denied: Cannot set ticket billing profile');
-      }
+  }
+  for (const reference of [...TICKET_CLIENT_RECORDS, CONTACT_GROUP_REFERENCE]) {
+    const { field, table, message } = reference;
+    const id = candidate[field];
+    if (!id) continue;
+    const row = await tenantScopedTable(trx, tenant, table)
+      .where({ ['idColumn' in reference ? reference.idColumn : field]: id }).forShare().first('client_id');
+    if (!row || (row.client_id ?? null) !== (candidate.client_id ?? null)) {
+      throw new TicketDestinationOwnershipError(field, message);
     }
   }
 }

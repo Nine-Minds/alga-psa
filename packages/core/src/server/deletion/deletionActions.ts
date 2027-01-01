@@ -39,6 +39,15 @@ export async function deleteEntityWithValidation(
 
     await performDelete(trx, tenant);
 
+    if (config.ownedExternalMappingTypes?.length) {
+      await trx('tenant_external_entity_mappings')
+        .where({ tenant })
+        // Cast the input only. Stored IDs are text and unrelated rows can contain legacy values.
+        .whereRaw('alga_entity_id = ?::uuid::text', [entityId])
+        .whereIn('alga_entity_type', config.ownedExternalMappingTypes)
+        .del();
+    }
+
     return { ...validation, deleted: true };
   };
   return knex.isTransaction ? run(knex as Knex.Transaction) : knex.transaction(run);

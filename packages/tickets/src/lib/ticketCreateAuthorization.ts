@@ -11,6 +11,7 @@ export function assertTicketCreateAllowed(
   tenant: string,
   user: SubjectUserInput,
   candidate: TicketCandidate,
+  options: { inheritedBillingProfile?: boolean } = {},
 ): Promise<void> {
-  return authorizeTicketRecordCandidate({ trx, tenant, user, candidate, requireCreatePermission: true });
+  return authorizeTicketRecordCandidate({ trx, tenant, user, candidate, requireCreatePermission: true, ...options });
 }

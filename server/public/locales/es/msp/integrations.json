@@ -164,7 +164,8 @@
         "currentIntegration": "Integración contable",
         "selectedAction": "Seleccionada",
         "reconnectRequired": "Es necesario volver a conectar",
-        "settingsTitle": "Configuración de {{title}}"
+        "settingsTitle": "Configuración de {{title}}",
+        "title": "Integraciones contables"
       },
       "modules": {
         "tabs": {
@@ -751,6 +752,8 @@
           "reviewQueue": "{{count}} identidades esperan una decisión.",
           "reviewQueueAtLeast": "Al menos {{count}} identidades esperan una decisión.",
           "reviewQueueDetail": "Dos o más contactos comparten un correo de Microsoft, así que no les pasa nada hasta que usted elija.",
+          "reviewQueueDetailConflict": "Su correo ya pertenece a un contacto de otro cliente, así que se omitieron y no se vinculó ni creó nada. Revise cada uno y luego descártelo.",
+          "reviewQueueDetailMixed": "Algunas comparten un correo de Microsoft con varios contactos. Otras usan un correo que ya pertenece a un contacto de otro cliente. No se hará nada con ellas hasta que usted decida.",
           "reviewQueueOne": "{{count}} identidad espera una decisión.",
           "scheduleNotApplied": "La sincronización automática está activada, pero la programación nunca se aplicó.",
           "scheduleNotAppliedDetail": "Hasta entonces no se ejecutará nada solo. Guarde la programación de nuevo para reintentarlo.",
@@ -761,7 +764,8 @@
             "info": "Para información",
             "warning": "Advertencia"
           },
-          "title": "Requiere atención"
+          "title": "Requiere atención",
+          "description": "Lo que detiene o limita la sincronización en este momento, primero lo más urgente, cada punto con el paso que lo resuelve."
         },
         "clients": {
           "columns": {
@@ -803,7 +807,9 @@
           "syncFinished": "Sincronización finalizada para {{client}}.",
           "syncing": "Sincronizando…",
           "syncTrackingFailed": "La sincronización se inició, pero esta página no pudo seguirla hasta el final. Actualice para ver el resultado más reciente.",
-          "syncWorkerUnavailable": "La sincronización está en cola, pero ahora mismo nada está procesando la cola en segundo plano. Se ejecutará cuando el worker vuelva; si sigue bloqueada, reinicie el servicio temporal-worker."
+          "syncWorkerUnavailable": "La sincronización está en cola, pero ahora mismo nada está procesando la cola en segundo plano. Se ejecutará cuando el worker vuelva; si sigue bloqueada, reinicie el servicio temporal-worker.",
+          "title": "Clientes asignados",
+          "description": "Los clientes que se sincronizan con Microsoft Entra y cómo fue su última sincronización. Sincronice un cliente ahora, vea los cambios de antemano o desvincúlelo."
         },
         "connection": {
           "changeAction": "Cambiar conexión",
@@ -815,7 +821,9 @@
           "rotate": "Rotar credencial",
           "validate": "Probar conexión",
           "validated": "La conexión funciona.",
-          "validating": "Probando…"
+          "validating": "Probando…",
+          "detailsDescription": "Cómo accede AlgaPSA a Microsoft y a qué inquilino está conectado.",
+          "permissionsDescription": "Lo que esta conexión puede leer en Microsoft y lo que nunca puede cambiar."
         },
         "errors": {
           "loadFailed": "Esta pantalla no se pudo cargar, por lo que lo que muestra puede estar incompleto.",
@@ -852,7 +860,10 @@
             "all": "Todas las ejecuciones",
             "manual": "Manuales",
             "scheduled": "Programadas"
-          }
+          },
+          "title": "Historial de sincronización",
+          "description": "Cada ejecución de sincronización y lo que cambió. Filtre la lista y expórtela como CSV.",
+          "previewsHidden": "Previsualizaciones ocultas"
         },
         "lastRun": {
           "columns": {
@@ -893,7 +904,8 @@
             "unknown": "Última ejecución {{time}}."
           },
           "title": "Última sincronización",
-          "unavailable": "No se pudo leer el historial de ejecuciones."
+          "unavailable": "No se pudo leer el historial de ejecuciones.",
+          "description": "Lo que hizo la sincronización más reciente en cada cliente: contactos creados, vinculados, modificados y marcados como inactivos."
         },
         "lead": "{{clients}} clientes asociados · conectado mediante {{method}}",
         "overwrites": {
@@ -901,7 +913,8 @@
           "inactivateOff": "Las cuentas de Microsoft deshabilitadas se dejan como están.",
           "inactivateOn": "Las cuentas de Microsoft deshabilitadas se marcan como inactivas.",
           "none": "No se sobrescribe nada.",
-          "title": "Sobrescrituras permitidas"
+          "title": "Sobrescrituras permitidas",
+          "description": "Los campos de contacto que una sincronización puede reemplazar con los valores de Microsoft. Cámbielos en la pestaña Reglas de campo."
         },
         "schedule": {
           "cadence": {
@@ -930,7 +943,8 @@
           "saveFailed": "No se pudo guardar la programación.",
           "saved": "Programación guardada.",
           "savedPending": "Ajuste guardado. La programación se actualizará cuando el worker vuelva a reconciliar.",
-          "title": "Sincronización automática"
+          "title": "Sincronización automática",
+          "overviewDescription": "Si todos los clientes asignados se sincronizan de forma programada y con qué frecuencia. Cámbielo en la pestaña Sincronización y programación."
         },
         "sideRail": {
           "runs": "Se ejecuta {{cadence}}",
@@ -963,7 +977,7 @@
         "empty": "Confirme primero una asignación de inquilino a cliente; todavía no hay nada que pilotar.",
         "errors": {
           "loadMappings": "No se pudieron cargar los clientes asignados.",
-          "preflightFailed": "No se pudo completar la previsualización.",
+          "preflightFailed": "No se pudo completar la previsualización. Ejecute el diagnóstico para comprobar su conexión con Entra.",
           "syncFailed": "No se pudo iniciar la sincronización."
         },
         "gateNote": "Sincronice un cliente primero. El resto se desbloquea cuando termine su ejecución.",
@@ -976,6 +990,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "El correo ya pertenece a un contacto de otro cliente (o sin cliente), por lo que la sincronización no lo vinculará. Estos pasan a la cola de revisión.",
+            "label": "El correo pertenece a otro cliente"
+          },
+          "dismissed": {
+            "description": "El correo pertenece a un contacto de otro cliente y el elemento de revisión ya se descartó. La sincronización los omite y no pone nada en cola.",
+            "label": "Descartados antes"
+          },
           "create": {
             "description": "Ningún contacto de este cliente coincide con el correo, así que se crearía uno.",
             "label": "Contactos nuevos"
@@ -1050,6 +1072,7 @@
           "legacySeatReviewMany": "{{count}} plazas co-gestionadas heredadas sin vínculo marcadas para revisión manual (sin cambios)"
         },
         "outcomes": {
+          "emailOwnedBadge": "Correo en otro cliente",
           "joins": {
             "label": "Altas y retornos",
             "description": "Nuevos contactos creados, contactos existentes vinculados o contactos inactivos reactivados en este cliente.",
@@ -1083,6 +1106,10 @@
           "unchanged": {
             "label": "Sin cambios",
             "description": "Ya vinculados a este cliente sin cambios sincronizados."
+          },
+          "dismissed": {
+            "label": "Descartados antes",
+            "description": "El correo pertenece a un contacto de otro cliente y un operador ya descartó el elemento de revisión. La sincronización los omite y no pone nada en cola."
           },
           "ambiguous": {
             "label": "Requiere decisión",
@@ -1157,7 +1184,18 @@
         },
         "loading": "Cargando cola…",
         "noEmailIdentity": "Sin identidad de correo",
+        "owner": {
+          "additionalNote": "La dirección es un correo adicional de ese contacto.",
+          "at": "Pertenece a {{name}} en {{client}}",
+          "hidden": "Pertenece a un contacto de otro cliente que no puede ver.",
+          "inactiveNote": "Ese contacto está inactivo.",
+          "noClient": "Pertenece a {{name}} (sin cliente)"
+        },
         "queuedAt": "{{identity}} · en cola {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "El correo pertenece a otro cliente",
+          "multipleEmailMatches": "Varios contactos coinciden"
+        },
         "scopedToMappedClient": "Las opciones de contacto existente están limitadas a este cliente asignado.",
         "success": {
           "dismissed": "{{identity}} descartado. No volverá en la próxima sincronización.",
@@ -1175,10 +1213,15 @@
           "all": "Todos ({{count}})",
           "conflicts": "Conflictos de propiedad ({{count}})",
           "access": "Acceso pendiente ({{count}})",
+          "emailOwned": "Correo en otro cliente ({{count}})",
           "incomplete": "Conciliaciones incompletas ({{count}})",
           "matches": "Coincidencias de contacto ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "La sincronización omitió a estos usuarios porque su correo ya pertenece a un contacto de otro cliente o sin cliente. No se creó ni vinculó nada. Descarte cada elemento cuando lo haya resuelto; un elemento descartado no vuelve a aparecer.",
+            "title": "Correo de otro cliente ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Conflictos de propiedad ({{count}})",
             "description": "Estos usuarios coincidieron con reglas de más de un cliente. La propiedad existente se mantiene sin cambios hasta actualizar las reglas o pertenencias."
@@ -1252,7 +1295,8 @@
             "coManagedSeat": "Conciliación de plaza co-gestionada",
             "pendingLinkPromotion": "Promoción pendiente del vínculo de contacto"
           }
-        }
+        },
+        "description": "Usuarios de Microsoft que la sincronización no pudo asociar con certeza a un solo contacto. Vincule cada uno a un contacto existente, cree uno nuevo o descártelo."
       },
       "settings": {
         "actions": {
@@ -1445,7 +1489,8 @@
           "empty": "Actualmente no hay inquilinos marcados como omitidos.",
           "noPrimaryDomain": "Sin dominio principal",
           "remap": "Reasignar",
-          "title": "Inquilinos omitidos"
+          "title": "Inquilinos omitidos",
+          "description": "Inquilinos de Microsoft que decidió no asignar a un cliente. Quedan fuera de todas las sincronizaciones hasta que los reasigne."
         },
         "status": {
           "connectionHealth": "Estado de la conexión",
@@ -1497,7 +1542,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "Agregar registro de aplicación",
+          "addButton": "Nuevo registro de aplicación",
           "bindFailed": "No se pudo guardar la aplicación de Microsoft elegida para Entra.",
           "emptyBody": "La conexión directa usa el registro de aplicación de Microsoft de su propia organización. Registre una aplicación multiinquilino en su inquilino de partner, agregue la URI de redirección de Entra y otorgue el consentimiento de administrador para ManagedTenants.Read.All y Directory.Read.All.",
           "label": "Registro de aplicación de Microsoft",
@@ -1633,6 +1678,8 @@
             "match": "coincidencia"
           },
           "stats": "creados {{created}}, vinculados {{linked}}, actualizados {{updated}}, ambiguos {{ambiguous}}, inactivados {{inactivated}}, omitidos {{skipped}}",
+          "summaryConflict": "Omitidos, el correo pertenece a otro cliente: {{count}}",
+          "summaryDismissed": "Omitidos, ya descartados en la cola de revisión: {{count}}",
           "summaryFailed": "Contactos con errores: {{count}}",
           "summarySkipped": "Resultados de aprovisionamiento omitidos: {{count}}",
           "tenantHeader": "Inquilino {{tenant}} · {{status}}",
@@ -1722,7 +1769,8 @@
           "modeDisabled": "Deshabilitado",
           "modeInherit": "Heredar el valor predeterminado del espacio de trabajo MSP",
           "modeWorkflowManaged": "Administrado por flujo de trabajo",
-          "noGroupSelected": "No se seleccionó ningún grupo"
+          "noGroupSelected": "No se seleccionó ningún grupo",
+          "selectedGroupUnresolved": "Grupo de seguridad guardado"
         },
         "reasons": {
           "exactDomain": "Dominio exacto",
@@ -1736,7 +1784,8 @@
           "skipped": "Omitido",
           "unmatched": "Sin coincidencia"
         },
-        "title": "Vista previa de asignación de inquilinos"
+        "title": "Vista previa de asignación de inquilinos",
+        "unnamedDirectory": "Directorio sin nombre"
       },
       "userImportFilter": {
         "title": "Filtro de importación",
@@ -1758,7 +1807,7 @@
         "licensedUsersOnly": "Solo usuarios con licencia",
         "patternPlaceholder": "Expresión regular de exclusión",
         "invalidPattern": "Expresión regular no válida.",
-        "addPattern": "Añadir patrón",
+        "addPattern": "Agregar patrón",
         "remove": "Quitar",
         "saveFailed": "No se pudo guardar el filtro de importación.",
         "broadGroupWarning": "Este filtro incluye o excluye un grupo amplio, como «Todos los usuarios». Comprueba el impacto antes de guardar.",
@@ -1782,7 +1831,134 @@
         "description": "La integración con Microsoft Entra está disponible en AlgaPSA Pro.",
         "notice": "La integración de identidad de Microsoft Entra es una función de Pro."
       },
-      "loading": "Cargando la integración con Microsoft Entra…"
+      "loading": "Cargando la integración con Microsoft Entra…",
+      "sharedDirectory": {
+        "editorTitle": "Administrar clientes para {{directory}}",
+        "clientCountBadge": "{{count}} clientes",
+        "clientRowHeading": "Cliente {{number}}",
+        "multiClientRuleHint": "Cuando más de un cliente comparte este directorio, cada fila de cliente debe definir al menos un selector positivo (grupo de seguridad o Microsoft 365, dominio de correo o sufijo UPN). Los nombres de empresa y departamentos acotan opcionalmente esas coincidencias.",
+        "previewStaleNotice": "Las reglas cambiaron desde la última vista previa. Ejecute la vista previa nuevamente para revisar los resultados actualizados.",
+        "unnamedDirectory": "Directorio sin nombre",
+        "unnamedContact": "Contacto sin nombre",
+        "unnamedGroup": "Grupo sin nombre",
+        "inactiveLabel": "inactivo",
+        "pendingBadge": "Reconciliación pendiente",
+        "moreContacts": "+{{count}} contactos más",
+        "badges": {
+          "saved": "Guardado",
+          "draft": "Borrador",
+          "selectorRequired": "Selector positivo obligatorio"
+        },
+        "actions": {
+          "manageClients": "Administrar clientes",
+          "manageClientsCount": "Administrar clientes ({{count}})",
+          "addClient": "Agregar cliente",
+          "add": "Agregar",
+          "removeDraft": "Quitar",
+          "unmapClient": "Desvincular",
+          "removeValue": "Quitar {{value}}",
+          "previewChanges": "Previsualizar cambios",
+          "previewing": "Previsualizando...",
+          "saveDirectoryMappings": "Guardar asignaciones del directorio",
+          "reloadLatest": "Recargar últimos datos",
+          "remap": "Reasignar"
+        },
+        "sections": {
+          "positiveSelectors": "Selectores positivos (coincide con cualquiera)",
+          "narrowingSelectors": "Acotación opcional (también debe coincidir)",
+          "portalPolicy": "Política del portal de clientes"
+        },
+        "fields": {
+          "groupsLabel": "Grupos de seguridad y Microsoft 365",
+          "groupsPlaceholder": "Agregar un grupo del directorio...",
+          "emailDomainsLabel": "Dominios de correo electrónico",
+          "emailDomainsHint": "Coincide con la parte de dominio de direcciones de correo o proxy (dominio completo, p. ej. contoso.com).",
+          "upnSuffixesLabel": "Sufijos UPN",
+          "upnSuffixesHint": "Coincide con la parte de dominio de userPrincipalName (separado de los dominios de correo).",
+          "companyNamesLabel": "Nombres de empresa (acotación opcional)",
+          "departmentsLabel": "Departamentos (acotación opcional)",
+          "companyNamesPlaceholder": "p. ej. Contoso",
+          "departmentsPlaceholder": "p. ej. Finanzas"
+        },
+        "groupKinds": {
+          "security": "Seguridad",
+          "microsoft365": "Grupo de Microsoft 365",
+          "securityMicrosoft365": "Seguridad y Microsoft 365"
+        },
+        "exclusionPolicy": {
+          "label": "Contactos excluidos",
+          "inherit": "Heredar valor predeterminado del directorio",
+          "deactivate": "Desactivar contactos excluidos",
+          "keepActive": "Mantener activos los contactos excluidos"
+        },
+        "portal": {
+          "membershipModeLabel": "Alcance de pertenencia al grupo",
+          "membershipTransitive": "Transitivo (incluir grupos anidados)",
+          "membershipDirect": "Solo miembros directos",
+          "workflowTargetLabel": "Destino de flujo de trabajo",
+          "workflowTargetPlaceholder": "Identificador o clave de destino del flujo"
+        },
+        "ruleSummary": {
+          "groupOne": "1 grupo",
+          "groupMany": "{{count}} grupos",
+          "emailDomains": "Correo: {{values}}",
+          "upnSuffixes": "Sufijo UPN: {{values}}",
+          "companyNames": "Empresa: {{values}}",
+          "departments": "Depto.: {{values}}"
+        },
+        "feedback": {
+          "saved": "Se guardaron las asignaciones de clientes del directorio compartido.",
+          "unmapped": "Se desvinculó la asignación del cliente.",
+          "remapped": "Se reasignó {{client}}."
+        },
+        "errors": {
+          "atLeastOneClient": "Agregue al menos un cliente antes de continuar.",
+          "missingClient": "Seleccione un cliente para cada fila antes de continuar.",
+          "duplicateClient": "{{client}} ya está asignado en otra fila de este directorio.",
+          "missingPositiveSelector": "{{client}} requiere al menos un grupo de seguridad/Microsoft 365, dominio de correo o sufijo UPN.",
+          "pendingReconciliation": "Uno o más contactos vinculados aún están completando la reconciliación. Espere a que finalice e inténtelo nuevamente."
+        },
+        "reconciliation": {
+          "transferTitle": "Transferir vínculos al cliente de destino",
+          "transferDescription": "Mover los vínculos de Entra y reevaluar contactos y acceso al portal bajo el cliente de destino.",
+          "deactivateTitle": "Desactivar vínculos y contactos",
+          "deactivateDescription": "Desactivar los vínculos y contactos afectados de Entra, revocando sesiones del portal y puestos coadministrados.",
+          "retainTitle": "Conservar contactos y liberar vínculos",
+          "retainDescription": "Mantener activos los contactos existentes como registros no administrados y liberar sus vínculos de Entra."
+        },
+        "unmap": {
+          "title": "Desvincular {{client}}",
+          "inspecting": "Verificando contactos vinculados...",
+          "inspectFailed": "No se pudieron inspeccionar los contactos afectados para esta asignación.",
+          "noAffectedLinks": "No hay contactos activos vinculados con Entra en esta asignación de cliente.",
+          "affectedCount": "Se verán afectados {{count}} contactos vinculados con Entra.",
+          "chooseStrategy": "Elija cómo gestionar los contactos vinculados",
+          "siblingNotice": "Las demás asignaciones de clientes de este directorio y sus reglas de partición permanecen intactas, y no se infiere ninguna salida del directorio de origen.",
+          "confirm": "Desvincular cliente",
+          "confirming": "Desvinculando..."
+        },
+        "remap": {
+          "title": "Reasignar {{client}}",
+          "inspecting": "Verificando contactos vinculados...",
+          "inspectFailed": "No se pudieron inspeccionar los contactos afectados para esta asignación.",
+          "targetClientLabel": "Cliente de destino",
+          "noAffectedLinks": "No hay contactos activos vinculados con Entra que requieran reconciliación para esta reasignación.",
+          "affectedCount": "Se verán afectados {{count}} contactos vinculados con Entra.",
+          "chooseStrategy": "Elija cómo reconciliar los contactos vinculados",
+          "siblingNotice": "Las demás asignaciones de clientes de este directorio y sus reglas de partición permanecen intactas.",
+          "confirm": "Reasignar cliente",
+          "confirming": "Reasignando...",
+          "failed": "No se pudo reasignar el cliente.",
+          "ambiguousTitle": "Transferencia bloqueada por {{count}} contactos de destino ambiguos",
+          "ambiguousHint": "Resuelva los contactos duplicados en el destino o elija desactivar o conservar.",
+          "ambiguousCandidates": "Contactos coincidentes en el destino: {{candidates}}",
+          "errors": {
+            "sameClient": "Seleccione un cliente de destino diferente.",
+            "alreadyMappedSibling": "Este cliente ya está asignado a este directorio."
+          }
+        },
+        "clientRowDescription": "Elija qué usuarios y grupos de este directorio pertenecen a este cliente y cómo se gestiona su acceso al portal."
+      }
     },
     "google": {
       "settings": {
@@ -2334,13 +2510,16 @@
         "callbackUri": "URI de devolución de llamada del buzón",
         "complete": {
           "consentDone": "Aprobado por su administrador de Microsoft 365. Ahora puede conectar un buzón.",
+          "consentDoneCalendar": "Aprobado por su administrador de Microsoft 365. Ya puede conectar un buzón o un calendario.",
           "consentPending": "Un administrador de Microsoft 365 de su organización debe aprobar el acceso antes de que se puedan conectar los buzones.",
+          "consentPendingCalendar": "Un administrador de Microsoft 365 de su organización debe aprobar el acceso antes de que se puedan conectar los buzones y los calendarios.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft está listo",
           "waiting": "Esperando la aprobación del administrador"
         },
         "consent": {
           "confirmedDescription": "La aplicación de Microsoft está lista para autorizar el buzón.",
+          "confirmedDescriptionCalendar": "La aplicación de Microsoft está lista para la autorización de buzones y calendarios.",
           "confirmedTitle": "Consentimiento de administrador confirmado",
           "url": "URL de consentimiento de administrador",
           "urlLabel": "URL de consentimiento",
@@ -2348,6 +2527,7 @@
         },
         "copied": "Se copió {{label}}",
         "description": "Elija cómo se conecta AlgaPSA con Microsoft. Conectará los buzones por separado.",
+        "descriptionCalendar": "Elija cómo se conecta AlgaPSA con Microsoft. Conectará los buzones y los calendarios por separado.",
         "errors": {
           "automated": "No se pudo iniciar la creación automatizada de la aplicación de Microsoft.",
           "generic": "No se completó la configuración del correo electrónico de Microsoft.",
@@ -2408,12 +2588,17 @@
           "description": "Conecte Microsoft 365 con la aplicación proporcionada por AlgaPSA. No es necesario registrar una aplicación de Entra.",
           "readyDescription": "La aplicación de Microsoft está aprobada y lista para iniciar sesión en el buzón.",
           "connectAction": "Conectar un buzón →",
+          "suppliedTitle": "Microsoft está listo para conectarse",
+          "suppliedReadyDescriptionCalendar": "La aplicación de Microsoft que suministra AlgaPSA está aprobada. Puede conectar buzones y calendarios de Outlook con ella.",
+          "connectCalendarAction": "Conectar un calendario →",
+          "approveCalendarAction": "Aprobar el acceso al calendario",
+          "approveCalendarHint": "Use «Aprobar el acceso al calendario» si su administrador de Microsoft aprobó esta aplicación antes de que se incluyera el calendario.",
           "unavailableTitle": "Las credenciales de Microsoft de la plataforma no están disponibles",
           "unavailableDescription": "Esta implementación requiere una aplicación mantenida por su organización. Use la configuración avanzada que aparece a continuación para agregar una."
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Nuevo perfil",
+          "newProfile": "Nuevo registro de aplicación",
           "openTeamsSetup": "Abrir configuración de Teams",
           "refresh": "Actualizar",
           "resetProviders": "Restablecer proveedores de Microsoft",
@@ -2502,7 +2687,6 @@
           "capabilitiesHelp": "Only enabled capabilities can bind to this Microsoft app."
         },
         "empty": {
-          "createButton": "Crear perfil de Microsoft",
           "descriptionCe": "Cree un registro de aplicación de Microsoft para el correo de Outlook.",
           "descriptionEe": "Cree primero un perfil con nombre y luego enlácelo explícitamente a MSP SSO, correo de Outlook, sincronización de calendario y Teams.",
           "title": "Aún no hay perfiles de Microsoft"
@@ -2558,7 +2742,7 @@
           "setDefault": "Establecer como predeterminado",
           "storedSecret": "Secret almacenado",
           "teamsAppIdUri": "Application ID URI de Teams",
-          "tenantIdLabel": "Tenant ID de Microsoft:",
+          "tenantIdLabel": "Tenant ID de Microsoft",
           "updating": "Actualizando…",
           "enabledCapabilities": "Enabled capabilities",
           "noEnabledCapabilities": "No enabled capabilities"
@@ -3175,7 +3359,7 @@
             "contains_ci": "contiene, sin distinguir mayúsculas y minúsculas",
             "not_contains_ci": "no contiene, sin distinguir mayúsculas y minúsculas"
           },
-          "addGroup": "Añadir grupo",
+          "addGroup": "Agregar grupo",
           "removeGroup": "Eliminar grupo"
         }
       },
@@ -3657,7 +3841,7 @@
           "devices": "Dispositivos",
           "devicesDescription": "Sincronice los dispositivos de Datto como activos de Alga para los sitios con la sincronización automática activada.",
           "alerts": "Alertas",
-          "alertsDescription": "Las alertas se consultan según la programación configurada en Automatización de alertas, más abajo. Use «Sincronizar alertas» para obtener ahora las alertas abiertas.",
+          "alertsDescription": "Las alertas se consultan según la programación configurada en «Sondeo de alertas», más abajo. Use «Sincronizar alertas» para obtener ahora las alertas abiertas.",
           "webhooks": "Webhook (vía rápida opcional)",
           "webhooksDescription": "La consulta periódica es la vía garantizada. Para recibir alertas en segundos, añada una acción de respuesta por webhook a sus políticas de monitor de Datto usando la URL, la cabecera personalizada y la plantilla del cuerpo que aparecen a continuación.",
           "assetActions": "Acciones de activos",
@@ -3957,7 +4141,7 @@
           "labelPlaceholder": "Por ejemplo: fabric de Acme",
           "keyField": "Clave de API",
           "addKey": "Añadir clave",
-          "addAnother": "Añadir otra clave",
+          "addAnother": "Agregar clave",
           "cancel": "Cancelar",
           "replaceKey": "Reemplazar clave",
           "replaceTitle": "Reemplazar clave: {{label}}",
@@ -4413,7 +4597,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Añadir",
+          "add": "Agregar dominio",
           "refresh": "Actualizar",
           "request": "Solicitar",
           "resetChallenge": "Restablecer desafío",
@@ -4722,7 +4906,11 @@
             "botProfileManifest": "Vuelva a generar el paquete de la aplicación de Teams para que su ID de bot coincida con el perfil de Microsoft seleccionado para Teams.",
             "userLinkage": "Vincule su cuenta de Microsoft en la configuración de su perfil.",
             "conversationReference": "Abra el bot de AlgaPSA en Teams y envíele primero cualquier mensaje, luego vuelva a intentarlo.",
-            "deliveryFailure": "Revise el error de entrega de Teams más reciente y vuelva a intentarlo después de corregir la causa."
+            "deliveryFailure": "Revise el error de entrega de Teams más reciente y vuelva a intentarlo después de corregir la causa.",
+            "transcriptAccess": "En el centro de administración de Teams, abra Meetings > Meeting settings > Transcript API access y active \"Microsoft Graph access\".",
+            "speakerAttribution": "En el centro de administración de Teams, abra Meetings > Meeting settings > Transcript API access, seleccione Configure y active \"Include speaker attribution\".",
+            "transcriptConsent": "Conceda el consentimiento de administrador para OnlineMeetingTranscript.Read.All en Microsoft Entra y revise la directiva de acceso a aplicaciones de Teams del organizador de la reunión.",
+            "recordingConsent": "Conceda el consentimiento de administrador para OnlineMeetingRecording.Read.All en Microsoft Entra y revise la directiva de acceso a aplicaciones de Teams del organizador de la reunión."
           },
           "channelReadiness": {
             "title": "Preparación de canales y tarjeta de ticket de prueba",
@@ -4765,6 +4953,13 @@
               "eeUnavailable": "La integración de Microsoft Teams solo está disponible en Enterprise Edition.",
               "skipped": "Se omitió la tarjeta de ticket de prueba de Teams."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft rechaza las transcripciones de reuniones porque \"Microsoft Graph access\" está desactivado en el centro de administración de Teams. Las grabaciones se siguen guardando.",
+            "speakerAttributionDisabled": "Las transcripciones de reuniones se guardan sin los nombres de los participantes porque \"Include speaker attribution\" está desactivado en el centro de administración de Teams.",
+            "transcriptPermissionDenied": "Microsoft deniega a AlgaPSA el acceso a las transcripciones de reuniones.",
+            "recordingPermissionDenied": "Microsoft deniega a AlgaPSA el acceso a las grabaciones de reuniones.",
+            "affected": "Reuniones afectadas en los últimos 7 días: {{total}}."
           }
         },
         "meetings": {
@@ -4903,8 +5098,7 @@
           "filter": {
             "surfaceLabel": "Superficie",
             "surfaceAll": "Todas las superficies",
-            "actionLabel": "Id. de acción",
-            "actionPlaceholder": "p. ej. assign_ticket"
+            "actionLabel": "Id. de acción"
           },
           "surface": {
             "bot": "Bot",
@@ -4982,7 +5176,54 @@
           "title": "El paquete de la aplicación de Teams está desactualizado",
           "warning": "Su paquete de la aplicación de Teams está desactualizado — vuelva a generarlo y a subirlo.",
           "regenerate": "Regenerar paquete",
-          "regenerating": "Regenerando..."
+          "regenerating": "Regenerando...",
+          "brandingWarning": "La marca de la aplicación cambió después de generar el último paquete. Regenere el paquete y vuelva a subirlo a Teams; de lo contrario, Teams seguirá mostrando el nombre, el icono y el color anteriores."
+        },
+        "branding": {
+          "title": "Marca de la aplicación",
+          "description": "Muestre la aplicación de Teams con su propio nombre, icono y color. El editor y los enlaces de privacidad y términos siguen siendo los de AlgaPSA.",
+          "enabled": {
+            "label": "Usar mi marca",
+            "help": "Si está desactivado, Teams muestra AlgaPSA. Sus valores se conservan.",
+            "notConfigured": "Guarde primero la configuración de Teams que aparece arriba."
+          },
+          "name": {
+            "label": "Nombre de la aplicación",
+            "help": "{{used}} de {{max}} caracteres. Se usa en la aplicación, en su pestaña y en los textos del bot."
+          },
+          "color": {
+            "label": "Color de acento",
+            "help": "Teams puede mostrarlo detrás del icono."
+          },
+          "icon": {
+            "label": "Icono",
+            "help": "Lo ideal es una imagen cuadrada de al menos 192 x 192 píxeles. PNG, JPEG, GIF, WebP o SVG, de hasta 5 MB.",
+            "tenantLogo": "Logotipo del inquilino",
+            "upload": "Imagen subida",
+            "default": "Icono de AlgaPSA",
+            "choose": "Elegir imagen",
+            "unavailable": "No se puede leer el icono guardado, por lo que el paquete usa el icono de AlgaPSA. Vuelva a elegir el icono.",
+            "outlineFallback": "Teams también necesita un icono pequeño blanco sobre fondo transparente. No se puede crear a partir de esta imagen, por lo que allí se usa un simple bocadillo de diálogo. Un logotipo con fondo transparente lo evita."
+          },
+          "preview": {
+            "label": "Vista previa",
+            "icon": "Icono de la aplicación",
+            "outline": "Icono pequeño de la aplicación"
+          },
+          "reset": "Restablecer la marca del inquilino",
+          "save": "Guardar marca",
+          "saved": "Marca de Teams guardada.",
+          "errors": {
+            "load": "No se pudo cargar la marca de Teams",
+            "save": "No se pudo guardar la marca de Teams",
+            "icon": "No se pudo leer la imagen",
+            "nameRequired": "Introduzca un nombre.",
+            "nameTooLong": "Teams admite un máximo de {{max}} caracteres. Acorte el nombre.",
+            "color": "Introduzca un color con el formato #RRGGBB.",
+            "iconTooLarge": "La imagen es demasiado grande. Use una de hasta 5 MB.",
+            "iconUnsupported": "No se puede usar este archivo. Elija una imagen PNG, JPEG, GIF, WebP o SVG.",
+            "iconMissing": "La marca de su inquilino ya no tiene logotipo. Elija otro icono."
+          }
         }
       },
       "unavailable": {
@@ -5249,7 +5490,33 @@
           "dangerTitle": "Desconectar Xero"
         },
         "connectNeedsAttention": "La autorización de Xero se ha completado, pero la conexión aún requiere atención. La sincronización sigue en pausa.",
-        "credentialsStoredDescription": "El ID y el secreto de cliente se almacenan de forma segura."
+        "credentialsStoredDescription": "El ID y el secreto de cliente se almacenan de forma segura.",
+        "invoiceNumbering": {
+          "label": "Dejar que Xero asigne los números de factura",
+          "hint": "Las facturas nuevas toman el siguiente número de esta organización de Xero. Hasta que se exporta una factura, muestra un número provisional y no se puede enviar al cliente. Las facturas que ya están en Xero conservan sus números.",
+          "prefixHint": "Los números provisionales provienen de configuración de facturación → Numeración. Use un prefijo que Xero nunca utilice, para que un número provisional no choque con un número asignado por Xero.",
+          "enabledMessage": "Las facturas que se finalicen a partir de ahora tomarán su número de Xero.",
+          "disabledMessage": "Las facturas que se finalicen a partir de ahora conservarán el número que asigna Alga.",
+          "error": "No se pudo actualizar el modo de numeración de facturas."
+        },
+        "ownApp": {
+          "description": "AlgaPSA se conecta mediante una aplicación de Xero que pertenece a su empresa. Configúrela una vez y haga clic en “Conectar Xero”.",
+          "stepsTitle": "Configure su aplicación de Xero",
+          "stepCreate": "Inicie sesión en el portal para desarrolladores de Xero, haga clic en “New app” y elija “Web app”.",
+          "openPortal": "Abrir el portal para desarrolladores de Xero",
+          "stepRedirect": "Introduzca el sitio web de su empresa y el URI de redirección que se muestra abajo, y cree la aplicación.",
+          "stepCredentials": "Abra la página “Configuration” de la aplicación, copie el ID de cliente y genere un secreto de cliente. Xero muestra el secreto una sola vez.",
+          "stepSave": "Pegue ambos valores en los campos de abajo y guárdelos.",
+          "redirectUriCopied": "URI de redirección copiado",
+          "redirectUriCopyFailed": "No se pudo copiar el URI de redirección."
+        },
+        "sharedApp": {
+          "title": "Aplicación compartida de AlgaPSA",
+          "optionDescription": "También puede conectarse sin una aplicación propia. Xero limita cuántas organizaciones se pueden vincular a la aplicación compartida, por lo que puede rechazar la conexión.",
+          "connect": "Conectar con la aplicación compartida",
+          "connectedTitle": "Se usa la aplicación compartida de AlgaPSA",
+          "connectedDescription": "Para cambiar a su propia aplicación de Xero, desconecte Xero primero y luego introduzca sus credenciales aquí. La nueva conexión no conserva sus asignaciones actuales."
+        }
       }
     },
     "stripe": {
@@ -5345,7 +5612,8 @@
         "configure": "Configurar integración",
         "selectedAction": "Seleccionada",
         "currentIntegration": "Integración de telefonía",
-        "changeIntegration": "Elegir otra"
+        "changeIntegration": "Elegir otra",
+        "title": "Proveedores de telefonía"
       },
       "providers": {
         "teamsPhone": {
@@ -5373,7 +5641,7 @@
           "missingScopes": "Conceda los permisos necesarios de Zoom Phone.",
           "requestFailed": "La solicitud falló. Inténtelo de nuevo.",
           "permission": "Necesita permiso para administrar la configuración del sistema.",
-          "heading": "Zoom Phone · OAuth de servidor a servidor"
+          "connectionDescription": "La aplicación OAuth de servidor a servidor que conecta AlgaPSA con su cuenta de Zoom, y si las llamadas y los mensajes de voz asociados crean tickets."
         },
         "threecx": {
           "label": "3CX",
@@ -5405,7 +5673,8 @@
             "lastChecked": "Última comprobación",
             "notConnectedHint": "Conecte la API de la centralita arriba para usar esta función.",
             "usersBlocked": "El rol de la aplicación API de 3CX no puede leer usuarios. Concédale los derechos necesarios en 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "El rol de la aplicación API de 3CX no puede gestionar contactos. Concédale los derechos necesarios en 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "El rol de la aplicación API de 3CX no puede gestionar contactos. Concédale los derechos necesarios en 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Conecta AlgaPSA con las API de control de llamadas y de configuración de 3CX. La ventana emergente, la llamada con un clic, la importación del historial de llamadas y la sincronización de la agenda necesitan esta conexión."
           },
           "extensions": {
             "title": "Extensiones",
@@ -5417,7 +5686,8 @@
             "pbxUser": "Usuario de la centralita",
             "algaUser": "Usuario de AlgaPSA",
             "unmapped": "Sin asignar",
-            "auto": "asignado por correo"
+            "auto": "asignado por correo",
+            "description": "Asigne cada extensión de 3CX a un usuario de AlgaPSA para que las llamadas de esa extensión se muestren a ese usuario y se registren a su nombre. Cuando es posible, las extensiones se asignan por correo electrónico."
           },
           "cdr": {
             "title": "Importación del historial de llamadas",
@@ -5455,7 +5725,8 @@
             "email": "Correo electrónico",
             "number": "Número de teléfono",
             "cancel": "Cancelar",
-            "save": "Crear contacto"
+            "save": "Crear contacto",
+            "description": "Contactos agregados desde el cliente de 3CX que todavía no tienen cliente o correo electrónico. Elija un cliente, complete el contacto o descártelo."
           }
         },
         "yeastar": {
@@ -5478,7 +5749,8 @@
             "lastChecked": "Última comprobación",
             "notConnectedHint": "Conecte la API de la centralita arriba para usar esta función.",
             "unreachable": "AlgaPSA no pudo alcanzar la dirección de la centralita. Las llamadas se siguen registrando desde el webhook, pero las grabaciones, la asignación de extensiones y la marcación con un clic requieren que nuestros servidores alcancen la centralita.",
-            "refused": "La centralita rechazó estas credenciales. Revise el Client ID y el Client Secret de la aplicación de API."
+            "refused": "La centralita rechazó estas credenciales. Revise el Client ID y el Client Secret de la aplicación de API.",
+            "description": "Conecta AlgaPSA con su centralita Yeastar. Las grabaciones, la lista de extensiones y la llamada con un clic necesitan esta conexión."
           },
           "webhook": {
             "title": "Envío de eventos por webhook",
@@ -5490,7 +5762,8 @@
             "notVerified": "Aún sin verificar",
             "verifiedAt": "Verificado",
             "awaiting": "Esperando el primer evento firmado de la centralita.",
-            "callStatusMonitor": "Las tarjetas en tiempo real necesitan «Call Status Monitor» habilitado en los troncales de la centralita. Sin eso, las llamadas se registran al terminar, pero nadie ve la tarjeta de llamada entrante."
+            "callStatusMonitor": "Las tarjetas en tiempo real necesitan «Call Status Monitor» habilitado en los troncales de la centralita. Sin eso, las llamadas se registran al terminar, pero nadie ve la tarjeta de llamada entrante.",
+            "description": "Permite que la centralita avise a AlgaPSA cuando suena una llamada y cuando termina, para que las llamadas se registren y el técnico vea quién llama."
           },
           "extensions": {
             "title": "Extensiones",
@@ -5502,7 +5775,8 @@
             "pbxUser": "Usuario de la centralita",
             "algaUser": "Usuario de AlgaPSA",
             "unmapped": "Sin asignar",
-            "auto": "asignado por correo"
+            "auto": "asignado por correo",
+            "description": "Asigne cada extensión de Yeastar a un usuario de AlgaPSA para que las llamadas de esa extensión se muestren a ese usuario y se registren a su nombre."
           }
         }
       },
@@ -5647,7 +5921,7 @@
         "description": "La integración con Salesbuildr está disponible en Enterprise Edition."
       },
       "title": "Salesbuildr",
-      "description": "AlgaPSA envía clientes, contactos, productos con precios y existencias a su cuenta de Salesbuildr. Solo se leen datos de vuelta para emparejar registros.",
+      "description": "AlgaPSA envía clientes, contactos, productos con precios y existencias a su cuenta de Salesbuildr. También puede importar pedidos de Salesbuildr y mantener iguales las oportunidades en ambos lados.",
       "loading": "Cargando la configuración de Salesbuildr...",
       "connection": {
         "active": "Conectado",
@@ -5658,18 +5932,22 @@
         "apiKeyStored": "Hay una clave guardada. Introduzca una nueva para reemplazarla.",
         "apiKeyHelp": "Cree una clave de la API pública en Salesbuildr. Se guarda como secreto y no se vuelve a mostrar.",
         "saved": "Conexión guardada. Pruébela para activar la integración.",
+        "savedMoved": "Conexión guardada. La importación de pedidos y la sincronización de oportunidades en ambos sentidos están desactivadas para esta cuenta hasta que las active. Pruebe primero la conexión.",
         "test": "Probar conexión",
         "tested": "Conectado. AlgaPSA está buscando registros coincidentes.",
         "disconnect": "Desconectar",
         "disconnected": "Salesbuildr está desconectado.",
         "disconnectTitle": "¿Desconectar Salesbuildr?",
-        "disconnectMessage": "Se elimina la clave de API y se detiene la sincronización. Los registros de Salesbuildr no cambian y los vínculos se conservan por si vuelve a conectar la misma cuenta."
+        "disconnectMessage": "Se eliminan la clave de API y el secreto del webhook, y se detiene la sincronización. Los registros de Salesbuildr no cambian y los vínculos se conservan por si vuelve a conectar la misma cuenta."
       },
       "phases": {
         "client": "Empresas",
         "contact": "Contactos",
         "service": "Productos",
-        "stock": "Existencias"
+        "stock": "Existencias",
+        "incoming": "Lectura de Salesbuildr",
+        "opportunity": "Oportunidades",
+        "report": "Resultados de pedidos devueltos"
       },
       "status": {
         "title": "Estado de la sincronización",
@@ -5698,8 +5976,11 @@
           "checked": "Revisados",
           "sent": "Enviados",
           "attention": "Requieren atención",
-          "finished": "Finalizado"
-        }
+          "finished": "Finalizado",
+          "conflicts": "Conflictos"
+        },
+        "opportunitiesToReview": "Oportunidades por revisar: {{opportunities}}. Puede decidir en la asignación de abajo.",
+        "opportunitiesStuck": "Oportunidades de Salesbuildr que AlgaPSA no pudo guardar tras varios intentos: {{opportunities}}."
       },
       "setup": {
         "help": "Revise primero las coincidencias de abajo. No se crea ni se cambia nada en Salesbuildr hasta que finalice la configuración.",
@@ -5710,7 +5991,7 @@
       },
       "settings": {
         "title": "Configuración de la sincronización",
-        "description": "Qué se envía a Salesbuildr y con qué frecuencia.",
+        "description": "Qué intercambian AlgaPSA y Salesbuildr, y con qué frecuencia.",
         "interval": "Sincronizar cada",
         "intervalOption": "{{minutes}} minutos",
         "defaultCategory": "Categoría predeterminada de Salesbuildr",
@@ -5728,7 +6009,42 @@
         "locationIdsHelp": "Salesbuildr no muestra la lista de sus ubicaciones; pida a Salesbuildr el ID de cada una. Las ubicaciones sin ID no se envían.",
         "locationIdPlaceholder": "ID de ubicación de Salesbuildr",
         "save": "Guardar configuración",
-        "saved": "Configuración guardada."
+        "saved": "Configuración guardada.",
+        "owner": {
+          "current": "Los registros nuevos se crean a nombre de {{name}}, que activó esta opción.",
+          "you": "Los registros nuevos se crearán a su nombre.",
+          "unusable": "{{name}} ya no puede crear estos registros, así que no se importa nada. Guarde la configuración para que se creen a su nombre.",
+          "missing": "El usuario que activó esta opción ya no existe, así que no se importa nada. Guarde la configuración para que los registros nuevos se creen a su nombre."
+        },
+        "intake": {
+          "enabled": "Importar pedidos de Salesbuildr",
+          "enabledHelp": "Cuando un cliente hace el pedido de una cotización en Salesbuildr, AlgaPSA la agrega como cotización aceptada y crea lo que usted elija abajo. Los pedidos anteriores a la activación no se importan.",
+          "products": "Productos de pago único",
+          "productsSalesOrder": "Agregar a una orden de venta en borrador",
+          "productsTicket": "Agregar como materiales a un ticket nuevo por pedido",
+          "keepOnQuote": "Dejar solo en la cotización",
+          "board": "Tablero para los tickets de pedidos",
+          "boardPlaceholder": "Elija un tablero",
+          "recurring": "Líneas recurrentes",
+          "recurringContract": "Agregar a un contrato en borrador",
+          "win": "Marcar como ganada la oportunidad vinculada",
+          "winHelp": "Un pedido solo encuentra su oportunidad mediante la sincronización en ambos sentidos, que está desactivada.",
+          "createProducts": "Crear los productos que AlgaPSA no tiene",
+          "createProductsHelp": "Si está desactivado, un pedido con un producto desconocido espera hasta que usted vincule el producto.",
+          "serviceType": "Tipo de servicio para productos nuevos",
+          "serviceTypePlaceholder": "Elija un tipo de servicio"
+        },
+        "opportunities": {
+          "enabled": "Sincronizar oportunidades en ambos sentidos",
+          "enabledHelp": "La etapa, el resultado y los importes se mantienen iguales en ambos lados. El nombre, la empresa, el contacto y la fecha de cierre prevista siempre provienen de AlgaPSA.",
+          "conflictHint": "Cuando ambos lados cambian lo mismo, no se escribe nada. La oportunidad se marca abajo y espera a que usted elija qué lado conservar.",
+          "create": "Crear en AlgaPSA las oportunidades que empiezan en Salesbuildr",
+          "stages": "Etapa de Salesbuildr para cada etapa de AlgaPSA",
+          "loadStages": "Cargar etapas",
+          "stagesHelp": "Salesbuildr no ofrece una lista de etapas, así que se toman de las oportunidades que tiene allí. Elija las etapas antes de activar esta opción para que haya menos oportunidades por revisar.",
+          "noStages": "No se encontraron etapas. Cree en Salesbuildr una oportunidad en cada etapa que use y vuelva a cargarlas.",
+          "stageNotSynced": "La etapa no se sincroniza"
+        }
       },
       "records": {
         "title": "Asignación de registros",
@@ -5761,19 +6077,27 @@
           "excluded": "Excluido",
           "synced": "Sincronizado",
           "error": "Problema",
-          "inactive": "Inactivo en Salesbuildr"
+          "inactive": "Inactivo en Salesbuildr",
+          "conflict": "Conflicto"
         },
         "actions": {
           "confirm": "Confirmar",
           "create": "Crear en Salesbuildr",
+          "separate": "Mantener por separado",
           "exclude": "Excluir",
           "include": "Volver a incluir",
           "change": "Elegir otro",
-          "retry": "Reintentar"
+          "retry": "Reintentar",
+          "review": "Revisar"
         },
         "issues": {
           "no_price": "Hoy no se aplica ningún precio en su moneda predeterminada, por lo que el producto no se ofrece.",
-          "no_category": "Elija una categoría predeterminada de Salesbuildr para poder crear este producto."
+          "no_price_yet": "Un pedido agregó este producto y todavía no tiene precio en su moneda predeterminada. No se envía nada a Salesbuildr hasta que usted establezca uno.",
+          "no_category": "Elija una categoría predeterminada de Salesbuildr para poder crear este producto.",
+          "stage_unmapped": "La etapa no se sincroniza porque no tiene equivalente en la configuración.",
+          "currency_mismatch": "Los importes no se sincronizan porque las monedas son distintas.",
+          "both_quote_driven": "Los importes no se sincronizan porque una cotización los fija en ambos lados.",
+          "remote_deleted": "La oportunidad se eliminó en Salesbuildr."
         },
         "stockIssues": {
           "no_cost": "Las existencias no se envían: el producto no tiene costo en su moneda predeterminada.",
@@ -5785,12 +6109,13 @@
           "search": "Buscar en Salesbuildr",
           "noResults": "No se encontró nada.",
           "select": "Vincular"
-        }
+        },
+        "applying": "Aplicando su elección"
       },
       "errors": {
         "not_configured": "Salesbuildr aún no está configurado.",
         "invalid_host": "Introduzca una dirección como https://yourcompany.salesbuildr.com o https://yourcompany.eu1-salesbuildr.com.",
-        "invalid_settings": "Esta configuración no es válida. Compruebe que haya al menos una ubicación de existencias seleccionada.",
+        "invalid_settings": "Esta configuración no es válida. Revise las ubicaciones de existencias, el tablero para los tickets de pedidos y el tipo de servicio para productos nuevos.",
         "missing_api_key": "Introduzca la clave de API de Salesbuildr. Una dirección distinta necesita su propia clave.",
         "unauthorized": "Salesbuildr rechazó la clave de API.",
         "forbidden": "No tiene permiso para hacer esto, o la clave de API no tiene acceso.",
@@ -5807,7 +6132,152 @@
         "tier": "Salesbuildr requiere el plan Pro.",
         "cancelled": "La solicitud se canceló.",
         "internal": "Algo salió mal. Inténtelo de nuevo."
+      },
+      "webhook": {
+        "title": "Webhook",
+        "description": "Salesbuildr puede avisar a AlgaPSA de los pedidos y las oportunidades en el momento. Sin el webhook, llegan con la próxima sincronización programada.",
+        "enable": "Configurar webhook",
+        "refused": "Se rechazó una entrega con un secreto incorrecto ({{time}}). Revise el valor del encabezado en Salesbuildr.",
+        "received": "Última entrega {{time}}: {{event}}",
+        "waiting": "A la espera de la primera entrega de Salesbuildr.",
+        "help": "Agregue en Salesbuildr un webhook con esta dirección y estos eventos, y después un encabezado personalizado con el nombre y el secreto de abajo.",
+        "url": "Dirección del webhook",
+        "events": "Eventos",
+        "header": "Nombre del encabezado",
+        "secret": "Valor del encabezado (secreto)",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "copyField": "Copiar: {{field}}",
+        "showSecret": "Mostrar secreto",
+        "replaceSecret": "Reemplazar secreto",
+        "replaceTitle": "¿Reemplazar el secreto del webhook?",
+        "replaceMessage": "Las entregas se rechazan hasta que escriba el secreto nuevo en Salesbuildr. La sincronización programada sigue encontrando los pedidos."
+      },
+      "orders": {
+        "title": "Pedidos de Salesbuildr",
+        "description": "En qué se convirtió cada cotización pedida.",
+        "counts": "Importados: {{imported}} · En espera: {{waiting}} · Requieren atención: {{attention}}",
+        "lastImported": "Último importado: {{order}} ({{time}})",
+        "attentionOnly": "Solo pedidos que requieren atención",
+        "empty": "Todavía no hay pedidos.",
+        "notWaiting": "Este pedido se está importando o ya se importó. Vuelva a cargar la página para ver su estado.",
+        "retry": "Reintentar",
+        "ignore": "Ignorar",
+        "importAnyway": "Importar de todos modos",
+        "triedAgain": "Se vuelve a intentar en la próxima sincronización.",
+        "columns": {
+          "order": "Pedido",
+          "received": "Recibido",
+          "status": "Estado",
+          "actions": "Acciones"
+        },
+        "statuses": {
+          "pending_fetch": "Pendiente de lectura",
+          "pending_apply": "Pendiente de importación",
+          "imported": "Importado",
+          "attention": "Requiere atención",
+          "failed": "Con error",
+          "ignored": "Ignorado"
+        },
+        "result": {
+          "quote": "Cotización {{number}}",
+          "contract": "Contrato",
+          "salesOrder": "Orden de venta {{number}}",
+          "ticket": "Ticket {{number}}",
+          "opportunity": "Oportunidad",
+          "openLines": "Líneas que solo están en la cotización: {{lines}}."
+        },
+        "steps": {
+          "contract": "No se creó el contrato.",
+          "products": "No se agregaron los productos.",
+          "opportunity": "La oportunidad no se marcó como ganada."
+        },
+        "stepCodes": {
+          "quote_changed": "La cotización se modificó o se eliminó en AlgaPSA.",
+          "frequency_not_allowed": "Una línea recurrente tiene una frecuencia de facturación distinta de la del cliente.",
+          "already_invoiced": "La cotización ya está en una factura.",
+          "already_on_sales_order": "Los productos ya están en una orden de venta.",
+          "lines_refused": "Necesitan un número de serie, no hay existencias o no se pueden usar como materiales. Agréguelos usted al ticket.",
+          "opportunity_missing": "Se eliminó en AlgaPSA.",
+          "opportunity_closed": "Ya estaba cerrada en AlgaPSA.",
+          "close_gate_refused": "Una comprobación para ganar oportunidades lo rechazó.",
+          "failed": "Algo salió mal.",
+          "not_attempted": "Falló un paso anterior."
+        },
+        "codes": {
+          "unknown_company": "La empresa no está vinculada a un cliente. Vincúlela en la asignación de abajo y reintente.",
+          "unknown_product": "Hay un producto sin vincular. Vincúlelo en la asignación de abajo o permita productos nuevos, y reintente.",
+          "fractional_quantity": "Una cantidad no es un número entero.",
+          "invalid_price": "Falta un precio o no se puede leer.",
+          "unknown_term": "La importación de pedidos no admite este plazo de facturación.",
+          "recurring_free_text": "Una línea recurrente no tiene producto. Asígnele uno en Salesbuildr y reintente.",
+          "no_lines": "La cotización no tiene líneas.",
+          "no_acting_user": "El usuario que activó la importación de pedidos ya no puede crear registros. Guarde la configuración para asumirla y reintente.",
+          "ambiguous_product": "Un producto coincide con más de un producto de AlgaPSA. Vincúlelo en la asignación de abajo y reintente.",
+          "unsupported_currency": "AlgaPSA no admite la moneda de esta cotización.",
+          "currency_conflict": "La oportunidad ya tiene una cotización aceptada en otra moneda.",
+          "settings_outdated": "El tablero de tickets o el tipo de servicio elegido en la configuración ya no se puede usar. Elija otro y reintente.",
+          "quote_deleted": "La cotización importada para este pedido se eliminó en AlgaPSA.",
+          "forbidden": "Al usuario que activó la importación de pedidos le falta un permiso que este pedido necesita. Según la configuración, puede ser el permiso para crear cotizaciones, tickets o productos, o para modificar oportunidades. Un administrador que tenga esos permisos puede guardar la configuración para asumir la importación y luego reintentar.",
+          "refused": "AlgaPSA no pudo aceptar la cotización.",
+          "fetch_failed": "No se pudo leer la cotización de Salesbuildr.",
+          "internal": "Algo salió mal.",
+          "total_mismatch": "Los totales de Salesbuildr y AlgaPSA no coinciden. Revise la cotización.",
+          "contact_not_linked": "El contacto no está vinculado, así que la cotización no lo incluye.",
+          "opportunity_not_linked": "La oportunidad no está vinculada, así que la cotización no la incluye. Las oportunidades se vinculan mediante la sincronización en ambos sentidos.",
+          "content_changed": "La cotización cambió en Salesbuildr después de importarse."
+        }
+      },
+      "conflict": {
+        "title": "Revisar {{name}}",
+        "loading": "Cargando ambos lados...",
+        "asOf": "Valores de Salesbuildr del {{time}}",
+        "gone": "Esta oportunidad ya no necesita una decisión.",
+        "saved": "Guardado. Se está aplicando su elección.",
+        "apply": "Aplicar",
+        "applyHelp": "Su elección se aplica con una sincronización que empieza enseguida. En AlgaPSA el cambio queda registrado a su nombre.",
+        "amounts": "{{monthly}} al mes, {{onetime}} de pago único",
+        "noStage": "Sin etapa",
+        "nothingToDecide": "Aquí no hay nada que decidir.",
+        "lossReasonPlaceholder": "Elija un motivo",
+        "items": {
+          "progress": "Etapa y resultado",
+          "value": "Importes"
+        },
+        "keep": {
+          "alga": "Conservar AlgaPSA",
+          "salesbuildr": "Conservar Salesbuildr",
+          "leave": "Dejar ambos como están"
+        },
+        "again": {
+          "alga": "Volver a enviar el valor de AlgaPSA",
+          "salesbuildr": "Volver a aplicar el valor de Salesbuildr"
+        },
+        "codes": {
+          "alga_closed": "AlgaPSA no puede reabrir una oportunidad cerrada.",
+          "remote_closed": "AlgaPSA no puede reabrir una oportunidad en Salesbuildr. Reábrala allí.",
+          "remote_refused": "Salesbuildr no aceptó el valor de AlgaPSA.",
+          "close_gate": "AlgaPSA no pudo marcar la oportunidad como ganada.",
+          "changed_again": "La oportunidad cambió después de mostrarse o decidirse. Revise los valores y elija de nuevo."
+        },
+        "itemDescriptions": {
+          "progress": "En qué punto está la oportunidad en cada lado.",
+          "value": "Cuánto vale la oportunidad en cada lado."
+        }
+      },
+      "closeRefusals": {
+        "open_commitments_one": "Primero resuelva o rechace {{count}} compromiso abierto de la oportunidad.",
+        "open_commitments_other": "Primero resuelva o rechace {{count}} compromisos abiertos de la oportunidad."
+      },
+      "adopted": {
+        "title": "Oportunidad de Salesbuildr",
+        "nextAction": "Revisar la oportunidad de Salesbuildr"
       }
+    },
+    "setup": {
+      "configure": "Configurar",
+      "overview": "Resumen",
+      "connection": "Conexión"
     }
   },
   "errors": {

@@ -1,12 +1,12 @@
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
-import type { IUser } from '@alga-psa/types';
+import type { IProjectTemplateChecklistItem, IUser } from '@alga-psa/types';
 import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { addDays } from 'date-fns';
 import ProjectModel from '../models/project';
 import ProjectTaskModel from '../models/projectTask';
-import { createProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
+import { addProjectTaskChecklistItems, createProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { validateData } from '@alga-psa/validation';
 import { applyTemplateSchema } from '../schemas/projectTemplate.schemas';
@@ -522,23 +522,21 @@ export async function applyProjectTemplate(
     if (options.copyChecklists && options.copyTasks) {
       const templateTaskIds = Array.from(taskMap.keys());
       if (templateTaskIds.length > 0) {
-        const templateChecklists = await tenantScopedTable(trx, 'project_template_checklist_items', tenant)
+        const templateChecklists: IProjectTemplateChecklistItem[] = await tenantScopedTable(trx, 'project_template_checklist_items', tenant)
           .whereIn('template_task_id', templateTaskIds);
 
-        for (const templateItem of templateChecklists) {
-        const newTaskId = taskMap.get(templateItem.template_task_id);
-
-        if (newTaskId) {
-          await tenantScopedTable(trx, 'task_checklist_items', tenant)
-            .insert({
-              tenant,
-              task_id: newTaskId,
-              item_name: templateItem.item_name,
-              description: templateItem.description,
-              order_number: templateItem.order_number,
-              completed: templateItem.completed ?? false
-            });
-        }
+        for (const [templateTaskId, newTaskId] of taskMap) {
+          await addProjectTaskChecklistItems(trx, tenant, user ? { userId: user.user_id } : null, {
+            taskId: newTaskId,
+            items: templateChecklists
+              .filter((templateItem) => templateItem.template_task_id === templateTaskId)
+              .map((templateItem) => ({
+                item_name: templateItem.item_name,
+                description: templateItem.description,
+                order_number: templateItem.order_number,
+                completed: templateItem.completed ?? false,
+              })),
+          });
         }
       }
     }

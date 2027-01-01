@@ -16,6 +16,7 @@ import { ticketUpdateStamp } from '../lib/tickets/ticketUpdateStamp';
 import { tenantDb } from '@alga-psa/db';
 import { recordSeatTicketCreated, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { applyCommentResponseState, announcerFor } from '../lib/tickets/responseState';
+import { maybeReopenBundleMasterFromChildReply } from '../lib/tickets/bundleReopen';
 import { historicalCommentViolation, type HistoricalCommentViolation } from '../lib/tickets/historicalComment';
 import {
   nativeReplyAudience,
@@ -53,6 +54,11 @@ import {
   type BoardFieldSelection,
 } from '../lib/tickets/boardFieldFallbackTrace';
 import { buildTicketCommentAddedPayload, buildTicketModelChanges } from '../lib/tickets/ticketWorkflowEventPayloads';
+import {
+  prepareTicketContactGroupPatch,
+  recordTicketContactGroupChange,
+  resolveTicketContactGroupForCreate,
+} from '../lib/tickets/ticketContactGroup';
 import { TICKET_ACTIVITY_SOURCE } from '../lib/ticketActivity';
 
 // LEVERAGE: pattern ticket-origins-duplicate — copy of TICKET_ORIGINS in @alga-psa/types (shared cannot import types); keep both in sync
@@ -106,6 +112,8 @@ export const createTicketFromAssetSchema = z.object({
   client_id: z.string().guid('Client ID must be a valid UUID'),
   // FR-E8: the asset's assignee, or a shared workspace's single user.
   contact_name_id: z.string().guid('Contact ID must be a valid UUID').nullable().optional(),
+  // As in CreateTicketInput: omitted takes the client's default group, null means none.
+  contact_group_id: z.string().guid('Contact group ID must be a valid UUID').nullable().optional(),
   // FR-F2: an explicit pick wins; omitted means "inherit from the asset".
   billing_profile_id: z.string().guid('Billing profile ID must be a valid UUID').nullable().optional()
 });
@@ -128,6 +136,7 @@ export const ticketSchema = z.object({
   location_id: z.string().guid().nullable().optional(),
   billing_profile_id: z.string().guid().nullable().optional(),
   contact_name_id: z.string().guid().nullable(),
+  contact_group_id: z.string().guid().nullable().optional(),
   status_id: z.string().guid(),
   category_id: z.string().guid().nullable(),
   subcategory_id: z.string().guid().nullable(),
@@ -205,6 +214,8 @@ export const createCommentSchema = z.object({
 // =============================================================================
 
 type ResolvedTicketCandidate = {
+  contact_group_id?: string | null;
+  location_id?: string | null;
   client_id?: string;
   board_id?: string;
   contact_name_id?: string | null;
@@ -227,6 +238,11 @@ export interface CreateTicketInput {
   description?: string;
   client_id?: string;
   contact_id?: string; // Note: Maps to contact_name_id in database
+  /**
+   * A contact group of the ticket's client, next to the requester and never instead of one.
+   * undefined = nobody said (the client's default group applies, if the board allows it); null = explicitly none.
+   */
+  contact_group_id?: string | null;
   /** undefined = nobody said (resolved from the contact); null = explicitly none. */
   location_id?: string | null;
   /**
@@ -296,6 +312,8 @@ export interface CreateTicketFromAssetInput {
   client_id: string;
   /** FR-E8: the asset's assignee, or a shared workspace's single user. */
   contact_name_id?: string | null;
+  /** Omitted takes the client's default group; null means none. */
+  contact_group_id?: string | null;
   /** FR-F3: the profile resolved from the asset (or its location). */
   billing_profile_id?: string | null;
 }
@@ -306,6 +324,7 @@ export interface UpdateTicketInput {
   client_id?: string;
   location_id?: string | null;
   contact_name_id?: string | null;
+  contact_group_id?: string | null;
   status_id?: string;
   board_id?: string;
   category_id?: string | null;
@@ -334,6 +353,8 @@ export interface ValidationOptions {
    * path funnels through `createTicket`, so this is where the rule is applied once.
    */
   boardFieldPolicy?: BoardFieldPolicy;
+  /** One of TICKET_ACTIVITY_SOURCE, for the timeline entries `updateTicket` writes itself. */
+  activitySource?: string;
 }
 
 export interface BusinessRuleResult {
@@ -425,6 +446,13 @@ export interface CreateCommentInput {
    * CHECK does.
    */
   retained_attribution?: RetainedCommentAttribution;
+  /**
+   * Explicitly opt into reopening a closed bundle master when this public,
+   * non-opening reply lands on a bundled child ticket (`reopen_on_child_reply`).
+   * Default false so automated workflow comments, webhooks, and system notes
+   * never reopen a closed master; only inbound-email replies opt in.
+   */
+  reopenBundleMasterOnChildReply?: boolean;
 }
 
 export interface HistoricalCommentInput {
@@ -556,7 +584,7 @@ export function validateData<T>(schema: z.ZodSchema<T>, data: unknown): T {
  */
 export function cleanNullableFields(data: Record<string, any>): Record<string, any> {
   const cleaned = { ...data };
-  const nullableFields = ['contact_name_id', 'category_id', 'subcategory_id', 'location_id', 'assigned_to', 'assigned_team_id'];
+  const nullableFields = ['contact_name_id', 'contact_group_id', 'category_id', 'subcategory_id', 'location_id', 'assigned_to', 'assigned_team_id'];
   
   for (const field of nullableFields) {
     if (cleaned[field] === '') {
@@ -585,6 +613,7 @@ export const INPUT_DRIVEN_TICKET_COLUMNS = [
   'url',
   'client_id',
   'contact_name_id',
+  'contact_group_id',
   'location_id',
   'billing_profile_id',
   'status_id',
@@ -664,6 +693,7 @@ const CREATE_TICKET_FIELD_HANDLING: { [K in keyof CreateTicketInput]-?: TicketCr
     kind: 'resolve',
     build: ({ cleanedInput }) => ({ contact_name_id: cleanedInput.contact_id || null }),
   },
+  contact_group_id: { kind: 'column', column: 'contact_group_id', nullish: true },
   location_id: { kind: 'column', column: 'location_id' },
   billing_profile_id: {
     kind: 'resolve',
@@ -1187,6 +1217,16 @@ export class TicketModel {
       }
     }
 
+    // The same two meanings of `undefined` and `null` for the contact group. An imported or
+    // backdated ticket is a record of the past, so it never takes today's default.
+    const recordsThePast = Boolean(input.historical)
+      || (isSilentTicketCreation(eventPublisher) && eventPublisher.kind === 'silent');
+    cleanedInput.contact_group_id = await resolveTicketContactGroupForCreate(trx, tenant, {
+      clientId: cleanedInput.client_id,
+      boardId: cleanedInput.board_id,
+      contactGroupId: recordsThePast ? cleanedInput.contact_group_id ?? null : cleanedInput.contact_group_id,
+    });
+
     // R2/R4/R6 for every create path, applied once in the funnel they all reach. The policy says
     // whether a value that does not fit the board is refused (a person or API caller sees the
     // error) or repaired (nobody would).
@@ -1275,6 +1315,8 @@ export class TicketModel {
       client_id: cleanedInput.client_id ?? undefined,
       board_id: cleanedInput.board_id ?? undefined,
       contact_name_id: cleanedInput.contact_id,
+      contact_group_id: cleanedInput.contact_group_id,
+      location_id: cleanedInput.location_id,
       billing_profile_id: resolvedBillingProfileId,
       assigned_to: assignedTo,
       assigned_team_id: team?.teamId ?? null,
@@ -1353,6 +1395,17 @@ export class TicketModel {
           category_id: dbData.category_id ?? null,
           subcategory_id: dbData.subcategory_id ?? null,
         },
+        source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
+        userId,
+        occurredAt: enteredAt,
+      });
+    }
+
+    if (dbData.contact_group_id) {
+      await recordTicketContactGroupChange(trx, tenant, {
+        ticketId,
+        from: null,
+        to: dbData.contact_group_id,
         source: ticketActivitySourceForOrigin(cleanedInput.ticket_origin, cleanedInput.source),
         userId,
         occurredAt: enteredAt,
@@ -1511,6 +1564,7 @@ export class TicketModel {
       status_id: validatedData.status_id,
       board_id: validatedData.board_id,
       contact_id: contactId,
+      contact_group_id: validatedData.contact_group_id,
       billing_profile_id: billingProfileId,
       entered_by: enteredBy,
       attributes: {
@@ -1554,7 +1608,8 @@ export class TicketModel {
     validationOptions: ValidationOptions = {},
     eventPublisher?: IEventPublisher,
     analyticsTracker?: IAnalyticsTracker,
-    userId?: string
+    userId?: string,
+    lockedTicket?: ITicket,
   ): Promise<any> {
     // Validate required parameters
     if (!ticketId) {
@@ -1575,7 +1630,7 @@ export class TicketModel {
     // Serialize the assignment snapshot with its mutation, including team drops.
     const db = tenantDb(trx, tenant);
 
-    const currentTicket = await db.table('tickets')
+    const currentTicket = lockedTicket ?? await db.table('tickets')
       .where({ ticket_id: ticketId })
       .forUpdate()
       .first();
@@ -1645,6 +1700,7 @@ export class TicketModel {
     );
     const [patchProblem] = patchProblems;
     if (patchProblem) throw new BoardFieldRuleError(patchProblem);
+    await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
 
     // Human-work guard: validate assigned_to only when this write changes it, so legacy
     // references (e.g. a former agent user) never block unrelated edits.
@@ -1710,6 +1766,16 @@ export class TicketModel {
       await finalizeResourceReassignment(updatedTicket.assigned_to);
       // Settle placement after explicit team resolution and resource finalization.
       await releaseSeatTicketOnMove(trx, tenant, ticketId, currentTicket, updatedTicket);
+    }
+
+    if ('contact_group_id' in updateData) {
+      await recordTicketContactGroupChange(trx, tenant, {
+        ticketId,
+        from: currentTicket.contact_group_id ?? null,
+        to: updateData.contact_group_id ?? null,
+        source: validationOptions.activitySource,
+        userId: input.updated_by ?? userId ?? null,
+      });
     }
 
     const finalChanges = Object.fromEntries(Object.keys(updateData).map((key) => [key, updatedTicket[key]]));
@@ -2014,6 +2080,26 @@ export class TicketModel {
             ? trx.raw('GREATEST(last_activity_at, ?::timestamptz)', [stamp])
             : stamp,
         });
+    }
+
+    // Reopen a closed bundle master before evaluating response-state rules so
+    // a freshly reopened sync_updates master transitions cleanly to awaiting_internal.
+    // Opt-in only (inbound email replies) and guarded on ticket.master_ticket_id
+    // already loaded above so workflow/system comments never reopen a closed master
+    // and non-bundled tickets incur zero additional SQL statements on the hot path.
+    if (
+      input.reopenBundleMasterOnChildReply === true &&
+      !commentIsInternal &&
+      !imported &&
+      !validatedData.metadata?.opensTicket &&
+      ticket.master_ticket_id
+    ) {
+      await maybeReopenBundleMasterFromChildReply(
+        trx,
+        tenant,
+        validatedData.ticket_id,
+        validatedData.author_id ?? userId ?? null
+      );
     }
 
     // An imported comment is not a live client reply: it never changes the

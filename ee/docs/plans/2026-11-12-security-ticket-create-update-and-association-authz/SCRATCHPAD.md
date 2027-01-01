@@ -167,3 +167,16 @@ The database tests use independent connections to observe blocking on the ticket
 - The co-managed lifecycle fixture checks both board and client moves through all three updates. A same-team MSP can authorize the provisional move with the old assignment. The resolved release is denied, preserving the full ticket row, resources, responsibility row and events. With the restriction disabled, the same move clears the assignment, team and resources and returns responsibility to the MSP.
 - The review passed 143 CE+EE PostgreSQL cases across the lifecycle, responsibility SLA, ticket mutation and co-managed ticket suites. It also passed 181 targeted assignment, bundle and REST tests.
 - All six CE query-budget checks passed. TypeScript checks passed for DB, authorization, tickets, shared and the full server.
+
+## Repair against current main
+
+The merge base was `ecd1fe7b1aa18183c29be6270870e53da6ee5051`. The repair integrates `6673599a80d16fc1cd8204c1e2a0e6b3fa5ad0f8` into the reviewed branch. The source findings remain verbatim.
+
+- Native, cached and REST updates use the shared locked ticket record and pass the effective placement through the same destination decision. Client changes clear omitted links that belong to the previous client. Group ownership and asset restrictions are checked in the same transaction.
+- Portal reads retain request-local visibility caching. Locked mutations reread contact membership, group rules and boards in the transaction. The test fixture uses the current many-to-many membership table.
+- Native and REST deletes register stored-object removal with the root transaction. A rolled-back delete keeps its file metadata and stored bytes. The maintenance job can retry a removal recorded by a committed delete.
+- Records Import authorizes the resolved insert candidate, including board defaults. The merge-base comparison also identified the Teams message creator, ordered quote ticket creation and material attachment, native quick assignment, ticket asset attachment and external-link mutations. These use the shared candidate or mutation gate. Existing bundle commands and inbound state propagation retain their domain workflows.
+- Review the dedicated team and status contracts and clear-team behavior when a primary assignee is removed. The generic REST update rejects `entered_at` and `assigned_team_id` by field. [API changes](../../../../docs/plans/2026-11-12-ticket-update-release-notes.md)
+- Plan T003 is the two-connection team-assignment case in `ticketMutationAuthorization.db.test.ts`. PR #5306 tracks an independent unit failure.
+
+The CE canonical query scenario was recorded from three matching runs. It uses 502 statements and 26 lock statements, compared with main's 506 and 20. Ticket list and detail use 13 and 27 statements. Update uses 17 statements and four lock statements. Board move uses 31 statements and four lock statements. The six additional lock statements retain the ticket and authorization state during the two writes. The unserved-seat neutrality comparison still passes.

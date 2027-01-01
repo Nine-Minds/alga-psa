@@ -77,11 +77,11 @@ export default function CoManagedTicketHandbackComposer({ targets, idPrefix = 'c
 
   const locked = busy || uncertain || Boolean(outcome);
   return (
-    <details id={idPrefix} open className="rounded-lg border border-[rgb(var(--color-border-200))] p-4">
+    <details id={idPrefix} open className="rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
       <summary id={`${idPrefix}-open`} className="cursor-pointer font-medium">
         {t('coManaged.queue.bulkHandback.title', 'Return tickets to customer IT')}
       </summary>
-      <form className="mt-3 space-y-3" onSubmit={event => { event.preventDefault(); void submit(); }}>
+      <form className="mt-block space-y-field" onSubmit={event => { event.preventDefault(); void submit(); }}>
         {!outcome && (
           <>
             <p className="text-sm">
@@ -101,7 +101,7 @@ export default function CoManagedTicketHandbackComposer({ targets, idPrefix = 'c
         )}
         {uncertain && <p role="alert" className="text-destructive">{t('coManaged.ticket.uncertain', 'The result could not be confirmed. Retry the same request, or reload to check the current ticket before making another change.')}</p>}
         {outcome && (
-          <ul id={`${idPrefix}-results`} role="status" className="space-y-1">
+          <ul id={`${idPrefix}-results`} role="status" className="space-y-fact">
             {outcome.results.map(result => (
               <li key={result.index}>
                 {outcome.labels[result.index]}: {result.ok
@@ -111,7 +111,7 @@ export default function CoManagedTicketHandbackComposer({ targets, idPrefix = 'c
             ))}
           </ul>
         )}
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           {!outcome ? (
             <Button id={`${idPrefix}-submit`} type="submit" disabled={busy || !targets.length || (!uncertain && !note.trim())}>
               {busy ? t('common:actions.saving') : uncertain ? t('coManaged.ticket.retry', 'Retry') : t('coManaged.ticket.handback', 'Return to customer')}

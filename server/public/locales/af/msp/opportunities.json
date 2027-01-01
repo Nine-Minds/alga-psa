@@ -72,7 +72,7 @@
       "addDocument": "Heg ’n dokument aan",
       "confidence": "U vertrouensvlak",
       "confidenceNote": "Die eienaar bepaal die vertrouensvlak. Die bewyse bepaal die stadium. Die twee word langs mekaar gewys en nooit saamgevoeg nie.",
-      "createQuote": "Skep kwotasie",
+      "createQuote": "Voeg kwotasie by",
       "documents": "Dokumente",
       "documentsLoading": "Dokumente word gelaai…",
       "draftFollowUp": "Stel opvolgboodskap op",
@@ -204,6 +204,7 @@
       "title": "Oorsig van die verkoopspyplyn"
     },
     "new": "Nuwe verkoopsgeleentheid",
+    "add": "Voeg verkoopsgeleentheid by",
     "onePager": {
       "average": "Maandelikse gemiddelde",
       "billed": "Gefaktureer",
@@ -364,8 +365,7 @@
       "won": "Gewen"
     },
     "steps": {
-      "add": "Voeg ’n stap by",
-      "addHere": "Voeg hier ’n stap by",
+      "add": "Voeg stap by",
       "addTitle": "Voeg ’n stap by",
       "applyTemplate_one": "Voeg die {{count}} voorgestelde stap by",
       "applyTemplate_other": "Voeg die {{count}} voorgestelde stappe by",

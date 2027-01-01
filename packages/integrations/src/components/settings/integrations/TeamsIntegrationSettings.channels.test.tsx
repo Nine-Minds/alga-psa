@@ -22,6 +22,11 @@ const sendTeamsTestChannelCardActionMock = vi.hoisted(() => vi.fn());
 const listTeamsDeliveriesMock = vi.hoisted(() => vi.fn());
 const listTeamsAuditEventsMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 vi.mock('../../../actions', () => ({
   getMicrosoftIntegrationStatus: (...args: unknown[]) => getMicrosoftIntegrationStatusMock(...args),
   getTeamsIntegrationStatus: (...args: unknown[]) => getTeamsIntegrationStatusMock(...args),

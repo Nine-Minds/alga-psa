@@ -199,29 +199,6 @@ export async function cancelSubscriptionAction(): Promise<ICancelSubscriptionRes
 /**
  * CE Stub - Not available in Community Edition
  */
-export async function reduceLicenseCount(
-  _tenantId: string,
-  _newQuantity: number,
-): Promise<{
-  success: boolean;
-  data?: {
-    scheduledChange: boolean;
-    effectiveDate: string;
-    currentQuantity: number;
-    newQuantity: number;
-  };
-  error?: string;
-}> {
-  logger.warn('[CE] reduceLicenseCount called but Stripe integration is EE-only');
-  return {
-    success: false,
-    error: 'This feature is only available in Enterprise Edition',
-  };
-}
-
-/**
- * CE Stub - Not available in Community Edition
- */
 export async function reduceLicenseCountAction(
   _newQuantity: number,
 ): Promise<{

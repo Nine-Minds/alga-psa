@@ -105,7 +105,8 @@ vi.mock('@alga-psa/tags/models/tagMapping', () => ({
   },
 }));
 
-vi.mock('../lib/ticketRecordAuthorization', () => ({
+vi.mock('../lib/ticketRecordAuthorization', async original => ({
+  ...await original<typeof import('../lib/ticketRecordAuthorization')>(),
   authorizeTicketRecordAccess: (...args: any[]) => authorizeTicketRecordAccessMock(...args),
 }));
 
@@ -501,6 +502,7 @@ describe('ticketActions bulk notification suppression options', () => {
       'ticket-1',
       { status_id: 'status-cleanup' },
       options,
+      undefined, undefined, undefined,
     );
     expect(updateTicketInTransactionMock).toHaveBeenNthCalledWith(
       2,
@@ -510,6 +512,7 @@ describe('ticketActions bulk notification suppression options', () => {
       'ticket-2',
       { status_id: 'status-cleanup' },
       options,
+      undefined, undefined, undefined,
     );
   });
 
@@ -526,6 +529,7 @@ describe('ticketActions bulk notification suppression options', () => {
       'ticket-normal-1',
       { status_id: 'status-normal' },
       {},
+      undefined, undefined, undefined,
     );
     expect(updateTicketInTransactionMock).toHaveBeenNthCalledWith(
       2,
@@ -535,6 +539,7 @@ describe('ticketActions bulk notification suppression options', () => {
       'ticket-normal-2',
       { status_id: 'status-normal' },
       {},
+      undefined, undefined, undefined,
     );
   });
 
@@ -576,7 +581,7 @@ describe('ticketActions bulk notification suppression options', () => {
       'tenant-1',
       'ticket-assignee',
       { assigned_to: 'user-2' },
-      options,
+      { ...options, clearTeamOnAssignment: true },
     );
   });
 

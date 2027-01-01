@@ -26,7 +26,7 @@ import { loadDocumentVariant, type DocumentVariant } from '../services/documents
 import { authorizeProjectTaskMutation, authorizeProjectTaskRead } from '../services/documents/entityAdapters';
 import { createProjectedFileResponse, createProjectedPreviewResponse } from '../utils/projectedFileResponse';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { getConnection } from '../../db/db';
 import {
   AuthenticatedApiRequest,
@@ -80,7 +80,7 @@ export class ApiProjectTaskDocumentController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
         const taskId = this.pathId(req, 'tasks', 'task');
-        return await runWithTenant(apiRequest.context.tenant, async () =>
+        return await runWithApiContext(apiRequest.context, async () =>
           run({ apiRequest, req, taskId, knex: await getConnection(apiRequest.context.tenant) }));
       } catch (error) {
         return handleApiError(error);

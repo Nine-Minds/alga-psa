@@ -45,13 +45,13 @@ export function UpgradePrompt({
   return (
     <Card
       className={cn(
-        'relative min-w-0 overflow-hidden border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-6',
+        'relative min-w-0 overflow-hidden border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card',
         className,
       )}
     >
       <div className="absolute inset-x-0 top-0 h-1 bg-[rgb(var(--color-primary-500))]" />
       <div className="mx-auto flex max-w-lg flex-col items-center text-center">
-        <div className="chip-primary mb-4 rounded-full p-3">
+        <div className="chip-primary mb-block rounded-full p-3">
           <LockKeyhole aria-hidden="true" className="h-5 w-5" />
         </div>
         <p className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
@@ -61,7 +61,7 @@ export function UpgradePrompt({
           {featureName}
         </h2>
         <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">{pitch}</p>
-        <Button id={ctaId} asChild className="mt-5 gap-2">
+        <Button id={ctaId} asChild className="mt-block gap-2">
           <Link
             href={ctaHref}
             target={isExternalCta ? '_blank' : undefined}
@@ -72,7 +72,7 @@ export function UpgradePrompt({
           </Link>
         </Button>
         {children ? (
-          <div className="mt-4 text-xs text-[rgb(var(--color-text-500))]">{children}</div>
+          <div className="mt-block text-xs text-[rgb(var(--color-text-500))]">{children}</div>
         ) : null}
       </div>
     </Card>

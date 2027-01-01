@@ -56,7 +56,7 @@ export async function createTicketReadScope(
   /** Share one cache across the request so the tenant fast-path probe runs once. */
   requestCache: RequestLocalAuthorizationCache = new RequestLocalAuthorizationCache()
 ): Promise<TicketReadScope> {
-  const contactVisibility = await resolveClientVisibility(trx, tenant, user);
+  const contactVisibility = await resolveClientVisibility(trx, tenant, user, requestCache);
   const selectedBoardIds = contactVisibility === null ? [] : contactVisibility?.visibleBoardIds ?? undefined;
   // Same fast path as resolveNarrowedReadScope: the one cached probe proves no bundle rule and no built-in
   // resolver can apply, and an MSP reader has no contact visibility, so no predicate exists to compile.
@@ -86,6 +86,7 @@ function ticketSqlAdapter(alias: string): RelationshipSqlAdapter {
     contactColumn: `${alias}.contact_name_id`,
     billingProfileColumn: `${alias}.billing_profile_id`,
     watchListColumn: `${alias}.attributes`,
+    contactGroupColumn: `${alias}.contact_group_id`,
     teamColumn: `${alias}.assigned_team_id`,
     applyAssignedUsers(query, userIds) {
       const ids = Array.from(new Set(userIds.filter((value) => typeof value === 'string' && value.length > 0)));
@@ -191,6 +192,7 @@ export async function narrowTicketQueryToReadable(
       `${alias}.board_id`,
       `${alias}.assigned_team_id`,
       `${alias}.contact_name_id`,
+      `${alias}.contact_group_id`,
       `${alias}.billing_profile_id`,
       `${alias}.attributes`
     )) as Array<Record<string, any>>;

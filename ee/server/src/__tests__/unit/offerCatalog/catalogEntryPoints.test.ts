@@ -42,6 +42,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string; amount?: string }) =>
     options?.defaultValue ?? (options?.amount ? key + ' ' + options.amount : key);
   return {
+    useOptionalI18n: () => undefined,
     useTranslation: () => ({ t }),
     useFormatters: () => ({ formatCurrency: (amount: number, currency: string) =>
       new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount) }),

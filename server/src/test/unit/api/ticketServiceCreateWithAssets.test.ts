@@ -123,6 +123,8 @@ function newService() {
   const service = new TicketService();
   vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
   vi.spyOn(service as any, 'safePublishEvent').mockResolvedValue(undefined);
+  // Read and same-client authorization is exercised against Postgres in ticketAssetLinkPaths.db.test.ts.
+  vi.spyOn(service as any, 'assertAssetLinksAllowed').mockResolvedValue(undefined);
   return service;
 }
 

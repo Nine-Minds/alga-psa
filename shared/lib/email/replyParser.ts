@@ -225,6 +225,8 @@ const textTicketInlineRegex = /ALGA-TICKET-ID:(?<ticket>[A-Za-z0-9\-]+)/i;
 const textCommentInlineRegex = /ALGA-COMMENT-ID:(?<comment>[A-Za-z0-9\-]+)/i;
 const textThreadInlineRegex = /ALGA-THREAD-ID:(?<thread>[A-Za-z0-9\-]+)/i;
 const textProjectInlineRegex = /ALGA-PROJECT-ID:(?<project>[A-Za-z0-9\-]+)/i;
+const htmlVisibleReplyTokenPattern = new RegExp(DEFAULT_CONFIG.textTokenPattern.source, 'gi');
+const htmlVisibleInlineConversationTokenPattern = /\bALGA-REPLY-TOKEN:[^\S\r\n]*tc1:[a-f0-9]{64}\b/gi;
 
 function stripTokenArtifacts(text: string, config: ReplyParserConfig): TrimResult {
   const lines = normalizeText(text).split('\n');
@@ -254,6 +256,39 @@ function stripTokenArtifacts(text: string, config: ReplyParserConfig): TrimResul
   }
 
   return { text: text.trim() };
+}
+
+/** Convert the parsed HTML rendition to plain text for text-only publishers. */
+export async function htmlReplyToPlainText(html: string): Promise<string> {
+  const { JSDOM } = await import('jsdom');
+  const fragment = JSDOM.fragment(stripPreheaderElements(html));
+  const hiddenOrQuoted = [
+    'script', 'style', 'template', 'head', 'title', 'noscript', '[hidden]', '[aria-hidden="true"]',
+    '.gmail_quote .gmail_attr',
+  ].join(', ');
+  for (const element of fragment.querySelectorAll(hiddenOrQuoted)) {
+    element.remove();
+  }
+  for (const element of fragment.querySelectorAll('[style]')) {
+    if (/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all)\s*(?:!important\s*)?(?:;|$)/i
+      .test(element.getAttribute('style') ?? '')) element.remove();
+  }
+  const walker = fragment.ownerDocument.createTreeWalker(fragment, 4);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    node.nodeValue = node.nodeValue?.replace(/\s+/gu, ' ') ?? '';
+  }
+  for (const block of fragment.querySelectorAll('address, blockquote, div, h1, h2, h3, h4, h5, h6, li, p, pre, section, table, tr, td')) {
+    block.before('\n');
+    block.after('\n');
+  }
+  for (const element of fragment.querySelectorAll('br, hr')) element.replaceWith('\n');
+  // Flattening inline HTML can put a routing marker on the same line as the reply.
+  const text = (fragment.textContent ?? '')
+    .replaceAll(htmlVisibleReplyTokenPattern, '')
+    .replaceAll(htmlVisibleInlineConversationTokenPattern, '')
+    .split('\n').map((line) => line.replace(/\s+/gu, ' ').trim()).join('\n');
+  return stripTokenArtifacts(text, DEFAULT_CONFIG).text.replace(/\n{3,}/g, '\n\n').trim();
 }
 
 const NAMED_HTML_ENTITIES: Record<string, string> = {
@@ -878,7 +913,11 @@ function mergeTokenMetadata(primary: ReplyTokenMetadata | null, secondary: Reply
 /**
  * Attempt to parse the inbound reply body using layered heuristics.
  */
-export function parseEmailReply(input: ReplyParserInput, config: Partial<ReplyParserConfig> = {}): ReplyParseResult {
+export function parseEmailReply(
+  input: ReplyParserInput,
+  config: Partial<ReplyParserConfig> = {},
+  { preserveHtmlEntities = false } = {},
+): ReplyParseResult {
   const mergedConfig: ReplyParserConfig = { ...DEFAULT_CONFIG, ...config };
   const warnings: string[] = [];
   const appliedHeuristics: string[] = [];
@@ -1048,7 +1087,7 @@ export function parseEmailReply(input: ReplyParserInput, config: Partial<ReplyPa
 
   return {
     sanitizedText: decodeHtml(trimmedText),
-    sanitizedHtml: sanitizedHtml ? decodeHtml(sanitizedHtml) : undefined,
+    sanitizedHtml: sanitizedHtml && !preserveHtmlEntities ? decodeHtml(sanitizedHtml) : sanitizedHtml,
     confidence,
     strategy,
     appliedHeuristics,

@@ -187,7 +187,7 @@ async function openDeadLetterTab(page: Page, tenantId: string): Promise<void> {
   await page.waitForLoadState('networkidle', { timeout: 30_000 });
   await page.goto(`${TEST_CONFIG.baseUrl}/msp/workflows`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await page.locator('#workflow-designer-tabs-trigger-3').click();
-  await page.locator('#workflow-dead-letter-min-retries').waitFor({ state: 'visible', timeout: 20_000 });
+  await page.locator('#workflow-dead-letter-filter-min-retries').waitFor({ state: 'visible', timeout: 20_000 });
   await expect(page.getByText('Loading dead-letter runs...')).toHaveCount(0);
 }
 
@@ -238,7 +238,7 @@ test.describe('Workflow Designer UI - dead letter queue', () => {
       await expect(table.getByText(highAttempt.runId)).toBeVisible();
       await expect(table.getByText(lowAttempt.runId)).toHaveCount(0);
 
-      await page.locator('#workflow-dead-letter-min-retries').fill('2');
+      await page.locator('#workflow-dead-letter-filter-min-retries').fill('2');
       await page.locator('#workflow-dead-letter-refresh').click();
       await expect(table.getByText(lowAttempt.runId)).toBeVisible();
     } finally {

@@ -120,9 +120,8 @@ export function createTicketRowImporter(options: TicketImportOptions): RecordsIm
       }, tenant, trx,
       { skipLocationValidation: true, skipCategoryValidation: true, skipSubcategoryValidation: true, boardFieldPolicy: 'refuse' },
       silentTicketCreation('bulk import of existing tickets'), undefined, user.user_id, {
-        authorizeAssignee: (assigned_to, teamId) => assertTicketCreateAllowed(trx, tenant, user, {
-          ...candidate, client_id: clientId, contact_name_id: contactId,
-          assigned_to, assigned_team_id: teamId ?? candidate.assigned_team_id,
+        authorizeCandidate: (resolved) => assertTicketCreateAllowed(trx, tenant, user, resolved, {
+          inheritedBillingProfile: true,
         }),
       });
 

@@ -43,7 +43,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 import { tenantDb } from '@alga-psa/db';
 import {
   addContact,
-  getContactLocationCount,
+  getContactClientChangeImpact,
   updateContact,
 } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
 
@@ -148,7 +148,7 @@ describe('contact locations write path (integration)', () => {
     ]));
     const stored = await scoped().table('contacts').where({ contact_name_id: contactId }).first('work_arrangement');
     expect(stored.work_arrangement).toBe('hybrid');
-    expect(await getContactLocationCount(contactId)).toBe(2);
+    expect((await getContactClientChangeImpact(contactId)).locationCount).toBe(2);
   }, HOOK_TIMEOUT);
 
   it('T012: a cross-client location rolls the contact back too', async () => {
@@ -204,7 +204,7 @@ describe('contact locations write path (integration)', () => {
       ],
     } as any);
     const contactId = (created as any).contact.contact_name_id;
-    expect(await getContactLocationCount(contactId)).toBe(2);
+    expect((await getContactClientChangeImpact(contactId)).locationCount).toBe(2);
 
     const moved = await updateContact({ contact_name_id: contactId, client_id: globexId } as any);
 

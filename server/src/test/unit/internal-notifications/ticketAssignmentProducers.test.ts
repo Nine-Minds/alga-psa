@@ -23,13 +23,14 @@ function table(name: string, committedRead = false) {
     if (name === 'ticket_resources') return committedRead ? state.committedResources : state.resources;
     if (name === 'team_members') return [{ user_id: leadId }, { user_id: 'member' }];
     if (name === 'teams') return [{ team_name: 'Support team' }];
-    if (name === 'users') return [{ first_name: 'Test', last_name: 'Agent' }];
+    if (name === 'client_portal_visibility_groups') return [{ group_id: 'group' }];
+    if (name === 'users') return [{ user_id: leadId, user_type: 'internal', is_inactive: false, first_name: 'Test', last_name: 'Agent' }];
     return [];
   };
   const query: any = {
     select: () => query, where: () => query, whereIn: () => query,
-    andWhere: () => query, whereNotNull: () => query,
-    forUpdate: () => query,
+    andWhere: () => query, whereNotNull: () => query, orderByRaw: () => query,
+    forUpdate: () => query, forShare: () => query,
     first: async () => rows()[0],
     update: (data: Record<string, any>) => {
       if (!name.startsWith('tickets')) throw new Error(`Unexpected write: ${name}`);
@@ -94,9 +95,6 @@ vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async importOriginal 
   ...await importOriginal<typeof import('@alga-psa/tickets/lib/ticketRecordAuthorization')>(),
   authorizeTicketRecordMutation: async () => ({ ...state.ticket }),
 }));
-vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketUpdateAllowed: async () => undefined }));
-vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: async () => undefined }));
-vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: async () => undefined }));
 vi.mock('@alga-psa/tickets/actions/ticketBundleUtils', () => ({ propagateBundleMasterStatus: async () => undefined }));
 vi.mock('@alga-psa/shared/lib/ticketActivity', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/shared/lib/ticketActivity')>(),
@@ -278,6 +276,34 @@ describe.each(['REST', 'webhook'])('%s assignment event delivery', surface => {
     expect(state.events.filter(event => event.eventType === 'TICKET_ASSIGNED')).toEqual([]);
     await deliver();
     expect(state.notify.mock.calls.map((call: any) => call[1].template_name)).not.toContain('ticket-assigned');
+  });
+});
+
+describe('REST update of a ticket shared with a contact group', () => {
+  const rung = async (patch: Record<string, unknown>) => {
+    Object.assign(state.ticket, { assigned_to: 'lead', contact_name_id: '10000000-0000-4000-8000-000000000012', contact_group_id: '10000000-0000-4000-8000-000000000010' });
+    await update('REST', patch);
+    await deliver();
+    return state.notify.mock.calls.map((call: any) => call[1].template_name);
+  };
+
+  it.each([
+    ['another group', { contact_group_id: '10000000-0000-4000-8000-000000000011' }],
+    ['no group', { contact_group_id: null }],
+    ['another group next to an unchanged requester', { contact_group_id: '10000000-0000-4000-8000-000000000011', contact_name_id: '10000000-0000-4000-8000-000000000012' }],
+  ])('notifies nobody in-app for %s', async (_name, patch) => {
+    expect(await rung(patch)).toEqual([]);
+    expect(state.events.map(event => event.eventType)).toEqual(['TICKET_UPDATED']);
+  });
+
+  it.each([
+    ['a client change, which drops the group', { client_id: '10000000-0000-4000-8000-000000000014', location_id: null }],
+    ['a new requester', { contact_name_id: '10000000-0000-4000-8000-000000000013', contact_group_id: '10000000-0000-4000-8000-000000000011' }],
+    ['a new location', { location_id: '10000000-0000-4000-8000-000000000015', contact_group_id: '10000000-0000-4000-8000-000000000011' }],
+    ['a new description', { attributes: { description: 'text' }, contact_group_id: '10000000-0000-4000-8000-000000000011' }],
+    ['a new title', { title: 'Changed title', contact_group_id: '10000000-0000-4000-8000-000000000011' }],
+  ])('notifies the staff and the requester of %s', async (_name, patch) => {
+    expect(await rung(patch)).toEqual(expect.arrayContaining(['ticket-updated', 'ticket-updated-client']));
   });
 });
 

@@ -323,6 +323,33 @@ test('seat technician settings strings respect every locale glossary and use Bra
   }
 });
 
+test('workspace export uncarried-area and detail strings respect every locale glossary', () => {
+  // Shown on the export result as the areas and details a package leaves behind;
+  // af is formal ("u", never "jou"), like the rest of its settings copy.
+  const lookup = (obj, key) => key.split('.').reduce((node, part) => node?.[part], obj);
+  const en = JSON.parse(readFileSync(join(repoRoot, 'server/public/locales/en/msp/settings.json'), 'utf8'));
+  const keys = ['uncarriedAreas', 'uncarriedDetails'].flatMap((section) => {
+    const prefix = `importExport.export.${section}`;
+    const node = lookup(en, prefix);
+    assert.equal(typeof node, 'object', `en: msp/settings:${prefix} must exist`);
+    return Object.keys(node).map((name) => `${prefix}.${name}`);
+  });
+  assert.ok(keys.includes('importExport.export.uncarriedDetails.shared_audience'));
+
+  for (const [locale, config] of Object.entries(registry)) {
+    if (locale === 'en' || !config.glossary) continue;
+    const glossary = JSON.parse(readFileSync(join(repoRoot, config.dir, config.glossary), 'utf8'));
+    const matchers = forbiddenMatchers(glossary, config.dialect);
+    const strings = JSON.parse(readFileSync(join(repoRoot, `server/public/locales/${locale}/msp/settings.json`), 'utf8'));
+    for (const key of keys) {
+      const value = lookup(strings, key);
+      nonEmptyString(value, `${locale}: msp/settings:${key} must exist`);
+      const hits = findForbiddenTerms(value, matchers, config.dialect, lookup(en, key), `msp/settings:${key}`);
+      assert.deepEqual(hits.map((hit) => hit.term), [], `${locale}: msp/settings:${key} = ${value}`);
+    }
+  }
+});
+
 test('Spanish quote price-required messages use cotización rather than presupuesto', () => {
   const locale = 'es';
   const config = registry[locale];

@@ -1,10 +1,19 @@
 import type { ContactPhoneNumberInput } from '@alga-psa/types';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { ContactModel } from '@alga-psa/shared/models/contactModel';
+import {
+  isEmailOwnershipError,
+  resolveContactEmailOwnership,
+  type ContactEmailOwner,
+} from '@alga-psa/shared/models/contactEmailOwnership';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { queueContactCreated, trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import type { Knex } from 'knex';
-import { queueAmbiguousEntraMatch } from '../reconciliationQueueService';
+import {
+  queueAmbiguousEntraMatch,
+  queueEntraEmailConflict,
+  readEntraEmailConflictStandingWithDb,
+} from '../reconciliationQueueService';
 import {
   findContactMatchesByEmail,
   findExistingLinkedContactForClient,
@@ -53,10 +62,23 @@ export interface EntraAmbiguousContactResult {
   queueItemId: string;
 }
 
+/**
+ * The identity's email already belongs to a contact at another client (or at none). It was
+ * queued for review and skipped: no contact, link or portal user was created.
+ */
+export interface EntraConflictContactResult {
+  action: 'conflict';
+  queueItemId: string;
+  owner: ContactEmailOwner;
+  /** An operator already dismissed this identity's review item; it is not waiting for review. */
+  dismissed: boolean;
+}
+
 export type EntraReconcileContactResult =
   | EntraLinkedContactResult
   | EntraCreatedContactResult
-  | EntraAmbiguousContactResult;
+  | EntraAmbiguousContactResult
+  | EntraConflictContactResult;
 
 export interface ReconcileEntraUserInput extends EntraContactLinkWriteGuard {
   tenantId: string;
@@ -540,7 +562,7 @@ export async function createContactForEntraUser(
   user: EntraSyncUser,
   fieldSyncConfig?: Record<string, unknown>,
   linkGuard?: EntraContactLinkWriteGuard
-): Promise<EntraCreatedContactResult> {
+): Promise<EntraCreatedContactResult | EntraConflictContactResult> {
   const scopedClientId = requireClientId(clientId, 'create an Entra contact');
   const email = user.email || user.userPrincipalName;
   if (!email) {
@@ -597,12 +619,27 @@ export async function createContactForEntraUser(
         return { contactNameId: linkedContactId, action: 'linked' as const, fieldsUpdated, recovered };
       }
 
-      const existingClientContactId = await findExistingClientContactByEmail(
+      let existingClientContactId = await findExistingClientContactByEmail(
         trx,
         tenantId,
         scopedClientId,
         normalizedEmail
       );
+      // Who holds this address anywhere in the tenant (primary or additional)? Held at this
+      // client (e.g. as an additional address): that is the contact to link. Held at another
+      // client or at none: never link across that boundary, never create.
+      let conflictOwner: ContactEmailOwner | null = null;
+      if (!existingClientContactId) {
+        const owner = await resolveContactEmailOwnership(tenantId, normalizedEmail, trx);
+        if (owner?.clientId === scopedClientId) {
+          existingClientContactId = owner.contactNameId;
+        } else {
+          conflictOwner = owner;
+        }
+      }
+      if (conflictOwner) {
+        return { action: 'conflict' as const, owner: conflictOwner };
+      }
       if (existingClientContactId) {
         const { fieldsUpdated, recovered } = await trackContactUpdates(
           trx,
@@ -639,19 +676,27 @@ export async function createContactForEntraUser(
       }
 
       let createdContactNameId: string | null = null;
-      const created = await ContactModel.createContact(
-        {
-          full_name: fallbackDisplayName(user),
-          email: normalizedEmail,
-          client_id: scopedClientId,
-          phone_numbers: buildEntraContactPhoneNumbers(user),
-          role: user.jobTitle || undefined,
-          is_inactive: false,
-          ...(user.mailboxKind === 'shared' ? { contact_kind: 'shared_mailbox' } : {}),
-        },
-        tenantId,
-        trx
-      );
+      let created: Awaited<ReturnType<typeof ContactModel.createContact>>;
+      try {
+        created = await ContactModel.createContact(
+          {
+            full_name: fallbackDisplayName(user),
+            email: normalizedEmail,
+            client_id: scopedClientId,
+            phone_numbers: buildEntraContactPhoneNumbers(user),
+            role: user.jobTitle || undefined,
+            is_inactive: false,
+            ...(user.mailboxKind === 'shared' ? { contact_kind: 'shared_mailbox' } : {}),
+          },
+          tenantId,
+          trx
+        );
+      } catch (error) {
+        // Someone took the address between the check above and the insert: same outcome as
+        // the check. Any other failure keeps the engine's per-user "failed" handling.
+        if (!isEmailOwnershipError(error)) throw error;
+        return { action: 'conflict' as const, owner: error.conflict };
+      }
       createdContactNameId = String(created.contact_name_id);
 
       await upsertContactLink(trx, tenantId, scopedClientId, createdContactNameId, user, {}, linkGuard);
@@ -661,6 +706,27 @@ export async function createContactForEntraUser(
       return { contactNameId: createdContactNameId, action: 'created' as const };
     });
   });
+
+  if (createdContact.action === 'conflict') {
+    // Outside the transaction: nothing above wrote anything, and the queue write must survive.
+    const queued = await queueEntraEmailConflict({
+      tenantId,
+      managedTenantId: linkGuard?.managedTenantId ?? null,
+      clientId: scopedClientId,
+      mappingId: linkGuard?.mappingId ?? null,
+      ...(linkGuard?.expectedMappingRevision !== undefined
+        ? { mappingRevision: linkGuard.expectedMappingRevision }
+        : {}),
+      user,
+      owner: createdContact.owner,
+    });
+    return {
+      action: 'conflict',
+      queueItemId: queued.queueItemId,
+      owner: createdContact.owner,
+      dismissed: queued.dismissed,
+    };
+  }
 
   return {
     action: createdContact.action,
@@ -673,6 +739,34 @@ export async function createContactForEntraUser(
       entraObjectId: user.entraObjectId,
     },
   };
+}
+
+/**
+ * What a create would run into, read-only, for the dry run. It asks the question the real
+ * run asks (who holds this address in the tenant?), so the preview never promises a create
+ * the run would refuse.
+ */
+export async function previewEmailOwnershipForCreate(
+  tenantId: string,
+  clientId: string,
+  user: EntraSyncUser
+): Promise<
+  | { kind: 'free' }
+  | { kind: 'same_client_owner' }
+  /** `dismissed`: an operator already dismissed this identity's review item, so the run skips it (as the real run does). */
+  | { kind: 'conflict'; owner: ContactEmailOwner; dismissed: boolean }
+> {
+  const email = (user.email || user.userPrincipalName || '').trim().toLowerCase();
+  if (!email) return { kind: 'free' };
+  return runWithTenant(tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    // Reads only, like previewLinkedContactChange: a preview never opens a write transaction.
+    const owner = await resolveContactEmailOwnership(tenantId, email, knex as unknown as Knex.Transaction);
+    if (!owner) return { kind: 'free' as const };
+    if (owner.clientId === clientId) return { kind: 'same_client_owner' as const };
+    const standing = await readEntraEmailConflictStandingWithDb(knex, tenantId, user);
+    return { kind: 'conflict' as const, owner, dismissed: standing?.status === 'dismissed' };
+  });
 }
 
 export async function queueAmbiguousContactMatch(

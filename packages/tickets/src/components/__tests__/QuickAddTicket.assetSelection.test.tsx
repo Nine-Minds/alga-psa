@@ -55,6 +55,7 @@ vi.mock('../../actions/ticketFormActions', () => ({
 }));
 
 vi.mock('../../actions/clientLookupActions', () => ({
+  listTicketContactGroupOptions: async () => [],
   getContactsByClient: vi.fn().mockResolvedValue([]),
   getClientLocations: vi.fn().mockResolvedValue([]),
   searchClientsForPicker: vi.fn().mockResolvedValue({ clients: [], total: 0 }),
@@ -174,7 +175,7 @@ const ASSET_FIXTURES = [
 ];
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  // The footer (Create / Create + View) is a prop, not a child.
+  // The footer (Save / Save and open) is a prop, not a child.
   Dialog: ({ isOpen, children, title, footer }: { isOpen: boolean; children: React.ReactNode; title?: React.ReactNode; footer?: React.ReactNode }) =>
     isOpen ? (
       <div role="dialog">
@@ -297,11 +298,6 @@ vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
 
 vi.mock('@alga-psa/ui/editor', () => ({
   TextEditor: () => <div data-testid="text-editor" />,
-}));
-
-vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
@@ -474,13 +470,13 @@ describe('QuickAddTicket asset selection', () => {
     fireEvent.click(screen.getByText('Pick Back-office NAS'));
     await waitFor(() => expect(screen.getByTestId('asset-picker-value')).toHaveTextContent('asset-1,asset-2'));
 
-    fireEvent.change(screen.getByPlaceholderText('Ticket title *'), { target: { value: 'Two devices down' } });
+    fireEvent.change(screen.getByPlaceholderText('Ticket title'), { target: { value: 'Two devices down' } });
     fireEvent.click(screen.getByText('Select Board A'));
     await waitFor(() => expect(getTicketStatusesMock).toHaveBeenCalledWith('board-a'));
     fireEvent.change(screen.getByTestId('ticket-quick-add-priority'), { target: { value: 'priority-1' } });
     await waitFor(() => expect(screen.getByTestId('ticket-quick-add-priority')).toHaveValue('priority-1'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(addTicketMock).toHaveBeenCalled());
 
     const formData = addTicketMock.mock.calls[0][0] as FormData;

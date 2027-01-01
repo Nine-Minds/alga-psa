@@ -1,3 +1,5 @@
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { resolveClientVisibility } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
@@ -5,6 +7,14 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 
 const dbRef = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '' }));
 /** The signed-in principal of the request being made. */
+const storedObjects = vi.hoisted(() => new Set<string>());
+vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
+  ...await original<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
+  StorageProviderFactory: { createProvider: async () => ({
+    delete: async (path: string) => { storedObjects.delete(path); },
+  }) },
+}));
+
 const session = vi.hoisted(() => ({ user: null as any }));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
@@ -70,6 +80,7 @@ vi.mock('../../../../packages/tickets/src/lib/liveUpdates', async (importOrigina
   publishTicketUpdate: vi.fn(),
 }));
 
+import { withTransaction } from '@alga-psa/db';
 import { authorizeTicketRecordMutation } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { publishTicketUpdate } from '@alga-psa/tickets/lib/liveUpdates';
@@ -593,7 +604,9 @@ it('T002 retains portal contact and group state while a ticket is authorized', a
   await db('client_portal_visibility_group_boards').insert({
     tenant: dbRef.tenant, group_id: groupId, board_id: visible.boardId,
   });
-  await table('contacts').where({ contact_name_id: visible.contactId }).update({ portal_visibility_group_id: groupId });
+  await table('client_portal_visibility_group_contacts').insert({
+    tenant: dbRef.tenant, contact_name_id: visible.contactId, group_id: groupId,
+  });
   try {
     const otherContactTicket = await insertTicket(db, visible, { contact_name_id: null });
     const portalScope = await createTicketReadScope(db, dbRef.tenant, portal);
@@ -605,16 +618,21 @@ it('T002 retains portal contact and group state while a ticket is authorized', a
         ['boards', { board_id: visible.boardId }],
         ['client_portal_visibility_groups', { group_id: groupId }],
         ['client_portal_visibility_group_boards', { group_id: groupId }],
+        ['client_portal_visibility_group_contacts', { group_id: groupId }],
       ] as const) {
         await expect(db.transaction(other => table(name, other).where(filters).forUpdate().noWait().first()))
           .rejects.toMatchObject({ code: '55P03' });
       }
     });
+    const cache = new RequestLocalAuthorizationCache();
+    const cached = await resolveClientVisibility(db, dbRef.tenant, portal, cache);
+    expect(cached?.visibleBoardIds).toContain(visible.boardId);
     const denied = await race(
       trx => table('client_portal_visibility_group_boards', trx).where({ group_id: groupId }).delete(),
       () => canWriteTicket(db, dbRef.tenant, portal.user_id, id),
     );
     expect(denied).toBe(false);
+    expect(await resolveClientVisibility(db, dbRef.tenant, portal, cache)).toBe(cached);
     for (const mutate of [
       () => as(portal, () => deleteTicket(id)),
       () => runWithTenant(dbRef.tenant, () => service.delete(id, serviceContext(portal))),
@@ -630,7 +648,7 @@ it('T002 retains portal contact and group state while a ticket is authorized', a
       expect(await ticketRow(id)).toBeDefined();
     }
   } finally {
-    await table('contacts').where({ contact_name_id: visible.contactId }).update({ portal_visibility_group_id: null });
+    await table('client_portal_visibility_group_contacts').where({ group_id: groupId }).delete();
   }
 });
 
@@ -969,6 +987,69 @@ it('T005/T016 REST update, status, assignment and delete enforce the record gate
   const updated = await controller.update()(ticketRequest(`/${id}`, 'PUT', key.api_key, { title: 'Authorized edit' }));
   expect(updated.status).toBe(200);
   expect((await ticketRow(id)).title).toBe('Authorized edit');
+});
+
+it.each([
+  ['entered_at', '2025-02-01T00:00:00Z', 'historical ticket'],
+  ['assigned_team_id', null, '/team'],
+])('generic REST update rejects %s and preserves the stored ticket', async (field, value, guidance) => {
+  const id = await insertTicket(db, visible);
+  const before = await ticketRow(id);
+  const key = await createTestApiKey(db, admin.user_id, dbRef.tenant);
+  const response = await new ApiTicketController().update()(ticketRequest(`/${id}`, 'PUT', key.api_key, {
+    title: 'Do not update', [field as string]: value,
+  }));
+  expect(response.status).toBe(400);
+  const body = await response.text();
+  expect(body).toContain(field);
+  expect(body).toContain(guidance);
+  expect(await ticketRow(id)).toEqual(before);
+});
+
+it.each(['native', 'REST'])('%s deletion removes stored files only after commit', async surface => {
+  const tenant = dbRef.tenant;
+  const id = await insertTicket(db, visible);
+  const fileId = randomUUID();
+  const storagePath = `tickets/${tenant}/${fileId}`;
+  await table('conversation_files').insert({
+    tenant, file_id: fileId, owner_type: 'ticket_message_share', owner_id: id,
+    actor_user_id: admin.user_id, file_name: 'fixture.txt', mime_type: 'text/plain',
+    file_size: 1, content_hash: 'c'.repeat(64), request_hash: 'd'.repeat(64),
+    storage_path: storagePath, status: 'ready', ready_at: new Date(),
+  });
+  storedObjects.add(storagePath);
+  const remove = () => surface === 'native'
+    ? as(admin, () => deleteTicket(id))
+    : runWithTenant(tenant, () => service.delete(id, serviceContext()));
+
+  await updateScope(db, 'read', hidden.clientId);
+  try {
+    if (surface === 'native') expect(await remove()).toMatchObject({ success: false });
+    else await expect(remove()).rejects.toMatchObject({ statusCode: 404 });
+    expect(storedObjects.has(storagePath)).toBe(true);
+    expect(await ticketRow(id)).toBeDefined();
+  } finally {
+    await updateScope(db, 'read', visible.clientId);
+  }
+
+  await expect(withTransaction(db, async trx => {
+    dbRef.knex = trx;
+    try {
+      await remove();
+      expect(await table('tickets', trx).where({ ticket_id: id }).first()).toBeUndefined();
+      expect(storedObjects.has(storagePath)).toBe(true);
+      throw new Error('request rolled back');
+    } finally {
+      dbRef.knex = db;
+    }
+  })).rejects.toThrow('request rolled back');
+  expect(await table('conversation_files').where({ file_id: fileId }).first()).toBeDefined();
+  expect(storedObjects.has(storagePath)).toBe(true);
+
+  await remove();
+  expect(await ticketRow(id)).toBeUndefined();
+  expect(await table('conversation_files').where({ file_id: fileId }).first()).toBeUndefined();
+  expect(storedObjects.has(storagePath)).toBe(false);
 });
 
 it('T003/T023 assign and remove teams through the locked row on both surfaces', async () => {

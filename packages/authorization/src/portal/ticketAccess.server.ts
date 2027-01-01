@@ -17,7 +17,10 @@ export async function canReadTicket(conn: Conn, tenant: string, userId: string, 
     const db = tenantDb(conn, tenant);
     const [user, ticket] = await Promise.all([
       db.table('users').where({ user_id: userId, is_inactive: false }).first(),
-      db.table('tickets').where({ ticket_id: ticketId }).first(),
+      db.table('tickets').where({ ticket_id: ticketId }).first(
+        'ticket_id', 'assigned_to', 'entered_by', 'client_id', 'board_id', 'assigned_team_id',
+        'contact_name_id', 'contact_group_id', 'billing_profile_id', 'attributes',
+      ),
     ]);
     if (!user || !ticket) return false;
     if (isClientUserType(user.user_type)) {

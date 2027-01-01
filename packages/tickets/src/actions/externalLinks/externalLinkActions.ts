@@ -20,13 +20,14 @@ import {
   writeTicketActivity,
 } from '@alga-psa/shared/lib/ticketActivity';
 import {
+  externalLinkSite,
   listExternalSystems as buildSystemDefinitions,
   renderExternalLinkUrl,
   resolveExternalSystem,
   safeExternalUrl,
 } from '../../lib/externalSystems';
 import { CUSTOM_EXTERNAL_SYSTEM_KEY_PATTERN } from '@alga-psa/types';
-import { authorizeTicketRecordAccess } from '../../lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, authorizeTicketRecordMutation } from '../../lib/ticketRecordAuthorization';
 import {
   ExternalLinkValidationError,
   assertLinkDestination,
@@ -93,6 +94,8 @@ export interface ExternalSystemOption {
   labelKey?: string;
   icon: string;
   urlTemplate?: string;
+  alternateUrlTemplates?: readonly string[];
+  realmPathSegments?: number;
   allowTextIdentity?: boolean;
   realmLabel?: string;
   realmLabelKey?: string;
@@ -135,16 +138,11 @@ async function authorizeTicketAccess(
     if (action === 'update' && !await canSearchTicketOrigins(trx, tenant, user)) {
       throw new Error('Permission denied: Cannot access ticket links');
     }
-    // Bundle rules match actions exactly. Ticket read restrictions must also
-    // protect link mutations, even when no update-specific rule is configured.
-    await authorizeTicketRecordAccess({
-      trx,
-      tenant,
-      user,
-      ticketId,
-      action: 'read',
-    });
     if (action === 'update') {
+      await authorizeTicketRecordMutation({
+        trx: trx as Knex.Transaction, tenant, ticketId, principal: { user }, action, requireUpdatePermission: true,
+      });
+    } else {
       await authorizeTicketRecordAccess({ trx, tenant, user, ticketId, action });
     }
   } catch (error) {
@@ -254,6 +252,7 @@ export const addExternalLink = withAuth(
             system_label: resolveExternalSystem(systems, row.system)?.label ?? row.system,
             system_label_key: resolveExternalSystem(systems, row.system)?.labelKey,
             external_id: row.external_id,
+            realm: row.realm ?? null,
             relationship: row.relationship,
             entity_type: row.entity_type,
             portal_visible: row.portal_visible === true,
@@ -296,25 +295,6 @@ export const updateExternalLink = withAuth(
           updates.portal_visible = validatePortalVisibility(patch.portal_visible, existing.entity_type);
         }
 
-        if (patch.relationship !== undefined && patch.relationship !== existing.relationship) {
-          // Identity (origin/mirror) and citation (reference) links follow different uniqueness
-          // rules, so changing the relationship re-runs the pre-check for the new one.
-          await assertNoLinkConflict(
-            trx,
-            tenant,
-            {
-              entity_type: existing.entity_type,
-              entity_id: existing.entity_id,
-              system: existing.system,
-              external_id: existing.external_id,
-              external_parent_id: existing.external_parent_id ?? null,
-              relationship: patch.relationship,
-            },
-            linkId,
-          );
-          updates.relationship = patch.relationship;
-        }
-
         if (patch.url !== undefined) {
           if (patch.url === null || patch.url === '') {
             updates.url = null;
@@ -326,6 +306,36 @@ export const updateExternalLink = withAuth(
             updates.url = safe;
           }
         }
+        const systems = await loadTenantExternalSystems(trx, tenant);
+        const definition = resolveExternalSystem(systems, existing.system);
+        const target = {
+          external_id: existing.external_id,
+          realm: existing.realm ?? null,
+          url: updates.url !== undefined ? (updates.url as string | null) : (existing.url ?? null),
+        };
+
+        const relationship = patch.relationship ?? existing.relationship;
+        if (relationship !== existing.relationship
+          || externalLinkSite(definition, target) !== externalLinkSite(definition, existing)) {
+          // Identity (origin/mirror) and citation (reference) links follow different uniqueness
+          // rules, so changing the relationship re-runs the pre-check for the new one. So does a new
+          // URL on a link stored without a site, because the URL then says which record it is.
+          await assertNoLinkConflict(
+            trx,
+            tenant,
+            {
+              entity_type: existing.entity_type,
+              entity_id: existing.entity_id,
+              system: existing.system,
+              external_parent_id: existing.external_parent_id ?? null,
+              ...target,
+              relationship,
+            },
+            linkId,
+          );
+          updates.relationship = relationship;
+        }
+
         if (patch.title !== undefined) updates.title = patch.title?.trim() || null;
         if (patch.actor !== undefined) updates.actor = patch.actor;
         if (patch.external_status !== undefined) updates.external_status = patch.external_status;
@@ -335,12 +345,7 @@ export const updateExternalLink = withAuth(
 
         // Apply the registry destination contract on edits as well as creates.
         // Retained source identities may have no URL.
-        const systems = await loadTenantExternalSystems(trx, tenant);
-        assertLinkDestination(resolveExternalSystem(systems, existing.system), {
-          external_id: existing.external_id,
-          realm: existing.realm ?? null,
-          url: updates.url !== undefined ? (updates.url as string | null) : (existing.url ?? null),
-        });
+        assertLinkDestination(definition, target);
 
         const [row] = await tenantTable(trx, tenant, 'external_entity_links')
           .where({ link_id: linkId })
@@ -366,6 +371,7 @@ export const updateExternalLink = withAuth(
               system_label: resolveExternalSystem(systems, row.system)?.label ?? 'External record',
               system_label_key: resolveExternalSystem(systems, row.system)?.labelKey,
               external_id: row.external_id,
+              realm: row.realm ?? null,
             },
           });
         }
@@ -420,6 +426,7 @@ export const removeExternalLink = withAuth(
             system_label: resolveExternalSystem(systems, existing.system)?.label ?? existing.system,
             system_label_key: resolveExternalSystem(systems, existing.system)?.labelKey,
             external_id: existing.external_id,
+            realm: existing.realm ?? null,
             relationship: existing.relationship,
             entity_type: existing.entity_type,
           },
@@ -438,12 +445,29 @@ export const removeExternalLink = withAuth(
   },
 );
 
+export interface TicketExternalLinkMatch {
+  ticket_id: string;
+  link: ITicketExternalLinkView;
+}
+
+/** The record exists on several sites, each linked to its own ticket; the caller has to name the site. */
+export interface AmbiguousTicketExternalLink {
+  ambiguous: true;
+  candidates: TicketExternalLinkMatch[];
+}
+
+/**
+ * Find the ticket that carries an external record. The oldest link wins within one site. `realm`
+ * narrows to a site ('' selects links without one); when it is omitted and readable tickets on
+ * different sites match, the result is ambiguous rather than a guess. A link stored without a site is
+ * on the one its URL names.
+ */
 export const findTicketByExternalLink = withAuth(
   async (
     user,
     { tenant },
-    input: { system: string; external_id: string; external_parent_id?: string | null },
-  ): Promise<{ ticket_id: string; link: ITicketExternalLinkView } | null | ExternalLinkActionError> => {
+    input: { system: string; external_id: string; external_parent_id?: string | null; realm?: string | null },
+  ): Promise<TicketExternalLinkMatch | AmbiguousTicketExternalLink | null | ExternalLinkActionError> => {
     try {
       assertInternalUser(user);
       if (!(await hasPermission(user, 'ticket', 'read'))) {
@@ -463,14 +487,39 @@ export const findTicketByExternalLink = withAuth(
         }
         query.orderBy([{ column: 'entity_type', order: 'asc' }, { column: 'created_at', order: 'asc' }]);
         const rows = (await query) as IExternalEntityLink[];
-        if (rows.length === 0) {
+        const systems = await loadTenantExternalSystems(trx, tenant);
+        const definition = resolveExternalSystem(systems, input.system);
+        const oldestPerSite = new Map<string, IExternalEntityLink>();
+        for (const row of rows) {
+          const site = externalLinkSite(definition, row) ?? '';
+          if (input.realm != null && site !== input.realm.trim()) continue;
+          if (!oldestPerSite.has(site)) oldestPerSite.set(site, row);
+        }
+        if (oldestPerSite.size === 0) {
           return null;
         }
-        // Resolve and authorize the owning ticket before leaking link data.
-        await authorizeTicketAccess(user, trx, tenant, rows[0].ticket_id, 'read');
-        const systems = await loadTenantExternalSystems(trx, tenant);
-        const row = rows[0];
-        return { ticket_id: row.ticket_id, link: toView(row, systems) };
+
+        // Authorize each owning ticket before leaking link data. A ticket the caller cannot read must
+        // not surface as an ambiguity either.
+        const readable = new Map<string, IExternalEntityLink>();
+        let refusal: unknown;
+        for (const row of oldestPerSite.values()) {
+          if (readable.has(row.ticket_id)) continue;
+          try {
+            await authorizeTicketAccess(user, trx, tenant, row.ticket_id, 'read');
+            readable.set(row.ticket_id, row);
+          } catch (error) {
+            if (!externalLinkActionErrorFrom(error)) throw error;
+            refusal ??= error;
+          }
+        }
+        if (readable.size === 0) throw refusal;
+
+        const candidates = [...readable.values()].map((row) => ({
+          ticket_id: row.ticket_id,
+          link: toView(row, systems),
+        }));
+        return candidates.length > 1 ? { ambiguous: true, candidates } : candidates[0];
       });
     } catch (error) {
       const expected = externalLinkActionErrorFrom(error);
@@ -499,6 +548,8 @@ export const listExternalSystems = withAuth(
         labelKey: definition.labelKey,
         icon: definition.icon,
         urlTemplate: definition.urlTemplate,
+        alternateUrlTemplates: definition.alternateUrlTemplates,
+        realmPathSegments: definition.realmPathSegments,
         allowTextIdentity: definition.allowTextIdentity,
         realmLabel: definition.realmLabel,
         realmLabelKey: definition.realmLabelKey,

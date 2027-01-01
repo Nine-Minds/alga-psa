@@ -6,22 +6,18 @@ import { DateTimeField } from './DateTimeField';
 export interface TimePickerProps {
   value?: string;
   onChange: (value: string) => void;
+  /** Only what an empty field means, or the name of a filter. */
   placeholder?: string;
   className?: string;
   disabled?: boolean;
-  /**
-   * @deprecated Typing is no longer a per-caller privilege — every field in the
-   * family accepts text. Kept so existing call sites keep compiling.
-   */
-  allowManualInput?: boolean;
+  /** Whether the value can be cleared; `onChange` then gets `''` */
+  clearable?: boolean;
   /** Unique identifier for UI reflection system */
   id?: string;
   /** Human-readable label for accessibility */
   label?: string;
   /** Whether the field is required */
   required?: boolean;
-  /** Time format preference; when unset, derived from the active locale */
-  timeFormat?: '12h' | '24h';
   /** Ref for the component */
   ref?: React.Ref<HTMLDivElement>;
 }
@@ -40,7 +36,7 @@ export function TimePicker({
   id,
   label,
   required,
-  timeFormat,
+  clearable = false,
   ref
 }: TimePickerProps) {
   return (
@@ -54,7 +50,7 @@ export function TimePicker({
       id={id}
       label={label}
       required={required}
-      timeFormat={timeFormat}
+      clearable={clearable}
       ref={ref}
     />
   );

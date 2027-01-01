@@ -173,7 +173,7 @@ function visibility(overrides: Record<string, unknown> = {}) {
     visibleBoardIds: ['board-1'],
     grantedTicketProfileIds: [],
     isClientAdmin: false,
-    visibilityGroupId: 'group-1',
+    visibilityGroupIds: ['group-1'],
     ...overrides,
   };
 }

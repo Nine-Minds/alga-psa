@@ -108,14 +108,14 @@ export function MarketplaceMonetaryDestinationsBanner({
   return (
     <div
       id="price-book-marketplace-destinations"
-      className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3"
+      className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile"
     >
       <div className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-700))]">
         {t('priceBooks.import.marketplace.destinationsTitle', {
           defaultValue: 'Monetary column destinations',
         })}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-toolbar">
         {destinations.map((dest) => {
           const info = destinationLabel(dest);
           return (
@@ -177,19 +177,22 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: t('priceBooks.import.preview.columns.row', { defaultValue: 'Row' }),
         dataIndex: 'sourceRow' as const,
-        width: '64px',
+        keep: 6,
+        kind: 'number',
         render: (_: unknown, row) => row.sourceRow,
       },
       {
         title: t('priceBooks.import.marketplace.columns.product', { defaultValue: 'Product' }),
         dataIndex: 'productName',
+        kind: 'name',
+        keep: 'always',
         render: (_: unknown, row) => (
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">
               {row.productName ?? '—'}
             </div>
             {row.productSku && (
-              <div className="text-xs font-mono text-[rgb(var(--color-text-600))]">
+              <div className="text-xs font-identifier text-[rgb(var(--color-text-600))]">
                 {row.productSku}
               </div>
             )}
@@ -199,6 +202,8 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: t('priceBooks.import.marketplace.columns.offer', { defaultValue: 'Supplier offer' }),
         dataIndex: 'offerName',
+        kind: 'text',
+        keep: 3,
         render: (_: unknown, row) => (
           <div className="text-xs">
             <div>{[row.vendorName, row.offerCode ?? row.offerName].filter(Boolean).join(' · ') || '—'}</div>
@@ -213,6 +218,8 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: wholesaleTitle,
         dataIndex: 'wholesaleCost',
+        kind: 'number',
+        keep: 2,
         render: (_: unknown, row) =>
           row.wholesaleCost
             ? formatDecimalMoney(format, row.wholesaleCost, row.wholesaleCurrency)
@@ -221,6 +228,8 @@ export default function MarketplacePriceBookPreviewPanel({
       {
         title: msrpTitle,
         dataIndex: 'suggestedRetail',
+        kind: 'status',
+        keep: 4,
         render: (_: unknown, row) =>
           row.suggestedRetail
             ? formatDecimalMoney(format, row.suggestedRetail, row.suggestedRetailCurrency)
@@ -233,6 +242,8 @@ export default function MarketplacePriceBookPreviewPanel({
           defaultValue: 'MSP sell price (catalogue)',
         }),
         dataIndex: 'sellPrices',
+        kind: 'number',
+        keep: 1,
         sortable: false,
         render: (_: unknown, row) =>
           row.sellPrices.length > 0 ? (
@@ -254,9 +265,11 @@ export default function MarketplacePriceBookPreviewPanel({
           defaultValue: 'Source of authority',
         }),
         dataIndex: 'selectedAuthorityPolicy',
+        kind: 'control',
+        keep: 5,
         sortable: false,
         render: (_: unknown, row) => (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {row.competingSources.length > 1 ? (
               <>
                 <Badge variant={row.requiresAuthorityChoice ? 'warning' : 'info'}>
@@ -323,12 +336,12 @@ export default function MarketplacePriceBookPreviewPanel({
   }, [busy, format, onSelectRowAuthority, t, tCommon]);
 
   return (
-    <div id="price-book-marketplace-preview" className="space-y-3">
+    <div id="price-book-marketplace-preview" className="space-y-block">
       <MarketplaceMonetaryDestinationsBanner destinations={preview.monetaryDestinations} />
 
       {preview.hasUnresolvedAuthorityConflicts && (
         <Alert id="price-book-marketplace-authority-alert" variant="warning">
-          <AlertDescription className="space-y-2">
+          <AlertDescription className="space-y-head">
             <div>
               {t('priceBooks.import.marketplace.authorityConflictMessage', {
                 defaultValue:
@@ -336,7 +349,7 @@ export default function MarketplacePriceBookPreviewPanel({
               })}
             </div>
             {onSelectDefaultAuthority && (
-              <div className="max-w-xs space-y-1">
+              <div className="max-w-xs space-y-label">
                 <Label htmlFor="price-book-default-authority-policy">
                   {t('priceBooks.import.marketplace.defaultAuthorityLabel', {
                     defaultValue: 'Apply source-of-authority policy to conflicting rows',
@@ -385,7 +398,7 @@ export default function MarketplacePriceBookPreviewPanel({
         </Alert>
       )}
 
-      <div className="space-y-1">
+      <div className="space-y-fact">
         <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {t('priceBooks.import.marketplace.rowsTitle', {
             count: preview.summary.wholesaleRows,

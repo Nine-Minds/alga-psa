@@ -129,7 +129,10 @@ vi.mock('@alga-psa/db', async importOriginal => ({
 vi.mock('../../../../../packages/db/src/lib/tenantDb', () => ({
   tenantDb: (conn: any) => ({ table: conn }),
 }));
-vi.mock('@alga-psa/core/capability', () => ({ isCapabilityServed: async () => true }));
+vi.mock('@alga-psa/core/capability', async importOriginal => ({
+  ...await importOriginal<typeof import('@alga-psa/core/capability')>(),
+  isCapabilityServed: async () => true,
+}));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn, withOptionalAuth: (fn: any) => fn }));
 vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/tickets/lib/ticketRecordAuthorization')>(),

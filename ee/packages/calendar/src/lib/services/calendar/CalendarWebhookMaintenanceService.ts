@@ -3,6 +3,7 @@ import type { CalendarProviderConfig } from '@alga-psa/types';
 import { MicrosoftCalendarAdapter } from './providers/MicrosoftCalendarAdapter';
 import logger from '@alga-psa/core/logger';
 import { CalendarProviderService } from './CalendarProviderService';
+import { MicrosoftDeltaSyncService } from './MicrosoftDeltaSyncService';
 
 const PROVIDER_TENANT_DISCOVERY = 'tenant-discovery';
 
@@ -21,13 +22,30 @@ interface RenewalResult {
   action: 'renewed' | 'recreated' | 'failed' | 'skipped';
   newExpiration?: string;
   error?: string;
+  /** Recreated subscriptions only: the dead-period backlog discarded by the delta baseline reset. */
+  backlogDiscarded?: {
+    /** Changes Graph reported for the baseline window; none were written to schedules. */
+    itemsSkipped: number;
+  };
+}
+
+/**
+ * True when Graph says the subscription does not exist: HTTP 404, or the Graph
+ * error code `ResourceNotFound`. Deliberately not a message match: an unrelated
+ * failure whose text happens to contain "404" must not recreate a subscription.
+ * The adapter's wrapped errors carry `status` and `code`; raw axios errors carry
+ * `response.status` and `response.data.error.code`.
+ */
+export function isResourceNotFoundError(error: any): boolean {
+  const status = error?.response?.status ?? error?.status ?? error?.statusCode;
+  if (status === 404) return true;
+  const code = error?.response?.data?.error?.code ?? error?.responseBody?.error?.code ?? error?.code;
+  return code === 'ResourceNotFound';
 }
 
 export class CalendarWebhookMaintenanceService {
   
-  constructor() {
-    // No setup needed for logger
-  }
+  constructor(private readonly deltaSync: MicrosoftDeltaSyncService = new MicrosoftDeltaSyncService()) {}
 
   /**
    * Main entry point to renew Microsoft webhook subscriptions
@@ -179,7 +197,7 @@ export class CalendarWebhookMaintenanceService {
       // Case 1: No subscription ID -> Register new
       if (!config.provider_config?.webhookSubscriptionId) {
         logger.info(`No subscription ID for ${config.id}, registering new webhook`);
-        return await this.recreateSubscription(adapter, config);
+        return await this.recreateSubscription(config);
       }
 
       // Case 2: Has subscription ID -> Try to renew
@@ -229,7 +247,7 @@ export class CalendarWebhookMaintenanceService {
         // Check for 404 ResourceNotFound
         if (this.isResourceNotFoundError(error)) {
           logger.warn(`Subscription not found (404) for ${config.id}, attempting to recreate`);
-          return await this.recreateSubscription(adapter, config);
+          return await this.recreateSubscription(config);
         }
         
         throw error;
@@ -286,14 +304,30 @@ export class CalendarWebhookMaintenanceService {
    * Recreate a missing or expired subscription
    * The adapter handles webhook URL derivation from config or environment variables
    */
-  private async recreateSubscription(adapter: MicrosoftCalendarAdapter, config: CalendarProviderConfig): Promise<RenewalResult> {
+  private async recreateSubscription(config: CalendarProviderConfig): Promise<RenewalResult> {
     logger.info(`Attempting to recreate subscription for provider ${config.id}`, { 
       providerId: config.id, 
       tenant: config.tenant 
     });
 
     try {
-      await adapter.registerWebhookSubscription();
+      // Baseline first, then register. Changes made while the subscription was
+      // dead are discarded on purpose, so the stored deltaLink has to be replaced
+      // before the new subscription can deliver a notification: a notification
+      // arriving between registering and baselining would replay the stale link
+      // through syncProviderDelta and import the whole gap. If the baseline fails
+      // nothing is registered; the failure is recorded and the next run retries.
+      const { itemsSkipped } = await this.deltaSync.resetDeltaBaseline(config);
+
+      // The baseline's own adapter may have refreshed and persisted tokens, so
+      // register with an adapter built from the stored state.
+      const fresh = await new CalendarProviderService().getProvider(config.id, config.tenant, {
+        includeSecrets: true
+      });
+      if (!fresh) {
+        throw new Error('Provider no longer exists');
+      }
+      await new MicrosoftCalendarAdapter(fresh).registerWebhookSubscription();
       
       // Get updated expiry from adapter's config
       const updatedConfig = await this.getUpdatedProviderConfig(config.id, config.tenant);
@@ -332,7 +366,8 @@ export class CalendarWebhookMaintenanceService {
         tenant: config.tenant,
         success: true,
         action: 'recreated',
-        newExpiration
+        newExpiration,
+        backlogDiscarded: { itemsSkipped }
       };
     } catch (error: any) {
       logger.error(`Failed to recreate subscription for ${config.id}`, error);
@@ -340,17 +375,8 @@ export class CalendarWebhookMaintenanceService {
     }
   }
 
-  /**
-   * Check if error is a 404 ResourceNotFound error
-   */
   private isResourceNotFoundError(error: any): boolean {
-    // Check for Graph API 404 structure
-    if (error?.response?.status === 404) return true;
-    if (error?.code === 'ResourceNotFound') return true;
-    if (error?.message?.includes('ResourceNotFound')) return true;
-    if (error?.message?.includes('Subscription not found')) return true;
-    if (error?.message?.includes('404')) return true;
-    return false;
+    return isResourceNotFoundError(error);
   }
 
   /**
