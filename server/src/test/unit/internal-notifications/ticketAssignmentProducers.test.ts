@@ -90,6 +90,10 @@ vi.mock('@alga-psa/db', async importOriginal => ({
 }));
 vi.mock('@alga-psa/db/reassignTicketResources', () => ({ prepareTicketResourceReassignment: async () => async () => undefined }));
 vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketUpdateAllowed: async () => undefined }));
+// The destination gate has its own suite; here it clears nothing, so the fake tables only serve the writer.
+vi.mock('@alga-psa/tickets/lib/ticketRecordAuthorization', async importOriginal => ({
+  ...await importOriginal<object>(), assertTicketDestinationAllowed: async () => ({}),
+}));
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: async () => undefined }));
 vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: async () => undefined }));
 vi.mock('@alga-psa/tickets/actions/ticketBundleUtils', () => ({ propagateBundleMasterStatus: async () => undefined }));
