@@ -439,7 +439,8 @@
     "documentsCleanupIntro_few": "Hai {{count}} documenti che sono stati {{cleanupType}}:",
     "documentsCleanupIntro_many": "Hai {{count}} documenti che sono stati {{cleanupType}}:",
     "ticketCleanupFailure_few": "Impossibile eliminare {{count}} ticket",
-    "ticketCleanupFailure_many": "Impossibile eliminare {{count}} ticket"
+    "ticketCleanupFailure_many": "Impossibile eliminare {{count}} ticket",
+    "moveMessageWithEdits": "Vuoi davvero spostare l’attività “{{taskName}}” nella fase “{{phaseName}}”? Le modifiche non salvate verranno prima salvate."
   },
   "taskDependencies": {
     "title": "Dipendenze",

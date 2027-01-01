@@ -439,7 +439,8 @@
     "documentsCleanupIntro_few": "Sie haben {{count}} Dokumente, die {{cleanupType}} wurden:",
     "documentsCleanupIntro_many": "Sie haben {{count}} Dokumente, die {{cleanupType}} wurden:",
     "ticketCleanupFailure_few": "{{count}} Tickets konnten nicht gelöscht werden",
-    "ticketCleanupFailure_many": "{{count}} Tickets konnten nicht gelöscht werden"
+    "ticketCleanupFailure_many": "{{count}} Tickets konnten nicht gelöscht werden",
+    "moveMessageWithEdits": "Möchten Sie die Aufgabe „{{taskName}}“ wirklich zur Phase „{{phaseName}}“ verschieben? Ihre nicht gespeicherten Änderungen werden zuerst gespeichert."
   },
   "taskDependencies": {
     "title": "Abhängigkeiten",

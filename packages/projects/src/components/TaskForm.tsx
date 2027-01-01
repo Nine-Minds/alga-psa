@@ -968,6 +968,12 @@ export default function TaskForm({
     });
   };
 
+  /** True when the form holds edits other than the destination itself, which a move saves along with it. */
+  const hasEditsBesidesMove = (task: IProjectTask): boolean => {
+    const { phase_id: _phase, project_status_mapping_id: _status, ...edits } = getTaskEditChanges(task);
+    return Object.values(edits).some((value) => value !== undefined) || descriptionUploads.saveArgs().length > 0;
+  };
+
   const saveNativeEdit = async (task: IProjectTask, recoveredTask: IProjectTask | null) => {
     const changes = getTaskEditChanges(task);
     const { phase_id, project_status_mapping_id, resources, ...fields } = changes;
@@ -990,49 +996,47 @@ export default function TaskForm({
     };
     if (confirmBeforeSave && !(await confirmBeforeSave(task.task_id, guardedChanges))) return;
 
+    const moving = Boolean(movePhase || status);
     let result: IProjectTask | null = task;
-    if (movePhase || status) {
+
+    // Unsaved edits are saved first, in the project the reader could edit them in. A move that follows may land
+    // where some of those fields are restricted, and an edit must never be dropped after the fact. If the save
+    // fails nothing has moved and the form stays open with every edit still in it.
+    if (Object.keys(patch).length) {
+      const editPatch = { ...patch };
+      if (editPatch.checklist_items !== undefined) {
+        editPatch.checklist_items = await checklistForSave(task.task_id);
+      }
+      const updated = await updateTaskWithChecklist(task.task_id, editPatch, ...uploadArgs);
+      if (isReturnedActionError(updated)) {
+        toast.error(getErrorMessage(updated));
+        return;
+      }
+      if (!updated) throw new Error('Task save failed. Please retry.');
+      descriptionUploads.recordSavedTask(updated.task_id);
+      await descriptionUploads.reconcileSaved();
+      result = updated;
+    }
+
+    if (tempTaskResources.length > 0 && writable('resources') && !task.hidden_fields?.includes('resources')) {
+      const resourceResult = await addTaskResourcesAction(task.task_id, tempTaskResources.map(r => r.additional_user_id));
+      if (isReturnedActionError(resourceResult)) toast.error(getErrorMessage(resourceResult));
+    }
+
+    if (moving) {
       const targetPhaseId = movePhase ?? task.phase_id;
       const moved = recoveredTask?.phase_id === targetPhaseId && (!status || recoveredTask.project_status_mapping_id === status)
         ? recoveredTask
         : await moveTaskToPhase(task.task_id, targetPhaseId, status);
       if (isReturnedActionError(moved)) {
+        // The edits above are already saved; the form stays open so the move can be retried.
         toast.error(getErrorMessage(moved));
         return;
       }
       result = moved;
     }
 
-    if (result) {
-      const destinationPatch = Object.fromEntries(Object.entries(patch)
-        .filter(([field]) => !result?.hidden_fields?.includes(field))) as Partial<IProjectTask>;
-      if (Object.keys(destinationPatch).length) {
-        if (destinationPatch.checklist_items !== undefined) {
-          destinationPatch.checklist_items = await checklistForSave(task.task_id);
-        }
-        const updated = await updateTaskWithChecklist(task.task_id, destinationPatch, ...uploadArgs);
-        if (isReturnedActionError(updated)) {
-          toast.error(getErrorMessage(updated));
-          // A successful move already changed membership in the source view.
-          if (movePhase || status) {
-            onSubmit(result, 'moved');
-            onClose();
-          }
-          return;
-        }
-        if (!updated) throw new Error('Task save failed. Please retry.');
-        descriptionUploads.recordSavedTask(updated.task_id);
-        await descriptionUploads.reconcileSaved();
-        result = updated;
-      }
-
-      if (tempTaskResources.length > 0 && writable('resources') && !result?.hidden_fields?.includes('resources')) {
-        const resourceResult = await addTaskResourcesAction(task.task_id, tempTaskResources.map(r => r.additional_user_id));
-        if (isReturnedActionError(resourceResult)) toast.error(getErrorMessage(resourceResult));
-      }
-    }
-
-    if (movePhase || status) onSubmit(result, 'moved');
+    if (moving) onSubmit(result, 'moved');
     else onSubmit(result);
     onClose();
   };
@@ -2845,10 +2849,15 @@ export default function TaskForm({
           }}
           onConfirm={handleMoveConfirm}
           title={taskFormT('movingTitle', 'Move task')}
-          message={taskFormT('moveMessage', 'Are you sure you want to move task "{{taskName}}" to phase "{{phaseName}}"?', {
-            taskName,
-            phaseName: selectedPhase.phase_name,
-          })}
+          message={task && showMoveConfirmation && hasEditsBesidesMove(task)
+            ? taskFormT('moveMessageWithEdits', 'Are you sure you want to move task "{{taskName}}" to phase "{{phaseName}}"? Your unsaved changes will be saved first.', {
+              taskName,
+              phaseName: selectedPhase.phase_name,
+            })
+            : taskFormT('moveMessage', 'Are you sure you want to move task "{{taskName}}" to phase "{{phaseName}}"?', {
+              taskName,
+              phaseName: selectedPhase.phase_name,
+            })}
           confirmLabel={taskFormT('move', 'Move')}
           cancelLabel={t('common:actions.cancel', 'Cancel')}
         />

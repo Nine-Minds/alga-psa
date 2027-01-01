@@ -439,7 +439,8 @@
     "serviceInheritedFromProject": "Dziedziczy {{service}} z projektu.",
     "startDateLabel": "Data rozpoczęcia",
     "taskStartDateLabel": "Data rozpoczęcia zadania",
-    "startDatePlaceholder": "Wybierz datę rozpoczęcia"
+    "startDatePlaceholder": "Wybierz datę rozpoczęcia",
+    "moveMessageWithEdits": "Czy na pewno chcesz przenieść zadanie „{{taskName}}” do fazy „{{phaseName}}”? Niezapisane zmiany zostaną najpierw zapisane."
   },
   "taskDependencies": {
     "title": "Zależności",

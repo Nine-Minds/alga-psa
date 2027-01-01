@@ -439,7 +439,8 @@
     "documentsCleanupIntro_few": "You have {{count}} documents that were {{cleanupType}}:",
     "documentsCleanupIntro_many": "You have {{count}} documents that were {{cleanupType}}:",
     "ticketCleanupFailure_few": "{{count}} tickets could not be deleted",
-    "ticketCleanupFailure_many": "{{count}} tickets could not be deleted"
+    "ticketCleanupFailure_many": "{{count}} tickets could not be deleted",
+    "moveMessageWithEdits": "Are you sure you want to move task \"{{taskName}}\" to phase \"{{phaseName}}\"? Your unsaved changes will be saved first."
   },
   "taskDependencies": {
     "title": "Dependencies",

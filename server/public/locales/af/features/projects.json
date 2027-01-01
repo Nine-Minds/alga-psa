@@ -439,7 +439,8 @@
     "documentsCleanupIntro_few": "U het {{count}} dokumente wat {{cleanupType}} is:",
     "documentsCleanupIntro_many": "U het {{count}} dokumente wat {{cleanupType}} is:",
     "ticketCleanupFailure_few": "{{count}} ondersteuningskaartjies kon nie geskrap word nie.",
-    "ticketCleanupFailure_many": "{{count}} ondersteuningskaartjies kon nie geskrap word nie."
+    "ticketCleanupFailure_many": "{{count}} ondersteuningskaartjies kon nie geskrap word nie.",
+    "moveMessageWithEdits": "Is u seker u wil taak “{{taskName}}” na fase “{{phaseName}}” skuif? Wysigings wat nog nie gestoor is nie, sal eers gestoor word."
   },
   "taskDependencies": {
     "title": "Afhanklikhede",

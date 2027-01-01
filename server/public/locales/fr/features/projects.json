@@ -439,7 +439,8 @@
     "documentsCleanupIntro_few": "Vous avez {{count}} documents qui ont été {{cleanupType}} :",
     "documentsCleanupIntro_many": "Vous avez {{count}} documents qui ont été {{cleanupType}} :",
     "ticketCleanupFailure_few": "{{count}} tickets n’ont pas pu être supprimés",
-    "ticketCleanupFailure_many": "{{count}} tickets n’ont pas pu être supprimés"
+    "ticketCleanupFailure_many": "{{count}} tickets n’ont pas pu être supprimés",
+    "moveMessageWithEdits": "Voulez-vous vraiment déplacer la tâche « {{taskName}} » vers la phase « {{phaseName}} » ? Vos modifications non enregistrées seront d’abord enregistrées."
   },
   "taskDependencies": {
     "title": "Dépendances",

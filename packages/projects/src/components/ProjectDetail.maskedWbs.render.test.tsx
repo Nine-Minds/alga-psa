@@ -277,8 +277,8 @@ vi.mock('@alga-psa/ui/components/ViewDensityControl', () => ({
 }));
 vi.mock('@alga-psa/ui/components/Checkbox', () => ({ Checkbox: () => null }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
-  ConfirmationDialog: ({ isOpen, title, confirmLabel, onConfirm }: any) =>
-    isOpen ? <div role="alertdialog" aria-label={title}><button onClick={onConfirm}>{confirmLabel}</button></div> : null,
+  ConfirmationDialog: ({ isOpen, title, message, confirmLabel, onConfirm }: any) =>
+    isOpen ? <div role="alertdialog" aria-label={title}><p>{message}</p><button onClick={onConfirm}>{confirmLabel}</button></div> : null,
 }));
 vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
   default: () => null,
@@ -766,4 +766,60 @@ it('keeps the completion summary for a phase whose statuses are visible', async 
   await screen.findByText('Survey task');
   expect(await screen.findByText('{{completed}} / {{total}} done')).toBeInTheDocument();
   expect(screen.queryByText('Progress not available')).not.toBeInTheDocument();
+});
+
+async function openEditorAndMoveTo(phaseId: string) {
+  fireEvent.click(await screen.findByText('Survey task'));
+  const name = await screen.findByDisplayValue('Survey task');
+  fireEvent.change(name, { target: { value: 'Edited survey task' } });
+  fireEvent.change(await screen.findByLabelText('Select move destination...'), { target: { value: phaseId } });
+  return within(await screen.findByRole('alertdialog', { name: 'Move task' }));
+}
+
+it('saves unsaved editor changes before a move, and says so, even when the destination hides those fields', async () => {
+  fixture.tree[0].children = [{ value: 'phase-2', type: 'phase', label: 'Delivery', children: [] }] as never[];
+  const task = fixture.tasks[0];
+  fixture.updateTaskWithChecklist.mockResolvedValue({ ...task, task_name: 'Edited survey task' });
+  fixture.moveTaskToPhase.mockImplementation(async () => {
+    fixture.getTasksForPhase.mockImplementation(() => new Promise(() => {}));
+    // The destination restricts the name, so nothing after the move could still save the edit.
+    return { ...task, phase_id: 'phase-2', task_name: 'Project task', hidden_fields: ['task_name'] };
+  });
+  renderBoard([fixture.status as ProjectStatus]);
+
+  const confirm = await openEditorAndMoveTo('phase-2');
+  expect(confirm.getByText(/Your unsaved changes will be saved first/)).toBeInTheDocument();
+  fireEvent.click(confirm.getByRole('button', { name: 'Move' }));
+
+  await waitFor(() => expect(fixture.moveTaskToPhase).toHaveBeenCalledOnce());
+  expect(fixture.updateTaskWithChecklist).toHaveBeenCalledExactlyOnceWith(
+    task.task_id, expect.objectContaining({ task_name: 'Edited survey task' }),
+  );
+  // The edit is written before the move, so the move cannot drop it.
+  expect(fixture.updateTaskWithChecklist.mock.invocationCallOrder[0])
+    .toBeLessThan(fixture.moveTaskToPhase.mock.invocationCallOrder[0]);
+});
+
+it('keeps the editor open with every edit, and moves nothing, when the edits cannot be saved', async () => {
+  fixture.tree[0].children = [{ value: 'phase-2', type: 'phase', label: 'Delivery', children: [] }] as never[];
+  fixture.updateTaskWithChecklist.mockResolvedValue({ actionError: 'Could not save the task' });
+  renderBoard([fixture.status as ProjectStatus]);
+
+  const confirm = await openEditorAndMoveTo('phase-2');
+  fireEvent.click(confirm.getByRole('button', { name: 'Move' }));
+
+  await waitFor(() => expect(fixture.updateTaskWithChecklist).toHaveBeenCalledOnce());
+  expect(fixture.moveTaskToPhase).not.toHaveBeenCalled();
+  expect(screen.getByDisplayValue('Edited survey task')).toBeInTheDocument();
+});
+
+it('does not claim to save anything when a move carries no other edits', async () => {
+  fixture.tree[0].children = [{ value: 'phase-2', type: 'phase', label: 'Delivery', children: [] }] as never[];
+  renderBoard([fixture.status as ProjectStatus]);
+
+  fireEvent.click(await screen.findByText('Survey task'));
+  await screen.findByDisplayValue('Survey task');
+  fireEvent.change(await screen.findByLabelText('Select move destination...'), { target: { value: 'phase-2' } });
+  const confirm = within(await screen.findByRole('alertdialog', { name: 'Move task' }));
+  expect(confirm.queryByText(/unsaved changes/)).not.toBeInTheDocument();
 });

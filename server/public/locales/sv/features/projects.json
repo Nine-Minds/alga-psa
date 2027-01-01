@@ -439,7 +439,8 @@
     "documentsCleanupIntro_few": "Du har {{count}} dokument som har {{cleanupType}}:",
     "documentsCleanupIntro_many": "Du har {{count}} dokument som har {{cleanupType}}:",
     "ticketCleanupFailure_few": "Det gick inte att radera {{count}} ärenden",
-    "ticketCleanupFailure_many": "Det gick inte att radera {{count}} ärenden"
+    "ticketCleanupFailure_many": "Det gick inte att radera {{count}} ärenden",
+    "moveMessageWithEdits": "Vill du verkligen flytta uppgiften ”{{taskName}}” till fasen ”{{phaseName}}”? Dina osparade ändringar sparas först."
   },
   "taskDependencies": {
     "title": "Beroenden",

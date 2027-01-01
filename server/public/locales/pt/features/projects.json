@@ -439,7 +439,8 @@
     "documentsCleanupIntro_few": "Você tem documentos {{count}} que eram {{cleanupType}}:",
     "documentsCleanupIntro_many": "Você tem documentos {{count}} que eram {{cleanupType}}:",
     "ticketCleanupFailure_few": "Não foi possível excluir os tickets {{count}}",
-    "ticketCleanupFailure_many": "Não foi possível excluir os tickets {{count}}"
+    "ticketCleanupFailure_many": "Não foi possível excluir os tickets {{count}}",
+    "moveMessageWithEdits": "Tem a certeza de que quer mover a tarefa “{{taskName}}” para a fase “{{phaseName}}”? As alterações não guardadas serão guardadas primeiro."
   },
   "taskDependencies": {
     "title": "Dependências",
