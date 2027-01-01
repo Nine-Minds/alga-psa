@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
 import { QuickAddTagPicker } from '@alga-psa/tags/components/QuickAddTagPicker';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import type { ITag, PendingTag } from '@alga-psa/types';
 import {
   WORKFLOW_TAG_TARGET_MISMATCH, workflowTagSelectionMatchesTypes, type MappingValue, type WorkflowTagType,
@@ -67,9 +68,11 @@ export function WorkflowTagSelectionEditor({ id, types, values, onChange, disabl
 
   return <>
     {targetMismatch && (
-      <p role="alert" className="text-sm text-destructive">
-        {t('inputMappingEditor.tagTargetMismatch', { defaultValue: WORKFLOW_TAG_TARGET_MISMATCH })}
-      </p>
+      <Alert variant="destructive">
+        <AlertDescription>
+          {t('inputMappingEditor.tagTargetMismatch', { defaultValue: WORKFLOW_TAG_TARGET_MISMATCH })}
+        </AlertDescription>
+      </Alert>
     )}
     <QuickAddTagPicker
       id={id}
