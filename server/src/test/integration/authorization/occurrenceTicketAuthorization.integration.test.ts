@@ -62,6 +62,8 @@ const OPERATOR: Grant[] = ['asset:read', 'asset:update', 'ticket:read', 'ticket:
 
 const TICKET_NOT_FOUND = { actionError: expect.any(String), messageKey: 'msp/assets:errors.asset.ticketNotFound' };
 const DENIED = { permissionError: expect.stringContaining('Permission denied') };
+// A ticket the caller can read but not update is not concealed from them.
+const UPDATE_DENIED = { permissionError: expect.any(String), messageKey: 'msp/assets:errors.asset.ticketUpdateDenied' };
 
 describeDb('maintenance occurrence ticket authorization', () => {
   let actions: typeof import('@alga-psa/assets/actions/assetActions');
@@ -218,14 +220,14 @@ describeDb('maintenance occurrence ticket authorization', () => {
       const w = await world();
       const readOnly = await ticket(w, { assigned_to: w.other });
       await updateOwnTicketsOnly(w);
-      await refused(w.tenant, () => link(w, readOnly), TICKET_NOT_FOUND);
+      await refused(w.tenant, () => link(w, readOnly), UPDATE_DENIED);
     });
 
     it('5: refuses to reassign a ticket the update rule excludes', async () => {
       const w = await world();
       await linked(w, { assigned_to: w.other });
       await updateOwnTicketsOnly(w);
-      await refused(w.tenant, () => assign(w, w.operator), TICKET_NOT_FOUND);
+      await refused(w.tenant, () => assign(w, w.operator), UPDATE_DENIED);
     });
 
     it('7: answers hidden, missing, other-tenant and malformed ticket ids alike', async () => {

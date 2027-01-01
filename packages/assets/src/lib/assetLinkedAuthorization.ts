@@ -16,6 +16,8 @@ const refusal = (message: string, messageKey: string) => new CodedError(message,
 
 export const removeLinkDenied = (message: string) => refusal(message, 'msp/assets:errors.asset.removeLinkDenied');
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** What `authorizeTicketUpdate` throws when it refuses, as opposed to a write that fails validation. */
 const TICKET_UPDATE_REFUSALS = new Set(['Ticket not found', 'Permission denied: Cannot update tickets']);
 
@@ -32,6 +34,8 @@ export async function explainTicketUpdateRefusal(
   error: unknown,
 ): Promise<unknown> {
   if (!(error instanceof Error) || !TICKET_UPDATE_REFUSALS.has(error.message)) return error;
+  // A malformed id names no ticket, and querying it would abort the transaction.
+  if (!UUID_PATTERN.test(ticketId)) return error;
   const ticket = await tenantDb(trx, tenant).table('tickets').where({ ticket_id: ticketId }).first();
   if (!ticket || !await (await createAssetLinkedTicketReader(trx, tenant, user))(ticket)) return error;
   return refusal('Permission denied: You do not have permission to update this ticket', 'msp/assets:errors.asset.ticketUpdateDenied');

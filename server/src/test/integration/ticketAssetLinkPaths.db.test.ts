@@ -391,7 +391,8 @@ describe('createAssetAssociation for a ticket', () => {
   it('refuses a caller without ticket:update, writing nothing', async () => {
     const links = await linkCount();
     const result: any = await associate(linker, ticketOwn, ownAsset);
-    expect(result).toMatchObject({ permissionError: 'Permission denied: Cannot update tickets' });
+    // The caller reads the ticket, so the refusal names the missing permission.
+    expect(result).toMatchObject({ messageKey: 'msp/assets:errors.asset.ticketUpdateDenied' });
     expect(await linkCount()).toBe(links);
   }, HOOK_TIMEOUT);
 
