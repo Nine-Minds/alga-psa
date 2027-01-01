@@ -173,7 +173,7 @@ it('retains version references across draft edits and rolls back a failed workfl
     for (const invalidId of [wrongId, otherId]) {
       await expect(trx.transaction(async (savepoint) => DraftModel.update(savepoint, tenant, workflowId, {
         draft_definition: makeDefinition(['Should roll back', { tag_ids: { client: invalidId } }]),
-      }))).rejects.toThrow(/invalid client tag definition id/i);
+      }))).rejects.toMatchObject({ code: 'WORKFLOW_TAG_DEFINITION_DELETED' });
       expect(await scoped.table('tag_definitions').where({ tag_text: 'Should roll back' })).toHaveLength(0);
     }
     expect((await DraftModel.getById(trx, tenant, workflowId))?.draft_definition).toEqual(draft.draft_definition);
