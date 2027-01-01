@@ -90,7 +90,8 @@ describe('Activities writers authorize the record they change (real kernel, real
     ref.user = {
       user_id: users[who], tenant, first_name: who, last_name: 'Tester', email: `${who}-${mark}@example.com`,
       user_type: who === 'portal' ? 'client' : 'internal',
-      ...(who === 'portal' ? { contact_id: ids.contact } : {}),
+      // A client user's session carries their contact's client, as getUserWithRoles builds it.
+      ...(who === 'portal' ? { contact_id: ids.contact, clientId: ids.client } : {}),
     };
   };
 
