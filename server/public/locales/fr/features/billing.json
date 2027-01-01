@@ -589,7 +589,7 @@
       "held": "{{amount}} bloqué, non disponible pour le moment",
       "onHold": "Bloqué",
       "none": "Aucun avoir disponible",
-      "repaymentDue": "Remboursement à régler",
+      "repaymentDue": "Nouveau paiement à effectuer",
       "amountDue": "Montant désormais dû : {{amount}}",
       "remaining": "{{amount}} restant",
       "remainingHeld": "{{amount}} restant, bloqué",

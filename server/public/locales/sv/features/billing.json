@@ -589,7 +589,7 @@
       "held": "{{amount}} spärrat, kan inte användas just nu",
       "onHold": "Spärrat",
       "none": "Inget tillgängligt tillgodo",
-      "repaymentDue": "Återbetalning att betala",
+      "repaymentDue": "Ny betalning krävs",
       "amountDue": "Belopp att betala nu: {{amount}}",
       "remaining": "{{amount}} återstår",
       "remainingHeld": "{{amount}} återstår, spärrat",

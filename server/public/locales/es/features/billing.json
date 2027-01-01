@@ -589,7 +589,7 @@
       "held": "{{amount}} retenido, no disponible por ahora",
       "onHold": "Retenido",
       "none": "No hay crédito disponible",
-      "repaymentDue": "Devolución de pago pendiente",
+      "repaymentDue": "Nuevo pago pendiente",
       "amountDue": "Importe pendiente ahora: {{amount}}",
       "remaining": "Quedan {{amount}}",
       "remainingHeld": "Quedan {{amount}}, retenidos",
