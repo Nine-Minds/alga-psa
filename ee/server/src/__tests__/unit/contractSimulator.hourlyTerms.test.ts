@@ -467,7 +467,7 @@ it("resizes a usage pool beside an edited usage rate, and ignores an hourly acti
   const [pool] = await source.pools();
   const state = await source.poolPeriodState(pool, TIMING);
   expect(state.periods[0]).toMatchObject({ minutesUsed: 14, overageMinutes: 0 });
-  const supplied = await source.usage(TIMING);
+  const supplied = await source.usage(TIMING, []);
   const { charges } = calculateNormalizedContractCharge(supplied!.facts, "simulate", supplied!.taxContext);
   expect(charges.map((charge) => [charge.rate, charge.total])).toEqual([[500, 7_000]]);
 });
