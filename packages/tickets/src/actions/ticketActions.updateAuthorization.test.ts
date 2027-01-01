@@ -59,6 +59,8 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({
 }));
 vi.mock('@alga-psa/shared/lib/ticketActivity', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/shared/lib/ticketActivity')>(),
+  // updateTicket records the edit through recordTicketUpdateActivity, which calls its own module's writer.
+  recordTicketUpdateActivity: writeActivity,
   writeTicketActivity: writeActivity,
 }));
 vi.mock('@alga-psa/shared/lib/tickets/ticketLifecycleEvents', () => ({
