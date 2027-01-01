@@ -191,7 +191,7 @@
     "noService": "Sem serviço",
     "servicePlaceholder": "Selecione o serviço padrão",
     "serviceHelp": "Usado nas entradas de horas deste projeto quando nem a tarefa nem a sua fase define um serviço.",
-    "clientChangeRequiresContactAccess": "Alterar o cliente requer acesso ao contacto do projeto."
+    "clientChangeRequiresContactAccess": "Alterar o cliente requer acesso ao contato do projeto."
   },
   "projectDetail": {
     "permissionDenied": "Você não tem permissão para visualizar este projeto.",
