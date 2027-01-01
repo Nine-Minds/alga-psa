@@ -134,6 +134,23 @@ export const deleteTicketMaterial = withAuth(async (user, { tenant }, ticketMate
   });
 });
 
+/** The record-level read decision on the project that owns the material rows. */
+async function assertMaterialProjectReadable(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string | undefined,
+): Promise<void> {
+  const project = projectId
+    ? await tenantDb(trx, tenant).table('projects')
+      .where({ project_id: projectId })
+      .first('project_id', 'client_id', 'assigned_to')
+    : undefined;
+  if (!project) throw new Error('Permission denied: Cannot read project');
+  const authorize = await createProjectReadAuthorizer(trx, tenant, user, 'read');
+  if (!(await authorize(project))) throw new Error('Permission denied: Cannot read project');
+}
+
 export const listProjectMaterials = withAuth(async (user, { tenant }, projectId: string): Promise<IProjectMaterial[] | MaterialActionError> => {
   return withMaterialActionErrors(async () => {
   if (!await hasPermission(user, 'billing', 'read')) {
@@ -142,12 +159,7 @@ export const listProjectMaterials = withAuth(async (user, { tenant }, projectId:
   const { knex: db } = await createTenantKnex();
   return await withTransaction(db, async (trx: Knex.Transaction) => {
     // Same record-level decision as the projects package's listProjectMaterials.
-    const project = await tenantDb(trx, tenant).table('projects')
-      .where({ project_id: projectId })
-      .first('project_id', 'client_id', 'assigned_to');
-    if (!project) throw new Error('Permission denied: Cannot read project');
-    const authorize = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles, 'read');
-    if (!(await authorize(project))) throw new Error('Permission denied: Cannot read project');
+    await assertMaterialProjectReadable(trx, tenant, user as IUserWithRoles, projectId);
     return (await listMaterials(trx, tenant, 'project', projectId)) as IProjectMaterial[];
   });
   });
@@ -174,13 +186,16 @@ export const addProjectMaterial = withAuth(async (user, { tenant }, input: {
   try {
     // Hooks have flushed by the time addMaterial resolves on a root connection; surface asset-link problems.
     const assetWarnings: string[] = [];
-    const material = (await addMaterial(
-      db,
-      tenant,
-      { ...input, parent_type: 'project', parent_id: input.project_id },
-      (user as any)?.user_id ?? null,
-      { assetWarnings },
-    )) as IProjectMaterial;
+    const material = await withTransaction(db, async (trx: Knex.Transaction) => {
+      await assertMaterialProjectReadable(trx, tenant, user as IUserWithRoles, input.project_id);
+      return (await addMaterial(
+        trx,
+        tenant,
+        { ...input, parent_type: 'project', parent_id: input.project_id },
+        (user as any)?.user_id ?? null,
+        { assetWarnings },
+      )) as IProjectMaterial;
+    });
     return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   } catch (error) {
     // Stock-level refusals return a structured result (overrideable flag + quantities).
@@ -197,6 +212,12 @@ export const deleteProjectMaterial = withAuth(async (user, { tenant }, projectMa
     throw new Error('Permission denied: billing delete required');
   }
   const { knex: db } = await createTenantKnex();
-  await deleteMaterial(db, tenant, 'project', projectMaterialId, (user as any)?.user_id ?? null);
+  await withTransaction(db, async (trx: Knex.Transaction) => {
+    const row = await tenantDb(trx, tenant).table('project_materials')
+      .where({ project_material_id: projectMaterialId })
+      .first('project_id');
+    await assertMaterialProjectReadable(trx, tenant, user as IUserWithRoles, row?.project_id);
+    await deleteMaterial(trx, tenant, 'project', projectMaterialId, (user as any)?.user_id ?? null);
+  });
   });
 });

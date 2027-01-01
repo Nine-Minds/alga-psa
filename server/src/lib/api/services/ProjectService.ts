@@ -972,11 +972,14 @@ export class ProjectService extends BaseService<IProject> {
     const knex = await this.getDbForContext(context);
 
     let created: { project_material_id?: string };
-    // Filled by addMaterial's after-commit asset hook, which has flushed before addMaterial resolves on a bare knex.
+    // Filled by addMaterial's after-commit asset hook, which has flushed once the transaction resolves.
     const assetWarnings: string[] = [];
     try {
-      created = (await addMaterial(
-        knex,
+      created = await withTransaction(knex, async (trx) => {
+        // The record decision holds the project lock until the material and its stock are written.
+        await this.assertProjectIdAction(trx, context, projectId, 'update');
+        return (await addMaterial(
+        trx,
         context.tenant,
         {
           parent_type: 'project',
@@ -992,7 +995,8 @@ export class ProjectService extends BaseService<IProject> {
         },
         context.userId ?? null,
         { assetWarnings },
-      )) as { project_material_id?: string };
+        )) as { project_material_id?: string };
+      });
     } catch (error) {
       const name = (error as Error)?.name;
       if (error instanceof MaterialValidationError || name === 'MaterialValidationError') {
@@ -1024,16 +1028,20 @@ export class ProjectService extends BaseService<IProject> {
   async deleteProjectMaterial(projectId: string, materialId: string, context: ServiceContext): Promise<void> {
     const knex = await this.getDbForContext(context);
 
-    const owned = await scopedTable(knex, context.tenant, 'project_materials')
-      .where({ project_material_id: materialId, project_id: projectId })
-      .first('project_material_id');
-    if (!owned) {
-      throw new NotFoundError('Project material not found');
-    }
-
     let deleted: boolean;
     try {
-      deleted = await deleteMaterial(knex, context.tenant, 'project', materialId, context.userId ?? null);
+      deleted = await withTransaction(knex, async (trx) => {
+        await this.assertProjectIdAction(trx, context, projectId, 'update');
+
+        const owned = await scopedTable(trx, context.tenant, 'project_materials')
+          .where({ project_material_id: materialId, project_id: projectId })
+          .first('project_material_id');
+        if (!owned) {
+          throw new NotFoundError('Project material not found');
+        }
+
+        return deleteMaterial(trx, context.tenant, 'project', materialId, context.userId ?? null);
+      });
     } catch (error) {
       // LEVERAGE: friction material-billed-delete-untyped — deleteMaterial throws a bare Error for billed materials, so callers match its message text.
       if ((error as Error)?.message === 'Cannot delete a billed material.') {
