@@ -72,6 +72,8 @@ COPY --chown=1000:1000 ./server/.next ./server/.next
 COPY ./server/public ./server/public
 COPY ./server/next.config.mjs ./server/
 COPY ./server/knexfile.cjs ./server/
+# Operator command that finishes the software installation upgrade (docs/getting-started/setup_guide.md).
+COPY ./server/scripts/cutover-software-installations.cjs ./server/scripts/
 COPY ./server/tsconfig.json ./server/
 COPY ./server/index.ts ./server/
 COPY --chown=1000:1000 ./server/migrations/ ./server/migrations/

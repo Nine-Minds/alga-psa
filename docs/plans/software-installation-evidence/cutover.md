@@ -13,11 +13,19 @@ The asset-row lock covers both the installation pre-image and the timestamp of t
 - Read `pg_relation_size('public.asset_software')` on the coordinator. Citus routes normal queries to shards even if stale rows remain in the parent heap. The candidate migration uses DDL defaults to populate both copies. The disposable Citus upgrade reproduced a 16.7 MB stale heap and passed without invoking the Citus truncation helper.
 - Budget for locks during expansion as well as during activation. Expansion rewrites the table for the UUID default and builds indexes in one transaction. Both phases set a five-second lock timeout and hold acquired locks until the transaction ends.
 
+## Which installs need the manual step
+
+The migration checks `asset_software` while it still holds the table lock. With no row for any tenant, it runs the switch in the same transaction, so a new install needs no manual step. With any row, current or removed, it leaves the table staged and an operator runs the command below. On Citus, rows left in the coordinator's parent heap after distribution do not count.
+
+An empty install switches while old application instances may still be running. Those instances cannot save software until they are replaced.
+
+While the table is staged, a refused write reports that software changes are paused until an administrator finishes the upgrade. The operator steps for each install type are in the [setup guide](../../getting-started/setup_guide.md#finish-the-software-inventory-upgrade), the [Windows guide](../../getting-started/setup_guide_windows.md#finish-the-software-inventory-upgrade) and the [appliance operator's manual](../../../ee/docs/appliance/operators-manual.md#finish-the-software-inventory-upgrade).
+
 ## Writer cutover
 
-1. Apply the existing migration sequence with the normal Knex migration runner and the migration role. This expansion retains the old primary key and defaults so the current release can continue writing. A check constraint rejects new installation-aware writes during this stage. The migration requires compatible software catalog distribution if installs are already distributed.
+1. Apply the existing migration sequence with the normal Knex migration runner and the migration role. This expansion retains the old primary key and defaults so the current release can continue writing. A check constraint, `asset_software_legacy_writers_check`, rejects new installation-aware writes during this stage. The migration requires compatible software catalog distribution if installs are already distributed.
 2. Pause manual and API software writes, AMP imports, inventory jobs, retries, and ingest workers. Wait for in-flight writers to finish. Include NinjaOne, Tactical, Datto, Action1 and Xcitium. Verify every process that can write the inventory is ready to run the new code.
-3. With writers still paused, run the following command from the repository root against the target coordinator using the migration role. Set `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and database authentication through the usual PostgreSQL environment. Fresh databases also require this activation before inventory writes start.
+3. With writers still paused, run the following command from the repository root against the target coordinator using the migration role. Set `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and database authentication through the usual PostgreSQL environment.
 
    ```sh
    node server/scripts/cutover-software-installations.cjs --writers-drained
@@ -66,7 +74,7 @@ Times are in milliseconds. Each initial activation followed a successful Knex ex
 | PostgreSQL 15.20 | 1,804 | 0.7 | 316.5 | 320.4 | 6.8 | 5,040 | 5,004.2 |
 | PostgreSQL 16.6 / Citus 12.1.6 | 8,551 | 0.3 | 814.2 | 819.3 | 11.0 | 5,049 | 5,006.4 |
 
-Both activation contention probes returned SQLSTATE `55P03` from the exclusive lock request, after 5,001.1 ms on PostgreSQL and 5,002.1 ms on Citus. Both subsequent activations committed. Citus used 16 colocated shards on a single coordinator and a 16,662,528-byte stale coordinator heap. Fresh schema and early deployment guard activation also passed on both engines. [Rehearsal output](activation-rehearsal.txt)
+The harness also runs the operator command after each path and checks that it changes nothing. A fresh install checks that the migration already switched the table. Both activation contention probes returned SQLSTATE `55P03` from the exclusive lock request, after 5,001.1 ms on PostgreSQL and 5,002.1 ms on Citus. Both subsequent activations committed. Citus used 16 colocated shards on a single coordinator and a 16,662,528-byte stale coordinator heap. Fresh schema and early deployment guard activation also passed on both engines. [Rehearsal output](activation-rehearsal.txt)
 
 ### 120,000-row comparison
 
@@ -90,6 +98,6 @@ For the human review walkthrough, show both tables above alongside the `original
 
 ## Export and deletion checks
 
-The server and Temporal JSON exporters select full rows and include the catalog. Workspace AMP carries distinct source installation IDs. Format 2.11 also carries reported architecture and the last installation timestamp. Import assigns new native IDs and regenerates unbound keys from the portable identity fields, with a per-row fallback for older rows or duplicate tuples. The JSON exporters retain reported architecture, inventory source, and reconciliation keys.
+The server and Temporal JSON exporters select full rows and include the catalog. Workspace AMP carries distinct source installation IDs. Format 2.19 also carries reported architecture and the last installation timestamp. Import assigns new native IDs and regenerates unbound keys from the portable identity fields, with a per-row fallback for older rows or duplicate tuples. The JSON exporters retain reported architecture, inventory source, and reconciliation keys.
 
 The isolated tests exported both current and inactive rows through each JSON entry point, then ran Temporal tenant deletion with an adjacent tenant reusing the same asset, software and installation UUIDs. The neighboring install survived. Separate database tests exercised asset and catalog cascades. The asset delete action already deletes its tenant-scoped install set before deleting the asset.

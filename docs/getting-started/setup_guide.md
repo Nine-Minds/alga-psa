@@ -677,6 +677,29 @@ When upgrading from a previous version:
 
 6. Update configurations as needed and verify the application starts cleanly before removing the old backups.
 
+### Finish the software inventory upgrade
+
+This applies once, to an install that already has software inventory when you upgrade to the release that keeps side-by-side installations of one program. New installs, and installs with no software inventory, switch during the database migration and need nothing from you.
+
+Until you finish these steps, software inventory is read-only. Edits, imports, and RMM software syncs report that software changes are paused until an administrator finishes the upgrade.
+
+There is no automatic way back. Once the switch runs, the only way to return to the old release is to restore your backup, which discards everything recorded since.
+
+1. Take a database backup before you upgrade. See [Backups](#backups).
+2. Tell your team to stop editing software and running imports.
+3. Upgrade and restart the stack with the steps above. Stopping the old containers ends every process that writes software the old way. If you run additional AlgaPSA servers or workers against this database, stop or upgrade them too.
+4. Run the switch:
+
+   ```bash
+   docker compose -f docker-compose.prebuilt.base.yaml -f docker-compose.prebuilt.ce.yaml \
+     --env-file server/.env --env-file .env.image \
+     exec server sh -c 'cd /app/server && PGHOST=postgres PGPORT=5432 PGDATABASE=server PGUSER=postgres PGPASSWORD=$(cat /run/secrets/postgres_password) node scripts/cutover-software-installations.cjs --writers-drained'
+   ```
+
+   It prints `Software installation cutover complete`. Connect to Postgres directly, as above, and not through PgBouncer. With an external database, set `PGHOST`, `PGPORT`, and the credentials to its direct endpoint. If the command stops on a lock timeout, nothing changed. Run it again.
+5. Resume software edits and imports.
+6. Verify the result. Open a device, save a change to its software list, and run an RMM software sync if you use one. Running the command a second time changes nothing.
+
 ### Postgres authentication (upgrading from v1.6.0 or earlier)
 
 Postgres now requires a password for every network connection. Earlier releases could create the `postgres_data` volume with legacy `trust` entries in `pg_hba.conf`. Those entries accepted connections without a password.
