@@ -64,6 +64,7 @@
     "moveDocumentFailed": "Nie udało się przenieść dokumentu",
     "createFailed": "Nie udało się utworzyć dokumentu",
     "saveFailed": "Nie udało się zapisać dokumentu",
+    "contentNotSyncedYet": "Ostatnie zmiany nie zostały jeszcze zapisane. Spróbuj ponownie po przywróceniu połączenia.",
     "loadContentFailed": "Nie udało się wczytać treści dokumentu",
     "downloadFailed": "Nie udało się pobrać dokumentu",
     "bulkDeleteFailed": "Nie udało się usunąć części dokumentów",
