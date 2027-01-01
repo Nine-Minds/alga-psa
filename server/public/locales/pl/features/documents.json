@@ -345,7 +345,8 @@
     "edit": "Edytuj",
     "upload": "Prześlij",
     "closePreview": "Zamknij podgląd",
-    "cancel": "Anuluj"
+    "cancel": "Anuluj",
+    "close": "Zamknij"
   },
   "card": {
     "noDate": "Brak daty",

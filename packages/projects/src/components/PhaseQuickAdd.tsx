@@ -143,7 +143,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
-                    placeholder={t('quickAdd.startDatePlaceholder', 'Select start date')}
+                    label={t('startDate', 'Start date')}
                     clearable={true}
                   />
                 </div>
@@ -152,7 +152,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                   <DatePicker
                     value={endDate}
                     onChange={setEndDate}
-                    placeholder={t('quickAdd.endDatePlaceholder', 'Select end date')}
+                    label={t('endDate', 'End date')}
                     clearable={true}
                   />
                 </div>
