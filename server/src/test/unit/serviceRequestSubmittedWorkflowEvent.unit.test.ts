@@ -111,6 +111,7 @@ function makeFakeKnex(options: {
       where: () => qb,
       orWhere: () => qb,
       whereNull: () => qb,
+      forUpdate: () => qb,
       whereRaw: () => qb,
       whereIn: () => qb,
       select: async () => [],
@@ -132,6 +133,7 @@ function makeFakeKnex(options: {
 
   const knexFn: any = () => queryBuilder();
   knexFn.fn = { now: () => 'NOW()' };
+  knexFn.raw = () => 'RAW';
   knexFn.transaction = async (cb: (trx: any) => Promise<unknown>) => cb(knexFn);
   return knexFn as Knex;
 }
