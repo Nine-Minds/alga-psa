@@ -157,7 +157,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={editingStatus ? t('statusDialog.editTitle', 'Edit status') : t('statusDialog.addTitle', 'Add new status')}
+      title={editingStatus ? t('statusDialog.editTitle', 'Edit status') : t('statusDialog.addTitle', 'New status')}
       id="status-dialog"
       footer={footer}
     >

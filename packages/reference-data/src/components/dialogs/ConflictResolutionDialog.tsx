@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -165,12 +166,14 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
 
                           {resolution.action === 'rename' && (
                             <div className="ml-6">
-                              <Input
-                                value={resolution.newName || `${itemName}_imported`}
-                                onChange={(e) => handleNameChange(index, e.target.value)}
-                                placeholder={t('importConflicts.newNamePlaceholder', 'Enter new name')}
-                                className="max-w-xs"
-                              />
+                              <FormField label={t('common:form.label.name', 'Name')}>
+                                <Input
+                                  value={resolution.newName || `${itemName}_imported`}
+                                  onChange={(e) => handleNameChange(index, e.target.value)}
+                                  placeholder={t('importConflicts.newNamePlaceholder', 'Enter new name')}
+                                  className="max-w-xs"
+                                />
+                              </FormField>
                             </div>
                           )}
                         </div>
