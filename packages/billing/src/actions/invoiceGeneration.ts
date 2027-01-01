@@ -2,7 +2,7 @@
 'use server'
 
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
-import { tenantDb, withTransaction, resolveTenantToday } from '@alga-psa/db';
+import { tenantDb, withTransaction, resolveTenantToday, writeInvoiceAudit } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { requireTenantId } from '@alga-psa/db';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
@@ -98,6 +98,7 @@ import { persistProjectScheduleCharges } from '../services/projectScheduleCharge
 import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
+import { ExpectedInvoiceActionError } from '../lib/invoiceDeletionErrors';
 import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '../lib/tax-provider/calculateAfterCommit';
 import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { captureDraftInvoiceMarketplaceEvidenceSnapshotBridge } from '../services/enterpriseMarketplaceBridge';
@@ -3164,6 +3165,48 @@ interface GeneratedRecurringInvoice {
   view: InvoiceViewModel;
   /** Taken from the saved row, so deciding whether to re-read costs no query. */
   isProviderInvoice: boolean;
+  /** A zero-dollar provider invoice that is still to be finalized. */
+  finalizeAfterCommit?: boolean;
+}
+
+/**
+ * A provider invoice cannot finalize inside the generation transaction: its tax
+ * is only asked for once that commits. A refusal here leaves the saved draft and
+ * records why in the invoice's history; the generation has succeeded either way.
+ */
+async function finalizeSavedProviderInvoice(
+  knex: Knex,
+  tenant: string,
+  invoiceId: string,
+  userId: string,
+): Promise<void> {
+  try {
+    await finalizeInvoiceWithKnex(invoiceId, knex, tenant, userId, { internalValidation: true });
+  } catch (error) {
+    console.warn(`[finalizeSavedProviderInvoice] Invoice ${invoiceId} is left as a draft`, error);
+    const reason = error instanceof ExpectedInvoiceActionError
+      ? error.message
+      : 'Automatic finalization failed. Finalize the invoice manually.';
+    try {
+      await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const invoice = await tenantDb(trx, tenant).table('invoices')
+          .where({ invoice_id: invoiceId })
+          .first('invoice_number', 'status', 'finalized_at');
+        if (!invoice || invoice.finalized_at) return;
+        const state = { status: invoice.status, finalized_at: null };
+        await writeInvoiceAudit(trx, tenant, 'invoice_auto_finalize_refused', {
+          invoiceId,
+          userId,
+          invoiceNumber: invoice.invoice_number,
+          before: state,
+          after: state,
+          extraDetails: { reason },
+        });
+      });
+    } catch (auditError) {
+      console.error(`[finalizeSavedProviderInvoice] Could not record why invoice ${invoiceId} is a draft`, auditError);
+    }
+  }
 }
 
 /**
@@ -3184,9 +3227,12 @@ export async function generateInvoiceForNormalizedSelectionInputs(params: {
     return generateInvoiceForLockedSelectionInputs({ ...params, knex: trx });
   });
   if (!generated) return null;
-  const { view, isProviderInvoice } = generated;
+  const { view, isProviderInvoice, finalizeAfterCommit } = generated;
   if (!isProviderInvoice) return view;
   // The tax attempt ran as the transaction committed, after this view was read.
+  if (finalizeAfterCommit) {
+    await finalizeSavedProviderInvoice(params.knex, params.tenant, view.invoice_id, params.user.user_id);
+  }
   try {
     return await Invoice.getFullInvoiceById(params.knex, params.tenant, view.invoice_id);
   } catch (error) {
@@ -3450,12 +3496,15 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
         billingLockHeld: true,
       },
     );
-    if (zeroDollarInvoiceHandling === 'finalized') {
+    const isProviderInvoice = isTaxProviderInvoice(createdInvoice);
+    const finalize = zeroDollarInvoiceHandling === 'finalized';
+    if (finalize && !isProviderInvoice) {
       await finalizeInvoiceWithKnex(createdInvoice.invoice_id, knex, tenant, user.user_id);
     }
     return {
       view: await Invoice.getFullInvoiceById(knex, tenant, createdInvoice.invoice_id),
-      isProviderInvoice: isTaxProviderInvoice(createdInvoice),
+      isProviderInvoice,
+      finalizeAfterCommit: finalize && isProviderInvoice,
     };
   }
 

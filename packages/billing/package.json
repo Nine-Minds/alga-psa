@@ -117,6 +117,10 @@
       "types": "./src/lib/tax-provider/registerCalculateHandler.ts",
       "import": "./dist/lib/tax-provider/registerCalculateHandler.mjs"
     },
+    "./lib/tax-provider/registerCommitHandler": {
+      "types": "./src/lib/tax-provider/registerCommitHandler.ts",
+      "import": "./dist/lib/tax-provider/registerCommitHandler.mjs"
+    },
     "./lib/tax-provider/calculateAfterCommit": {
       "types": "./src/lib/tax-provider/calculateAfterCommit.ts",
       "import": "./dist/lib/tax-provider/calculateAfterCommit.mjs"

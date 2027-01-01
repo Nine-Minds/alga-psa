@@ -953,7 +953,8 @@
         "invoice_finalized": "〖Ƒīƞȧŀīẑḗḓ ····〗",
         "invoice_unfinalized": "〖Ŭƞƒīƞȧŀīẑḗḓ ·····〗",
         "invoice_deleted": "〖Ḓḗŀḗŧḗḓ ···〗",
-        "invoice_tax_refreshed_external": "〖Ŧȧẋ ŭƥḓȧŧḗḓ ·····〗"
+        "invoice_tax_refreshed_external": "〖Ŧȧẋ ŭƥḓȧŧḗḓ ·····〗",
+        "invoice_auto_finalize_refused": "〖Ƞǿŧ ƒīƞȧŀīzḗḓ ȧŭŧǿḿȧŧīƈȧŀŀẏ ··········〗"
       },
       "change": "〖{{from}} → {{to}} ·······〗",
       "none": "〖ƞȯƞḗ ··〗",
