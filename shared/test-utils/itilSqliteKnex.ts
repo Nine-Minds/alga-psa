@@ -48,3 +48,20 @@ export function itilSqliteKnex() {
   }) });
   return { db, sqlite, close: async () => { sqlite.close(); await db.destroy(); } };
 }
+
+/**
+ * Every table `copyItilPrioritiesToTenant` reads to decide whether a priority is in use. Run after a
+ * test's own DDL: `IF NOT EXISTS` keeps the test's richer definitions where it has them.
+ */
+export const PRIORITY_REFERRER_TABLES_SQL = `
+  CREATE TABLE IF NOT EXISTS boards (tenant text, board_id text, default_priority_id text);
+  CREATE TABLE IF NOT EXISTS tickets (tenant text, priority_id text);
+  CREATE TABLE IF NOT EXISTS ticket_templates (tenant text, priority_id text);
+  CREATE TABLE IF NOT EXISTS recurring_ticket_definitions (tenant text, priority_id text, overrides text);
+  CREATE TABLE IF NOT EXISTS recurring_ticket_definition_clients (tenant text, overrides text);
+  CREATE TABLE IF NOT EXISTS inbound_ticket_defaults (tenant text, priority_id text);
+  CREATE TABLE IF NOT EXISTS sla_policy_targets (tenant text, priority_id text);
+  CREATE TABLE IF NOT EXISTS co_managed_sla_priority_mappings (tenant text, customer_tenant text, msp_priority_id text, customer_priority_id text);
+  CREATE TABLE IF NOT EXISTS checklist_template_apply_rules (tenant text, priority_id text, "where" text);
+  CREATE TABLE IF NOT EXISTS board_notification_rules (tenant text, filter_priority_ids text);
+`;

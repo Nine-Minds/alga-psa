@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createInstance } from 'i18next';
-import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
+import { itilSqliteKnex, PRIORITY_REFERRER_TABLES_SQL } from '../../../../shared/test-utils/itilSqliteKnex';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 const tenant = randomUUID(), userId = randomUUID(), boardId = randomUUID();
@@ -52,6 +52,7 @@ beforeEach(async () => {
     CREATE TABLE sla_policy_targets (tenant text, sla_policy_id text, priority_id text);
   `);
 
+  fixture.sqlite.exec(PRIORITY_REFERRER_TABLES_SQL);
   fixture.sqlite.exec(`CREATE TABLE standard_priorities (priority_name text, item_type text, itil_priority_level integer, is_itil_standard integer, order_number integer, color text);`);
   await fixture.db('tenants').insert({ tenant, product_code: 'psa' });
   await fixture.db('boards').insert({ tenant, board_id: boardId, board_name: 'Support', category_type: 'custom', priority_type: 'custom' });
@@ -89,4 +90,22 @@ it.each(['create', 'switch'])('adopts an existing matching priority on %s withou
   expect(result).toMatchObject({ priority_type: 'itil', category_type: 'itil' });
   const priorities = await fixture.db('priorities').where({ tenant }).select('priority_id', 'is_from_itil_standard', 'itil_priority_level');
   expect(priorities).toEqual([{ priority_id: existingPriorityId, is_from_itil_standard: true, itil_priority_level: 1 }]);
+});
+
+it.each(['create', 'switch'])('returns a localized, actionable name collision on %s for an in-use priority and rolls back', async operation => {
+  const usedPriorityId = randomUUID();
+  await fixture.db('standard_priorities').insert({ priority_name: 'Critical', item_type: 'ticket', itil_priority_level: 1, is_itil_standard: true, order_number: 1, color: '#ff0000' });
+  await fixture.db('priorities').insert({ tenant, priority_id: usedPriorityId, priority_name: 'Critical', item_type: 'ticket', is_from_itil_standard: false });
+  await fixture.db('tickets').insert({ tenant, board_id: boardId, priority_id: usedPriorityId, is_closed: 0 });
+  const result = operation === 'create'
+    ? await createBoard({ board_name: 'New board', priority_type: 'itil', category_type: 'itil' } as any)
+    : await switchBoardType(boardId, 'itil');
+  expect(result).toMatchObject({ messageKey: 'features/tickets:errors.board.itilPriorityNameCollision', messageParams: { priority: 'Critical' } });
+  const translated = await localizeActionError(result) as any;
+  expect(translated.actionError).toContain('Critical');
+  expect(translated.actionError).toContain('Cambie el nombre');
+  expect(translated.actionError).not.toContain('{{');
+  expect(await fixture.db('boards').where({ tenant }).select('priority_type')).toEqual([{ priority_type: 'custom' }]);
+  expect(await fixture.db('priorities').where({ tenant }).select('priority_id', 'is_from_itil_standard', 'itil_priority_level'))
+    .toEqual([{ priority_id: usedPriorityId, is_from_itil_standard: false, itil_priority_level: null }]);
 });

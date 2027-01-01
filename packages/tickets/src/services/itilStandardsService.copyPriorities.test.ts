@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
+import { itilSqliteKnex, PRIORITY_REFERRER_TABLES_SQL } from '../../../../shared/test-utils/itilSqliteKnex';
 import { ItilStandardsService } from './itilStandardsService';
 
 describe('ItilStandardsService.copyItilPrioritiesToTenant', () => {
@@ -34,6 +34,7 @@ describe('ItilStandardsService.copyItilPrioritiesToTenant', () => {
         updated_at text
       );
     `);
+    fixture.sqlite.exec(PRIORITY_REFERRER_TABLES_SQL);
 
     await fixture.db('standard_priorities').insert([
       { priority_id: 'std-1', priority_name: 'Critical', item_type: 'ticket', itil_priority_level: 1, is_itil_standard: true, order_number: 1, color: '#ef4444' },

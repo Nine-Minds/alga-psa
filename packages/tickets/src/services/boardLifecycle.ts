@@ -1123,7 +1123,7 @@ export async function switchBoardTypeCore(
   } else {
     // The tenant's ITIL priorities, then this board's own copy of the standard categories. No SLA
     // policy is created or assigned: that happens only when an ITIL board is created (D1/D6).
-    await ItilStandardsService.copyItilPrioritiesToTenant(trx, tenant, actor.userId);
+    await ItilStandardsService.copyItilPrioritiesToTenant(trx, tenant, actor.userId, boardId);
     await ItilStandardsService.copyItilCategoriesToTenant(trx, tenant, actor.userId, boardId);
   }
 

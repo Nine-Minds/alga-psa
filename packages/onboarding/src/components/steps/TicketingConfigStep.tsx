@@ -1881,7 +1881,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                     id="import-boards-skipped-alert"
                     variant={importResults.boards.imported === 0 ? 'destructive' : 'warning'}
                   >
-                    <AlertDescription className="space-y-1">
+                    <AlertDescription className="space-y-fact">
                       <p className="font-medium">
                         {importResults.boards.skipped.length === 1
                           ? t('ticketingConfigStep.boards.import.skipped.one', {
@@ -1892,7 +1892,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               count: importResults.boards.skipped.length
                             })}
                       </p>
-                      <ul className="list-disc pl-5 space-y-0.5 text-sm">
+                      <ul className="list-disc list-inside space-y-title text-sm">
                         {importResults.boards.skipped.map((item, index) => (
                           <li key={`${item.name}-${index}`}>
                             <span className="font-medium">{item.name}</span>

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
+import { itilSqliteKnex, PRIORITY_REFERRER_TABLES_SQL } from '../../../../shared/test-utils/itilSqliteKnex';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 const tenant = randomUUID(), otherTenant = randomUUID(), userId = randomUUID();
@@ -47,6 +47,7 @@ beforeEach(async () => {
     CREATE TABLE tenants (tenant text, product_code text);
     CREATE TABLE sla_policies (tenant text, sla_policy_id text);
   `);
+  fixture.sqlite.exec(PRIORITY_REFERRER_TABLES_SQL);
   await fixture.db('tenants').insert({ tenant, product_code: 'psa' });
   await fixture.db('boards').insert({ tenant: otherTenant, board_id: 'foreign-board', board_name: 'Existing' });
   await fixture.db('standard_boards').insert([
@@ -77,9 +78,10 @@ async function expectRollback() {
   expect(published).not.toHaveBeenCalled();
 }
 
-it.each([['itil'], ['custom', 'itil']])('T294: adopts existing unflagged matching priority during ITIL board import (%j)', async (...ids) => {
-  // Pre-fix tenants may already have an unflagged priority named Critical.
-  // Importing ITIL boards adopts it in place instead of throwing a name collision.
+it('T294: adopts an unused unflagged matching priority during ITIL board import', async () => {
+  // Pre-fix tenants may already have an unflagged priority named Critical that nothing uses.
+  // Importing an ITIL board adopts it in place instead of throwing a name collision.
+  const ids = ['itil'];
   registerItilSlaConfigurationHook(async () => ({ created: false }));
   const result: any = await importReferenceData('boards', ids);
   expect(result.skipped).toEqual([]);
@@ -100,6 +102,30 @@ it.each([['itil'], ['custom', 'itil']])('T294: adopts existing unflagged matchin
   ]);
   expect(priorities.find((row: any) => row.priority_name === 'Critical')?.priority_id).toBe('custom-priority');
   expect(itilBoard.default_priority_id).toBe(priorities.find((row: any) => row.itil_priority_level === 3)?.priority_id);
+});
+
+it.each([['itil'], ['custom', 'itil']])('T294: rolls back the import on an in-use ITIL priority-name collision (%j)', async (...ids) => {
+  // The actual importer, registered lifecycle, transaction wrapper and ITIL seeder run here.
+  // Routine is seeded before Critical collides; the batch also exercises a preceding board
+  // whose complete lifecycle already queued BOARD_CREATED before the failing item starts.
+  await fixture.db('tickets').insert({ tenant, priority_id: 'custom-priority' });
+  await expect(importReferenceData('boards', ids)).rejects.toMatchObject({
+    code: 'BOARD_LIFECYCLE_REFUSED',
+    messageKey: 'features/tickets:errors.board.itilPriorityNameCollision',
+    messageParams: { priority: 'Critical' },
+  });
+  await expectRollback();
+  expect(await fixture.db('priorities').where({ tenant, priority_id: 'custom-priority' }).first())
+    .toMatchObject({ is_from_itil_standard: false, itil_priority_level: null });
+});
+
+it('T294: a custom board imported first takes the priority as its default, so the ITIL board reports it', async () => {
+  // No ticket uses it, but the custom board's default does: another board's default counts.
+  await expect(importReferenceData('boards', ['custom', 'itil'])).rejects.toMatchObject({
+    messageKey: 'features/tickets:errors.board.itilPriorityNameCollision',
+    messageParams: { priority: 'Critical' },
+  });
+  await expectRollback();
 });
 
 it('onboarding sequence: importing standard priorities then ITIL standard boards succeeds with valid ITIL priorities', async () => {
