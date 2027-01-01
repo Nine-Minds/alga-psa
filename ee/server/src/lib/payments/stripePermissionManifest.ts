@@ -155,10 +155,10 @@ export interface StripePermissionFinding {
 
 /**
  * The single activation decision used by Connect, Update API keys and Test
- * Connection. Only permissions of required capabilities gate activation:
- *  - refused, or an inconclusive read, blocks;
+ * Connection:
+ *  - any refused permission blocks, and so does an inconclusive read of a required capability;
  *  - a write that is not verified may activate once the administrator confirms;
- *  - everything else that is not verified is advisory (optional capabilities).
+ *  - a permission of an optional capability that is not verified or inconclusive is advisory.
  */
 export interface StripeActivationDecision {
   status: 'activate' | 'confirm' | 'blocked';
@@ -181,6 +181,9 @@ export function decideStripeActivation(
     if (outcome === 'verified') continue;
     if (outcome === 'not_verified' && options.exercised?.includes(permission.id)) continue;
     const finding: StripePermissionFinding = { permissionId: permission.id, access: permission.access, capabilities: permission.capabilities, outcome };
+    // Stripe's own refusal blocks whatever the capability; only an absent answer
+    // for an optional capability is advisory.
+    if (outcome === 'refused') { blocking.push(finding); continue; }
     if (!permission.capabilities.some((capability) => STRIPE_REQUIRED_CAPABILITIES.includes(capability))) advisory.push(finding);
     else if (outcome === 'not_verified') requiresConfirmation.push(finding);
     else blocking.push(finding);

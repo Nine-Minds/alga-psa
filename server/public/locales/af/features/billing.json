@@ -128,7 +128,8 @@
     "sending": "Word gestuur...",
     "preparing": "Voorbereiding is aan die gang...",
     "productBadge": "Produk",
-    "sendEmailShort": "Stuur e-pos"
+    "sendEmailShort": "Stuur e-pos",
+    "remainingBalance": "Oorblywend"
   },
   "invoices": {
     "locations": {

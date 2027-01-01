@@ -128,7 +128,8 @@
     "sending": "Skickar…",
     "preparing": "Förbereder…",
     "productBadge": "Produkt",
-    "sendEmailShort": "Skicka e-post"
+    "sendEmailShort": "Skicka e-post",
+    "remainingBalance": "Återstående"
   },
   "invoices": {
     "locations": {

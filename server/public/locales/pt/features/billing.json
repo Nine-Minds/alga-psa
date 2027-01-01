@@ -128,7 +128,8 @@
     "sending": "Enviando...",
     "preparing": "Preparando...",
     "productBadge": "Produto",
-    "sendEmailShort": "Enviar e-mail"
+    "sendEmailShort": "Enviar e-mail",
+    "remainingBalance": "Em falta"
   },
   "invoices": {
     "locations": {

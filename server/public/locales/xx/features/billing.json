@@ -128,7 +128,8 @@
     "sending": "⟦Şḗƞḓīƞɠ...⟧",
     "preparing": "⟦Ƥřḗƥȧřīƞɠ...⟧",
     "productBadge": "⟦Ƥřȯḓŭƈŧ⟧",
-    "sendEmailShort": "⟦Şḗƞḓ ḗḿȧīŀ⟧"
+    "sendEmailShort": "⟦Şḗƞḓ ḗḿȧīŀ⟧",
+    "remainingBalance": "⟦Řḗḿȧīƞīƞɠ⟧"
   },
   "invoices": {
     "locations": {

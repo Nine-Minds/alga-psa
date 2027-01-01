@@ -251,6 +251,20 @@ describe('confirm-to-activate for unverified restricted-key writes', () => {
     expect(vaultValues.get('tenant-1|stripe_payment_secret_key')).toBe('rk_test_previous');
   });
 
+  it('(d) blocks a refused optional permission even when confirmed, on first setup and replacement', async () => {
+    stripeMocks.paymentMethodList.mockRejectedValue({ type: 'StripePermissionError', statusCode: 403, message: 'Permission denied.' });
+    for (const arrange of [() => { store.row = null; }, () => replaceable()]) {
+      arrange();
+      const before = snapshot();
+      const result = await (connectStripeAction as any)({ ...credentials, secretKey: 'rk_test_optionalrefused', ...confirmed });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('payment_method_read');
+      expect(snapshot()).toEqual(before);
+      expect(secretMocks.set).not.toHaveBeenCalled();
+      for (const mutation of webhookMutations()) expect(mutation).not.toHaveBeenCalled();
+    }
+  });
+
   it('(d) keeps the previous key when the confirmed replacement is refused at the webhook write', async () => {
     replaceable();
     stripeMocks.webhookList.mockResolvedValue({ data: [{ id: 'we_old', url: 'http://localhost:3000/api/webhooks/stripe/payments/tenant-1' }] });
@@ -502,12 +516,17 @@ describe('connectStripeAction settings preservation', () => {
     expect(result.data.permissions.customer_read).toBe('denied');
   });
 
-  it('connects and reports a denied optional customer-import permission', async () => {
+  it('blocks a refused optional-capability permission and keeps the previous key', async () => {
     stripeMocks.setupIntentList.mockRejectedValue({ type: 'StripePermissionError', statusCode: 403, message: 'Permission denied.' });
+    const prior = structuredClone(store.row);
     const result = await (connectStripeAction as any)(credentials);
-    expect(result.success).toBe(true);
-    expect(result.data.unavailableCapabilities).toContainEqual({ capability: 'customer-import', permissionId: 'setup_intent_read', status: 'denied' });
-    expect(result.data.unavailableCapabilities).toContainEqual({ capability: 'saved-cards-auto-pay', permissionId: 'setup_intent_read', status: 'denied' });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('setup_intent_read');
+    expect(result.data.activation.blocking).toContainEqual(expect.objectContaining({ permissionId: 'setup_intent_read', outcome: 'refused' }));
+    expect(store.row).toEqual(prior);
+    expect(vaultValues.get('tenant-1|stripe_payment_secret_key')).toBe('sk_test_stored');
+    expect(secretMocks.set).not.toHaveBeenCalled();
+    for (const mutation of [stripeMocks.webhookCreate, stripeMocks.webhookUpdate, stripeMocks.webhookDelete]) expect(mutation).not.toHaveBeenCalled();
   });
 
   it('reports payment_intent_write unchecked in Test Connection without creating a PaymentIntent', async () => {

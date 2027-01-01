@@ -74,10 +74,17 @@ describe('Stripe activation decision', () => {
     expect(inconclusive.blocking).toEqual([expect.objectContaining({ permissionId: 'charge_read', outcome: 'inconclusive' })]);
   });
 
-  it('keeps optional-capability findings advisory', () => {
-    const decision = decideStripeActivation(allStatuses({ payment_intent_write: 'unchecked', setup_intent_read: 'denied' }));
+  it('keeps only not-verified or inconclusive optional-capability findings advisory', () => {
+    const decision = decideStripeActivation(allStatuses({ payment_intent_write: 'unchecked', mandate_read: 'unchecked' }));
     expect(decision.status).toBe('activate');
-    expect(decision.advisory.map(({ permissionId }) => permissionId).sort()).toEqual(['payment_intent_write', 'setup_intent_read']);
+    expect(decision.advisory.map(({ permissionId }) => permissionId).sort()).toEqual(['mandate_read', 'payment_intent_write']);
+  });
+
+  it('blocks a permission Stripe refused whatever its capability, and names it', () => {
+    const decision = decideStripeActivation(allStatuses({ payment_intent_write: 'unchecked', setup_intent_read: 'denied' }));
+    expect(decision.status).toBe('blocked');
+    expect(decision.blocking).toEqual([expect.objectContaining({ permissionId: 'setup_intent_read', outcome: 'refused' })]);
+    expect(decision.advisory.map(({ permissionId }) => permissionId)).toEqual(['payment_intent_write']);
   });
 });
 

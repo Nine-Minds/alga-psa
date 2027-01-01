@@ -140,7 +140,8 @@
     "sending": "Enviando...",
     "preparing": "Preparando...",
     "productBadge": "Producto",
-    "sendEmailShort": "Enviar correo electrónico"
+    "sendEmailShort": "Enviar correo electrónico",
+    "remainingBalance": "Pendiente"
   },
   "frequency": {
     "monthly": "Mensual",

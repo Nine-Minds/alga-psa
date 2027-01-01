@@ -24,7 +24,7 @@ describe('PaymentUnavailable restricted Stripe permission diagnosis', () => {
     />);
 
     expect(screen.getByText('Please contact your tenant administrator to enable online payment.')).toBeTruthy();
-    expect(screen.getByText('Administrator detail: grant Stripe permission checkout_session_write for core-payments (invoice Checkout).')).toBeTruthy();
+    expect(screen.getByText('Administrator detail: grant Stripe permission checkout_session_write for core-payments (invoice checkout).')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
@@ -37,7 +37,7 @@ describe('PaymentUnavailable restricted Stripe permission diagnosis', () => {
     />);
 
     expect(screen.getByText('Please contact your tenant administrator to enable online payment.')).toBeTruthy();
-    expect(screen.getByText('Administrator detail: grant Stripe permission customer_write for core-payments (invoice Checkout).')).toBeTruthy();
+    expect(screen.getByText('Administrator detail: grant Stripe permission customer_write for core-payments (invoice checkout).')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });

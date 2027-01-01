@@ -128,7 +128,8 @@
     "sending": "Sending...",
     "preparing": "Preparing...",
     "productBadge": "Product",
-    "sendEmailShort": "Send email"
+    "sendEmailShort": "Send email",
+    "remainingBalance": "Remaining"
   },
   "invoices": {
     "locations": {
